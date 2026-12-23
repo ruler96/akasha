@@ -16,9 +16,10 @@ import {
   type WriteOperation,
   EntityKind,
   type UnifiedEntityNames,
+  type EntityRequest,
 } from '@akasha/core';
 import { unjudgedEdgeOperationsOf } from './edge-origin-operations';
-import { attachEntityNameOperation, ensureEntities, resolveEntity, targetOfName } from './entities';
+import { attachEntityNameOperation, ensureEntities, nameDecisionOf, targetOfName, visibleNamesOf } from './entities';
 import type { IntakeClassification } from './schemas';
 
 export type ClassificationOutcome = { operations: WriteOperation[]; divergences: Divergence[] };
@@ -67,16 +68,18 @@ async function endpointOf({
 }): Promise<EndpointOutcome | null> {
   const listed = targets.get(normalizeText({ text: name }));
   if (listed !== undefined) return { target: listed, operations: [] };
-  const existing = await resolveEntity({ unifiedEntities, grant, name, scope: { boxId } });
-  if (existing === null) return null;
-  const target = targetOfEntity({ entity: existing });
-  if (existing.boxId === boxId) return { target, operations: [] };
+  const request: EntityRequest = { name, aliases: [], kind: EntityKind.Person };
+  const names = await visibleNamesOf({ unifiedEntities, grant, request });
+  const { entity } = nameDecisionOf({ request, boxId, names });
+  if (entity === null) return null;
+  const target = targetOfEntity({ entity });
+  if (entity.boxId === boxId) return { target, operations: [] };
   return {
     target,
     operations: [
       attachEntityNameOperation({
         unifiedEntities,
-        entityId: existing.entityId,
+        entityId: entity.entityId,
         name,
         kind: EntityKind.Person,
         boxId,

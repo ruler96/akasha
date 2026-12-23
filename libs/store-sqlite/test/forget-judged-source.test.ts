@@ -28,7 +28,7 @@ async function seedEntity(name: string): Promise<number> {
       boxId,
       originSourceId: FORGOTTEN_SOURCE_ID,
       at: NOW,
-      aliasMatches: [],
+      mergeCandidates: [],
     }),
   );
   const row = await database.first<{ id: number }>({
@@ -48,7 +48,7 @@ async function seedEntityOf({ name, originSourceId }: { name: string; originSour
       boxId,
       originSourceId,
       at: NOW,
-      aliasMatches: [],
+      mergeCandidates: [],
     }),
   );
   const row = await database.first<{ id: number }>({
@@ -248,7 +248,7 @@ describe('moving a source out of its box', () => {
         boxId: target.id,
         originSourceId: KEPT_SOURCE_ID,
         at: NOW,
-        aliasMatches: [],
+        mergeCandidates: [],
       }),
     );
     const liaInTarget = await database.first<{ id: number }>({

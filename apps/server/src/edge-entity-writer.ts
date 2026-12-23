@@ -31,10 +31,11 @@ import {
   type EdgeSourcePlacement,
   EntityKind,
   type UnifiedEntityNames,
+  type EntityRequest,
 } from '@akasha/core';
 import type { EdgeWriter, EdgeChunk } from './chunk-edge-runner';
 import { chunkEdgeOperationsOf } from './edge-origin-operations';
-import { attachEntityNameOperation, ensureEntities, resolveEntity, targetOfName } from './entities';
+import { attachEntityNameOperation, ensureEntities, nameDecisionOf, targetOfName, visibleNamesOf } from './entities';
 import { todayIsoDate } from './time';
 
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
@@ -118,16 +119,18 @@ async function resolveEndpoint({
   originModel: string;
   at: string;
 }): Promise<EndpointResolution> {
-  const exact = await resolveEntity({ unifiedEntities, grant: OWNER_GRANT, name, scope: { boxId: placement.boxId } });
-  if (exact !== null && exact.boxId === placement.boxId)
-    return { reference: { entityId: exact.entityId }, operations: [], mergeCandidates: [] };
-  if (exact !== null) {
+  const request: EntityRequest = { name, aliases: [], kind: EntityKind.Person };
+  const names = await visibleNamesOf({ unifiedEntities, grant: OWNER_GRANT, request });
+  const { entity } = nameDecisionOf({ request, boxId: placement.boxId, names });
+  if (entity !== null && entity.boxId === placement.boxId)
+    return { reference: { entityId: entity.entityId }, operations: [], mergeCandidates: [] };
+  if (entity !== null) {
     return {
-      reference: { entityId: exact.entityId },
+      reference: { entityId: entity.entityId },
       operations: [
         attachEntityNameOperation({
           unifiedEntities,
-          entityId: exact.entityId,
+          entityId: entity.entityId,
           name,
           kind: EntityKind.Person,
           boxId: placement.boxId,

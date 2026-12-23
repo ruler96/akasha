@@ -1,6 +1,6 @@
 import type { GrantScope } from './boxes';
 import type { Domain, Sensitivity } from './contract';
-import type { EntityKind, MergeOrigin, ReviewState } from './graph-enums';
+import type { CandidateReason, EntityKind, MergeOrigin, ReviewState } from './graph-enums';
 import type { WriteOperation } from './unit-of-work';
 
 export type UnifiedEntityName = {
@@ -29,6 +29,8 @@ export type AttachEntityNameRequest = {
 };
 
 export type EntityAliasMatch = { entityId: number; boxId: number };
+
+export type MergeCandidateMatch = EntityAliasMatch & { reason: CandidateReason };
 
 export type UnifiedMergeRequest = {
   survivorEntityId: number;

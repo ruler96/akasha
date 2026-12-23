@@ -1,4 +1,5 @@
 import { Domain, RelationKind, Sensitivity } from './contract';
+import { EXACT_NAME_MIN_TOKENS, SINGLE_TOKEN_COUNT } from './constants';
 import { sqlList } from './boxes-schema';
 import { edgeOriginKindsViewSql } from './chunk-judgment-schema';
 import {
@@ -43,8 +44,6 @@ export const LIVE_LEGACY_TABLE_NAMES: LegacyTableNames = {
 };
 
 const MIGRATION_RUN = 1;
-const SINGLE_TOKEN = 1;
-const EXACT_NAME_MIN_TOKENS = 2;
 
 const DOMAIN_COLUMN = `domain TEXT NOT NULL CHECK (domain IN (${sqlList({ values: Object.values(Domain) })}))`;
 const SENSITIVITY_COLUMN = `sensitivity TEXT NOT NULL CHECK (sensitivity IN (${sqlList({ values: Object.values(Sensitivity) })}))`;
@@ -308,7 +307,7 @@ FROM ${legacy.entities} e LEFT JOIN entity_redirects r ON r.from_entity_id = e.i
   const candidateNames = `INSERT OR IGNORE INTO entity_merge_candidates (entity_a_id, box_a_id, entity_b_id, box_b_id, reason, status)
 SELECT a.id, a.box_id, b.id, b.box_id,
   CASE
-    WHEN a.kind = '${EntityKind.Person}' AND a.tokens = ${SINGLE_TOKEN} THEN '${CandidateReason.SingleTokenName}'
+    WHEN a.kind = '${EntityKind.Person}' AND a.tokens = ${SINGLE_TOKEN_COUNT} THEN '${CandidateReason.SingleTokenName}'
     WHEN a.kind = '${EntityKind.Person}' THEN '${CandidateReason.Ambiguous}'
     ELSE '${CandidateReason.Organization}'
   END,

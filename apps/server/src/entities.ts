@@ -7,7 +7,11 @@ import {
   Tool,
   type AuditLog,
   type Domain,
+  CandidateReason,
+  EXACT_NAME_MIN_TOKENS,
+  SINGLE_TOKEN_COUNT,
   type EntityAliasMatch,
+  type MergeCandidateMatch,
   type EntityRepository,
   type EntityRequest,
   type EntityScope,
@@ -72,20 +76,55 @@ function uniqueRequests({ requests }: { requests: EntityRequest[] }): EntityRequ
   }, []);
 }
 
-async function resolveRequest({
+function tokenCountOf({ name }: { name: string }): number {
+  return normalizeText({ text: name }).split(' ').length;
+}
+
+function isExactFullNameOf({ request }: { request: EntityRequest }): boolean {
+  return request.kind === EntityKind.Person && tokenCountOf({ name: request.name }) >= EXACT_NAME_MIN_TOKENS;
+}
+
+function mergeReasonOf({ request }: { request: EntityRequest }): CandidateReason {
+  if (request.kind !== EntityKind.Person) return CandidateReason.Organization;
+  if (tokenCountOf({ name: request.name }) === SINGLE_TOKEN_COUNT) return CandidateReason.SingleTokenName;
+  return CandidateReason.Ambiguous;
+}
+
+export async function visibleNamesOf({
   unifiedEntities,
   grant,
   request,
-  scope,
 }: {
   unifiedEntities: UnifiedEntityNames;
   grant: GrantScope;
   request: EntityRequest;
-  scope: EntityScope;
-}): Promise<ResolvedEntity | null> {
-  const found = await Promise.all(namesOf({ request }).map((name) => resolveEntity({ unifiedEntities, grant, name, scope })));
-  const entity = found.find((candidate) => candidate !== null);
-  return entity === undefined ? null : entity;
+}): Promise<UnifiedEntityName[]> {
+  const matches = await Promise.all(
+    keysOf({ request }).map((normalizedName) => unifiedEntities.visibleNamesByNormalizedName({ grant, normalizedName })),
+  );
+  return matches.flat();
+}
+
+type NameDecision = { entity: UnifiedEntityName | null; mergeCandidates: MergeCandidateMatch[] };
+
+export function nameDecisionOf({
+  request,
+  boxId,
+  names,
+}: {
+  request: EntityRequest;
+  boxId: number;
+  names: UnifiedEntityName[];
+}): NameDecision {
+  const sameBox = preferredNameOf({ names: names.filter((name) => name.boxId === boxId), boxId });
+  if (sameBox !== undefined) return { entity: sameBox, mergeCandidates: [] };
+  const others = names.filter((name, index) => names.findIndex((other) => other.entityId === name.entityId) === index);
+  const [onlyMatch] = others;
+  if (others.length === 1 && onlyMatch !== undefined && isExactFullNameOf({ request })) return { entity: onlyMatch, mergeCandidates: [] };
+  return {
+    entity: null,
+    mergeCandidates: others.map((name) => ({ entityId: name.entityId, boxId: name.boxId, reason: mergeReasonOf({ request }) })),
+  };
 }
 
 async function aliasMatchesOf({
@@ -135,17 +174,19 @@ export async function ensureEntities({
   const unique = uniqueRequests({ requests });
   const resolved = await Promise.all(
     unique.map(async (request) => {
-      const found = await resolveRequest({ unifiedEntities, grant, request, scope: { boxId } });
-      const aliasMatches = found === null ? await aliasMatchesOf({ unifiedEntities, grant, request }) : [];
-      return { request, found, aliasMatches };
+      const names = await visibleNamesOf({ unifiedEntities, grant, request });
+      const decision = nameDecisionOf({ request, boxId, names });
+      const aliasCandidates = decision.entity === null ? await aliasMatchesOf({ unifiedEntities, grant, request }) : [];
+      const aliasMergeCandidates = aliasCandidates.map((match) => ({ ...match, reason: CandidateReason.AliasOnly }));
+      return { request, entity: decision.entity, mergeCandidates: [...decision.mergeCandidates, ...aliasMergeCandidates] };
     }),
   );
-  const operations = resolved.flatMap(({ request, found, aliasMatches }): WriteOperation[] => {
-    if (found !== null) {
+  const operations = resolved.flatMap(({ request, entity, mergeCandidates }): WriteOperation[] => {
+    if (entity !== null) {
       return [
         attachEntityNameOperation({
           unifiedEntities,
-          entityId: found.entityId,
+          entityId: entity.entityId,
           name: request.name,
           kind: request.kind,
           boxId,
@@ -157,7 +198,7 @@ export async function ensureEntities({
       ];
     }
     return [
-      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId, at, aliasMatches }),
+      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId, at, mergeCandidates }),
       auditLog.auditOperation({
         entry: {
           role: grant.role,
@@ -174,9 +215,9 @@ export async function ensureEntities({
     ];
   });
   const targets = new Map(
-    resolved.flatMap(({ request, found }) => {
+    resolved.flatMap(({ request, entity }) => {
       const target: EntityTarget =
-        found === null ? { name: request.name, reference: { name: request.name, boxId } } : targetOfEntity({ entity: found });
+        entity === null ? { name: request.name, reference: { name: request.name, boxId } } : targetOfEntity({ entity });
       return keysOf({ request }).map((key): [string, EntityTarget] => [key, target]);
     }),
   );

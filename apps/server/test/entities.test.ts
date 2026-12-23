@@ -1,4 +1,4 @@
-import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, CandidateReason, Domain, Sensitivity, Tool } from '@akasha/core';
 import { STORAGE_ERROR_MESSAGE } from '../src/constants';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
@@ -96,33 +96,67 @@ describe('ambiguous mentions resolve deterministically', () => {
     expect(profile.entity?.entityId).toBe(HIGH_ID);
   });
 
-  it('an intake attaches only to an entity of its exact domain and sensitivity and creates one otherwise', async () => {
-    await ambiguousPair();
-    const token = await ownerToken();
-    const classification = {
-      people: [],
-      dates: [],
-      commitments: [],
-      facts: [{ subject: 'Ana', predicate: 'likes', object: 'tea', validFrom: '2026-01-01', confidence: 0.9 }],
-    };
-    const sameScope = await callTool({
-      token,
-      name: Tool.Remember,
-      args: { ...BASIC_INTAKE, text: 'Ana likes tea at work', domain: Domain.Work, sensitivity: Sensitivity.Personal, classification },
+  describe('an intake in one box meets a name in another box', () => {
+    const WORK_BOX = { slug: 'work-personal', domain: Domain.Work, sensitivity: Sensitivity.Personal };
+    const HOME_BOX = { slug: 'home-personal', domain: Domain.Home, sensitivity: Sensitivity.Personal };
+    const SECRET_WORK_BOX = { slug: 'work-secret', domain: Domain.Work, sensitivity: Sensitivity.Secret };
+
+    async function intake({ token, box, person }: { token: string; box: typeof WORK_BOX; person: string }): Promise<void> {
+      const response = await callTool({
+        token,
+        name: Tool.Remember,
+        args: {
+          ...BASIC_INTAKE,
+          text: `${person} is noted in ${box.slug}`,
+          box: box.slug,
+          domain: box.domain,
+          sensitivity: box.sensitivity,
+          classification: {
+            people: [{ canonical: person, mention: person }],
+            dates: [],
+            commitments: [],
+            facts: [{ subject: person, predicate: 'likes', object: 'tea', validFrom: '2026-01-01', confidence: 0.9 }],
+          },
+        },
+      });
+      expect(toolError(response)).toBeNull();
+    }
+
+    async function mentorToken(): Promise<string> {
+      return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token;
+    }
+
+    it('an exact full name in a visible box attaches to the same person and proposes nothing', async () => {
+      await intake({ token: await ownerToken(), box: WORK_BOX, person: 'Marta Dias' });
+      await intake({ token: await mentorToken(), box: HOME_BOX, person: 'Marta Dias' });
+      expect(await queryDatabase("SELECT COUNT(DISTINCT entity_id) AS total FROM entity_names WHERE name = 'Marta Dias'")).toEqual([
+        { total: 1 },
+      ]);
+      expect(
+        await queryDatabase(
+          "SELECT b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name = 'Marta Dias' ORDER BY b.slug",
+        ),
+      ).toEqual([{ slug: HOME_BOX.slug }, { slug: WORK_BOX.slug }]);
+      expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_merge_candidates')).toEqual([{ total: 0 }]);
     });
-    expect(toolError(sameScope)).toBeNull();
-    const otherScope = await callTool({
-      token,
-      name: Tool.Remember,
-      args: { ...BASIC_INTAKE, text: 'Ana likes tea at home', ...HOME_SCOPE, classification },
+
+    it('a single token in a visible box creates a new person and a single-token merge candidate', async () => {
+      await intake({ token: await ownerToken(), box: WORK_BOX, person: 'Ziraldo' });
+      await intake({ token: await mentorToken(), box: HOME_BOX, person: 'Ziraldo' });
+      expect(await queryDatabase("SELECT COUNT(DISTINCT entity_id) AS total FROM entity_names WHERE name = 'Ziraldo'")).toEqual([
+        { total: 2 },
+      ]);
+      expect(await queryDatabase('SELECT reason FROM entity_merge_candidates')).toEqual([{ reason: CandidateReason.SingleTokenName }]);
     });
-    expect(toolError(otherScope)).toBeNull();
-    const facts = await queryDatabase(
-      "SELECT f.subject_entity_id AS subject, f.domain AS domain, e.domain AS entityDomain, e.sensitivity AS entitySensitivity FROM facts_unified f JOIN entity_names e ON e.entity_id = f.subject_entity_id AND e.box_id = f.box_id WHERE f.predicate = 'likes' GROUP BY f.id ORDER BY f.id",
-    );
-    expect(facts[0]).toEqual({ subject: LOW_ID, domain: Domain.Work, entityDomain: Domain.Work, entitySensitivity: Sensitivity.Personal });
-    expect(facts[1]).toMatchObject({ domain: Domain.Home, entityDomain: Domain.Home, entitySensitivity: Sensitivity.Personal });
-    expect([LOW_ID, HIGH_ID]).not.toContain(facts[1]?.subject);
+
+    it('a full name that only a hidden box holds creates a new person and reports no candidate', async () => {
+      await intake({ token: await ownerToken(), box: SECRET_WORK_BOX, person: 'Lucia Vidal' });
+      await intake({ token: await mentorToken(), box: HOME_BOX, person: 'Lucia Vidal' });
+      expect(await queryDatabase("SELECT COUNT(DISTINCT entity_id) AS total FROM entity_names WHERE name = 'Lucia Vidal'")).toEqual([
+        { total: 2 },
+      ]);
+      expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_merge_candidates')).toEqual([{ total: 0 }]);
+    });
   });
 
   it('a public intake never attaches to a secret entity of the same short name and leaks nothing to the content role', async () => {

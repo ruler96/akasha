@@ -27,7 +27,7 @@ async function createAna({ database, boxId }: { database: NodeSqliteDatabase; bo
     boxId,
     originSourceId: SOURCE_ID,
     at: AT,
-    aliasMatches: [],
+    mergeCandidates: [],
   });
   await sqlUnitOfWork({ database }).commit({ operations: [operation] });
   const created = await database.first<{ id: number }>({

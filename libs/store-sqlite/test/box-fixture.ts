@@ -98,7 +98,7 @@ export async function seedBoxEntity({
       boxId,
       originSourceId: sourceId,
       at: NOW,
-      aliasMatches: [],
+      mergeCandidates: [],
     }),
   ]);
   const entity = await database.first<{ id: number }>({

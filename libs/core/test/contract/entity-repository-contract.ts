@@ -41,7 +41,7 @@ function createOperation({
     boxId,
     originSourceId: ORIGIN_SOURCE_ID,
     at: NOW,
-    aliasMatches: [],
+    mergeCandidates: [],
   });
 }
 

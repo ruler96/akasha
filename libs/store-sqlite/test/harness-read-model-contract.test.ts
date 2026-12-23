@@ -38,7 +38,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): HarnessSeed 
           boxId,
           originSourceId: ORIGIN_SOURCE_ID,
           at: NOW,
-          aliasMatches: [],
+          mergeCandidates: [],
         }),
       );
       const row = await database.first<{ id: number }>({

@@ -152,7 +152,7 @@ describe('entities created inside the intake transaction', () => {
         boxId,
         originSourceId: WORK_SOURCE.id,
         at: NOW,
-        aliasMatches: [],
+        mergeCandidates: [],
       }),
       ...proposedFactsStatements({
         facts: [{ predicate: 'lives_in', object: 'Campinas', validFrom: '2026-12-16', confidence: 0.9 }],
@@ -189,7 +189,7 @@ describe('entities created inside the intake transaction', () => {
         boxId,
         originSourceId: WORK_SOURCE.id,
         at: NOW,
-        aliasMatches: [],
+        mergeCandidates: [],
       }),
       informedCommitmentStatement({
         sourceId: WORK_SOURCE.id,

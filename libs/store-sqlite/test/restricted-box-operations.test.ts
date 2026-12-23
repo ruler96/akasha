@@ -113,7 +113,7 @@ describe('restricted box operations', () => {
           boxId,
           originSourceId: SOURCE_ID,
           at: NOW,
-          aliasMatches: [],
+          mergeCandidates: [],
         }),
         sqlGraphRepository().proposedFactsOperation({
           facts: [{ predicate: 'works_at', object: 'Acme', validFrom: NOW, confidence: 0.9 }],
