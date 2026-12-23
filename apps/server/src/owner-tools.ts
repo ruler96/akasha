@@ -13,7 +13,7 @@ import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './adapters/account-capability';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
-import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants';
+import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH, RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { instantOf } from './time';
@@ -176,12 +176,16 @@ export function registerOwnerTools({
       await account.setRelationshipReview({ mode });
       await context.storeOwnerRelationshipReview({ mode });
       if (mode === RelationshipReview.AcceptAutomatically) {
-        await acceptProposedRelationships({
-          graphReadModel: context.graphReadModel,
-          graphRepository,
-          unitOfWork,
-          boxScope: boxScopeOf({ scope }),
-        });
+        try {
+          await acceptProposedRelationships({
+            graphReadModel: context.graphReadModel,
+            graphRepository,
+            unitOfWork,
+            boxScope: boxScopeOf({ scope }),
+          });
+        } catch {
+          return errorResult({ message: RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE });
+        }
       }
       return simpleResult({ content: { mode } });
     },

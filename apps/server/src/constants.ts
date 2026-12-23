@@ -100,6 +100,8 @@ export const OWNER_EDGE_CEILING_KEY = 'ownerEdgeCeiling';
 export const OWNER_RELATIONSHIP_REVIEW_KEY = 'ownerRelationshipReview';
 export const OWNER_RELATIONSHIP_REVIEW_UNKNOWN_MESSAGE = 'Owner relationship review is not stored yet';
 export const RELATIONSHIP_ACCEPT_BATCH_SIZE = 200;
+export const RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE =
+  'The mode is saved, but some proposed relationships are not accepted yet. Call set_relationship_review with accept_automatically again to finish.';
 export const OWNER_EDGE_CEILING_UNKNOWN_MESSAGE = 'The owner edge extraction ceiling is not known yet';
 export const OWNER_IGNORED_CHUNK_KINDS_KEY = 'ownerIgnoredChunkKinds';
 export const OWNER_IGNORED_CHUNK_KINDS_UNKNOWN_MESSAGE = 'The owner ignored chunk kinds are not known yet';

@@ -22,7 +22,7 @@ export type ReviewFactRequest = { factId: number; status: FactStatus };
 
 export type ReviewEdgeRequest = { edgeId: number; status: FactStatus };
 
-export type AcceptAutomaticallyRequest = { edgeIds: number[] };
+export type AcceptAutomaticallyRequest = { limit: number };
 
 export type LinkIdentityRequest = { entityAId: number; entityBId: number; at: string };
 

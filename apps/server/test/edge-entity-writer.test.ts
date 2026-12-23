@@ -656,4 +656,37 @@ describe('relationships accepted automatically', () => {
       },
     });
   });
+
+  const BACKFILL_PROPOSED_EDGE_COUNT = 250;
+
+  it('accepts more proposed relationships than one statement can bind, in batches', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews });
+        const edges = Array.from({ length: BACKFILL_PROPOSED_EDGE_COUNT }, (_, index) => ({
+          ...HELENA_EDGE,
+          to: `Pessoa ${index}`,
+          evidence: `Helena com Pessoa ${index}`,
+        }));
+        await writer.write({ sourceId: SOURCE_ID, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges }] });
+
+        await acceptProposedRelationships({
+          graphReadModel: sqlGraphReadModel({ database }),
+          graphRepository: sqlGraphRepository(),
+          unitOfWork: sqlUnitOfWork({ database }),
+          boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
+        });
+
+        expect(await database.all({ sql: 'SELECT COUNT(*) AS count FROM edges WHERE status = ?', params: [FactStatus.Proposed] })).toEqual([
+          { count: 0 },
+        ]);
+        expect(
+          await database.all({ sql: 'SELECT COUNT(*) AS count FROM edges WHERE review_origin = ?', params: [ReviewOrigin.Automatic] }),
+        ).toEqual([{ count: edges.length }]);
+      },
+    });
+  });
 });
