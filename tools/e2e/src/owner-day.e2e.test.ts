@@ -4,15 +4,12 @@ import { join } from 'node:path';
 import {
   AgentRole,
   DEFAULT_LOCALE,
-  DEFAULT_TIME_ZONE,
   Domain,
-  localDayOf,
   LocaleSource,
   MediaType,
   OVERDUE_WINDOW_DAYS,
   Sensitivity,
   subtractDays,
-  systemClock,
   Tool,
 } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -24,13 +21,13 @@ import { connect, type Connection } from './oauth';
 import { AiMode, directoryRowsOf, migrateDatabase, startServer, type RunningServer } from './server';
 
 const FAR_FROM_UTC_TIME_ZONES = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'];
-const BEHIND_UTC_DUE_OFFSET_DAYS = 1;
 const BOX = { slug: 'prazos', name: 'Prazos', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const COMMITMENT_OWNER = 'Ana';
 const COMMITMENT = 'Entregar o relatório';
 const COMMITMENT_TEXT = 'Ana vai entregar o relatório no prazo.';
 
 type ListedCommitment = { dueDate: string };
+type BriefToday = { today: string };
 type OwnerLocaleRow = { locale_source: LocaleSource; time_zone_source: LocaleSource };
 
 let directory: string;
@@ -48,6 +45,24 @@ function listedInBrief({ due }: { due: string }): Promise<boolean> {
   return contentOfCall<{ openCommitments: ListedCommitment[] }>({ token: owner.accessToken, name: Tool.Brief, args: {} }).then(
     ({ openCommitments }) => openCommitments.some((row) => row.dueDate === due),
   );
+}
+
+function ownerTodayOf(): Promise<string> {
+  return contentOfCall<BriefToday>({ token: owner.accessToken, name: Tool.Brief, args: {} }).then(({ today }) => today);
+}
+
+async function zoneMovingTheDayOf({ today }: { today: string }): Promise<{ timeZone: string; todayAfter: string }> {
+  for (const timeZone of FAR_FROM_UTC_TIME_ZONES) {
+    const confirmed = await contentOfCall<{ locale: string; timeZone: string }>({
+      token: owner.accessToken,
+      name: Tool.SetUserLocale,
+      args: { locale: DEFAULT_LOCALE, timeZone },
+    });
+    expect(confirmed).toEqual({ locale: DEFAULT_LOCALE, timeZone });
+    const todayAfter = await ownerTodayOf();
+    if (todayAfter !== today) return { timeZone, todayAfter };
+  }
+  throw new Error('no far zone moves the owner day away from the browser zone right now');
 }
 
 beforeAll(async () => {
@@ -73,12 +88,8 @@ describe('owner locale and time zone', () => {
   });
 
   it('moves the overdue window of brief and open_commitments to the owner day after set_user_locale', async () => {
-    const now = systemClock.now();
-    const utcToday = localDayOf({ milliseconds: now, timeZone: DEFAULT_TIME_ZONE });
-    const timeZone = FAR_FROM_UTC_TIME_ZONES.find((zone) => localDayOf({ milliseconds: now, timeZone: zone }) !== utcToday);
-    if (timeZone === undefined) throw new Error('no far zone has a different day than UTC right now');
-    const isLocalBehindUtc = localDayOf({ milliseconds: now, timeZone }) < utcToday;
-    const due = subtractDays({ iso: utcToday, days: OVERDUE_WINDOW_DAYS + (isLocalBehindUtc ? BEHIND_UTC_DUE_OFFSET_DAYS : 0) });
+    const beforeToday = await ownerTodayOf();
+    const due = subtractDays({ iso: beforeToday, days: OVERDUE_WINDOW_DAYS });
     await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: BOX });
     await contentOfCall({
       token: owner.accessToken,
@@ -100,15 +111,11 @@ describe('owner locale and time zone', () => {
       },
     });
     const listedBefore = [await listedInOpenCommitments({ due }), await listedInBrief({ due })];
-    const confirmed = await contentOfCall<{ locale: string; timeZone: string }>({
-      token: owner.accessToken,
-      name: Tool.SetUserLocale,
-      args: { locale: DEFAULT_LOCALE, timeZone },
-    });
-    expect(confirmed).toEqual({ locale: DEFAULT_LOCALE, timeZone });
+    const { todayAfter } = await zoneMovingTheDayOf({ today: beforeToday });
     const listedAfter = [await listedInOpenCommitments({ due }), await listedInBrief({ due })];
-    expect(listedBefore).toEqual([!isLocalBehindUtc, !isLocalBehindUtc]);
-    expect(listedAfter).toEqual([isLocalBehindUtc, isLocalBehindUtc]);
+    const isListedAfter = todayAfter <= beforeToday;
+    expect(listedBefore).toEqual([true, true]);
+    expect(listedAfter).toEqual([isListedAfter, isListedAfter]);
     const [row] = directoryRowsOf<OwnerLocaleRow>({ directory, sql: 'SELECT locale_source, time_zone_source FROM owners' });
     expect(row).toEqual({ locale_source: LocaleSource.OwnerSet, time_zone_source: LocaleSource.OwnerSet });
   });
