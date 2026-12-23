@@ -10,9 +10,10 @@ import {
   type GrantScope,
   type ProposedRelationship,
   boxScopeOf,
+  normalizeText,
 } from '@akasha/core';
 import { forgetSourceStatements, insertEdgeStatement } from '../src/graph-statements';
-import { linkIdentityStatement, mergeEntitiesStatements, reviewEdgeStatement } from '../src/graph-statements';
+import { mergeEntitiesStatements, reviewEdgeStatement } from '../src/graph-statements';
 
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
@@ -260,34 +261,45 @@ describe('reading relationships', () => {
 });
 
 describe('identity across boxes', () => {
-  it('links two entities with the lower id first and returns it only when the reader sees both boxes', async () => {
-    await database.transaction([linkIdentityStatement({ entityAId: lais, entityBId: marta, at: NOW })]);
-    expect(await database.all<Row>({ sql: 'SELECT entity_a_id AS a, entity_b_id AS b FROM identity_links', params: [] })).toEqual([
-      { a: marta, b: lais },
+  const attachNameInBox = ({ entityId, name, box }: { entityId: number; name: string; box: BoxSeed }) =>
+    database.transaction([
+      {
+        sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+          SELECT ?, ?, ?, n.kind, n.origin_source_id, ?, b.domain, b.sensitivity, b.id FROM entity_names n JOIN boxes b ON b.slug = ?
+          WHERE n.entity_id = ? ORDER BY n.id LIMIT 1`,
+        params: [entityId, name, normalizeText({ text: name }), NOW, box.slug, entityId],
+      },
     ]);
-    const identity = ({ entityId, scope }: { entityId: number; scope: GrantScope }) =>
-      database.all<Row>(identityLinksOfStatement({ entityId, boxScope: boxScopeOf({ scope }) }));
-    expect(await identity({ entityId: marta, scope: OWNER })).toEqual([{ entityId: lais, name: 'Lais Prado', box: CLIENT_BOX.slug }]);
-    expect(await identity({ entityId: lais, scope: OWNER })).toEqual([{ entityId: marta, name: 'Marta Dias', box: CAREER_BOX.slug }]);
-    expect(await identity({ entityId: marta, scope: scopeOf({ role: AgentRole.Legal }) })).toEqual([]);
-    expect(await identity({ entityId: marta, scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] }) })).toEqual([]);
-    expect(await identity({ entityId: lais, scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CAREER_BOX.slug] }) })).toEqual([]);
-    expect(
-      await identity({ entityId: marta, scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug, CAREER_BOX.slug] }) }),
-    ).toHaveLength(1);
+  const identity = ({ entityId, scope }: { entityId: number; scope: GrantScope }) =>
+    database.all<Row>(identityLinksOfStatement({ entityId, boxScope: boxScopeOf({ scope }) }));
+
+  it('shows the names of an entity in each box only to a reader that sees that box', async () => {
+    await attachNameInBox({ entityId: marta, name: 'Marta D.', box: CLIENT_BOX });
+    expect(await identity({ entityId: marta, scope: OWNER })).toEqual([
+      { entityId: marta, name: 'Marta Dias', box: CAREER_BOX.slug },
+      { entityId: marta, name: 'Marta D.', box: CLIENT_BOX.slug },
+    ]);
+    expect(await identity({ entityId: marta, scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [] }) })).toEqual([]);
+    expect(await identity({ entityId: marta, scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] }) })).toEqual([
+      { entityId: marta, name: 'Marta D.', box: CLIENT_BOX.slug },
+    ]);
+    expect(await identity({ entityId: marta, scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CAREER_BOX.slug] }) })).toEqual([
+      { entityId: marta, name: 'Marta Dias', box: CAREER_BOX.slug },
+    ]);
   });
 
-  it('linking twice stays one link', async () => {
-    await database.transaction([linkIdentityStatement({ entityAId: marta, entityBId: lais, at: NOW })]);
-    await database.transaction([linkIdentityStatement({ entityAId: lais, entityBId: marta, at: NOW })]);
-    expect(await database.all<Row>({ sql: 'SELECT * FROM identity_links', params: [] })).toHaveLength(1);
+  it('keeps one name per entity and box when the same name is attached twice', async () => {
+    await attachNameInBox({ entityId: marta, name: 'Marta D.', box: CLIENT_BOX });
+    await attachNameInBox({ entityId: marta, name: 'Marta D.', box: CLIENT_BOX });
+    expect(await identity({ entityId: marta, scope: OWNER })).toHaveLength(2);
   });
 
-  it('merging two entities of one box keeps the identity link of the removed one', async () => {
-    await database.transaction([linkIdentityStatement({ entityAId: paulo, entityBId: lais, at: NOW })]);
+  it('merging two entities of one box keeps the names of the removed one', async () => {
+    await attachNameInBox({ entityId: paulo, name: 'Paulo R.', box: CLIENT_BOX });
     await database.transaction(mergeEntitiesStatements({ fromEntityId: paulo, intoEntityId: marta }));
-    expect(await database.all<Row>({ sql: 'SELECT entity_a_id AS a, entity_b_id AS b FROM identity_links', params: [] })).toEqual([
-      { a: marta, b: lais },
+    expect(await identity({ entityId: marta, scope: OWNER })).toEqual([
+      { entityId: marta, name: 'Marta Dias', box: CAREER_BOX.slug },
+      { entityId: marta, name: 'Paulo R.', box: CLIENT_BOX.slug },
     ]);
   });
 });

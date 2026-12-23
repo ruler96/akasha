@@ -268,16 +268,14 @@ export function proposedEdgeIdsStatement({ limit, boxScope }: { limit: number; b
 }
 
 export function identityLinksOfStatement({ entityId, boxScope }: { entityId: number; boxScope: BoxScope }): SqlStatement {
-  const ownScope = rowScopeClauseSql({ boxScope, prefix: 's.' });
-  const otherScope = rowScopeClauseSql({ boxScope, prefix: 'o.' });
+  const visibleScope = rowScopeClauseSql({ boxScope, prefix: 'o.' });
   return {
     sql: `SELECT o.entity_id AS entityId, MIN(o.name) AS name, b.slug AS box
-      FROM entity_names s JOIN entity_names o ON o.entity_id = s.entity_id AND o.box_id <> s.box_id
-        JOIN boxes b ON b.id = o.box_id
-      WHERE s.entity_id = ?${ownScope.sql}${otherScope.sql}
-      GROUP BY o.entity_id, o.box_id
-      ORDER BY o.entity_id, o.box_id`,
-    params: [entityId, ...ownScope.params, ...otherScope.params],
+      FROM entity_names o JOIN boxes b ON b.id = o.box_id
+      WHERE o.entity_id = ?${visibleScope.sql}
+      GROUP BY o.box_id
+      ORDER BY o.box_id`,
+    params: [entityId, ...visibleScope.params],
   };
 }
 
