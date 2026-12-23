@@ -7,6 +7,7 @@ import { ORIGIN_ADDRESS, RELYING_PARTY_ID, browserHeaders } from './client';
 import type { AuthenticatorFlaws } from './software-authenticator';
 import { SoftwareAuthenticator } from './software-authenticator';
 import type { TestOwner } from './owners';
+import { testRandom } from './system-random';
 
 const BROWSER_LOCALE = { language: 'pt-BR', timeZone: 'America/Sao_Paulo' };
 
@@ -21,7 +22,7 @@ export async function seedInvite({
   ownerId: string | null;
   expiresInSeconds: number;
 }): Promise<SeededInvite> {
-  const token = generateInviteToken();
+  const token = generateInviteToken({ random: testRandom });
   const tokenHash = await hashInviteToken({ token });
   const now = Date.now();
   await env.DIRECTORY.prepare('INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')

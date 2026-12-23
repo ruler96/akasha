@@ -1,4 +1,4 @@
-import type { GrantScope } from './boxes';
+import type { BoxScope } from './boxes';
 import { SEARCH_PASSAGE_ROWS_PER_TERM, SEARCH_PASSAGE_SPAN_CHARACTERS } from './constants';
 import { SearchKind } from './graph-enums';
 import type { LexicalIndex, PassagePositionRow } from './lexical-index-port';
@@ -26,23 +26,23 @@ function positionsOf({ positions, sourceId }: { positions: Map<string, number[]>
   return found;
 }
 
-// NB ADR 0012: passage matching reads the existing FTS rows under the same scope clause; no passage table.
+// NB ADR 0012: passage matching reads the existing FTS rows under the same boxScope clause; no passage table.
 export async function passageSourceIds({
   lexicalIndex,
   terms,
   kind,
-  scope,
+  boxScope,
 }: {
   lexicalIndex: LexicalIndex;
   terms: string[];
   kind?: SearchKind;
-  scope: GrantScope;
+  boxScope: BoxScope;
 }): Promise<string[]> {
   const distinctTerms = [...new Set(terms)];
   const isPassageSearch = distinctTerms.length > 1 && (kind === undefined || kind === SearchKind.Excerpt);
   if (!isPassageSearch) return [];
   const rowsByTerm = await Promise.all(
-    distinctTerms.map((term) => lexicalIndex.passagePositions({ term, scope, limit: SEARCH_PASSAGE_ROWS_PER_TERM })),
+    distinctTerms.map((term) => lexicalIndex.passagePositions({ term, boxScope, limit: SEARCH_PASSAGE_ROWS_PER_TERM })),
   );
   const positionsBySource = rowsByTerm.map(positionsBySourceId);
   const candidateIds = [...new Set(rowsByTerm.flatMap((rows) => rows.map((row) => row.sourceId)))];
