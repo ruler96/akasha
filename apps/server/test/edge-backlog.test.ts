@@ -12,6 +12,7 @@ import { EDGE_BACKLOG_PAGE_SIZE } from '../src/constants';
 import { contentHashOf } from '../src/source-intake';
 
 const ELIGIBLE_TEXT = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira.';
+const RAW_INTAKE_HASH = 'd'.repeat(64);
 const GROWN_TEXT = `${ELIGIBLE_TEXT}\n\nTranscricao do audio: a Ana aceitou revisar o orcamento.`;
 const AT = '2026-12-22T10:00:00.000Z';
 const LIMIT = 5;
@@ -149,6 +150,22 @@ describe('enqueueEdgeBacklogOf', () => {
       limit: LIMIT,
     });
     expect(queued).toEqual({ enqueued: 0, alreadyQueued: 1, ineligible: 0, remaining: 0 });
+  });
+
+  it('counts a source as queued when its job carries the raw intake hash', async () => {
+    const sources = [{ ...sourceOf({ index: 0, text: ELIGIBLE_TEXT }), contentHash: RAW_INTAKE_HASH }];
+    const enqueued: EdgeJobKey[] = [];
+
+    const backlog = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [{ sourceId: sourceIdOf({ index: 0 }), contentSha256: RAW_INTAKE_HASH }], enqueued }),
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+    });
+
+    expect(backlog).toEqual({ enqueued: 0, alreadyQueued: 1, ineligible: 0, remaining: 0 });
+    expect(enqueued).toEqual([]);
   });
 
   it('counts the intimate and secret sources as ineligible under the default personal ceiling', async () => {

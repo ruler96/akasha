@@ -40,6 +40,7 @@ const EDGE = {
 };
 const COST_USD = 0.01;
 const CONTENT_HASH = contentHashOf({ text: TEXT });
+const SOURCE_CONTENT_HASH = 'c'.repeat(64);
 const PROMPT_VERSION = 'v1';
 const MODEL = 'qwen/qwen4-35b-a3b';
 const SOURCE_ID = 'source-work';
@@ -70,11 +71,21 @@ async function seedSource({
   });
 }
 
-async function seedJob({ database, state, updatedAt }: { database: SqlDatabase; state: EdgeJobState; updatedAt: string }): Promise<void> {
+async function seedJob({
+  database,
+  state,
+  updatedAt,
+  contentSha256 = CONTENT_HASH,
+}: {
+  database: SqlDatabase;
+  state: EdgeJobState;
+  updatedAt: string;
+  contentSha256?: string;
+}): Promise<void> {
   await database.run({
     sql: `INSERT INTO edge_jobs (source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at)
       VALUES (?, ?, ?, ?, ?, 0, NULL, 0, NULL, ?)`,
-    params: [SOURCE_ID, CONTENT_HASH, PROMPT_VERSION, MODEL, state, updatedAt],
+    params: [SOURCE_ID, contentSha256, PROMPT_VERSION, MODEL, state, updatedAt],
   });
 }
 
@@ -123,7 +134,7 @@ function textOf({ sourceId }: { sourceId: string }): string {
 }
 
 function personalSource(): EdgeSource {
-  return { text: TEXT, sensitivity: Sensitivity.Personal, injectionSuspected: false };
+  return { text: TEXT, contentHash: SOURCE_CONTENT_HASH, sensitivity: Sensitivity.Personal, injectionSuspected: false };
 }
 
 function recordingPause(): { pause: (wait: { milliseconds: number; signal: AbortSignal }) => Promise<void>; waits: number[] } {
@@ -186,6 +197,25 @@ async function spendToday({ database }: { database: SqlDatabase }): Promise<numb
 }
 
 describe('edge extraction runner', () => {
+  it('extracts a pending job keyed by the raw intake hash of a source whose text is unchanged', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database, sensitivity: Sensitivity.Personal });
+        await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW, contentSha256: SOURCE_CONTENT_HASH });
+        const extractor = extractorReturning({ outcomes: [{ edges: [EDGE], costUsd: COST_USD }] });
+        await runWith({
+          database,
+          extractor,
+          source: { text: TEXT, contentHash: SOURCE_CONTENT_HASH, sensitivity: Sensitivity.Personal, injectionSuspected: false },
+        });
+        expect(extractor.calls).toBe(1);
+        expect(await jobRows({ database })).toEqual([{ state: EdgeJobState.Done, attempts: 0, last_error: null, cost_usd: COST_USD }]);
+      },
+    });
+  });
+
   it('finishes a job whose text was grown by media text without extracting it, the job of the grown text runs', async () => {
     const owner = await createOwner();
     await withBrain({
@@ -198,7 +228,7 @@ describe('edge extraction runner', () => {
         await runWith({
           database,
           extractor,
-          source: { text: grownText, sensitivity: Sensitivity.Personal, injectionSuspected: false },
+          source: { text: grownText, contentHash: SOURCE_CONTENT_HASH, sensitivity: Sensitivity.Personal, injectionSuspected: false },
         });
         expect(extractor.calls).toBe(0);
         expect(await jobRows({ database })).toEqual([{ state: EdgeJobState.Done, attempts: 0, last_error: null, cost_usd: 0 }]);
@@ -250,7 +280,7 @@ describe('edge extraction runner', () => {
         await runWith({
           database,
           extractor,
-          source: { text: TEXT, sensitivity: Sensitivity.Intimate, injectionSuspected: false },
+          source: { text: TEXT, contentHash: SOURCE_CONTENT_HASH, sensitivity: Sensitivity.Intimate, injectionSuspected: false },
           writer,
         });
         expect(extractor.calls).toBe(0);
@@ -384,6 +414,7 @@ describe('edge extraction runner', () => {
             text: textOf({ sourceId }),
             sensitivity: Sensitivity.Personal,
             injectionSuspected: false,
+            contentHash: SOURCE_CONTENT_HASH,
           }),
         };
         await runWith({ database, extractor, reader });

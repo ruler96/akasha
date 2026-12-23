@@ -30,7 +30,7 @@ export function sqlIntakeRepository({ database }: { database: SqlDatabase }): In
       }),
     sourceTextOf: ({ sourceId }) =>
       database.first<SourceTextRow>({
-        sql: `SELECT q.source_id AS sourceId, q.text AS text, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId,
+        sql: `SELECT q.source_id AS sourceId, s.content_hash AS contentHash, q.text AS text, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId,
         b.slug AS boxSlug, b.restricted AS restricted,
         s.divergences AS divergences, s.injection_suspected AS injectionSuspected, v.requested_at IS NOT NULL AS isVerificationRequested
       FROM enrichment_queue q JOIN sources s ON s.id = q.source_id JOIN boxes b ON b.id = s.box_id

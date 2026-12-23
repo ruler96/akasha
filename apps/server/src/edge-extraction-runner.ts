@@ -29,7 +29,7 @@ import {
 } from '@akasha/core';
 import { contentHashOf } from './source-intake';
 
-export type EdgeSource = { text: string; sensitivity: Sensitivity; injectionSuspected: boolean };
+export type EdgeSource = { text: string; contentHash: string; sensitivity: Sensitivity; injectionSuspected: boolean };
 
 export type EdgeSourceReader = { readSource: ({ sourceId }: { sourceId: string }) => Promise<EdgeSource | null> };
 
@@ -78,7 +78,8 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     });
     return JobStep.Continue;
   }
-  if (contentHashOf({ text: source.text }) !== job.contentSha256) {
+  const isCurrentText = job.contentSha256 === contentHashOf({ text: source.text }) || job.contentSha256 === source.contentHash;
+  if (!isCurrentText) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),

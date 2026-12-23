@@ -47,9 +47,10 @@ function tallyOf({
       injectionSuspected: source.injectionSuspected,
     });
     if (!isEligible) return { ...accumulated, ineligible: accumulated.ineligible + 1 };
-    const contentSha256 = contentHashOf({ text: source.text });
-    if (queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256 })))
-      return { ...accumulated, alreadyQueued: accumulated.alreadyQueued + 1 };
+    const isQueued =
+      queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: contentHashOf({ text: source.text }) })) ||
+      queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: source.contentHash }));
+    if (isQueued) return { ...accumulated, alreadyQueued: accumulated.alreadyQueued + 1 };
     return {
       ...accumulated,
       pendingCount: accumulated.pendingCount + 1,

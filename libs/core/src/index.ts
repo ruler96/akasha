@@ -106,7 +106,7 @@ export * from './timing-safe-comparer';
 export * from './source-vectors';
 export * from './source-page';
 export * from './source-passages';
-export { segmentsOf, type Excerpt } from './segments';
+export { queuedTextOf, segmentsOf, type Excerpt } from './segments';
 export * from './sensitivity-rank';
 export * from './sensitivity-rules';
 export { SCHEMA_MIGRATIONS } from './schema-migrations';

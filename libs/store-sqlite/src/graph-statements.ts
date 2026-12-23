@@ -15,6 +15,7 @@ import {
   type EntityReference,
   type EntityRequest,
   type EntityTarget,
+  queuedTextOf,
   type Excerpt,
   type IntakeInsert,
   type MediaType,
@@ -128,7 +129,7 @@ export function intakeStatements({
   };
   const queueItem: SqlStatement = {
     sql: 'INSERT INTO enrichment_queue (source_id, text, status, queued_at, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    params: [sourceId, excerpts.map((excerpt) => excerpt.quote).join('\n'), EnrichmentStatus.Pending, at, domain, sensitivity, boxId],
+    params: [sourceId, queuedTextOf({ excerpts }), EnrichmentStatus.Pending, at, domain, sensitivity, boxId],
   };
   return [source, titleIndex, ...excerptStatements({ sourceId, excerpts, domain, sensitivity, boxId }), queueItem];
 }
