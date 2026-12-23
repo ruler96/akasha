@@ -7,7 +7,7 @@ import { assertWithinAnnounced, brainOf, fetchRemainingPages, progressStateOf, r
 import { appendPartialPage, partialExportPathOf, readPartialPages, removePartialExport } from './export-partial';
 import { assertWritable, writeExportDirectory, type Manifest } from './export-directory';
 import { buildExportFiles } from './export-files';
-import { downloadExportMedia } from './media-client';
+import { downloadExportMedia } from './media-download';
 import type { ProgressReporter } from './progress';
 import type { Session } from './session';
 

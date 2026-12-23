@@ -5,7 +5,6 @@ import {
   Domain,
   ExportRecordKind,
   intakeStatements,
-  mediaRenditionStatement,
   MediaType,
   RelationKind,
   registerMediaStatement,
@@ -19,7 +18,6 @@ import {
   type MediaTextExtractor,
   type RestoreRecord,
   systemClock,
-  systemRandom,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -29,6 +27,7 @@ import { callProtocol, callTool, listTools, obtainToken, ORIGIN_ADDRESS, toolCon
 import { defaultBoxIdOf } from './default-boxes';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
 import { createOwner, type TestOwner } from './owners';
+import { testRandom } from './system-random';
 
 type Restored = { restored: number; finished: boolean };
 type Row = Record<string, unknown>;
@@ -295,7 +294,10 @@ async function seedRendition({ owner }: { owner: TestOwner }): Promise<void> {
       await database.transaction([
         registerMediaStatement({ sha256: RENDITION_SHA, mime: RENDITION_MIME, size: RENDITION_BYTES.byteLength, at: RENDITION_AT }),
         ...sourceMediaStatements({ sourceId, sha256s: [RENDITION_SHA] }),
-        mediaRenditionStatement({ originalSha256: MEDIA_SHA, renditionSha256: RENDITION_SHA }),
+        {
+          sql: 'INSERT OR IGNORE INTO media_renditions (original_sha256, rendition_sha256) VALUES (?, ?)',
+          params: [MEDIA_SHA, RENDITION_SHA],
+        },
       ]);
       await database.run({
         sql: `INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, last_error, rendered_by, updated_at)
@@ -544,7 +546,7 @@ describe('restore_records', () => {
     };
     await runInDurableObject(env.BRAIN.get(env.BRAIN.idFromName(target.ownerId)), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: refusingExtractor,
         verify: async () => null,

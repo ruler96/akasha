@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { d1ChallengeStoreOf } from './d1-challenge-store';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
-import { findOpenInvite, redeemInvite, type InviteRecord } from './directory';
+import { type InviteRecord } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
 import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
@@ -16,6 +16,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { instantOf } from './time';
 import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 enum InviteStep {
   Options = 'options',
@@ -42,11 +43,15 @@ function invalidInviteJson(): Response {
 
 async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token: string; clock: Clock }): Promise<InviteRecord | null> {
   if (!INVITE_TOKEN_PATTERN.test(token)) return null;
-  return findOpenInvite({ directory: directoryOf({ env }), tokenHash: await hashInviteToken({ token }), at: instantOf({ clock }) });
+  return d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOpenInvite({
+    tokenHash: await hashInviteToken({ token }),
+    at: instantOf({ clock }),
+  });
 }
 
-function invalidInvitePage(): Response {
+function invalidInvitePage({ random }: { random: Random }): Response {
   return pageResponse({
+    random,
     title: INVALID_INVITE_TITLE,
     body: `<h1>${INVALID_INVITE_TITLE}</h1><p>${INVALID_INVITE_TEXT}</p>`,
     script: NO_SCRIPT,
@@ -54,10 +59,11 @@ function invalidInvitePage(): Response {
   });
 }
 
-function registrationPage({ token, publicOrigin }: { token: string; publicOrigin: string }): Response {
+function registrationPage({ token, publicOrigin, random }: { token: string; publicOrigin: string; random: Random }): Response {
   const base = `${INVITE_ROUTE_PREFIX}${token}`;
   const mcpUrl = escapeHtml({ text: `${publicOrigin}${RESOURCE_ROUTE}` });
   return pageResponse({
+    random,
     title: 'Create your passkey',
     body: `<section id="registration">
 <h1>Create your passkey</h1>
@@ -131,15 +137,16 @@ async function respondWithVerification({ request, env, invite, clock, random }: 
     expectedChallenge: challenge,
   });
   if (passkey === null) return invalidInviteJson();
-  const isRedeemed = await redeemInvite({
-    directory: directoryOf({ env }),
-    invite,
-    ownerId: record.ownerId,
-    displayName: record.displayName,
-    passkey,
-    userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
-    at: instantOf({ clock }),
-  }).catch(() => false);
+  const isRedeemed = await d1DirectoryStoreOf({ directory: directoryOf({ env }) })
+    .redeemInvite({
+      invite,
+      ownerId: record.ownerId,
+      displayName: record.displayName,
+      passkey,
+      userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+      at: instantOf({ clock }),
+    })
+    .catch(() => false);
   if (!isRedeemed) return invalidInviteJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }
@@ -188,8 +195,8 @@ async function servePage({
 }): Promise<Response> {
   if (request.method !== HttpMethod.Get) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const invite = await openInviteOf({ env, token, clock });
-  if (invite === null) return invalidInvitePage();
-  return registrationPage({ token, publicOrigin: publicOriginOf({ env }) });
+  if (invite === null) return invalidInvitePage({ random });
+  return registrationPage({ token, publicOrigin: publicOriginOf({ env }), random });
 }
 
 export function handleInvite({

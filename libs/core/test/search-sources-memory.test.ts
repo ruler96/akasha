@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AgentRole, Domain, SearchStrategy, searchSources, Sensitivity } from '../src';
+import { AgentRole, boxScopeOf, Domain, SearchStrategy, searchSources, Sensitivity } from '../src';
 import { memorySearchStore } from '../test-support';
 
 const LIMIT = 10;
@@ -50,7 +50,7 @@ describe('search sources over the memory store', () => {
     const outcome = await searchSources({
       lexicalIndex: store.lexicalIndex,
       terms: ['vendor', 'contract'],
-      scope: OWNER_SCOPE,
+      boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
       limit: 3,
     });
     expect(outcome.strategy).toBe(SearchStrategy.AllTerms);
@@ -71,7 +71,7 @@ describe('search sources over the memory store', () => {
     const outcome = await searchSources({
       lexicalIndex: store.lexicalIndex,
       terms: ['vendor', 'contract'],
-      scope: OWNER_SCOPE,
+      boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
       limit: LIMIT,
     });
     expect(outcome.strategy).toBe(SearchStrategy.AnyTermPrefix);
