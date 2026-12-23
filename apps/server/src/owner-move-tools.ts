@@ -18,7 +18,7 @@ import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { reapplyHeldJobs } from './media-extraction-runner';
 import { identifierSchema } from './schemas';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 type MoveResult = { requested: string; outcome: MoveOutcome; sourceId: string | null; reason: string | null };
 type Located = { sourceId: string; boxId: number };
@@ -119,7 +119,7 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
       const skipped = planned.filter((entry): entry is MoveResult => !('chain' in entry));
       const chains = plans.flatMap((plan) => plan.chain);
       const uniqueChain = chains.filter((member, index) => chains.findIndex((other) => other.sourceId === member.sourceId) === index);
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       const audits = uniqueChain.map((member) => {
         const from = boxes.find((box) => box.id === member.boxId);
         if (from === undefined) throw new Error('Source box is not visible');

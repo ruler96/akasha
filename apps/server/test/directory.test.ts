@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { LocaleSource, userLocaleOf } from '@akasha/core';
+import { LocaleSource, systemClock, userLocaleOf } from '@akasha/core';
 import { findOwner, redeemInvite, refreshUserLocale, setOwnerLocale, type NewPasskey } from '../src/directory';
-import { nowInstant } from '../src/time';
+import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 
 const ALREADY_EXPIRED_SECONDS = -60;
@@ -27,7 +27,7 @@ async function redeem({
     displayName: 'Maria',
     passkey: passkeyOf({ credentialId }),
     userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
-    at: nowInstant(),
+    at: instantOf({ clock: systemClock }),
   });
 }
 
