@@ -21,7 +21,7 @@ describe('source intake reads source ids from the injected random source', () =>
           random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
           jevVerifier: UNUSED_VERIFIER,
         });
-        const choice = await chooseBox({ context, slug: WORK_BOX });
+        const choice = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);
         return ingestSource({
           context,

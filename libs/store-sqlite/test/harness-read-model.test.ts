@@ -1,4 +1,4 @@
-import { AgentRole, Domain, Sensitivity, type GrantScope } from '@akasha/core';
+import { AgentRole, boxScopeOf, Domain, Sensitivity, type GrantScope } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlHarnessReadModel } from '../src';
 import { createBoxStatement } from '../src/boxes';
@@ -40,12 +40,12 @@ async function seededDatabase(): Promise<NodeSqliteDatabase> {
 describe('sqlHarnessReadModel', () => {
   it('counts an empty brain as zero everywhere and lists the owner every box with zero counts', async () => {
     const readModel = sqlHarnessReadModel({ database: await seededDatabase() });
-    const scope = ownerScopeOf({ allowedBoxes: null });
+    const boxScope = boxScopeOf({ scope: ownerScopeOf({ allowedBoxes: null }) });
 
-    expect(await readModel.recentFacts({ scope, limit: 5 })).toEqual([]);
-    expect(await readModel.pendingEnrichmentCount({ scope })).toBe(0);
-    expect(await readModel.proposedCounts({ scope })).toEqual({ facts: 0, relationships: 0 });
-    const boxes = await readModel.boxCounts({ scope });
+    expect(await readModel.recentFacts({ boxScope, limit: 5 })).toEqual([]);
+    expect(await readModel.pendingEnrichmentCount({ boxScope })).toBe(0);
+    expect(await readModel.proposedCounts({ boxScope })).toEqual({ facts: 0, relationships: 0 });
+    const boxes = await readModel.boxCounts({ boxScope });
     expect(boxes.map((box) => box.slug)).toEqual(expect.arrayContaining([OPEN_BOX, VAULT_BOX]));
     expect(boxes.every((box) => box.sources === 0 && box.facts === 0 && box.entities === 0)).toBe(true);
   });
@@ -53,7 +53,7 @@ describe('sqlHarnessReadModel', () => {
   it('lists only the boxes the scope names', async () => {
     const readModel = sqlHarnessReadModel({ database: await seededDatabase() });
 
-    const boxes = await readModel.boxCounts({ scope: ownerScopeOf({ allowedBoxes: [OPEN_BOX] }) });
+    const boxes = await readModel.boxCounts({ boxScope: boxScopeOf({ scope: ownerScopeOf({ allowedBoxes: [OPEN_BOX] }) }) });
 
     expect(boxes.map((box) => box.slug)).toEqual([OPEN_BOX]);
   });

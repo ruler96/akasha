@@ -82,7 +82,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       domain,
       sensitivity: proposedSensitivity,
     }) => {
-      const { box, message } = await chooseBox({ context, slug: boxSlug });
+      const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: boxSlug });
       if (box === null) return errorResult({ message });
       if (box.domain !== domain) return errorResult({ message: `Box ${box.slug} is for domain ${box.domain}` });
       const assessment = assessIntake({
@@ -149,7 +149,14 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
         limit,
         since: handoffLiveSinceOf({ clock }),
       });
-      await recordRead({ context, tool: Tool.Handoffs, count: records.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.Handoffs,
+        count: records.length,
+      });
       const handoffs = records.map((record) => handoffSummaryOf({ record }));
       const lastHandoff = handoffs.at(-1);
       const nextCursor = lastHandoff !== undefined && handoffs.length === limit ? lastHandoff.id : null;
@@ -189,7 +196,14 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
         ],
       });
       const pickups = await handoffRepository.pickups({ handoffId });
-      await recordRead({ context, tool: Tool.ResumeHandoff, count: 1 });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ResumeHandoff,
+        count: 1,
+      });
       return resultWithSource({
         tool: Tool.ResumeHandoff,
         content: {

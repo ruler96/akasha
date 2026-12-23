@@ -33,7 +33,14 @@ export function registerBoxTools({ server, context }: { server: ToolServer; cont
     },
     async () => {
       const boxes = await boxRepository.visibleBoxes({ scope });
-      await recordRead({ context, tool: Tool.ListBoxes, count: boxes.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ListBoxes,
+        count: boxes.length,
+      });
       return resultWithSource({ tool: Tool.ListBoxes, content: boxes.map((box) => boxView({ box })) });
     },
   );

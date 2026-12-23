@@ -85,7 +85,14 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
         const isPending = await restoreRepository.hasPendingSupersessions();
         if (isLastBatch && isPending) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
         if (isLastBatch) await restoreRepository.close();
-        await recordRead({ context, tool: Tool.RestoreRecords, count: parsed.data.length });
+        await recordRead({
+          auditLog: context.auditLog,
+          scope: context.scope,
+          clientId: context.clientId,
+          clock: context.clock,
+          tool: Tool.RestoreRecords,
+          count: parsed.data.length,
+        });
         return simpleResult({ content: { restored: parsed.data.length, finished: isLastBatch } });
       } catch {
         console.error(RESTORE_FAILED_LOG);
