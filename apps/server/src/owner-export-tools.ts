@@ -8,7 +8,7 @@ import type { RoleContext } from './context';
 import { resultWithSource } from './envelope';
 
 export function registerOwnerExportTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { exportRepository, scope } = context;
 
   server.registerTool(
     Tool.ExportRecords,
@@ -23,7 +23,7 @@ export function registerOwnerExportTools({ server, context }: { server: McpServe
     },
     async ({ cursor, limit }) => {
       const page = await exportPage({
-        database,
+        repository: exportRepository,
         scope,
         cursor: cursor === undefined ? null : cursor,
         limit,
