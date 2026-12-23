@@ -71,8 +71,11 @@ import { MediaPreparationDurableContainer } from './media-preparation-container'
 import { serveRequest } from './oauth-adapter';
 import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
-import { workersAiEmbedder } from './source-embedder';
-import { workersAiExtractor } from './media-extractors';
+import { workersAiEmbedder } from './workers-ai-embedder-adapter';
+import { workersAiExtractor } from './workers-ai-extractor-adapter';
+
+export { classifyAiError, plainTextExtractor, workersAiExtractor } from './workers-ai-extractor-adapter';
+export { workersAiEmbedder } from './workers-ai-embedder-adapter';
 
 const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 

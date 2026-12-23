@@ -5,7 +5,6 @@ import {
   EmbedOutcomeKind,
   VerificationLanguage,
   MediaType,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   type Random,
@@ -13,6 +12,7 @@ import {
   Tool,
   EMBEDDING_SPEND_PROVIDER,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { describe, expect, it } from 'vitest';
 import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
@@ -20,6 +20,8 @@ import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
 import {
   sqlAuditLog,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
   sqlEntityRepository,
   sqlGraphRepository,
   sqlHandoffRepository,
@@ -80,6 +82,8 @@ function roleContextOf({
       ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     entityRepository: sqlEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),
