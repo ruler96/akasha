@@ -322,9 +322,8 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
       externalReference: null,
     }),
   );
-  await database.transaction([...entityStatements()]);
   await sqlUnitOfWork({ database }).commit({ operations: sourceOperations });
-  await database.transaction([...factStatements(), ...commitmentStatements(), ...handoffStatements()]);
+  await database.transaction([...entityStatements(), ...factStatements(), ...commitmentStatements(), ...handoffStatements()]);
   await embedEverySource({ database, embedder: HASHING_EMBEDDER });
 }
 
