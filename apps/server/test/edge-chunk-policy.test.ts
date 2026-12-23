@@ -1,5 +1,6 @@
 import {
   AgentRole,
+  ChunkJudgmentStage,
   ChunkKind,
   Domain,
   FactStatus,
@@ -10,7 +11,7 @@ import {
   constantOwnerTimeZoneOf,
   systemClock,
 } from '@akasha/core';
-import { sqlChunkJudgmentRepository, sqlEdgeChunkOriginRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
+import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { OWNER_IGNORED_CHUNK_KINDS_KEY } from '../src/constants';
 import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
@@ -29,6 +30,9 @@ const WORKS_WITH = { relation: RelationKind.WorksWith, other: 'Dora Nunes' };
 
 type Relationship = { relation: string; other: string };
 type Origin = { edgeId: number; kind: ChunkKind; injectionSignal: boolean };
+const WINDOW_SHA256 = 'e2e-window-sha256';
+const PROMPT_VERSION = 'e2e-prompt';
+const JUDGED_AT = '2026-12-20T10:00:00.000Z';
 
 async function ownerToken(): Promise<string> {
   return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner })).access_token;
@@ -50,7 +54,7 @@ async function edgeCount(): Promise<number> {
   return Number(rows[0]?.count);
 }
 
-async function seedAcceptedRelationships({ token }: { token: string }): Promise<void> {
+async function rememberRelationships({ token }: { token: string }): Promise<void> {
   await call({ token, name: Tool.CreateBox, args: CAREER });
   await call({
     token,
@@ -82,6 +86,10 @@ async function seedAcceptedRelationships({ token }: { token: string }): Promise<
       },
     },
   });
+}
+
+async function seedAcceptedRelationships({ token }: { token: string }): Promise<void> {
+  await rememberRelationships({ token });
   const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges ORDER BY id', params: [] });
   for (const row of rows) {
     await call({ token, name: Tool.ReviewRelationship, args: { edgeId: Number(row.id), verdict: FactStatus.Accepted } });
@@ -92,19 +100,42 @@ async function recordOrigins({ origins }: { origins: Origin[] }): Promise<void> 
   await withBrain({
     owner: primaryOwner(),
     work: async (database) => {
-      const originRepository = sqlEdgeChunkOriginRepository();
+      const judgments = sqlChunkJudgmentRepository({ database });
+      const originRepository = sqlEdgeOriginRepository();
       const operations = await Promise.all(
         origins.map(async (origin) => {
-          const row = await database.first<{ sourceId: string }>({
-            sql: 'SELECT source_id AS sourceId FROM edges WHERE id = ?',
+          const edge = await database.first<{
+            sourceId: string;
+            fromEntityId: number;
+            toEntityId: number;
+            relation: RelationKind;
+            validFrom: string;
+          }>({
+            sql: 'SELECT source_id AS sourceId, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, valid_from AS validFrom FROM edges WHERE id = ?',
             params: [origin.edgeId],
           });
-          return originRepository.addOperation({
-            edgeId: origin.edgeId,
-            sourceId: String(row?.sourceId),
+          if (edge === null) throw new Error(`Edge not found: ${origin.edgeId}`);
+          await sqlUnitOfWork({ database }).commit({ operations: [judgments.saveOperation({
+            sourceId: edge.sourceId,
             windowIndex: 0,
+            windowSha256: WINDOW_SHA256,
             kind: origin.kind,
             injectionSignal: origin.injectionSignal,
+            stage: ChunkJudgmentStage.Full,
+            model: 'e2e',
+            promptVersion: PROMPT_VERSION,
+            judgedAt: JUDGED_AT,
+          })] });
+          return originRepository.originOperation({
+            edgeKey: {
+              from: { entityId: edge.fromEntityId },
+              to: { entityId: edge.toEntityId },
+              relation: edge.relation,
+              validFrom: edge.validFrom,
+            },
+            sourceId: edge.sourceId,
+            windowIndex: 0,
+            windowSha256: WINDOW_SHA256,
           });
         }),
       );
@@ -118,6 +149,16 @@ async function neighborsOf({ token, entity }: { token: string; entity: string })
     neighbors: Relationship[];
   };
   return content.neighbors.map(({ relation, other }) => ({ relation, other }));
+}
+
+async function personRelationshipsOf({ token, name }: { token: string; name: string }): Promise<Relationship[]> {
+  const content = (await call({ token, name: Tool.Person, args: { name } })) as { relationships: Relationship[] };
+  return content.relationships.map(({ relation, other }) => ({ relation, other }));
+}
+
+async function proposedRelationshipCount({ token }: { token: string }): Promise<number> {
+  const content = (await call({ token, name: Tool.Brief, args: {} })) as { pending: { proposedRelationships: number } };
+  return content.pending.proposedRelationships;
 }
 
 async function pathFound({ token, from, to }: { token: string; from: string; to: string }): Promise<boolean> {
@@ -141,11 +182,11 @@ async function runExtractionSlice(): Promise<number> {
         judge: { judge: async () => ({ kind: ChunkKind.Code, costUsd: 0 }) },
         judgeIdentity: JUDGE_IDENTITY,
         extractionIdentity: JUDGE_IDENTITY,
-        unitOfWork: sqlUnitOfWork({ database }),
         ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         ownerEdgeCeiling: { current: async () => Sensitivity.Personal },
         ownerIgnoredChunkKinds: storedIgnoredKindsOf({ storage }),
         judgments: sqlChunkJudgmentRepository({ database }),
+        unitOfWork: sqlUnitOfWork({ database }),
         judgmentPolicy: storedJudgmentPolicyOf({ storage }),
         windowSha256Of: ({ text }) => sha256Hex({ text }),
         edgeJobs: repositories.edgeJobs,
@@ -157,7 +198,7 @@ async function runExtractionSlice(): Promise<number> {
           },
         },
         sources: edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }),
-        writer: { write: async () => undefined },
+        writer: { operationsOf: async () => [] },
         clock: systemClock,
         random: testRandom,
         pause: async () => undefined,
@@ -189,6 +230,45 @@ describe('hiding edges of ignored chunk kinds', () => {
     expect(await pathFound({ token, from: 'Marta Dias', to: 'Dora Nunes' })).toBe(true);
     expect(await timelineOf({ token, entity: 'Marta Dias', other: 'Paulo Reis' })).toEqual([FRIEND]);
     expect(await edgeCount()).toBe(storedCount);
+  });
+
+  it('gives every edge at least one origin, so no edge escapes the filter', async () => {
+    const token = await ownerToken();
+    await seedAcceptedRelationships({ token });
+    const orphans = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT COUNT(*) AS count FROM edges e WHERE NOT EXISTS (SELECT 1 FROM edge_origins o WHERE o.edge_id = e.id)',
+      params: [],
+    });
+    expect(Number(orphans[0]?.count)).toBe(0);
+  });
+
+  it('hides an ignored edge from the person profile and shows it again when un-ignored', async () => {
+    const token = await ownerToken();
+    await seedAcceptedRelationships({ token });
+    await recordOrigins({
+      origins: [{ edgeId: await edgeIdOf({ relation: RelationKind.Friend }), kind: ChunkKind.Code, injectionSignal: false }],
+    });
+
+    expect(await personRelationshipsOf({ token, name: 'Marta Dias' })).toEqual([]);
+    expect(await personRelationshipsOf({ token, name: 'Paulo Reis' })).toEqual([WORKS_WITH]);
+
+    await call({ token, name: Tool.SetIgnoredChunkKinds, args: { kinds: [] } });
+    expect(await personRelationshipsOf({ token, name: 'Marta Dias' })).toEqual([FRIEND]);
+  });
+
+  it('does not count a proposed relationship hidden by an ignored origin in the brief', async () => {
+    const token = await ownerToken();
+    await rememberRelationships({ token });
+    expect(await proposedRelationshipCount({ token })).toBe(2);
+
+    await recordOrigins({
+      origins: [{ edgeId: await edgeIdOf({ relation: RelationKind.Friend }), kind: ChunkKind.Code, injectionSignal: false }],
+    });
+    expect(await proposedRelationshipCount({ token })).toBe(1);
+
+    await call({ token, name: Tool.SetIgnoredChunkKinds, args: { kinds: [] } });
+    expect(await proposedRelationshipCount({ token })).toBe(2);
   });
 
   it('hides a flagged chunk as manipulation-attempt only when the owner ignores that kind', async () => {

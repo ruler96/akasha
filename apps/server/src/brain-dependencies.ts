@@ -41,6 +41,7 @@ import type {
   EdgeSourceCatalog,
   EntityRepository,
   GraphRepository,
+  EdgeOriginRepository,
   IntakeRepository,
 } from '@akasha/core';
 import type { JudgmentPolicyMemory } from './chunk-edge-runner';
@@ -71,6 +72,7 @@ export type BrainDependencies = {
   edgeSourceCatalog: EdgeSourceCatalog;
   entityRepository: EntityRepository;
   graphRepository: GraphRepository;
+  edgeOriginRepository: EdgeOriginRepository;
   exportRepository: ExportRepository;
   restoreRepository: RestoreRepository;
   sourceEmbedder: Embedder;

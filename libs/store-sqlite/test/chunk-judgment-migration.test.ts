@@ -73,7 +73,7 @@ describe('chunk judgment migration', () => {
     ]);
     await database.run({ sql: LEGACY_EDGE_ORIGINS_SQL, params: [] });
     const origins = await database.all<{ kind: string; windowIndex: number | null; injectionSignal: number }>({
-      sql: 'SELECT kind, window_index AS windowIndex, injection_signal AS injectionSignal FROM edge_chunk_origins',
+      sql: 'SELECT k.kind AS kind, o.window_index AS windowIndex, k.injection_signal AS injectionSignal FROM edge_origins o JOIN edge_origin_kinds k ON k.origin_id = o.id',
       params: [],
     });
     expect(origins).toEqual([{ kind: ChunkKind.Unjudged, windowIndex: null, injectionSignal: 0 }]);

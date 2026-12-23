@@ -29,6 +29,7 @@ type OwnerToolsContext = Pick<
   | 'database'
   | 'entityRepository'
   | 'graphRepository'
+  | 'edgeOriginRepository'
   | 'scope'
   | 'storeOwnerEdgeCeiling'
   | 'storeOwnerIgnoredChunkKinds'

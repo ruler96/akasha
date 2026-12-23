@@ -74,6 +74,20 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     expect(await repository.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
   });
 
+  it('keeps judged-skipped jobs out of the due jobs until a policy change requeues them, and leaves done jobs alone', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
+    const skippedJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
+    await repository.claim({ id: skippedJob.id, at: AT });
+    await repository.finish({ id: skippedJob.id, state: EdgeJobState.JudgedSkipped, attempts: 0, lastError: null, costUsd: 0, at: LATER });
+    const doneJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
+    await repository.claim({ id: doneJob.id, at: AT });
+    await repository.finish({ id: doneJob.id, state: EdgeJobState.Done, attempts: 0, lastError: null, costUsd: 0, at: LATER });
+    expect(await repository.dueJobs({ limit: 2 })).toEqual([]);
+    await repository.requeueJudgedSkipped({ at: LATER });
+    expect(await repository.dueJobs({ limit: 2 })).toEqual([skippedJob]);
+  });
+
   it('returns running jobs older than the stale mark to pending', async () => {
     const { repository } = await seededFixture(createFixture);
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });

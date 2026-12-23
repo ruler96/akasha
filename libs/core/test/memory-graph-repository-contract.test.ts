@@ -51,6 +51,7 @@ function memorySeedOf({ state }: { state: MemoryGraphState }): GraphSeed {
         fromEntityId: request.fromEntityId,
         toEntityId: request.toEntityId,
         relation: request.relation,
+        validFrom: request.validFrom,
         status: request.status,
         sourceId: request.sourceId,
         boxId: request.boxId,

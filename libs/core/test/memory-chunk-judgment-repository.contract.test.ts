@@ -1,11 +1,12 @@
 import { memoryChunkJudgmentRepository } from '../src/memory-chunk-judgment-repository';
 import { memoryUnitOfWork } from '../src/unit-of-work';
-import { runChunkJudgmentRepositoryContract } from './contract/chunk-judgment-repository-contract';
+import { describeChunkJudgmentRepositoryContract, type ChunkJudgmentFixture } from './contract/chunk-judgment-repository-contract';
+import { beforeEach } from 'vitest';
 
-runChunkJudgmentRepositoryContract({
-  createFixture: async () => ({
-    repository: memoryChunkJudgmentRepository(),
-    unitOfWork: memoryUnitOfWork(),
-    seedSource: async () => undefined,
-  }),
+let fixture: ChunkJudgmentFixture;
+
+beforeEach(() => {
+  fixture = { repository: memoryChunkJudgmentRepository(), unitOfWork: memoryUnitOfWork() };
 });
+
+describeChunkJudgmentRepositoryContract({ fixtureOf: () => fixture });

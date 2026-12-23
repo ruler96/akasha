@@ -239,6 +239,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/edge-extractor-openrouter':
+        specifier: workspace:*
+        version: link:../../libs/edge-extractor-openrouter
       '@akasha/jev-client':
         specifier: workspace:*
         version: link:../../libs/jev-client

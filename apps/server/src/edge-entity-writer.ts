@@ -12,6 +12,7 @@ import {
   EntityDecisionKind,
   resolveEntityDecisionOf,
   type Clock,
+  type OwnerTimeZone,
   type Embedder,
   type EntityCandidate,
   type EntityRepository,
@@ -20,13 +21,15 @@ import {
   type ProposedEdge,
   type AuditLog,
   type GraphRepository,
-  type UnitOfWork,
+  type EdgeOriginRepository,
   type WriteOperation,
   type EdgeSourceCatalog,
   type EdgeSourcePlacement,
 } from '@akasha/core';
-import type { EdgeWriter } from './chunk-edge-runner';
+import type { EdgeWriter, EdgeChunk } from './chunk-edge-runner';
+import { chunkEdgeOperationsOf } from './edge-origin-operations';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
+import { todayIsoDate } from './time';
 
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
 const EMBEDDING_FAILED_MESSAGE = 'the embedder failed while comparing entity names';
@@ -137,7 +140,7 @@ async function resolveEndpoint({
   return { reference: target.reference, operations: ensured.operations, mergeCandidates };
 }
 
-function relationshipOf({ edge, at }: { edge: ProposedEdge; at: string }): {
+function relationshipOf({ edge, validFrom }: { edge: ProposedEdge; validFrom: string }): {
   relation: RelationKind;
   label: string;
   validFrom: string;
@@ -148,103 +151,151 @@ function relationshipOf({ edge, at }: { edge: ProposedEdge; at: string }): {
   return {
     relation: edge.relation,
     label: edge.label,
-    validFrom: at,
+    validFrom,
     validTo: null,
     confidence: EDGE_EXTRACTED_CONFIDENCE,
     evidence: edge.evidence,
   };
 }
 
-async function writeEdge({
-  unitOfWork,
-  auditLog,
+function endpointResolverOf({
+  resolve,
+}: {
+  resolve: (name: string) => Promise<EndpointResolution>;
+}): (name: string) => Promise<EndpointResolution> {
+  const resolutions = new Map<string, EndpointResolution>();
+  return async (name) => {
+    const known = resolutions.get(name);
+    if (known !== undefined) return { reference: known.reference, operations: [], mergeCandidates: [] };
+    const resolution = await resolve(name);
+    resolutions.set(name, resolution);
+    return resolution;
+  };
+}
+
+async function edgeOperationsOfEdge({
   graphRepository,
-  entities,
-  embedder,
+  edgeOriginRepository,
+  endpointOf,
   edge,
   placement,
   sourceId,
   originModel,
   at,
+  validFrom,
+  windowIndex,
+  windowSha256,
 }: {
-  unitOfWork: UnitOfWork;
-  auditLog: AuditLog;
   graphRepository: GraphRepository;
-  entities: EntityRepository;
-  embedder: Embedder;
+  edgeOriginRepository: EdgeOriginRepository;
+  endpointOf: (name: string) => Promise<EndpointResolution>;
   edge: ProposedEdge;
   placement: EdgeSourcePlacement;
   sourceId: string;
   originModel: string;
   at: string;
-}): Promise<void> {
-  if (isOwnerAlias({ name: edge.from }) || isOwnerAlias({ name: edge.to })) return;
-  const from = await resolveEndpoint({ auditLog, entities, embedder, name: edge.from, placement, sourceId, originModel, at });
-  const to = await resolveEndpoint({ auditLog, entities, embedder, name: edge.to, placement, sourceId, originModel, at });
-  const edgeOperation = graphRepository.insertEdgeOperation({
-    from: from.reference,
-    to: to.reference,
-    relationship: relationshipOf({ edge, at }),
-    originModel,
-    sourceId,
-    domain: placement.domain,
-    sensitivity: placement.sensitivity,
-    boxId: placement.boxId,
-    status: FactStatus.Proposed,
-  });
-  const mergeOperations = from.mergeCandidates.map(({ entityId, similarity }) =>
-    graphRepository.insertEdgeOperation({
+  validFrom: string;
+  windowIndex: number;
+  windowSha256: string;
+}): Promise<WriteOperation[]> {
+  if (isOwnerAlias({ name: edge.from }) || isOwnerAlias({ name: edge.to })) return [];
+  const from = await endpointOf(edge.from);
+  const to = await endpointOf(edge.to);
+  const edgeOperations = chunkEdgeOperationsOf({
+    graphRepository,
+    edgeOriginRepository,
+    windowIndex,
+    windowSha256,
+    request: {
       from: from.reference,
-      to: { entityId },
-      relationship: {
-        relation: RelationKind.Other,
-        label: EDGE_MERGE_CANDIDATE_LABEL,
-        validFrom: at,
-        validTo: null,
-        confidence: similarity,
-        evidence: edge.evidence,
-      },
+      to: to.reference,
+      relationship: relationshipOf({ edge, validFrom }),
       originModel,
       sourceId,
       domain: placement.domain,
       sensitivity: placement.sensitivity,
       boxId: placement.boxId,
       status: FactStatus.Proposed,
+    },
+  });
+  const mergeOperations = from.mergeCandidates.flatMap(({ entityId, similarity }) =>
+    chunkEdgeOperationsOf({
+      graphRepository,
+      edgeOriginRepository,
+      windowIndex,
+      windowSha256,
+      request: {
+        from: from.reference,
+        to: { entityId },
+        relationship: {
+          relation: RelationKind.Other,
+          label: EDGE_MERGE_CANDIDATE_LABEL,
+          validFrom,
+          validTo: null,
+          confidence: similarity,
+          evidence: edge.evidence,
+        },
+        originModel,
+        sourceId,
+        domain: placement.domain,
+        sensitivity: placement.sensitivity,
+        boxId: placement.boxId,
+        status: FactStatus.Proposed,
+      },
     }),
   );
-  await unitOfWork.commit({ operations: [...from.operations, ...to.operations, edgeOperation, ...mergeOperations] });
+  return [...from.operations, ...to.operations, ...edgeOperations, ...mergeOperations];
 }
 
 export function edgeWriterOf({
-  unitOfWork,
   auditLog,
   graphRepository,
+  edgeOriginRepository,
   sources,
   entities,
   embedder,
   clock,
+  ownerTimeZone,
   originModel,
 }: {
-  unitOfWork: UnitOfWork;
   auditLog: AuditLog;
   graphRepository: GraphRepository;
+  edgeOriginRepository: EdgeOriginRepository;
   sources: EdgeSourceCatalog;
   entities: EntityRepository;
   embedder: Embedder;
   clock: Clock;
+  ownerTimeZone: OwnerTimeZone;
   originModel: string;
 }): EdgeWriter {
   return {
-    write: async ({ sourceId, edges }) => {
+    operationsOf: async ({ sourceId, chunks }) => {
       const placement = await sources.placementOf({ sourceId });
       if (placement === null) throw new Error(SOURCE_PLACEMENT_MISSING_MESSAGE);
       const at = new Date(clock.now()).toISOString();
-      await edges.reduce(
-        (previous, edge) =>
-          previous.then(() =>
-            writeEdge({ unitOfWork, auditLog, graphRepository, entities, embedder, edge, placement, sourceId, originModel, at }),
-          ),
-        Promise.resolve(),
+      const validFrom = todayIsoDate({ clock, timeZone: await ownerTimeZone.current() });
+      const endpointOf = endpointResolverOf({
+        resolve: (name) => resolveEndpoint({ auditLog, entities, embedder, name, placement, sourceId, originModel, at }),
+      });
+      const placedEdges = chunks.flatMap(({ windowIndex, windowSha256, edges }) => edges.map((edge) => ({ edge, windowIndex, windowSha256 })));
+      return placedEdges.reduce<Promise<WriteOperation[]>>(
+        async (previous, { edge, windowIndex, windowSha256 }) => [
+          ...(await previous),
+          ...(await edgeOperationsOfEdge({
+            graphRepository,
+            edgeOriginRepository,
+            endpointOf,
+            edge,
+            placement,
+            sourceId,
+            originModel,
+            at,
+            validFrom,
+            windowIndex,
+            windowSha256,
+          })),
+        ],
+        Promise.resolve([]),
       );
     },
   };

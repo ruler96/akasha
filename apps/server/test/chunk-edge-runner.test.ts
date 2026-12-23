@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ChunkJudgmentStage,
   ChunkKind,
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
@@ -12,10 +13,11 @@ import {
   constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
   memoryChunkJudgmentRepository,
+  memoryUnitOfWork,
+  memoryWriteOperationOf,
   memoryEdgeJobRepository,
   type ChunkEdgeExtractor,
   type ChunkKindJudge,
-  memoryUnitOfWork,
   type ChunkJudgmentRepository,
   type EdgeJobRepository,
   type NewEdgeJob,
@@ -34,6 +36,7 @@ const COST_USD = 0.01;
 const SOURCE_ID = 'source-work';
 const CONTENT_HASH = 'a'.repeat(64);
 const STEP_CHARACTERS = EDGE_WINDOW_MAX_CHARACTERS - EDGE_WINDOW_OVERLAP_CHARACTERS;
+const EDGE_WRITE_FAILURE_MESSAGE = 'edge write failed';
 const JUDGE_IDENTITY = { model: FAKE_MODEL, promptVersion: FAKE_PROMPT_VERSION };
 const EXTRACTION_IDENTITY = { model: FAKE_MODEL, promptVersion: FAKE_PROMPT_VERSION };
 
@@ -69,8 +72,9 @@ function recordingWriter(): EdgeWriter & { writes: { sourceId: string; edges: un
   const writes: { sourceId: string; edges: unknown[] }[] = [];
   return {
     writes,
-    write: async ({ sourceId, edges }) => {
-      writes.push({ sourceId, edges });
+    operationsOf: async ({ sourceId, chunks }) => {
+      writes.push({ sourceId, edges: chunks.flatMap((chunk) => chunk.edges) });
+      return [];
     },
   };
 }
@@ -113,11 +117,11 @@ async function runWith({
     judge: extractor,
     judgeIdentity: JUDGE_IDENTITY,
     extractionIdentity: EXTRACTION_IDENTITY,
-    unitOfWork: memoryUnitOfWork(),
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     ownerIgnoredChunkKinds: ignoredKindsOf({ ignoredKinds }),
     judgments,
+    unitOfWork: memoryUnitOfWork(),
     judgmentPolicy,
     windowSha256Of,
     edgeJobs,
@@ -195,6 +199,30 @@ describe('chunk edge runner', () => {
       expect(extractor.calls).toBe(0);
       expect(judgmentPolicy.remembered).toHaveLength(1);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.JudgedSkipped, count: 1 }]);
+    });
+  });
+
+  it('saves no judgment when writing the edges fails, so the chunk is judged again on the next slice', async () => {
+    await withOwnerBrain(async (database) => {
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const edgeJobs = await seededJobsOf();
+      const judgments = memoryChunkJudgmentRepository();
+      const failingWriter: EdgeWriter = {
+        operationsOf: async () => [
+          memoryWriteOperationOf({
+            apply: () => {
+              throw new Error(EDGE_WRITE_FAILURE_MESSAGE);
+            },
+            revert: () => undefined,
+          }),
+        ],
+      };
+      await expect(
+        runWith({ database, edgeJobs, extractor, writer: failingWriter, judgments, source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal } }),
+      ).rejects.toThrow(EDGE_WRITE_FAILURE_MESSAGE);
+      const windowSha256 = await windowSha256Of({ text: PERSONAL_TEXT });
+      expect(await judgments.find({ sourceId: SOURCE_ID, windowIndex: 0, windowSha256, promptVersion: FAKE_PROMPT_VERSION, stage: ChunkJudgmentStage.Sample })).toBeNull();
+      expect(await judgments.find({ sourceId: SOURCE_ID, windowIndex: 0, windowSha256, promptVersion: FAKE_PROMPT_VERSION, stage: ChunkJudgmentStage.Full })).toBeNull();
     });
   });
 

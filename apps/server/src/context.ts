@@ -15,6 +15,7 @@ import type {
   EdgeSourceCatalog,
   EntityRepository,
   GraphRepository,
+  EdgeOriginRepository,
   RoleReadModel,
   HandoffRepository,
   GraphReadModel,
@@ -76,6 +77,7 @@ export type RoleContext = {
   edgeSources: EdgeSourceCatalog;
   entityRepository: EntityRepository;
   graphRepository: GraphRepository;
+  edgeOriginRepository: EdgeOriginRepository;
   harnessReadModel: HarnessReadModel;
   graphReadModel: GraphReadModel;
   auditLog: AuditLog;

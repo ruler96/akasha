@@ -1,6 +1,8 @@
 import {
   ChunkRunStatus,
   type ProposedEdge,
+  type UnitOfWork,
+  type WriteOperation,
   EDGE_CONCURRENCY,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_JOB_STALE_MILLISECONDS,
@@ -28,7 +30,6 @@ import {
   type OwnerEdgeCeiling,
   type OwnerIgnoredChunkKinds,
   type OwnerTimeZone,
-  type UnitOfWork,
   type Pause,
   type Random,
   type SpendLedger,
@@ -41,7 +42,9 @@ enum JobStep {
   Stop = 'Stop',
 }
 
-export type EdgeWriter = { write: ({ sourceId, edges }: { sourceId: string; edges: ProposedEdge[] }) => Promise<void> };
+export type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
+
+export type EdgeWriter = { operationsOf: ({ sourceId, chunks }: { sourceId: string; chunks: EdgeChunk[] }) => Promise<WriteOperation[]> };
 
 export type ChunkEdgeSource = { text: string; sensitivity: Sensitivity };
 
@@ -57,11 +60,11 @@ type EdgeRunEnvironment = {
   judge: ChunkKindJudge;
   judgeIdentity: ChunkJudgmentIdentity;
   extractionIdentity: ChunkJudgmentIdentity;
-  unitOfWork: UnitOfWork;
   edgeJobs: EdgeJobRepository;
   spendLedger: SpendLedger;
   extractor: ChunkEdgeExtractor;
   judgments: ChunkJudgmentRepository;
+  unitOfWork: UnitOfWork;
   ownerIgnoredChunkKinds: OwnerIgnoredChunkKinds;
   judgmentPolicy: JudgmentPolicyMemory;
   windowSha256Of: ({ text }: { text: string }) => Promise<string>;
@@ -84,11 +87,11 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     judge,
     judgeIdentity,
     extractionIdentity,
-    unitOfWork,
     edgeJobs,
     spendLedger,
     extractor,
     judgments,
+    unitOfWork,
     ownerIgnoredChunkKinds,
     windowSha256Of,
     sources,
@@ -146,9 +149,16 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       costUsd: outcome.costUsd,
     });
   }
-  if (outcome.status === ChunkRunStatus.Judged)
-    await writer.write({ sourceId: job.sourceId, edges: outcome.chunks.flatMap((chunk) => chunk.edges) });
-  await unitOfWork.commit({ operations: outcome.newJudgments.map((judgment) => judgments.saveOperation(judgment)) });
+  const edgeOperations =
+    outcome.status === ChunkRunStatus.Judged
+      ? await writer.operationsOf({
+          sourceId: job.sourceId,
+          chunks: outcome.chunks.map(({ windowIndex, edges, judgment }) => ({ windowIndex, windowSha256: judgment.windowSha256, edges })),
+        })
+      : [];
+  await unitOfWork.commit({
+    operations: [...edgeOperations, ...outcome.newJudgments.map((judgment) => judgments.saveOperation(judgment))],
+  });
   if (outcome.status === ChunkRunStatus.Judged) {
     await edgeJobs.finish({
       id: job.id,

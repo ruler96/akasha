@@ -75,6 +75,7 @@ type OwnerImportToolsContext = Pick<
   | 'edgeJobs'
   | 'entityRepository'
   | 'graphRepository'
+  | 'edgeOriginRepository'
   | 'importRepository'
   | 'intakeRepository'
   | 'ownerLanguage'

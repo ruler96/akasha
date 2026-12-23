@@ -34,7 +34,7 @@ describe('edge jobs migration', () => {
 
   it('accepts every state the table allows and rejects a state outside them', () => {
     const database = databaseWithEdgeJobs();
-    const tableStates = [EdgeJobState.Pending, EdgeJobState.Running, EdgeJobState.Done, EdgeJobState.Failed];
+    const tableStates = Object.values(EdgeJobState);
     tableStates.forEach((state, index) => insertJob({ database, state, contentSha256: index.toString().padStart(64, 'd') }));
     expect(database.prepare('SELECT COUNT(*) AS total FROM edge_jobs').get()).toEqual({ total: tableStates.length });
     expect(() => insertJob({ database, state: 'Stranger', contentSha256: CONTENT_HASH })).toThrow();
