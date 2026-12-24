@@ -68,7 +68,6 @@ import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import type { ServerPorts } from './server-ports';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
-import { mcpToolServerOf } from './adapters/tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './adapters/typesafe-jev-verifier-adapter';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
@@ -211,7 +210,6 @@ export function brainDependenciesOf({
     vectorIndex: sqlVectorIndex({ database }),
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: systemStopwatch(),
-    toolServerOf: mcpToolServerOf,
     mediaAlarm: {
       extractor: workersAiExtractor({ ai: env.AI, pause: systemPause, ownerLanguage: storedOwnerLanguageOf({ storage }) }),
       port: preparationPortOf({ env }),

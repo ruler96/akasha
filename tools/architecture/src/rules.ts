@@ -30,6 +30,7 @@ export enum Rule {
   Patch = 'patch',
   GraphEdgeRead = 'graph-edge-read',
   HandoffAttachmentIsolation = 'handoff-attachment-isolation',
+  McpSdkIsolation = 'mcp-sdk-isolation',
   Environment = 'environment',
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
@@ -102,7 +103,7 @@ const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
 const ADAPTER_PACKAGE_DETAIL = 'business code imports an adapter package';
 const ADAPTER_IMPORT_DETAIL = 'business code imports an adapters folder';
 const SRC_ADAPTERS_IMPORT_PATTERN = /\/src\/adapters\//;
-const SRC_ADAPTERS_FOLDER_PATTERN = /\/src\/adapters\/[^/]+$/;
+const SRC_ADAPTERS_FOLDER_PATTERN = /\/src\/adapters\/(?:[^/]+\/)*[^/]+$/;
 const COMPOSITION_INFRA_SYMBOLS: { file: string; symbols: string[] }[] = [
   {
     file: 'apps/server/src/index.ts',
@@ -1532,6 +1533,7 @@ function typeScriptViolationsOf({
     ...patchViolationsOf({ file, text }),
     ...graphEdgeReadViolationsOf({ file, text }),
     ...handoffAttachmentIsolationViolationsOf({ file, text }),
+    ...mcpSdkIsolationViolationsOf({ file, text }),
     ...environmentViolationsOf({ file, text, adapterDirectories }),
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text }),
@@ -1541,6 +1543,18 @@ function typeScriptViolationsOf({
     ...userTextViolationsOf({ file, text }),
     ...testSupportViolationsOf({ file, text }),
   ];
+}
+
+const MCP_SDK_PACKAGE_PREFIX = '@modelcontextprotocol/';
+const MCP_SDK_SERVER_DIRECTORY = 'apps/server/src/';
+const MCP_SDK_ADAPTER_DIRECTORY = 'apps/server/src/adapters/mcp/';
+const MCP_SDK_DETAIL = 'the MCP SDK stays in the mcp adapter: import the port from the tool, prompt or resource module instead';
+
+export function mcpSdkIsolationViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (TEST_PATTERN.test(file) || !file.startsWith(MCP_SDK_SERVER_DIRECTORY) || file.startsWith(MCP_SDK_ADAPTER_DIRECTORY)) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => specifier.startsWith(MCP_SDK_PACKAGE_PREFIX))
+    .map((specifier) => ({ file, rule: Rule.McpSdkIsolation, detail: `${specifier}: ${MCP_SDK_DETAIL}` }));
 }
 
 const HANDOFF_ATTACHMENT_FILE_PATTERN = /(^|\/)handoff-attachment[^/]*\.ts$/;

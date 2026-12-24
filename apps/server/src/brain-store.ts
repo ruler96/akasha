@@ -57,7 +57,7 @@ import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-ext
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
-import { createToolsServer } from './server';
+import { createToolsServer } from './adapters/mcp/server';
 import { instantOf } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
@@ -383,7 +383,6 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,
-          toolServerOf: this.dependencies.toolServerOf,
         }),
       { route: RESOURCE_ROUTE },
     );
