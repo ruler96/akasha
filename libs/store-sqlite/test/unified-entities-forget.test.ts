@@ -4,6 +4,7 @@ import {
   RESTORE_BUFFER_IDENTITY_SQL,
   RESTORE_BUFFER_RECORD_IDENTITY_SQL,
   RESTORE_BUFFER_SCHEMA_SQL,
+  RESTORE_SESSION_REFUSED_SQL,
   SCHEMA_MIGRATIONS,
   UNIFIED_ENTITIES_MIGRATION_SQL,
 } from '@akasha/core';
@@ -45,6 +46,7 @@ async function migratedDatabase(): Promise<{ database: NodeSqliteDatabase; peopl
   database.exec(RESTORE_BUFFER_SCHEMA_SQL);
   database.exec(RESTORE_BUFFER_IDENTITY_SQL);
   database.exec(RESTORE_BUFFER_RECORD_IDENTITY_SQL);
+  database.exec(RESTORE_SESSION_REFUSED_SQL);
   database.exec(LEGACY_TABLES_DROP_SQL);
   return { database, people };
 }

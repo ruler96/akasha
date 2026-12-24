@@ -44,6 +44,8 @@ const MAPPED_ID_SQL = '(SELECT new_id FROM restore_map WHERE kind = ? AND old_id
 const MAP_ID_FROM_LAST_INSERT_SQL = 'INSERT INTO restore_map (kind, old_id, new_id) VALUES (?, ?, last_insert_rowid())';
 
 const SESSION_ROW_ID = 1;
+const SESSION_REFUSED = 1;
+const SESSION_NOT_REFUSED = 0;
 
 function isReference(value: ColumnValue): value is RestoreReference {
   return typeof value === 'object' && value !== null;
@@ -631,10 +633,18 @@ function brainHasSourcesStatement(): SqlStatement {
   return { sql: 'SELECT COUNT(*) AS total FROM sources', params: [] };
 }
 
-function openRestoreSessionStatement({ at, formatVersion }: { at: string; formatVersion: number }): SqlStatement {
+function openRestoreSessionStatement({
+  at,
+  formatVersion,
+  isRefused,
+}: {
+  at: string;
+  formatVersion: number;
+  isRefused: boolean;
+}): SqlStatement {
   return {
-    sql: 'INSERT INTO restore_session (id, started_at, format_version) VALUES (?, ?, ?)',
-    params: [SESSION_ROW_ID, at, formatVersion],
+    sql: 'INSERT INTO restore_session (id, started_at, format_version, refused) VALUES (?, ?, ?, ?)',
+    params: [SESSION_ROW_ID, at, formatVersion, isRefused ? SESSION_REFUSED : SESSION_NOT_REFUSED],
   };
 }
 
@@ -802,6 +812,16 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
       });
       return session === null ? null : session.formatVersion;
     },
+    isSessionRefused: async () => {
+      const session = await database.first<{ refused: number }>({
+        sql: 'SELECT refused FROM restore_session',
+        params: [],
+      });
+      return session !== null && session.refused === SESSION_REFUSED;
+    },
+    refuseRestore: async ({ at, formatVersion }) => {
+      await database.transaction([...closeRestoreStatements(), openRestoreSessionStatement({ at, formatVersion, isRefused: true })]);
+    },
     hasSources: async () => (await totalOf({ statement: brainHasSourcesStatement() })) > 0,
     mappedOldIds: async ({ kind, oldIds }) => {
       const rows = await database.all<{ oldId: number }>(mappedReferencesStatement({ kind, oldIds }));
@@ -815,7 +835,7 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
       if (hasConflictingBatchIdentities({ identities })) throw new RestoreRecordConflictError();
       const bufferedConflicts = await Promise.all(identities.map((entry) => totalOf({ statement: conflictingBufferedStatement(entry) })));
       if (bufferedConflicts.some((total) => total > 0)) throw new RestoreRecordConflictError();
-      const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at, formatVersion })];
+      const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at, formatVersion, isRefused: false })];
       await database.transaction([...openStatements, ...bufferedRecordStatements({ records })]);
     },
     stageTextParts: async ({ parts }) => {

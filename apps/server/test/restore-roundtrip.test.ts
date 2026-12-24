@@ -1054,6 +1054,32 @@ describe('restore_records', () => {
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([{ total: 0 }]);
   });
 
+  it('discards a restore once a batch is refused, refuses the batches after it and the commit, and writes nothing', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const records = restoreRecordsOf({ exported: await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT }) });
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const [firstBatch] = batches;
+    if (firstBatch === undefined) throw new Error('The export has no batch');
+    const facts = records.filter((record) => record.record === ExportRecordKind.Fact);
+
+    const replies = await sendSequence({ token: targetToken, batches: [firstBatch, facts, ...batches] });
+    const errors = replies.map((reply) => toolError(reply));
+    expect(errors[0]).toBeNull();
+    expect(errors[1]).toContain('not restored yet');
+    expect(errors.slice(2)).toEqual(errors.slice(2).map(() => SESSION_DISCARDED_REPLY));
+    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM entities_unified' })).toEqual([{ total: 0 }]);
+    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([{ total: 0 }]);
+
+    expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches }) })).toBeNull();
+    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([
+      { total: records.filter((record) => record.record === ExportRecordKind.Source).length },
+    ]);
+  });
+
   it('refuses a batch whose format differs from the open restore session', async () => {
     const source = await createOwner();
     const sourceToken = await tokenOf({ owner: source });
@@ -1167,6 +1193,7 @@ const LARGE_EVIDENCE_BYTES = 2 * 1024 * 1024;
 const LARGE_TEXT_UNIT = 'extrato ação 🙂 ';
 const LARGE_TEXT_QUEUED_AT = '2026-12-01T00:00:00.000Z';
 const TEXT_PART_MISSING_PATTERN = /missing/;
+const SESSION_DISCARDED_REPLY = 'restore session discarded after a refused batch; start again';
 
 function largeTextOf({ bytes }: { bytes: number }): string {
   const unitBytes = new TextEncoder().encode(LARGE_TEXT_UNIT).length;
@@ -1229,6 +1256,15 @@ async function sendSequence({ token, batches }: { token: string; batches: Restor
 async function lastErrorOf({ replies }: { replies: ProtocolResponse[] }): Promise<string | null> {
   const [last] = replies.slice(-1);
   return last === undefined ? null : toolError(last);
+}
+
+async function firstErrorOf({ replies }: { replies: ProtocolResponse[] }): Promise<string | null> {
+  const errors = replies.flatMap((reply) => {
+    const error = toolError(reply);
+    return error === null ? [] : [error];
+  });
+  const [first] = errors;
+  return first === undefined ? null : first;
 }
 
 async function sourcesWithTextOf({ owner, text }: { owner: TestOwner; text: string }): Promise<Row[]> {
@@ -1320,7 +1356,7 @@ describe('restore_records of records above one request', () => {
   );
 
   it(
-    'refuses a record whose parts do not match its digest, applies nothing, and restores it from a resend',
+    'refuses a record whose parts do not match its digest, applies nothing, and restores the export when started again',
     async () => {
       const source = await createOwner();
       const sourceToken = await tokenOf({ owner: source });
@@ -1338,10 +1374,10 @@ describe('restore_records of records above one request', () => {
       const target = await createOwner();
       const targetToken = await tokenOf({ owner: target });
       const replies = await sendSequence({ token: targetToken, batches: tampered });
-      expect(await lastErrorOf({ replies })).toMatch(/digest/);
+      expect(await firstErrorOf({ replies })).toMatch(/digest/);
       expect(await sourcesWithTextOf({ owner: target, text: sourceText })).toEqual([{ total: 0 }]);
 
-      expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches: partBatchesOf({ batches }) }) })).toBeNull();
+      expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches }) })).toBeNull();
       const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
       expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
     },
@@ -1349,7 +1385,7 @@ describe('restore_records of records above one request', () => {
   );
 
   it(
-    'refuses a part that differs from the part already sent at its offset, and restores from a resend',
+    'refuses a part that differs from the part already sent at its offset, and restores the export when started again',
     async () => {
       const source = await createOwner();
       const sourceToken = await tokenOf({ owner: source });
@@ -1368,7 +1404,7 @@ describe('restore_records of records above one request', () => {
       const replies = await sendSequence({ token: targetToken, batches: [...batches.slice(0, 1), ...divergentBatches] });
       expect(await lastErrorOf({ replies })).toMatch(/disagree/);
 
-      expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches: partBatches }) })).toBeNull();
+      expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches }) })).toBeNull();
       const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
       expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
     },

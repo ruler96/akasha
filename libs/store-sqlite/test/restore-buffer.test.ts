@@ -106,6 +106,21 @@ describe('restore buffer', () => {
     expect(await repository.isSessionOpen()).toBe(false);
   });
 
+  it('keeps a refused restore open as refused, drops what was staged, and closes it on discard', async () => {
+    const database = freshDatabase();
+    const repository = sqlRestoreRepository({ database });
+    await repository.stageBatch({ records: [entityOf({ id: 1 })], at: AT, isSessionOpen: false, formatVersion: EXPORT_FORMAT_VERSION });
+
+    await repository.refuseRestore({ at: AT, formatVersion: EXPORT_FORMAT_VERSION });
+    expect(await repository.isSessionOpen()).toBe(true);
+    expect(await repository.isSessionRefused()).toBe(true);
+    expect(await countOf({ database, table: 'restore_buffer' })).toBe(0);
+
+    await repository.discardRestore();
+    expect(await repository.isSessionOpen()).toBe(false);
+    expect(await repository.isSessionRefused()).toBe(false);
+  });
+
   it('removes the staged records of a forgotten source and keeps the others', async () => {
     const database = freshDatabase();
     const repository = sqlRestoreRepository({ database });
