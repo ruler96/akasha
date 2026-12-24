@@ -15,6 +15,7 @@ import type {
   GrantScope,
   AuditLog,
   ChunkJudgmentIdentity,
+  CrossBoxCountRepository,
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
@@ -79,6 +80,7 @@ export type RoleContext = {
   restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;
   edgeJobs: EdgeJobRepository;
+  crossBoxCountRepository: CrossBoxCountRepository;
   edgeJobIdentity: ChunkJudgmentIdentity;
   edgeSources: EdgeSourceCatalog;
   entityRepository: EntityRepository;
