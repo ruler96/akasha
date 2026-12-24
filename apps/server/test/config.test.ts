@@ -122,6 +122,24 @@ describe('spendCapUsdOf', () => {
   });
 });
 
+describe('edge total spend cap', () => {
+  it('reads the edge total spend cap as a number', () => {
+    expect(spendCapUsdOf({ key: ConfigKey.EdgeTotalSpendCapUsd, value: '6' })).toBe(6);
+  });
+
+  it('fails the assembly naming the edge total spend cap when it is missing', () => {
+    expect(() => spendCapUsdOf({ key: ConfigKey.EdgeTotalSpendCapUsd, value: undefined })).toThrow(
+      'Missing configuration: EDGE_TOTAL_SPEND_CAP_USD',
+    );
+  });
+
+  it('refuses a value that is not a number', () => {
+    expect(() => spendCapUsdOf({ key: ConfigKey.EdgeTotalSpendCapUsd, value: 'lots' })).toThrow(
+      'Invalid configuration: EDGE_TOTAL_SPEND_CAP_USD',
+    );
+  });
+});
+
 describe('serverConfigurationOf', () => {
   const COMPLETE_ENV = {
     PUBLIC_ORIGIN: 'https://akasha.example',

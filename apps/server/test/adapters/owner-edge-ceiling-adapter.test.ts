@@ -80,6 +80,7 @@ describe('lowering the edge extraction ceiling', () => {
           judge: { identity: JUDGE_IDENTITY, judge: async () => ({ kind: ChunkKind.Other, costUsd: 1 }) },
           jobReservationUsd: EDGE_JOB_RESERVATION_USD,
           dailySpendLimitUsd: 2,
+          totalSpendLimitUsd: 4.5,
           judgeIdentity: JUDGE_IDENTITY,
           extractionIdentity: JUDGE_IDENTITY,
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
