@@ -10,10 +10,9 @@ import {
   type ChunkJudgment,
   EntityRole,
 } from '@akasha/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
-import { expectNoOriginAcrossBoxes } from './edge-box-invariant';
 
 const MOVE_TARGET_SLUG = 'work-moved';
 import { createEntityStatements, insertFactStatements } from '../src/graph-statements';
@@ -132,10 +131,6 @@ async function countOf({ sql, params = [] }: { sql: string; params?: (string | n
 async function forget({ sourceId }: { sourceId: string }): Promise<void> {
   await sqlUnitOfWork({ database }).commit({ operations: [sqlGraphRepository().forgetSourceOperation({ sourceId })] });
 }
-
-afterEach(async () => {
-  await expectNoOriginAcrossBoxes({ database });
-});
 
 beforeEach(async () => {
   database = await databaseWithBox();

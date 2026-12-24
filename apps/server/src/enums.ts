@@ -66,6 +66,26 @@ export enum VisionFinishReason {
   Length = 'length',
 }
 
+export enum BrainRecoveryKind {
+  Bookmark = 'bookmark',
+  Restore = 'restore',
+}
+
+export enum BrainRecoveryStatus {
+  Armed = 'armed',
+  Completed = 'completed',
+  Failed = 'failed',
+}
+
+export enum BrainRecoveryFailure {
+  Bookmark = 'bookmark',
+  Store = 'store',
+  Arm = 'arm',
+  Restart = 'restart',
+  Confirm = 'confirm',
+  Settle = 'settle',
+}
+
 export enum OwnerDeletionMode {
   Plan = 'plan',
   Delete = 'delete',
@@ -75,6 +95,11 @@ export enum OwnerDeletionRefusal {
   NotFound = 'owner_not_found',
   NotSuspended = 'owner_not_suspended',
   ConfirmationMismatch = 'confirmation_mismatch',
+}
+
+export enum EdgeSpendLimit {
+  Open = 'open',
+  TotalLimitReached = 'total_limit_reached',
 }
 
 export enum EdgeExtractorState {

@@ -120,7 +120,7 @@ The access token stays in memory and the refresh token rotates on every use, so 
 The owner can take a complete copy of akasha at any time. `export_records` pages through every box (restricted and archived included), source (with its stored text, hash, dates, box, domain and sensitivity), evidence, entity, alias, identity link, fact (every status and validity), relationship, commitment, source media, media job, media preparation and media rendition, in a stable order, as of its first page: records written after that page are left for the next export. The record kinds are:
 
 <!-- generated:export-record-kinds -->
-`box`, `source`, `evidence`, `entity`, `alias`, `identity_link`, `fact`, `edge`, `commitment`, `source_media`, `media_job`, `media_preparation`, `media_rendition`, `handoff`, `handoff_pickup`
+`box`, `source`, `evidence`, `entity`, `entity_name`, `alias`, `fact`, `edge`, `edge_origin`, `edge_chunk_judgment`, `commitment`, `source_media`, `media_job`, `media_preparation`, `media_rendition`, `handoff`, `handoff_pickup`, `entity_id_reservation`, `entity_redirect`, `merge_candidate`, `merged_edge_archive`, `entity_merge_move`
 <!-- /generated:export-record-kinds -->
 
 The first page also carries the total of each kind. A page holds up to 1000 records and stays under about 512 KiB, and the cursor is opaque; each page is recorded in the read audit with its record count and no content.
