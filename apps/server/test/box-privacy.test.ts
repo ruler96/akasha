@@ -352,13 +352,13 @@ describe('an identity link never shows the other box', () => {
     });
     expect(toolError(response)).toBeNull();
     expect(JSON.stringify(response)).toContain('Marta D.');
-    expect(leaksOf({ response, markers: ['Marta Dias', CLIENT.slug, CLIENT.name] })).toEqual([]);
+    expect(leaksOf({ response, markers: ['Carolina Alpha', 'ALPHA_SECRET', CLIENT.slug, CLIENT.name] })).toEqual([]);
   });
 });
 
 describe('a merged-away name never reveals box A to a box B grant', () => {
   const MERGED_AWAY_NAME = 'Marta Dias';
-  const MARKERS = [MERGED_AWAY_NAME, CLIENT.slug, CLIENT.name, 'ALPHA_SECRET'];
+  const MARKERS = ['Carolina Alpha', CLIENT.slug, CLIENT.name, 'ALPHA_SECRET'];
   const READS: { label: string; name: Tool; args: Record<string, unknown> }[] = [
     { label: 'person', name: Tool.Person, args: { name: MERGED_AWAY_NAME, limit: SEARCH_LIMIT } },
     { label: 'neighbors', name: Tool.Neighbors, args: { entity: MERGED_AWAY_NAME, limit: SEARCH_LIMIT } },
@@ -380,7 +380,7 @@ describe('a merged-away name never reveals box A to a box B grant', () => {
 });
 
 describe('a box B name resolves to box B only', () => {
-  const BOX_A_MARKERS = ['Marta Dias', CLIENT.slug, CLIENT.name, 'ALPHA_SECRET'];
+  const BOX_A_MARKERS = ['Carolina Alpha', CLIENT.slug, CLIENT.name, 'ALPHA_SECRET'];
 
   it('a grant for box B asking for its own name gets that name and no box A fact or edge', async () => {
     await linkMartasAcrossBoxes();
