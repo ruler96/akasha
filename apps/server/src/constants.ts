@@ -225,7 +225,8 @@ export const HANDOFF_ATTACHMENT_RESUME_FIRST_MESSAGE = 'Resume the handoff with 
 export const HANDOFF_ATTACHMENT_OFFSET_PAST_END_MESSAGE = 'Offset is at or past the end of the attachment';
 export const HANDOFF_ATTACHMENT_CONTENT_MISSING_MESSAGE = 'The attachment content is missing from storage';
 export const HANDOFF_ATTACHMENT_WRITE_FAILED_MESSAGE = 'The attachments could not be stored, so the handoff was not written';
-export const HANDOFF_ATTACHMENT_DELETE_FAILED_MESSAGE = 'The handoff was closed, but its attachment bytes could not all be deleted';
+export const HANDOFF_ATTACHMENT_DELETE_FAILED_MESSAGE =
+  'The attachment bytes could not be deleted, so the handoff stays open; close it again to retry';
 export const HANDOFF_PICKUP_HISTORY_LIMIT = 20;
 export const HANDOFF_NO_CURSOR = Number.MAX_SAFE_INTEGER;
 export const HANDOFF_AGE_UNIT = 'h ago';

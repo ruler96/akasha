@@ -2,6 +2,7 @@ import {
   HandoffAttachmentMime,
   type HandoffAttachmentBlobStore,
   type HandoffAttachmentRepository,
+  type UnitOfWork,
   type HandoffAttachmentReadRecord,
   type HandoffAttachmentRecord,
   type NewHandoffAttachment,
@@ -145,4 +146,25 @@ export async function attachmentChunkOf({
 
 export function base64Of({ body }: { body: Uint8Array }): string {
   return btoa(Array.from(body, (byte) => String.fromCharCode(byte)).join(''));
+}
+
+export async function sweepExpiredAttachmentsOf({
+  repository,
+  blobs,
+  unitOfWork,
+  since,
+}: {
+  repository: HandoffAttachmentRepository;
+  blobs: HandoffAttachmentBlobStore;
+  unitOfWork: UnitOfWork;
+  since: string;
+}): Promise<void> {
+  const handoffIds = await repository.expiredHandoffIds({ since });
+  await Promise.all(
+    handoffIds.map(async (handoffId) => {
+      const attachments = await repository.attachments({ handoffId });
+      await removeAttachmentBodiesOf({ blobs, handoffId, sha256s: attachments.map((attachment) => attachment.sha256) });
+      await unitOfWork.commit({ operations: [repository.deleteOperation({ handoffId })] });
+    }),
+  );
 }

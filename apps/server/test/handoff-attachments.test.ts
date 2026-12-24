@@ -1,16 +1,17 @@
 import { createHash } from 'node:crypto';
 import { env } from 'cloudflare:test';
-import { AgentRole, Domain, HandoffAttachmentMime, Sensitivity, Tool } from '@akasha/core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { AgentRole, Domain, HANDOFF_LIFETIME_DAYS, HandoffAttachmentMime, MILLISECONDS_PER_DAY, Sensitivity, Tool } from '@akasha/core';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handoffAttachmentKeyOf } from '../src/media-key';
 import {
+  HANDOFF_ATTACHMENT_DELETE_FAILED_MESSAGE,
   HANDOFF_ATTACHMENT_MAX_BYTES,
   HANDOFF_ATTACHMENT_READ_CHUNK_BYTES,
   HANDOFF_ATTACHMENTS_MAX_COUNT,
   HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES,
 } from '../src/constants';
 import { callTool, obtainToken, toolContent, toolError } from './client';
-import { queryBrain } from './brain';
+import { queryBrain, withBrain } from './brain';
 import { exportEverything } from './export-everything';
 import { primaryOwner, type TestOwner } from './owners';
 
@@ -159,6 +160,36 @@ function totalOf({ rows }: { rows: Awaited<ReturnType<typeof queryBrain>> }): nu
   const total = Number(row.total);
   if (Number.isNaN(total)) throw new Error('The count is not a number');
   return total;
+}
+
+const LAPSED_TITLE = 'Lapsed attachment handoff';
+
+async function readCountOf({ handoffId }: { handoffId: number }): Promise<number> {
+  return totalOf({
+    rows: await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT COUNT(*) AS total FROM handoff_attachment_reads r JOIN handoff_attachments a ON a.id = r.attachment_id WHERE a.handoff_id = ?',
+      params: [handoffId],
+    }),
+  });
+}
+
+async function attachmentRowCountOf({ handoffId }: { handoffId: number }): Promise<number> {
+  return totalOf({
+    rows: await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT COUNT(*) AS total FROM handoff_attachments WHERE handoff_id = ?',
+      params: [handoffId],
+    }),
+  });
+}
+
+async function backdateHandoff({ handoffId, milliseconds }: { handoffId: number; milliseconds: number }): Promise<void> {
+  const createdAt = new Date(Date.now() - milliseconds).toISOString();
+  await withBrain({
+    owner: primaryOwner(),
+    work: (database) => database.run({ sql: 'UPDATE handoffs SET created_at = ? WHERE id = ?', params: [createdAt, handoffId] }),
+  });
 }
 
 describe('handoff attachments', () => {
@@ -403,5 +434,65 @@ describe('handoff attachments', () => {
     const mentor = await tokenOf(AgentRole.Mentor);
     const read = await callTool({ token: mentor, name: Tool.ReadHandoffAttachment, args: { handoffId, attachmentId: 1, offset: 0 } });
     expect(toolError(read)).toBe('Handoff not found');
+  });
+  it('a connection restricted away from the handoff box cannot read its attachment with valid ids, and the read is not recorded', async () => {
+    await callTool({ token: await tokenOf(AgentRole.Owner), name: Tool.CreateBox, args: SECRET_BOX });
+    const handoffId = await handoffIdOf({
+      attachments: [attachmentOf({ name: 'vault-read.txt', text: 'vault bytes' })],
+      box: SECRET_BOX.slug,
+    });
+    const attachment = firstAttachmentOf({ resumed: await resumeOf({ handoffId, token: await tokenOf(AgentRole.Owner) }) });
+    const readsBefore = await readCountOf({ handoffId });
+    const denied = await callTool({
+      token: await tokenOf(AgentRole.Mentor),
+      name: Tool.ReadHandoffAttachment,
+      args: { handoffId, attachmentId: attachment.attachmentId, offset: 0 },
+    });
+    expect(toolError(denied)).toBe('Handoff not found');
+    expect(await readCountOf({ handoffId })).toBe(readsBefore);
+  });
+
+  it('a close whose bytes cannot be deleted leaves the handoff open with its rows, and a retry closes it', async () => {
+    const body = 'retry bytes';
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'retry.txt', text: body })] });
+    const token = await tokenOf(AgentRole.Owner);
+    const attachment = firstAttachmentOf({ resumed: await resumeOf({ handoffId, token }) });
+    expect(await readAllOf({ handoffId, attachmentId: attachment.attachmentId, token })).toBe(body);
+    const key = handoffAttachmentKeyOf({
+      ownerId: primaryOwner().ownerId,
+      handoffId,
+      sha256: createHash('sha256').update(body).digest('hex'),
+    });
+    const failingDelete = vi.spyOn(env.MEDIA, 'delete').mockRejectedValueOnce(new Error('delete: connection reset'));
+
+    const refused = await closeOf({ handoffId });
+
+    expect(toolError(refused)).toBe(HANDOFF_ATTACHMENT_DELETE_FAILED_MESSAGE);
+    expect(failingDelete).toHaveBeenCalledTimes(1);
+    failingDelete.mockRestore();
+    expect(await readCountOf({ handoffId })).toBeGreaterThan(0);
+    expect(await readAllOf({ handoffId, attachmentId: attachment.attachmentId, token })).toBe(body);
+    expect(await env.MEDIA.get(key)).not.toBeNull();
+    const closed = toolContent(await closeOf({ handoffId })) as Closed;
+    expect(closed).toMatchObject({ closed: true, attachmentsDeleted: 1 });
+    expect(await env.MEDIA.get(key)).toBeNull();
+  });
+
+  it('an expired handoff loses its attachment rows and bytes on the next sweep', async () => {
+    const body = 'lapsed bytes';
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'lapsed.txt', text: body })], title: LAPSED_TITLE });
+    const key = handoffAttachmentKeyOf({
+      ownerId: primaryOwner().ownerId,
+      handoffId,
+      sha256: createHash('sha256').update(body).digest('hex'),
+    });
+    expect(await env.MEDIA.get(key)).not.toBeNull();
+    await backdateHandoff({ handoffId, milliseconds: (HANDOFF_LIFETIME_DAYS + 1) * MILLISECONDS_PER_DAY });
+
+    await callTool({ token: await tokenOf(AgentRole.Owner), name: Tool.Status, args: {} });
+
+    expect(await readCountOf({ handoffId })).toBe(0);
+    expect(await attachmentRowCountOf({ handoffId })).toBe(0);
+    expect(await env.MEDIA.get(key)).toBeNull();
   });
 });

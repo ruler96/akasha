@@ -44,6 +44,7 @@ import {
   pendingAttachmentsOf,
   removeAttachmentBodiesOf,
   storeAttachmentBodiesOf,
+  sweepExpiredAttachmentsOf,
 } from './handoff-attachments';
 import { chooseBox } from './source-intake';
 import { handoffFitMessage, handoffLiveSinceOf, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf } from './handoffs';
@@ -132,6 +133,12 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       const decoded = await decodedAttachmentsOf({ inputs: attachmentInputs });
       if (decoded.problem !== null) return errorResult({ message: decoded.problem });
       const readableSources = await readableSourcesOf({ roleReadModel, scope, sourceIds });
+      await sweepExpiredAttachmentsOf({
+        repository: handoffAttachmentRepository,
+        blobs: handoffAttachmentBlobs,
+        unitOfWork,
+        since: handoffLiveSinceOf({ clock }),
+      });
       const createdAt = instantOf({ clock });
       await handoffRepository.supersedeOpenHandoffs({ boxId: box.id, title, at: createdAt });
       const handoffId = await handoffRepository.insertHandoff({
@@ -368,6 +375,15 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
           message: `Attachments not read to the end: ${pending.map((attachment) => `${attachment.id} (${attachment.name})`).join(', ')}. Read them with read_handoff_attachment, or close with confirmUnread: true to delete them unread.`,
         });
       }
+      try {
+        await removeAttachmentBodiesOf({
+          blobs: handoffAttachmentBlobs,
+          handoffId,
+          sha256s: attachments.map((attachment) => attachment.sha256),
+        });
+      } catch {
+        return errorResult({ message: HANDOFF_ATTACHMENT_DELETE_FAILED_MESSAGE });
+      }
       const at = instantOf({ clock });
       await unitOfWork.commit({
         operations: [
@@ -388,15 +404,6 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
           }),
         ],
       });
-      try {
-        await removeAttachmentBodiesOf({
-          blobs: handoffAttachmentBlobs,
-          handoffId,
-          sha256s: attachments.map((attachment) => attachment.sha256),
-        });
-      } catch {
-        return errorResult({ message: HANDOFF_ATTACHMENT_DELETE_FAILED_MESSAGE });
-      }
       return simpleResult({
         content: {
           handoffId,

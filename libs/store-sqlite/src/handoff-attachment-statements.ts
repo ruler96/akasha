@@ -89,3 +89,11 @@ export function openHandoffAttachmentBytesStatement({ boxScope, since }: { boxSc
     params: [since, ...visibility.params],
   };
 }
+
+export function expiredHandoffAttachmentIdsStatement({ since }: { since: string }): SqlStatement {
+  return {
+    sql: `SELECT DISTINCT h.id AS handoffId FROM handoffs h JOIN handoff_attachments a ON a.handoff_id = h.id
+      WHERE h.closed_at IS NULL AND h.created_at <= ?`,
+    params: [since],
+  };
+}

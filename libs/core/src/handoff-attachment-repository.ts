@@ -35,4 +35,5 @@ export type HandoffAttachmentRepository = {
   }): WriteOperation;
   deleteOperation({ handoffId }: { handoffId: number }): WriteOperation;
   openBytes({ scope, since }: { scope: GrantScope; since: string }): Promise<number>;
+  expiredHandoffIds({ since }: { since: string }): Promise<number[]>;
 };

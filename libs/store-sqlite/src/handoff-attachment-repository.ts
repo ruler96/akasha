@@ -12,6 +12,7 @@ import {
   handoffAttachmentsStatement,
   insertHandoffAttachmentStatements,
   latestHandoffPickupIdStatement,
+  expiredHandoffAttachmentIdsStatement,
   openHandoffAttachmentBytesStatement,
   recordHandoffAttachmentReadStatement,
 } from './handoff-attachment-statements';
@@ -39,6 +40,8 @@ export function sqlHandoffAttachmentRepository({ database }: { database: SqlData
     recordReadOperation: ({ pickupId, attachmentId, bytesRead, done }) =>
       sqlWriteOperation({ statements: [recordHandoffAttachmentReadStatement({ pickupId, attachmentId, bytesRead, done })] }),
     deleteOperation: ({ handoffId }) => sqlWriteOperation({ statements: deleteHandoffAttachmentsStatements({ handoffId }) }),
+    expiredHandoffIds: async ({ since }) =>
+      (await database.all<{ handoffId: number }>(expiredHandoffAttachmentIdsStatement({ since }))).map((row) => row.handoffId),
     openBytes: async ({ scope, since }) => {
       const row = await database.first<{ bytes: number }>(openHandoffAttachmentBytesStatement({ boxScope: boxScopeOf({ scope }), since }));
       if (row === null) throw new Error(HANDOFF_ATTACHMENT_BYTES_MISSING_MESSAGE);
