@@ -5,17 +5,11 @@ import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OB
 import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '../src/enums';
 import { d1BrainRecoveryEventsOf } from '../src/adapters/d1-brain-recovery-events';
 import { r2MediaBlobStoreOf } from '../src/adapters/media-blob-store';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { serverStoresOf } from '../src/composition/server-stores';
 import type { ServerStores } from '../src/server-stores';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import { d1OwnerDeletionStoreOf } from '../src/adapters/d1-owner-deletion-store';
-import {
-  deleteOauthState,
-  deleteStoredObjects,
-  destroyPreparationsOf,
-  eraseBrain,
-  kvOauthStateStoreOf,
-} from '../src/adapters/owner-deletion-stores';
+import { kvOauthStateStoreOf } from '../src/adapters/owner-deletion-stores';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
 import { queryBrain, withBrain } from './brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
@@ -296,8 +290,8 @@ describe('owner deletion', () => {
 
   it('resumes after an interrupted run: the steps already done count as zero and the rest is removed', async () => {
     const owner = await suspendedStockOwner();
-    await deleteStoredObjects({ bucket: env.MEDIA, ownerId: owner.ownerId });
-    await deleteOauthState({ oauthNamespace: env.OAUTH_KV, ownerId: owner.ownerId });
+    await r2MediaBlobStoreOf({ env, ownerId: owner.ownerId }).deleteAll();
+    await kvOauthStateStoreOf({ oauthNamespace: env.OAUTH_KV }).deleteAll({ ownerId: owner.ownerId });
     const resumed = await planOwnerDeletion({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
     expect(resumed.counts).toMatchObject({
       storedObjects: NOTHING_LEFT,
@@ -316,7 +310,7 @@ describe('owner deletion stores', () => {
   it('erases the brain database of the owner, including its scheduled alarm', async () => {
     const owner = await suspendedStockOwner();
     await withBrain({ owner, work: (_database, storage) => storage.setAlarm(Date.now() + ALARM_DELAY_MILLISECONDS) });
-    await eraseBrain({ env, ownerId: owner.ownerId });
+    await serverStoresOf({ env }).ownerDeletion().brain.erase({ ownerId: owner.ownerId });
     expect(await sourceCountOf({ owner })).toBe(NOTHING_LEFT);
     expect(await withBrain({ owner, work: (_database, storage) => storage.getAlarm() })).toBeNull();
   });
@@ -335,7 +329,7 @@ describe('owner deletion stores', () => {
         deletedBatches.push(batch);
       },
     } as unknown as R2Bucket;
-    const deleted = await deleteStoredObjects({ bucket, ownerId: 'owner-paged' });
+    const deleted = await r2MediaBlobStoreOf({ env: { ...env, MEDIA: bucket }, ownerId: 'owner-paged' }).deleteAll();
     expect(deleted).toBe(PAGED_OBJECT_COUNT);
     expect(deletedBatches.map((batch) => batch.length)).toEqual([OBJECT_DELETE_MAX_KEYS, 1]);
     expect(deletedBatches.flat()).toEqual(keys);
@@ -362,7 +356,7 @@ describe('owner deletion stores', () => {
         deleted.push(name);
       },
     } as unknown as KVNamespace;
-    expect(await deleteOauthState({ oauthNamespace, ownerId })).toBe(ownKeys.length);
+    expect(await kvOauthStateStoreOf({ oauthNamespace }).deleteAll({ ownerId })).toBe(ownKeys.length);
     expect(deleted.toSorted()).toEqual(ownKeys.toSorted());
   });
 
@@ -376,7 +370,12 @@ describe('owner deletion stores', () => {
         },
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-    await destroyPreparationsOf({ namespace, ownerId: 'owner-one', sha256s: [SHA256, SHA256_STAGED] });
+    await serverStoresOf({ env: { ...env, MEDIA_PREPARER: namespace } })
+      .ownerDeletion()
+      .brain.destroyPreparations({
+        ownerId: 'owner-one',
+        sha256s: [SHA256, SHA256_STAGED],
+      });
     expect(destroyed).toEqual([`owner-one:${SHA256}`, `owner-one:${SHA256_STAGED}`]);
   });
 
@@ -392,14 +391,23 @@ describe('owner deletion stores', () => {
         },
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-    await expect(destroyPreparationsOf({ namespace, ownerId: 'owner-one', sha256s: [SHA256, SHA256_STAGED] })).rejects.toThrow(
-      'container busy',
-    );
+    await expect(
+      serverStoresOf({ env: { ...env, MEDIA_PREPARER: namespace } })
+        .ownerDeletion()
+        .brain.destroyPreparations({
+          ownerId: 'owner-one',
+          sha256s: [SHA256, SHA256_STAGED],
+        }),
+    ).rejects.toThrow('container busy');
     expect(settled).toEqual([`owner-one:${SHA256_STAGED}`]);
   });
 
   it('does nothing when the deployment has no preparation container', async () => {
-    await expect(destroyPreparationsOf({ namespace: undefined, ownerId: 'owner-one', sha256s: [SHA256] })).resolves.toBeUndefined();
+    await expect(
+      serverStoresOf({ env: { ...env, MEDIA_PREPARER: undefined } })
+        .ownerDeletion()
+        .brain.destroyPreparations({ ownerId: 'owner-one', sha256s: [SHA256] }),
+    ).resolves.toBeUndefined();
   });
 
   it('removes an orphan blob that no media row references', async () => {
@@ -414,7 +422,7 @@ describe('owner deletion stores', () => {
   it('deletes only the objects under the owner prefix', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
-    const deleted = await deleteStoredObjects({ bucket: env.MEDIA, ownerId: owner.ownerId });
+    const deleted = await r2MediaBlobStoreOf({ env, ownerId: owner.ownerId }).deleteAll();
     expect(deleted).toBe(2);
     expect(await mediaObjectKeysOf({ ownerId: rival.ownerId })).toHaveLength(2);
   });
@@ -422,7 +430,7 @@ describe('owner deletion stores', () => {
   it('deletes the OAuth grants and tokens of the owner only', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
-    const deleted = await deleteOauthState({ oauthNamespace: env.OAUTH_KV, ownerId: owner.ownerId });
+    const deleted = await kvOauthStateStoreOf({ oauthNamespace: env.OAUTH_KV }).deleteAll({ ownerId: owner.ownerId });
     expect(deleted).toBe(2);
     expect(await oauthKeysOf({ ownerId: owner.ownerId })).toEqual([]);
     expect(await oauthKeysOf({ ownerId: rival.ownerId })).toHaveLength(2);

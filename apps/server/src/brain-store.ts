@@ -30,7 +30,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
 import type { VerificationFlight } from './context';
 import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
-import { BRAIN_MIGRATIONS, applyBrainSchema } from './adapters/brain-schema';
+import { BRAIN_MIGRATIONS, applyBrainSchema } from '@akasha/store-sqlite';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runChunkEdgeSlice } from './chunk-edge-runner';
 import { sha256Hex } from './sha256-hex';

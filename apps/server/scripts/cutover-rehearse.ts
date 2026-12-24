@@ -24,7 +24,7 @@ import { serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { issueOwnerTokens, refreshOwnerTokensInto, type OwnerTokens } from './owner-tokens';
-import { abortAfterMilliseconds, freePortOf, httpFetch, monotonicMilliseconds, waitMilliseconds } from './adapters/node-adapters';
+import { httpFetchOf, deadlineOf, freePortFinderOf, pauseOf, stopwatchOf } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
   ExportInputFile,
@@ -83,6 +83,12 @@ enum ProtocolMethod {
 }
 
 const execFileAsync = promisify(execFile);
+const httpFetch = httpFetchOf();
+const deadline = deadlineOf();
+const freePortFinder = freePortFinderOf();
+const pause = pauseOf();
+const pauseSignal = new AbortController().signal;
+const stopwatch = stopwatchOf();
 const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
 const MAIN_REFERENCE = 'origin/main';
@@ -186,14 +192,14 @@ async function isServing({ origin }: { origin: string }): Promise<boolean> {
 async function waitUntilServing({ origin, attempt }: { origin: string; attempt: number }): Promise<void> {
   if (attempt >= SERVER_START_ATTEMPTS) throw new Error('The local server did not start');
   if (await isServing({ origin })) return;
-  await waitMilliseconds({ milliseconds: SERVER_START_POLL_MILLISECONDS });
+  await pause({ milliseconds: SERVER_START_POLL_MILLISECONDS, signal: pauseSignal });
   return waitUntilServing({ origin, attempt: attempt + 1 });
 }
 
 async function waitUntilStopped({ origin, attempt }: { origin: string; attempt: number }): Promise<void> {
   if (attempt >= SERVER_START_ATTEMPTS) throw new Error('The local server did not stop');
   if (!(await isServing({ origin }))) return;
-  await waitMilliseconds({ milliseconds: SERVER_START_POLL_MILLISECONDS });
+  await pause({ milliseconds: SERVER_START_POLL_MILLISECONDS, signal: pauseSignal });
   return waitUntilStopped({ origin, attempt: attempt + 1 });
 }
 
@@ -292,28 +298,28 @@ async function callTool({
   attempt?: number;
 }): Promise<ToolReply> {
   const body = JSON.stringify({ jsonrpc: JSON_RPC_VERSION, id: 1, method: ProtocolMethod.ToolsCall, params: { name, arguments: args } });
-  const startedAt = monotonicMilliseconds();
+  const startedAt = stopwatch.monotonicMilliseconds();
   const response = await httpFetch(`${origin}${RESOURCE_ROUTE}`, {
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}`, connection: ConnectionHeader.Close },
     body,
-    signal: abortAfterMilliseconds({ milliseconds: REQUEST_TIMEOUT_MILLISECONDS }),
+    signal: deadline.signalAfter({ milliseconds: REQUEST_TIMEOUT_MILLISECONDS }),
   }).catch((error: unknown) => {
     const bytes = new TextEncoder().encode(body).length;
     const reason = failureReasonOf({ error });
-    console.log(`${name} attempt ${attempt} got no answer in ${Math.round(monotonicMilliseconds() - startedAt)} ms: ${reason}`);
+    console.log(`${name} attempt ${attempt} got no answer in ${Math.round(stopwatch.monotonicMilliseconds() - startedAt)} ms: ${reason}`);
     if (error instanceof Error && error.name === FailureName.Timeout)
       throw new RetryableRequestError(`${name} request of ${bytes} bytes did not respond in ${REQUEST_TIMEOUT_SECONDS} s`);
     if (RETRYABLE_CONNECTION_FAILURES.some((code) => code === reason))
       throw new RetryableRequestError(`${name} request of ${bytes} bytes failed: ${reason}`);
     throw new Error(`${name} request of ${bytes} bytes failed: ${reason}`);
   });
-  console.log(`${name} attempt ${attempt} answered ${response.status} in ${Math.round(monotonicMilliseconds() - startedAt)} ms`);
+  console.log(`${name} attempt ${attempt} answered ${response.status} in ${Math.round(stopwatch.monotonicMilliseconds() - startedAt)} ms`);
   if (response.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     const waitingMilliseconds = retryAfterMillisecondsOf({ response });
     await response.arrayBuffer();
     console.log(`${name} rate limited on attempt ${attempt}; waiting ${waitingMilliseconds} ms before attempt ${attempt + 1}`);
-    await waitMilliseconds({ milliseconds: waitingMilliseconds });
+    await pause({ milliseconds: waitingMilliseconds, signal: pauseSignal });
     return callTool({ origin, token, name, args, attempt: attempt + 1 });
   }
   if (response.status === UNAUTHORIZED_STATUS)
@@ -360,7 +366,7 @@ async function restoreRecords({
   const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
   const commitMilliseconds = await batches.reduce<Promise<number>>(async (previous, batch, index) => {
     await previous;
-    const startedAt = monotonicMilliseconds();
+    const startedAt = stopwatch.monotonicMilliseconds();
     console.log(`Restore batch ${index + 1} of ${batches.length}: ${batch.length} records, ${importBatchBytes({ items: batch })} bytes`);
     const reply = await sendBatchOf({
       origin,
@@ -371,9 +377,9 @@ async function restoreRecords({
       isLastBatch: index === batches.length - 1,
     });
     if (reply.isError) throw new Error(`Restore refused at batch ${index + 1} of ${batches.length}`);
-    const elapsedMilliseconds = monotonicMilliseconds() - startedAt;
+    const elapsedMilliseconds = stopwatch.monotonicMilliseconds() - startedAt;
     console.log(`Restore batch ${index + 1} of ${batches.length} answered in ${Math.round(elapsedMilliseconds)} ms`);
-    await waitMilliseconds({ milliseconds: paceMillisecondsOf({ elapsedMilliseconds }) });
+    await pause({ milliseconds: paceMillisecondsOf({ elapsedMilliseconds }), signal: pauseSignal });
     return elapsedMilliseconds;
   }, Promise.resolve(0));
   console.log(
@@ -582,7 +588,7 @@ async function main(): Promise<void> {
       directory: mainDirectory,
       failure: 'pnpm install failed on main',
     });
-    const port = await freePortOf();
+    const port = await freePortFinder.freePort();
     const mainOutcome = await runMainPhase({
       port,
       mainServerDirectory,

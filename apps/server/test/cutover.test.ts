@@ -13,7 +13,7 @@ import {
   restoreRecordSchema,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BRAIN_MIGRATIONS, applyBrainSchema } from '../src/adapters/brain-schema';
+import { BRAIN_MIGRATIONS, applyBrainSchema } from '@akasha/store-sqlite';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { queryBrain, withBrain } from './brain';
 import { exportEverything, type ExportedRecord } from './export-everything';

@@ -46,7 +46,7 @@ export async function handleBrainRecoveryOperator({
   timingSafeComparer: TimingSafeComparer;
 }): Promise<Response> {
   const expected = ports.operatorToken;
-  const isTokenUnconfigured = expected === undefined || expected === '';
+  const isTokenUnconfigured = expected === null || expected === '';
   if (isTokenUnconfigured) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
   if (!(await isAuthorized({ request, expected, timingSafeComparer })))
     return textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });

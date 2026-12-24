@@ -20,10 +20,12 @@ import {
   Tool,
   type SearchOutcome,
 } from '@akasha/core';
-import { httpFetchOf, pauseFor } from './adapters/node-adapters';
+import { httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
 
 const httpFetch = httpFetchOf();
+const pause = pauseOf();
+const pauseSignal = new AbortController().signal;
 const execute = promisify(execFile);
 
 const [PORT, INSPECTOR_PORT] = await freePortsOf({ count: 2 });
@@ -215,7 +217,7 @@ function startSampler({ sample }: { sample: () => Promise<number> }): { stop: ()
   const loop = (async () => {
     while (state.running) {
       state.peak = Math.max(state.peak, await sample().catch(() => 0));
-      await pauseFor({ milliseconds: SAMPLE_INTERVAL_MILLISECONDS });
+      await pause({ milliseconds: SAMPLE_INTERVAL_MILLISECONDS, signal: pauseSignal });
     }
   })();
   return {
@@ -234,7 +236,7 @@ async function waitForServer(): Promise<void> {
       () => true,
       () => false,
     );
-    if (!answered) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
+    if (!answered) await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: pauseSignal });
     return answered;
   }, Promise.resolve(false));
   if (!reachable) throw new Error('wrangler dev did not answer');
@@ -512,7 +514,7 @@ async function waitUntilSettled({ ownerId, sourceId, sha256 }: { ownerId: string
   const settled = await Array.from({ length: STATUS_POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous) => {
     if (await previous) return true;
     const done = await isSettled({ ownerId, sourceId, sha256 });
-    if (!done) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
+    if (!done) await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: pauseSignal });
     return done;
   }, Promise.resolve(false));
   if (!settled) throw new Error(`Source ${sourceId} did not settle`);

@@ -18,3 +18,5 @@ export function withProviderBudget<Value>({
   });
   return Promise.race([work, expiry]).finally(() => cancellation.abort());
 }
+
+export type Deadline = { signalAfter: ({ milliseconds }: { milliseconds: number }) => AbortSignal };

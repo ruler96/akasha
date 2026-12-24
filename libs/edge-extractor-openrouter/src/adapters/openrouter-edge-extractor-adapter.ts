@@ -47,11 +47,11 @@ const completionSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }) })),
 });
 
-export type OpenRouterCompletion = { content: string; costUsd: number };
+type OpenRouterCompletion = { content: string; costUsd: number };
 
-export type OpenRouterMessage = { role: string; content: string };
+type OpenRouterMessage = { role: string; content: string };
 
-export type OpenRouterResponseFormat = { name: string; strict: boolean; schema: Record<string, unknown> };
+type OpenRouterResponseFormat = { name: string; strict: boolean; schema: Record<string, unknown> };
 
 function requestBodyOf({
   model,
@@ -90,7 +90,7 @@ function invalidResponseOf({ costUsd, invalidPath }: { costUsd: number; invalidP
   return { reason: EdgeExtractionFailureReason.InvalidResponse, costUsd, invalidPath };
 }
 
-export function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: string }): ParseResult<T> {
+function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: string }): ParseResult<T> {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -102,7 +102,7 @@ export function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; t
   return { invalidPath: firstFieldOf({ error: parsed.error, fallback: ROOT_INVALID_PATH }) };
 }
 
-export async function openRouterCompletionOf({
+async function openRouterCompletionOf({
   apiKey,
   baseUrl,
   fetcher,

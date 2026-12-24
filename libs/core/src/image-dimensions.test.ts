@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { imageDimensionsOf } from './image-dimensions';
+import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, MEDIA_VISION_MIN_DIMENSION_PIXELS } from './constants';
+import { imageDimensionsOf, imageTooSmallReasonOf } from './image-dimensions';
 
 const pngHeaderOf = ({ width, height }: { width: number; height: number }): Uint8Array => {
   const header = new Uint8Array(24);
@@ -23,5 +24,16 @@ describe('imageDimensionsOf', () => {
   it('answers null for formats it does not read and for truncated headers', () => {
     expect(imageDimensionsOf({ bytes: new TextEncoder().encode('GIF89a......') })).toBeNull();
     expect(imageDimensionsOf({ bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xc0]) })).toBeNull();
+  });
+});
+
+describe('imageTooSmallReasonOf', () => {
+  it('returns null when the image is null or at least the vision minimum on its short side', () => {
+    expect(imageTooSmallReasonOf({ dimensions: null })).toBeNull();
+    expect(imageTooSmallReasonOf({ dimensions: { width: 100, height: MEDIA_VISION_MIN_DIMENSION_PIXELS } })).toBeNull();
+  });
+
+  it('names the size of an image below the vision minimum on its short side', () => {
+    expect(imageTooSmallReasonOf({ dimensions: { width: 1, height: 1 } })).toBe(`${MEDIA_IMAGE_TOO_SMALL_MESSAGE} (1x1)`);
   });
 });

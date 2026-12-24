@@ -98,7 +98,12 @@ const INFRA_API_NAMES: string[] = [
 const INFRA_MODULE_PREFIXES: string[] = ['node:'];
 const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
 const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
-const INFRA_ENTRY_FILES: string[] = ['apps/server/src/brain-store.ts', 'apps/server/src/env.d.ts', 'apps/media-container/src/main.ts'];
+const INFRA_ENTRY_FILES: string[] = [
+  'apps/server/src/brain-store.ts',
+  'apps/server/src/media-preparation-container.ts',
+  'apps/server/src/env.d.ts',
+  'apps/media-container/src/main.ts',
+];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
 const ADAPTER_PACKAGE_DETAIL = 'business code imports an adapter package';
 const ADAPTER_IMPORT_DETAIL = 'business code imports an adapters folder';
@@ -109,9 +114,11 @@ const COMPOSITION_INFRA_SYMBOLS: { file: string; symbols: string[] }[] = [
     file: 'apps/server/src/index.ts',
     symbols: ['BrainStore', 'default', 'preparationPortOf', 'serverPortsOf', 'sqlErrorCauseExposedOf', 'brainDependenciesOf'],
   },
+  { file: 'apps/server/src/composition/server-stores.ts', symbols: ['serverStoresOf'] },
 ];
 const COMPOSITION_ROOTS = [
   'apps/server/src/index.ts',
+  'apps/server/src/composition/server-stores.ts',
   'apps/server/e2e/worker.ts',
   'apps/server/e2e/run.ts',
   'apps/media-container/e2e/run.ts',
@@ -186,6 +193,8 @@ const CORE_ADAPTER_ROLE_DETAIL = 'declares the adapter role in libs/core';
 const ADAPTER_PLACEMENT_DETAIL = 'placed outside apps, tools and the adapter package';
 const ADAPTER_FOLDER_DETAIL = 'named like an adapter outside an adapters folder';
 const ADAPTER_EXPORT_DETAIL = 'exports more than factory functions';
+const PORT_ENFORCED_ADAPTER_ROOTS = ['apps/server/src/adapters/', 'apps/server/scripts/adapters/', 'apps/server/e2e/adapters/'];
+const ADAPTER_PORT_DETAIL = 'exports a function or class that is not a port of the domain';
 const ADAPTER_CORE_NAME_DETAIL = 'named like an adapter inside libs/core';
 const STORE_PACKAGE = '@akasha/store-sqlite';
 const STORE_IMPORT_PATTERN = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'@akasha\/store-sqlite';/g;
@@ -761,12 +770,16 @@ function isExportedValueStatement({ statement }: { statement: ts.Statement }): b
   const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
   if (modifiers === undefined) return false;
   const isExported = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
-  return isExported && (ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement) || ts.isVariableStatement(statement));
+  return isExported && (ts.isEnumDeclaration(statement) || ts.isVariableStatement(statement));
 }
 
 export function adapterPlacementViolationsOf({ file }: { file: string }): Violation[] {
   if (!ADAPTER_NAMED_FILE_PATTERN.test(file) || ADAPTERS_FOLDER_PATTERN.test(file)) return [];
   return [{ file, rule: Rule.AdapterFile, detail: ADAPTER_FOLDER_DETAIL }];
+}
+
+function isAdapterCandidate({ file }: { file: string }): boolean {
+  return (ADAPTER_FILE_PATTERN.test(file) || (ADAPTERS_FOLDER_PATTERN.test(file) && !TEST_PATTERN.test(file))) && !TEST_PATTERN.test(file);
 }
 
 export function adapterFileViolationsOf({
@@ -781,7 +794,7 @@ export function adapterFileViolationsOf({
   if (file.startsWith(`${CORE_DIRECTORY}/`)) {
     return ADAPTER_FILE_PATTERN.test(file) ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_CORE_NAME_DETAIL }] : [];
   }
-  if (!ADAPTER_FILE_PATTERN.test(file)) return [];
+  if (!isAdapterCandidate({ file })) return [];
   const isPlacedInAllowedPackage = isInAdapterDirectory({ file, adapterDirectories });
   const placementViolations: Violation[] = isPlacedInAllowedPackage
     ? []
@@ -790,6 +803,57 @@ export function adapterFileViolationsOf({
     .statements.filter((statement) => isExportedValueStatement({ statement }))
     .map(() => ({ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }));
   return [...placementViolations, ...exportViolations];
+}
+
+const PROMISE_TYPE_NAME = 'Promise';
+
+function returnedTypeNameOf({ declaration }: { declaration: ts.FunctionDeclaration }): string | null {
+  const returned = declaration.type;
+  if (returned === undefined || !ts.isTypeReferenceNode(returned)) return null;
+  if (returned.typeName.getText() !== PROMISE_TYPE_NAME) return returned.typeName.getText();
+  const [awaited] = returned.typeArguments === undefined ? [] : returned.typeArguments;
+  if (awaited === undefined || !ts.isTypeReferenceNode(awaited)) return null;
+  return awaited.typeName.getText();
+}
+
+function isPortFunction({ declaration, domainPortNames }: { declaration: ts.FunctionDeclaration; domainPortNames: string[] }): boolean {
+  const name = declaration.name === undefined ? '' : declaration.name.text;
+  if (domainPortNames.some((portName) => `${SYSTEM_PREFIX}${portName}` === name)) return true;
+  const returnedName = returnedTypeNameOf({ declaration });
+  return returnedName !== null && domainPortNames.includes(returnedName);
+}
+
+function implementsPortOf({ declaration, domainPortNames }: { declaration: ts.ClassDeclaration; domainPortNames: string[] }): boolean {
+  const implemented = declaration.heritageClauses === undefined ? [] : declaration.heritageClauses.flatMap((clause) => clause.types);
+  return implemented.some((type) => domainPortNames.includes(type.expression.getText()));
+}
+
+function isExportedStatement({ statement }: { statement: ts.Statement }): boolean {
+  const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
+  return modifiers !== undefined && modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+}
+
+export function adapterPortViolationsOf({
+  file,
+  text,
+  domainPortNames,
+  adapterDirectories = [],
+}: {
+  file: string;
+  text: string;
+  domainPortNames: string[];
+  adapterDirectories?: string[];
+}): Violation[] {
+  if (!isAdapterCandidate({ file }) || !isInAdapterDirectory({ file, adapterDirectories })) return [];
+  if (!PORT_ENFORCED_ADAPTER_ROOTS.some((root) => file.startsWith(root))) return [];
+  return sourceOf({ file, text })
+    .statements.filter((statement) => isExportedStatement({ statement }))
+    .flatMap((statement): ts.Statement[] => {
+      if (ts.isFunctionDeclaration(statement)) return isPortFunction({ declaration: statement, domainPortNames }) ? [] : [statement];
+      if (ts.isClassDeclaration(statement)) return implementsPortOf({ declaration: statement, domainPortNames }) ? [] : [statement];
+      return [];
+    })
+    .map(() => ({ file, rule: Rule.AdapterFile, detail: ADAPTER_PORT_DETAIL }));
 }
 
 export function processorImportViolationsOf({
@@ -917,6 +981,12 @@ export function portNamesOf({ sources }: { sources: { file: string; text: string
     .filter(({ file }) => file.startsWith(`${CORE_DIRECTORY}/src/`))
     .flatMap(({ text }) => namesMatchedBy({ text, pattern: CORE_TYPE_EXPORT_PATTERN }));
   return coreTypeNames.filter((name) => exportedSystemNames.includes(`${SYSTEM_PREFIX}${name}`));
+}
+
+function domainPortNamesOf({ sources }: { sources: { file: string; text: string }[] }): string[] {
+  return sources
+    .filter(({ file }) => isProductionSource({ file }) && !ADAPTERS_FOLDER_PATTERN.test(file))
+    .flatMap(({ text }) => namesMatchedBy({ text, pattern: EXPORTED_TYPE_PATTERN }));
 }
 
 function portSystemNamesOf({ sources }: { sources: { file: string; text: string }[] }): string[] {
@@ -1093,7 +1163,7 @@ function runtimeManifestsOf({ root }: { root: string }): string[] {
 }
 
 const ROOT_CONTENT_DETAIL = 'exports domain logic from a composition root; roots hold only wiring';
-const ROOT_WIRING_BASE_PATTERN = /BrainStore|DurableObject/;
+const ROOT_WIRING_BASE_PATTERN = /BrainStore|MediaPreparationContainer|DurableObject/;
 const ENVIRONMENT_PARAMETER_PATTERN = /\benv\b/;
 
 function isWiringClass({ declaration, sourceFile }: { declaration: ts.ClassDeclaration; sourceFile: ts.SourceFile }): boolean {
@@ -1504,6 +1574,7 @@ export function checkRepository({ root }: { root: string }): Report {
     text: readFileSync(join(root, file), 'utf8'),
   }));
   const portNames = portNamesOf({ sources });
+  const domainPortNames = domainPortNamesOf({ sources });
   const portTypeNames = sources.filter(({ file }) => file.startsWith('libs/')).flatMap(({ text }) => exportedTypeNamesOf({ text }));
   const systemNames = portSystemNamesOf({ sources });
   const manifests = packageManifestsOf({ root });
@@ -1519,7 +1590,7 @@ export function checkRepository({ root }: { root: string }): Report {
     ...sources
       .filter(({ file }) => SOURCE_PATTERN.test(file))
       .flatMap(({ file, text }) =>
-        typeScriptViolationsOf({ file, text, packageDirs, runtimeAllowed, portNames, systemNames, adapterDirectories }),
+        typeScriptViolationsOf({ file, text, packageDirs, runtimeAllowed, portNames, systemNames, adapterDirectories, domainPortNames }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
   ];
@@ -1540,6 +1611,7 @@ function typeScriptViolationsOf({
   portNames,
   systemNames,
   adapterDirectories,
+  domainPortNames,
 }: {
   file: string;
   text: string;
@@ -1548,6 +1620,7 @@ function typeScriptViolationsOf({
   portNames: string[];
   systemNames: string[];
   adapterDirectories: string[];
+  domainPortNames: string[];
 }): Violation[] {
   return [
     ...importViolationsOf({ file, text, packageDirs }),
@@ -1561,6 +1634,7 @@ function typeScriptViolationsOf({
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories }),
     ...adapterImportDirectionViolationsOf({ file, text }),
     ...adapterFileViolationsOf({ file, text, adapterDirectories }),
+    ...adapterPortViolationsOf({ file, text, domainPortNames, adapterDirectories }),
     ...adapterPlacementViolationsOf({ file }),
     ...vendorNameViolationsOf({ file, text }),
     ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 const sources = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 const ROUTING_MODULE = '../src/brain-routing.ts';
-const BRAIN_STUB_MODULE = '../src/adapters/durable-object-stubs.ts';
+const BRAIN_STUB_MODULE = '../src/adapters/durable-object-stubs-adapter.ts';
 const ENVIRONMENT_DECLARATION = '../src/env.d.ts';
 const BRAIN_BINDING = /\bBRAIN\b|\bBindingName\.Brain\b/;
 const CONFIGURATION_MODULE = '../src/configuration.ts';
@@ -13,7 +13,7 @@ const OBJECT_ID_FACTORIES = /\b(idFromName|idFromString|newUniqueId|getByName|ge
 const NAMESPACE_TYPE = /\bDurableObjectNamespace\b/;
 const REMOVED_SECRET = /OWNER_SECRET/;
 const ACCOUNT_CAPABILITY_CONSTRUCTION = /new AccountCapability\b/;
-const SERVER_STORES_MODULE = '../src/adapters/server-stores.ts';
+const SERVER_STORES_MODULE = '../src/composition/server-stores.ts';
 const ACCOUNT_CAPABILITY_FACTORY = /\baccountCapabilityOf\b/;
 const ACCOUNT_RESOURCES = /\b(DIRECTORY|OAUTH_KV|OAUTH_PROVIDER|getOAuthApi|OAuthHelpers)\b/;
 const BRAIN_SIDE_MODULES = [

@@ -45,6 +45,18 @@ export type SelectionResult =
   | { outcome: SelectionOutcome.BoxNotFound }
   | { outcome: SelectionOutcome.ApprovalRequired; approvalUrl: string; boxesNeedingApproval: string[] };
 
+export function selectionOfGrant({
+  selections,
+  grantId,
+}: {
+  selections: GrantSelection[];
+  grantId: string;
+}): ConnectionBoxSelection | null {
+  const found = selections.find((candidate) => candidate.grantId === grantId);
+  if (found === undefined) return null;
+  return found.selection;
+}
+
 export function boxesOfSelection({ selection }: { selection: ConnectionBoxSelection | null }): string[] {
   if (selection === null) return [];
   return selection.boxes;

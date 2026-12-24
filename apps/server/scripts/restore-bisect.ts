@@ -19,7 +19,7 @@ import {
 import { z } from 'zod';
 import { RESOURCE_ROUTE } from '../src/constants';
 import { serverRecordDigest } from '../src/sha256-hex';
-import { abortAfterMilliseconds, freePortOf, httpFetch, waitMilliseconds } from './adapters/node-adapters';
+import { httpFetchOf, deadlineOf, freePortFinderOf, pauseOf } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
   ExportInputFile,
@@ -62,6 +62,11 @@ type LegacyRecord = z.infer<typeof restoreLegacyRecordSchema>;
 type Probe = (candidates: LegacyRecord[]) => Promise<boolean>;
 
 const execFileAsync = promisify(execFile);
+const httpFetch = httpFetchOf();
+const deadline = deadlineOf();
+const freePortFinder = freePortFinderOf();
+const pause = pauseOf();
+const pauseSignal = new AbortController().signal;
 const TEXT_ENCODER = new TextEncoder();
 const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
@@ -171,7 +176,7 @@ async function applyMigrations({
 }
 
 async function isServing({ origin }: { origin: string }): Promise<boolean> {
-  return httpFetch(`${origin}${RESOURCE_ROUTE}`, { signal: abortAfterMilliseconds({ milliseconds: PROBE_MILLISECONDS }) }).then(
+  return httpFetch(`${origin}${RESOURCE_ROUTE}`, { signal: deadline.signalAfter({ milliseconds: PROBE_MILLISECONDS }) }).then(
     () => true,
     () => false,
   );
@@ -180,14 +185,14 @@ async function isServing({ origin }: { origin: string }): Promise<boolean> {
 async function waitUntilServing({ origin, attempt }: { origin: string; attempt: number }): Promise<void> {
   if (attempt >= SERVER_START_ATTEMPTS) throw new Error('The local server did not start');
   if (await isServing({ origin })) return;
-  await waitMilliseconds({ milliseconds: SERVER_START_POLL_MILLISECONDS });
+  await pause({ milliseconds: SERVER_START_POLL_MILLISECONDS, signal: pauseSignal });
   return waitUntilServing({ origin, attempt: attempt + 1 });
 }
 
 async function waitUntilStopped({ origin, attempt }: { origin: string; attempt: number }): Promise<void> {
   if (attempt >= SERVER_START_ATTEMPTS) throw new Error('The local server did not stop');
   if (!(await isServing({ origin }))) return;
-  await waitMilliseconds({ milliseconds: SERVER_START_POLL_MILLISECONDS });
+  await pause({ milliseconds: SERVER_START_POLL_MILLISECONDS, signal: pauseSignal });
   return waitUntilStopped({ origin, attempt: attempt + 1 });
 }
 
@@ -225,14 +230,14 @@ async function outcomeOfRestore({
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${tokens.accessToken}` },
     body,
-    signal: timeoutMilliseconds === undefined ? undefined : abortAfterMilliseconds({ milliseconds: timeoutMilliseconds }),
+    signal: timeoutMilliseconds === undefined ? undefined : deadline.signalAfter({ milliseconds: timeoutMilliseconds }),
   }).then(
     (response) => response,
     (error: unknown) => (failureNameOf({ error }) === 'TimeoutError' ? RoundOutcome.TimedOut : RoundOutcome.Dropped),
   );
   if (!(reply instanceof Response)) return reply;
   if (reply.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
-    await waitMilliseconds({ milliseconds: retryAfterMillisecondsOf({ response: reply }) });
+    await pause({ milliseconds: retryAfterMillisecondsOf({ response: reply }), signal: pauseSignal });
     return outcomeOfRestore({ origin, tokens, records, timeoutMilliseconds, attempt: attempt + 1 });
   }
   if (reply.status === UNAUTHORIZED_STATUS) throw new UnauthorizedRequestError('Restore probe refused with HTTP 401');
@@ -341,7 +346,7 @@ async function outcomeOf({
   const persistDirectory = mkdtempSync(join(stateDirectory, 'persist-'));
   await applyMigrations({ serverDirectory, persistDirectory });
   const logDescriptor = openSync(join(persistDirectory, 'server.log'), 'a');
-  const port = await freePortOf();
+  const port = await freePortFinder.freePort();
   const origin = `http://localhost:${port}`;
   const server = spawn(
     join(serverDirectory, WRANGLER_BINARY),

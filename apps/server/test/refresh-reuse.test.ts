@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { serverStoresOf } from '../src/composition/server-stores';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';

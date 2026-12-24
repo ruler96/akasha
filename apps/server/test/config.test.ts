@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import {
-  openRouterBaseUrlOf,
-  optionalBindingOf,
-  publicOriginOf,
-  requiredBindingOf,
-  trustedRedirectUrisOf,
-} from '../src/adapters/environment';
+import { serverConfigurationOf } from '../src/adapters/environment';
+import { serverStoresOf } from '../src/composition/server-stores';
 import {
   BindingName,
   ConfigKey,
   ConfigurationError,
   isExtensionOriginOf,
   presentConfigOf,
+  requiredBindingOf,
   requiredConfigOf,
   urlConfigOf,
 } from '../src/configuration';
@@ -59,43 +55,6 @@ describe('presentConfigOf', () => {
   });
 });
 
-describe('requiredBindingOf', () => {
-  it('returns a bound binding', () => {
-    const directory = { prepare: () => null };
-    expect(requiredBindingOf({ env: { DIRECTORY: directory } as unknown as Cloudflare.Env, name: BindingName.Directory })).toBe(directory);
-  });
-
-  it('throws a typed configuration error for a missing binding', () => {
-    expect(() => requiredBindingOf({ env: {} as Cloudflare.Env, name: BindingName.Directory })).toThrow(ConfigurationError);
-  });
-});
-
-describe('publicOriginOf', () => {
-  it('returns the configured public origin', () => {
-    expect(publicOriginOf({ env: { PUBLIC_ORIGIN: 'https://akasha.example' } as Cloudflare.Env })).toBe('https://akasha.example');
-  });
-
-  it('throws a typed configuration error when the public origin is missing', () => {
-    expect(() => publicOriginOf({ env: {} as Cloudflare.Env })).toThrow(ConfigurationError);
-  });
-});
-
-describe('optionalBindingOf', () => {
-  it('returns undefined for a binding that is not configured', () => {
-    expect(optionalBindingOf({ env: {} as Cloudflare.Env, name: BindingName.AuthorizeLimiter })).toBeUndefined();
-  });
-});
-
-describe('trustedRedirectUrisOf', () => {
-  it('returns the configured allowlist, empty included', () => {
-    expect(trustedRedirectUrisOf({ env: { TRUSTED_REDIRECT_URIS: '' } as Cloudflare.Env })).toBe('');
-  });
-
-  it('throws a typed configuration error when the allowlist is missing', () => {
-    expect(() => trustedRedirectUrisOf({ env: {} as Cloudflare.Env })).toThrow(ConfigurationError);
-  });
-});
-
 describe('isExtensionOriginOf', () => {
   it('recognises any chrome-extension origin', () => {
     expect(isExtensionOriginOf({ origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' })).toBe(true);
@@ -129,8 +88,58 @@ describe('urlConfigOf', () => {
   });
 });
 
-describe('openRouterBaseUrlOf', () => {
-  it('fails when the OPENROUTER_BASE_URL variable is not set', () => {
-    expect(() => openRouterBaseUrlOf({ env: { OPENROUTER_BASE_URL: undefined } as unknown as Cloudflare.Env })).toThrow(ConfigurationError);
+describe('requiredBindingOf', () => {
+  it('returns a bound binding', () => {
+    const directory = { prepare: () => null };
+    expect(requiredBindingOf({ name: BindingName.Directory, value: directory })).toBe(directory);
+  });
+
+  it('throws naming the binding when it is missing', () => {
+    expect(() => requiredBindingOf({ name: BindingName.Directory, value: undefined })).toThrow('Missing binding: DIRECTORY');
+  });
+
+  it('fails the server assembly when env.DIRECTORY is missing in the deployment', () => {
+    expect(() => serverStoresOf({ env: { OAUTH_KV: {}, BRAIN: {} } as unknown as Cloudflare.Env })).toThrow('Missing binding: DIRECTORY');
+  });
+});
+
+describe('serverConfigurationOf', () => {
+  const COMPLETE_ENV = {
+    PUBLIC_ORIGIN: 'https://akasha.example',
+    TRUSTED_REDIRECT_URIS: '',
+    OPENROUTER_BASE_URL: 'https://openrouter.ai/api/v1',
+  } as Cloudflare.Env;
+
+  it('returns the configured values, with an empty allowlist kept as configured', () => {
+    expect(serverConfigurationOf({ env: COMPLETE_ENV })).toEqual({
+      publicOrigin: 'https://akasha.example',
+      trustedRedirectUris: '',
+      modelGatewayBaseUrl: 'https://openrouter.ai/api/v1',
+      operatorToken: null,
+    });
+  });
+
+  it('returns the operator token when it is set', () => {
+    expect(serverConfigurationOf({ env: { ...COMPLETE_ENV, OPERATOR_TOKEN: 'secret-token' } as Cloudflare.Env }).operatorToken).toBe(
+      'secret-token',
+    );
+  });
+
+  it('throws a typed configuration error when the public origin is missing', () => {
+    expect(() => serverConfigurationOf({ env: { ...COMPLETE_ENV, PUBLIC_ORIGIN: undefined } as unknown as Cloudflare.Env })).toThrow(
+      ConfigurationError,
+    );
+  });
+
+  it('throws a typed configuration error when the allowlist is missing', () => {
+    expect(() =>
+      serverConfigurationOf({ env: { ...COMPLETE_ENV, TRUSTED_REDIRECT_URIS: undefined } as unknown as Cloudflare.Env }),
+    ).toThrow(ConfigurationError);
+  });
+
+  it('throws a typed configuration error when the OpenRouter base URL is missing, so a deploy without it fails loudly', () => {
+    expect(() => serverConfigurationOf({ env: { ...COMPLETE_ENV, OPENROUTER_BASE_URL: undefined } as unknown as Cloudflare.Env })).toThrow(
+      ConfigurationError,
+    );
   });
 });
