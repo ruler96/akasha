@@ -1,4 +1,3 @@
-import { importBatchBytes } from '@akasha/core';
 import { z } from 'zod';
 
 export enum ExportInputFile {
@@ -33,10 +32,6 @@ export function jsonLinesOf({ text }: { text: string }): unknown[] {
     .split(JSON_LINES_SEPARATOR)
     .filter((line) => line !== '')
     .map((line) => JSON.parse(line) as unknown);
-}
-
-export function oversizedRecordsOf<Item>({ records, maxBytes }: { records: Item[]; maxBytes: number }): Item[] {
-  return records.filter((record) => importBatchBytes({ items: [record] }) > maxBytes);
 }
 
 function countOfKindIn({ counts, kind }: { counts: Record<string, number>; kind: string }): number {

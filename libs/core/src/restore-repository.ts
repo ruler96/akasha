@@ -8,6 +8,8 @@ export type StagedRestore =
 
 export type RestoreTextPartKey = { kind: ExportRecordKind; oldId: string };
 
+export class RestoreRecordConflictError extends Error {}
+
 export type RestoreRepository = {
   abandonExpiredSession({ at }: { at: string }): Promise<void>;
   isSessionOpen(): Promise<boolean>;

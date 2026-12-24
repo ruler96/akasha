@@ -2,6 +2,7 @@ import {
   type AnyRestoreRecord,
   EvidenceKind,
   ExportRecordKind,
+  RestoreRecordConflictError,
   FACT_INDEX_SEPARATOR,
   EXPORT_FORMAT_VERSION,
   jsonInSql,
@@ -654,6 +655,43 @@ function sourceIdOf({ record }: { record: AnyRestoreRecord }): string | null {
   return record.sourceId;
 }
 
+function identityOf({ record }: { record: AnyRestoreRecord }): { kind: string; oldId: number; discriminant: string; json: string } | null {
+  const oldId = oldIdOf({ record });
+  if (oldId === null) return null;
+  return { kind: definedKindOf({ record }), oldId, discriminant: record.record, json: JSON.stringify(record) };
+}
+
+function conflictingBufferedStatement({
+  kind,
+  oldId,
+  discriminant,
+  json,
+}: {
+  kind: string;
+  oldId: number;
+  discriminant: string;
+  json: string;
+}): SqlStatement {
+  return {
+    sql: `SELECT COUNT(*) AS total FROM restore_buffer
+      WHERE kind = ? AND old_id = ? AND record_json <> ? AND json_extract(record_json, '$.record') = ?`,
+    params: [kind, oldId, json, discriminant],
+  };
+}
+
+function hasConflictingBatchIdentities({ identities }: { identities: NonNullable<ReturnType<typeof identityOf>>[] }): boolean {
+  return identities.some((identity) =>
+    identities.some(
+      (other) =>
+        other !== identity &&
+        other.kind === identity.kind &&
+        other.oldId === identity.oldId &&
+        other.discriminant === identity.discriminant &&
+        other.json !== identity.json,
+    ),
+  );
+}
+
 function bufferedRecordStatements({ records }: { records: AnyRestoreRecord[] }): SqlStatement[] {
   return records.map((record) => {
     const json = JSON.stringify(record);
@@ -793,6 +831,15 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
       return rows.map((row) => row.oldId);
     },
     stageBatch: async ({ records, at, isSessionOpen, formatVersion }) => {
+      const identities = records.flatMap((record) => {
+        const identity = identityOf({ record });
+        return identity === null ? [] : [identity];
+      });
+      if (hasConflictingBatchIdentities({ identities })) throw new RestoreRecordConflictError();
+      const bufferedConflicts = await Promise.all(
+        identities.map((identity) => totalOf({ statement: conflictingBufferedStatement(identity) })),
+      );
+      if (bufferedConflicts.some((total) => total > 0)) throw new RestoreRecordConflictError();
       const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at, formatVersion })];
       await database.transaction([...openStatements, ...bufferedRecordStatements({ records })]);
     },

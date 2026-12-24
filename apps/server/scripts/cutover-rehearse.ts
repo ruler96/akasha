@@ -21,7 +21,7 @@ import {
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
-import { MCP_BODY_MAX_BYTES, RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
+import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { httpFetch, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
@@ -29,7 +29,6 @@ import {
   jsonLinesOf,
   manifestCountsMatchOf,
   manifestOf,
-  oversizedRecordsOf,
   recordHeadersOf,
   type ExportManifest,
 } from './cutover-rehearse-input';
@@ -80,8 +79,6 @@ const JSON_RPC_VERSION = '2.0';
 const EVENT_STREAM_TYPE = 'text/event-stream';
 const EVENT_DATA_PREFIX = 'data:';
 const EXPORT_PROBE_LIMIT = 1;
-const RESTORE_REQUEST_ENVELOPE_BYTES = 64 * 1024;
-const RESTORE_REQUEST_BYTE_BUDGET = MCP_BODY_MAX_BYTES - RESTORE_REQUEST_ENVELOPE_BYTES;
 const WRANGLER_BINARY = join('node_modules', '.bin', 'wrangler');
 const TSX_BINARY = join('node_modules', '.bin', 'tsx');
 const TOKEN_SCRIPT = join('scripts', 'token-local.ts');
@@ -247,9 +244,6 @@ async function callTool({ token, name, args }: { token: string; name: Tool; args
 }
 
 async function restoreRecords({ token, records }: { token: string; records: LegacyRecord[] }): Promise<void> {
-  const [oversized] = oversizedRecordsOf({ records, maxBytes: RESTORE_REQUEST_BYTE_BUDGET });
-  if (oversized !== undefined)
-    throw new Error(`Record exceeds the ${RESTORE_REQUEST_BYTE_BUDGET} byte restore request budget: ${oversized.record}`);
   const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
   await batches.reduce<Promise<void>>(async (previous, batch, index) => {
     await previous;

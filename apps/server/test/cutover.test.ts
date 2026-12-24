@@ -2,6 +2,7 @@ import {
   AgentRole,
   CURRENT_EXPORT_FORMAT,
   Domain,
+  EnrichmentStatus,
   ExportRecordKind,
   RelationKind,
   Sensitivity,
@@ -13,7 +14,8 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from '../src/adapters/brain-schema';
-import { withBrain } from './brain';
+import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
+import { queryBrain, withBrain } from './brain';
 import { exportEverything, type ExportedRecord } from './export-everything';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError } from './client';
@@ -284,4 +286,46 @@ describe('cutover: a headerless v1 export of the old brain restores to the same 
     expect(leaksOf({ text: after.legal, markers: [LEGAL_MARKER] })).toEqual([LEGAL_MARKER]);
     expect(after.work).toContain(PAULO_RELATIONSHIP_MARKER);
   });
+});
+
+const LARGE_LEGACY_SOURCE_ID = 'old-work';
+const LARGE_LEGACY_TEXT = 'extrato ação 🙂 '.repeat(100_000);
+const LEGACY_QUEUED_AT = '2026-12-01T00:00:00.000Z';
+
+describe('cutover: a format 1 export restores a record above one request in parts', () => {
+  it(
+    'restores a 2 MB legacy source byte for byte',
+    async () => {
+      const legacy = z
+        .array(restoreLegacyRecordSchema)
+        .parse(
+          v1ExportFixture.map((record) =>
+            record.record === ExportRecordKind.Source && record.id === LARGE_LEGACY_SOURCE_ID
+              ? { ...record, text: LARGE_LEGACY_TEXT, queueStatus: EnrichmentStatus.Done, queuedAt: LEGACY_QUEUED_AT }
+              : record,
+          ),
+        );
+      const restored = await createOwner();
+      const targetToken = await tokenOf({ owner: restored });
+      const batches = await restoreBatchesOf({ records: legacy, digest: serverRecordDigest });
+      expect(batches.flat().some((record) => 'textPart' in record)).toBe(true);
+      await batches.reduce<Promise<void>>(async (previous, batch, index) => {
+        await previous;
+        const response = await callTool({
+          token: targetToken,
+          name: Tool.RestoreRecords,
+          args: { records: batch, isLastBatch: index === batches.length - 1 },
+        });
+        expect(toolError(response)).toBeNull();
+      }, Promise.resolve());
+
+      const stored = await queryBrain({
+        owner: restored,
+        sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?',
+        params: [LARGE_LEGACY_SOURCE_ID],
+      });
+      expect(stored).toEqual([{ text: LARGE_LEGACY_TEXT }]);
+    },
+    STRESS_TIMEOUT_MILLISECONDS,
+  );
 });

@@ -14,10 +14,10 @@ import {
   restoreRecordSchema,
   restoreTextPartSchema,
   RESTORE_BATCH_MAX_RECORDS,
+  RestoreRecordConflictError,
   Tool,
   type AnyRestoreRecord,
   type ExportRecord,
-  type RestoreRecord,
   type RestoreReference,
   type RestoreTextPart,
   type RestoreTextPartKey,
@@ -43,6 +43,8 @@ const TEXT_PARTS_REJECTED_MESSAGE =
   'The text parts of a record do not form a valid record: check their order, overlaps and content; the record is discarded, send its parts again';
 const TEXT_PARTS_DISAGREE_MESSAGE =
   'The text parts of a record disagree: a part differs from the one already sent at its offset, or they carry different digests; the record is discarded, send its parts again';
+const RECORD_CONFLICT_MESSAGE =
+  'A record of this batch has the same id as a record already sent with other content; nothing of the batch is kept, send the batch again with the right content';
 const TEXT_PARTS_DIGEST_MESSAGE = 'The text parts of a record do not match its digest; the record is discarded, send its parts again';
 
 const unsupportedFormatMessage = ({ version }: { version: number }): string =>
@@ -86,7 +88,7 @@ class TextPartsRefusedError extends Error {
   }
 }
 
-type CompletedRecords = { records: RestoreRecord[]; keys: RestoreTextPartKey[]; pieceCount: number };
+type CompletedRecords = { records: AnyRestoreRecord[]; keys: RestoreTextPartKey[]; pieceCount: number };
 
 function partKeysOf({ parts }: { parts: RestoreTextPart[] }): RestoreTextPartKey[] {
   const keys = parts.map((part) => ({ kind: part.record, oldId: String(part.id) }));
@@ -121,14 +123,22 @@ function joinedRecordsOf({ pieces }: { pieces: ExportRecord[] }): unknown[] | nu
   }
 }
 
-async function wholeRecordOf({ key, pieces }: { key: RestoreTextPartKey; pieces: RestoreTextPart[] }): Promise<RestoreRecord> {
+async function wholeRecordOf({
+  key,
+  pieces,
+  recordSchema,
+}: {
+  key: RestoreTextPartKey;
+  pieces: RestoreTextPart[];
+  recordSchema: typeof restoreRecordSchema | typeof restoreLegacyRecordSchema;
+}): Promise<AnyRestoreRecord> {
   const joined = joinedRecordsOf({ pieces: pieces.map((part) => withoutRecordSha256({ part })) });
   if (joined === null) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
   const [raw] = joined;
   if (raw === undefined) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
   const digest = await recordSha256Of({ record: raw, digest: serverRecordDigest });
   if (pieces.some((part) => part.recordSha256 !== digest)) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_DIGEST_MESSAGE });
-  const parsed = restoreRecordSchema.safeParse(raw);
+  const parsed = recordSchema.safeParse(raw);
   if (!parsed.success) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
   return parsed.data;
 }
@@ -154,14 +164,21 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
     if (disagreeing !== undefined) throw new TextPartsRefusedError({ key: disagreeing.key, message: TEXT_PARTS_DISAGREE_MESSAGE });
   }
 
-  async function completedRecordsOf({ parts }: { parts: RestoreTextPart[] }): Promise<CompletedRecords> {
+  async function completedRecordsOf({
+    parts,
+    formatVersion,
+  }: {
+    parts: RestoreTextPart[];
+    formatVersion: number;
+  }): Promise<CompletedRecords> {
+    const recordSchema = formatVersion === EXPORT_FORMAT_VERSION ? restoreRecordSchema : restoreLegacyRecordSchema;
     const groups = await Promise.all(partKeysOf({ parts }).map(async (key) => ({ key, pieces: await stagedPartsOf({ key }) })));
     const finished = groups.filter(({ pieces }) => {
       const [last] = pieces.slice(-1);
       return last !== undefined && completesTextPart({ record: last });
     });
     return {
-      records: await Promise.all(finished.map(({ key, pieces }) => wholeRecordOf({ key, pieces }))),
+      records: await Promise.all(finished.map(({ key, pieces }) => wholeRecordOf({ key, pieces, recordSchema }))),
       keys: finished.map(({ key }) => key),
       pieceCount: finished.reduce((total, { pieces }) => total + pieces.length, 0),
     };
@@ -205,7 +222,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
       const parsed =
         formatVersion === EXPORT_FORMAT_VERSION
           ? z.array(z.union([restoreRecordSchema, restoreTextPartSchema])).safeParse(records)
-          : z.array(restoreLegacyRecordSchema).safeParse(records);
+          : z.array(z.union([restoreLegacyRecordSchema, restoreTextPartSchema])).safeParse(records);
       if (!parsed.success) return errorResult({ message: issuesOf({ error: parsed.error }) });
       const batch: (AnyRestoreRecord | RestoreTextPart)[] = parsed.data;
       const wholeRecords = batch.filter(isWholeRecord);
@@ -220,7 +237,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
           return errorResult({ message: FORMAT_CHANGED_MESSAGE });
         await refuseDisagreeingPartsOf({ parts: textParts });
         await restoreRepository.stageTextParts({ parts: textParts });
-        const completed = await completedRecordsOf({ parts: textParts });
+        const completed = await completedRecordsOf({ parts: textParts, formatVersion });
         const allRecords = [...wholeRecords, ...completed.records];
         const missing = await missingReferences({ references: restoreExternalReferences({ records: allRecords }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
@@ -243,6 +260,10 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
         });
         return simpleResult({ content: { restored: allRecords.length, finished: isLastBatch } });
       } catch (error) {
+        if (error instanceof RestoreRecordConflictError) {
+          await Promise.all(partKeysOf({ parts: textParts }).map((key) => restoreRepository.discardTextParts(key)));
+          return errorResult({ message: RECORD_CONFLICT_MESSAGE });
+        }
         if (error instanceof TextPartsRefusedError) {
           await restoreRepository.discardTextParts(error.key);
           return errorResult({ message: error.message });

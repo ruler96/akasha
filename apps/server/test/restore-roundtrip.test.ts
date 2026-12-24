@@ -1359,3 +1359,30 @@ describe('restore_records of records above one request', () => {
     STRESS_TIMEOUT_MILLISECONDS,
   );
 });
+
+describe('restore_records of a record sent again under the same id', () => {
+  it('refuses the batch that changes it, and nothing of that batch is kept', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    const records = z.array(restoreRecordSchema).parse(exported);
+    const [box] = records.filter((record) => record.record === ExportRecordKind.Box);
+    if (box === undefined) throw new Error('The export has no box to change');
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const [firstBatch] = batches;
+    if (firstBatch === undefined) throw new Error('The export has no batch');
+    const first = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: firstBatch, isLastBatch: false } });
+    expect(toolError(first)).toBeNull();
+
+    const changed = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: [{ ...box, name: `${box.name} (other)` }], isLastBatch: false },
+    });
+    expect(toolError(changed)).toMatch(/same id/);
+  });
+});
