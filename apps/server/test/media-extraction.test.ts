@@ -1685,7 +1685,9 @@ describe('transient retry jitter', () => {
 
 describe('provider error classification', () => {
   async function extractionErrorOf({ error }: { error: Error }): Promise<unknown> {
-    const ai = { toMarkdown: async () => Promise.reject(error) } as unknown as Ai;
+    const failure = Promise.reject(error);
+    failure.catch(() => undefined);
+    const ai = { toMarkdown: () => failure } as unknown as Ai;
     const extractor = workersAiExtractor({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
     return extractor
       .extract({ bytes: new ArrayBuffer(0), mime: PDF_MIME, kind: MediaKind.Document, name: 'a.pdf' })
