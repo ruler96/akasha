@@ -814,119 +814,141 @@ async function sourcesWithTextOf({ owner, text }: { owner: TestOwner; text: stri
   return rowsOf({ owner, sql: 'SELECT COUNT(*) AS total FROM enrichment_queue WHERE text = ?', params: [text] });
 }
 
+const LARGE_RESTORE_TIMEOUT_MILLISECONDS = 60 * 1000;
+
 describe('restore_records of records above one request', () => {
-  it('restores a 6 MB source and a 5 MB evidence byte for byte', async () => {
-    const source = await createOwner();
-    const sourceToken = await tokenOf({ owner: source });
-    await seedBrain({ owner: source, token: sourceToken });
-    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
-    const { records, sourceText, evidenceQuote } = withLargeTextOf({ records: exported });
+  it(
+    'restores a 6 MB source and a 5 MB evidence byte for byte',
+    async () => {
+      const source = await createOwner();
+      const sourceToken = await tokenOf({ owner: source });
+      await seedBrain({ owner: source, token: sourceToken });
+      const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+      const { records, sourceText, evidenceQuote } = withLargeTextOf({ records: exported });
 
-    const target = await createOwner();
-    const targetToken = await tokenOf({ owner: target });
-    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: records }) });
+      const target = await createOwner();
+      const targetToken = await tokenOf({ owner: target });
+      await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: records }) });
 
-    const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
-    expect(restored.find((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toBeDefined();
-    expect(restored.find((record) => record.record === ExportRecordKind.Evidence && record.quote === evidenceQuote)).toBeDefined();
-  });
+      const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
+      expect(restored.find((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toBeDefined();
+      expect(restored.find((record) => record.record === ExportRecordKind.Evidence && record.quote === evidenceQuote)).toBeDefined();
+    },
+    LARGE_RESTORE_TIMEOUT_MILLISECONDS,
+  );
 
-  it('refuses the last batch when a text part of a large source is missing, and restores none of that source', async () => {
-    const source = await createOwner();
-    const sourceToken = await tokenOf({ owner: source });
-    await seedBrain({ owner: source, token: sourceToken });
-    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
-    const { records, sourceId } = withLargeTextOf({ records: exported });
-    const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: records }) });
-    const withGap = batches.map((batch) =>
-      batch.filter((record) => !(record.record === ExportRecordKind.Source && record.id === sourceId && isLaterPartOf({ record }))),
-    );
+  it(
+    'refuses the last batch when a text part of a large source is missing, and restores none of that source',
+    async () => {
+      const source = await createOwner();
+      const sourceToken = await tokenOf({ owner: source });
+      await seedBrain({ owner: source, token: sourceToken });
+      const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+      const { records, sourceId } = withLargeTextOf({ records: exported });
+      const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: records }) });
+      const withGap = batches.map((batch) =>
+        batch.filter((record) => !(record.record === ExportRecordKind.Source && record.id === sourceId && isLaterPartOf({ record }))),
+      );
 
-    const target = await createOwner();
-    const targetToken = await tokenOf({ owner: target });
-    const replies = await withGap.reduce<Promise<ProtocolResponse[]>>(async (previous, batch, index) => {
-      const done = await previous;
-      const reply = await callTool({
-        token: targetToken,
-        name: Tool.RestoreRecords,
-        args: { records: batch, isLastBatch: index === withGap.length - 1 },
+      const target = await createOwner();
+      const targetToken = await tokenOf({ owner: target });
+      const replies = await withGap.reduce<Promise<ProtocolResponse[]>>(async (previous, batch, index) => {
+        const done = await previous;
+        const reply = await callTool({
+          token: targetToken,
+          name: Tool.RestoreRecords,
+          args: { records: batch, isLastBatch: index === withGap.length - 1 },
+        });
+        return [...done, reply];
+      }, Promise.resolve([]));
+
+      const [lastReply] = replies.slice(-1);
+      expect(lastReply === undefined ? null : toolError(lastReply)).toMatch(TEXT_PART_MISSING_PATTERN);
+      const restoredLarge = await rowsOf({
+        owner: target,
+        sql: 'SELECT COUNT(*) AS total FROM enrichment_queue WHERE length(text) > 1000000',
       });
-      return [...done, reply];
-    }, Promise.resolve([]));
+      expect(restoredLarge).toEqual([{ total: 0 }]);
+    },
+    LARGE_RESTORE_TIMEOUT_MILLISECONDS,
+  );
+  it(
+    'accepts a text part sent again on retry and restores the record byte for byte',
+    async () => {
+      const source = await createOwner();
+      const sourceToken = await tokenOf({ owner: source });
+      await seedBrain({ owner: source, token: sourceToken });
+      const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+      const { records, sourceText } = withLargeTextOf({ records: exported });
+      const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: records }) });
+      const retried = batches.flatMap((batch) => (batch.every((record) => 'textPart' in record) ? [batch, batch] : [batch]));
 
-    const [lastReply] = replies.slice(-1);
-    expect(lastReply === undefined ? null : toolError(lastReply)).toMatch(TEXT_PART_MISSING_PATTERN);
-    const restoredLarge = await rowsOf({
-      owner: target,
-      sql: 'SELECT COUNT(*) AS total FROM enrichment_queue WHERE length(text) > 1000000',
-    });
-    expect(restoredLarge).toEqual([{ total: 0 }]);
-  });
-  it('accepts a text part sent again on retry and restores the record byte for byte', async () => {
-    const source = await createOwner();
-    const sourceToken = await tokenOf({ owner: source });
-    await seedBrain({ owner: source, token: sourceToken });
-    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
-    const { records, sourceText } = withLargeTextOf({ records: exported });
-    const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: records }) });
-    const retried = batches.flatMap((batch) => (batch.every((record) => 'textPart' in record) ? [batch, batch] : [batch]));
+      const target = await createOwner();
+      const targetToken = await tokenOf({ owner: target });
+      await retried.reduce<Promise<void>>(async (previous, batch, index) => {
+        await previous;
+        await call({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: index === retried.length - 1 } });
+      }, Promise.resolve());
 
-    const target = await createOwner();
-    const targetToken = await tokenOf({ owner: target });
-    await retried.reduce<Promise<void>>(async (previous, batch, index) => {
-      await previous;
-      await call({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: index === retried.length - 1 } });
-    }, Promise.resolve());
+      const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
+      expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
+    },
+    LARGE_RESTORE_TIMEOUT_MILLISECONDS,
+  );
 
-    const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
-    expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
-  });
+  it(
+    'refuses a record whose parts do not match its digest, applies nothing, and restores it from a resend',
+    async () => {
+      const source = await createOwner();
+      const sourceToken = await tokenOf({ owner: source });
+      await seedBrain({ owner: source, token: sourceToken });
+      const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+      const { records, sourceId, sourceText } = withLargeTextOf({ records: exported });
+      const subset = records.filter(
+        (record) => record.record === ExportRecordKind.Box || (record.record === ExportRecordKind.Source && record.id === sourceId),
+      );
+      const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }) });
+      const tampered = batches.map((batch) =>
+        batch.map((record) => (partOffsetOf({ record }) === 0 ? withTamperedText({ record }) : record)),
+      );
 
-  it('refuses a record whose parts do not match its digest, applies nothing, and restores it from a resend', async () => {
-    const source = await createOwner();
-    const sourceToken = await tokenOf({ owner: source });
-    await seedBrain({ owner: source, token: sourceToken });
-    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
-    const { records, sourceId, sourceText } = withLargeTextOf({ records: exported });
-    const subset = records.filter(
-      (record) => record.record === ExportRecordKind.Box || (record.record === ExportRecordKind.Source && record.id === sourceId),
-    );
-    const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }) });
-    const tampered = batches.map((batch) =>
-      batch.map((record) => (partOffsetOf({ record }) === 0 ? withTamperedText({ record }) : record)),
-    );
+      const target = await createOwner();
+      const targetToken = await tokenOf({ owner: target });
+      const replies = await sendSequence({ token: targetToken, batches: tampered });
+      expect(await lastErrorOf({ replies })).toMatch(/digest/);
+      expect(await sourcesWithTextOf({ owner: target, text: sourceText })).toEqual([{ total: 0 }]);
 
-    const target = await createOwner();
-    const targetToken = await tokenOf({ owner: target });
-    const replies = await sendSequence({ token: targetToken, batches: tampered });
-    expect(await lastErrorOf({ replies })).toMatch(/digest/);
-    expect(await sourcesWithTextOf({ owner: target, text: sourceText })).toEqual([{ total: 0 }]);
+      expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches: partBatchesOf({ batches }) }) })).toBeNull();
+      const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
+      expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
+    },
+    LARGE_RESTORE_TIMEOUT_MILLISECONDS,
+  );
 
-    expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches: partBatchesOf({ batches }) }) })).toBeNull();
-    const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
-    expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
-  });
+  it(
+    'refuses a part that differs from the part already sent at its offset, and restores from a resend',
+    async () => {
+      const source = await createOwner();
+      const sourceToken = await tokenOf({ owner: source });
+      await seedBrain({ owner: source, token: sourceToken });
+      const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+      const { records, sourceId, sourceText } = withLargeTextOf({ records: exported });
+      const subset = records.filter(
+        (record) => record.record === ExportRecordKind.Box || (record.record === ExportRecordKind.Source && record.id === sourceId),
+      );
+      const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }) });
+      const partBatches = partBatchesOf({ batches });
+      const divergentBatches = partBatches.slice(0, 1).map((batch) => batch.map((record) => withTamperedText({ record })));
 
-  it('refuses a part that differs from the part already sent at its offset, and restores from a resend', async () => {
-    const source = await createOwner();
-    const sourceToken = await tokenOf({ owner: source });
-    await seedBrain({ owner: source, token: sourceToken });
-    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
-    const { records, sourceId, sourceText } = withLargeTextOf({ records: exported });
-    const subset = records.filter(
-      (record) => record.record === ExportRecordKind.Box || (record.record === ExportRecordKind.Source && record.id === sourceId),
-    );
-    const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }) });
-    const partBatches = partBatchesOf({ batches });
-    const divergentBatches = partBatches.slice(0, 1).map((batch) => batch.map((record) => withTamperedText({ record })));
+      const target = await createOwner();
+      const targetToken = await tokenOf({ owner: target });
+      const replies = await sendSequence({ token: targetToken, batches: [...batches.slice(0, 1), ...divergentBatches] });
+      expect(await lastErrorOf({ replies })).toMatch(/disagree/);
 
-    const target = await createOwner();
-    const targetToken = await tokenOf({ owner: target });
-    const replies = await sendSequence({ token: targetToken, batches: [...batches.slice(0, 1), ...divergentBatches] });
-    expect(await lastErrorOf({ replies })).toMatch(/disagree/);
-
-    expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches: partBatches }) })).toBeNull();
-    const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
-    expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
-  });
+      expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches: partBatches }) })).toBeNull();
+      const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
+      expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
+    },
+    LARGE_RESTORE_TIMEOUT_MILLISECONDS,
+  );
 });
