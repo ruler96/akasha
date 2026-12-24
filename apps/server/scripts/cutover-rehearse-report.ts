@@ -1,4 +1,4 @@
-import { ExportRecordKind } from '@akasha/core';
+import { ChunkKind, ExportRecordKind, KindVisibility, judgedKindCountsOf, type ChunkJudgmentTally } from '@akasha/core';
 import { z } from 'zod';
 
 export type RehearsalDatabase = { prepare(statement: string): { all(): unknown[]; get(): unknown } };
@@ -26,6 +26,9 @@ export enum RehearsalRelation {
   Fact = 'fact',
   Commitment = 'commitment',
   OriginsAcrossBoxes = 'origins_across_boxes',
+  EdgesOwnedAcrossBoxes = 'edges_owned_across_boxes',
+  CopiesFromOtherBox = 'copies_from_other_box',
+  IgnoredEdges = 'ignored_edges',
 }
 
 export type RehearsalResult = {
@@ -33,6 +36,10 @@ export type RehearsalResult = {
   after: KindCounts;
   crossBoxBefore: number;
   crossBoxAfter: number;
+  ignoredBefore: number;
+  ignoredAfter: number;
+  ownedAcrossBoxesAfter: number;
+  copiesFromOtherBoxAfter: number;
   windowedWithoutVersion: number | null;
 };
 
@@ -42,6 +49,13 @@ export const LEGACY_CROSS_BOX_STATEMENT = `SELECT (SELECT COUNT(*) FROM edge_ori
 export const UNIFIED_CROSS_BOX_STATEMENT = `SELECT (SELECT COUNT(*) FROM edge_origins_unified e JOIN edges_unified e2 ON e2.id = e.edge_id JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e2.box_id)
   + (SELECT COUNT(*) FROM edges_unified e3 JOIN sources s3 ON s3.id = e3.source_id WHERE s3.box_id <> e3.box_id) AS total`;
 
+export const OWNED_ACROSS_BOXES_STATEMENT = `SELECT COUNT(*) AS total FROM edges_unified e JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e.box_id`;
+
+export const COPIES_FROM_OTHER_BOX_STATEMENT = `SELECT COUNT(*) AS total FROM edges_unified e WHERE EXISTS (
+  SELECT 1 FROM edges_unified o WHERE o.box_id <> e.box_id AND o.from_entity_id = e.from_entity_id
+    AND o.to_entity_id = e.to_entity_id AND o.relation = e.relation AND o.valid_from = e.valid_from
+    AND (o.evidence = e.evidence OR o.label IS e.label))`;
+
 const ORIGIN_COLUMNS_STATEMENT = 'PRAGMA table_info(edge_origins_unified)';
 
 const WINDOWED_WITHOUT_VERSION_STATEMENT = `SELECT COUNT(*) AS total FROM edge_origins_unified
@@ -49,7 +63,6 @@ const WINDOWED_WITHOUT_VERSION_STATEMENT = `SELECT COUNT(*) AS total FROM edge_o
 
 const PROMPT_VERSION_COLUMN = 'prompt_version';
 const COLUMN_ABSENT_LABEL = 'column absent';
-const IGNORED_EDGES_LINE = 'ignored edges: not measured (edge_extraction_backlog queues extraction jobs)';
 const PASSED_LABEL = 'ok';
 const FAILED_LABEL = 'FAILED';
 
@@ -90,7 +103,8 @@ function regroupedEdgesOf({ before, after }: { before: KindCounts; after: KindCo
 }
 
 export function relationsOf({ result }: { result: RehearsalResult }): Record<RehearsalRelation, boolean> {
-  const { before, after, crossBoxBefore, crossBoxAfter } = result;
+  const { before, after, crossBoxBefore, crossBoxAfter, ignoredBefore, ignoredAfter, ownedAcrossBoxesAfter, copiesFromOtherBoxAfter } =
+    result;
   const redirectsAdded = after[ExportRecordKind.EntityRedirect] - before[ExportRecordKind.EntityRedirect];
   const regrouped = regroupedEdgesOf({ before, after });
   return {
@@ -100,11 +114,19 @@ export function relationsOf({ result }: { result: RehearsalResult }): Record<Reh
     [RehearsalRelation.Fact]: after[ExportRecordKind.Fact] === before[ExportRecordKind.Fact],
     [RehearsalRelation.Commitment]: after[ExportRecordKind.Commitment] === before[ExportRecordKind.Commitment],
     [RehearsalRelation.OriginsAcrossBoxes]: crossBoxAfter === 0,
+    [RehearsalRelation.EdgesOwnedAcrossBoxes]: ownedAcrossBoxesAfter === 0,
+    [RehearsalRelation.CopiesFromOtherBox]: copiesFromOtherBoxAfter === 0,
+    [RehearsalRelation.IgnoredEdges]: ignoredBefore === ignoredAfter,
   };
 }
 
-export function crossBoxCountOf({ database, statement }: { database: RehearsalDatabase; statement: string }): number {
+export function countOf({ database, statement }: { database: RehearsalDatabase; statement: string }): number {
   return countRowSchema.parse(database.prepare(statement).get()).total;
+}
+
+export function ignoredEdgeCountOf({ tallies, ignoredKinds }: { tallies: ChunkJudgmentTally[]; ignoredKinds: ChunkKind[] }): number {
+  const counts = judgedKindCountsOf({ tallies, ignoredKinds });
+  return Object.values(counts).reduce((total, kindCounts) => total + kindCounts[KindVisibility.Ignored], 0);
 }
 
 export function windowedOriginsWithoutVersionOf({ database }: { database: RehearsalDatabase }): number | null {
@@ -113,7 +135,7 @@ export function windowedOriginsWithoutVersionOf({ database }: { database: Rehear
     .parse(database.prepare(ORIGIN_COLUMNS_STATEMENT).all())
     .map(({ name }) => name);
   if (!columnNames.includes(PROMPT_VERSION_COLUMN)) return null;
-  return countRowSchema.parse(database.prepare(WINDOWED_WITHOUT_VERSION_STATEMENT).get()).total;
+  return countOf({ database, statement: WINDOWED_WITHOUT_VERSION_STATEMENT });
 }
 
 export function isPassingOf({ relations }: { relations: Record<RehearsalRelation, boolean> }): boolean {
@@ -130,9 +152,11 @@ export function reportLinesOf({ result }: { result: RehearsalResult }): string[]
   return [
     ...kindLines,
     `origins across boxes: before ${result.crossBoxBefore}, after ${result.crossBoxAfter}`,
+    `ignored edges: before ${result.ignoredBefore}, after ${result.ignoredAfter}`,
+    `edges owned across boxes after: ${result.ownedAcrossBoxesAfter}`,
+    `edge copies from another box with the same evidence or label after: ${result.copiesFromOtherBoxAfter}`,
     `regrouped edges: ${regroupedEdgesOf({ before: result.before, after: result.after })}`,
     ...relationLines,
     `windowed origins without prompt_version: ${windowedLabel}`,
-    IGNORED_EDGES_LINE,
   ];
 }

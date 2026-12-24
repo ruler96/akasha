@@ -1,8 +1,9 @@
-import { ExportRecordKind } from '@akasha/core';
+import { ChunkKind, ExportRecordKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import {
   RehearsalRelation,
-  crossBoxCountOf,
+  countOf,
+  ignoredEdgeCountOf,
   isPassingOf,
   kindCountsOf,
   relationsOf,
@@ -39,6 +40,10 @@ const PASSING_RESULT: RehearsalResult = {
   after: AFTER,
   crossBoxBefore: 0,
   crossBoxAfter: 0,
+  ignoredBefore: 0,
+  ignoredAfter: 0,
+  ownedAcrossBoxesAfter: 0,
+  copiesFromOtherBoxAfter: 0,
   windowedWithoutVersion: null,
 };
 
@@ -110,11 +115,36 @@ describe('relationsOf', () => {
     const relations = relationsOf({ result: resultOf({ crossBoxAfter: 1 }) });
     expect(relations[RehearsalRelation.OriginsAcrossBoxes]).toBe(false);
   });
+
+  it('fails when an edge is still owned by a source from another box', () => {
+    const relations = relationsOf({ result: resultOf({ ownedAcrossBoxesAfter: 1 }) });
+    expect(relations[RehearsalRelation.EdgesOwnedAcrossBoxes]).toBe(false);
+  });
+
+  it('fails when a copy from another box still carries the original evidence or label', () => {
+    const relations = relationsOf({ result: resultOf({ copiesFromOtherBoxAfter: 1 }) });
+    expect(relations[RehearsalRelation.CopiesFromOtherBox]).toBe(false);
+  });
+
+  it('fails when the ignored edge count changes across the move', () => {
+    const relations = relationsOf({ result: resultOf({ ignoredBefore: 2, ignoredAfter: 1 }) });
+    expect(relations[RehearsalRelation.IgnoredEdges]).toBe(false);
+  });
 });
 
-describe('crossBoxCountOf', () => {
+describe('countOf', () => {
   it('reads the total of the statement', () => {
-    expect(crossBoxCountOf({ database: databaseOf({ columns: [], total: 2 }), statement: 'SELECT 2 AS total' })).toBe(2);
+    expect(countOf({ database: databaseOf({ columns: [], total: 2 }), statement: 'SELECT 2 AS total' })).toBe(2);
+  });
+});
+
+describe('ignoredEdgeCountOf', () => {
+  it('counts judged edges whose kind is ignored by the owner', () => {
+    const tallies = [
+      { kind: ChunkKind.Code, injectionSignal: false, count: 2 },
+      { kind: ChunkKind.Legal, injectionSignal: false, count: 5 },
+    ];
+    expect(ignoredEdgeCountOf({ tallies, ignoredKinds: [ChunkKind.Code] })).toBe(2);
   });
 });
 
@@ -135,8 +165,9 @@ describe('reportLinesOf', () => {
     const lines = reportLinesOf({ result: PASSING_RESULT }).join('\n');
     expect(lines).toContain('relation entity: ok');
     expect(lines).toContain('origins across boxes: before 0, after 0');
+    expect(lines).toContain('ignored edges: before 0, after 0');
+    expect(lines).toContain('edges owned across boxes after: 0');
     expect(lines).toContain('windowed origins without prompt_version: column absent');
-    expect(lines).toContain('ignored edges: not measured');
     expect(lines).not.toMatch(/Marta|Brisa/);
   });
 });

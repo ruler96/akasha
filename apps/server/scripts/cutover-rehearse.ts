@@ -6,15 +6,29 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
-import { AgentRole, ExportRecordKind, Tool, restoreBatchesOf, restoreLegacyRecordSchema } from '@akasha/core';
+import {
+  AgentRole,
+  ChunkKind,
+  ExportRecordKind,
+  Tool,
+  restoreBatchesOf,
+  restoreLegacyRecordSchema,
+  type ChunkJudgmentTally,
+  type SqlDatabase,
+  type SqlStatement,
+} from '@akasha/core';
+import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { httpFetch, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
+  COPIES_FROM_OTHER_BOX_STATEMENT,
   LEGACY_CROSS_BOX_STATEMENT,
+  OWNED_ACROSS_BOXES_STATEMENT,
   UNIFIED_CROSS_BOX_STATEMENT,
-  crossBoxCountOf,
+  countOf,
+  ignoredEdgeCountOf,
   isPassingOf,
   kindCountsOf,
   relationsOf,
@@ -43,6 +57,10 @@ const REHEARSAL_PORT = '8787';
 const REHEARSAL_ORIGIN = `http://localhost:${REHEARSAL_PORT}`;
 const MIGRATIONS_DATABASE_NAME = 'DIRECTORY';
 const BRAIN_STORE_DIRECTORY = join('v3', 'do', 'akasha-local-BrainStore');
+const READ_ONLY_MESSAGE = 'The rehearsal reads the local brain only';
+const DIRECTORY_STORE_DIRECTORY = join('v3', 'd1', 'miniflare-D1DatabaseObject');
+const OWNERS_TABLE_STATEMENT = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'owners'";
+const OWNER_IGNORED_KINDS_STATEMENT = 'SELECT ignored_chunk_kinds FROM owners';
 const BRAIN_FILE_PATTERN = /^[0-9a-f]{64}\.sqlite$/;
 const SERVER_START_ATTEMPTS = 120;
 const SERVER_START_POLL_MILLISECONDS = 1000;
@@ -73,9 +91,16 @@ type ToolReply = { isError: boolean; text: string };
 
 type LegacyRecord = z.infer<typeof restoreLegacyRecordSchema>;
 
-type MainOutcome = { token: string; counts: ExportCounts; crossBoxBefore: number };
+type MainOutcome = { token: string; counts: ExportCounts; crossBoxBefore: number; ignoredBefore: number };
 
-type TrunkOutcome = { counts: ExportCounts; crossBoxAfter: number; windowedWithoutVersion: number | null };
+type TrunkOutcome = {
+  counts: ExportCounts;
+  crossBoxAfter: number;
+  ignoredAfter: number;
+  ownedAcrossBoxesAfter: number;
+  copiesFromOtherBoxAfter: number;
+  windowedWithoutVersion: number | null;
+};
 
 async function runCommand({
   command,
@@ -231,12 +256,62 @@ async function exportCountsOf({ token }: { token: string }): Promise<ExportCount
   return partialCountsOf({ counts: page.counts });
 }
 
-function openBrainDatabase({ persistDirectory }: { persistDirectory: string }): DatabaseSync {
-  const storeDirectory = join(persistDirectory, BRAIN_STORE_DIRECTORY);
-  const databaseFiles = readdirSync(storeDirectory).filter((name) => BRAIN_FILE_PATTERN.test(name));
+function openReadOnlyDatabase({ path }: { path: string }): DatabaseSync {
+  return new DatabaseSync(path, { readOnly: true });
+}
+
+function brainDatabaseOf({ persistDirectory }: { persistDirectory: string }): DatabaseSync {
+  return openReadOnlyDatabase({ path: singleDatabasePathOf({ directory: join(persistDirectory, BRAIN_STORE_DIRECTORY) }) });
+}
+
+function singleDatabasePathOf({ directory }: { directory: string }): string {
+  const databaseFiles = readdirSync(directory).filter((name) => BRAIN_FILE_PATTERN.test(name));
   const [databaseFile, ...otherFiles] = databaseFiles;
-  if (databaseFile === undefined || otherFiles.length > 0) throw new Error('Expected exactly one brain database');
-  return new DatabaseSync(join(storeDirectory, databaseFile), { readOnly: true });
+  if (databaseFile === undefined || otherFiles.length > 0) throw new Error('Expected exactly one database');
+  return join(directory, databaseFile);
+}
+
+function readOnlySqlDatabaseOf({ database }: { database: DatabaseSync }): SqlDatabase {
+  return {
+    all: async <Row>(statement: SqlStatement) => database.prepare(statement.sql).all(...statement.params) as Row[],
+    first: async <Row>(statement: SqlStatement) => {
+      const row = database.prepare(statement.sql).get(...statement.params);
+      return row === undefined ? null : (row as Row);
+    },
+    run: async () => {
+      throw new Error(READ_ONLY_MESSAGE);
+    },
+    transaction: async () => {
+      throw new Error(READ_ONLY_MESSAGE);
+    },
+  };
+}
+
+async function winningTalliesOf({ database }: { database: DatabaseSync }): Promise<ChunkJudgmentTally[]> {
+  return sqlChunkJudgmentRepository({ database: readOnlySqlDatabaseOf({ database }) }).countWinningByKind();
+}
+
+function ownerIgnoredChunkKindsOf({ persistDirectory }: { persistDirectory: string }): ChunkKind[] {
+  const directory = join(persistDirectory, DIRECTORY_STORE_DIRECTORY);
+  const ownerRows = readdirSync(directory)
+    .filter((name) => BRAIN_FILE_PATTERN.test(name))
+    .flatMap((name) => ownerRowsOf({ database: openReadOnlyDatabase({ path: join(directory, name) }) }));
+  const [ownerRow, ...otherRows] = ownerRows;
+  if (ownerRow === undefined || otherRows.length > 0) throw new Error('Expected exactly one owner');
+  return z.array(z.nativeEnum(ChunkKind)).parse(JSON.parse(ownerRow));
+}
+
+function ownerRowsOf({ database }: { database: DatabaseSync }): string[] {
+  try {
+    const tables = z.array(z.object({ name: z.string() })).parse(database.prepare(OWNERS_TABLE_STATEMENT).all());
+    if (tables.length === 0) return [];
+    return z
+      .array(z.object({ ignored_chunk_kinds: z.string() }))
+      .parse(database.prepare(OWNER_IGNORED_KINDS_STATEMENT).all())
+      .map((row) => row.ignored_chunk_kinds);
+  } finally {
+    database.close();
+  }
 }
 
 async function runMainPhase({
@@ -259,9 +334,15 @@ async function runMainPhase({
       const token = await issueOwnerToken({ persistDirectory });
       await restoreRecords({ token, records });
       const counts = await exportCountsOf({ token });
-      const database = openBrainDatabase({ persistDirectory });
+      const ignoredKinds = ownerIgnoredChunkKindsOf({ persistDirectory });
+      const database = brainDatabaseOf({ persistDirectory });
       try {
-        return { token, counts, crossBoxBefore: crossBoxCountOf({ database, statement: LEGACY_CROSS_BOX_STATEMENT }) };
+        return {
+          token,
+          counts,
+          crossBoxBefore: countOf({ database, statement: LEGACY_CROSS_BOX_STATEMENT }),
+          ignoredBefore: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
+        };
       } finally {
         database.close();
       }
@@ -285,11 +366,15 @@ async function runTrunkPhase({
     logPath: join(logsDirectory, `${RehearsalPhase.Trunk}.log`),
     work: async () => {
       const counts = await exportCountsOf({ token });
-      const database = openBrainDatabase({ persistDirectory });
+      const ignoredKinds = ownerIgnoredChunkKindsOf({ persistDirectory });
+      const database = brainDatabaseOf({ persistDirectory });
       try {
         return {
           counts,
-          crossBoxAfter: crossBoxCountOf({ database, statement: UNIFIED_CROSS_BOX_STATEMENT }),
+          crossBoxAfter: countOf({ database, statement: UNIFIED_CROSS_BOX_STATEMENT }),
+          ignoredAfter: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
+          ownedAcrossBoxesAfter: countOf({ database, statement: OWNED_ACROSS_BOXES_STATEMENT }),
+          copiesFromOtherBoxAfter: countOf({ database, statement: COPIES_FROM_OTHER_BOX_STATEMENT }),
           windowedWithoutVersion: windowedOriginsWithoutVersionOf({ database }),
         };
       } finally {
@@ -333,6 +418,10 @@ async function main(): Promise<void> {
       after: kindCountsOf({ exportCounts: trunkOutcome.counts, mayBeAbsent: false }),
       crossBoxBefore: mainOutcome.crossBoxBefore,
       crossBoxAfter: trunkOutcome.crossBoxAfter,
+      ignoredBefore: mainOutcome.ignoredBefore,
+      ignoredAfter: trunkOutcome.ignoredAfter,
+      ownedAcrossBoxesAfter: trunkOutcome.ownedAcrossBoxesAfter,
+      copiesFromOtherBoxAfter: trunkOutcome.copiesFromOtherBoxAfter,
       windowedWithoutVersion: trunkOutcome.windowedWithoutVersion,
     };
     console.log(`Local state: ${stateDirectory}`);

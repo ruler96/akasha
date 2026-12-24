@@ -18,6 +18,7 @@ export { sqlHandoffRepository } from './handoff-repository';
 export { sqlHarnessReadModel } from './harness-read-model';
 export { sqlEdgeJobRepository } from './edge-job-repository';
 export { sqlChunkJudgmentRepository, sqlEdgeOriginRepository } from './chunk-judgment-repository';
+export { winningChunkJudgmentTalliesStatement } from './chunk-judgment-statements';
 export { sqlEdgeSourceCatalog } from './edge-source-catalog';
 export { sqlRoleReadModel } from './role-read-model';
 export { sqlSpendLedger } from './spend-ledger';
