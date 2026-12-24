@@ -18,6 +18,7 @@ enum ScriptFlag {
   Export = '--export',
   Batch = '--batch',
   Ref = '--ref',
+  Repeat = '--repeat',
 }
 
 enum RoundOutcome {
@@ -236,6 +237,13 @@ async function outcomeOf({
   }
 }
 
+async function repeatedOutcomesOf({ count, probe }: { count: number; probe: () => Promise<RoundOutcome> }): Promise<RoundOutcome[]> {
+  return Array.from({ length: count }).reduce<Promise<RoundOutcome[]>>(
+    async (pending) => [...(await pending), await probe()],
+    Promise.resolve([]),
+  );
+}
+
 function halvesOf({ records }: { records: LegacyRecord[] }): [LegacyRecord[], LegacyRecord[]] {
   const middle = Math.ceil(records.length / 2);
   return [records.slice(0, middle), records.slice(middle)];
@@ -305,6 +313,19 @@ async function main(): Promise<void> {
   });
   try {
     await runCommand({ command: 'pnpm', args: ['install', '--frozen-lockfile'], directory: mainDirectory, failure: 'pnpm install failed' });
+    const repeatFlag = readFlagValue({ args, flag: ScriptFlag.Repeat });
+    if (repeatFlag !== null) {
+      const outcomes = await repeatedOutcomesOf({
+        count: Number(repeatFlag),
+        probe: () => outcomeOf({ serverDirectory, stateDirectory, records: batch }),
+      });
+      console.log(
+        `repeat ${outcomes.length}: ${Object.values(RoundOutcome)
+          .map((outcome) => `${outcome}=${outcomes.filter((entry) => entry === outcome).length}`)
+          .join(' ')}`,
+      );
+      return;
+    }
     const isFailing: Probe = async (subset) =>
       (await outcomeOf({ serverDirectory, stateDirectory, records: [...boxes, ...subset] })) !== RoundOutcome.Answered;
     if (!(await isFailing(candidates))) {

@@ -23,7 +23,7 @@ import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
-import { httpFetch, monotonicMilliseconds, waitMilliseconds } from './adapters/node-adapters';
+import { abortAfterMilliseconds, httpFetch, monotonicMilliseconds, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
   ExportInputFile,
@@ -54,6 +54,10 @@ import {
 enum RehearsalPhase {
   Main = 'main',
   Trunk = 'trunk',
+}
+
+enum FailureName {
+  Timeout = 'TimeoutError',
 }
 
 enum ProtocolMethod {
@@ -91,6 +95,8 @@ const UNTRUSTED_CLOSING = `\n</${UNTRUSTED_TAG}>`;
 const TAG_END = '>\n';
 const TOO_MANY_REQUESTS_STATUS = 429;
 const MAX_RATE_LIMIT_ATTEMPTS = 5;
+const REQUEST_TIMEOUT_SECONDS = 120;
+const REQUEST_TIMEOUT_MILLISECONDS = 120_000;
 
 const toolReplySchema = z.object({
   result: z.object({
@@ -259,8 +265,11 @@ async function callTool({
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}` },
     body,
+    signal: abortAfterMilliseconds({ milliseconds: REQUEST_TIMEOUT_MILLISECONDS }),
   }).catch((error: unknown) => {
-    throw new Error(`${name} request of ${new TextEncoder().encode(body).length} bytes failed: ${failureReasonOf({ error })}`);
+    const bytes = new TextEncoder().encode(body).length;
+    if (error instanceof Error && error.name === FailureName.Timeout) throw new RequestTimedOutError({ name, bytes });
+    throw new Error(`${name} request of ${bytes} bytes failed: ${failureReasonOf({ error })}`);
   });
   if (response.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     await waitMilliseconds({ milliseconds: retryAfterMillisecondsOf({ response }) });
@@ -273,13 +282,50 @@ async function callTool({
   return { isError: reply.result.isError === true, text: reply.result.content.map(({ text }) => text).join('') };
 }
 
+class RequestTimedOutError extends Error {
+  constructor({ name, bytes }: { name: string; bytes: number }) {
+    super(`${name} request of ${bytes} bytes did not respond in ${REQUEST_TIMEOUT_SECONDS} s`);
+  }
+}
+
+async function sendBatchOf({
+  token,
+  batch,
+  batchNumber,
+  batchCount,
+  isLastBatch,
+}: {
+  token: string;
+  batch: LegacyRecord[];
+  batchNumber: number;
+  batchCount: number;
+  isLastBatch: boolean;
+}): Promise<ToolReply> {
+  const args = { records: batch, isLastBatch };
+  return callTool({ token, name: Tool.RestoreRecords, args }).catch(async (error: unknown) => {
+    if (!(error instanceof RequestTimedOutError)) throw error;
+    console.log(`Batch ${batchNumber} of ${batchCount} did not respond in ${REQUEST_TIMEOUT_SECONDS} s; sending the same batch again`);
+    return callTool({ token, name: Tool.RestoreRecords, args }).catch((retryError: unknown) => {
+      if (retryError instanceof RequestTimedOutError)
+        throw new Error(`Batch ${batchNumber} of ${batchCount} didn't respond in ${REQUEST_TIMEOUT_SECONDS} s, twice`);
+      throw retryError;
+    });
+  });
+}
+
 async function restoreRecords({ token, records }: { token: string; records: LegacyRecord[] }): Promise<void> {
   const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
   const commitMilliseconds = await batches.reduce<Promise<number>>(async (previous, batch, index) => {
     await previous;
     const startedAt = monotonicMilliseconds();
     console.log(`Restore batch ${index + 1} of ${batches.length}: ${batch.length} records, ${importBatchBytes({ items: batch })} bytes`);
-    const reply = await callTool({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: index === batches.length - 1 } });
+    const reply = await sendBatchOf({
+      token,
+      batch,
+      batchNumber: index + 1,
+      batchCount: batches.length,
+      isLastBatch: index === batches.length - 1,
+    });
     if (reply.isError) throw new Error(`Restore refused at batch ${index + 1} of ${batches.length}`);
     return monotonicMilliseconds() - startedAt;
   }, Promise.resolve(0));
