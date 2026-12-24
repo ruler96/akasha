@@ -1,15 +1,14 @@
 import { CONNECTION_SETUP_HINT } from '@akasha/core';
-import type { CallToolResult } from '@modelcontextprotocol/server';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { OWNER_SELECTION_LIMITED_MESSAGE, TEXT_RESPONSE_TYPE } from '../src/constants';
-import { errorResult } from '../src/envelope';
+import { errorResult, type ToolResult } from '../src/envelope';
 import { hintingToolServerOf, refusingToolServerOf, type ToolServer } from '../src/tool-registrar';
 
 type RecordedHandler = (...parameters: never[]) => unknown;
 
 const TOOL_CONFIG = { description: 'Probe', inputSchema: z.object({}) };
-const SUCCESS: CallToolResult = { content: [{ type: TEXT_RESPONSE_TYPE, text: 'done' }] };
+const SUCCESS: ToolResult = { content: [{ type: TEXT_RESPONSE_TYPE, text: 'done' }] };
 const HINT_CONTENT = { type: TEXT_RESPONSE_TYPE, text: JSON.stringify(CONNECTION_SETUP_HINT) };
 
 function recordingToolServerOf(): { toolServer: ToolServer; recorded: RecordedHandler[] } {

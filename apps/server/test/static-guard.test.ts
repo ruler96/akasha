@@ -15,9 +15,16 @@ const ACCOUNT_CAPABILITY_CONSTRUCTION = /new AccountCapability\b/;
 const SERVER_STORES_MODULE = '../src/adapters/server-stores.ts';
 const ACCOUNT_CAPABILITY_FACTORY = /\baccountCapabilityOf\b/;
 const ACCOUNT_RESOURCES = /\b(DIRECTORY|OAUTH_KV|OAUTH_PROVIDER|getOAuthApi|OAuthHelpers)\b/;
-const BRAIN_SIDE_MODULES = ['write-tools', 'read-tools', 'owner-tools', 'brain-store', 'server', 'entities', 'intake', 'audit'].map(
-  (name) => `../src/${name}.ts`,
-);
+const BRAIN_SIDE_MODULES = [
+  'write-tools',
+  'read-tools',
+  'owner-tools',
+  'brain-store',
+  'adapters/mcp/server',
+  'entities',
+  'intake',
+  'audit',
+].map((name) => `../src/${name}.ts`);
 
 function filesMatching({ pattern, allowed }: { pattern: RegExp; allowed: string[] }): string[] {
   return Object.entries(sources)
