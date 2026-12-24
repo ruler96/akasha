@@ -1386,3 +1386,61 @@ describe('restore_records of a record sent again under the same id', () => {
     expect(toolError(changed)).toMatch(/same id/);
   });
 });
+
+describe('restore_records of a source sent again under the same id', () => {
+  it('refuses a source whose string id is sent again with other content', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    const records = z.array(restoreRecordSchema).parse(exported);
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const sourceBatchIndex = batches.findIndex((batch) => batch.some((record) => record.record === ExportRecordKind.Source));
+    const sourceBatch = batches[sourceBatchIndex];
+    if (sourceBatch === undefined || sourceBatchIndex === batches.length - 1)
+      throw new Error('The export has no source before its last batch');
+    await batches.slice(0, sourceBatchIndex + 1).reduce<Promise<void>>(async (previous, batch) => {
+      await previous;
+      const reply = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: false } });
+      expect(toolError(reply)).toBeNull();
+    }, Promise.resolve());
+
+    const resent = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: {
+        records: sourceBatch.map((record) =>
+          record.record === ExportRecordKind.Source ? { ...record, title: `${record.title} (other)` } : record,
+        ),
+        isLastBatch: false,
+      },
+    });
+    expect(toolError(resent)).toMatch(/same id/);
+  });
+});
+
+describe('restore_records whose final commit fails', () => {
+  it('discards the restore and lets the owner start it again from the first batch', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    const records = z.array(restoreRecordSchema).parse(exported);
+    const [original] = records.filter((record) => record.record === ExportRecordKind.Source);
+    if (original === undefined) throw new Error('The export has no source to copy');
+    const copy = { ...original, id: `${original.id}-copy` };
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const sendAll = async (sent: RestoreRecord[][]): Promise<ProtocolResponse[]> => sendSequence({ token: targetToken, batches: sent });
+
+    const failed = await sendAll([...batches, [copy]]);
+    await expect(lastErrorOf({ replies: failed })).resolves.toMatch(/discarded/);
+    const again = await sendAll(batches);
+    expect(await lastErrorOf({ replies: again })).toBeNull();
+  });
+});

@@ -33,4 +33,5 @@ export type RestoreRepository = {
   discardTextParts({ kind, oldId }: RestoreTextPartKey): Promise<void>;
   stagedRestore(): Promise<StagedRestore>;
   commit({ at }: { at: string }): Promise<void>;
+  discardRestore(): Promise<void>;
 };

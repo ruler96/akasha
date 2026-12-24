@@ -35,3 +35,10 @@ export const RESTORE_BUFFER_IDENTITY_SQL = `DROP INDEX restore_buffer_identity;
 
 CREATE UNIQUE INDEX restore_buffer_identity ON restore_buffer (kind, old_id, json_extract(record_json, '$.record'));
 `;
+
+export const RESTORE_BUFFER_RECORD_IDENTITY_SQL = `DROP INDEX restore_buffer_identity;
+
+ALTER TABLE restore_buffer ADD COLUMN identity TEXT;
+
+CREATE UNIQUE INDEX restore_buffer_identity ON restore_buffer (identity) WHERE identity IS NOT NULL;
+`;

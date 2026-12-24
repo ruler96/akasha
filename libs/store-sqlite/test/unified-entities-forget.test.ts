@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { LEGACY_TABLES_DROP_SQL, RESTORE_BUFFER_SCHEMA_SQL, SCHEMA_MIGRATIONS, UNIFIED_ENTITIES_MIGRATION_SQL } from '@akasha/core';
+import {
+  LEGACY_TABLES_DROP_SQL,
+  RESTORE_BUFFER_IDENTITY_SQL,
+  RESTORE_BUFFER_RECORD_IDENTITY_SQL,
+  RESTORE_BUFFER_SCHEMA_SQL,
+  SCHEMA_MIGRATIONS,
+  UNIFIED_ENTITIES_MIGRATION_SQL,
+} from '@akasha/core';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { forgetSourceStatements } from '../src/graph-statements';
 import { seedTwoBoxPeople, type TwoBoxPeople } from './unified-entities-fixture';
@@ -36,6 +43,8 @@ async function migratedDatabase(): Promise<{ database: NodeSqliteDatabase; peopl
   const people = await seedTwoBoxPeople({ database });
   database.exec(UNIFIED_ENTITIES_MIGRATION_SQL);
   database.exec(RESTORE_BUFFER_SCHEMA_SQL);
+  database.exec(RESTORE_BUFFER_IDENTITY_SQL);
+  database.exec(RESTORE_BUFFER_RECORD_IDENTITY_SQL);
   database.exec(LEGACY_TABLES_DROP_SQL);
   return { database, people };
 }

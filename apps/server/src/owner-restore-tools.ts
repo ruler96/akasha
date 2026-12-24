@@ -43,6 +43,8 @@ const TEXT_PARTS_REJECTED_MESSAGE =
   'The text parts of a record do not form a valid record: check their order, overlaps and content; the record is discarded, send its parts again';
 const TEXT_PARTS_DISAGREE_MESSAGE =
   'The text parts of a record disagree: a part differs from the one already sent at its offset, or they carry different digests; the record is discarded, send its parts again';
+const COMMIT_FAILED_MESSAGE = 'The restore could not be written and was discarded; start it again from the first batch';
+const COMMIT_FAILED_LOG = 'Restore commit failed';
 const RECORD_CONFLICT_MESSAGE =
   'A record of this batch has the same id as a record already sent with other content; nothing of the batch is kept, send the batch again with the right content';
 const TEXT_PARTS_DIGEST_MESSAGE = 'The text parts of a record do not match its digest; the record is discarded, send its parts again';
@@ -184,6 +186,19 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
     };
   }
 
+  async function commitRestoreOf({ at }: { at: string }): Promise<ReturnType<typeof errorResult> | null> {
+    try {
+      const staged = await restoreRepository.stagedRestore();
+      if (unresolvedSupersessionsOf({ records: staged.records })) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
+      await restoreRepository.commit({ at });
+      return null;
+    } catch {
+      console.error(COMMIT_FAILED_LOG);
+      await restoreRepository.discardRestore();
+      return errorResult({ message: COMMIT_FAILED_MESSAGE });
+    }
+  }
+
   async function missingReferences({ references }: { references: RestoreReference[] }): Promise<RestoreReference[]> {
     const kinds = [...new Set(references.map((entry) => entry.kind))];
     const missingByKind = await Promise.all(
@@ -246,9 +261,8 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
         if (isLastBatch && (await restoreRepository.stagedTextPartCount()) > 0)
           return errorResult({ message: TEXT_PARTS_INCOMPLETE_MESSAGE });
         if (isLastBatch) {
-          const staged = await restoreRepository.stagedRestore();
-          if (unresolvedSupersessionsOf({ records: staged.records })) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
-          await restoreRepository.commit({ at });
+          const commitRefusal = await commitRestoreOf({ at });
+          if (commitRefusal !== null) return commitRefusal;
         }
         await recordRead({
           auditLog: context.auditLog,

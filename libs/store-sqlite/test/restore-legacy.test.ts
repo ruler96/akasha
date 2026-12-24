@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ExportRecordKind,
   LegacyExportRecordKind,
+  RESTORE_BUFFER_IDENTITY_SQL,
+  RESTORE_BUFFER_RECORD_IDENTITY_SQL,
   RESTORE_BUFFER_SCHEMA_SQL,
   LEGACY_EXPORT_FORMAT_VERSION,
   SCHEMA_MIGRATIONS,
@@ -48,6 +50,8 @@ async function seededDatabase(): Promise<NodeSqliteDatabase> {
   const database = beforeMigration();
   await seedTwoBoxPeople({ database });
   database.exec(RESTORE_BUFFER_SCHEMA_SQL);
+  database.exec(RESTORE_BUFFER_IDENTITY_SQL);
+  database.exec(RESTORE_BUFFER_RECORD_IDENTITY_SQL);
   return database;
 }
 

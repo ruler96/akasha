@@ -3,6 +3,7 @@ import {
   EvidenceKind,
   ExportRecordKind,
   RestoreRecordConflictError,
+  restoreIdentityOf,
   FACT_INDEX_SEPARATOR,
   EXPORT_FORMAT_VERSION,
   jsonInSql,
@@ -655,40 +656,16 @@ function sourceIdOf({ record }: { record: AnyRestoreRecord }): string | null {
   return record.sourceId;
 }
 
-function identityOf({ record }: { record: AnyRestoreRecord }): { kind: string; oldId: number; discriminant: string; json: string } | null {
-  const oldId = oldIdOf({ record });
-  if (oldId === null) return null;
-  return { kind: definedKindOf({ record }), oldId, discriminant: record.record, json: JSON.stringify(record) };
-}
-
-function conflictingBufferedStatement({
-  kind,
-  oldId,
-  discriminant,
-  json,
-}: {
-  kind: string;
-  oldId: number;
-  discriminant: string;
-  json: string;
-}): SqlStatement {
+function conflictingBufferedStatement({ identity, json }: { identity: string; json: string }): SqlStatement {
   return {
-    sql: `SELECT COUNT(*) AS total FROM restore_buffer
-      WHERE kind = ? AND old_id = ? AND json_extract(record_json, '$.record') = ? AND record_json <> ?`,
-    params: [kind, oldId, discriminant, json],
+    sql: 'SELECT COUNT(*) AS total FROM restore_buffer WHERE identity = ? AND record_json <> ?',
+    params: [identity, json],
   };
 }
 
-function hasConflictingBatchIdentities({ identities }: { identities: NonNullable<ReturnType<typeof identityOf>>[] }): boolean {
-  return identities.some((identity) =>
-    identities.some(
-      (other) =>
-        other !== identity &&
-        other.kind === identity.kind &&
-        other.oldId === identity.oldId &&
-        other.discriminant === identity.discriminant &&
-        other.json !== identity.json,
-    ),
+function hasConflictingBatchIdentities({ identities }: { identities: { identity: string; json: string }[] }): boolean {
+  return identities.some((entry) =>
+    identities.some((other) => other !== entry && other.identity === entry.identity && other.json !== entry.json),
   );
 }
 
@@ -698,9 +675,9 @@ function bufferedRecordStatements({ records }: { records: AnyRestoreRecord[] }):
     const kind = definedKindOf({ record });
     const oldId = oldIdOf({ record });
     return {
-      sql: `INSERT INTO restore_buffer (record_json, kind, old_id, source_id)
-        SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM restore_buffer WHERE kind = ? AND old_id IS ? AND record_json = ?)`,
-      params: [json, kind, oldId, sourceIdOf({ record }), kind, oldId, json],
+      sql: `INSERT INTO restore_buffer (record_json, kind, old_id, source_id, identity)
+        SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM restore_buffer WHERE record_json = ?)`,
+      params: [json, kind, oldId, sourceIdOf({ record }), restoreIdentityOf({ record }), json],
     };
   });
 }
@@ -832,13 +809,11 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
     },
     stageBatch: async ({ records, at, isSessionOpen, formatVersion }) => {
       const identities = records.flatMap((record) => {
-        const identity = identityOf({ record });
-        return identity === null ? [] : [identity];
+        const identity = restoreIdentityOf({ record });
+        return identity === null ? [] : [{ identity, json: JSON.stringify(record) }];
       });
       if (hasConflictingBatchIdentities({ identities })) throw new RestoreRecordConflictError();
-      const bufferedConflicts = await Promise.all(
-        identities.map((identity) => totalOf({ statement: conflictingBufferedStatement(identity) })),
-      );
+      const bufferedConflicts = await Promise.all(identities.map((entry) => totalOf({ statement: conflictingBufferedStatement(entry) })));
       if (bufferedConflicts.some((total) => total > 0)) throw new RestoreRecordConflictError();
       const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at, formatVersion })];
       await database.transaction([...openStatements, ...bufferedRecordStatements({ records })]);
@@ -855,6 +830,9 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
       await database.transaction([discardTextPartsStatement({ kind, oldId })]);
     },
     stagedRestore: stagedRestoreOf,
+    discardRestore: async () => {
+      await database.transaction(closeRestoreStatements());
+    },
     commit: async ({ at }) => {
       const staged = await stagedRestoreOf();
       const statements =
