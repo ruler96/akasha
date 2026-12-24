@@ -8,17 +8,20 @@ import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { AgentRole, ExportRecordKind, Tool, restoreBatchesOf, restoreLegacyRecordSchema } from '@akasha/core';
 import { z } from 'zod';
-import { RESOURCE_ROUTE } from '../src/constants';
+import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { httpFetch, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
+  LEGACY_CROSS_BOX_STATEMENT,
+  UNIFIED_CROSS_BOX_STATEMENT,
+  crossBoxCountOf,
   isPassingOf,
   kindCountsOf,
-  originsAcrossBoxesOf,
   relationsOf,
   reportLinesOf,
   windowedOriginsWithoutVersionOf,
   type ExportCounts,
+  type RehearsalResult,
 } from './cutover-rehearse-report';
 
 enum RehearsalPhase {
@@ -51,6 +54,9 @@ const EXPORT_PROBE_LIMIT = 1;
 const WRANGLER_BINARY = join('node_modules', '.bin', 'wrangler');
 const TSX_BINARY = join('node_modules', '.bin', 'tsx');
 const TOKEN_SCRIPT = join('scripts', 'token-local.ts');
+const UNTRUSTED_OPENING = `<${UNTRUSTED_TAG} `;
+const UNTRUSTED_CLOSING = `\n</${UNTRUSTED_TAG}>`;
+const TAG_END = '>\n';
 
 const toolReplySchema = z.object({
   result: z.object({
@@ -59,7 +65,7 @@ const toolReplySchema = z.object({
   }),
 });
 
-const exportPageSchema = z.object({ counts: z.record(z.nativeEnum(ExportRecordKind), z.number()).nullable() });
+const exportPageSchema = z.object({ counts: z.record(z.string(), z.number()).nullable() });
 
 const tokenSchema = z.object({ access_token: z.string().min(1) });
 
@@ -67,7 +73,9 @@ type ToolReply = { isError: boolean; text: string };
 
 type LegacyRecord = z.infer<typeof restoreLegacyRecordSchema>;
 
-type PhaseOutcome = { token: string; counts: ExportCounts };
+type MainOutcome = { token: string; counts: ExportCounts; crossBoxBefore: number };
+
+type TrunkOutcome = { counts: ExportCounts; crossBoxAfter: number; windowedWithoutVersion: number | null };
 
 async function runCommand({
   command,
@@ -174,6 +182,12 @@ async function issueOwnerToken({ persistDirectory }: { persistDirectory: string 
   return tokenSchema.parse(JSON.parse(stdout)).access_token;
 }
 
+function untrustedPayloadOf({ text }: { text: string }): string {
+  if (!text.includes(UNTRUSTED_OPENING)) return text;
+  const start = text.indexOf(TAG_END, text.indexOf(UNTRUSTED_OPENING)) + TAG_END.length;
+  return text.slice(start, text.lastIndexOf(UNTRUSTED_CLOSING));
+}
+
 function protocolJsonOf({ text, contentType }: { text: string; contentType: string | null }): string {
   if (contentType === null || !contentType.includes(EVENT_STREAM_TYPE)) return text;
   const dataLine = text.split('\n').find((line) => line.startsWith(EVENT_DATA_PREFIX));
@@ -202,12 +216,19 @@ async function restoreRecords({ token, records }: { token: string; records: Lega
   }, Promise.resolve());
 }
 
+function partialCountsOf({ counts }: { counts: Record<string, number> }): ExportCounts {
+  return Object.values(ExportRecordKind).reduce<ExportCounts>((partial, kind) => {
+    const count = counts[kind];
+    return count === undefined ? partial : { ...partial, [kind]: count };
+  }, {});
+}
+
 async function exportCountsOf({ token }: { token: string }): Promise<ExportCounts> {
   const reply = await callTool({ token, name: Tool.ExportRecords, args: { limit: EXPORT_PROBE_LIMIT } });
   if (reply.isError) throw new Error('Export refused');
-  const page = exportPageSchema.parse(JSON.parse(reply.text));
+  const page = exportPageSchema.parse(JSON.parse(untrustedPayloadOf({ text: reply.text })));
   if (page.counts === null) throw new Error('Export page without counts');
-  return page.counts;
+  return partialCountsOf({ counts: page.counts });
 }
 
 function openBrainDatabase({ persistDirectory }: { persistDirectory: string }): DatabaseSync {
@@ -228,7 +249,7 @@ async function runMainPhase({
   persistDirectory: string;
   logsDirectory: string;
   records: LegacyRecord[];
-}): Promise<PhaseOutcome> {
+}): Promise<MainOutcome> {
   await applyMigrations({ serverDirectory: mainServerDirectory, persistDirectory, phase: RehearsalPhase.Main });
   return withServer({
     serverDirectory: mainServerDirectory,
@@ -237,12 +258,16 @@ async function runMainPhase({
     work: async () => {
       const token = await issueOwnerToken({ persistDirectory });
       await restoreRecords({ token, records });
-      return { token, counts: await exportCountsOf({ token }) };
+      const counts = await exportCountsOf({ token });
+      const database = openBrainDatabase({ persistDirectory });
+      try {
+        return { token, counts, crossBoxBefore: crossBoxCountOf({ database, statement: LEGACY_CROSS_BOX_STATEMENT }) };
+      } finally {
+        database.close();
+      }
     },
   });
 }
-
-type TrunkOutcome = { counts: ExportCounts; originsAcrossBoxes: number; windowedWithoutVersion: number | null };
 
 async function runTrunkPhase({
   persistDirectory,
@@ -264,7 +289,7 @@ async function runTrunkPhase({
       try {
         return {
           counts,
-          originsAcrossBoxes: originsAcrossBoxesOf({ database }),
+          crossBoxAfter: crossBoxCountOf({ database, statement: UNIFIED_CROSS_BOX_STATEMENT }),
           windowedWithoutVersion: windowedOriginsWithoutVersionOf({ database }),
         };
       } finally {
@@ -303,17 +328,16 @@ async function main(): Promise<void> {
     });
     const mainOutcome = await runMainPhase({ mainServerDirectory, persistDirectory, logsDirectory: stateDirectory, records });
     const trunkOutcome = await runTrunkPhase({ persistDirectory, logsDirectory: stateDirectory, token: mainOutcome.token });
-    const before = kindCountsOf({ exportCounts: mainOutcome.counts, mayBeAbsent: true });
-    const after = kindCountsOf({ exportCounts: trunkOutcome.counts, mayBeAbsent: false });
-    const result = {
-      before,
-      after,
-      originsAcrossBoxes: trunkOutcome.originsAcrossBoxes,
+    const result: RehearsalResult = {
+      before: kindCountsOf({ exportCounts: mainOutcome.counts, mayBeAbsent: true }),
+      after: kindCountsOf({ exportCounts: trunkOutcome.counts, mayBeAbsent: false }),
+      crossBoxBefore: mainOutcome.crossBoxBefore,
+      crossBoxAfter: trunkOutcome.crossBoxAfter,
       windowedWithoutVersion: trunkOutcome.windowedWithoutVersion,
     };
     console.log(`Local state: ${stateDirectory}`);
     console.log(reportLinesOf({ result }).join('\n'));
-    if (!isPassingOf({ relations: relationsOf({ before, after }) })) process.exitCode = 1;
+    if (!isPassingOf({ relations: relationsOf({ result }) })) process.exitCode = 1;
   } finally {
     await runCommand({
       command: 'git',

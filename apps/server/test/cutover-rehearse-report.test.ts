@@ -2,6 +2,7 @@ import { ExportRecordKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import {
   RehearsalRelation,
+  crossBoxCountOf,
   isPassingOf,
   kindCountsOf,
   relationsOf,
@@ -10,6 +11,7 @@ import {
   type ExportCounts,
   type KindCounts,
   type RehearsalDatabase,
+  type RehearsalResult,
 } from '../scripts/cutover-rehearse-report';
 
 const MAIN_COUNTS: ExportCounts = {
@@ -31,6 +33,18 @@ const TRUNK_COUNTS: ExportCounts = {
 
 const BEFORE: KindCounts = kindCountsOf({ exportCounts: MAIN_COUNTS, mayBeAbsent: true });
 const AFTER: KindCounts = kindCountsOf({ exportCounts: TRUNK_COUNTS, mayBeAbsent: false });
+
+const PASSING_RESULT: RehearsalResult = {
+  before: BEFORE,
+  after: AFTER,
+  crossBoxBefore: 0,
+  crossBoxAfter: 0,
+  windowedWithoutVersion: null,
+};
+
+function resultOf(overrides: Partial<RehearsalResult>): RehearsalResult {
+  return { ...PASSING_RESULT, ...overrides };
+}
 
 function databaseOf({ columns, total }: { columns: string[]; total: number }): RehearsalDatabase {
   return {
@@ -54,35 +68,53 @@ describe('kindCountsOf', () => {
 
 describe('relationsOf', () => {
   it('passes when the trunk keeps every count of the main export', () => {
-    const relations = relationsOf({ before: BEFORE, after: AFTER });
-    expect(isPassingOf({ relations })).toBe(true);
+    expect(isPassingOf({ relations: relationsOf({ result: PASSING_RESULT }) })).toBe(true);
   });
 
   it('fails the entity relation when entities are lost without a redirect', () => {
-    const relations = relationsOf({ before: BEFORE, after: { ...AFTER, [ExportRecordKind.Entity]: 3 } });
+    const relations = relationsOf({ result: resultOf({ after: { ...AFTER, [ExportRecordKind.Entity]: 3 } }) });
     expect(relations[RehearsalRelation.Entity]).toBe(false);
     expect(isPassingOf({ relations })).toBe(false);
   });
 
   it('accepts one fewer entity for each redirect the trunk creates', () => {
     const relations = relationsOf({
-      before: BEFORE,
-      after: { ...AFTER, [ExportRecordKind.Entity]: 3, [ExportRecordKind.EntityRedirect]: 1 },
+      result: resultOf({ after: { ...AFTER, [ExportRecordKind.Entity]: 3, [ExportRecordKind.EntityRedirect]: 1 } }),
     });
     expect(relations[RehearsalRelation.Entity]).toBe(true);
   });
 
-  it('fails the edge relation when an edge is neither kept nor archived', () => {
-    const relations = relationsOf({ before: BEFORE, after: { ...AFTER, [ExportRecordKind.Edge]: 1 } });
+  it('accepts regrouped edges up to the cross-box origins before the cut-over', () => {
+    const relations = relationsOf({ result: resultOf({ after: { ...AFTER, [ExportRecordKind.Edge]: 3 }, crossBoxBefore: 1 }) });
+    expect(relations[RehearsalRelation.Edge]).toBe(true);
+  });
+
+  it('fails the edge relation when edges are regrouped without any cross-box origin before', () => {
+    const relations = relationsOf({ result: resultOf({ after: { ...AFTER, [ExportRecordKind.Edge]: 3 }, crossBoxBefore: 0 }) });
+    expect(relations[RehearsalRelation.Edge]).toBe(false);
+  });
+
+  it('fails the edge relation when edges are lost and not archived', () => {
+    const relations = relationsOf({ result: resultOf({ after: { ...AFTER, [ExportRecordKind.Edge]: 1 } }) });
     expect(relations[RehearsalRelation.Edge]).toBe(false);
   });
 
   it('counts an archived edge as still present', () => {
     const relations = relationsOf({
-      before: BEFORE,
-      after: { ...AFTER, [ExportRecordKind.Edge]: 1, [ExportRecordKind.MergedEdgeArchive]: 1 },
+      result: resultOf({ after: { ...AFTER, [ExportRecordKind.Edge]: 1, [ExportRecordKind.MergedEdgeArchive]: 1 } }),
     });
     expect(relations[RehearsalRelation.Edge]).toBe(true);
+  });
+
+  it('fails when an origin still crosses boxes after the cut-over', () => {
+    const relations = relationsOf({ result: resultOf({ crossBoxAfter: 1 }) });
+    expect(relations[RehearsalRelation.OriginsAcrossBoxes]).toBe(false);
+  });
+});
+
+describe('crossBoxCountOf', () => {
+  it('reads the total of the statement', () => {
+    expect(crossBoxCountOf({ database: databaseOf({ columns: [], total: 2 }), statement: 'SELECT 2 AS total' })).toBe(2);
   });
 });
 
@@ -100,12 +132,11 @@ describe('windowedOriginsWithoutVersionOf', () => {
 
 describe('reportLinesOf', () => {
   it('prints only counts and verdicts', () => {
-    const lines = reportLinesOf({
-      result: { before: BEFORE, after: AFTER, originsAcrossBoxes: 0, windowedWithoutVersion: null },
-    });
+    const lines = reportLinesOf({ result: PASSING_RESULT }).join('\n');
     expect(lines).toContain('relation entity: ok');
-    expect(lines).toContain('origins across boxes: 0');
+    expect(lines).toContain('origins across boxes: before 0, after 0');
     expect(lines).toContain('windowed origins without prompt_version: column absent');
-    expect(lines.join('\n')).not.toMatch(/Marta|Brisa/);
+    expect(lines).toContain('ignored edges: not measured');
+    expect(lines).not.toMatch(/Marta|Brisa/);
   });
 });
