@@ -51,20 +51,17 @@ function textOf({ random }: { random: Random }): string {
 }
 
 function rowsOf({ random }: { random: Random }): Record<ExportRecordKind, ExportRow[]> {
-  return Object.fromEntries(
-    EXPORT_ORDER.map((kind) => {
-      const count = random() < ABSENT_KIND_CHANCE ? 0 : integerBetween({ random, low: 1, high: MAX_ROWS_PER_KIND });
-      return [
-        kind,
-        Array.from({ length: count }, (_, index) => ({
-          position: index + 1,
-          id: `${kind}-${index + 1}`,
-          title: `T${index}`,
-          text: textOf({ random }),
-        })),
-      ];
-    }),
-  ) as Record<ExportRecordKind, ExportRow[]>;
+  const rows = {} as Record<ExportRecordKind, ExportRow[]>;
+  EXPORT_ORDER.forEach((kind) => {
+    const count = random() < ABSENT_KIND_CHANCE ? 0 : integerBetween({ random, low: 1, high: MAX_ROWS_PER_KIND });
+    rows[kind] = Array.from({ length: count }, (_, index) => ({
+      position: index + 1,
+      id: `${kind}-${index + 1}`,
+      title: `T${index}`,
+      text: textOf({ random }),
+    }));
+  });
+  return rows;
 }
 
 function repositoryOf({ rows }: { rows: Record<ExportRecordKind, ExportRow[]> }): ExportRepository {
