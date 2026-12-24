@@ -41,9 +41,10 @@ import {
 } from '../edge-response';
 import { OpenRouterDataCollection, OpenRouterReasoningEffort, OpenRouterResponseFormatType } from '../openrouter-enums';
 
+const billingSchema = z.object({ usage: z.object({ cost: z.number() }) });
+
 const completionSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }) })),
-  usage: z.object({ cost: z.number() }),
 });
 
 export type OpenRouterCompletion = { content: string; costUsd: number };
@@ -133,11 +134,15 @@ export async function openRouterCompletionOf({
   if (OPENROUTER_UNAUTHORIZED_STATUSES.includes(response.status))
     return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unauthorized });
   if (!response.ok) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unavailable });
-  const parsedCompletion = parseWithSchemaOf({ schema: completionSchema, text: await response.text() });
-  if ('invalidPath' in parsedCompletion) return invalidResponseOf({ costUsd: 0, invalidPath: parsedCompletion.invalidPath });
+  const text = await response.text();
+  const billing = parseWithSchemaOf({ schema: billingSchema, text });
+  if ('invalidPath' in billing) return invalidResponseOf({ costUsd: 0, invalidPath: billing.invalidPath });
+  const costUsd = billing.value.usage.cost;
+  const parsedCompletion = parseWithSchemaOf({ schema: completionSchema, text });
+  if ('invalidPath' in parsedCompletion) return invalidResponseOf({ costUsd, invalidPath: parsedCompletion.invalidPath });
   const [choice] = parsedCompletion.value.choices;
-  if (choice === undefined) return invalidResponseOf({ costUsd: 0, invalidPath: MISSING_CHOICE_PATH });
-  return { content: choice.message.content, costUsd: parsedCompletion.value.usage.cost };
+  if (choice === undefined) return invalidResponseOf({ costUsd, invalidPath: MISSING_CHOICE_PATH });
+  return { content: choice.message.content, costUsd };
 }
 
 export function openRouterEdgeExtractorOf({

@@ -16,6 +16,11 @@ type StoredEdgeJob = {
   updatedAt: string;
 };
 
+function isRequeueableFailure({ job, skippedReasonPrefix }: { job: StoredEdgeJob; skippedReasonPrefix: string }): boolean {
+  if (job.state !== EdgeJobState.Failed) return false;
+  return job.lastError === null || !job.lastError.startsWith(skippedReasonPrefix);
+}
+
 function isSameKey({ job, other }: { job: NewEdgeJob; other: StoredEdgeJob }): boolean {
   return (
     other.sourceId === job.sourceId &&
@@ -101,12 +106,14 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at }),
       });
     },
-    requeueFailed: async ({ at }) => {
+    requeueFailed: async ({ at, skippedReasonPrefix }) => {
       updateWhere({
-        matches: (job) => job.state === EdgeJobState.Failed,
+        matches: (job) => isRequeueableFailure({ job, skippedReasonPrefix }),
         change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts: 0, updatedAt: at }),
       });
     },
+    countRequeueableFailed: async ({ skippedReasonPrefix }) =>
+      jobs.filter((job) => isRequeueableFailure({ job, skippedReasonPrefix })).length,
     dueJobs: async ({ limit }): Promise<DueEdgeJob[]> =>
       jobs
         .filter((job) => job.state === EdgeJobState.Pending)

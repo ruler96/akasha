@@ -235,7 +235,8 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     return JobStep.Stop;
   }
   const attempts = job.attempts + 1;
-  if (attempts >= EDGE_MAX_ATTEMPTS) {
+  const isRetryable = outcome.reason !== EdgeExtractionFailureReason.InvalidResponse && attempts < EDGE_MAX_ATTEMPTS;
+  if (!isRetryable) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),

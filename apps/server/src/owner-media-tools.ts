@@ -8,7 +8,7 @@ import {
   refusedMediaOf,
   type RefusedMedia,
   AuditedTable,
-  EdgeJobState,
+  EdgeExtractionFailureReason,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
   ATTACH_MEDIA_MAX_SHA256S,
   EXTERNAL_REFERENCE_MAX_LENGTH,
@@ -425,7 +425,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
   server.registerTool(
     Tool.ExtractionRetryFailed,
     {
-      description: `Runs up to ${MEDIA_RETRY_FAILED_MAX_JOBS} failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is prepared again too, and so is an unsupported media whose type is now supported. Failed edge extraction jobs are requeued from their first attempt as well, without judging again the chunks already judged, and under the same spend limits. Owner only.`,
+      description: `Runs up to ${MEDIA_RETRY_FAILED_MAX_JOBS} failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is prepared again too, and so is an unsupported media whose type is now supported. Failed edge extraction jobs are requeued from their first attempt as well, except those whose answer was invalid, without judging again the chunks already judged, and under the same spend limits. Owner only.`,
       inputSchema: z.object({}),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -437,10 +437,9 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       const unsupported = await mediaJobRepository.mediaJobsWithStatus({ status: MediaJobStatus.Unsupported });
       const nowSupported = unsupported.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) !== MediaJobStatus.Unsupported);
       const requeued = [...restorable, ...nowSupported];
-      const edgeCounts = await context.edgeJobs.countByState();
-      const failedEdgeCount = edgeCounts
-        .filter(({ state }) => state === EdgeJobState.Failed)
-        .reduce((total, { count }) => total + count, 0);
+      const failedEdgeCount = await context.edgeJobs.countRequeueableFailed({
+        skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse,
+      });
       await unitOfWork.commit({
         operations: [
           mediaPreparationRepository.retryFailedOperation({ at }),
@@ -448,7 +447,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
           ...requeued.map(({ sourceId, sha256 }) => mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, at })),
         ],
       });
-      await context.edgeJobs.requeueFailed({ at });
+      await context.edgeJobs.requeueFailed({ at, skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse });
       const retried = failedCount + requeued.length + failedEdgeCount;
       if (retried > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried } });
