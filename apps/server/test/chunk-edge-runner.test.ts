@@ -254,6 +254,29 @@ describe('chunk edge runner', () => {
     });
   });
 
+  it('holds a requeued failed job at the total limit: it is not dispatched and calls no model', async () => {
+    await withOwnerBrain(async (database) => {
+      const edgeJobs = await seededJobsOf();
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: failingExtractor(),
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      await edgeJobs.requeueFailed({ at: NOW });
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: EDGE_TOTAL_SPEND_LIMIT_USD });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBe(0);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
+    });
+  });
+
   it('stops without calling the model when the total spend has reached the total limit', async () => {
     await withOwnerBrain(async (database) => {
       await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: EDGE_TOTAL_SPEND_LIMIT_USD });
