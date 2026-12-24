@@ -221,7 +221,7 @@ describe('other paths that delete edges with origins', () => {
 });
 
 describe('moving a source out of its box', () => {
-  it('deletes an edge whose endpoint stays in the old box, with its origin, with no error', async () => {
+  it('moves an edge whose endpoint stays in the old box with its source and keeps its origin', async () => {
     await database.transaction([
       createBoxStatement({
         slug: MOVE_TARGET_SLUG,
@@ -274,16 +274,19 @@ describe('moving a source out of its box', () => {
     await insertEdgeBetween({ from: lia, to: caio, sourceId: FORGOTTEN_SOURCE_ID });
     await citeEdge({ from: lia, to: caio, sourceId: KEPT_SOURCE_ID });
 
+    const originsBefore = await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified', params: [] });
     await sqlSourceMoveRepository({ database }).moveSources({
       sources: [{ sourceId: FORGOTTEN_SOURCE_ID, fromBoxId: boxId }],
       target: { boxId: target.id, domain: Domain.Work, sensitivity: Sensitivity.Personal },
       audits: [],
     });
 
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(
-      0,
-    );
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified', params: [] })).toBe(0);
+    const movedEdges = await database.all<{ boxId: number }>({
+      sql: 'SELECT box_id AS boxId FROM edges_unified WHERE source_id = ?',
+      params: [FORGOTTEN_SOURCE_ID],
+    });
+    expect(movedEdges).toEqual([{ boxId: target.id }]);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified', params: [] })).toBe(originsBefore);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
   });
 });
