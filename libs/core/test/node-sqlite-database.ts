@@ -6,12 +6,15 @@ function assertBoundParameterLimit(statement: SqlStatement): void {
   throw new Error(`statement binds ${statement.params.length} parameters, the limit is ${DATABASE_MAX_BOUND_PARAMETERS}`);
 }
 
+export const openedNodeSqliteDatabases: NodeSqliteDatabase[] = [];
+
 export class NodeSqliteDatabase implements SqlDatabase {
   private readonly database = new DatabaseSync(':memory:');
 
   constructor({ migrations = SCHEMA_MIGRATIONS }: { migrations?: string[] } = {}) {
     this.database.exec('PRAGMA foreign_keys = ON');
     migrations.forEach((migration) => this.database.exec(migration));
+    openedNodeSqliteDatabases.push(this);
   }
 
   exec(sql: string): void {

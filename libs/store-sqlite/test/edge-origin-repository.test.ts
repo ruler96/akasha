@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { runEdgeOriginRepositoryContract } from '../../core/test/contract/edge-origin-repository-contract';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
-import { expectNoOriginAcrossBoxes } from './edge-box-invariant';
 import { createBoxStatement } from '../src/boxes';
 import { createEntityStatements } from '../src/graph-statements';
 import { sqlEdgeOriginRepository, sqlGraphRepository, sqlUnitOfWork } from '../src';
@@ -111,6 +110,5 @@ describe('an origin from a source in another box', () => {
       params: [OTHER_SOURCE_ID],
     });
     expect(row).toEqual({ total: 0 });
-    await expectNoOriginAcrossBoxes({ database });
   });
 });
