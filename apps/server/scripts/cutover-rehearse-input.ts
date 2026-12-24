@@ -65,6 +65,12 @@ export function failureReasonOf({ error }: { error: unknown }): string {
   return typeof code === 'string' ? code : cause.message;
 }
 
+export const BATCH_INTERVAL_MILLISECONDS = 600;
+
+export function paceMillisecondsOf({ elapsedMilliseconds }: { elapsedMilliseconds: number }): number {
+  return Math.max(0, BATCH_INTERVAL_MILLISECONDS - elapsedMilliseconds);
+}
+
 export function retryAfterMillisecondsOf({ response }: { response: Response }): number {
   const seconds = Number(response.headers.get(RETRY_AFTER_HEADER));
   return Number.isFinite(seconds) && seconds > 0 ? seconds * MILLISECONDS_PER_SECOND : DEFAULT_RETRY_AFTER_MILLISECONDS;

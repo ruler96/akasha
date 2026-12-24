@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BATCH_INTERVAL_MILLISECONDS,
   failureReasonOf,
+  paceMillisecondsOf,
   jsonLinesOf,
   manifestCountsMatchOf,
   manifestOf,
@@ -96,5 +98,16 @@ describe('sendWithRetriesOf', () => {
       'Restore needs an empty brain',
     );
     expect(calls).toBe(1);
+  });
+});
+
+describe('cutover rehearsal pacing', () => {
+  it('waits out the rest of the batch interval when a batch was faster', () => {
+    expect(paceMillisecondsOf({ elapsedMilliseconds: 100 })).toBe(BATCH_INTERVAL_MILLISECONDS - 100);
+  });
+
+  it('does not wait when a batch took the whole interval or longer', () => {
+    expect(paceMillisecondsOf({ elapsedMilliseconds: BATCH_INTERVAL_MILLISECONDS })).toBe(0);
+    expect(paceMillisecondsOf({ elapsedMilliseconds: BATCH_INTERVAL_MILLISECONDS + 5 })).toBe(0);
   });
 });

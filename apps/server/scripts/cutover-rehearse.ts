@@ -32,6 +32,7 @@ import {
   manifestCountsMatchOf,
   manifestOf,
   recordHeadersOf,
+  paceMillisecondsOf,
   retryAfterMillisecondsOf,
   RetryableRequestError,
   sendWithRetriesOf,
@@ -290,7 +291,10 @@ async function callTool({
     throw new Error(`${name} request of ${bytes} bytes failed: ${reason}`);
   });
   if (response.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
-    await waitMilliseconds({ milliseconds: retryAfterMillisecondsOf({ response }) });
+    const waitingMilliseconds = retryAfterMillisecondsOf({ response });
+    await response.arrayBuffer();
+    console.log(`${name} rate limited on attempt ${attempt}; waiting ${waitingMilliseconds} ms before attempt ${attempt + 1}`);
+    await waitMilliseconds({ milliseconds: waitingMilliseconds });
     return callTool({ token, name, args, attempt: attempt + 1 });
   }
   if (!response.ok) throw new Error(`${name} refused with HTTP ${response.status}: ${await response.text()}`);
@@ -337,6 +341,7 @@ async function restoreRecords({ token, records }: { token: string; records: Lega
     if (reply.isError) throw new Error(`Restore refused at batch ${index + 1} of ${batches.length}`);
     const elapsedMilliseconds = monotonicMilliseconds() - startedAt;
     console.log(`Restore batch ${index + 1} of ${batches.length} answered in ${Math.round(elapsedMilliseconds)} ms`);
+    await waitMilliseconds({ milliseconds: paceMillisecondsOf({ elapsedMilliseconds }) });
     return elapsedMilliseconds;
   }, Promise.resolve(0));
   console.log(
