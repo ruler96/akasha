@@ -272,7 +272,7 @@ describe('moving a source out of its box', () => {
     if (liaInTarget === null) throw new Error('Lia not seeded in the target box');
     await insertEdgeBetween({ from: liaInTarget.id, to: caio, sourceId: KEPT_SOURCE_ID });
     await insertEdgeBetween({ from: lia, to: caio, sourceId: FORGOTTEN_SOURCE_ID });
-    await citeEdge({ from: lia, to: caio, sourceId: KEPT_SOURCE_ID });
+    await citeEdge({ from: lia, to: caio, sourceId: FORGOTTEN_SOURCE_ID });
 
     const originsBefore = await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified', params: [] });
     await sqlSourceMoveRepository({ database }).moveSources({
@@ -487,6 +487,72 @@ describe('moving a source out of its box', () => {
           { boxId: targetId, ownerSourceId: FORGOTTEN_SOURCE_ID, originSourceId: FORGOTTEN_SOURCE_ID },
         ]),
       );
+    });
+
+    it('hands ownership to a source in the edge box, not to an origin from another box', async () => {
+      const THIRD_SOURCE_ID = 'source-third';
+      const THIRD_SLUG = 'work-third';
+      await database.transaction([
+        createBoxStatement({
+          slug: THIRD_SLUG,
+          name: THIRD_SLUG,
+          description: null,
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          restricted: false,
+          at: VALID_FROM,
+        }),
+      ]);
+      await seedSource({ database, sourceId: THIRD_SOURCE_ID });
+      await database.transaction([
+        createBoxStatement({
+          slug: MOVE_TARGET_SLUG,
+          name: MOVE_TARGET_SLUG,
+          description: null,
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          restricted: false,
+          at: VALID_FROM,
+        }),
+      ]);
+      const third = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [THIRD_SLUG] });
+      if (third === null) throw new Error('Third box not seeded');
+      await database.run({ sql: 'UPDATE sources SET box_id = ? WHERE id = ?', params: [third.id, THIRD_SOURCE_ID] });
+      await insertEdgeBetween({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+      await citeEdge({ from: ana, to: bruno, sourceId: THIRD_SOURCE_ID });
+      await citeEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
+      await citeEdge({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+
+      const targetId = await moveForgottenSource();
+
+      expect(await originsOfEdgesFrom({ entityId: ana })).toEqual([
+        { boxId, ownerSourceId: KEPT_SOURCE_ID, originSourceId: THIRD_SOURCE_ID },
+        { boxId, ownerSourceId: KEPT_SOURCE_ID, originSourceId: KEPT_SOURCE_ID },
+        { boxId: targetId, ownerSourceId: FORGOTTEN_SOURCE_ID, originSourceId: FORGOTTEN_SOURCE_ID },
+      ]);
+    });
+
+    it('leaves an edge owned by the moved source in the old box when only a staying source cites it', async () => {
+      await database.transaction([
+        createBoxStatement({
+          slug: MOVE_TARGET_SLUG,
+          name: MOVE_TARGET_SLUG,
+          description: null,
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          restricted: false,
+          at: VALID_FROM,
+        }),
+      ]);
+      await insertEdgeBetween({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+      await citeEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
+
+      const targetId = await moveForgottenSource();
+
+      expect(await originsOfEdgesFrom({ entityId: ana })).toEqual([
+        { boxId, ownerSourceId: KEPT_SOURCE_ID, originSourceId: KEPT_SOURCE_ID },
+      ]);
+      expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE box_id = ?', params: [targetId] })).toBe(0);
     });
   });
 });

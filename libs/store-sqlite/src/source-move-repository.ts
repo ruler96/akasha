@@ -104,9 +104,20 @@ function splitEdgeIdsOf({ source, target }: { source: MoveSource; target: MoveTa
   };
 }
 
+function inBoxOtherOriginSql(): string {
+  return `SELECT o.source_id FROM edge_origins_unified o JOIN sources s ON s.id = o.source_id
+    WHERE o.edge_id = edges_unified.id AND s.box_id = edges_unified.box_id AND o.source_id <> ? ORDER BY o.id LIMIT 1`;
+}
+
 function splitEdgeStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
   const split = splitEdgeIdsOf({ source, target });
+  const otherOriginExists = `EXISTS (${inBoxOtherOriginSql()})`;
   return [
+    {
+      sql: `UPDATE edges_unified SET source_id = (${inBoxOtherOriginSql()})
+        WHERE source_id = ? AND box_id <> ? AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.edge_id = edges_unified.id AND o.source_id = ?) AND ${otherOriginExists}`,
+      params: [source.sourceId, source.sourceId, target.boxId, source.sourceId, source.sourceId],
+    },
     {
       sql: `INSERT OR IGNORE INTO edges_unified (${EDGE_COPY_COLUMNS}, domain, sensitivity, box_id)
         SELECT e.from_entity_id, e.to_entity_id, e.relation, e.label, e.valid_from, e.valid_to, e.confidence, e.origin_model, e.status, e.evidence, ?, e.review_origin, e.valid_from_origin, ?, ?, ?
@@ -114,8 +125,8 @@ function splitEdgeStatements({ source, target }: { source: MoveSource; target: M
       params: [source.sourceId, ...targetColumns({ target }), ...split.params],
     },
     {
-      sql: `UPDATE edges_unified SET source_id = (SELECT o.source_id FROM edge_origins_unified o WHERE o.edge_id = edges_unified.id AND o.source_id <> ? ORDER BY o.id LIMIT 1)
-        WHERE source_id = ? AND box_id <> ? AND id IN (${split.sql}) AND EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.edge_id = edges_unified.id AND o.source_id <> ?)`,
+      sql: `UPDATE edges_unified SET source_id = (${inBoxOtherOriginSql()})
+        WHERE source_id = ? AND box_id <> ? AND id IN (${split.sql}) AND ${otherOriginExists}`,
       params: [source.sourceId, source.sourceId, target.boxId, ...split.params, source.sourceId],
     },
     {
