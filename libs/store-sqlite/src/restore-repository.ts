@@ -8,6 +8,7 @@ import {
   LEGACY_EXPORT_FORMAT_VERSION,
   type LegacyRestoreRecord,
   MILLISECONDS_PER_DAY,
+  MovedTable,
   PREDICATE_SEPARATOR_CHARACTER,
   registerMediaStatement,
   RESTORE_SESSION_LIFETIME_DAYS,
@@ -65,7 +66,7 @@ function mapStatement({ kind, oldId }: RestoreReference): SqlStatement {
   return { sql: MAP_ID_FROM_LAST_INSERT_SQL, params: [kind, oldId] };
 }
 
-function scopeOf({ record }: { record: Extract<RestoreRecord, { boxId: number }> }): Record<string, ColumnValue> {
+function scopeOf({ record }: { record: Extract<RestoreRecord, { sensitivity: unknown; boxId: number }> }): Record<string, ColumnValue> {
   return { domain: record.domain, sensitivity: record.sensitivity, box_id: reference({ kind: ExportRecordKind.Box, oldId: record.boxId }) };
 }
 
@@ -238,6 +239,7 @@ function edgeOriginStatements({ record }: { record: Extract<RestoreRecord, { rec
         window_sha256: record.windowSha256,
       },
     }),
+    mapStatement({ kind: ExportRecordKind.EdgeOrigin, oldId: record.id }),
   ];
 }
 
@@ -269,14 +271,7 @@ function entityRedirectStatements({
 }: {
   record: Extract<RestoreRecord, { record: ExportRecordKind.EntityRedirect }>;
 }): SqlStatement[] {
-  const reservedEntity = {
-    sql: 'DELETE FROM entities_unified WHERE id = (SELECT new_id FROM restore_map WHERE kind = ? AND old_id = ?)',
-    params: [ExportRecordKind.Entity, record.fromEntityId],
-  };
   return [
-    insertStatement({ table: 'entities_unified', values: { created_at: record.createdAt } }),
-    mapStatement({ kind: ExportRecordKind.Entity, oldId: record.fromEntityId }),
-    reservedEntity,
     insertStatement({
       table: 'entity_redirects',
       values: {
@@ -288,6 +283,80 @@ function entityRedirectStatements({
         created_at: record.createdAt,
       },
     }),
+  ];
+}
+
+function entityIdReservationStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.EntityIdReservation }>;
+}): SqlStatement[] {
+  const reservedId: RestoreReference = { kind: ExportRecordKind.Entity, oldId: record.entityId };
+  return [
+    ...reserveIdStatements(reservedId),
+    insertStatement({
+      table: 'entity_id_reservations',
+      values: { entity_id: reference(reservedId), reason: record.reason, created_at: record.createdAt },
+    }),
+  ];
+}
+
+function mergedEdgeArchiveStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.MergedEdgeArchive }>;
+}): SqlStatement[] {
+  const archivedEdge: RestoreReference = { kind: ExportRecordKind.Edge, oldId: record.id };
+  return [
+    ...reserveIdStatements(archivedEdge),
+    insertStatement({
+      table: 'merged_edge_archive',
+      values: {
+        id: reference(archivedEdge),
+        merge_id: reference({ kind: ExportRecordKind.Entity, oldId: record.mergeId }),
+        from_entity_id: reference({ kind: ExportRecordKind.Entity, oldId: record.fromEntityId }),
+        to_entity_id: reference({ kind: ExportRecordKind.Entity, oldId: record.toEntityId }),
+        relation: record.relation,
+        label: record.label,
+        valid_from: record.validFrom,
+        valid_to: record.validTo,
+        confidence: record.confidence,
+        origin_model: record.originModel,
+        status: record.status,
+        evidence: record.evidence,
+        source_id: record.sourceId,
+        review_origin: record.reviewOrigin,
+        ...scopeOf({ record }),
+      },
+    }),
+  ];
+}
+
+function entityMergeMoveStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.EntityMergeMove }>;
+}): SqlStatement[] {
+  const movedKind = MOVED_ROW_KIND[record.movedTable];
+  const json = jsonWithRestoredIds({ json: record.beforeJson, movedKind });
+  return [
+    ...reserveIdStatements({ kind: movedKind, oldId: record.movedRowId }),
+    {
+      sql: `INSERT INTO entity_merge_moves (from_entity_id, moved_table, moved_row_id, moved_column, action, before_json, box_id)
+        VALUES (${MAPPED_ID_SQL}, ?, ${MAPPED_ID_SQL}, ?, ?, ${json.sql}, ${MAPPED_ID_SQL})`,
+      params: [
+        ExportRecordKind.Entity,
+        record.fromEntityId,
+        record.movedTable,
+        movedKind,
+        record.movedRowId,
+        record.movedColumn,
+        record.action,
+        ...json.params,
+        ExportRecordKind.Box,
+        record.boxId,
+      ],
+    },
   ];
 }
 
@@ -332,6 +401,7 @@ function entityNameStatements({ record }: { record: Extract<RestoreRecord, { rec
         ...scopeOf({ record }),
       },
     }),
+    mapStatement({ kind: ExportRecordKind.EntityName, oldId: record.id }),
   ];
 }
 
@@ -347,6 +417,7 @@ function aliasStatements({ record }: { record: Extract<RestoreRecord, { record: 
         ...scopeOf({ record }),
       },
     }),
+    mapStatement({ kind: ExportRecordKind.Alias, oldId: record.id }),
   ];
 }
 
@@ -477,6 +548,69 @@ function mediaRenditionStatements({
   ];
 }
 
+const MOVED_ROW_KIND: Record<MovedTable, ExportRecordKind> = {
+  [MovedTable.Entities]: ExportRecordKind.Entity,
+  [MovedTable.EntityNames]: ExportRecordKind.EntityName,
+  [MovedTable.EntityAliases]: ExportRecordKind.Alias,
+  [MovedTable.Evidence]: ExportRecordKind.Evidence,
+  [MovedTable.Facts]: ExportRecordKind.Fact,
+  [MovedTable.Commitments]: ExportRecordKind.Commitment,
+  [MovedTable.Edges]: ExportRecordKind.Edge,
+  [MovedTable.EdgeOrigins]: ExportRecordKind.EdgeOrigin,
+  [MovedTable.EntityRedirects]: ExportRecordKind.Entity,
+};
+
+const JSON_REFERENCE_KINDS: Partial<Record<string, ExportRecordKind>> = {
+  entity_id: ExportRecordKind.Entity,
+  from_entity_id: ExportRecordKind.Entity,
+  to_entity_id: ExportRecordKind.Entity,
+  subject_entity_id: ExportRecordKind.Entity,
+  object_entity_id: ExportRecordKind.Entity,
+  owner_entity_id: ExportRecordKind.Entity,
+  evidence_id: ExportRecordKind.Evidence,
+  box_id: ExportRecordKind.Box,
+  edge_id: ExportRecordKind.Edge,
+};
+
+const RESERVABLE_ID_TABLES: Partial<Record<ExportRecordKind, string>> = {
+  [ExportRecordKind.Entity]: 'entities_unified',
+  [ExportRecordKind.EntityName]: 'entity_names',
+  [ExportRecordKind.Alias]: 'entity_aliases_unified',
+  [ExportRecordKind.EdgeOrigin]: 'edge_origins_unified',
+  [ExportRecordKind.Edge]: 'edges_unified',
+};
+
+function reserveIdStatements({ kind, oldId }: RestoreReference): SqlStatement[] {
+  const tableName = RESERVABLE_ID_TABLES[kind];
+  if (tableName === undefined) return [];
+  return [
+    {
+      sql: 'INSERT INTO sqlite_sequence (name, seq) SELECT ?, 0 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = ?)',
+      params: [tableName, tableName],
+    },
+    {
+      sql: 'UPDATE sqlite_sequence SET seq = seq + 1 WHERE name = ? AND NOT EXISTS (SELECT 1 FROM restore_map WHERE kind = ? AND old_id = ?)',
+      params: [tableName, kind, oldId],
+    },
+    {
+      sql: 'INSERT INTO restore_map (kind, old_id, new_id) SELECT ?, ?, seq FROM sqlite_sequence WHERE name = ? AND NOT EXISTS (SELECT 1 FROM restore_map WHERE kind = ? AND old_id = ?)',
+      params: [kind, oldId, tableName, kind, oldId],
+    },
+  ];
+}
+
+function jsonWithRestoredIds({ json, movedKind }: { json: string; movedKind: ExportRecordKind }): SqlStatement {
+  const fields: Record<string, unknown> = JSON.parse(json);
+  const references = Object.entries(fields).flatMap(([key, value]) => {
+    const kind = key === 'id' ? movedKind : JSON_REFERENCE_KINDS[key];
+    return kind === undefined || typeof value !== 'number' ? [] : [{ key, kind, oldId: value }];
+  });
+  return {
+    sql: references.reduce((expression, { key }) => `json_set(${expression}, '$.${key}', ${MAPPED_ID_SQL})`, '?'),
+    params: [json, ...references.flatMap(({ kind, oldId }) => [kind, oldId])],
+  };
+}
+
 function statementsOf({ record, at }: { record: RestoreRecord; at: string }): SqlStatement[] {
   if (record.record === ExportRecordKind.Box) return boxStatements({ record });
   if (record.record === ExportRecordKind.Source) return sourceStatements({ record });
@@ -491,6 +625,9 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
   if (record.record === ExportRecordKind.EdgeChunkJudgment) return edgeChunkJudgmentStatements({ record });
   if (record.record === ExportRecordKind.EntityRedirect) return entityRedirectStatements({ record });
   if (record.record === ExportRecordKind.MergeCandidate) return mergeCandidateStatements({ record });
+  if (record.record === ExportRecordKind.EntityIdReservation) return entityIdReservationStatements({ record });
+  if (record.record === ExportRecordKind.MergedEdgeArchive) return mergedEdgeArchiveStatements({ record });
+  if (record.record === ExportRecordKind.EntityMergeMove) return entityMergeMoveStatements({ record });
   if (record.record === ExportRecordKind.MediaJob) return mediaJobStatements({ record });
   if (record.record === ExportRecordKind.MediaPreparation) return mediaPreparationStatements({ record });
   if (record.record === ExportRecordKind.MediaRendition) return mediaRenditionStatements({ record });
@@ -523,7 +660,13 @@ function openRestoreSessionStatement({ at, formatVersion }: { at: string; format
   };
 }
 
+function definedKindOf({ record }: { record: AnyRestoreRecord }): string {
+  if (record.record === ExportRecordKind.EntityIdReservation) return ExportRecordKind.Entity;
+  return record.record;
+}
+
 function oldIdOf({ record }: { record: AnyRestoreRecord }): number | null {
+  if (record.record === ExportRecordKind.EntityIdReservation) return record.entityId;
   if (!('id' in record)) return null;
   if (typeof record.id !== 'number') return null;
   return record.id;
@@ -538,7 +681,7 @@ function sourceIdOf({ record }: { record: AnyRestoreRecord }): string | null {
 function bufferedRecordStatements({ records }: { records: AnyRestoreRecord[] }): SqlStatement[] {
   return records.map((record) => ({
     sql: 'INSERT INTO restore_buffer (record_json, kind, old_id, source_id) VALUES (?, ?, ?, ?)',
-    params: [JSON.stringify(record), record.record, oldIdOf({ record }), sourceIdOf({ record })],
+    params: [JSON.stringify(record), definedKindOf({ record }), oldIdOf({ record }), sourceIdOf({ record })],
   }));
 }
 

@@ -126,6 +126,24 @@ describe('merging entities through the ledger', () => {
     });
   });
 
+  it('never gives the id of a merged entity to an entity created after the merge', async () => {
+    const { survivorId, mergedId } = await seedGraph();
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        sqlUnifiedEntityRepository({ database }).mergeOperation({
+          survivorEntityId: survivorId,
+          mergedEntityId: mergedId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
+    const createdId = await seedEntity({ database, name: 'Carla Nunes', aliases: [], source: WORK_SOURCE });
+    expect(createdId).toBeGreaterThan(mergedId);
+    expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM entity_id_reservations WHERE entity_id = ${createdId}` })).toBe(0);
+  });
+
   it('repoints the redirects of the merged entity to the survivor and gives them back on unmerge', async () => {
     const { survivorId, mergedId, earlierId } = await seedGraph();
     const repository = sqlUnifiedEntityRepository({ database });

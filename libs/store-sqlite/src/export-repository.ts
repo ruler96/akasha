@@ -44,13 +44,13 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
   [ExportRecordKind.EntityName]: {
     table: 'entity_names',
     from: 'entity_names t',
-    columns: `t.entity_id AS entityId, t.name AS name, t.normalized_name AS normalizedName, t.kind AS kind,
+    columns: `t.id AS id, t.entity_id AS entityId, t.name AS name, t.normalized_name AS normalizedName, t.kind AS kind,
       t.origin_source_id AS originSourceId, t.created_at AS createdAt, t.domain AS domain, t.sensitivity AS sensitivity, t.box_id AS boxId`,
   },
   [ExportRecordKind.Alias]: {
     table: 'entity_aliases_unified',
     from: 'entity_aliases_unified t',
-    columns: `t.normalized_alias AS normalizedAlias, t.alias AS alias, t.entity_id AS entityId, t.origin_source_id AS originSourceId,
+    columns: `t.id AS id, t.normalized_alias AS normalizedAlias, t.alias AS alias, t.entity_id AS entityId, t.origin_source_id AS originSourceId,
       t.domain AS domain, t.sensitivity AS sensitivity, t.box_id AS boxId`,
   },
   [ExportRecordKind.Fact]: {
@@ -72,7 +72,7 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
   [ExportRecordKind.EdgeOrigin]: {
     table: 'edge_origins_unified',
     from: 'edge_origins_unified t',
-    columns: 't.edge_id AS edgeId, t.source_id AS sourceId, t.window_index AS windowIndex, t.window_sha256 AS windowSha256',
+    columns: 't.id AS id, t.edge_id AS edgeId, t.source_id AS sourceId, t.window_index AS windowIndex, t.window_sha256 AS windowSha256',
   },
   [ExportRecordKind.EdgeChunkJudgment]: {
     table: 'edge_chunk_judgments',
@@ -91,6 +91,25 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
     from: 'entity_merge_candidates t',
     columns:
       't.entity_a_id AS entityAId, t.box_a_id AS boxAId, t.entity_b_id AS entityBId, t.box_b_id AS boxBId, t.reason AS reason, t.status AS status',
+  },
+  [ExportRecordKind.EntityIdReservation]: {
+    table: 'entity_id_reservations',
+    from: 'entity_id_reservations t',
+    columns: 't.entity_id AS entityId, t.reason AS reason, t.created_at AS createdAt',
+  },
+  [ExportRecordKind.MergedEdgeArchive]: {
+    table: 'merged_edge_archive',
+    from: 'merged_edge_archive t',
+    columns: `t.id AS id, t.merge_id AS mergeId, t.from_entity_id AS fromEntityId, t.to_entity_id AS toEntityId, t.relation AS relation,
+      t.label AS label, t.valid_from AS validFrom, t.valid_to AS validTo, t.confidence AS confidence, t.origin_model AS originModel,
+      t.status AS status, t.evidence AS evidence, t.source_id AS sourceId, t.review_origin AS reviewOrigin, t.domain AS domain,
+      t.sensitivity AS sensitivity, t.box_id AS boxId`,
+  },
+  [ExportRecordKind.EntityMergeMove]: {
+    table: 'entity_merge_moves',
+    from: 'entity_merge_moves t',
+    columns: `t.from_entity_id AS fromEntityId, t.moved_table AS movedTable, t.moved_row_id AS movedRowId, t.moved_column AS movedColumn,
+      t.action AS action, t.before_json AS beforeJson, t.box_id AS boxId`,
   },
   [ExportRecordKind.Commitment]: {
     table: 'commitments_unified',

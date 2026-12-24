@@ -2,6 +2,7 @@ import {
   MergeOrigin,
   MovedTable,
   MoveAction,
+  ReservationReason,
   RUNTIME_MERGE_MIGRATION_RUN,
   ReviewState,
   type SqlParameter,
@@ -222,7 +223,7 @@ function edgeStatements({ survivorEntityId, mergedEntityId }: { survivorEntityId
 }
 
 export function mergeEntityStatements(request: Merge): SqlStatement[] {
-  const { survivorEntityId, mergedEntityId } = request;
+  const { survivorEntityId, mergedEntityId, at } = request;
   return [
     redirectStatement(request),
     ...redirectChainStatements({ survivorEntityId, mergedEntityId }),
@@ -232,6 +233,10 @@ export function mergeEntityStatements(request: Merge): SqlStatement[] {
     ...repointStatements({ survivorEntityId, mergedEntityId }),
     ...edgeStatements({ survivorEntityId, mergedEntityId }),
     { sql: 'DELETE FROM entities_unified WHERE id = ?', params: [mergedEntityId] },
+    {
+      sql: 'INSERT OR IGNORE INTO entity_id_reservations (entity_id, reason, created_at) VALUES (?, ?, ?)',
+      params: [mergedEntityId, ReservationReason.Merged, at],
+    },
   ];
 }
 
@@ -306,5 +311,6 @@ export function unmergeEntityStatements({ mergedEntityId }: { mergedEntityId: nu
     { sql: 'DELETE FROM merged_edge_archive WHERE merge_id = ?', params: [mergedEntityId] },
     { sql: 'DELETE FROM entity_merge_moves WHERE from_entity_id = ?', params: [mergedEntityId] },
     { sql: 'DELETE FROM entity_redirects WHERE from_entity_id = ?', params: [mergedEntityId] },
+    { sql: 'DELETE FROM entity_id_reservations WHERE entity_id = ?', params: [mergedEntityId] },
   ];
 }

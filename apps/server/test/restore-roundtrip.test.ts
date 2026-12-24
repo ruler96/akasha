@@ -74,6 +74,7 @@ const NORMALIZED_FIELDS = [
   'evidenceId',
   'fromEntityId',
   'id',
+  'mergeId',
   'objectEntityId',
   'ownerEntityId',
   'subjectEntityId',
@@ -93,10 +94,15 @@ const REFERENCE_KINDS: Record<string, ExportRecordKind> = {
   boxBId: ExportRecordKind.Box,
   ownerEntityId: ExportRecordKind.Entity,
   evidenceId: ExportRecordKind.Evidence,
+  mergeId: ExportRecordKind.Entity,
 };
 const OWN_ID_KINDS = [
   ExportRecordKind.Box,
   ExportRecordKind.Entity,
+  ExportRecordKind.EntityName,
+  ExportRecordKind.Alias,
+  ExportRecordKind.EdgeOrigin,
+  ExportRecordKind.MergedEdgeArchive,
   ExportRecordKind.Evidence,
   ExportRecordKind.Fact,
   ExportRecordKind.Edge,
@@ -215,6 +221,10 @@ const ITEMS = [
 
 async function tokenOf({ owner }: { owner: TestOwner }): Promise<string> {
   return (await obtainToken({ owner, role: AgentRole.Owner })).access_token;
+}
+
+function withoutIdFields({ value }: { value: unknown }): unknown {
+  return JSON.parse(JSON.stringify(value, (key, nested: unknown) => (/[iI]d$/.test(key) ? undefined : nested)));
 }
 
 async function call({ token, name, args }: { token: string; name: string; args: Record<string, unknown> }): Promise<unknown> {
@@ -340,7 +350,10 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
     owner,
     work: async (database) => {
       const clientBox = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [CLIENT_BOX.slug] });
-      const source = await database.first<{ id: string }>({ sql: 'SELECT id FROM sources ORDER BY id LIMIT 1', params: [] });
+      const source = await database.first<{ id: string }>({
+        sql: "SELECT id FROM sources WHERE external_reference IS NOT 'tmp:gone' ORDER BY id LIMIT 1",
+        params: [],
+      });
       await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
       const clientEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
       if (clientBox === null || source === null || clientEntity === null) throw new Error('client seed rows missing');
@@ -382,12 +395,42 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
       ]);
     },
   });
-  const [linked] = await rowsOf({
+  const linked = await withBrain({
     owner,
-    sql: `SELECT work.entity_id AS entityAId, client.entity_id AS entityBId FROM entity_names work JOIN entity_names client ON client.normalized_name = work.normalized_name
-      WHERE work.normalized_name = 'ana souza' AND work.box_id <> client.box_id AND work.entity_id <> client.entity_id ORDER BY work.entity_id LIMIT 1`,
+    work: (database) =>
+      database.first<{ entityAId: number; entityBId: number }>({
+        sql: `SELECT work.entity_id AS entityAId, client.entity_id AS entityBId FROM entity_names work JOIN entity_names client ON client.normalized_name = work.normalized_name
+          WHERE work.normalized_name = 'ana souza' AND work.box_id <> client.box_id AND work.entity_id <> client.entity_id ORDER BY work.entity_id LIMIT 1`,
+        params: [],
+      }),
   });
-  await call({ token, name: Tool.LinkIdentity, args: { entityAId: linked?.entityAId, entityBId: linked?.entityBId } });
+  if (linked === null) throw new Error('no pair of entities to link');
+  await withBrain({
+    owner,
+    work: async (database) => {
+      const source = await database.first<{ id: string; box_id: number; domain: string; sensitivity: string }>({
+        sql: "SELECT id, box_id, domain, sensitivity FROM sources WHERE external_reference IS NOT 'tmp:gone' ORDER BY id LIMIT 1",
+        params: [],
+      });
+      if (source === null) throw new Error('link seed source missing');
+      await database.run({
+        sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
+          VALUES (?, ?, ?, NULL, '2026-01-01', NULL, 0.9, 'test', ?, 'quote', ?, ?, ?, ?, ?)`,
+        params: [
+          linked.entityAId,
+          linked.entityBId,
+          RelationKind.Friend,
+          FactStatus.Accepted,
+          source.id,
+          ReviewOrigin.Owner,
+          source.domain,
+          source.sensitivity,
+          source.box_id,
+        ],
+      });
+    },
+  });
+  await call({ token, name: Tool.LinkIdentity, args: { entityAId: linked.entityAId, entityBId: linked.entityBId } });
   const accepted = await idOf({
     owner,
     sql: "SELECT id FROM facts_unified WHERE predicate = 'role' AND object_text = 'product lead'",
@@ -426,7 +469,7 @@ async function seedJudgedEdges({ owner }: { owner: TestOwner }): Promise<void> {
     owner,
     work: async (database) => {
       const source = await database.first<{ id: string; box_id: number; domain: string; sensitivity: string }>({
-        sql: 'SELECT id, box_id, domain, sensitivity FROM sources ORDER BY id LIMIT 1',
+        sql: "SELECT id, box_id, domain, sensitivity FROM sources WHERE external_reference IS NOT 'tmp:gone' ORDER BY id LIMIT 1",
         params: [],
       });
       const entities = await database.all<{ id: number }>({ sql: 'SELECT id FROM entities_unified ORDER BY id LIMIT 2', params: [] });
@@ -498,7 +541,27 @@ function ordinalsOf({ records }: { records: ExportedRecord[] }): Map<ExportRecor
   );
 }
 
-function normalize({ records }: { records: ExportedRecord[] }): { records: ExportedRecord[]; fields: string[] } {
+const LEDGER_ID_KEYS = [
+  'id',
+  'entity_id',
+  'from_entity_id',
+  'to_entity_id',
+  'box_id',
+  'edge_id',
+  'evidence_id',
+  'subject_entity_id',
+  'object_entity_id',
+  'owner_entity_id',
+];
+function withoutLedgerIds({ record }: { record: ExportedRecord }): ExportedRecord {
+  if (record.record !== ExportRecordKind.EntityMergeMove) return record;
+  const fields: Record<string, unknown> = JSON.parse(record.beforeJson as string);
+  const kept = Object.fromEntries(Object.entries(fields).filter(([key]) => !LEDGER_ID_KEYS.includes(key)));
+  return { ...record, movedRowId: 0, beforeJson: JSON.stringify(kept) };
+}
+
+function normalize({ records: exported }: { records: ExportedRecord[] }): { records: ExportedRecord[]; fields: string[] } {
+  const records = exported.map((record) => withoutLedgerIds({ record }));
   const ordinals = ordinalsOf({ records });
   const changed = new Set<string>();
   const normalized = records.map((record) => {
@@ -576,6 +639,54 @@ describe('restore_records', () => {
     });
     expect(freshAndDead.deadIds).not.toContain(freshAndDead.freshId);
     expect(freshAndDead.freshId).toBeGreaterThan(Math.max(...freshAndDead.deadIds));
+  });
+
+  it('keeps identity_of after export and restore, and unmerging the restored link gives the names back', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const sourceIdentity = await call({
+      token: sourceToken,
+      name: Tool.IdentityOf,
+      args: { box: CLIENT_BOX.slug, entity: 'Ana Souza' },
+    });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+    const targetIdentity = await call({
+      token: targetToken,
+      name: Tool.IdentityOf,
+      args: { box: CLIENT_BOX.slug, entity: 'Ana Souza' },
+    });
+    expect(withoutIdFields({ value: targetIdentity })).toEqual(withoutIdFields({ value: sourceIdentity }));
+
+    const [redirect] = await rowsOf({
+      owner: target,
+      sql: "SELECT from_entity_id AS fromEntityId FROM entity_redirects WHERE merge_origin = 'owner_approved'",
+    });
+    if (redirect === undefined) throw new Error('restored brain has no owner approved redirect');
+    await withBrain({
+      owner: target,
+      work: (database, _storage, repositories) =>
+        sqlUnitOfWork({ database }).commit({
+          operations: [repositories.unifiedEntityRepository.unmergeOperation({ mergedEntityId: redirect.fromEntityId as number })],
+        }),
+    });
+    expect(
+      await rowsOf({
+        owner: target,
+        sql: "SELECT COUNT(*) AS total FROM entity_redirects WHERE merge_origin = 'owner_approved'",
+      }),
+    ).toEqual([{ total: 0 }]);
+    expect(
+      await rowsOf({
+        owner: target,
+        sql: 'SELECT COUNT(*) AS total FROM entity_names WHERE entity_id = ?',
+        params: [redirect.fromEntityId as number],
+      }),
+    ).not.toEqual([{ total: 0 }]);
   });
 
   it('restores an export into an empty brain so that a second export is identical but for the remapped ids', async () => {

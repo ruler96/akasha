@@ -24,8 +24,11 @@ export enum ExportRecordKind {
   MediaRendition = 'media_rendition',
   Handoff = 'handoff',
   HandoffPickup = 'handoff_pickup',
+  EntityIdReservation = 'entity_id_reservation',
   EntityRedirect = 'entity_redirect',
   MergeCandidate = 'merge_candidate',
+  MergedEdgeArchive = 'merged_edge_archive',
+  EntityMergeMove = 'entity_merge_move',
 }
 
 export type ExportRecord = { record: ExportRecordKind } & Record<string, unknown>;
