@@ -142,7 +142,7 @@ export function failedEdgeJobsStatement({ limit }: { limit: number }): SqlStatem
 export function rejectionStatement({ edgeJobId, rejection }: { edgeJobId: number; rejection: EdgeRejection }): SqlStatement {
   return {
     sql: `INSERT INTO edge_job_rejections (edge_job_id, reason, count) VALUES (?, ?, ?)
-      ON CONFLICT (edge_job_id, reason) DO UPDATE SET count = count + excluded.count`,
+      ON CONFLICT (edge_job_id, reason) DO UPDATE SET count = excluded.count`,
     params: [edgeJobId, rejection.reason, rejection.count],
   };
 }

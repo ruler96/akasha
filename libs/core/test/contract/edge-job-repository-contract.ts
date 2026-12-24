@@ -173,20 +173,24 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     expect(await repository.queuedKeys({ model: MODEL })).toEqual([]);
   });
 
-  it('adds up the rejections of each job by reason, and counts them across jobs', async () => {
+  it('replaces the count of a reason on a job when it is written again, and counts across jobs', async () => {
     const { repository, unitOfWork } = await seededFixture(createFixture);
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
     const [firstJob, secondJob] = await repository.dueJobs({ limit: 2 });
     if (firstJob === undefined || secondJob === undefined) throw new Error(NO_JOB_MESSAGE);
     await unitOfWork.commit({
       operations: [
-        repository.rejectionOperation({ edgeJobId: firstJob.id, rejection: { reason: EdgeRejectionReason.Evidence, count: 1 } }),
-        repository.rejectionOperation({ edgeJobId: firstJob.id, rejection: { reason: EdgeRejectionReason.Evidence, count: 2 } }),
+        repository.rejectionOperation({ edgeJobId: firstJob.id, rejection: { reason: EdgeRejectionReason.Evidence, count: 3 } }),
         repository.rejectionOperation({ edgeJobId: secondJob.id, rejection: { reason: EdgeRejectionReason.Ungrounded, count: 4 } }),
       ],
     });
+    await unitOfWork.commit({
+      operations: [
+        repository.rejectionOperation({ edgeJobId: firstJob.id, rejection: { reason: EdgeRejectionReason.Evidence, count: 2 } }),
+      ],
+    });
     expect(await repository.rejectionCountsByReason()).toEqual([
-      { reason: EdgeRejectionReason.Evidence, count: 3 },
+      { reason: EdgeRejectionReason.Evidence, count: 2 },
       { reason: EdgeRejectionReason.Ungrounded, count: 4 },
     ]);
   });

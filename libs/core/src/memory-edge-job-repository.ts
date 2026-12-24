@@ -173,7 +173,10 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
             matches: (job) => job.id === edgeJobId,
             change: (job) => {
               previousRejections = job.rejections;
-              return { ...job, rejections: mergeRejectionsOf({ rejections: [...job.rejections, rejection] }) };
+              return {
+                ...job,
+                rejections: [...job.rejections.filter((existing) => existing.reason !== rejection.reason), rejection],
+              };
             },
           });
         },
