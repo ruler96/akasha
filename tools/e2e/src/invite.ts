@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import {
   INVITE_LABEL_FLAG,
   INVITE_ROUTE_PREFIX,
+  OWNER_FLAG,
   INVITE_SCRIPT,
   PACKAGE_RUNNER,
   PERSIST_TO_FLAG,
@@ -10,10 +11,11 @@ import {
 } from './constants';
 import { wranglerEnvironment } from './server';
 
-export async function createInvite({ directory, label }: { directory: string; label: string }): Promise<string> {
+export async function createInvite({ directory, label, ownerId }: { directory: string; label: string; ownerId?: string }): Promise<string> {
+  const ownerArguments = ownerId === undefined ? [] : [OWNER_FLAG, ownerId];
   const output = execFileSync(
     PACKAGE_RUNNER,
-    ['--silent', '--filter', SERVER_PACKAGE, INVITE_SCRIPT, '--', INVITE_LABEL_FLAG, label, PERSIST_TO_FLAG, directory],
+    ['--silent', '--filter', SERVER_PACKAGE, INVITE_SCRIPT, '--', INVITE_LABEL_FLAG, label, ...ownerArguments, PERSIST_TO_FLAG, directory],
     {
       encoding: 'utf8',
       env: wranglerEnvironment({ directory }),
