@@ -156,7 +156,14 @@ describe('sendWithRefreshOf', () => {
       refreshes += 1;
     };
     await expect(
-      sendWithRefreshOf({ send: async () => Promise.reject(new Error('boom')), refresh, label: 'Batch 1', log: () => undefined }),
+      sendWithRefreshOf({
+        send: async () => {
+          throw new Error('boom');
+        },
+        refresh,
+        label: 'Batch 1',
+        log: () => undefined,
+      }),
     ).rejects.toThrow('boom');
     expect(refreshes).toBe(0);
   });
