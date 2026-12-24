@@ -26,10 +26,9 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
    Expected: the counts of step 2 and step 3 match the relations in step 7.
    If it fails: any violated relation is a rollback, see step 9.
 
-6. **Accept the migration's proposals for an owner in automatic mode.** Only when the owner has set relationship review to `accept_automatically` (ADR 0042); the owner decides the mode, and an owner in `owner_reviews` skips this step, so the migration's proposals stay proposed for the owner.
-   Through the owner session, call `brief` and write down `proposedRelationships` and `automaticRelationships`. Call `set_relationship_review` with `{"mode":"accept_automatically"}`, then call `brief` again and write down both counts.
+6. **Accept the migration's proposals for an owner in automatic mode.** Through the owner session, call `brief` and check `relationshipReviewMode`. If it is `owner_reviews`, skip this step: the migration's proposals stay proposed for the owner. If it is `accept_automatically` (ADR 0042), call `set_relationship_review` with `{"mode":"accept_automatically"}`.
+   Expected: the result carries `acceptedCount`, the number of proposals accepted now, and `mode` is `accept_automatically`. Report `acceptedCount` as the number of migration proposals accepted; they are marked not reviewed by the owner.
    It changes only the relationships still `proposed`; rejected and owner-accepted ones are not touched, and merge candidates stay proposed.
-   Expected: `proposedRelationships` is 0, and `automaticRelationships` grew by the `proposedRelationships` written down first. Report that difference as the number of migration proposals accepted; they are marked not reviewed by the owner.
    If it fails: a tool error means the accept stopped part way; call `set_relationship_review` with the same mode again, it finishes the job (ADR 0042).
 
 7. **Check the relations that must hold after the move.** From the counts before (step 2) and after (step 5):

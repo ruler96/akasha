@@ -66,6 +66,7 @@ type HarnessToolsContext = Pick<
   | 'ownerLanguage'
   | 'ownerEdgeCeiling'
   | 'ownerIgnoredChunkKinds'
+  | 'ownerRelationshipReview'
   | 'ownerTimeZone'
   | 'roleReadModel'
   | 'scope'
@@ -171,6 +172,7 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
           recentFacts: facts.kept,
           recentSources: sources.kept,
           boxes: boxes.kept,
+          relationshipReviewMode: await context.ownerRelationshipReview.current(),
           pending: {
             enrichment: pendingEnrichment,
             proposedFacts: proposed.facts,
