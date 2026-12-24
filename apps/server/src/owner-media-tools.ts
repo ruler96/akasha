@@ -1,4 +1,5 @@
 import {
+  EdgeRerunScope,
   unsupportedReasonOf,
   type PendingMediaJob,
   OVERSIZED_TEXT_POINTER_PREFIX,
@@ -486,13 +487,18 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
     Tool.EdgeExtractionRerun,
     {
       description:
-        'Queues the edge extraction again, under the current prompt version, for the sources whose latest edge extraction ran under an older one, at most limit per call (1 to 500). For each of them the edges that no owner decision keeps are replaced by the new run. It only queues: the background runner does the work.',
-      inputSchema: z.object({ limit: z.number().int().min(1).max(EDGE_BACKLOG_MAX_LIMIT) }),
+        'Queues the edge extraction again, under the current prompt version, at most limit per call (1 to 500). Scope older-prompt: the sources whose latest edge extraction ran under an older one; each keeps the edges that no owner decision keeps until the new run replaces them. Scope failed: the failed jobs of the current prompt version; their chunks that got no edge are judged again and the chunks that got edges are kept. It only queues: the background runner does the work.',
+      inputSchema: z.object({
+        scope: z.enum(EdgeRerunScope),
+        limit: z.number().int().min(1).max(EDGE_BACKLOG_MAX_LIMIT),
+      }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ limit }) => {
+    async ({ scope, limit }) => {
       const rerun = await rerunEdgeExtractionOf({
+        scope,
         edgeJobs: context.edgeJobs,
+        chunkJudgments: context.chunkJudgments,
         unitOfWork: context.unitOfWork,
         identity: context.edgeJobIdentity,
         at: instantOf({ clock: context.clock }),

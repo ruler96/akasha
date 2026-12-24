@@ -39,6 +39,25 @@ export function chunkJudgmentByKeyStatement(key: ChunkJudgmentKey): SqlStatement
   };
 }
 
+export function deleteChunkJudgmentStatement(key: ChunkJudgmentKey): SqlStatement {
+  return {
+    sql: 'DELETE FROM edge_chunk_judgments WHERE source_id = ? AND window_index = ? AND window_sha256 = ? AND prompt_version = ? AND stage = ?',
+    params: [key.sourceId, key.windowIndex, key.windowSha256, key.promptVersion, key.stage],
+  };
+}
+
+export function unoriginedFullKeysStatement({ sourceId, promptVersion }: { sourceId: string; promptVersion: string }): SqlStatement {
+  return {
+    sql: `SELECT j.source_id AS sourceId, j.window_index AS windowIndex, j.window_sha256 AS windowSha256,
+        j.prompt_version AS promptVersion, j.stage AS stage
+      FROM edge_chunk_judgments j
+      WHERE j.source_id = ? AND j.prompt_version = ? AND j.stage = ?
+        AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.source_id = j.source_id
+          AND o.window_index = j.window_index AND o.window_sha256 = j.window_sha256 AND o.prompt_version = j.prompt_version)`,
+    params: [sourceId, promptVersion, ChunkJudgmentStage.Full],
+  };
+}
+
 export function insertEdgeOriginStatements({
   edgeKey,
   sourceId,

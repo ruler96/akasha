@@ -6,6 +6,7 @@ import {
   EdgeEligibility,
   EdgeRejectionReason,
   EdgeJobState,
+  EdgeRerunScope,
   MediaType,
   Sensitivity,
   Tool,
@@ -216,9 +217,12 @@ describe('edge re-run tool', () => {
         });
       },
     });
-    const content = toolContent(await callTool({ token, name: Tool.EdgeExtractionRerun, args: { limit: BACKLOG_LIMIT } })) as {
+    const content = toolContent(
+      await callTool({ token, name: Tool.EdgeExtractionRerun, args: { scope: EdgeRerunScope.OlderPrompt, limit: BACKLOG_LIMIT } }),
+    ) as {
       queued: number;
+      chunksCleared: number;
     };
-    expect(content).toEqual({ queued: 1 });
+    expect(content).toEqual({ queued: 1, chunksCleared: 0 });
   });
 });
