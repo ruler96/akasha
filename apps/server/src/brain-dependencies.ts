@@ -40,6 +40,7 @@ import type {
   MediaPreparationRepository,
   SplitRepository,
   ChunkJudgmentIdentity,
+  CrossBoxCountRepository,
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
@@ -74,6 +75,7 @@ export type BrainDependencies = {
   splitRepository: SplitRepository;
   intakeRepository: IntakeRepository;
   edgeJobRepository: EdgeJobRepository;
+  crossBoxCountRepository: CrossBoxCountRepository;
   edgeSourceCatalog: EdgeSourceCatalog;
   entityRepository: EntityRepository;
   unifiedEntityRepository: UnifiedEntityNames;
