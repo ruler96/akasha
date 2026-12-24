@@ -494,6 +494,22 @@ async function seedAlphaEdgeCitedFromCareer(): Promise<void> {
     .filter((sql) => sql.length > 0)
     .map((sql) => ({ sql, params: [] }));
   await withBrain({ owner: primaryOwner(), work: (database) => database.transaction(normalization) });
+  const careerBoxId = await boxIdOf({ slug: CAREER.slug });
+  const copy = await withBrain({
+    owner: primaryOwner(),
+    work: (database) =>
+      database.first<{ id: number }>({
+        sql: 'SELECT id FROM edges_unified WHERE valid_from = ? AND box_id = ?',
+        params: [SHARED_EDGE_VALID_FROM, careerBoxId],
+      }),
+  });
+  if (copy === null) throw new Error('Box B copy not created');
+  const reviewed = await callTool({
+    token: await ownerTokenOf(),
+    name: Tool.ReviewRelationship,
+    args: { edgeId: copy.id, verdict: FactStatus.Accepted },
+  });
+  expect(toolError(reviewed)).toBeNull();
 }
 
 describe('the copy of an edge cited across boxes carries no text from box A', () => {

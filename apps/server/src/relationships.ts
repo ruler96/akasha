@@ -10,8 +10,8 @@ export type RelationshipView = {
   validTo: string | null;
   status: string;
   reviewedByOwner: boolean;
-  confidence: number;
-  evidence: string;
+  confidence: number | null;
+  evidence: string | null;
   sourceId: string;
 };
 

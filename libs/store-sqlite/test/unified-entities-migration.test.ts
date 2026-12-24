@@ -498,5 +498,13 @@ describe('legacy origins that cross boxes', () => {
       params: [CLIENT_EVIDENCE],
     });
     expect(clientEvidenceBoxes).toEqual([{ slug: 'client-alpha' }]);
+    const copies = await database.all({
+      sql: 'SELECT b.slug AS slug, e.status AS status, e.review_origin AS reviewOrigin, e.confidence AS confidence FROM edges_unified e JOIN boxes b ON b.id = e.box_id WHERE e.evidence IS NULL ORDER BY b.slug',
+      params: [],
+    });
+    expect(copies).toEqual([
+      { slug: 'career', status: 'proposed', reviewOrigin: 'owner', confidence: null },
+      { slug: 'client-alpha', status: 'proposed', reviewOrigin: 'owner', confidence: null },
+    ]);
   });
 });

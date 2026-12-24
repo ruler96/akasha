@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Domain, SCHEMA_MIGRATIONS, Sensitivity, UNIFIED_ENTITIES_MIGRATION_SQL } from '@akasha/core';
+import { Domain, SCHEMA_MIGRATIONS, Sensitivity, UNIFIED_ENTITIES_MIGRATION_SQL, newEdgeReviewOf, RelationshipReview } from '@akasha/core';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { sqlSourceMoveRepository } from '../src';
 import { boxIdBySlug } from './box-fixture';
@@ -37,6 +37,7 @@ describe('moving a source on migrated data', () => {
     const clientBoxId = await boxIdBySlug({ database, slug: 'client-alpha' });
 
     await sqlSourceMoveRepository({ database }).moveSources({
+      newEdgeReview: newEdgeReviewOf({ mode: RelationshipReview.AcceptAutomatically }),
       sources: [{ sourceId, fromBoxId: await boxIdBySlug({ database, slug: 'career' }) }],
       target: { boxId: clientBoxId, domain: Domain.Work, sensitivity: Sensitivity.Secret },
       audits: [],
@@ -60,6 +61,7 @@ describe('moving a source on migrated data', () => {
     const sourceId = await anaCareerSourceOf({ database });
 
     await sqlSourceMoveRepository({ database }).moveSources({
+      newEdgeReview: newEdgeReviewOf({ mode: RelationshipReview.AcceptAutomatically }),
       sources: [{ sourceId, fromBoxId: await boxIdBySlug({ database, slug: 'career' }) }],
       target: { boxId: await boxIdBySlug({ database, slug: 'client-alpha' }), domain: Domain.Work, sensitivity: Sensitivity.Secret },
       audits: [],
@@ -77,6 +79,7 @@ describe('moving a source on migrated data', () => {
     });
 
     await sqlSourceMoveRepository({ database }).moveSources({
+      newEdgeReview: newEdgeReviewOf({ mode: RelationshipReview.AcceptAutomatically }),
       sources: [{ sourceId, fromBoxId: await boxIdBySlug({ database, slug: 'career' }) }],
       target: { boxId: await boxIdBySlug({ database, slug: 'client-alpha' }), domain: Domain.Work, sensitivity: Sensitivity.Secret },
       audits: [],
@@ -120,6 +123,7 @@ describe('moving a source on migrated data', () => {
     );
 
     await sqlSourceMoveRepository({ database }).moveSources({
+      newEdgeReview: newEdgeReviewOf({ mode: RelationshipReview.AcceptAutomatically }),
       sources: [{ sourceId, fromBoxId: careerBoxId }],
       target: { boxId: clientBoxId, domain: Domain.Work, sensitivity: Sensitivity.Secret },
       audits: [],

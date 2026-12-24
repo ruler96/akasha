@@ -8,6 +8,7 @@ import {
   type MovableSource,
   type MoveSource,
   type MoveTarget,
+  type NewEdgeReview,
   type SourceMoveRepository,
   type SqlDatabase,
   type SqlParameter,
@@ -96,7 +97,15 @@ function nameCopyStatements({ source, target }: { source: MoveSource; target: Mo
 
 const TOUCHED_EDGE_IDS_SQL = `SELECT e.id FROM edges_unified e WHERE e.box_id <> ? AND (e.source_id = ? OR e.id IN (SELECT edge_id FROM edge_origins_unified WHERE source_id = ?))`;
 
-function edgeMoveStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
+function edgeMoveStatements({
+  source,
+  target,
+  newEdgeReview,
+}: {
+  source: MoveSource;
+  target: MoveTarget;
+  newEdgeReview: NewEdgeReview;
+}): SqlStatement[] {
   const columns = targetColumns({ target });
   const touchedParams: SqlParameter[] = [target.boxId, source.sourceId, source.sourceId];
   const groupPairsSql = `SELECT DISTINCT e.id AS edgeId, s.box_id AS groupBoxId FROM edges_unified e
@@ -113,13 +122,13 @@ function edgeMoveStatements({ source, target }: { source: MoveSource; target: Mo
     {
       sql: `INSERT OR IGNORE INTO edges_unified (${EDGE_COPY_COLUMNS}, domain, sensitivity, box_id)
         SELECT e.from_entity_id, e.to_entity_id, e.relation, ${ownBoxTextSql({ column: 'label', groupBoxIdSql: 'p.groupBoxId' })}, e.valid_from,
-          ${ownBoxTextSql({ column: 'valid_to', groupBoxIdSql: 'p.groupBoxId' })}, e.confidence, e.origin_model, e.status,
+          ${ownBoxTextSql({ column: 'valid_to', groupBoxIdSql: 'p.groupBoxId' })}, NULL, e.origin_model, ?,
           ${ownBoxTextSql({ column: 'evidence', groupBoxIdSql: 'p.groupBoxId' })},
           (SELECT o.source_id FROM edge_origins_unified o JOIN sources s ON s.id = o.source_id WHERE o.edge_id = e.id AND s.box_id = p.groupBoxId ORDER BY o.id LIMIT 1),
-          e.review_origin, e.valid_from_origin,
+          ?, e.valid_from_origin,
           (SELECT domain FROM boxes WHERE id = p.groupBoxId), (SELECT sensitivity FROM boxes WHERE id = p.groupBoxId), p.groupBoxId
         FROM (${groupPairsSql}) p JOIN edges_unified e ON e.id = p.edgeId`,
-      params: touchedParams,
+      params: [newEdgeReview.status, newEdgeReview.reviewOrigin, ...touchedParams],
     },
     {
       sql: `UPDATE edge_origins_unified SET edge_id = (SELECT t.id FROM edges_unified t JOIN edges_unified e ON e.id = edge_origins_unified.edge_id
@@ -184,13 +193,21 @@ function unnamedEndpointEdgeStatements({ source, target }: { source: MoveSource;
   ];
 }
 
-function moveSourcesStatements({ sources, target }: { sources: MoveSource[]; target: MoveTarget }): SqlStatement[] {
+function moveSourcesStatements({
+  sources,
+  target,
+  newEdgeReview,
+}: {
+  sources: MoveSource[];
+  target: MoveTarget;
+  newEdgeReview: NewEdgeReview;
+}): SqlStatement[] {
   const fromBoxIds = [...new Set(sources.map((source) => source.fromBoxId))];
   return [
     ...sources.flatMap((source) => sourceRowsStatements({ source, target })),
     ...sources.flatMap((source) => nameCopyStatements({ source, target })),
     ...sources.flatMap((source) => unnamedEndpointEdgeStatements({ source, target })),
-    ...sources.flatMap((source) => edgeMoveStatements({ source, target })),
+    ...sources.flatMap((source) => edgeMoveStatements({ source, target, newEdgeReview })),
     ...sources.flatMap((source) => unifiedRowsStatements({ source, target })),
     ...fromBoxIds.flatMap((fromBoxId) => unreferencedNameStatements({ fromBoxId })),
   ];
@@ -202,7 +219,7 @@ export function sqlSourceMoveRepository({ database }: { database: SqlDatabase })
     sourceChain: async ({ sourceIds }) => database.all<ChainSource>(sourceChainStatement({ sourceIds })),
     collidingSource: ({ boxId, contentHash, externalReference }) =>
       database.first<{ id: string }>(moveCollisionStatement({ boxId, contentHash, externalReference })),
-    moveSources: ({ sources, target, audits }) =>
-      database.transaction([...moveSourcesStatements({ sources, target }), ...audits.map((audit) => auditStatement(audit))]),
+    moveSources: ({ sources, target, audits, newEdgeReview }) =>
+      database.transaction([...moveSourcesStatements({ sources, target, newEdgeReview }), ...audits.map((audit) => auditStatement(audit))]),
   };
 }
