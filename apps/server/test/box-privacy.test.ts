@@ -284,31 +284,35 @@ describe('control: the markers exist in the data', () => {
   });
 });
 
+async function linkMartasAcrossBoxes(): Promise<void> {
+  const token = await ownerTokenOf();
+  await rememberIn({
+    box: CAREER,
+    text: 'Marta D. reviews the roadmap',
+    classification: {
+      people: [{ canonical: 'Marta D.', mention: 'Marta D.' }],
+      dates: [],
+      commitments: [],
+      facts: [],
+      relationships: [],
+    },
+  });
+  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'accepted'", params: [] });
+  const martas = await queryBrain({
+    owner: primaryOwner(),
+    sql: "SELECT n.entity_id AS id, n.name AS name, b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name IN ('Marta Dias', 'Marta D.') ORDER BY b.slug, n.name",
+    params: [],
+  });
+  const martaA = martas.find((row) => row.slug === CLIENT.slug && row.name === 'Marta Dias');
+  const martaD = martas.find((row) => row.slug === CAREER.slug && row.name === 'Marta D.');
+  if (martaA === undefined || martaD === undefined) throw new Error('Marta rows not seeded');
+  const linked = await callTool({ token, name: Tool.LinkIdentity, args: { entityAId: Number(martaA.id), entityBId: Number(martaD.id) } });
+  expect(toolError(linked)).toBeNull();
+}
+
 describe('an identity link never shows the other box', () => {
   it('a grant for box B sees no name or box from box A through the link', async () => {
-    const token = await ownerTokenOf();
-    await rememberIn({
-      box: CAREER,
-      text: 'Marta D. reviews the roadmap',
-      classification: {
-        people: [{ canonical: 'Marta D.', mention: 'Marta D.' }],
-        dates: [],
-        commitments: [],
-        facts: [],
-        relationships: [],
-      },
-    });
-    await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'accepted'", params: [] });
-    const martas = await queryBrain({
-      owner: primaryOwner(),
-      sql: "SELECT n.entity_id AS id, n.name AS name, b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name IN ('Marta Dias', 'Marta D.') ORDER BY b.slug, n.name",
-      params: [],
-    });
-    const martaA = martas.find((row) => row.slug === CLIENT.slug && row.name === 'Marta Dias');
-    const martaD = martas.find((row) => row.slug === CAREER.slug && row.name === 'Marta D.');
-    if (martaA === undefined || martaD === undefined) throw new Error('Marta rows not seeded');
-    const linked = await callTool({ token, name: Tool.LinkIdentity, args: { entityAId: Number(martaA.id), entityBId: Number(martaD.id) } });
-    expect(toolError(linked)).toBeNull();
+    await linkMartasAcrossBoxes();
     const response = await callToolWithGrant({
       owner: primaryOwner(),
       role: AgentRole.Owner,
@@ -317,5 +321,27 @@ describe('an identity link never shows the other box', () => {
       args: { box: CAREER.slug, entity: 'Marta D.' },
     });
     expect(leaksOf({ response, markers: ['Marta Dias', CLIENT.slug, CLIENT.name] })).toEqual([]);
+  });
+});
+
+describe('a merged-away name never reveals box A to a box B grant', () => {
+  const MERGED_AWAY_NAME = 'Marta Dias';
+  const MARKERS = [MERGED_AWAY_NAME, CLIENT.slug, CLIENT.name, 'ALPHA_SECRET'];
+  const READS: { label: string; name: Tool; args: Record<string, unknown> }[] = [
+    { label: 'person', name: Tool.Person, args: { name: MERGED_AWAY_NAME, limit: SEARCH_LIMIT } },
+    { label: 'neighbors', name: Tool.Neighbors, args: { entity: MERGED_AWAY_NAME, limit: SEARCH_LIMIT } },
+    { label: 'identity_of', name: Tool.IdentityOf, args: { box: CAREER.slug, entity: MERGED_AWAY_NAME } },
+  ];
+
+  it.each(READS.map((read) => [read.label, read] as const))('%s for box B sees nothing from box A', async (_label, read) => {
+    await linkMartasAcrossBoxes();
+    const response = await callToolWithGrant({
+      owner: primaryOwner(),
+      role: AgentRole.Owner,
+      allowedBoxes: [CAREER.slug],
+      name: read.name,
+      args: read.args,
+    });
+    expect(leaksOf({ response, markers: MARKERS })).toEqual([]);
   });
 });
