@@ -20,6 +20,7 @@ function memorySeedOf({ state }: { state: MemoryGraphState }): GraphSeed {
     entity: async ({ name, boxId, domain, sensitivity, originSourceId }) => {
       const id = nextIdOf({ rows: state.entities });
       state.entities.push({ id, canonicalName: name, boxId, domain, sensitivity, originSourceId });
+      state.entityNames.push({ entityId: id, name, boxId });
       state.aliases.push({ entityId: id, alias: name, originSourceId });
       return id;
     },
@@ -78,7 +79,7 @@ function memoryInspectorOf({ state }: { state: MemoryGraphState }): GraphInspect
         toEntityId: entityAId,
         mergeOrigin: MergeOrigin.OwnerApproved,
       })),
-    entityNames: async () => state.entities.map(({ id, canonicalName, boxId }) => ({ entityId: id, name: canonicalName, boxId })),
+    entityNames: async () => state.entityNames.map(({ entityId, name, boxId }) => ({ entityId, name, boxId })),
     evidence: async () => state.evidence.map((evidence) => ({ ...evidence })),
     commitments: async () => state.commitments.map((commitment) => ({ ...commitment })),
   };

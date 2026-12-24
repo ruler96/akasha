@@ -109,12 +109,23 @@ function unreferencedNameStatements({ fromBoxId }: { fromBoxId: number }): SqlSt
   ];
 }
 
+function unnamedEndpointEdgeStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
+  const namedInTarget = 'SELECT entity_id FROM entity_names WHERE box_id = ?';
+  const unnamed = `source_id = ? AND (from_entity_id NOT IN (${namedInTarget}) OR to_entity_id NOT IN (${namedInTarget}))`;
+  const params: SqlParameter[] = [source.sourceId, target.boxId, target.boxId];
+  return [
+    { sql: `DELETE FROM edge_origins_unified WHERE edge_id IN (SELECT id FROM edges_unified WHERE ${unnamed})`, params },
+    { sql: `DELETE FROM edges_unified WHERE ${unnamed}`, params },
+  ];
+}
+
 function moveSourcesStatements({ sources, target }: { sources: MoveSource[]; target: MoveTarget }): SqlStatement[] {
   const fromBoxIds = [...new Set(sources.map((source) => source.fromBoxId))];
   return [
     ...sources.flatMap((source) => sourceRowsStatements({ source, target })),
     ...sources.flatMap((source) => unifiedRowsStatements({ source, target })),
     ...fromBoxIds.flatMap((fromBoxId) => unreferencedNameStatements({ fromBoxId })),
+    ...sources.flatMap((source) => unnamedEndpointEdgeStatements({ source, target })),
   ];
 }
 
