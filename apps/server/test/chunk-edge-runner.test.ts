@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EDGE_DAILY_SPEND_LIMIT_USD,
-  EDGE_SPEND_PROVIDER,
-  localDayOf,
   ChunkJudgmentStage,
   ChunkKind,
   DEFAULT_IGNORED_CHUNK_KINDS,
@@ -285,6 +282,34 @@ describe('chunk edge runner', () => {
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       expect(extractor.calls).toBe(0);
+      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(spentBeforeUsd);
+    });
+  });
+
+  it('defers a re-run that would cross the total limit, writes nothing, and keeps the spend as it was', async () => {
+    await withOwnerBrain(async (database) => {
+      const spentBeforeUsd = EDGE_TOTAL_SPEND_LIMIT_USD - 0.02;
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: spentBeforeUsd });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const edgeJobs = await seededJobsOf();
+      let writeCount = 0;
+      const countingWriter: EdgeWriter = {
+        operationsOf: async () => {
+          writeCount += 1;
+          return [];
+        },
+      };
+      await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        writer: countingWriter,
+        jobReservationUsd: 0.05,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBe(0);
+      expect(writeCount).toBe(0);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
       expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(spentBeforeUsd);
     });
   });
