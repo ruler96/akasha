@@ -23,7 +23,7 @@ import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
-import { abortAfterMilliseconds, httpFetch, monotonicMilliseconds, waitMilliseconds } from './adapters/node-adapters';
+import { abortAfterMilliseconds, freePortOf, httpFetch, monotonicMilliseconds, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
   ExportInputFile,
@@ -85,8 +85,6 @@ const MAIN_REFERENCE = 'origin/main';
 const EXPORT_FLAG = '--export';
 const KEEP_SERVER_FLAG = '--keep-server';
 const USAGE_MESSAGE = 'Usage: pnpm cutover:rehearse --export <path to a v1 export json file or an akasha export directory>';
-const REHEARSAL_PORT = '8787';
-const REHEARSAL_ORIGIN = `http://localhost:${REHEARSAL_PORT}`;
 const MIGRATIONS_DATABASE_NAME = 'DIRECTORY';
 const BRAIN_STORE_DIRECTORY = join('v3', 'do', 'akasha-local-BrainStore');
 const READ_ONLY_MESSAGE = 'The rehearsal reads the local brain only';
@@ -139,6 +137,8 @@ type TrunkOutcome = {
   windowedWithoutVersion: number | null;
 };
 
+type ExecFailure = Error & { stderr: string };
+
 async function runCommand({
   command,
   args,
@@ -150,8 +150,8 @@ async function runCommand({
   directory: string;
   failure: string;
 }): Promise<void> {
-  await execFileAsync(command, args, { cwd: directory }).catch(() => {
-    throw new Error(failure);
+  await execFileAsync(command, args, { cwd: directory }).catch((error: Error) => {
+    throw new Error(`${failure}: ${error.message}\n${(error as ExecFailure).stderr}`);
   });
 }
 
@@ -172,53 +172,56 @@ async function applyMigrations({
   });
 }
 
-async function isServing(): Promise<boolean> {
-  return httpFetch(`${REHEARSAL_ORIGIN}${RESOURCE_ROUTE}`).then(
+async function isServing({ origin }: { origin: string }): Promise<boolean> {
+  return httpFetch(`${origin}${RESOURCE_ROUTE}`).then(
     () => true,
     () => false,
   );
 }
 
-async function waitUntilServing({ attempt }: { attempt: number }): Promise<void> {
+async function waitUntilServing({ origin, attempt }: { origin: string; attempt: number }): Promise<void> {
   if (attempt >= SERVER_START_ATTEMPTS) throw new Error('The local server did not start');
-  if (await isServing()) return;
+  if (await isServing({ origin })) return;
   await waitMilliseconds({ milliseconds: SERVER_START_POLL_MILLISECONDS });
-  return waitUntilServing({ attempt: attempt + 1 });
+  return waitUntilServing({ origin, attempt: attempt + 1 });
 }
 
-async function waitUntilStopped({ attempt }: { attempt: number }): Promise<void> {
+async function waitUntilStopped({ origin, attempt }: { origin: string; attempt: number }): Promise<void> {
   if (attempt >= SERVER_START_ATTEMPTS) throw new Error('The local server did not stop');
-  if (!(await isServing())) return;
+  if (!(await isServing({ origin }))) return;
   await waitMilliseconds({ milliseconds: SERVER_START_POLL_MILLISECONDS });
-  return waitUntilStopped({ attempt: attempt + 1 });
+  return waitUntilStopped({ origin, attempt: attempt + 1 });
 }
 
-async function stopServer({ server }: { server: ChildProcess }): Promise<void> {
+async function stopServer({ server, origin }: { server: ChildProcess; origin: string }): Promise<void> {
   if (server.pid !== undefined && server.exitCode === null && server.signalCode === null) {
     const exited = once(server, 'exit');
     process.kill(-server.pid, 'SIGKILL');
     await exited;
   }
-  await waitUntilStopped({ attempt: 0 });
+  await waitUntilStopped({ origin, attempt: 0 });
 }
 
 async function withServer<Result>({
+  port,
   serverDirectory,
   persistDirectory,
   logPath,
   keepServerOnFailure,
   work,
 }: {
+  port: number;
   serverDirectory: string;
   persistDirectory: string;
   logPath: string;
   keepServerOnFailure: boolean;
-  work: () => Promise<Result>;
+  work: (origin: string) => Promise<Result>;
 }): Promise<Result> {
   const logDescriptor = openSync(logPath, 'a');
+  const origin = `http://localhost:${port}`;
   const server = spawn(
     join(serverDirectory, WRANGLER_BINARY),
-    ['dev', '--local', '--persist-to', persistDirectory, '--port', REHEARSAL_PORT],
+    ['dev', '--local', '--persist-to', persistDirectory, '--port', String(port), '--var', `PUBLIC_ORIGIN:${origin}`],
     {
       cwd: serverDirectory,
       stdio: ['ignore', logDescriptor, logDescriptor],
@@ -227,21 +230,21 @@ async function withServer<Result>({
   );
   let isKeptAfterFailure = false;
   try {
-    await waitUntilServing({ attempt: 0 });
-    return await work();
+    await waitUntilServing({ origin, attempt: 0 });
+    return await work(origin);
   } catch (error) {
     isKeptAfterFailure = keepServerOnFailure;
     throw error;
   } finally {
     if (isKeptAfterFailure) console.error(`Server kept running after a failure (pid ${server.pid}, log ${logPath})`);
-    if (!isKeptAfterFailure) await stopServer({ server });
+    if (!isKeptAfterFailure) await stopServer({ server, origin });
   }
 }
 
-async function issueOwnerToken({ persistDirectory }: { persistDirectory: string }): Promise<string> {
+async function issueOwnerToken({ origin, persistDirectory }: { origin: string; persistDirectory: string }): Promise<string> {
   const { stdout } = await execFileAsync(
     join(SERVER_DIRECTORY, TSX_BINARY),
-    [TOKEN_SCRIPT, AgentRole.Owner, '--origin', REHEARSAL_ORIGIN, '--persist-to', persistDirectory],
+    [TOKEN_SCRIPT, AgentRole.Owner, '--origin', origin, '--persist-to', persistDirectory],
     {
       cwd: SERVER_DIRECTORY,
     },
@@ -265,11 +268,13 @@ function protocolJsonOf({ text, contentType }: { text: string; contentType: stri
 }
 
 async function callTool({
+  origin,
   token,
   name,
   args,
   attempt = 1,
 }: {
+  origin: string;
   token: string;
   name: Tool;
   args: Record<string, unknown>;
@@ -277,7 +282,7 @@ async function callTool({
 }): Promise<ToolReply> {
   const body = JSON.stringify({ jsonrpc: JSON_RPC_VERSION, id: 1, method: ProtocolMethod.ToolsCall, params: { name, arguments: args } });
   const startedAt = monotonicMilliseconds();
-  const response = await httpFetch(`${REHEARSAL_ORIGIN}${RESOURCE_ROUTE}`, {
+  const response = await httpFetch(`${origin}${RESOURCE_ROUTE}`, {
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}`, connection: ConnectionHeader.Close },
     body,
@@ -298,7 +303,7 @@ async function callTool({
     await response.arrayBuffer();
     console.log(`${name} rate limited on attempt ${attempt}; waiting ${waitingMilliseconds} ms before attempt ${attempt + 1}`);
     await waitMilliseconds({ milliseconds: waitingMilliseconds });
-    return callTool({ token, name, args, attempt: attempt + 1 });
+    return callTool({ origin, token, name, args, attempt: attempt + 1 });
   }
   if (!response.ok) throw new Error(`${name} refused with HTTP ${response.status}: ${await response.text()}`);
   const reply = toolReplySchema.parse(
@@ -308,12 +313,14 @@ async function callTool({
 }
 
 async function sendBatchOf({
+  origin,
   token,
   batch,
   batchNumber,
   batchCount,
   isLastBatch,
 }: {
+  origin: string;
   token: string;
   batch: LegacyRecord[];
   batchNumber: number;
@@ -321,20 +328,21 @@ async function sendBatchOf({
   isLastBatch: boolean;
 }): Promise<ToolReply> {
   return sendWithRetriesOf({
-    send: () => callTool({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } }),
+    send: () => callTool({ origin, token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } }),
     label: `Batch ${batchNumber} of ${batchCount}`,
     retryLimit: BATCH_RETRY_LIMIT,
     log: console.log,
   });
 }
 
-async function restoreRecords({ token, records }: { token: string; records: LegacyRecord[] }): Promise<void> {
+async function restoreRecords({ origin, token, records }: { origin: string; token: string; records: LegacyRecord[] }): Promise<void> {
   const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
   const commitMilliseconds = await batches.reduce<Promise<number>>(async (previous, batch, index) => {
     await previous;
     const startedAt = monotonicMilliseconds();
     console.log(`Restore batch ${index + 1} of ${batches.length}: ${batch.length} records, ${importBatchBytes({ items: batch })} bytes`);
     const reply = await sendBatchOf({
+      origin,
       token,
       batch,
       batchNumber: index + 1,
@@ -359,8 +367,8 @@ function partialCountsOf({ counts }: { counts: Record<string, number> }): Export
   }, {});
 }
 
-async function exportCountsOf({ token }: { token: string }): Promise<ExportCounts> {
-  const reply = await callTool({ token, name: Tool.ExportRecords, args: { limit: EXPORT_PROBE_LIMIT } });
+async function exportCountsOf({ origin, token }: { origin: string; token: string }): Promise<ExportCounts> {
+  const reply = await callTool({ origin, token, name: Tool.ExportRecords, args: { limit: EXPORT_PROBE_LIMIT } });
   if (reply.isError) throw new Error('Export refused');
   const page = exportPageSchema.parse(JSON.parse(untrustedPayloadOf({ text: reply.text })));
   if (page.counts === null) throw new Error('Export page without counts');
@@ -426,12 +434,14 @@ function ownerRowsOf({ database }: { database: DatabaseSync }): string[] {
 }
 
 async function runMainPhase({
+  port,
   mainServerDirectory,
   persistDirectory,
   logsDirectory,
   records,
   keepServerOnFailure,
 }: {
+  port: number;
   mainServerDirectory: string;
   persistDirectory: string;
   logsDirectory: string;
@@ -440,14 +450,15 @@ async function runMainPhase({
 }): Promise<MainOutcome> {
   await applyMigrations({ serverDirectory: mainServerDirectory, persistDirectory, phase: RehearsalPhase.Main });
   return withServer({
+    port,
     serverDirectory: mainServerDirectory,
     persistDirectory,
     logPath: join(logsDirectory, `${RehearsalPhase.Main}.log`),
     keepServerOnFailure,
-    work: async () => {
-      const token = await issueOwnerToken({ persistDirectory });
-      await restoreRecords({ token, records });
-      const counts = await exportCountsOf({ token });
+    work: async (origin) => {
+      const token = await issueOwnerToken({ origin, persistDirectory });
+      await restoreRecords({ origin, token, records });
+      const counts = await exportCountsOf({ origin, token });
       const ignoredKinds = ownerIgnoredChunkKindsOf({ persistDirectory });
       const database = brainDatabaseOf({ persistDirectory });
       try {
@@ -465,11 +476,13 @@ async function runMainPhase({
 }
 
 async function runTrunkPhase({
+  port,
   persistDirectory,
   logsDirectory,
   token,
   keepServerOnFailure,
 }: {
+  port: number;
   persistDirectory: string;
   logsDirectory: string;
   token: string;
@@ -477,12 +490,13 @@ async function runTrunkPhase({
 }): Promise<TrunkOutcome> {
   await applyMigrations({ serverDirectory: SERVER_DIRECTORY, persistDirectory, phase: RehearsalPhase.Trunk });
   return withServer({
+    port,
     serverDirectory: SERVER_DIRECTORY,
     persistDirectory,
     logPath: join(logsDirectory, `${RehearsalPhase.Trunk}.log`),
     keepServerOnFailure,
-    work: async () => {
-      const counts = await exportCountsOf({ token });
+    work: async (origin) => {
+      const counts = await exportCountsOf({ origin, token });
       const ignoredKinds = ownerIgnoredChunkKindsOf({ persistDirectory });
       const database = brainDatabaseOf({ persistDirectory });
       try {
@@ -546,7 +560,9 @@ async function main(): Promise<void> {
       directory: mainDirectory,
       failure: 'pnpm install failed on main',
     });
+    const port = await freePortOf();
     const mainOutcome = await runMainPhase({
+      port,
       mainServerDirectory,
       persistDirectory,
       logsDirectory: stateDirectory,
@@ -554,6 +570,7 @@ async function main(): Promise<void> {
       keepServerOnFailure,
     });
     const trunkOutcome = await runTrunkPhase({
+      port,
       persistDirectory,
       logsDirectory: stateDirectory,
       token: mainOutcome.token,

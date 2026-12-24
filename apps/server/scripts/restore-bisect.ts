@@ -19,7 +19,7 @@ import {
 import { z } from 'zod';
 import { RESOURCE_ROUTE } from '../src/constants';
 import { serverRecordDigest } from '../src/sha256-hex';
-import { abortAfterMilliseconds, httpFetch, waitMilliseconds } from './adapters/node-adapters';
+import { abortAfterMilliseconds, freePortOf, httpFetch, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
   ExportInputFile,
@@ -65,8 +65,6 @@ const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
 const DEFAULT_REFERENCE = 'origin/main';
 const USAGE_MESSAGE =
   'Usage: pnpm --filter @akasha/server tsx scripts/restore-bisect.ts --export <path> --batch <number> [--ref <git ref>]';
-const REHEARSAL_PORT = '8787';
-const REHEARSAL_ORIGIN = `http://localhost:${REHEARSAL_PORT}`;
 const MIGRATIONS_DATABASE_NAME = 'DIRECTORY';
 const WRANGLER_BINARY = join('node_modules', '.bin', 'wrangler');
 const TSX_BINARY = join('node_modules', '.bin', 'tsx');
@@ -139,6 +137,8 @@ function exportRecordsOf({ exportPath }: { exportPath: string }): LegacyRecord[]
   return z.array(restoreLegacyRecordSchema).parse(jsonLinesOf({ text: recordsText }));
 }
 
+type ExecFailure = Error & { stderr: string };
+
 async function runCommand({
   command,
   args,
@@ -150,8 +150,8 @@ async function runCommand({
   directory: string;
   failure: string;
 }): Promise<void> {
-  await execFileAsync(command, args, { cwd: directory }).catch(() => {
-    throw new Error(failure);
+  await execFileAsync(command, args, { cwd: directory }).catch((error: Error) => {
+    throw new Error(`${failure}: ${error.message}\n${(error as ExecFailure).stderr}`);
   });
 }
 
@@ -170,51 +170,53 @@ async function applyMigrations({
   });
 }
 
-async function isServing(): Promise<boolean> {
-  return httpFetch(`${REHEARSAL_ORIGIN}${RESOURCE_ROUTE}`, { signal: abortAfterMilliseconds({ milliseconds: PROBE_MILLISECONDS }) }).then(
+async function isServing({ origin }: { origin: string }): Promise<boolean> {
+  return httpFetch(`${origin}${RESOURCE_ROUTE}`, { signal: abortAfterMilliseconds({ milliseconds: PROBE_MILLISECONDS }) }).then(
     () => true,
     () => false,
   );
 }
 
-async function waitUntilServing({ attempt }: { attempt: number }): Promise<void> {
+async function waitUntilServing({ origin, attempt }: { origin: string; attempt: number }): Promise<void> {
   if (attempt >= SERVER_START_ATTEMPTS) throw new Error('The local server did not start');
-  if (await isServing()) return;
+  if (await isServing({ origin })) return;
   await waitMilliseconds({ milliseconds: SERVER_START_POLL_MILLISECONDS });
-  return waitUntilServing({ attempt: attempt + 1 });
+  return waitUntilServing({ origin, attempt: attempt + 1 });
 }
 
-async function waitUntilStopped({ attempt }: { attempt: number }): Promise<void> {
+async function waitUntilStopped({ origin, attempt }: { origin: string; attempt: number }): Promise<void> {
   if (attempt >= SERVER_START_ATTEMPTS) throw new Error('The local server did not stop');
-  if (!(await isServing())) return;
+  if (!(await isServing({ origin }))) return;
   await waitMilliseconds({ milliseconds: SERVER_START_POLL_MILLISECONDS });
-  return waitUntilStopped({ attempt: attempt + 1 });
+  return waitUntilStopped({ origin, attempt: attempt + 1 });
 }
 
-async function stopServer({ server }: { server: ChildProcess }): Promise<void> {
+async function stopServer({ server, origin }: { server: ChildProcess; origin: string }): Promise<void> {
   if (server.pid !== undefined && server.exitCode === null && server.signalCode === null) {
     const exited = once(server, 'exit');
     process.kill(-server.pid, 'SIGKILL');
     await exited;
   }
-  await waitUntilStopped({ attempt: 0 });
+  await waitUntilStopped({ origin, attempt: 0 });
 }
 
-async function issueOwnerToken({ persistDirectory }: { persistDirectory: string }): Promise<string> {
+async function issueOwnerToken({ origin, persistDirectory }: { origin: string; persistDirectory: string }): Promise<string> {
   const { stdout } = await execFileAsync(
     join(SERVER_DIRECTORY, TSX_BINARY),
-    [TOKEN_SCRIPT, AgentRole.Owner, '--origin', REHEARSAL_ORIGIN, '--persist-to', persistDirectory],
+    [TOKEN_SCRIPT, AgentRole.Owner, '--origin', origin, '--persist-to', persistDirectory],
     { cwd: SERVER_DIRECTORY },
   );
   return tokenSchema.parse(JSON.parse(stdout)).access_token;
 }
 
 async function outcomeOfRestore({
+  origin,
   token,
   records,
   timeoutMilliseconds,
   attempt = 1,
 }: {
+  origin: string;
   token: string;
   records: LegacyRecord[];
   timeoutMilliseconds: number | undefined;
@@ -226,7 +228,7 @@ async function outcomeOfRestore({
     method: ProtocolMethod.ToolsCall,
     params: { name: Tool.RestoreRecords, arguments: { records, isLastBatch: false } },
   });
-  const reply = await httpFetch(`${REHEARSAL_ORIGIN}${RESOURCE_ROUTE}`, {
+  const reply = await httpFetch(`${origin}${RESOURCE_ROUTE}`, {
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}` },
     body,
@@ -238,7 +240,7 @@ async function outcomeOfRestore({
   if (!(reply instanceof Response)) return reply;
   if (reply.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     await waitMilliseconds({ milliseconds: retryAfterMillisecondsOf({ response: reply }) });
-    return outcomeOfRestore({ token, records, timeoutMilliseconds, attempt: attempt + 1 });
+    return outcomeOfRestore({ origin, token, records, timeoutMilliseconds, attempt: attempt + 1 });
   }
   const isRefused = await reply.text().then(
     (text) => reply.status !== TOO_MANY_REQUESTS_STATUS && (!reply.ok || REFUSED_PATTERN.test(text)),
@@ -248,10 +250,12 @@ async function outcomeOfRestore({
 }
 
 async function restoredOutcomeOf({
+  origin,
   token,
   prefixBatches,
   records,
 }: {
+  origin: string;
   token: string;
   prefixBatches: LegacyRecord[][];
   records: LegacyRecord[];
@@ -259,10 +263,10 @@ async function restoredOutcomeOf({
   const prefixOutcome = await prefixBatches.reduce<Promise<RoundOutcome>>(async (pending, batch) => {
     const previous = await pending;
     if (previous !== RoundOutcome.Answered) return previous;
-    return outcomeOfRestore({ token, records: batch, timeoutMilliseconds: undefined });
+    return outcomeOfRestore({ origin, token, records: batch, timeoutMilliseconds: undefined });
   }, Promise.resolve(RoundOutcome.Answered));
   if (prefixOutcome !== RoundOutcome.Answered) return prefixOutcome;
-  return outcomeOfRestore({ token, records, timeoutMilliseconds: HANG_MILLISECONDS });
+  return outcomeOfRestore({ origin, token, records, timeoutMilliseconds: HANG_MILLISECONDS });
 }
 
 function isHangOf({ outcome }: { outcome: RoundOutcome }): boolean {
@@ -324,41 +328,45 @@ async function outcomeOf({
   const persistDirectory = mkdtempSync(join(stateDirectory, 'persist-'));
   await applyMigrations({ serverDirectory, persistDirectory });
   const logDescriptor = openSync(join(persistDirectory, 'server.log'), 'a');
+  const port = await freePortOf();
+  const origin = `http://localhost:${port}`;
   const server = spawn(
     join(serverDirectory, WRANGLER_BINARY),
-    ['dev', '--local', '--persist-to', persistDirectory, '--port', REHEARSAL_PORT],
+    ['dev', '--local', '--persist-to', persistDirectory, '--port', String(port), '--var', `PUBLIC_ORIGIN:${origin}`],
     {
       cwd: serverDirectory,
       stdio: ['ignore', logDescriptor, logDescriptor],
       detached: true,
     },
   );
-  const outcome = await probeServerOf({ server, persistDirectory, records, prefixBatches }).catch(async (error: unknown) => {
-    await stopServer({ server });
+  const outcome = await probeServerOf({ origin, server, persistDirectory, records, prefixBatches }).catch(async (error: unknown) => {
+    await stopServer({ server, origin });
     throw error;
   });
   if (keepServerOnHang && isHangOf({ outcome })) {
-    console.log(`Server kept running: process group ${server.pid}, port ${REHEARSAL_PORT}, stop it with kill -9 -${server.pid}`);
+    console.log(`Server kept running: process group ${server.pid}, origin ${origin}, stop it with kill -9 -${server.pid}`);
     return outcome;
   }
-  await stopServer({ server });
+  await stopServer({ server, origin });
   return outcome;
 }
 
 async function probeServerOf({
+  origin,
   server,
   persistDirectory,
   records,
   prefixBatches,
 }: {
+  origin: string;
   server: ChildProcess;
   persistDirectory: string;
   records: LegacyRecord[];
   prefixBatches: LegacyRecord[][];
 }): Promise<RoundOutcome> {
-  await waitUntilServing({ attempt: 0 });
-  const token = await issueOwnerToken({ persistDirectory });
-  const outcome = await restoredOutcomeOf({ token, prefixBatches, records });
+  await waitUntilServing({ origin, attempt: 0 });
+  const token = await issueOwnerToken({ origin, persistDirectory });
+  const outcome = await restoredOutcomeOf({ origin, token, prefixBatches, records });
   console.log(`probe: ${records.length} records, ${byteLengthOf({ value: records })} bytes -> ${outcome}`);
   return outcome;
 }
