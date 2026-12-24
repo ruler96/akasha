@@ -1,29 +1,27 @@
 import { CONNECTION_SETUP_HINT } from '@akasha/core';
-import type { CallToolResult, McpServer, ServerContext, StandardSchemaWithJSON, ToolAnnotations } from '@modelcontextprotocol/server';
+import type { z } from 'zod';
 import { OWNER_SELECTION_LIMITED_MESSAGE, TEXT_RESPONSE_TYPE } from './constants';
-import { errorResult } from './envelope';
+import { errorResult, type ToolResult } from './envelope';
 
-export type ToolConfig<InputArgs extends StandardSchemaWithJSON> = {
+type ToolAnnotations = {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+};
+
+export type ToolConfig<InputArgs extends z.ZodObject> = {
   title?: string;
   description?: string;
   inputSchema: InputArgs;
   annotations?: ToolAnnotations;
 };
 
-export type ToolHandler<InputArgs extends StandardSchemaWithJSON> = (
-  args: StandardSchemaWithJSON.InferOutput<InputArgs>,
-  context: ServerContext,
-) => CallToolResult | Promise<CallToolResult>;
+export type ToolHandler<InputArgs extends z.ZodObject> = (args: z.infer<InputArgs>) => ToolResult | Promise<ToolResult>;
 
 export type ToolServer = {
-  registerTool: <InputArgs extends StandardSchemaWithJSON>(
-    name: string,
-    config: ToolConfig<InputArgs>,
-    handler: ToolHandler<InputArgs>,
-  ) => void;
+  registerTool: <InputArgs extends z.ZodObject>(name: string, config: ToolConfig<InputArgs>, handler: ToolHandler<InputArgs>) => void;
 };
-
-export type ToolServerOf = ({ server }: { server: McpServer }) => ToolServer;
 
 const HINT_CONTENT = { type: TEXT_RESPONSE_TYPE, text: JSON.stringify(CONNECTION_SETUP_HINT) } as const;
 
@@ -40,8 +38,8 @@ export function refusingToolServerOf({ toolServer }: { toolServer: ToolServer })
 export function hintingToolServerOf({ toolServer }: { toolServer: ToolServer }): ToolServer {
   return {
     registerTool: (name, config, handler) => {
-      toolServer.registerTool(name, config, async (...parameters) => {
-        const result = await handler(...parameters);
+      toolServer.registerTool(name, config, async (args) => {
+        const result = await handler(args);
         return { ...result, content: [...result.content, HINT_CONTENT] };
       });
     },

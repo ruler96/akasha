@@ -52,7 +52,6 @@ import type {
 } from '@akasha/core';
 import type { JudgmentPolicyMemory } from './chunk-edge-runner';
 import type { MediaPreparationPort } from './media-preparation-port';
-import type { ToolServerOf } from './tool-registrar';
 
 type ChunkEdgeModels = { extractor: ChunkEdgeExtractor; judge: ChunkKindJudge };
 
@@ -69,7 +68,6 @@ export type BrainDependencies = {
   notImportedRepository: NotImportedRepository;
   importRepository: ImportRepository;
   verificationRepository: VerificationRepository;
-  toolServerOf: ToolServerOf;
   sourceMoveRepository: SourceMoveRepository;
   mediaJobRepository: MediaJobRepository;
   mediaPreparationRepository: MediaPreparationRepository;
