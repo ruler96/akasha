@@ -2,7 +2,7 @@ import { systemClock } from '@akasha/core';
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
-import { BrainRecoveryKind, OwnerDeletionRefusal } from '../src/enums';
+import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '../src/enums';
 import { d1BrainRecoveryEventsOf } from '../src/adapters/d1-brain-recovery-events';
 import { r2MediaBlobStoreOf } from '../src/adapters/media-blob-store';
 import { serverStoresOf } from '../src/adapters/server-stores';
@@ -157,8 +157,10 @@ describe('owner deletion with brain recovery events', () => {
     await d1BrainRecoveryEventsOf({ directory: env.DIRECTORY }).record({
       ownerId: owner.ownerId,
       kind: BrainRecoveryKind.Bookmark,
+      status: BrainRecoveryStatus.Completed,
       bookmark: 'bookmark-before-deletion',
       reason: 'deletion regression',
+      requestedBy: 'deletion regression',
       at: '2026-12-24T10:00:00.000Z',
     });
     const result = await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });

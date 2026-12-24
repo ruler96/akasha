@@ -5,6 +5,7 @@ import { contentOfCall } from './mcp-client';
 
 const RECOVERY_ROUTE = '/operator/brain-recovery';
 const RECOVERY_REASON = 'e2e point-in-time recovery';
+const RECOVERY_REQUESTED_BY = 'e2e';
 const RECOVERY_TIMEOUT_MILLISECONDS = 120 * 1000;
 const RUN_MARKER_BYTES = 8;
 
@@ -85,7 +86,7 @@ describe.skipIf(LIVE === null)('brain point-in-time recovery, live prod', () => 
       await rememberNote({ live, box, title: 'Before bookmark', text: `Nota antes do marcador ${beforeTerm}.` });
       const bookmarked = await operatorPost<Recovered>({
         live,
-        body: { action: 'bookmark', ownerId: live.ownerId, reason: RECOVERY_REASON },
+        body: { action: 'bookmark', ownerId: live.ownerId, reason: RECOVERY_REASON, requestedBy: RECOVERY_REQUESTED_BY },
       });
       await rememberNote({ live, box, title: 'After bookmark', text: `Nota depois do marcador ${afterTerm}.` });
       expect(await sourceCountOf({ live, term: afterTerm })).toBe(1);
@@ -96,6 +97,7 @@ describe.skipIf(LIVE === null)('brain point-in-time recovery, live prod', () => 
           ownerId: live.ownerId,
           bookmark: bookmarked.bookmark,
           reason: RECOVERY_REASON,
+          requestedBy: RECOVERY_REQUESTED_BY,
           confirmation: bookmarked.bookmark,
         },
       });

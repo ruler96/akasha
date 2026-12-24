@@ -71,6 +71,20 @@ export enum BrainRecoveryKind {
   Restore = 'restore',
 }
 
+export enum BrainRecoveryStatus {
+  Armed = 'armed',
+  Completed = 'completed',
+  Failed = 'failed',
+}
+
+export enum BrainRecoveryFailure {
+  Bookmark = 'bookmark',
+  Store = 'store',
+  Arm = 'arm',
+  Restart = 'restart',
+  Confirm = 'confirm',
+}
+
 export enum OwnerDeletionMode {
   Plan = 'plan',
   Delete = 'delete',

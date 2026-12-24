@@ -12,7 +12,7 @@ Before you start, export the operator token in your shell only (see [Deploy](dep
    curl -sS -X POST "$ORIGIN/operator/brain-recovery" \
      -H "authorization: Bearer $AKASHA_OPERATOR_TOKEN" \
      -H "content-type: application/json" \
-     -d "{\"action\":\"bookmark\",\"ownerId\":\"$OWNER_ID\",\"reason\":\"before migration <name>\"}"
+     -d "{\"action\":\"bookmark\",\"ownerId\":\"$OWNER_ID\",\"reason\":\"before migration <name>\",\"requestedBy\":\"<your name>\"}"
    ```
 
    Take `<origin>` from `PUBLIC_ORIGIN` under `[env.production.vars]`, as `ORIGIN`.
@@ -33,11 +33,11 @@ Before you start, export the operator token in your shell only (see [Deploy](dep
    curl -sS -X POST "$ORIGIN/operator/brain-recovery" \
      -H "authorization: Bearer $AKASHA_OPERATOR_TOKEN" \
      -H "content-type: application/json" \
-     -d "{\"action\":\"restore\",\"ownerId\":\"$OWNER_ID\",\"bookmark\":\"$BOOKMARK\",\"reason\":\"<why>\",\"confirmation\":\"$BOOKMARK\"}"
+     -d "{\"action\":\"restore\",\"ownerId\":\"$OWNER_ID\",\"bookmark\":\"$BOOKMARK\",\"reason\":\"<why>\",\"requestedBy\":\"<your name>\",\"confirmation\":\"$BOOKMARK\"}"
    ```
 
-   Expected: `{"ownerId":"...","kind":"restore","bookmark":"..."}`. The brain restarts on its next request and serves the state at the bookmark; the restore is recorded in the directory with its reason and instant.
-   If it fails: `400` with `confirmation_mismatch` means the confirmation does not equal the bookmark; `404` means the owner id is wrong. Neither changes the brain.
+   Expected: `{"ownerId":"...","kind":"restore","status":"completed","bookmark":"..."}`. The restore is first recorded as `armed`, then marked `completed` once the brain answers after its restart, with the reason and the requester in the directory.
+   If it fails: `400` with `confirmation_mismatch` means the confirmation does not equal the bookmark, and nothing was armed. `500` with `"status":"failed"` names the step in `failure`: `store` means nothing was armed; `arm`, `restart` or `confirm` mean the row in `brain_recovery_events` is `failed`, so check the brain before trying again. A row still `armed` means the restore stopped midway; do not write to the brain until it is checked.
 
 3. **Check the restored state.** Ask the owner's MCP server to `search` for a term written after the bookmark and expect no sources, and for a term written before it and expect the source back.
    If it fails: a term written after the bookmark still answers means the restore did not apply; do not write anything else, and check the directory row in `brain_recovery_events` for the restore before retrying.
