@@ -47,9 +47,44 @@ export async function resolveEntity({
   scope: EntityScope | null;
 }): Promise<ResolvedEntity | null> {
   const names = await unifiedEntities.visibleNamesByNormalizedName({ grant, normalizedName: normalizeText({ text: name }) });
+  return resolvedEntityOf({ names, scope });
+}
+
+export async function resolveReadEntity({
+  unifiedEntities,
+  grant,
+  name,
+  scope,
+}: {
+  unifiedEntities: UnifiedEntityNames;
+  grant: GrantScope;
+  name: string;
+  scope: EntityScope | null;
+}): Promise<ResolvedEntity | null> {
+  const normalizedName = normalizeText({ text: name });
+  const named = await unifiedEntities.visibleNamesByNormalizedName({ grant, normalizedName });
+  const names = named.length > 0 ? named : await namesOfAliasedEntities({ unifiedEntities, grant, normalizedAlias: normalizedName });
+  return resolvedEntityOf({ names, scope });
+}
+
+function resolvedEntityOf({ names, scope }: { names: UnifiedEntityName[]; scope: EntityScope | null }): ResolvedEntity | null {
   const best = preferredNameOf({ names, boxId: scope === null ? null : scope.boxId });
   if (best === undefined) return null;
   return { entityId: best.entityId, name: best.name, kind: best.kind, boxId: best.boxId };
+}
+
+async function namesOfAliasedEntities({
+  unifiedEntities,
+  grant,
+  normalizedAlias,
+}: {
+  unifiedEntities: UnifiedEntityNames;
+  grant: GrantScope;
+  normalizedAlias: string;
+}): Promise<UnifiedEntityName[]> {
+  const matches = await unifiedEntities.visibleAliasMatchesByNormalizedAlias({ grant, normalizedAlias });
+  const namesPerEntity = await Promise.all(matches.map(({ entityId }) => unifiedEntities.visibleNamesOf({ grant, entityId })));
+  return namesPerEntity.flat();
 }
 
 function namesOf({ request }: { request: EntityRequest }): string[] {
