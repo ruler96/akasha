@@ -118,6 +118,20 @@ describe('OpenRouter chunk edge extractor', () => {
       invalidPath: 'kind',
     });
   });
+
+  it('records the cost of a paid call that came back with no content, as the provider billed it', async () => {
+    const outcome = await extractionOf({
+      respond: () =>
+        new Response(JSON.stringify({ choices: [{ message: { content: null } }], usage: { cost: OPENROUTER_TEST_COST_USD } }), {
+          status: 200,
+        }),
+    }).outcome;
+    expect(outcome).toEqual({
+      reason: EdgeExtractionFailureReason.InvalidResponse,
+      costUsd: OPENROUTER_TEST_COST_USD,
+      invalidPath: 'choices',
+    });
+  });
 });
 
 function judgmentOf({ respond }: { respond: () => Response }) {

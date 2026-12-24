@@ -145,7 +145,6 @@ export * from './cross-box-count-repository';
 export { CROSS_BOX_ORIGIN_NORMALIZATION_SQL, ownBoxTextSql } from './cross-box-origin-schema';
 export * from './edge-source-catalog';
 export * from './edge-extraction';
-export * from './edge-extraction-run';
 export * from './edge-extractor-port';
 export * from './edge-resolution';
 export * from './edge-retry';

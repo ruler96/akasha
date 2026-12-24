@@ -50,10 +50,17 @@ export function requeueJudgedSkippedStatement({ at }: { at: string }): SqlStatem
   };
 }
 
-export function requeueFailedStatement({ at }: { at: string }): SqlStatement {
+export function requeueFailedStatement({ at, skippedReasonPrefix }: { at: string; skippedReasonPrefix: string }): SqlStatement {
   return {
-    sql: 'UPDATE edge_jobs SET state = ?, attempts = 0, updated_at = ? WHERE state = ?',
-    params: [EdgeJobState.Pending, at, EdgeJobState.Failed],
+    sql: 'UPDATE edge_jobs SET state = ?, attempts = 0, updated_at = ? WHERE state = ? AND (last_error IS NULL OR last_error NOT LIKE ?)',
+    params: [EdgeJobState.Pending, at, EdgeJobState.Failed, `${skippedReasonPrefix}%`],
+  };
+}
+
+export function requeueableFailedStatement({ skippedReasonPrefix }: { skippedReasonPrefix: string }): SqlStatement {
+  return {
+    sql: 'SELECT id FROM edge_jobs WHERE state = ? AND (last_error IS NULL OR last_error NOT LIKE ?)',
+    params: [EdgeJobState.Failed, `${skippedReasonPrefix}%`],
   };
 }
 
