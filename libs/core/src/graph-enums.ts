@@ -90,6 +90,10 @@ export enum Divergence {
   UnresolvedEndpoint = 'unresolved_endpoint',
 }
 
+export enum ReservationReason {
+  Merged = 'merged',
+}
+
 export enum MergeOrigin {
   IdentityConfirmed = 'identity_confirmed',
   ExactFullName = 'exact_full_name',

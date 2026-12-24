@@ -1,10 +1,19 @@
-import { MoveAction, MovedTable } from './graph-enums';
+import { MoveAction, MovedTable, ReservationReason } from './graph-enums';
 import { sqlList } from './boxes-schema';
 
 const MOVED_TABLE_IN = `CHECK (moved_table IN (${sqlList({ values: Object.values(MovedTable) })}))`;
 const MOVE_ACTION_IN = `CHECK (action IN (${sqlList({ values: Object.values(MoveAction) })}))`;
 
-export const ENTITY_MERGE_LEDGER_SCHEMA_SQL = `CREATE TABLE entity_merge_moves_next (
+export const ENTITY_MERGE_LEDGER_SCHEMA_SQL = `CREATE TABLE entity_id_reservations (
+  entity_id INTEGER PRIMARY KEY,
+  reason TEXT NOT NULL CHECK (reason IN (${sqlList({ values: Object.values(ReservationReason) })})),
+  created_at TEXT NOT NULL
+);
+
+INSERT INTO entity_id_reservations (entity_id, reason, created_at)
+  SELECT from_entity_id, '${ReservationReason.Merged}', created_at FROM entity_redirects;
+
+CREATE TABLE entity_merge_moves_next (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   from_entity_id INTEGER NOT NULL REFERENCES entity_redirects (from_entity_id),
   moved_table TEXT NOT NULL ${MOVED_TABLE_IN},

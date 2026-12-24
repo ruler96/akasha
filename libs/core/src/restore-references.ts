@@ -1,7 +1,46 @@
 import { ExportRecordKind } from './export-records';
+import { MovedTable } from './graph-enums';
 import { LegacyExportRecordKind, type AnyRestoreRecord } from './restore-records';
 
 export type RestoreReference = { kind: ExportRecordKind; oldId: number };
+
+export const MOVED_ROW_KIND: Record<MovedTable, ExportRecordKind> = {
+  [MovedTable.Entities]: ExportRecordKind.Entity,
+  [MovedTable.EntityNames]: ExportRecordKind.EntityName,
+  [MovedTable.EntityAliases]: ExportRecordKind.Alias,
+  [MovedTable.Evidence]: ExportRecordKind.Evidence,
+  [MovedTable.Facts]: ExportRecordKind.Fact,
+  [MovedTable.Commitments]: ExportRecordKind.Commitment,
+  [MovedTable.Edges]: ExportRecordKind.Edge,
+  [MovedTable.EdgeOrigins]: ExportRecordKind.EdgeOrigin,
+  [MovedTable.EntityRedirects]: ExportRecordKind.Entity,
+};
+
+const JSON_REFERENCE_KINDS: Partial<Record<string, ExportRecordKind>> = {
+  entity_id: ExportRecordKind.Entity,
+  from_entity_id: ExportRecordKind.Entity,
+  to_entity_id: ExportRecordKind.Entity,
+  subject_entity_id: ExportRecordKind.Entity,
+  object_entity_id: ExportRecordKind.Entity,
+  owner_entity_id: ExportRecordKind.Entity,
+  evidence_id: ExportRecordKind.Evidence,
+  box_id: ExportRecordKind.Box,
+  edge_id: ExportRecordKind.Edge,
+};
+
+export function jsonReferencesOf({
+  json,
+  movedKind,
+}: {
+  json: string;
+  movedKind: ExportRecordKind;
+}): (RestoreReference & { key: string })[] {
+  const fields: Record<string, unknown> = JSON.parse(json);
+  return Object.entries(fields).flatMap(([key, value]) => {
+    const kind = key === 'id' ? movedKind : JSON_REFERENCE_KINDS[key];
+    return kind === undefined || typeof value !== 'number' ? [] : [{ key, kind, oldId: value }];
+  });
+}
 
 const RESTORE_ORDER: (ExportRecordKind | LegacyExportRecordKind)[] = [
   ExportRecordKind.Box,
@@ -16,8 +55,11 @@ const RESTORE_ORDER: (ExportRecordKind | LegacyExportRecordKind)[] = [
   ExportRecordKind.Edge,
   ExportRecordKind.EdgeOrigin,
   ExportRecordKind.Commitment,
+  ExportRecordKind.EntityIdReservation,
   ExportRecordKind.EntityRedirect,
   ExportRecordKind.MergeCandidate,
+  ExportRecordKind.MergedEdgeArchive,
+  ExportRecordKind.EntityMergeMove,
   ExportRecordKind.SourceMedia,
   ExportRecordKind.MediaJob,
   ExportRecordKind.MediaPreparation,
@@ -29,9 +71,12 @@ const RESTORE_ORDER: (ExportRecordKind | LegacyExportRecordKind)[] = [
 const MAPPED_KINDS = [
   ExportRecordKind.Box,
   ExportRecordKind.Entity,
+  ExportRecordKind.EntityName,
+  ExportRecordKind.Alias,
   ExportRecordKind.Evidence,
   ExportRecordKind.Fact,
   ExportRecordKind.Edge,
+  ExportRecordKind.EdgeOrigin,
   ExportRecordKind.Commitment,
   ExportRecordKind.Handoff,
 ];
@@ -61,7 +106,20 @@ function referencesOf({ record }: { record: AnyRestoreRecord }): RestoreReferenc
     return [];
   if (record.record === ExportRecordKind.HandoffPickup) return [{ kind: ExportRecordKind.Handoff, oldId: record.handoffId }];
   if (record.record === ExportRecordKind.EdgeChunkJudgment) return [];
-  if (record.record === ExportRecordKind.EntityRedirect) return entityReferences({ ids: [record.toEntityId] });
+  if (record.record === ExportRecordKind.EntityIdReservation) return [];
+  if (record.record === ExportRecordKind.EntityRedirect) return entityReferences({ ids: [record.fromEntityId, record.toEntityId] });
+  if (record.record === ExportRecordKind.EntityMergeMove)
+    return [
+      { kind: ExportRecordKind.Box, oldId: record.boxId },
+      ...entityReferences({ ids: [record.fromEntityId] }),
+      ...jsonReferencesOf({ json: record.beforeJson, movedKind: MOVED_ROW_KIND[record.movedTable] }),
+    ];
+  if (record.record === ExportRecordKind.MergedEdgeArchive) {
+    return [
+      { kind: ExportRecordKind.Box, oldId: record.boxId },
+      ...entityReferences({ ids: [record.mergeId, record.fromEntityId, record.toEntityId] }),
+    ];
+  }
   if (record.record === ExportRecordKind.MergeCandidate) {
     return [
       { kind: ExportRecordKind.Box, oldId: record.boxAId },
@@ -90,8 +148,10 @@ function referencesOf({ record }: { record: AnyRestoreRecord }): RestoreReferenc
 
 function definitionOf({ record }: { record: AnyRestoreRecord }): RestoreReference[] {
   if (record.record === LegacyExportRecordKind.IdentityLink) return [];
-  if (record.record === ExportRecordKind.EntityRedirect) return [{ kind: ExportRecordKind.Entity, oldId: record.fromEntityId }];
-  if (record.record === ExportRecordKind.MergeCandidate) return [];
+  if (record.record === ExportRecordKind.EntityIdReservation) return [{ kind: ExportRecordKind.Entity, oldId: record.entityId }];
+  if (record.record === ExportRecordKind.MergeCandidate || record.record === ExportRecordKind.EntityRedirect) return [];
+  if (record.record === ExportRecordKind.MergedEdgeArchive) return [{ kind: ExportRecordKind.Edge, oldId: record.id }];
+  if (record.record === ExportRecordKind.EntityMergeMove) return [{ kind: MOVED_ROW_KIND[record.movedTable], oldId: record.movedRowId }];
   const isMapped = MAPPED_KINDS.includes(record.record);
   if (!isMapped || !('id' in record) || typeof record.id !== 'number') return [];
   return [{ kind: record.record, oldId: record.id }];
