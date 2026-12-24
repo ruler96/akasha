@@ -4,9 +4,9 @@ The production cut-over from the per-box tables to the unified tables (`entities
 
 The checks read counts through the owner's MCP tools only (`export_records`, `status`, `edge_extraction_backlog`, `search`). No ad hoc SQL against production. Counts are taken before the deploy and compared after it; the numbers are written in the report, never the content.
 
-1. **Take the bookmark.** Create a Durable Object bookmark of the owner's brain before the deploy, using the route that the point-in-time recovery pull request adds (track-x). This step cannot run until that pull request is merged; until then, do not start the cut-over.
-   Expected: the route returns a bookmark id for each owner brain; write it down, it is the rollback target.
-   If it fails: a missing route means the recovery pull request is not merged; stop. Do not deploy without a bookmark.
+1. **Take the bookmark.** Bookmark the owner's brain before the deploy with the operator route of [Brain point-in-time recovery](brain-point-in-time-recovery.md), step 1 of its bookmark section: `POST $ORIGIN/operator/brain-recovery` with `{"action":"bookmark","ownerId":"$OWNER_ID","reason":"before cut-over to the unified tables"}` and the operator token. This step cannot run until that runbook and its route are merged (pull request #342); until then, do not start the cut-over.
+   Expected: `{"ownerId":"...","kind":"bookmark","bookmark":"..."}`. Write the bookmark down with the time; it is the rollback target, and it is valid for 30 days.
+   If it fails: `404` with `owner_not_found` means the owner id is wrong; `401` means the operator token is not the Worker's `OPERATOR_TOKEN`. Stop and do not deploy without a bookmark.
 
 2. **Record the counts before the deploy.** Through the owner session, call `export_records` with `{"limit": 1}`. Its first page carries `counts` for every record kind. Write down `entity`, `entity_name`, `edge`, `fact`, `commitment`, `evidence`, `source`, `box`, and `alias`.
    Expected: `counts` is present and numeric for each kind.
@@ -43,6 +43,7 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
    If it fails: a result from any box other than the test box is a leak; go to step 8 at once and tell the owner.
 
 8. **Roll back when any check fails.** A violated relation in step 6, an ignored-edge count that changed in step 3, or a leak in step 7 means rollback.
-   - Restore the bookmark from step 1 with the route of the recovery pull request, then roll back the code with `wrangler rollback <version id> --env production` using the id from step 4, and repeat step 4's live checks.
+   - Restore the bookmark from step 1 with the restore section of [Brain point-in-time recovery](brain-point-in-time-recovery.md): `POST $ORIGIN/operator/brain-recovery` with `{"action":"restore","ownerId":"$OWNER_ID","bookmark":"<bookmark>","reason":"<why>","confirmation":"<bookmark>"}`. The restore discards every write after the bookmark, for this owner only, and the owner must be told before it runs.
+   - Then roll back the code with `wrangler rollback <version id> --env production` using the id from step 4, and repeat step 4's live checks.
    Expected: the owner session reads the same counts as step 2 and step 3, and the live checks answer as before.
    If it fails: stop and tell the owner. Restoring data is the owner's decision.
