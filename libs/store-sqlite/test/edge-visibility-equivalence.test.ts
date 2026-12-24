@@ -225,16 +225,123 @@ describe('edge visibility after the same-box hotfix, without cross-box origins',
 
 type VisibilityChange = { readers: string; ignoredChunkKinds: string; removed: number[]; added: number[] };
 
-const EXPECTED_CROSS_BOX_CHANGES: VisibilityChange[] = [
-  { readers: 'old-job', ignoredChunkKinds: 'code,template,technical-spec', removed: [8], added: [] },
-  { readers: 'client-alpha+old-job', ignoredChunkKinds: 'code,template,technical-spec', removed: [8], added: [] },
-  { readers: 'career+client-alpha+old-job', ignoredChunkKinds: 'code,template,technical-spec', removed: [8], added: [] },
-];
+const DEFAULT_IGNORED = DEFAULT_IGNORED_CHUNK_KINDS.join(',');
+
+type CaseEdges = { ownVisible: number; ownAndOtherIgnored: number; otherIgnoredOnly: number };
+
+async function judgeWithKind({ sourceId, kind }: { sourceId: string; kind: ChunkKind }): Promise<void> {
+  const judgment: ChunkJudgment = {
+    sourceId,
+    windowIndex: 0,
+    windowSha256: shaOf({ text: sourceId }),
+    kind,
+    injectionSignal: false,
+    stage: ChunkJudgmentStage.Full,
+    model: 'test',
+    promptVersion: 'test',
+    judgedAt: NOW,
+  };
+  await sqlUnitOfWork({ database }).commit({ operations: [sqlChunkJudgmentRepository({ database }).saveOperation(judgment)] });
+}
+
+async function seedCaseEdges(entities: Record<string, { id: number; box: BoxSeed }>): Promise<CaseEdges> {
+  const vic = await seedBoxEntity({ database, box: CAREER_BOX, name: 'Vic', fact: 'is in the fixture' });
+  const xan = await seedBoxEntity({ database, box: CAREER_BOX, name: 'Xan', fact: 'is in the fixture' });
+  const wes = await seedBoxEntity({ database, box: CLIENT_BOX, name: 'Wes', fact: 'is in the fixture' });
+  const ivo = await seedBoxEntity({ database, box: OLD_BOX, name: 'Ivo', fact: 'is in the fixture' });
+  const ana = entities.Ana;
+  const bruno = entities.Bruno;
+  const carla = entities.Carla;
+  const dora = entities.Dora;
+  if (ana === undefined || bruno === undefined || carla === undefined || dora === undefined) throw new Error('Entity not seeded');
+  const careerId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
+  const clientId = await boxIdBySlug({ database, slug: CLIENT_BOX.slug });
+  const insertCase = async ({
+    from,
+    to,
+    boxId,
+    box,
+    sourceId,
+    validFrom,
+  }: {
+    from: number;
+    to: number;
+    boxId: number;
+    box: BoxSeed;
+    sourceId: string;
+    validFrom: string;
+  }) => {
+    await database.transaction([
+      insertEdgeStatement({
+        from: { entityId: from },
+        to: { entityId: to },
+        relationship: { relation: RelationKind.Knows, label: null, validFrom, validTo: null, confidence: 0.8, evidence: 'stated' },
+        status: FactStatus.Accepted,
+        originModel: 'test',
+        sourceId,
+        domain: box.domain,
+        sensitivity: box.sensitivity,
+        boxId,
+      }),
+    ]);
+    return edgeIdOf({ from, to, validFrom });
+  };
+  const ownVisible = await insertCase({
+    from: ana.id,
+    to: bruno.id,
+    boxId: careerId,
+    box: CAREER_BOX,
+    sourceId: sourceIdOf({ box: CAREER_BOX, name: 'Vic' }),
+    validFrom: '2020-01-01',
+  });
+  const ownAndOtherIgnored = await insertCase({
+    from: bruno.id,
+    to: ana.id,
+    boxId: careerId,
+    box: CAREER_BOX,
+    sourceId: sourceIdOf({ box: CAREER_BOX, name: 'Xan' }),
+    validFrom: '2021-01-01',
+  });
+  const otherIgnoredOnly = await insertCase({
+    from: carla.id,
+    to: dora.id,
+    boxId: clientId,
+    box: CLIENT_BOX,
+    sourceId: sourceIdOf({ box: CLIENT_BOX, name: 'Wes' }),
+    validFrom: '2020-01-01',
+  });
+  await attachRawOrigin({ edgeId: ownVisible, sourceId: sourceIdOf({ box: CAREER_BOX, name: 'Vic' }) });
+  await judgeWithKind({ sourceId: sourceIdOf({ box: CAREER_BOX, name: 'Vic' }), kind: ChunkKind.PersonalNote });
+  await attachRawOrigin({ edgeId: ownAndOtherIgnored, sourceId: sourceIdOf({ box: CAREER_BOX, name: 'Xan' }) });
+  await judgeWithKind({ sourceId: sourceIdOf({ box: CAREER_BOX, name: 'Xan' }), kind: ChunkKind.Code });
+  await attachRawOrigin({ edgeId: ownAndOtherIgnored, sourceId: sourceIdOf({ box: CLIENT_BOX, name: 'Wes' }) });
+  await judgeWithKind({ sourceId: sourceIdOf({ box: CLIENT_BOX, name: 'Wes' }), kind: ChunkKind.Code });
+  await attachRawOrigin({ edgeId: otherIgnoredOnly, sourceId: sourceIdOf({ box: OLD_BOX, name: 'Ivo' }) });
+  await judgeWithKind({ sourceId: sourceIdOf({ box: OLD_BOX, name: 'Ivo' }), kind: ChunkKind.Code });
+  return { ownVisible, ownAndOtherIgnored, otherIgnoredOnly };
+}
+
+async function attachRawOrigin({ edgeId, sourceId }: { edgeId: number; sourceId: string }): Promise<void> {
+  await database.run({
+    sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
+    params: [edgeId, sourceId, shaOf({ text: sourceId })],
+  });
+}
+
+async function edgeIdOf({ from, to, validFrom }: { from: number; to: number; validFrom: string }): Promise<number> {
+  const row = await database.first<{ id: number }>({
+    sql: 'SELECT id FROM edges WHERE ((from_entity_id = ? AND to_entity_id = ?) OR (from_entity_id = ? AND to_entity_id = ?)) AND valid_from = ?',
+    params: [from, to, to, from, validFrom],
+  });
+  if (row === null) throw new Error('Edge not seeded');
+  return row.id;
+}
 
 describe('edge visibility after the same-box hotfix, with cross-box origins', () => {
   it('changes only the reads that the origins from another box decided', async () => {
     const entities = await seedEntities();
     await seedEdgesAndOrigins(entities);
+    const caseEdges = await seedCaseEdges(entities);
     const crossBoxOrigins: { edgeId: number; sourceBox: BoxSeed; name: string }[] = [
       { edgeId: 1, sourceBox: CLIENT_BOX, name: 'Carla' },
       { edgeId: 2, sourceBox: OLD_BOX, name: 'Erika' },
@@ -266,6 +373,13 @@ describe('edge visibility after the same-box hotfix, with cross-box origins', ()
         });
       }
     }
-    expect(changes).toEqual(EXPECTED_CROSS_BOX_CHANGES);
+    const expected: VisibilityChange[] = [
+      { readers: 'client-alpha', ignoredChunkKinds: DEFAULT_IGNORED, removed: [], added: [caseEdges.otherIgnoredOnly] },
+      { readers: 'old-job', ignoredChunkKinds: DEFAULT_IGNORED, removed: [8], added: [] },
+      { readers: 'career+client-alpha', ignoredChunkKinds: DEFAULT_IGNORED, removed: [], added: [caseEdges.otherIgnoredOnly] },
+      { readers: 'client-alpha+old-job', ignoredChunkKinds: DEFAULT_IGNORED, removed: [8], added: [caseEdges.otherIgnoredOnly] },
+      { readers: 'career+client-alpha+old-job', ignoredChunkKinds: DEFAULT_IGNORED, removed: [8], added: [caseEdges.otherIgnoredOnly] },
+    ];
+    expect(changes).toEqual(expected);
   });
 });
