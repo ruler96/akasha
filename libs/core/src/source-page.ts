@@ -6,7 +6,7 @@ import { splitSiblingsStatement, type SplitSibling } from './media-split-stateme
 import type { SqlDatabase } from './sql-database';
 import { selectPassages, type PassageSelection } from './source-passages';
 
-export type SourcePart = {
+type SourcePart = {
   originalSourceId: string;
   index: number;
   count: number;

@@ -90,7 +90,7 @@ export enum ImportOutcome {
 
 export const IMPORT_DUPLICATE_REASON = 'Same content is already registered in this box';
 
-export type ReplayItem = {
+type ReplayItem = {
   externalReference: string;
   originalDate: string;
   box: string;
@@ -127,7 +127,7 @@ export type ReplayItem = {
 };
 
 export type ReplayBox = z.infer<typeof boxRecordSchema>;
-export type ReplayMedia = z.infer<typeof sourceMediaRecordSchema>;
+type ReplayMedia = z.infer<typeof sourceMediaRecordSchema>;
 export type Replay = { boxes: ReplayBox[]; items: ReplayItem[]; media: ReplayMedia[] };
 
 function recordsOf<Schema extends z.ZodType>({

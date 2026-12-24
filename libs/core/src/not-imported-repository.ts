@@ -13,7 +13,7 @@ export type NotImportedRow = {
   recordedAt: string;
 };
 
-export type NotImportedRecord = {
+type NotImportedRecord = {
   boxId: number;
   domain: Domain;
   sensitivity: Sensitivity;
@@ -26,7 +26,7 @@ export type NotImportedRecord = {
   at: string;
 };
 
-export type NotImportedEntry = { record: NotImportedRecord; audit: Parameters<typeof auditStatement>[0] };
+type NotImportedEntry = { record: NotImportedRecord; audit: Parameters<typeof auditStatement>[0] };
 
 export type NotImportedRepository = {
   recordNotImported({ entries, purgeSince }: { entries: NotImportedEntry[]; purgeSince: string }): Promise<void>;

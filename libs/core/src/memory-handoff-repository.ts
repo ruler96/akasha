@@ -3,7 +3,7 @@ import { isRowInScope } from './memory-box-visibility';
 import type { HandoffListRecord, HandoffPickupRecord, HandoffRecord, HandoffRepository, NewHandoff } from './handoff-repository';
 import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
 
-export type MemoryHandoff = NewHandoff & { id: number; closedAt: string | null; boxSlug: string; pickups: HandoffPickupRecord[] };
+type MemoryHandoff = NewHandoff & { id: number; closedAt: string | null; boxSlug: string; pickups: HandoffPickupRecord[] };
 
 export type MemoryHandoffRepository = HandoffRepository & { handoffs: MemoryHandoff[] };
 

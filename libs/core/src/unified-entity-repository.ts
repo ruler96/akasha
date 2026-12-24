@@ -32,7 +32,7 @@ export type EntityAliasMatch = { entityId: number; boxId: number };
 
 export type MergeCandidateMatch = EntityAliasMatch & { reason: CandidateReason };
 
-export type UnifiedMergeRequest = {
+type UnifiedMergeRequest = {
   survivorEntityId: number;
   mergedEntityId: number;
   mergeOrigin: MergeOrigin;
@@ -40,7 +40,7 @@ export type UnifiedMergeRequest = {
   at: string;
 };
 
-export type UnifiedEntityRepository = {
+type UnifiedEntityRepository = {
   visibleNamesOf({ grant, entityId }: { grant: GrantScope; entityId: number }): Promise<UnifiedEntityName[]>;
   visibleNamesByNormalizedName({ grant, normalizedName }: { grant: GrantScope; normalizedName: string }): Promise<UnifiedEntityName[]>;
   visibleAliasMatchesByNormalizedAlias({

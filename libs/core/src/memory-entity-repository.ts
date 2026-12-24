@@ -7,9 +7,9 @@ import { isRowInScope } from './memory-box-visibility';
 import { normalizeText } from './text';
 import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
 
-export type MemoryEntity = EntityCandidate & { canonicalName: string; originSourceId: string; role: EntityRole };
+type MemoryEntity = EntityCandidate & { canonicalName: string; originSourceId: string; role: EntityRole };
 
-export type MemoryAlias = {
+type MemoryAlias = {
   normalizedAlias: string;
   alias: string;
   entityId: number;

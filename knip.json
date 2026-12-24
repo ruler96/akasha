@@ -17,6 +17,10 @@
     "tools/cli": {
       "entry": ["docker/scenarios.ts", "docker/fake-akasha-server.ts", "docker/tcp-forwarder.ts"],
       "project": ["src/**/*.ts", "docker/**/*.ts"]
+    },
+    "libs/core": {
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "includeEntryExports": true
     }
   }
 }

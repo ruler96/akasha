@@ -81,7 +81,7 @@ function assertOwner({ scope }: { scope: GrantScope }): void {
   if (scope.role !== AgentRole.Owner) throw new Error(EXPORT_OWNER_ONLY_MESSAGE);
 }
 
-export function encodeExportCursor({ cursor }: { cursor: ExportCursor }): string {
+function encodeExportCursor({ cursor }: { cursor: ExportCursor }): string {
   return btoa(JSON.stringify(cursor));
 }
 

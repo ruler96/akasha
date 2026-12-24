@@ -72,7 +72,7 @@ export type NewBox = {
   at: string;
 };
 
-export type BoxAudit = Parameters<typeof auditStatement>[0];
+type BoxAudit = Parameters<typeof auditStatement>[0];
 
 export type BoxRepository = {
   visibleBoxes({ scope }: { scope: GrantScope }): Promise<BoxRecord[]>;

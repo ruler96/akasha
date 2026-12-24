@@ -374,6 +374,5 @@ export const restoreTextPartSchema = z.looseObject({
   recordSha256: z.string().length(SHA256_HEX_LENGTH),
 });
 export type RestoreTextPart = z.infer<typeof restoreTextPartSchema>;
-export type RestoreRecordOf<Kind extends ExportRecordKind> = Extract<RestoreRecord, { record: Kind }>;
 export type LegacyRestoreRecord = z.infer<typeof restoreLegacyRecordSchema>;
 export type AnyRestoreRecord = RestoreRecord | LegacyRestoreRecord;

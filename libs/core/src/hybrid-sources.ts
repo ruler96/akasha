@@ -12,7 +12,7 @@ import type { LexicalIndex, SearchSource } from './lexical-index-port';
 import type { VectorIndex } from './vector-index-port';
 import type { Stopwatch } from './stopwatch';
 
-export type SearchTimings = { lexicalMilliseconds: number; embeddingMilliseconds: number; vectorMilliseconds: number };
+type SearchTimings = { lexicalMilliseconds: number; embeddingMilliseconds: number; vectorMilliseconds: number };
 
 export type HybridSearchOutcome = SearchOutcome & { vectorLeg: VectorLegStatus; timings: SearchTimings };
 

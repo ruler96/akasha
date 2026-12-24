@@ -19,7 +19,7 @@ export enum ChunkRunStatus {
   Failed = 'Failed',
 }
 
-export type JudgedChunk = { windowIndex: number; edges: ProposedEdge[]; judgment: ChunkJudgment };
+type JudgedChunk = { windowIndex: number; edges: ProposedEdge[]; judgment: ChunkJudgment };
 
 export type ChunkRunOutcome =
   | { status: ChunkRunStatus.Judged; chunks: JudgedChunk[]; newJudgments: ChunkJudgment[]; rejections: EdgeRejection[]; costUsd: number }
