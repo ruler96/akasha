@@ -2,8 +2,9 @@ import { AgentRole, Domain, FactStatus, Sensitivity, systemClock, Tool } from '@
 import { serverStoresOf } from '../src/adapters/server-stores';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
+import { serverPortsOf } from '../src/index';
 import { env } from 'cloudflare:test';
-import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthHelpers, sourcesOf, toolContent, toolError } from './client';
+import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthPort, sourcesOf, toolContent, toolError } from './client';
 import { queryBrain, withBrain } from './brain';
 import { createOwner, primaryOwner, removeOwnerRow, suspendOwner, type TestOwner } from './owners';
 import { SOURCES, seedBrain } from './seed';
@@ -224,11 +225,13 @@ describe('routing refuses owners that are suspended or gone', () => {
   it('openBrain refuses props without a valid owner id and props of an unknown owner', async () => {
     const role = AgentRole.Owner;
     const token = `${primaryOwner().ownerId}:grant-one:secret`;
+    const ports = serverPortsOf({ env });
     const open = (props: unknown, presented: string | null = token) =>
       openBrain({
-        env,
-        stores: serverStoresOf({ env }),
-        helpers: oauthHelpers(),
+        publicOrigin: ports.publicOrigin,
+        brainOf: ports.brainOf,
+        stores: ports.stores,
+        oauth: oauthPort(),
         props,
         token: presented,
         clock: systemClock,

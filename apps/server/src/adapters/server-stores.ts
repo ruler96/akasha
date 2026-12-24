@@ -1,5 +1,5 @@
-import { directoryOf } from '../config';
-import { BindingName, requiredBindingOf } from '../configuration';
+import { BindingName } from '../configuration';
+import { directoryOf, requiredBindingOf } from './environment';
 import type { ServerStores } from '../server-stores';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
@@ -24,8 +24,8 @@ export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStores {
       oauthState: kvOauthStateStoreOf({ oauthNamespace: requiredBindingOf({ env, name: BindingName.OauthKv }) }),
       brain: brainDeletionStoreOf({ env }),
     }),
-    accountCapabilityOf: ({ ownerId, helpers, clock }) =>
-      new AccountCapability({ ownerId, directory: directoryStore, connectionSelections, helpers, clock }),
+    accountCapabilityOf: ({ ownerId, oauth, clock }) =>
+      new AccountCapability({ ownerId, directory: directoryStore, connectionSelections, oauth, clock }),
     connectionCapabilityOf: ({ ownerId, grantId, origin, clock, random }) =>
       new ConnectionCapability({ ownerId, grantId, connectionSelections, origin, clock, random }),
   };

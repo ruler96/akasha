@@ -1,7 +1,7 @@
 import type { Clock, TimingSafeComparer } from '@akasha/core';
 import { z } from 'zod';
 import { bookmarkBrainOf, restoreBrainOf, type RecoveryBrain, type RecoveryEvents, type RecoveryOutcome } from './brain-recovery';
-import { operatorTokenOf } from './config';
+import type { ServerPorts } from './server-ports';
 import { RECOVERY_RECORD_NOT_UPDATED_MESSAGE } from './constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMethod, HttpStatus } from './enums';
 import { isAuthorized } from './operator-route';
@@ -36,20 +36,16 @@ type RecoveryBody = z.infer<typeof RECOVERY_BODY_SCHEMA>;
 
 export async function handleBrainRecoveryOperator({
   request,
-  env,
+  ports,
   clock,
   timingSafeComparer,
-  brain,
-  events,
 }: {
   request: Request;
-  env: Cloudflare.Env;
+  ports: ServerPorts;
   clock: Clock;
   timingSafeComparer: TimingSafeComparer;
-  brain: (ownerId: string) => RecoveryBrain;
-  events: RecoveryEvents;
 }): Promise<Response> {
-  const expected = operatorTokenOf({ env });
+  const expected = ports.operatorToken;
   const isTokenUnconfigured = expected === undefined || expected === '';
   if (isTokenUnconfigured) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
   if (!(await isAuthorized({ request, expected, timingSafeComparer })))
@@ -57,13 +53,13 @@ export async function handleBrainRecoveryOperator({
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const body = await readJsonBody({ request, schema: RECOVERY_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
-  const isOwnerKnown = await events.ownerExists({ ownerId: body.ownerId });
+  const isOwnerKnown = await ports.recoveryEvents.ownerExists({ ownerId: body.ownerId });
   if (!isOwnerKnown) return jsonResponse({ body: OWNER_NOT_FOUND_BODY, status: HttpStatus.NotFound });
   if (body.action === BrainRecoveryKind.Restore && body.confirmation !== body.bookmark)
     return jsonResponse({ body: CONFIRMATION_MISMATCH_BODY, status: HttpStatus.BadRequest });
   const at = instantOf({ clock });
   try {
-    const outcome = await recoveryOutcomeOf({ body, brain: brain(body.ownerId), events, at });
+    const outcome = await recoveryOutcomeOf({ body, brain: ports.brainOf({ ownerId: body.ownerId }), events: ports.recoveryEvents, at });
     return outcomeResponseOf({ ownerId: body.ownerId, kind: body.action, outcome });
   } catch {
     return failureResponseOf({ ownerId: body.ownerId, kind: body.action, failure: BrainRecoveryFailure.Store });

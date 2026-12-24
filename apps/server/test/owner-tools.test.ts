@@ -1,17 +1,15 @@
 import { env } from 'cloudflare:test';
 import { PasskeyRevocation } from '../src/capabilities';
 import { serverStoresOf } from '../src/adapters/server-stores';
-import { AgentRole, FactStatus, Tool, systemClock } from '@akasha/core';
-import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
+import { AgentRole, FactStatus, Tool, systemClock, type OAuthProviderPort } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { CREDENTIAL_ID_PREFIX_LENGTH, RESOURCE_ROUTE } from '../src/constants';
-import { createAuthorizationOptions } from '../src/adapters/oauth-adapter';
+import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
 import {
   callProtocol,
   callTool,
   type IssuedToken,
   listTools,
-  oauthHelpers,
+  oauthPort,
   obtainToken,
   refreshToken,
   toolContent,
@@ -22,8 +20,6 @@ import { queryBrain } from './brain';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner } from './owners';
 import { SOURCES } from './seed';
-import { testRandom } from './system-random';
-import { testTimingSafeComparer } from './timing-safe-comparer';
 
 type Connection = {
   grantId: string;
@@ -294,24 +290,13 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { owner: added } = await enroll({ token, flaws: {} });
     await obtainToken({ owner: existing, role: AgentRole.Mentor });
-    const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(
-      createAuthorizationOptions({
-        resource: `${origin}${RESOURCE_ROUTE}`,
-        origin,
-        random: testRandom,
-        timingSafeComparer: testTimingSafeComparer,
-      }),
-      env,
-    );
-    const failingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
-      revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)),
-    });
+    const oauth = oauthPort();
+    const failingOauth: OAuthProviderPort = { ...oauth, revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)) };
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    const broken = serverStoresOf({ env }).accountCapabilityOf({ ownerId: existing.ownerId, helpers: failingHelpers, clock: systemClock });
+    const broken = serverStoresOf({ env }).accountCapabilityOf({ ownerId: existing.ownerId, oauth: failingOauth, clock: systemClock });
     await expect(broken.revokePasskey({ credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
-    const working = serverStoresOf({ env }).accountCapabilityOf({ ownerId: existing.ownerId, helpers, clock: systemClock });
+    const working = serverStoresOf({ env }).accountCapabilityOf({ ownerId: existing.ownerId, oauth, clock: systemClock });
     expect(await working.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
   });
@@ -320,27 +305,19 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const existing = await createOwner();
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { owner: added } = await enroll({ token, flaws: {} });
-    const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(
-      createAuthorizationOptions({
-        resource: `${origin}${RESOURCE_ROUTE}`,
-        origin,
-        random: testRandom,
-        timingSafeComparer: testTimingSafeComparer,
-      }),
-      env,
-    );
+    const oauth = oauthPort();
     const lateSessions: IssuedToken[] = [];
-    const racingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
-      listUserGrants: async (...listing: Parameters<OAuthHelpers['listUserGrants']>) => {
-        const result = await helpers.listUserGrants(...listing);
+    const racingOauth: OAuthProviderPort = {
+      ...oauth,
+      listUserGrants: async (listing) => {
+        const result = await oauth.listUserGrants(listing);
         if (lateSessions.length === 0) lateSessions.push(await obtainToken({ owner: added, role: AgentRole.Owner }));
         return result;
       },
-    });
+    };
     const account = serverStoresOf({ env }).accountCapabilityOf({
       ownerId: existing.ownerId,
-      helpers: racingHelpers,
+      oauth: racingOauth,
       clock: systemClock,
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
@@ -357,22 +334,11 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { owner: added } = await enroll({ token, flaws: {} });
     const before = await obtainToken({ owner: added, role: AgentRole.Owner });
-    const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(
-      createAuthorizationOptions({
-        resource: `${origin}${RESOURCE_ROUTE}`,
-        origin,
-        random: testRandom,
-        timingSafeComparer: testTimingSafeComparer,
-      }),
-      env,
-    );
-    const laggingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
-      listUserGrants: async () => ({ items: [], cursor: undefined }),
-    });
+    const oauth = oauthPort();
+    const laggingOauth: OAuthProviderPort = { ...oauth, listUserGrants: async () => ({ items: [], cursor: undefined }) };
     const account = serverStoresOf({ env }).accountCapabilityOf({
       ownerId: existing.ownerId,
-      helpers: laggingHelpers,
+      oauth: laggingOauth,
       clock: systemClock,
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
@@ -390,7 +356,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const session = await obtainToken({ owner, role: AgentRole.Mentor });
     const account = serverStoresOf({ env }).accountCapabilityOf({
       ownerId: owner.ownerId,
-      helpers: oauthHelpers(),
+      oauth: oauthPort(),
       clock: systemClock,
     });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
@@ -405,17 +371,8 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
   it('revokes no grant when the passkey is the last one', async () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Owner });
-    const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(
-      createAuthorizationOptions({
-        resource: `${origin}${RESOURCE_ROUTE}`,
-        origin,
-        random: testRandom,
-        timingSafeComparer: testTimingSafeComparer,
-      }),
-      env,
-    );
-    const account = serverStoresOf({ env }).accountCapabilityOf({ ownerId: owner.ownerId, helpers, clock: systemClock });
+    const oauth = oauthPort();
+    const account = serverStoresOf({ env }).accountCapabilityOf({ ownerId: owner.ownerId, oauth, clock: systemClock });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);

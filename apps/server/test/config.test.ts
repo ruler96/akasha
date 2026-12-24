@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { openRouterBaseUrlOf, publicOriginOf, trustedRedirectUrisOf } from '../src/config';
+import {
+  openRouterBaseUrlOf,
+  optionalBindingOf,
+  publicOriginOf,
+  requiredBindingOf,
+  trustedRedirectUrisOf,
+} from '../src/adapters/environment';
 import {
   BindingName,
   ConfigKey,
   ConfigurationError,
   isExtensionOriginOf,
-  optionalBindingOf,
   presentConfigOf,
-  requiredBindingOf,
   requiredConfigOf,
   urlConfigOf,
 } from '../src/configuration';

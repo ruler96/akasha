@@ -1,13 +1,12 @@
 import type { Clock, TimingSafeComparer } from '@akasha/core';
 import { z } from 'zod';
-import { operatorTokenOf } from './config';
 import { bearerTokenOf } from './issued-token';
 import { HttpMethod, HttpStatus, OwnerDeletionMode, OwnerDeletionRefusal } from './enums';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { deleteOwner, planOwnerDeletion } from './owner-deletion';
-import type { ServerStores } from './server-stores';
+import type { ServerPorts } from './server-ports';
 
 const NOT_FOUND_TEXT = 'Not found';
 const UNAUTHORIZED_TEXT = 'Unauthorized';
@@ -42,18 +41,16 @@ export async function isAuthorized({
 // NB ADR 0023: the route exists only when the operator token is configured, and answers as not found otherwise, so a deployment without it exposes nothing.
 export async function handleOwnerDeletionOperator({
   request,
-  env,
-  stores,
+  ports,
   clock,
   timingSafeComparer,
 }: {
   request: Request;
-  env: Cloudflare.Env;
-  stores: ServerStores;
+  ports: ServerPorts;
   clock: Clock;
   timingSafeComparer: TimingSafeComparer;
 }): Promise<Response> {
-  const expected = operatorTokenOf({ env });
+  const expected = ports.operatorToken;
   const isTokenUnconfigured = expected === undefined || expected === '';
   if (isTokenUnconfigured) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
   if (!(await isAuthorized({ request, expected, timingSafeComparer })))
@@ -63,8 +60,8 @@ export async function handleOwnerDeletionOperator({
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const result =
     body.mode === OwnerDeletionMode.Plan
-      ? await planOwnerDeletion({ stores, ownerId: body.ownerId, confirmation: body.confirmation })
-      : await deleteOwner({ stores, ownerId: body.ownerId, confirmation: body.confirmation, clock });
+      ? await planOwnerDeletion({ stores: ports.stores, ownerId: body.ownerId, confirmation: body.confirmation })
+      : await deleteOwner({ stores: ports.stores, ownerId: body.ownerId, confirmation: body.confirmation, clock });
   if (result.refusal !== null) return jsonResponse({ body: { error: result.refusal }, status: REFUSAL_STATUS[result.refusal] });
   return jsonResponse({ body: { ownerId: body.ownerId, mode: body.mode, counts: result.counts }, status: HttpStatus.Ok });
 }

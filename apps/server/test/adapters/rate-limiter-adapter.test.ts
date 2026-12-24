@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { HttpHeader } from '../src/enums';
-import { bindingLimiterOf, RateLimiterUnavailableError } from '../src/rate-limiter';
-import { isOwnerRateLimited, isRateLimited } from '../src/request-guards';
+import { HttpHeader } from '../../src/enums';
+import { RateLimiterUnavailableError } from '@akasha/core';
+import { bindingLimiterOf } from '../../src/adapters/rate-limiter-adapter';
+import { isOwnerRateLimited, isRateLimited } from '../../src/request-guards';
 
 const ADDRESS = '203.0.113.7';
 

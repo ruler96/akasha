@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 const sources = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 const ROUTING_MODULE = '../src/brain-routing.ts';
+const BRAIN_STUB_MODULE = '../src/adapters/durable-object-stubs.ts';
 const ENVIRONMENT_DECLARATION = '../src/env.d.ts';
 const BRAIN_BINDING = /\bBRAIN\b|\bBindingName\.Brain\b/;
 const CONFIGURATION_MODULE = '../src/configuration.ts';
@@ -38,8 +39,10 @@ describe('static guard on the server source', () => {
     expect(Object.keys(sources).length).toBeGreaterThan(10);
   });
 
-  it('only the routing module reaches the BRAIN binding', () => {
-    expect(filesMatching({ pattern: BRAIN_BINDING, allowed: [ROUTING_MODULE, ENVIRONMENT_DECLARATION, CONFIGURATION_MODULE] })).toEqual([]);
+  it('only the stub module reaches the BRAIN binding', () => {
+    expect(filesMatching({ pattern: BRAIN_BINDING, allowed: [BRAIN_STUB_MODULE, ENVIRONMENT_DECLARATION, CONFIGURATION_MODULE] })).toEqual(
+      [],
+    );
   });
 
   it('only the blob store adapter reaches the MEDIA bucket', () => {
@@ -48,19 +51,19 @@ describe('static guard on the server source', () => {
     ).toEqual([]);
   });
 
-  it('only the routing module turns an owner id into an object id', () => {
-    expect(filesMatching({ pattern: OBJECT_ID_FACTORIES, allowed: [ROUTING_MODULE] })).toEqual([]);
+  it('only the stub module turns an owner id into an object id', () => {
+    expect(filesMatching({ pattern: OBJECT_ID_FACTORIES, allowed: [BRAIN_STUB_MODULE] })).toEqual([]);
   });
 
-  it('only the routing module and the environment declaration name the namespace type', () => {
-    expect(filesMatching({ pattern: NAMESPACE_TYPE, allowed: [ROUTING_MODULE, ENVIRONMENT_DECLARATION] })).toEqual([]);
+  it('only the stub module and the environment declaration name the namespace type', () => {
+    expect(filesMatching({ pattern: NAMESPACE_TYPE, allowed: [BRAIN_STUB_MODULE, ENVIRONMENT_DECLARATION] })).toEqual([]);
   });
 
-  it('the routing module is the one that does those things', () => {
-    const routing = sources[ROUTING_MODULE];
-    if (routing === undefined) throw new Error('Routing module missing');
-    expect(BRAIN_BINDING.test(routing)).toBe(true);
-    expect(OBJECT_ID_FACTORIES.test(routing)).toBe(true);
+  it('the stub module is the one that does those things', () => {
+    const stub = sources[BRAIN_STUB_MODULE];
+    if (stub === undefined) throw new Error('Stub module missing');
+    expect(BRAIN_BINDING.test(stub)).toBe(true);
+    expect(OBJECT_ID_FACTORIES.test(stub)).toBe(true);
   });
 
   it('only the routing module builds the account capability', () => {

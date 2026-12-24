@@ -1,5 +1,4 @@
-import type { Clock } from '@akasha/core';
-import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
+import type { Clock, OAuthProviderPort } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
 import { GrantStoreError, revokeGrantWithBoxes, type GrantStore } from './grants';
@@ -47,12 +46,12 @@ async function isIssuedToken({ grants, presented }: { grants: GrantStore; presen
 
 async function replyToReuse({
   stores,
-  helpers,
+  oauth,
   grants,
   presented,
 }: {
   stores: ServerStores;
-  helpers: OAuthHelpers;
+  oauth: OAuthProviderPort;
   grants: GrantStore;
   presented: PresentedToken;
 }): Promise<Response> {
@@ -60,7 +59,7 @@ async function replyToReuse({
     const isIssued = await isIssuedToken({ grants, presented });
     if (isIssued)
       await revokeGrantWithBoxes({
-        helpers,
+        oauth,
         selections: stores.connectionSelections,
         grantId: presented.grantId,
         ownerId: presented.ownerId,
@@ -76,14 +75,14 @@ async function replyToReuse({
 export async function serveWithRefreshGuard({
   request,
   stores,
-  helpers,
+  oauth,
   grants,
   serve,
   clock,
 }: {
   request: Request;
   stores: ServerStores;
-  helpers: OAuthHelpers;
+  oauth: OAuthProviderPort;
   grants: GrantStore;
   serve: (request: Request) => Promise<Response>;
   clock: Clock;
@@ -97,7 +96,7 @@ export async function serveWithRefreshGuard({
     at: instantOf({ clock }),
     spentBefore: instantBefore({ clock, milliseconds: REFRESH_TOKEN_IDLE_SECONDS * MILLISECONDS_PER_SECOND }),
   });
-  if (!isFirstUse) return replyToReuse({ stores, helpers, grants, presented });
+  if (!isFirstUse) return replyToReuse({ stores, oauth, grants, presented });
   const releaseClaim = (): Promise<void> => stores.directory.releaseRefreshToken({ tokenHash: presented.tokenHash });
   const response = await serve(request).catch(async (error: unknown) => {
     await releaseClaim();
