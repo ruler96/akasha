@@ -114,6 +114,7 @@ describe('edge origin kinds', () => {
           sourceId: SOURCE_ID,
           windowIndex: null,
           windowSha256: null,
+          promptVersion: null,
         }),
       ],
     });
@@ -137,6 +138,7 @@ describe('edge origin kinds', () => {
           sourceId: SOURCE_ID,
           windowIndex: 0,
           windowSha256: WINDOW_SHA256,
+          promptVersion: 'v1',
         }),
       ],
     });

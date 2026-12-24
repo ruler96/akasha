@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EDGE_DAILY_SPEND_LIMIT_USD,
+  EDGE_SPEND_PROVIDER,
+  localDayOf,
   ChunkJudgmentStage,
   ChunkKind,
   DEFAULT_IGNORED_CHUNK_KINDS,
@@ -270,6 +273,34 @@ describe('chunk edge runner', () => {
     });
   });
 
+  it('defers a job while the daily spend is over its limit, and writes nothing so the edges already there stay', async () => {
+    await withOwnerBrain(async (database) => {
+      const edgeJobs = await seededJobsOf();
+      let writeCount = 0;
+      const countingWriter: EdgeWriter = {
+        operationsOf: async () => {
+          writeCount += 1;
+          return [];
+        },
+      };
+      await sqlSpendLedger({ database }).record({
+        provider: EDGE_SPEND_PROVIDER,
+        day: localDayOf({ milliseconds: NOW_MILLISECONDS, timeZone: 'UTC' }),
+        costUsd: EDGE_DAILY_SPEND_LIMIT_USD,
+      });
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: chunkExtractorOf({ kind: ChunkKind.Conversation }),
+        writer: countingWriter,
+        judgments: memoryChunkJudgmentRepository(),
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(writeCount).toBe(0);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
+    });
+  });
+
   it('saves no judgment when writing the edges fails, so the chunk is judged again on the next slice', async () => {
     await withOwnerBrain(async (database) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
@@ -314,6 +345,28 @@ describe('chunk edge runner', () => {
           stage: ChunkJudgmentStage.Full,
         }),
       ).toBeNull();
+    });
+  });
+
+  it('never swaps the earlier edges when the job fails for good, so its v2 origins stay', async () => {
+    await withOwnerBrain(async (database) => {
+      const edgeJobs = await seededJobsOf();
+      let writeCount = 0;
+      const countingWriter: EdgeWriter = {
+        operationsOf: async () => {
+          writeCount += 1;
+          return [];
+        },
+      };
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: failingExtractor(),
+        writer: countingWriter,
+        source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(writeCount).toBe(0);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Failed, count: 1 }]);
     });
   });
 

@@ -14,13 +14,15 @@ export type EdgeOriginRequest = {
   sourceId: string;
   windowIndex: number | null;
   windowSha256: string | null;
+  promptVersion: string | null;
 };
 
-export type EdgeOriginReplacementRequest = {
+export type EdgeOriginRetirementRequest = {
   sourceId: string;
+  promptVersion: string;
 };
 
 export type EdgeOriginRepository = {
   originOperation: (request: EdgeOriginRequest) => WriteOperation;
-  replaceSourceOperation: (request: EdgeOriginReplacementRequest) => WriteOperation;
+  retireOlderOriginsOperation: (request: EdgeOriginRetirementRequest) => WriteOperation;
 };

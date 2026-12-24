@@ -234,7 +234,6 @@ type OwnerMediaToolsContext = Pick<
   | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
-  | 'edgeOriginRepository'
   | 'edgeSources'
   | 'intakeRepository'
   | 'isEdgeExtractorConfigured'
@@ -486,7 +485,6 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
     async ({ limit }) => {
       const rerun = await rerunEdgeExtractionOf({
         edgeJobs: context.edgeJobs,
-        edgeOriginRepository: context.edgeOriginRepository,
         unitOfWork: context.unitOfWork,
         identity: context.edgeJobIdentity,
         at: instantOf({ clock: context.clock }),

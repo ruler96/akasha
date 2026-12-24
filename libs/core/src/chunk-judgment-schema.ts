@@ -32,6 +32,15 @@ export function edgeOriginKindsViewSql({
 export const LATEST_JUDGMENT_EDGE_ORIGIN_KINDS_SQL = `DROP VIEW edge_origin_kinds;
 ${edgeOriginKindsViewSql({ origins: 'edge_origins_unified', judgmentOrder: LATEST_JUDGMENT_ORDER })}`;
 
+export const EDGE_ORIGIN_PROMPT_VERSION_SQL = `ALTER TABLE edge_origins_unified ADD COLUMN prompt_version TEXT;
+UPDATE edge_origins_unified SET prompt_version = (
+  SELECT j.prompt_version FROM edge_chunk_judgments j
+  WHERE j.source_id = edge_origins_unified.source_id AND j.window_index = edge_origins_unified.window_index
+    AND j.window_sha256 = edge_origins_unified.window_sha256
+  ORDER BY j.judged_at DESC
+  LIMIT 1
+) WHERE window_index IS NOT NULL;`;
+
 export const LEGACY_EDGE_ORIGINS_SQL = `INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256)
   SELECT id, source_id, NULL, NULL FROM edges;`;
 
