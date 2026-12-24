@@ -19,6 +19,7 @@ export function writeFileSpend({ path, spend }: { path: string; spend: FileSpend
 export function fileSpendLedgerOf({ path }: { path: string }): SpendLedger {
   return {
     spentOn: async () => readFileSpend({ path }).spentUsd,
+    totalSpentOn: async () => readFileSpend({ path }).spentUsd,
     record: async ({ costUsd }) => {
       const spend = readFileSpend({ path });
       writeFileSpend({ path, spend: { spentUsd: spend.spentUsd + costUsd, calls: spend.calls + 1 } });

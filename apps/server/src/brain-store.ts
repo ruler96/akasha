@@ -1,4 +1,5 @@
 import {
+  EDGE_JOB_RESERVATION_USD,
   AgentRole,
   type Clock,
   type Random,
@@ -44,6 +45,7 @@ import {
   OWNER_TIME_ZONE_KEY,
   RESOURCE_ROUTE,
   SOURCE_BACKFILL_RETRY_MILLISECONDS,
+  BRAIN_RESTART_REASON,
 } from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
@@ -99,6 +101,18 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
     const boxes = await this.dependencies.boxRepository.visibleBoxes({ scope: { role, allowedBoxes: slugs } });
     return boxes.map((box) => box.slug);
+  }
+
+  async bookmark(): Promise<string> {
+    return this.ctx.storage.getCurrentBookmark();
+  }
+
+  async armRestore({ bookmark }: { bookmark: string }): Promise<void> {
+    await this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+  }
+
+  async restart(): Promise<void> {
+    this.ctx.abort(BRAIN_RESTART_REASON);
   }
 
   async deleteAll(): Promise<void> {
@@ -187,6 +201,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     if (chunkEdgeModels === null) return null;
     return runChunkEdgeSlice({
       language,
+      jobReservationUsd: EDGE_JOB_RESERVATION_USD,
       judge: chunkEdgeModels.judge,
       judgeIdentity: chunkEdgeModels.judge.identity,
       extractionIdentity: chunkEdgeModels.extractor.identity,

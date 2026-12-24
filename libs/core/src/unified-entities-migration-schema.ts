@@ -241,7 +241,7 @@ CREATE TABLE IF NOT EXISTS commitments_unified (
 );
 
 CREATE TABLE IF NOT EXISTS edges_unified (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   from_entity_id INTEGER NOT NULL REFERENCES entities_unified (id),
   to_entity_id INTEGER NOT NULL REFERENCES entities_unified (id),
   relation TEXT NOT NULL CHECK (relation IN (${sqlList({ values: Object.values(RelationKind) })})),

@@ -41,6 +41,7 @@ const UNIFIED_TABLES = [
   'evidence_unified',
   'facts_unified',
   'entity_merge_moves',
+  'entity_id_reservations',
   'entity_merge_candidates',
   'merged_edge_archive',
   'entity_redirects',

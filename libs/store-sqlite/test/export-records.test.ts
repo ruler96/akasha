@@ -8,8 +8,13 @@ import {
   ChunkJudgmentStage,
   ChunkKind,
   MergeOrigin,
+  MoveAction,
+  MovedTable,
+  ReservationReason,
+  ReviewOrigin,
   ReviewState,
   ExportRecordKind,
+  FactStatus,
   registerMediaStatement,
   RelationKind,
   sourceMediaStatements,
@@ -58,6 +63,7 @@ async function recordsAfter({
 
 const WINDOW_SHA256 = 'a'.repeat(64);
 const DEAD_ENTITY_ID = 999;
+const ARCHIVED_EDGE_ID = 1000;
 
 beforeEach(async () => {
   database = new NodeSqliteDatabase();
@@ -104,6 +110,39 @@ beforeEach(async () => {
     {
       sql: 'INSERT INTO entity_redirects (from_entity_id, to_entity_id, merge_origin, review_state, migration_run, created_at) VALUES (?, ?, ?, ?, 0, ?)',
       params: [DEAD_ENTITY_ID, marta, MergeOrigin.OwnerApproved, ReviewState.ReviewedByOwner, NOW],
+    },
+    {
+      sql: 'INSERT INTO entity_id_reservations (entity_id, reason, created_at) VALUES (?, ?, ?)',
+      params: [DEAD_ENTITY_ID, ReservationReason.Merged, NOW],
+    },
+    {
+      sql: `INSERT INTO merged_edge_archive (id, merge_id, from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
+        VALUES (?, ?, ?, ?, ?, NULL, '2026-01-01', NULL, 0.9, 'test', ?, 'quote', ?, ?, ?, ?, ?)`,
+      params: [
+        ARCHIVED_EDGE_ID,
+        DEAD_ENTITY_ID,
+        marta,
+        paulo,
+        RelationKind.Friend,
+        FactStatus.Accepted,
+        'source-career-Marta Dias',
+        ReviewOrigin.Owner,
+        CAREER_BOX.domain,
+        CAREER_BOX.sensitivity,
+        careerBoxId,
+      ],
+    },
+    {
+      sql: `INSERT INTO entity_merge_moves (from_entity_id, moved_table, moved_row_id, moved_column, action, before_json, box_id)
+        VALUES (?, ?, ?, 'id', ?, ?, ?)`,
+      params: [
+        DEAD_ENTITY_ID,
+        MovedTable.Entities,
+        DEAD_ENTITY_ID,
+        MoveAction.Removed,
+        JSON.stringify({ id: DEAD_ENTITY_ID, created_at: NOW }),
+        careerBoxId,
+      ],
     },
     {
       sql: 'INSERT INTO entity_merge_candidates (entity_a_id, box_a_id, entity_b_id, box_b_id, reason, status) VALUES (?, ?, ?, ?, ?, ?)',

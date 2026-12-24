@@ -7,6 +7,10 @@ import {
   ChunkKind,
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
+  EDGE_DAILY_SPEND_LIMIT_USD,
+  EDGE_SPEND_PROVIDER,
+  EDGE_TOTAL_SPEND_LIMIT_USD,
+  localDayOf,
   EDGE_WINDOW_MAX_CHARACTERS,
   EDGE_WINDOW_OVERLAP_CHARACTERS,
   EdgeExtractionFailureReason,
@@ -36,6 +40,7 @@ import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf
 
 const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
 const NOW = new Date(NOW_MILLISECONDS).toISOString();
+const TODAY_DAY = localDayOf({ milliseconds: NOW_MILLISECONDS, timeZone: 'UTC' });
 const COST_USD = 0.01;
 const SOURCE_ID = 'source-work';
 const CONTENT_HASH = 'a'.repeat(64);
@@ -51,18 +56,24 @@ function textOfWindowCount({ windowCount }: { windowCount: number }): string {
   return 'a'.repeat(EDGE_WINDOW_OVERLAP_CHARACTERS + (windowCount - 1) * STEP_CHARACTERS + 1);
 }
 
-function chunkExtractorOf({ kind }: { kind: ChunkKind }): ChunkEdgeExtractor & ChunkKindJudge & { calls: number; judged: number } {
+function chunkExtractorOf({
+  kind,
+  costUsd = COST_USD,
+}: {
+  kind: ChunkKind;
+  costUsd?: number;
+}): ChunkEdgeExtractor & ChunkKindJudge & { calls: number; judged: number } {
   const extractor = {
     identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
     calls: 0,
     judged: 0,
     extract: async () => {
       extractor.calls += 1;
-      return { kind, edges: [], costUsd: COST_USD };
+      return { kind, edges: [], costUsd };
     },
     judge: async () => {
       extractor.judged += 1;
-      return { kind, costUsd: COST_USD };
+      return { kind, costUsd };
     },
   };
   return extractor;
@@ -107,6 +118,8 @@ async function runWith({
   judgments = memoryChunkJudgmentRepository(),
   judgmentPolicy = memoryJudgmentPolicyOf(),
   ignoredKinds = DEFAULT_IGNORED_CHUNK_KINDS,
+  jobReservationUsd = COST_USD,
+  sources = readerOf({ source }),
 }: {
   database: SqlDatabase;
   edgeJobs: EdgeJobRepository;
@@ -116,6 +129,8 @@ async function runWith({
   judgments?: ChunkJudgmentRepository;
   judgmentPolicy?: ReturnType<typeof memoryJudgmentPolicyOf>;
   ignoredKinds?: ChunkKind[];
+  jobReservationUsd?: number;
+  sources?: ChunkEdgeSourceReader;
 }): Promise<string | null> {
   return runChunkEdgeSlice({
     language: VerificationLanguage.Portuguese,
@@ -124,6 +139,7 @@ async function runWith({
     extractionIdentity: EXTRACTION_IDENTITY,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
+    jobReservationUsd,
     ownerIgnoredChunkKinds: ignoredKindsOf({ ignoredKinds }),
     judgments,
     unitOfWork: memoryUnitOfWork(),
@@ -132,7 +148,7 @@ async function runWith({
     edgeJobs,
     spendLedger: sqlSpendLedger({ database }),
     extractor,
-    sources: readerOf({ source }),
+    sources,
     writer,
     clock,
     random,
@@ -149,6 +165,8 @@ const PERSONAL_TEXT = 'Helena é sócia da Brisa Tecnologia.';
 const GROWN_TEXT = `${PERSONAL_TEXT}\n\nTranscrição do áudio: a Helena confirmou a sociedade.`;
 const UNKNOWN_CONTENT_HASH = 'b'.repeat(64);
 const OLDER_PROMPT_VERSION = 'older-prompt';
+const PRIOR_DAY = '2026-12-21';
+const JUDGE_CRASH_MESSAGE = 'judge crashed';
 
 describe('chunk edge runner', () => {
   it('answers a pending job keyed by the raw intake hash with the job of the grown text, at no cost, when the grown text is queued', async () => {
@@ -205,6 +223,91 @@ describe('chunk edge runner', () => {
       expect(extractor.calls).toBe(1);
       expect(claims).toEqual([{ promptVersion: FAKE_PROMPT_VERSION, model: FAKE_MODEL }]);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
+    });
+  });
+
+  it('never goes past the daily cap, even with parallel waves', async () => {
+    await withOwnerBrain(async (database) => {
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation, costUsd: EDGE_DAILY_SPEND_LIMIT_USD });
+      const edgeJobs = memoryEdgeJobRepository();
+      const sourceIds = [0, 1, 2].map((index) => `source-parallel-${index}`);
+      await edgeJobs.enqueueAll({
+        jobs: sourceIds.map((sourceId, index) => ({ ...jobOf(), sourceId, contentSha256: String(index).repeat(64) })),
+      });
+      await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        jobReservationUsd: EDGE_DAILY_SPEND_LIMIT_USD,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+        sources: {
+          readSource: async ({ sourceId }) => ({
+            text: PERSONAL_TEXT,
+            sensitivity: Sensitivity.Personal,
+            contentHash: String(sourceIds.indexOf(sourceId)).repeat(64),
+          }),
+        },
+      });
+      const spentUsd = await sqlSpendLedger({ database }).spentOn({ provider: EDGE_SPEND_PROVIDER, day: TODAY_DAY });
+      expect(extractor.calls).toBeLessThanOrEqual(1);
+      expect(spentUsd).toBeLessThanOrEqual(EDGE_DAILY_SPEND_LIMIT_USD);
+    });
+  });
+
+  it('stops without calling the model when the total spend has reached the total limit', async () => {
+    await withOwnerBrain(async (database) => {
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: EDGE_TOTAL_SPEND_LIMIT_USD });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const edgeJobs = await seededJobsOf();
+      const next = await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBe(0);
+      expect(next).toBeNull();
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
+    });
+  });
+
+  it('does not dispatch a job whose reservation would cross the total limit, and keeps the spend as it was', async () => {
+    await withOwnerBrain(async (database) => {
+      const spentBeforeUsd = EDGE_TOTAL_SPEND_LIMIT_USD - 0.02;
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: spentBeforeUsd });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const edgeJobs = await seededJobsOf();
+      await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        jobReservationUsd: 0.05,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBe(0);
+      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(spentBeforeUsd);
+    });
+  });
+
+  it('settles the reservation back out when the judge throws, and rethrows', async () => {
+    await withOwnerBrain(async (database) => {
+      const crashing = {
+        ...chunkExtractorOf({ kind: ChunkKind.Conversation }),
+        judge: async (): Promise<never> => {
+          throw new Error(JUDGE_CRASH_MESSAGE);
+        },
+      };
+      const edgeJobs = await seededJobsOf();
+      await expect(
+        runWith({
+          database,
+          edgeJobs,
+          extractor: crashing,
+          jobReservationUsd: 0.05,
+          source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+        }),
+      ).rejects.toThrow(JUDGE_CRASH_MESSAGE);
+      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(0);
     });
   });
 

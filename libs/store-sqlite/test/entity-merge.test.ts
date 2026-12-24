@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EvidenceKind, FactStatus, MergeOrigin, RelationKind, ReviewOrigin, ReviewState, type SqlDatabase } from '@akasha/core';
 import { sqlUnifiedEntityRepository, sqlUnitOfWork } from '../src';
 import { boxIdOf, LEGAL_SOURCE, seedCommitment, seedEntity, seedFact, seedSources, WORK_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { expectNoOriginAcrossBoxes } from './edge-box-invariant';
 
 const AT = '2026-12-22T00:00:00.000Z';
 const SNAPSHOT_TABLES = [
@@ -82,6 +83,10 @@ async function addEdge({ database: db, fromId, toId }: { database: SqlDatabase; 
   });
 }
 
+afterEach(async () => {
+  await expectNoOriginAcrossBoxes({ database });
+});
+
 beforeEach(async () => {
   database = new NodeSqliteDatabase();
 });
@@ -124,6 +129,24 @@ describe('merging entities through the ledger', () => {
       toId: survivorId,
       mergeOrigin: MergeOrigin.OwnerApproved,
     });
+  });
+
+  it('never gives the id of a merged entity to an entity created after the merge', async () => {
+    const { survivorId, mergedId } = await seedGraph();
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        sqlUnifiedEntityRepository({ database }).mergeOperation({
+          survivorEntityId: survivorId,
+          mergedEntityId: mergedId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
+    const createdId = await seedEntity({ database, name: 'Carla Nunes', aliases: [], source: WORK_SOURCE });
+    expect(createdId).toBeGreaterThan(mergedId);
+    expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM entity_id_reservations WHERE entity_id = ${createdId}` })).toBe(0);
   });
 
   it('repoints the redirects of the merged entity to the survivor and gives them back on unmerge', async () => {

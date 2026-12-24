@@ -15,6 +15,9 @@ import {
   MediaPreparationStatus,
   MediaRenderer,
   MergeOrigin,
+  MoveAction,
+  MovedTable,
+  ReservationReason,
   ReviewState,
   MediaType,
   RelationKind,
@@ -134,6 +137,33 @@ const mergeCandidateSchema = z.looseObject({
   status: z.enum(CandidateStatus),
 });
 
+const entityIdReservationSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EntityIdReservation),
+  entityId: z.number(),
+  reason: z.enum(ReservationReason),
+  createdAt: z.string(),
+});
+
+const mergedEdgeArchiveSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.MergedEdgeArchive),
+  id: z.number(),
+  mergeId: z.number(),
+  fromEntityId: z.number(),
+  toEntityId: z.number(),
+  boxId: z.number(),
+});
+
+const entityMergeMoveSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EntityMergeMove),
+  fromEntityId: z.number(),
+  movedTable: z.enum(MovedTable),
+  movedRowId: z.number(),
+  movedColumn: z.string(),
+  action: z.enum(MoveAction),
+  beforeJson: z.string(),
+  boxId: z.number(),
+});
+
 const edgeSchema = z.looseObject({
   record: z.literal(ExportRecordKind.Edge),
   id: z.number(),
@@ -231,6 +261,9 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   handoffPickupSchema,
   entityRedirectSchema,
   mergeCandidateSchema,
+  entityIdReservationSchema,
+  mergedEdgeArchiveSchema,
+  entityMergeMoveSchema,
 ]);
 
 export const exportPageSchema = z.object({

@@ -15,7 +15,9 @@ import {
 import { nameReferencedSql, sourceReferencedSql } from './unified-name-sql';
 
 const MOVED_ROW_TABLES = ['enrichment_queue', 'source_chunks'];
-const UNIFIED_MOVED_ROW_TABLES = ['facts_unified', 'edges_unified', 'commitments_unified', 'evidence_unified'];
+const UNIFIED_MOVED_ROW_TABLES = ['facts_unified', 'commitments_unified', 'evidence_unified'];
+const EDGE_COPY_COLUMNS =
+  'from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, valid_from_origin';
 function targetColumns({ target }: { target: MoveTarget }): SqlParameter[] {
   return [target.domain, target.sensitivity, target.boxId];
 }
@@ -78,7 +80,7 @@ function sourceRowsStatements({ source, target }: { source: MoveSource; target: 
   ];
 }
 
-function unifiedRowsStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
+function nameCopyStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
   const columns = targetColumns({ target });
   const referencedBySource = sourceReferencedSql({ entityColumn: 'entity_names.entity_id', sourceId: source.sourceId });
   return [
@@ -88,6 +90,58 @@ function unifiedRowsStatements({ source, target }: { source: MoveSource; target:
         WHERE box_id = ? AND ${referencedBySource.sql}`,
       params: [...columns, source.fromBoxId, ...referencedBySource.params],
     },
+  ];
+}
+
+const TOUCHED_EDGE_IDS_SQL = `SELECT e.id FROM edges_unified e WHERE e.box_id <> ? AND (e.source_id = ? OR e.id IN (SELECT edge_id FROM edge_origins_unified WHERE source_id = ?))`;
+
+function edgeMoveStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
+  const columns = targetColumns({ target });
+  const touchedParams: SqlParameter[] = [target.boxId, source.sourceId, source.sourceId];
+  const groupPairsSql = `SELECT DISTINCT e.id AS edgeId, s.box_id AS groupBoxId FROM edges_unified e
+    JOIN edge_origins_unified o ON o.edge_id = e.id JOIN sources s ON s.id = o.source_id
+    WHERE e.id IN (${TOUCHED_EDGE_IDS_SQL}) AND s.box_id <> e.box_id`;
+  const inBoxOwnerSql = `SELECT o.source_id FROM edge_origins_unified o JOIN sources s ON s.id = o.source_id
+    WHERE o.edge_id = edges_unified.id AND s.box_id = edges_unified.box_id ORDER BY o.id LIMIT 1`;
+  return [
+    {
+      sql: `UPDATE edges_unified SET domain = ?, sensitivity = ?, box_id = ?
+        WHERE id IN (${TOUCHED_EDGE_IDS_SQL}) AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o JOIN sources s ON s.id = o.source_id WHERE o.edge_id = edges_unified.id AND s.box_id <> ?)`,
+      params: [...columns, ...touchedParams, target.boxId],
+    },
+    {
+      sql: `INSERT OR IGNORE INTO edges_unified (${EDGE_COPY_COLUMNS}, domain, sensitivity, box_id)
+        SELECT e.from_entity_id, e.to_entity_id, e.relation, e.label, e.valid_from, e.valid_to, e.confidence, e.origin_model, e.status, e.evidence,
+          (SELECT o.source_id FROM edge_origins_unified o JOIN sources s ON s.id = o.source_id WHERE o.edge_id = e.id AND s.box_id = p.groupBoxId ORDER BY o.id LIMIT 1),
+          e.review_origin, e.valid_from_origin,
+          (SELECT domain FROM boxes WHERE id = p.groupBoxId), (SELECT sensitivity FROM boxes WHERE id = p.groupBoxId), p.groupBoxId
+        FROM (${groupPairsSql}) p JOIN edges_unified e ON e.id = p.edgeId`,
+      params: touchedParams,
+    },
+    {
+      sql: `UPDATE edge_origins_unified SET edge_id = (SELECT t.id FROM edges_unified t JOIN edges_unified e ON e.id = edge_origins_unified.edge_id
+          JOIN sources s ON s.id = edge_origins_unified.source_id
+          WHERE t.box_id = s.box_id AND t.from_entity_id = e.from_entity_id AND t.to_entity_id = e.to_entity_id AND t.relation = e.relation AND t.valid_from = e.valid_from)
+        WHERE edge_id IN (${TOUCHED_EDGE_IDS_SQL}) AND EXISTS (SELECT 1 FROM sources s JOIN edges_unified e ON e.id = edge_origins_unified.edge_id
+          WHERE s.id = edge_origins_unified.source_id AND s.box_id <> e.box_id)`,
+      params: touchedParams,
+    },
+    {
+      sql: `UPDATE edges_unified SET source_id = (${inBoxOwnerSql})
+        WHERE id IN (${TOUCHED_EDGE_IDS_SQL}) AND (SELECT s.box_id FROM sources s WHERE s.id = edges_unified.source_id) <> edges_unified.box_id
+          AND EXISTS (SELECT 1 FROM edge_origins_unified o JOIN sources s ON s.id = o.source_id WHERE o.edge_id = edges_unified.id AND s.box_id = edges_unified.box_id)`,
+      params: touchedParams,
+    },
+    {
+      sql: `DELETE FROM edges_unified WHERE id IN (${TOUCHED_EDGE_IDS_SQL}) AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.edge_id = edges_unified.id)`,
+      params: touchedParams,
+    },
+  ];
+}
+
+function unifiedRowsStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
+  const columns = targetColumns({ target });
+  return [
     ...UNIFIED_MOVED_ROW_TABLES.map((table) => ({
       sql: `UPDATE ${table} SET domain = ?, sensitivity = ?, box_id = ? WHERE source_id = ?`,
       params: [...columns, source.sourceId],
@@ -111,11 +165,19 @@ function unreferencedNameStatements({ fromBoxId }: { fromBoxId: number }): SqlSt
 
 function unnamedEndpointEdgeStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
   const namedInTarget = 'SELECT entity_id FROM entity_names WHERE box_id = ?';
-  const unnamed = `source_id = ? AND (from_entity_id NOT IN (${namedInTarget}) OR to_entity_id NOT IN (${namedInTarget}))`;
-  const params: SqlParameter[] = [source.sourceId, target.boxId, target.boxId];
+  const unnamedEdgeIds = `SELECT id FROM edges_unified WHERE (source_id = ? OR id IN (SELECT edge_id FROM edge_origins_unified WHERE source_id = ?)) AND (from_entity_id NOT IN (${namedInTarget}) OR to_entity_id NOT IN (${namedInTarget}))`;
+  const edgeParams: SqlParameter[] = [source.sourceId, source.sourceId, target.boxId, target.boxId];
   return [
-    { sql: `DELETE FROM edge_origins_unified WHERE edge_id IN (SELECT id FROM edges_unified WHERE ${unnamed})`, params },
-    { sql: `DELETE FROM edges_unified WHERE ${unnamed}`, params },
+    {
+      sql: `DELETE FROM edge_origins_unified WHERE source_id = ? AND edge_id IN (${unnamedEdgeIds})`,
+      params: [source.sourceId, ...edgeParams],
+    },
+    {
+      sql: `UPDATE edges_unified SET source_id = (SELECT source_id FROM edge_origins_unified WHERE edge_id = edges_unified.id ORDER BY id LIMIT 1)
+        WHERE source_id = ? AND id IN (${unnamedEdgeIds}) AND id IN (SELECT edge_id FROM edge_origins_unified)`,
+      params: [source.sourceId, ...edgeParams],
+    },
+    { sql: `DELETE FROM edges_unified WHERE source_id = ? AND id IN (${unnamedEdgeIds})`, params: [source.sourceId, ...edgeParams] },
   ];
 }
 
@@ -123,9 +185,11 @@ function moveSourcesStatements({ sources, target }: { sources: MoveSource[]; tar
   const fromBoxIds = [...new Set(sources.map((source) => source.fromBoxId))];
   return [
     ...sources.flatMap((source) => sourceRowsStatements({ source, target })),
+    ...sources.flatMap((source) => nameCopyStatements({ source, target })),
+    ...sources.flatMap((source) => unnamedEndpointEdgeStatements({ source, target })),
+    ...sources.flatMap((source) => edgeMoveStatements({ source, target })),
     ...sources.flatMap((source) => unifiedRowsStatements({ source, target })),
     ...fromBoxIds.flatMap((fromBoxId) => unreferencedNameStatements({ fromBoxId })),
-    ...sources.flatMap((source) => unnamedEndpointEdgeStatements({ source, target })),
   ];
 }
 

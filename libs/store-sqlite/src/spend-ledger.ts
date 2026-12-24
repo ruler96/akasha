@@ -10,6 +10,14 @@ export function sqlSpendLedger({ database }: { database: SqlDatabase }): SpendLe
       if (row === null) return SPEND_LEDGER_ROW_MISSING;
       return row.total;
     },
+    totalSpentOn: async ({ provider }) => {
+      const row = await database.first<{ total: number }>({
+        sql: 'SELECT COALESCE(SUM(cost_usd), ?) AS total FROM spend_ledger WHERE provider = ?',
+        params: [SPEND_LEDGER_ROW_MISSING, provider],
+      });
+      if (row === null) return SPEND_LEDGER_ROW_MISSING;
+      return row.total;
+    },
     record: ({ provider, day, costUsd }) =>
       database.run({
         sql: `INSERT INTO spend_ledger (provider, day, cost_usd) VALUES (?, ?, ?)
