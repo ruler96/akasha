@@ -145,7 +145,10 @@ async function wholeRecordOf({
   return parsed.data;
 }
 
-type OwnerRestoreToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'restoreRepository' | 'scope'>;
+type OwnerRestoreToolsContext = Pick<
+  RoleContext,
+  'auditLog' | 'clientId' | 'clock' | 'restoreRepository' | 'scheduleSourceVectors' | 'scope'
+>;
 
 export function registerOwnerRestoreTools({ server, context }: { server: ToolServer; context: OwnerRestoreToolsContext }): void {
   const { restoreRepository } = context;
@@ -263,6 +266,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
         if (isLastBatch) {
           const commitRefusal = await commitRestoreOf({ at });
           if (commitRefusal !== null) return commitRefusal;
+          await context.scheduleSourceVectors();
         }
         await recordRead({
           auditLog: context.auditLog,
