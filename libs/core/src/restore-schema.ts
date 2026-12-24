@@ -31,6 +31,9 @@ CREATE TABLE restore_buffer (
 CREATE INDEX restore_buffer_identity ON restore_buffer (kind, old_id);
 `;
 
+export const RESTORE_SESSION_REFUSED_SQL = `ALTER TABLE restore_session ADD COLUMN refused INTEGER NOT NULL DEFAULT 0;
+`;
+
 export const RESTORE_BUFFER_IDENTITY_SQL = `DROP INDEX restore_buffer_identity;
 
 CREATE UNIQUE INDEX restore_buffer_identity ON restore_buffer (kind, old_id, json_extract(record_json, '$.record'));

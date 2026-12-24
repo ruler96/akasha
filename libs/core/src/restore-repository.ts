@@ -14,6 +14,8 @@ export type RestoreRepository = {
   abandonExpiredSession({ at }: { at: string }): Promise<void>;
   isSessionOpen(): Promise<boolean>;
   sessionFormatVersion(): Promise<number | null>;
+  isSessionRefused(): Promise<boolean>;
+  refuseRestore({ at, formatVersion }: { at: string; formatVersion: number }): Promise<void>;
   hasSources(): Promise<boolean>;
   mappedOldIds({ kind, oldIds }: { kind: ExportRecordKind; oldIds: number[] }): Promise<number[]>;
   stageBatch({

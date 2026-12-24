@@ -19,6 +19,7 @@ const stateSchema = z.object({
   attached: z.array(z.string()).default([]),
   duplicates: z.array(z.string()).default([]),
   renditions: z.record(z.string(), z.array(renditionSchema)).default({}),
+  restoreRefused: z.boolean().default(false),
 });
 const TEMPORARY_SUFFIX = '.tmp';
 
@@ -30,6 +31,7 @@ export const EMPTY_STATE: ImportState = {
   attached: [],
   duplicates: [],
   renditions: {},
+  restoreRefused: false,
 };
 
 export function completionKey({ externalReference, contentHash }: { externalReference: string; contentHash: string }): string {

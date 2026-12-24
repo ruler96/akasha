@@ -36,21 +36,27 @@ const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has so
 const SUPPORTED_FORMAT_VERSIONS = [LEGACY_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION];
 const FORMAT_CHANGED_MESSAGE = 'This restore was started with another export format; send the rest of it in that format';
 const BATCH_TOO_LARGE_MESSAGE = `The records exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer records per call`;
-const UNRESOLVED_SUPERSESSION_MESSAGE = 'Some facts point to a superseding fact that was not sent; the restore stays open';
+const UNRESOLVED_SUPERSESSION_MESSAGE = 'Some facts point to a superseding fact that was not sent';
+const RESTORE_DISCARDED_MESSAGE = 'the restore is discarded: start it again from the first batch';
+const REFUSED_BEFORE_MESSAGE =
+  'restore session discarded after a refused batch; to start again, send restart: true on the first batch of the new attempt';
+const RESTART_WITHOUT_REFUSAL_MESSAGE = 'restart is accepted only after a refused batch; this restore is still open and was left unchanged';
 const RESTORE_FAILED_LOG = 'Restore batch failed';
-const TEXT_PARTS_INCOMPLETE_MESSAGE = 'Some text parts of a record are missing; send them before the last batch, the restore stays open';
-const TEXT_PARTS_REJECTED_MESSAGE =
-  'The text parts of a record do not form a valid record: check their order, overlaps and content; the record is discarded, send its parts again';
+const TEXT_PARTS_INCOMPLETE_MESSAGE = 'Some text parts of a record are missing when the last batch arrives; send every part before it';
+const TEXT_PARTS_REJECTED_MESSAGE = 'The text parts of a record do not form a valid record: check their order, overlaps and content';
 const TEXT_PARTS_DISAGREE_MESSAGE =
-  'The text parts of a record disagree: a part differs from the one already sent at its offset, or they carry different digests; the record is discarded, send its parts again';
+  'The text parts of a record disagree: a part differs from the one already sent at its offset, or they carry different digests';
 const COMMIT_FAILED_MESSAGE = 'The restore could not be written and was discarded; start it again from the first batch';
 const COMMIT_FAILED_LOG = 'Restore commit failed';
-const RECORD_CONFLICT_MESSAGE =
-  'A record of this batch has the same id as a record already sent with other content; nothing of the batch is kept, send the batch again with the right content';
-const TEXT_PARTS_DIGEST_MESSAGE = 'The text parts of a record do not match its digest; the record is discarded, send its parts again';
+const RECORD_CONFLICT_MESSAGE = 'A record of this batch has the same id as a record already sent with other content';
+const TEXT_PARTS_DIGEST_MESSAGE = 'The text parts of a record do not match its digest';
 
 const unsupportedFormatMessage = ({ version }: { version: number }): string =>
   `Export format ${version} is not supported; this server restores formats ${SUPPORTED_FORMAT_VERSIONS.join(', ')}`;
+
+function discardedMessageOf({ message }: { message: string }): string {
+  return `${message}; ${RESTORE_DISCARDED_MESSAGE}`;
+}
 
 function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
@@ -153,6 +159,25 @@ type OwnerRestoreToolsContext = Pick<
 export function registerOwnerRestoreTools({ server, context }: { server: ToolServer; context: OwnerRestoreToolsContext }): void {
   const { restoreRepository } = context;
 
+  async function refusalOf({
+    message,
+    at,
+    formatVersion,
+    isLastBatch,
+  }: {
+    message: string;
+    at: string;
+    formatVersion: number;
+    isLastBatch: boolean;
+  }): Promise<ReturnType<typeof errorResult>> {
+    if (isLastBatch) {
+      await restoreRepository.discardRestore();
+      return errorResult({ message: discardedMessageOf({ message }) });
+    }
+    await restoreRepository.refuseRestore({ at, formatVersion });
+    return errorResult({ message: discardedMessageOf({ message }) });
+  }
+
   async function stagedPartsOf({ key }: { key: RestoreTextPartKey }): Promise<RestoreTextPart[]> {
     const texts = await restoreRepository.stagedTextPartsOf(key);
     return texts.map((text) => restoreTextPartSchema.parse(JSON.parse(text)));
@@ -192,7 +217,10 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
   async function commitRestoreOf({ at }: { at: string }): Promise<ReturnType<typeof errorResult> | null> {
     try {
       const staged = await restoreRepository.stagedRestore();
-      if (unresolvedSupersessionsOf({ records: staged.records })) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
+      if (unresolvedSupersessionsOf({ records: staged.records })) {
+        await restoreRepository.discardRestore();
+        return errorResult({ message: discardedMessageOf({ message: UNRESOLVED_SUPERSESSION_MESSAGE }) });
+      }
       await restoreRepository.commit({ at });
       return null;
     } catch {
@@ -230,39 +258,48 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
           .refine((records) => importBatchBytes({ items: records }) <= IMPORT_BATCH_MAX_BYTES, { message: BATCH_TOO_LARGE_MESSAGE }),
         format: exportFormatSchema.optional(),
         isLastBatch: z.boolean(),
+        restart: z.boolean().optional(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ records, format, isLastBatch }) => {
+    async ({ records, format, isLastBatch, restart }) => {
       const formatVersion = format === undefined ? LEGACY_EXPORT_FORMAT_VERSION : format.version;
-      if (!SUPPORTED_FORMAT_VERSIONS.includes(formatVersion))
-        return errorResult({ message: unsupportedFormatMessage({ version: formatVersion }) });
-      const parsed =
-        formatVersion === EXPORT_FORMAT_VERSION
-          ? z.array(z.union([restoreRecordSchema, restoreTextPartSchema])).safeParse(records)
-          : z.array(z.union([restoreLegacyRecordSchema, restoreTextPartSchema])).safeParse(records);
-      if (!parsed.success) return errorResult({ message: issuesOf({ error: parsed.error }) });
-      const batch: (AnyRestoreRecord | RestoreTextPart)[] = parsed.data;
-      const wholeRecords = batch.filter(isWholeRecord);
-      const textParts = batch.filter(isTextPart);
+      const at = instantOf({ clock: context.clock });
       try {
-        const at = instantOf({ clock: context.clock });
         await restoreRepository.abandonExpiredSession({ at });
-        const isOpen = await restoreRepository.isSessionOpen();
+        const wasOpen = await restoreRepository.isSessionOpen();
         const hasSources = await restoreRepository.hasSources();
-        if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
+        if (!wasOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
+        const isRefused = wasOpen && (await restoreRepository.isSessionRefused());
+        if (restart === true && wasOpen && !isRefused) return errorResult({ message: RESTART_WITHOUT_REFUSAL_MESSAGE });
+        if (isRefused && restart !== true) {
+          if (isLastBatch) await restoreRepository.discardRestore();
+          return errorResult({ message: REFUSED_BEFORE_MESSAGE });
+        }
+        if (isRefused) await restoreRepository.discardRestore();
+        const isOpen = wasOpen && !isRefused;
+        if (!SUPPORTED_FORMAT_VERSIONS.includes(formatVersion))
+          return refusalOf({ message: unsupportedFormatMessage({ version: formatVersion }), at, formatVersion, isLastBatch });
         if (isOpen && (await restoreRepository.sessionFormatVersion()) !== formatVersion)
-          return errorResult({ message: FORMAT_CHANGED_MESSAGE });
+          return refusalOf({ message: FORMAT_CHANGED_MESSAGE, at, formatVersion, isLastBatch });
+        const parsed =
+          formatVersion === EXPORT_FORMAT_VERSION
+            ? z.array(z.union([restoreRecordSchema, restoreTextPartSchema])).safeParse(records)
+            : z.array(z.union([restoreLegacyRecordSchema, restoreTextPartSchema])).safeParse(records);
+        if (!parsed.success) return refusalOf({ message: issuesOf({ error: parsed.error }), at, formatVersion, isLastBatch });
+        const batch: (AnyRestoreRecord | RestoreTextPart)[] = parsed.data;
+        const wholeRecords = batch.filter(isWholeRecord);
+        const textParts = batch.filter(isTextPart);
         await refuseDisagreeingPartsOf({ parts: textParts });
         await restoreRepository.stageTextParts({ parts: textParts });
         const completed = await completedRecordsOf({ parts: textParts, formatVersion });
         const allRecords = [...wholeRecords, ...completed.records];
         const missing = await missingReferences({ references: restoreExternalReferences({ records: allRecords }) });
-        if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
+        if (missing.length > 0) return refusalOf({ message: missingMessage({ missing }), at, formatVersion, isLastBatch });
         await restoreRepository.stageBatch({ records: allRecords, at, isSessionOpen: isOpen, formatVersion });
         await Promise.all(completed.keys.map((key) => restoreRepository.discardTextParts(key)));
         if (isLastBatch && (await restoreRepository.stagedTextPartCount()) > 0)
-          return errorResult({ message: TEXT_PARTS_INCOMPLETE_MESSAGE });
+          return refusalOf({ message: TEXT_PARTS_INCOMPLETE_MESSAGE, at, formatVersion, isLastBatch });
         if (isLastBatch) {
           const commitRefusal = await commitRestoreOf({ at });
           if (commitRefusal !== null) return commitRefusal;
@@ -278,14 +315,9 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
         });
         return simpleResult({ content: { restored: allRecords.length, finished: isLastBatch } });
       } catch (error) {
-        if (error instanceof RestoreRecordConflictError) {
-          await Promise.all(partKeysOf({ parts: textParts }).map((key) => restoreRepository.discardTextParts(key)));
-          return errorResult({ message: RECORD_CONFLICT_MESSAGE });
-        }
-        if (error instanceof TextPartsRefusedError) {
-          await restoreRepository.discardTextParts(error.key);
-          return errorResult({ message: error.message });
-        }
+        if (error instanceof RestoreRecordConflictError)
+          return refusalOf({ message: RECORD_CONFLICT_MESSAGE, at, formatVersion, isLastBatch });
+        if (error instanceof TextPartsRefusedError) return refusalOf({ message: error.message, at, formatVersion, isLastBatch });
         console.error(RESTORE_FAILED_LOG);
         return errorResult({ message: STORAGE_ERROR_MESSAGE });
       }

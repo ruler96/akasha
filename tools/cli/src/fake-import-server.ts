@@ -20,7 +20,7 @@ export type FakeImportServer = {
   boxes: Map<string, Record<string, unknown>>;
   itemBoxes: Map<string, string>;
   references: Map<string, string>;
-  restoreBatches: { records: Record<string, unknown>[]; isLastBatch: boolean; format: unknown }[];
+  restoreBatches: { records: Record<string, unknown>[]; isLastBatch: boolean; format: unknown; restart: boolean }[];
   media: Map<string, { mime: string; size: number; authorization: string | null }>;
   partUploads: number[];
   linked: Map<string, Set<string>>;
@@ -73,6 +73,7 @@ export function createFakeImportServer({
   awaitingAttachment = [],
   pending = [],
   preparesMedia,
+  refuseRestoreCall = null,
 }: {
   expireAfterBatches?: number | null;
   existingBoxes?: Record<string, unknown>[];
@@ -84,8 +85,11 @@ export function createFakeImportServer({
   awaitingAttachment?: FakeAwaitingAttachment[];
   pending?: FakePendingJob[];
   preparesMedia?: boolean;
+  refuseRestoreCall?: number | null;
 }): FakeImportServer {
   let answered = 0;
+  let restoreAttempts = 0;
+  let restoreRefused = false;
   let pendingFailure = failPartNumberOnce;
   const partUploads: number[] = [];
   const uploads = new Map<string, { mime: string; parts: Map<number, Buffer> }>();
@@ -246,7 +250,21 @@ export function createFakeImportServer({
     if (name === Tool.RestoreRecords) {
       const restoreCalls = calls.filter((call) => call.name === Tool.RestoreRecords).length;
       if (expireAfterBatches !== null && restoreCalls > expireAfterBatches) return new Response('expired', { status: UNAUTHORIZED });
-      restoreBatches.push({ records, isLastBatch: toolArguments.isLastBatch === true, format: toolArguments.format });
+      restoreAttempts += 1;
+      if (restoreAttempts === refuseRestoreCall) restoreRefused = true;
+      if (restoreAttempts === refuseRestoreCall || (restoreRefused && toolArguments.restart !== true))
+        return answer({
+          payload:
+            'restore session discarded after a refused batch; to start again, send restart: true on the first batch of the new attempt',
+          isError: true,
+        });
+      restoreRefused = false;
+      restoreBatches.push({
+        records,
+        isLastBatch: toolArguments.isLastBatch === true,
+        format: toolArguments.format,
+        restart: toolArguments.restart === true,
+      });
       return answer({ payload: { restored: records.length, finished: toolArguments.isLastBatch === true } });
     }
     return answer({ payload: `Unknown tool ${name}`, isError: true });

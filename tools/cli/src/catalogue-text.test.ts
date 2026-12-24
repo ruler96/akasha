@@ -22,6 +22,7 @@ const FAILURE_CASES: [OutputTextKey, FailureValues][] = [
   [OutputTextKey.ExportFormatMissing, {}],
   [OutputTextKey.ExportExcessRecords, { kinds: 'box, fact' }],
   [OutputTextKey.ExportIncomplete, { received: 3, announced: 5 }],
+  [OutputTextKey.RestoreRefused, { reason: 'the batch is missing' }],
   [OutputTextKey.ExportDirectoryNotEmpty, { directory: '/tmp/out' }],
   [OutputTextKey.ExportBoxMissing, { id: 7 }],
   [OutputTextKey.ImportCostAboveCap, { cost: '1.2500', cap: 1 }],
