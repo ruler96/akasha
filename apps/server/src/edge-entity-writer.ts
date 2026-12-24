@@ -356,7 +356,7 @@ export function edgeWriterOf({
   relationshipReview: OwnerRelationshipReview;
 }): EdgeWriter {
   return {
-    operationsOf: async ({ sourceId, chunks }) => {
+    operationsOf: async ({ sourceId, chunks, isComplete }) => {
       const placement = await sources.placementOf({ sourceId });
       if (placement === null) throw new Error(SOURCE_PLACEMENT_MISSING_MESSAGE);
       const review = newEdgeReviewOf({ mode: await relationshipReview.current() });
@@ -389,7 +389,8 @@ export function edgeWriterOf({
         ],
         Promise.resolve([]),
       );
-      return [...(await edgeOperations), edgeOriginRepository.retireOlderOriginsOperation({ sourceId, promptVersion })];
+      const retirements = isComplete ? [edgeOriginRepository.retireOlderOriginsOperation({ sourceId, promptVersion })] : [];
+      return [...(await edgeOperations), ...retirements];
     },
   };
 }

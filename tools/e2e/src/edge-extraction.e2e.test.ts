@@ -66,6 +66,25 @@ const MEDIA_EDGE = {
   validFrom: null,
   confidence: EdgeConfidence.Implied,
 };
+const TWO_WINDOW_TEXT = 'Marta trabalha com João na empresa Atlas. Rafael é cliente da padaria do bairro. '.repeat(400);
+const FIRST_WINDOW_EDGE = {
+  from: 'Marta',
+  relation: RelationKind.WorksWith,
+  label: RelationKind.WorksWith,
+  to: 'Atlas',
+  evidence: 'Marta trabalha com João na empresa Atlas',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
+};
+const RETRIED_WINDOW_EDGE = {
+  from: 'João',
+  relation: RelationKind.WorksWith,
+  label: RelationKind.WorksWith,
+  to: 'Atlas',
+  evidence: 'Marta trabalha com João na empresa Atlas',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
+};
 const MEDIA_MIME = 'text/plain';
 const MEDIA_REFERENCE = 'edge-media-note';
 const ORIGINAL_DATE = '2026-03-04';
@@ -247,6 +266,31 @@ describe('edge extraction with a stubbed OpenRouter', () => {
         args: { limit: BACKLOG_LIMIT },
       });
       expect(backlog.enqueued).toBe(0);
+    },
+    EXTRACTION_TIMEOUT_MILLISECONDS * 3,
+  );
+
+  it(
+    'keeps the edges of the window that extracted before a refused window, so the retry adds the other edge beside them',
+    async () => {
+      const proposedBefore = await proposedRelationshipsOf();
+      const chunkRequestsBefore = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk }).length;
+      stub.answer({ edges: [FIRST_WINDOW_EDGE], kind: ChunkKind.Conversation });
+      stub.refuseNextChunks({ count: 1 });
+      await rememberOf({ text: TWO_WINDOW_TEXT });
+      await vi.waitFor(
+        () => {
+          expect(requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk })).toHaveLength(chunkRequestsBefore + 2);
+        },
+        { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
+      );
+      stub.answer({ edges: [RETRIED_WINDOW_EDGE], kind: ChunkKind.Conversation });
+      await vi.waitFor(
+        async () => {
+          expect(await proposedRelationshipsOf()).toBe(proposedBefore + 2);
+        },
+        { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
+      );
     },
     EXTRACTION_TIMEOUT_MILLISECONDS * 3,
   );

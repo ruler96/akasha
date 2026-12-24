@@ -4,6 +4,7 @@ import { ChunkKind } from '@akasha/core';
 const LOOPBACK_HOST = '127.0.0.1';
 const BASE_PATH = '/api/v1';
 const STATUS_OK = 200;
+const STATUS_RATE_LIMITED = 429;
 const FAKE_COST_USD = 0.002;
 
 enum OpenRouterSchemaName {
@@ -19,6 +20,7 @@ export type OpenRouterStub = {
   baseUrl: string;
   requests: OpenRouterStubRequest[];
   answer: (answer: OpenRouterStubAnswer) => void;
+  refuseNextChunks: ({ count }: { count: number }) => void;
   stop: () => Promise<void>;
 };
 
@@ -51,10 +53,17 @@ function contentOf({ schemaName, answer }: { schemaName: OpenRouterSchemaName; a
 export async function startOpenRouterStub({ edges, kind }: OpenRouterStubAnswer): Promise<OpenRouterStub> {
   const requests: OpenRouterStubRequest[] = [];
   let answer: OpenRouterStubAnswer = { edges, kind };
+  let refusalsLeft = 0;
   const server = createServer(async (request, response) => {
     const body = await bodyOf({ request });
     const schemaName = schemaNameOf({ body });
     requests.push({ authorization: request.headers.authorization, body, schemaName });
+    if (schemaName === OpenRouterSchemaName.Chunk && refusalsLeft > 0) {
+      refusalsLeft -= 1;
+      response.writeHead(STATUS_RATE_LIMITED, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: { message: 'refused by the e2e stub' } }));
+      return;
+    }
     const content = JSON.stringify(contentOf({ schemaName, answer }));
     response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ choices: [{ message: { content } }], usage: { cost: FAKE_COST_USD } }));
@@ -65,6 +74,9 @@ export async function startOpenRouterStub({ edges, kind }: OpenRouterStubAnswer)
     requests,
     answer: (next) => {
       answer = next;
+    },
+    refuseNextChunks: ({ count }) => {
+      refusalsLeft = count;
     },
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };

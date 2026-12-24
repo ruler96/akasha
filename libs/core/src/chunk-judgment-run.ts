@@ -23,11 +23,12 @@ type JudgedChunk = { windowIndex: number; edges: ProposedEdge[]; judgment: Chunk
 
 export type ChunkRunOutcome =
   | { status: ChunkRunStatus.Judged; chunks: JudgedChunk[]; newJudgments: ChunkJudgment[]; rejections: EdgeRejection[]; costUsd: number }
-  | { status: ChunkRunStatus.JudgedSkipped; newJudgments: ChunkJudgment[]; costUsd: number }
+  | { status: ChunkRunStatus.JudgedSkipped; chunks: JudgedChunk[]; newJudgments: ChunkJudgment[]; costUsd: number }
   | {
       status: ChunkRunStatus.Failed;
       reason: EdgeExtractionFailureReason;
       invalidPath: string | null;
+      chunks: JudgedChunk[];
       newJudgments: ChunkJudgment[];
       costUsd: number;
     };
@@ -48,6 +49,13 @@ function isStepJudgment(step: ChunkStep): step is ChunkJudgmentStep {
 
 function costOf({ steps }: { steps: ChunkStep[] }): number {
   return steps.reduce((total, step) => total + step.costUsd, 0);
+}
+
+function judgedChunksOf({ extractionSteps }: { extractionSteps: ChunkStep[] }): JudgedChunk[] {
+  return extractionSteps
+    .filter(isStepJudgment)
+    .filter((step) => step.isNew)
+    .map((step) => ({ windowIndex: step.judgment.windowIndex, edges: step.edges, judgment: step.judgment }));
 }
 
 function newJudgmentsOf({ steps }: { steps: ChunkStep[] }): ChunkJudgment[] {
@@ -149,6 +157,7 @@ export async function judgeSourceChunksOf({
       status: ChunkRunStatus.Failed,
       reason: judgeFailure.reason,
       invalidPath: judgeFailure.invalidPath,
+      chunks: [],
       newJudgments: newJudgmentsOf({ steps: judgeSteps }),
       costUsd: costOf({ steps: judgeSteps }),
     };
@@ -158,7 +167,7 @@ export async function judgeSourceChunksOf({
     .map(({ chunk }) => chunk);
   const judgeCostUsd = costOf({ steps: judgeSteps });
   if (visibleChunks.length === 0)
-    return { status: ChunkRunStatus.JudgedSkipped, newJudgments: newJudgmentsOf({ steps: judgeSteps }), costUsd: judgeCostUsd };
+    return { status: ChunkRunStatus.JudgedSkipped, chunks: [], newJudgments: newJudgmentsOf({ steps: judgeSteps }), costUsd: judgeCostUsd };
 
   const extractionSteps = await Promise.all(visibleChunks.map((chunk) => extractChunk({ chunk })));
   const newJudgments = [...newJudgmentsOf({ steps: judgeSteps }), ...newJudgmentsOf({ steps: extractionSteps })];
@@ -169,15 +178,13 @@ export async function judgeSourceChunksOf({
       status: ChunkRunStatus.Failed,
       reason: extractionFailure.reason,
       invalidPath: extractionFailure.invalidPath,
+      chunks: judgedChunksOf({ extractionSteps }),
       newJudgments,
       costUsd,
     };
   return {
     status: ChunkRunStatus.Judged,
-    chunks: extractionSteps
-      .filter(isStepJudgment)
-      .filter((step) => step.isNew)
-      .map((step) => ({ windowIndex: step.judgment.windowIndex, edges: step.edges, judgment: step.judgment })),
+    chunks: judgedChunksOf({ extractionSteps }),
     newJudgments,
     rejections: mergeRejectionsOf({ rejections: extractionSteps.filter(isStepJudgment).flatMap((step) => step.rejections) }),
     costUsd,
