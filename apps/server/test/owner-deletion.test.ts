@@ -2,7 +2,8 @@ import { systemClock } from '@akasha/core';
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
-import { OwnerDeletionRefusal } from '../src/enums';
+import { BrainRecoveryKind, OwnerDeletionRefusal } from '../src/enums';
+import { d1BrainRecoveryEventsOf } from '../src/adapters/d1-brain-recovery-events';
 import { r2MediaBlobStoreOf } from '../src/adapters/media-blob-store';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import type { ServerStores } from '../src/server-stores';
@@ -147,6 +148,24 @@ describe('owner deletion refusals', () => {
     const result = await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: 'Someone else', clock: systemClock });
     expect(result.refusal).toBe(OwnerDeletionRefusal.ConfirmationMismatch);
     expect(await sourceCountOf({ owner })).toBeGreaterThan(NOTHING_LEFT);
+  });
+});
+
+describe('owner deletion with brain recovery events', () => {
+  it('removes the owner recovery events with the owner', async () => {
+    const owner = await suspendedStockOwner();
+    await d1BrainRecoveryEventsOf({ directory: env.DIRECTORY }).record({
+      ownerId: owner.ownerId,
+      kind: BrainRecoveryKind.Bookmark,
+      bookmark: 'bookmark-before-deletion',
+      reason: 'deletion regression',
+      at: '2026-12-24T10:00:00.000Z',
+    });
+    const result = await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });
+    expect(result.refusal).toBeNull();
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM brain_recovery_events WHERE owner_id = ?', params: [owner.ownerId] })).toBe(
+      NOTHING_LEFT,
+    );
   });
 });
 

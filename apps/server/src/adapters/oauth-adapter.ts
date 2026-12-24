@@ -12,6 +12,7 @@ import {
   INVITE_ROUTE_PREFIX,
   MEDIA_ROUTE,
   MCP_BODY_MAX_BYTES,
+  BRAIN_RECOVERY_ROUTE,
   OPERATOR_ROUTE,
   REFRESH_TOKEN_IDLE_SECONDS,
   REGISTER_ROUTE,
@@ -23,6 +24,9 @@ import { HttpHeader, HttpMethod, HttpStatus } from '../enums';
 import { bearerTokenOf } from '../issued-token';
 import { handleInvite } from '../invites';
 import { handleOwnerDeletionOperator } from '../operator-route';
+import { handleBrainRecoveryOperator } from '../brain-recovery-route';
+import { d1BrainRecoveryEventsOf } from './d1-brain-recovery-events';
+import { brainStubOf } from '../brain-routing';
 import { serveMedia } from '../media';
 import type { ServerStores } from '../server-stores';
 import { serverStoresOf } from './server-stores';
@@ -172,6 +176,15 @@ export function createAuthorizationOptions({
               return handleInvite({ request: servedRequest, env, stores, clock: systemClock, random });
             if (pathname === OPERATOR_ROUTE)
               return handleOwnerDeletionOperator({ request: servedRequest, env, stores, clock: systemClock, timingSafeComparer });
+            if (pathname === BRAIN_RECOVERY_ROUTE)
+              return handleBrainRecoveryOperator({
+                request: servedRequest,
+                env,
+                clock: systemClock,
+                timingSafeComparer,
+                brain: (ownerId) => brainStubOf({ env, ownerId }),
+                events: d1BrainRecoveryEventsOf({ directory: env.DIRECTORY }),
+              });
             if (pathname.startsWith(APPROVAL_ROUTE_PREFIX)) {
               return handleConnectionApproval({
                 request: servedRequest,

@@ -28,12 +28,14 @@ export async function callTool({
   token,
   name,
   args,
+  origin = SERVER_ORIGIN,
 }: {
   token: string;
   name: string;
   args: Record<string, unknown>;
+  origin?: string;
 }): Promise<ToolOutcome> {
-  const response = await fetch(`${SERVER_ORIGIN}${MCP_ROUTE}`, {
+  const response = await fetch(`${origin}${MCP_ROUTE}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${token}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
@@ -61,10 +63,12 @@ export async function contentOfCall<Shape>({
   token,
   name,
   args,
+  origin,
 }: {
   token: string;
   name: string;
   args: Record<string, unknown>;
+  origin?: string;
 }): Promise<Shape> {
-  return contentOf<Shape>({ outcome: await callTool({ token, name, args }) });
+  return contentOf<Shape>({ outcome: await callTool({ token, name, args, origin }) });
 }

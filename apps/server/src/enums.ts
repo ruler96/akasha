@@ -66,6 +66,11 @@ export enum VisionFinishReason {
   Length = 'length',
 }
 
+export enum BrainRecoveryKind {
+  Bookmark = 'bookmark',
+  Restore = 'restore',
+}
+
 export enum OwnerDeletionMode {
   Plan = 'plan',
   Delete = 'delete',
