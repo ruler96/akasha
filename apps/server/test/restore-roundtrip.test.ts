@@ -4,6 +4,7 @@ import {
   AgentRole,
   CURRENT_EXPORT_FORMAT,
   Domain,
+  EntityKind,
   ExportRecordKind,
   MediaType,
   RelationKind,
@@ -319,6 +320,26 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
   const imported = (await call({ token, name: Tool.ImportSources, args: { items: ITEMS } })) as { counts: Record<string, number> };
   expect(imported.counts).toMatchObject({ created: 5, superseded: 1, error: 0 });
   await call({ token, name: Tool.ArchiveBox, args: { slug: ARCHIVED_BOX.slug } });
+  await withBrain({
+    owner,
+    work: async (database) => {
+      const clientBox = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [CLIENT_BOX.slug] });
+      const source = await database.first<{ id: string }>({ sql: 'SELECT id FROM sources ORDER BY id LIMIT 1', params: [] });
+      await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
+      const clientEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+      await database.run({
+        sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+          VALUES (?, 'Ana Souza', 'ana souza', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)`,
+        params: [clientEntity?.id, EntityKind.Person, source?.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox?.id],
+      });
+    },
+  });
+  const [linked] = await rowsOf({
+    owner,
+    sql: `SELECT work.entity_id AS entityAId, client.entity_id AS entityBId FROM entity_names work JOIN entity_names client ON client.normalized_name = work.normalized_name
+      WHERE work.normalized_name = 'ana souza' AND work.box_id <> client.box_id AND work.entity_id <> client.entity_id ORDER BY work.entity_id LIMIT 1`,
+  });
+  await call({ token, name: Tool.LinkIdentity, args: { entityAId: linked?.entityAId, entityBId: linked?.entityBId } });
   const accepted = await idOf({
     owner,
     sql: "SELECT id FROM facts_unified WHERE predicate = 'role' AND object_text = 'product lead'",

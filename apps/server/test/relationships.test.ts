@@ -402,10 +402,10 @@ describe('identity across boxes', () => {
     await call({ token, name: Tool.CreateBox, args: CAREER });
     await call({ token, name: Tool.CreateBox, args: CLIENT });
     await rememberIn({ token, box: CAREER, text: 'Marta Dias leads the roadmap review', people: ['Marta Dias'], relationships: [] });
-    await rememberIn({ token, box: CLIENT, text: 'Marta Dias owns the alpha account', people: ['Marta Dias'], relationships: [] });
+    await rememberIn({ token, box: CLIENT, text: 'M. Dias owns the alpha account', people: ['M. Dias'], relationships: [] });
     const rows = await queryBrain({
       owner: primaryOwner(),
-      sql: "SELECT e.entity_id AS id, b.slug FROM entity_names e JOIN boxes b ON b.id = e.box_id WHERE e.name = 'Marta Dias' ORDER BY e.entity_id",
+      sql: "SELECT e.entity_id AS id, b.slug FROM entity_names e JOIN boxes b ON b.id = e.box_id WHERE e.name IN ('Marta Dias', 'M. Dias') ORDER BY e.entity_id",
       params: [],
     });
     return { careerId: Number(rows[0]?.id), clientId: Number(rows[1]?.id) };
@@ -429,11 +429,16 @@ describe('identity across boxes', () => {
       }).then((response) => toolContent(response) as Identity);
     expect((await call({ token, name: Tool.IdentityOf, args: { box: CAREER.slug, entity: 'Marta Dias' } })) as Identity).toEqual({
       entity: expect.objectContaining({ name: 'Marta Dias' }),
-      sameAs: [{ name: 'Marta Dias', box: CLIENT.slug }],
+      sameAs: [
+        { name: 'Marta Dias', box: CAREER.slug },
+        { name: 'M. Dias', box: CLIENT.slug },
+      ],
     });
-    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: null })).sameAs).toEqual([]);
-    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: [CAREER.slug] })).sameAs).toEqual([]);
-    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: [CAREER.slug, CLIENT.slug] })).sameAs).toHaveLength(1);
+    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: null })).sameAs).toEqual([{ name: 'Marta Dias', box: CAREER.slug }]);
+    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: [CAREER.slug] })).sameAs).toEqual([
+      { name: 'Marta Dias', box: CAREER.slug },
+    ]);
+    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: [CAREER.slug, CLIENT.slug] })).sameAs).toHaveLength(2);
   });
 
   it('refuses to link an entity with itself, unknown entities and two entities of one box', async () => {

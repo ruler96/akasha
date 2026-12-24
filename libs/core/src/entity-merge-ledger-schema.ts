@@ -28,7 +28,7 @@ CREATE TRIGGER entity_merge_moves_undo_latest_first_delete BEFORE DELETE ON enti
 WHEN OLD.action IN ('${MoveAction.Repointed}', '${MoveAction.InsertedRow}') AND EXISTS (
   SELECT 1 FROM entity_merge_moves later
   WHERE later.moved_table = OLD.moved_table AND later.moved_row_id = OLD.moved_row_id AND later.moved_column = OLD.moved_column
-    AND later.action = '${MoveAction.Repointed}' AND later.id > OLD.id
+    AND later.id > OLD.id
 )
 BEGIN
   SELECT RAISE(ABORT, 'a later merge moved this row: undo that merge first, last in first out');
@@ -38,7 +38,7 @@ CREATE TRIGGER entity_merge_moves_undo_latest_first_update BEFORE UPDATE ON enti
 WHEN OLD.action IN ('${MoveAction.Repointed}', '${MoveAction.InsertedRow}') AND EXISTS (
   SELECT 1 FROM entity_merge_moves later
   WHERE later.moved_table = OLD.moved_table AND later.moved_row_id = OLD.moved_row_id AND later.moved_column = OLD.moved_column
-    AND later.action = '${MoveAction.Repointed}' AND later.id > OLD.id
+    AND later.id > OLD.id
 )
 BEGIN
   SELECT RAISE(ABORT, 'a later merge moved this row: undo that merge first, last in first out');
