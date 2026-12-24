@@ -1,4 +1,5 @@
-import type { HandoffAttachmentRecord, NewHandoffAttachment, SqlStatement } from '@akasha/core';
+import { type BoxScope, type HandoffAttachmentRecord, type NewHandoffAttachment, type SqlStatement } from '@akasha/core';
+import { rowScopeClauseSql } from './box-scope-sql';
 
 const ATTACHMENT_COLUMNS = 'id, handoff_id AS handoffId, sha256, name, mime, bytes, created_at AS createdAt';
 
@@ -77,4 +78,14 @@ export function deleteHandoffAttachmentsStatements({ handoffId }: { handoffId: n
     },
     { sql: 'DELETE FROM handoff_attachments WHERE handoff_id = ?', params: [handoffId] },
   ];
+}
+
+export function openHandoffAttachmentBytesStatement({ boxScope, since }: { boxScope: BoxScope; since: string }): SqlStatement {
+  const visibility = rowScopeClauseSql({ boxScope, prefix: 'h.' });
+  return {
+    sql: `SELECT COALESCE(SUM(a.bytes), 0) AS bytes FROM handoff_attachments a
+      JOIN handoffs h ON h.id = a.handoff_id JOIN boxes b ON b.id = h.box_id
+      WHERE h.closed_at IS NULL AND h.created_at > ?${visibility.sql}`,
+    params: [since, ...visibility.params],
+  };
 }

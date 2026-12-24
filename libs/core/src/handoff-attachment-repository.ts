@@ -1,3 +1,4 @@
+import type { GrantScope } from './boxes';
 import type { HandoffAttachmentMime } from './handoff-attachment-store';
 import type { WriteOperation } from './unit-of-work';
 
@@ -33,4 +34,5 @@ export type HandoffAttachmentRepository = {
     done: boolean;
   }): WriteOperation;
   deleteOperation({ handoffId }: { handoffId: number }): WriteOperation;
+  openBytes({ scope, since }: { scope: GrantScope; since: string }): Promise<number>;
 };

@@ -65,4 +65,5 @@ export type HandoffRepository = {
   pickups({ handoffId }: { handoffId: number }): Promise<HandoffPickupRecord[]>;
   closeOperation({ scope, handoffId, at }: { scope: GrantScope; handoffId: number; at: string }): WriteOperation;
   discardHandoff({ handoffId }: { handoffId: number }): Promise<void>;
+  closedHandoffVisible({ scope, handoffId }: { scope: GrantScope; handoffId: number }): Promise<boolean>;
 };

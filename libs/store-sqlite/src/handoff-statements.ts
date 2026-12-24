@@ -121,3 +121,11 @@ export function handoffPickupsStatement({ handoffId }: { handoffId: number }): S
 export function discardHandoffStatement({ handoffId }: { handoffId: number }): SqlStatement {
   return { sql: 'DELETE FROM handoffs WHERE id = ?', params: [handoffId] };
 }
+
+export function closedHandoffVisibleStatement({ boxScope, handoffId }: { boxScope: BoxScope; handoffId: number }): SqlStatement {
+  const visibility = rowScopeClauseSql({ boxScope, prefix: 'h.' });
+  return {
+    sql: `SELECT h.id AS id ${HANDOFF_FROM} WHERE h.id = ? AND h.closed_at IS NOT NULL${visibility.sql}`,
+    params: [handoffId, ...visibility.params],
+  };
+}

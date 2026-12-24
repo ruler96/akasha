@@ -1,6 +1,7 @@
 import {
   HandoffAttachmentMime,
   type HandoffAttachmentBlobStore,
+  type HandoffAttachmentRepository,
   type HandoffAttachmentReadRecord,
   type HandoffAttachmentRecord,
   type NewHandoffAttachment,
@@ -109,6 +110,19 @@ export function pendingAttachmentsOf({
   return attachments.filter(
     (attachment) => !reads.some((read) => read.pickupId === pickupId && read.attachmentId === attachment.id && read.done),
   );
+}
+
+export async function pendingAttachmentCountOf({
+  repository,
+  handoffId,
+}: {
+  repository: HandoffAttachmentRepository;
+  handoffId: number;
+}): Promise<number> {
+  const attachments = await repository.attachments({ handoffId });
+  const pickupId = await repository.latestPickupId({ handoffId });
+  const reads = await repository.reads({ handoffId });
+  return pendingAttachmentsOf({ attachments, reads, pickupId }).length;
 }
 
 export async function attachmentChunkOf({

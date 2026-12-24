@@ -40,6 +40,7 @@ import {
   attachmentChunkOf,
   base64Of,
   decodedAttachmentsOf,
+  pendingAttachmentCountOf,
   pendingAttachmentsOf,
   removeAttachmentBodiesOf,
   storeAttachmentBodiesOf,
@@ -214,7 +215,12 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
         tool: Tool.Handoffs,
         count: records.length,
       });
-      const handoffs = records.map((record) => handoffSummaryOf({ record }));
+      const handoffs = await Promise.all(
+        records.map(async (record) => ({
+          ...handoffSummaryOf({ record }),
+          attachmentsPending: await pendingAttachmentCountOf({ repository: handoffAttachmentRepository, handoffId: record.id }),
+        })),
+      );
       const lastHandoff = handoffs.at(-1);
       const nextCursor = lastHandoff !== undefined && handoffs.length === limit ? lastHandoff.id : null;
       return resultWithSource({ tool: Tool.Handoffs, content: { handoffs, nextCursor } });
@@ -340,13 +346,19 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
     Tool.CloseHandoff,
     {
       description:
-        'Closes an open handoff visible to this connection: it is no longer listed or resumed, and its attachments are deleted. Refuses while some attachment was not read to the end by the latest pickup, listing them, unless confirmUnread is true.',
+        'Closes an open handoff visible to this connection: it is no longer listed or resumed, and its attachments are deleted. Refuses while some attachment was not read to the end by the latest pickup, listing them, unless confirmUnread is true. Closing an already closed handoff deletes nothing and returns alreadyClosed true.',
       inputSchema: z.object({ handoffId: handoffIdSchema, confirmUnread: z.boolean().optional() }),
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ handoffId, confirmUnread }) => {
       const record = await handoffRepository.visibleHandoff({ scope, handoffId, since: handoffLiveSinceOf({ clock }) });
-      if (record === null) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
+      if (record === null) {
+        const alreadyClosed = await handoffRepository.closedHandoffVisible({ scope, handoffId });
+        if (!alreadyClosed) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
+        return simpleResult({
+          content: { handoffId, closed: false, alreadyClosed: true, attachmentsDeleted: 0, bytesFreed: 0, unreadDeleted: 0 },
+        });
+      }
       const attachments = await handoffAttachmentRepository.attachments({ handoffId });
       const pickupId = await handoffAttachmentRepository.latestPickupId({ handoffId });
       const reads = await handoffAttachmentRepository.reads({ handoffId });
@@ -389,6 +401,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
         content: {
           handoffId,
           closed: true,
+          alreadyClosed: false,
           attachmentsDeleted: attachments.length,
           bytesFreed: attachments.reduce((total, attachment) => total + attachment.bytes, 0),
           unreadDeleted: pending.length,

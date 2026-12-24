@@ -234,12 +234,23 @@ describe('handoff attachments', () => {
     expect(closed).toMatchObject({ attachmentsDeleted: 1, unreadDeleted: 1 });
   });
 
-  it('closing a handoff twice deletes nothing the second time', async () => {
+  it('closing a handoff twice is idempotent and deletes nothing the second time', async () => {
     const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'once.txt', text: 'once' })] });
     await resumeOf({ handoffId, token: await tokenOf(AgentRole.Owner) });
     await closeOf({ handoffId, confirmUnread: true });
-    const second = await closeOf({ handoffId, confirmUnread: true });
-    expect(toolError(second)).toBe('Handoff not found');
+    const second = toolContent(await closeOf({ handoffId, confirmUnread: true })) as Closed & { alreadyClosed: boolean; closed: boolean };
+    expect(second).toEqual({ handoffId, closed: false, alreadyClosed: true, attachmentsDeleted: 0, bytesFreed: 0, unreadDeleted: 0 });
+  });
+
+  it('lists the attachments still pending for the latest pickup, and the status shows the bytes of open handoffs', async () => {
+    const token = await tokenOf(AgentRole.Owner);
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'listed.txt', text: 'listed bytes' })] });
+    const listed = toolContent(await callTool({ token, name: Tool.Handoffs, args: {} })) as {
+      handoffs: { id: number; attachmentsPending: number }[];
+    };
+    expect(listed.handoffs.find((handoff) => handoff.id === handoffId)).toMatchObject({ attachmentsPending: 1 });
+    const status = toolContent(await callTool({ token, name: Tool.Status, args: {} })) as { handoffAttachmentBytes: number };
+    expect(status.handoffAttachmentBytes).toBeGreaterThanOrEqual(Buffer.byteLength('listed bytes'));
   });
 
   it('keeps the same file in two handoffs as two attachments, and closing one leaves the other readable', async () => {

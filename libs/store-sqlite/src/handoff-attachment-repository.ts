@@ -1,4 +1,5 @@
 import {
+  boxScopeOf,
   type HandoffAttachmentReadRecord,
   type HandoffAttachmentRecord,
   type HandoffAttachmentRepository,
@@ -11,9 +12,12 @@ import {
   handoffAttachmentsStatement,
   insertHandoffAttachmentStatements,
   latestHandoffPickupIdStatement,
+  openHandoffAttachmentBytesStatement,
   recordHandoffAttachmentReadStatement,
 } from './handoff-attachment-statements';
 import { sqlWriteOperation } from './unit-of-work';
+
+const HANDOFF_ATTACHMENT_BYTES_MISSING_MESSAGE = 'Summing the attachment bytes returned no row';
 
 export function sqlHandoffAttachmentRepository({ database }: { database: SqlDatabase }): HandoffAttachmentRepository {
   return {
@@ -35,5 +39,10 @@ export function sqlHandoffAttachmentRepository({ database }: { database: SqlData
     recordReadOperation: ({ pickupId, attachmentId, bytesRead, done }) =>
       sqlWriteOperation({ statements: [recordHandoffAttachmentReadStatement({ pickupId, attachmentId, bytesRead, done })] }),
     deleteOperation: ({ handoffId }) => sqlWriteOperation({ statements: deleteHandoffAttachmentsStatements({ handoffId }) }),
+    openBytes: async ({ scope, since }) => {
+      const row = await database.first<{ bytes: number }>(openHandoffAttachmentBytesStatement({ boxScope: boxScopeOf({ scope }), since }));
+      if (row === null) throw new Error(HANDOFF_ATTACHMENT_BYTES_MISSING_MESSAGE);
+      return row.bytes;
+    },
   };
 }

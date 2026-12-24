@@ -60,6 +60,7 @@ type HarnessToolsContext = Pick<
   | 'database'
   | 'embeddingBackfill'
   | 'embeddingSpend'
+  | 'handoffAttachmentRepository'
   | 'handoffRepository'
   | 'harnessReadModel'
   | 'notImportedRepository'
@@ -74,7 +75,17 @@ type HarnessToolsContext = Pick<
 >;
 
 export function registerHarnessTools({ server, context }: { server: ToolServer; context: HarnessToolsContext }): void {
-  const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
+  const {
+    database,
+    scope,
+    connection,
+    handoffRepository,
+    handoffAttachmentRepository,
+    harnessReadModel,
+    roleReadModel,
+    notImportedRepository,
+    boxRepository,
+  } = context;
 
   server.registerTool(
     Tool.Brief,
@@ -224,6 +235,10 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
           boxes,
           pendingEnrichment,
           userLocale: context.userLocale,
+          handoffAttachmentBytes: await handoffAttachmentRepository.openBytes({
+            scope,
+            since: handoffLiveSinceOf({ clock: context.clock }),
+          }),
           ...(scope.role === AgentRole.Owner
             ? {
                 vectorBackfill,

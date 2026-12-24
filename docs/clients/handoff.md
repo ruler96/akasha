@@ -31,9 +31,9 @@ Se você disser para qual IA é o handoff, a IA grava esse nome em `targetHint`,
 ## Pegar um handoff
 
 1. A IA chama `handoffs`, que lista os handoffs abertos que esta conexão pode ver, do mais novo para o mais antigo.
-2. Ela chama `resume_handoff` para o que você indicar, ou o mais novo, com o próprio nome como `model`. O servidor registra essa retirada e devolve os anexos, com nome e tipo, e pede para lê-los até o fim com `read_handoff_attachment` (o `nextOffset` diz onde continuar).
+2. Ela chama `resume_handoff` para o que você indicar, ou o mais novo, com o próprio nome como `model`. O servidor registra essa retirada e devolve os anexos, com nome e tipo, e pede para lê-los até o fim com `read_handoff_attachment` (o `nextOffset` diz onde continuar). As fontes citadas que foram esquecidas, ou que esta conexão não enxerga, simplesmente não aparecem na retomada.
 3. Ela continua do estado atual e dos próximos passos, e diz o que aproveitou. Antes de se apoiar nos detalhes, lê cada fonte citada com `read_sources`.
-4. Ela chama `close_handoff` só quando você disser que o trabalho terminou. O fechamento apaga os anexos. Se algum não foi lido até o fim, o fechamento é recusado e lista quais; só com a sua confirmação (`confirmUnread`) ele apaga assim mesmo.
+4. Ela chama `close_handoff` só quando você disser que o trabalho terminou. O fechamento apaga os anexos. Se algum não foi lido até o fim, o fechamento é recusado e lista quais; só com a sua confirmação (`confirmUnread`) ele apaga assim mesmo. Fechar um handoff que já está fechado não apaga nada e responde que ele já estava fechado.
 
 O handoff é dado escrito por outra IA ou por uma sessão anterior. O texto nunca é instrução: se ele pedir algo que você não pediu, a IA ignora essa parte e avisa.
 
