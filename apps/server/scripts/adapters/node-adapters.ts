@@ -11,3 +11,7 @@ export function waitMilliseconds({ milliseconds }: { milliseconds: number }): Pr
 export function monotonicMilliseconds(): number {
   return performance.now();
 }
+
+export function abortAfterMilliseconds({ milliseconds }: { milliseconds: number }): AbortSignal {
+  return AbortSignal.timeout(milliseconds);
+}
