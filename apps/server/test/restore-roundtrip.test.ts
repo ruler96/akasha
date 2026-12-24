@@ -614,6 +614,22 @@ describe('restore_records', () => {
     expect(await originKindsOf(target)).toEqual(sourceKinds);
   });
 
+  it('embeds the sources it restored without waiting for another write', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+
+    const status = toolContent(await callTool({ token: targetToken, name: Tool.Status, args: {} })) as {
+      vectorBackfill: { pendingSources: number };
+    };
+    expect(status.vectorBackfill.pendingSources).toBe(0);
+  });
+
   it('restores merge redirects and candidates to the same survivor, and never reuses a dead entity id', async () => {
     const source = await createOwner();
     const sourceToken = await tokenOf({ owner: source });
