@@ -107,6 +107,7 @@ export function intakeRoleContextOf({
     roleReadModel: sqlRoleReadModel({ database }),
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
+    edgeTotalSpendCapUsd: 4.5,
     spendLedger: memorySpendLedger(),
     random,
     clock: systemClock,

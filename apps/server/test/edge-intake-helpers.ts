@@ -120,6 +120,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     },
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
+    edgeTotalSpendCapUsd: 4.5,
     spendLedger: memorySpendLedger(),
     random: { uuid: () => crypto.randomUUID(), fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     clock: systemClock,

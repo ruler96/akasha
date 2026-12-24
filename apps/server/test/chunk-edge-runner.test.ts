@@ -14,7 +14,6 @@ import {
   EDGE_MAX_ATTEMPTS,
   EDGE_SPEND_PROVIDER,
   EDGE_SPLIT_MAX_DEPTH,
-  EDGE_TOTAL_SPEND_LIMIT_USD,
   EDGE_WINDOW_MAX_CHARACTERS,
   EDGE_WINDOW_OVERLAP_CHARACTERS,
   EdgeConfidence,
@@ -46,6 +45,7 @@ const NOW = new Date(NOW_MILLISECONDS).toISOString();
 const TODAY_DAY = localDayOf({ milliseconds: NOW_MILLISECONDS, timeZone: 'UTC' });
 const COST_USD = 0.01;
 const DAILY_SPEND_LIMIT_USD = 2;
+const TOTAL_SPEND_LIMIT_USD = 4.5;
 const SOURCE_ID = 'source-work';
 const CONTENT_HASH = 'a'.repeat(64);
 const STEP_CHARACTERS = EDGE_WINDOW_MAX_CHARACTERS - EDGE_WINDOW_OVERLAP_CHARACTERS;
@@ -155,6 +155,7 @@ async function runWith({
   ignoredKinds = DEFAULT_IGNORED_CHUNK_KINDS,
   jobReservationUsd = COST_USD,
   dailySpendLimitUsd = DAILY_SPEND_LIMIT_USD,
+  totalSpendLimitUsd = TOTAL_SPEND_LIMIT_USD,
   sources = readerOf({ source }),
 }: {
   database: SqlDatabase;
@@ -167,6 +168,7 @@ async function runWith({
   ignoredKinds?: ChunkKind[];
   jobReservationUsd?: number;
   dailySpendLimitUsd?: number;
+  totalSpendLimitUsd?: number;
   sources?: ChunkEdgeSourceReader;
 }): Promise<string | null> {
   return runChunkEdgeSlice({
@@ -178,6 +180,7 @@ async function runWith({
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     jobReservationUsd,
     dailySpendLimitUsd,
+    totalSpendLimitUsd,
     ownerIgnoredChunkKinds: ignoredKindsOf({ ignoredKinds }),
     judgments,
     unitOfWork: memoryUnitOfWork(),
@@ -283,12 +286,44 @@ describe('chunk edge runner', () => {
 
   it('stops at the total limit even while the configured daily cap still has room', async () => {
     await withOwnerBrain(async (database) => {
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: EDGE_TOTAL_SPEND_LIMIT_USD });
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const next = await runWith({
         database,
         edgeJobs: await seededJobsOf(),
         extractor,
+        dailySpendLimitUsd: 3,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBe(0);
+      expect(next).toBeNull();
+    });
+  });
+
+  it('keeps running while the total spend is under a configured total cap above the default', async () => {
+    await withOwnerBrain(async (database) => {
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: 4.6 });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      await runWith({
+        database,
+        edgeJobs: await seededJobsOf(),
+        extractor,
+        totalSpendLimitUsd: 6,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBeGreaterThan(0);
+    });
+  });
+
+  it('stops at the configured total cap even while the daily cap still has room', async () => {
+    await withOwnerBrain(async (database) => {
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: 6 });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const next = await runWith({
+        database,
+        edgeJobs: await seededJobsOf(),
+        extractor,
+        totalSpendLimitUsd: 6,
         dailySpendLimitUsd: 3,
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
@@ -335,7 +370,7 @@ describe('chunk edge runner', () => {
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       await edgeJobs.requeueFailed({ at: NOW, skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse });
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: EDGE_TOTAL_SPEND_LIMIT_USD });
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       await runWith({
         database,
@@ -350,7 +385,7 @@ describe('chunk edge runner', () => {
 
   it('stops without calling the model when the total spend has reached the total limit', async () => {
     await withOwnerBrain(async (database) => {
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: EDGE_TOTAL_SPEND_LIMIT_USD });
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = await seededJobsOf();
       const next = await runWith({
@@ -367,7 +402,7 @@ describe('chunk edge runner', () => {
 
   it('does not dispatch a job whose reservation would cross the total limit, and keeps the spend as it was', async () => {
     await withOwnerBrain(async (database) => {
-      const spentBeforeUsd = EDGE_TOTAL_SPEND_LIMIT_USD - 0.02;
+      const spentBeforeUsd = TOTAL_SPEND_LIMIT_USD - 0.02;
       await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: spentBeforeUsd });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = await seededJobsOf();
@@ -385,7 +420,7 @@ describe('chunk edge runner', () => {
 
   it('defers a re-run that would cross the total limit, writes nothing, and keeps the spend as it was', async () => {
     await withOwnerBrain(async (database) => {
-      const spentBeforeUsd = EDGE_TOTAL_SPEND_LIMIT_USD - 0.02;
+      const spentBeforeUsd = TOTAL_SPEND_LIMIT_USD - 0.02;
       await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: spentBeforeUsd });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = await seededJobsOf();

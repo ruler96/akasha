@@ -1,7 +1,6 @@
 import {
   EDGE_SPEND_PROVIDER,
   EDGE_STATUS_FAILURE_LIMIT,
-  EDGE_TOTAL_SPEND_LIMIT_USD,
   EdgeJobState,
   localDayOf,
   type Clock,
@@ -31,6 +30,7 @@ export async function edgeExtractionStatusOf({
   spendLedger,
   ownerTimeZone,
   ownerEdgeCeiling,
+  totalSpendLimitUsd,
 }: {
   edgeJobs: EdgeJobRepository;
   isConfigured: boolean;
@@ -38,6 +38,7 @@ export async function edgeExtractionStatusOf({
   spendLedger: SpendLedger;
   ownerTimeZone: OwnerTimeZone;
   ownerEdgeCeiling: OwnerEdgeCeiling;
+  totalSpendLimitUsd: number;
 }): Promise<EdgeExtractionStatus> {
   const counts = await edgeJobs.countByState();
   const failures = await edgeJobs.failures({ limit: EDGE_STATUS_FAILURE_LIMIT });
@@ -58,7 +59,7 @@ export async function edgeExtractionStatusOf({
     },
     spendTodayUsd,
     spendTotalUsd,
-    spendLimit: spendTotalUsd >= EDGE_TOTAL_SPEND_LIMIT_USD ? EdgeSpendLimit.TotalLimitReached : EdgeSpendLimit.Open,
+    spendLimit: spendTotalUsd >= totalSpendLimitUsd ? EdgeSpendLimit.TotalLimitReached : EdgeSpendLimit.Open,
     failures,
     ceiling: await ownerEdgeCeiling.current(),
   };
