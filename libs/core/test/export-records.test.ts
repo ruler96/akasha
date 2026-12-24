@@ -15,6 +15,7 @@ const OWNER_SCOPE = { role: AgentRole.Owner, allowedBoxes: null };
 const SOURCE_UNIT = 'Cláusula "primeira"\n💬 ';
 const SOURCE_UNITS = 12_000;
 const PAGE_ALLOWANCE_BYTES = 4096;
+const ROW_FETCH_LIMIT_FOR_TEST = 51;
 const ENCODER = new TextEncoder();
 
 function emptyRowsOf(): Record<ExportRecordKind, ExportRow[]> {
@@ -109,6 +110,23 @@ describe('export pages stay within the byte budget', () => {
     const records = pages.flatMap((page) => page.records);
     expect(records.every((record) => !('textPart' in record))).toBe(true);
     expect(joinExportTextParts({ records })).toEqual(records);
+  });
+
+  it('fetches rows in small batches, so a page of large texts never loads them all at once', async () => {
+    const manyTexts = Array.from({ length: 40 }, (_, index) => sourceTextOf({ seed: index + 1 }).slice(0, 20 * 1024));
+    const requestedLimits: number[] = [];
+    const repository = repositoryOf({ rows: { ...emptyRowsOf(), [ExportRecordKind.Source]: sourceRowsOf({ texts: manyTexts }) } });
+    const recordingRepository: ExportRepository = {
+      ...repository,
+      rows: async (request) => {
+        requestedLimits.push(request.limit);
+        return repository.rows(request);
+      },
+    };
+    const pages = await allPagesOf({ repository: recordingRepository, byteBudget, limit: 1000 });
+    const records = joinExportTextParts({ records: pages.flatMap((page) => page.records) });
+    expect(Math.max(...requestedLimits)).toBeLessThanOrEqual(ROW_FETCH_LIMIT_FOR_TEST);
+    expect(records.filter((record) => record.record === ExportRecordKind.Source).map((record) => record.text)).toEqual(manyTexts);
   });
 
   it('refuses a record whose fields cannot fit a page even after the longest one is split', async () => {
