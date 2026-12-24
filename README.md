@@ -135,6 +135,28 @@ Ready-to-paste instructions for a Claude Project and a Grok routine: [connect yo
 
 ### 🧠 Recall on a real archive
 
+Round 7 asks 50 questions about people: who belongs to whom, the path between two people, ties to organizations, how a relationship changed over time, and traps where the right answer is "not in memory". 27 of them have a restricted box as their primary source. The archive is the same as round 6: one person's real archive, 920 sources, migrated with the product's own import.
+
+Four arms answer every question with Claude Sonnet, in batches of 10. One blind judge scores all four answers together under shuffled labels, from 0 to 2 per question, out of 100.
+
+- **Raw files + grep:** the full archive on disk.
+- **ai-memory 3.7.5:** loaded with the same texts.
+- **akasha before unified entities:** the build before the entity cutover.
+- **akasha now:** current main, after the cutover to unified entities (1,052 entities merged into 972, with 80 redirects).
+
+| | Raw files + grep | ai-memory | akasha before | akasha now |
+|---|---|---|---|---|
+| Score, 50 questions (max 100) | 86 | 88 | 89 | **92** |
+| Hallucinations (50 answers) | 2 | **0** | **0** | **0** |
+| Questions from restricted boxes (mean, max 2) | 1.63 | 1.67 | 1.70 | **1.78** |
+| Tool calls per question | **2.78** | 4.78 | 2.88 | 3.24 |
+| Path between two people (mean, max 2) | 1.30 | 1.90 | 1.70 | **2.00** |
+| Ties to organizations (mean, max 2) | 1.80 | 1.80 | 1.80 | **1.90** |
+
+The entity cutover adds 3 points over the build before it. That is just over the judge's ±2 points of run-to-run variation, so read it as a small gain, not a proven one. ai-memory and the earlier akasha build are within that variation. The local brain used for this round holds about 160 relationship edges, against thousands in production, so it is a worst case for akasha on relationship questions. [Method, history and caveats](docs/recall-benchmark.md).
+
+#### Earlier round: 100 general questions
+
 We migrated one person's real archive into akasha with the product's own import: 920 sources, 833 media files, 0 missing, and a lossless round trip. Then we asked 100 questions about that person's life. One AI read the raw files with `grep`. One used only akasha, with hybrid search: keyword matching plus a vector leg over the full text, embedded on Workers AI. One used [ai-memory](https://github.com/akitaonrails/ai-memory) loaded with the same texts. A blind judge saw the answers under shuffled labels and scored each from 0 to 2, out of 200.
 
 | | Raw files + grep | ai-memory | akasha (hybrid) |
