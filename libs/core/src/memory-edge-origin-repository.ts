@@ -1,6 +1,7 @@
 import { isSymmetricRelation } from './relations';
 import { entityOf, type MemoryGraphState } from './memory-graph-repository';
-import type { EdgeKey, EdgeOriginRepository } from './edge-origin';
+import type { EdgeKey, EdgeOriginRepository, EdgeOriginRetirementRequest } from './edge-origin';
+import { FactStatus, ReviewOrigin } from './graph-enums';
 import { memoryWriteOperationOf } from './unit-of-work';
 
 function edgeIdOf({ state, edgeKey }: { state: MemoryGraphState; edgeKey: EdgeKey }): number | undefined {
@@ -18,9 +19,44 @@ function edgeIdOf({ state, edgeKey }: { state: MemoryGraphState; edgeKey: EdgeKe
   )?.id;
 }
 
+function isOlderOriginOf({
+  origin,
+  retirement,
+}: {
+  origin: { sourceId: string; promptVersion: string | null };
+  retirement: EdgeOriginRetirementRequest;
+}): boolean {
+  return origin.sourceId === retirement.sourceId && origin.promptVersion !== null && origin.promptVersion !== retirement.promptVersion;
+}
+
 export function memoryEdgeOriginRepository({ state }: { state: MemoryGraphState }): EdgeOriginRepository {
   return {
-    originOperation: ({ edgeKey, sourceId, windowIndex, windowSha256 }) => {
+    retireOlderOriginsOperation: (retirement) => {
+      let snapshot = state.edgeOrigins;
+      let edgesSnapshot = state.edges;
+      return memoryWriteOperationOf({
+        apply: () => {
+          snapshot = structuredClone(state.edgeOrigins);
+          edgesSnapshot = structuredClone(state.edges);
+          const isRetired = (origin: { sourceId: string; promptVersion: string | null }) => isOlderOriginOf({ origin, retirement });
+          const removableEdgeIds = state.edgeOrigins
+            .filter(isRetired)
+            .map((origin) => origin.edgeId)
+            .filter((edgeId) => !state.edgeOrigins.some((origin) => origin.edgeId === edgeId && !isRetired(origin)))
+            .filter((edgeId) => {
+              const edge = state.edges.find((candidate) => candidate.id === edgeId);
+              return edge !== undefined && (edge.status === FactStatus.Proposed || edge.reviewOrigin === ReviewOrigin.Automatic);
+            });
+          state.edgeOrigins = state.edgeOrigins.filter((origin) => !isRetired(origin));
+          state.edges = state.edges.filter((edge) => !removableEdgeIds.includes(edge.id));
+        },
+        revert: () => {
+          state.edgeOrigins = snapshot;
+          state.edges = edgesSnapshot;
+        },
+      });
+    },
+    originOperation: ({ edgeKey, sourceId, windowIndex, windowSha256, promptVersion }) => {
       let snapshot = state.edgeOrigins;
       return memoryWriteOperationOf({
         apply: () => {
@@ -28,7 +64,11 @@ export function memoryEdgeOriginRepository({ state }: { state: MemoryGraphState 
           const edgeId = edgeIdOf({ state, edgeKey });
           if (edgeId === undefined) return;
           const isDuplicate = state.edgeOrigins.some(
-            (origin) => origin.edgeId === edgeId && origin.sourceId === sourceId && origin.windowIndex === windowIndex,
+            (origin) =>
+              origin.edgeId === edgeId &&
+              origin.sourceId === sourceId &&
+              origin.windowIndex === windowIndex &&
+              origin.promptVersion === promptVersion,
           );
           if (isDuplicate) return;
           if (windowIndex !== null)
@@ -39,6 +79,7 @@ export function memoryEdgeOriginRepository({ state }: { state: MemoryGraphState 
             sourceId,
             windowIndex,
             windowSha256,
+            promptVersion,
           });
         },
         revert: () => {

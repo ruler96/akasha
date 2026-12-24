@@ -4,6 +4,7 @@ import {
   defaultBoxSlug,
   Domain,
   EdgeEligibility,
+  EdgeJobState,
   MediaType,
   Sensitivity,
   Tool,
@@ -11,7 +12,7 @@ import {
   type SqlDatabase,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { callProtocol, callTool, obtainToken, toolContent, toolError } from './client';
+import { callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
 import { withBrain } from './brain';
 import { createOwner, type TestOwner } from './owners';
 import { EDGE_BACKLOG_MAX_LIMIT } from '../src/constants';
@@ -26,6 +27,8 @@ const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
 const ELIGIBLE_TEXT = 'Helena é sócia da Brisa Tecnologia desde 2024';
 const OTHER_ELIGIBLE_TEXT = 'Helena é sócia da Brisa Tecnologia desde 2025';
 const BACKLOG_LIMIT = 10;
+const OLD_CONTENT_SHA256 = 'f'.repeat(64);
+const NOW_INSTANT = '2026-12-23T10:00:00.000Z';
 
 async function rememberNote({
   token,
@@ -162,5 +165,41 @@ describe('edge extraction backlog tool', () => {
       params: { name: Tool.EdgeExtractionBacklog, arguments: {} },
     });
     expect(await response.text()).toContain('not found');
+  });
+});
+
+describe('edge re-run tool', () => {
+  it('is offered to the owner and never to a grant', async () => {
+    const owner = await createOwner();
+    const { access_token: ownerToken } = await obtainToken({ owner, role: AgentRole.Owner });
+    const { access_token: grantToken } = await obtainToken({ owner, role: AgentRole.Mentor });
+    expect((await listTools({ token: ownerToken })).map((tool) => tool.name)).toContain(Tool.EdgeExtractionRerun);
+    expect((await listTools({ token: grantToken })).map((tool) => tool.name)).not.toContain(Tool.EdgeExtractionRerun);
+  });
+
+  it('queues the sources done under an older prompt version and reports how many', async () => {
+    const owner = await createOwner();
+    const { access_token: token } = await obtainToken({ owner, role: AgentRole.Owner });
+    await rememberNote({
+      token,
+      slug: defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal }),
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      text: ELIGIBLE_TEXT,
+    });
+    await withBrain({
+      owner,
+      work: async (database: SqlDatabase) => {
+        await database.run({
+          sql: `INSERT INTO edge_jobs (source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at)
+            SELECT id, ?, 'v2', 'test-model', ?, 1, NULL, 0, NULL, ? FROM sources LIMIT 1`,
+          params: [OLD_CONTENT_SHA256, EdgeJobState.Done, NOW_INSTANT],
+        });
+      },
+    });
+    const content = toolContent(await callTool({ token, name: Tool.EdgeExtractionRerun, args: { limit: BACKLOG_LIMIT } })) as {
+      queued: number;
+    };
+    expect(content).toEqual({ queued: 1 });
   });
 });

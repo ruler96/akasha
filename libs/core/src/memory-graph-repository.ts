@@ -95,6 +95,7 @@ type MemoryEdgeOrigin = {
   sourceId: string;
   windowIndex: number | null;
   windowSha256: string | null;
+  promptVersion: string | null;
 };
 
 export type MemoryGraphState = {

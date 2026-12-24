@@ -444,11 +444,27 @@ describe('legacy origins that cross boxes', () => {
     const CLIENT_EVIDENCE = 'Bruno mora em Recife';
     const { database } = await migratedLegacyDatabase({
       beforeMigration: async (legacyDatabase) => {
+        const fixtureWindows: [string, string][] = [
+          [CAREER_SOURCE_ID, 'a'.repeat(64)],
+          [CLIENT_SOURCE_ID, 'b'.repeat(64)],
+        ];
+        for (const [sourceId, windowSha256] of fixtureWindows) {
+          await legacyDatabase.run({
+            sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
+              VALUES (?, 0, ?, 'conversation', 0, 'full', 'model', 'v1', '2026-12-01T10:00:00.000Z')`,
+            params: [sourceId, windowSha256],
+          });
+        }
         const careerEdge = await legacyDatabase.first<{ id: number }>({
           sql: "SELECT e.id AS id FROM edges e JOIN boxes b ON b.id = e.box_id WHERE b.slug = 'career'",
           params: [],
         });
         if (careerEdge === null) throw new Error('Career edge not seeded');
+        await legacyDatabase.run({
+          sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
+            VALUES (?, 0, ?, 'conversation', 0, 'full', 'model', 'v1', '2026-12-01T10:00:00.000Z')`,
+          params: [CLIENT_SOURCE_ID, 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'],
+        });
         await legacyDatabase.run({
           sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
           params: [careerEdge.id, CLIENT_SOURCE_ID, 'f'.repeat(64)],
@@ -463,6 +479,11 @@ describe('legacy origins that cross boxes', () => {
           params: [],
         });
         if (clientEdge === null) throw new Error('Client edge not seeded');
+        await legacyDatabase.run({
+          sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
+            VALUES (?, 0, ?, 'conversation', 0, 'full', 'model', 'v1', '2026-12-01T10:00:00.000Z')`,
+          params: [CAREER_SOURCE_ID, 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'],
+        });
         await legacyDatabase.run({
           sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
           params: [clientEdge.id, CAREER_SOURCE_ID, 'e'.repeat(64)],

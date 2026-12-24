@@ -252,6 +252,7 @@ async function edgeOperationsOfEdge({
   placement,
   sourceId,
   originModel,
+  promptVersion,
   at,
   today,
   windowIndex,
@@ -266,6 +267,7 @@ async function edgeOperationsOfEdge({
   placement: EdgeSourcePlacement;
   sourceId: string;
   originModel: string;
+  promptVersion: string;
   at: string;
   today: string;
   windowIndex: number;
@@ -279,6 +281,7 @@ async function edgeOperationsOfEdge({
     edgeOriginRepository,
     windowIndex,
     windowSha256,
+    promptVersion,
     request: {
       from: from.reference,
       to: to.reference,
@@ -299,6 +302,7 @@ async function edgeOperationsOfEdge({
       edgeOriginRepository,
       windowIndex,
       windowSha256,
+      promptVersion,
       request: {
         from: from.reference,
         to: { entityId },
@@ -335,6 +339,7 @@ export function edgeWriterOf({
   clock,
   ownerTimeZone,
   originModel,
+  promptVersion,
   relationshipReview,
 }: {
   auditLog: AuditLog;
@@ -347,6 +352,7 @@ export function edgeWriterOf({
   clock: Clock;
   ownerTimeZone: OwnerTimeZone;
   originModel: string;
+  promptVersion: string;
   relationshipReview: OwnerRelationshipReview;
 }): EdgeWriter {
   return {
@@ -362,7 +368,7 @@ export function edgeWriterOf({
       const placedEdges = chunks.flatMap(({ windowIndex, windowSha256, edges }) =>
         edges.map((edge) => ({ edge, windowIndex, windowSha256 })),
       );
-      return placedEdges.reduce<Promise<WriteOperation[]>>(
+      const edgeOperations = placedEdges.reduce<Promise<WriteOperation[]>>(
         async (previous, { edge, windowIndex, windowSha256 }) => [
           ...(await previous),
           ...(await edgeOperationsOfEdge({
@@ -373,6 +379,7 @@ export function edgeWriterOf({
             placement,
             sourceId,
             originModel,
+            promptVersion,
             at,
             today,
             windowIndex,
@@ -382,6 +389,7 @@ export function edgeWriterOf({
         ],
         Promise.resolve([]),
       );
+      return [...(await edgeOperations), edgeOriginRepository.retireOlderOriginsOperation({ sourceId, promptVersion })];
     },
   };
 }

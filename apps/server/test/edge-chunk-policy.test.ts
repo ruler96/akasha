@@ -141,6 +141,7 @@ async function recordOrigins({ origins }: { origins: Origin[] }): Promise<void> 
             sourceId: edge.sourceId,
             windowIndex: 0,
             windowSha256: WINDOW_SHA256,
+            promptVersion: PROMPT_VERSION,
           });
         }),
       );
