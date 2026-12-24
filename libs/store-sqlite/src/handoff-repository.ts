@@ -10,7 +10,9 @@ import {
 } from '@akasha/core';
 import {
   closeHandoffStatement,
+  handoffAttachedSourceIdsStatement,
   handoffPickupsStatement,
+  insertHandoffAttachmentsStatement,
   handoffSummaryStatement,
   insertHandoffStatement,
   recordPickupStatements,
@@ -26,6 +28,7 @@ export function sqlHandoffRepository({ database }: { database: SqlDatabase }): H
     insertHandoff: async ({ handoff }) => {
       const inserted = await database.first<{ id: number }>(insertHandoffStatement(handoff));
       if (inserted === null) throw new Error(HANDOFF_INSERT_MISSING_MESSAGE);
+      await database.run(insertHandoffAttachmentsStatement({ handoffId: inserted.id, sourceIds: handoff.attachedSourceIds }));
       return inserted.id;
     },
     visibleHandoffs: ({ scope, beforeId, limit, since }) =>
@@ -40,6 +43,8 @@ export function sqlHandoffRepository({ database }: { database: SqlDatabase }): H
     recordPickupOperation: ({ handoffId, model, at, keep }) =>
       sqlWriteOperation({ statements: recordPickupStatements({ handoffId, model, at, keep }) }),
     pickups: ({ handoffId }) => database.all<HandoffPickupRecord>(handoffPickupsStatement({ handoffId })),
+    attachedSourceIds: async ({ handoffId }) =>
+      (await database.all<{ sourceId: string }>(handoffAttachedSourceIdsStatement({ handoffId }))).map((row) => row.sourceId),
     closeOperation: ({ scope, handoffId, at }) =>
       sqlWriteOperation({ statements: [closeHandoffStatement({ boxScope: boxScopeOf({ scope }), handoffId, at })] }),
   };

@@ -20,6 +20,7 @@ export const RECORD_IDENTITY_FIELDS: Record<ExportRecordKind | LegacyExportRecor
   [ExportRecordKind.MediaRendition]: ['originalSha256', 'renditionSha256'],
   [ExportRecordKind.Handoff]: ['id'],
   [ExportRecordKind.HandoffPickup]: ['id'],
+  [ExportRecordKind.HandoffAttachment]: ['id'],
   [ExportRecordKind.EntityIdReservation]: ['entityId'],
   [ExportRecordKind.EntityRedirect]: ['fromEntityId'],
   [ExportRecordKind.MergeCandidate]: ['entityAId', 'entityBId', 'reason'],

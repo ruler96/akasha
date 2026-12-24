@@ -344,6 +344,7 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
       sql: 'DELETE FROM entity_aliases_unified WHERE entity_id NOT IN (SELECT entity_id FROM entity_names)',
       params: [],
     },
+    { sql: 'DELETE FROM handoff_attachments WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM sources WHERE id = ?', params: [sourceId] },
     {
       sql: 'DELETE FROM entities_unified WHERE NOT EXISTS (SELECT 1 FROM entity_names WHERE entity_names.entity_id = entities_unified.id)',

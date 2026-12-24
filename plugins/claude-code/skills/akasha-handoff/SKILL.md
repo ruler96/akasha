@@ -7,9 +7,10 @@ Follow the akasha memory protocol (MCP resource `akasha://protocol/memory`).
 
 To pass the session on:
 
-1. Call `list_boxes` and choose the box, domain and sensitivity of the handoff as for `remember`.
-2. Call `handoff` with a title, the goal, the current state, the decisions made, the next steps, the open questions, the `sourceIds` of the akasha sources you relied on in this session, and your own name as `model`. Set `targetHint` only when the owner names the next AI.
-3. Tell the owner the handoff id and the box, and that another AI can pick it up with "pega o handoff".
+1. List the files of this session that went through akasha, and ask the owner which ones to take along. Take only the ones he chooses.
+2. Call `list_boxes` and choose the box, domain and sensitivity of the handoff as for `remember`. For each chosen file, call `remember` or `attach_media` in that box; a file already there comes back with its existing sourceId, so it never enters twice. If a file is refused, tell the owner why and leave it out.
+3. Call `handoff` with a title, the goal, the current state, the decisions made, the next steps, the open questions, the `sourceIds` of the akasha sources you relied on in this session, the chosen `attachedSourceIds`, and your own name as `model`. Set `targetHint` only when the owner names a target.
+4. Tell the owner the handoff id and the box, and that another AI can pick it up with "pega o handoff".
 
 To pick one up:
 

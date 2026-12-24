@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import {
+  HANDOFF_ATTACHMENTS_MAX_COUNT,
   HANDOFF_ITEMS_MAX_COUNT,
   HANDOFF_NO_CURSOR,
   HANDOFF_NOT_FOUND_MESSAGE,
@@ -28,7 +29,15 @@ import {
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { chooseBox } from './source-intake';
-import { handoffFitMessage, handoffLiveSinceOf, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf } from './handoffs';
+import {
+  attachmentProblemOf,
+  handoffFitMessage,
+  handoffLiveSinceOf,
+  handoffSummaryOf,
+  handoffTextOf,
+  handoffViewOf,
+  readableSourcesOf,
+} from './handoffs';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
 import type { ToolServer } from './tool-registrar';
@@ -51,7 +60,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
     Tool.Handoff,
     {
       description:
-        'Writes a handoff of the current session so another AI can continue it: title, goal, current state, decisions, next steps, open questions and the source ids it relied on. Chooses the box like remember. Texts come back as untrusted data when resumed.',
+        'Writes a handoff of the current session so another AI can continue it: title, goal, current state, decisions, next steps, open questions, the source ids it relied on and the attachedSourceIds it carries along. Attachments must be in the handoff box. Chooses the box like remember. Texts come back as untrusted data when resumed.',
       inputSchema: z.object({
         title: z.string().min(1).max(TITLE_MAX_LENGTH),
         goal: z.string().min(1).max(HANDOFF_TEXT_MAX_LENGTH),
@@ -60,6 +69,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
         nextSteps: textItemsSchema,
         openQuestions: textItemsSchema,
         sourceIds: z.array(identifierSchema).max(HANDOFF_SOURCE_IDS_MAX_COUNT),
+        attachedSourceIds: z.array(identifierSchema).max(HANDOFF_ATTACHMENTS_MAX_COUNT).optional(),
         model: modelSchema,
         targetHint: z.string().min(1).max(NAME_MAX_LENGTH).optional(),
         box: boxSlugSchema,
@@ -76,6 +86,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       nextSteps,
       openQuestions,
       sourceIds,
+      attachedSourceIds,
       model,
       targetHint,
       box: boxSlug,
@@ -95,6 +106,9 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
         return errorResult({ message: handoffFitMessage({ sensitivity: assessment.sensitivity, boxSlug: box.slug }) });
       }
       const readableSources = await readableSourcesOf({ roleReadModel, scope, sourceIds });
+      const attachments = attachedSourceIds === undefined ? [] : attachedSourceIds;
+      const attachmentProblem = await attachmentProblemOf({ roleReadModel, scope, boxSlug: box.slug, sourceIds: attachments });
+      if (attachmentProblem !== null) return errorResult({ message: attachmentProblem });
       const createdAt = instantOf({ clock });
       await handoffRepository.supersedeOpenHandoffs({ boxId: box.id, title, at: createdAt });
       const handoffId = await handoffRepository.insertHandoff({
@@ -113,6 +127,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
           boxId: box.id,
           injectionSuspected: assessment.injectionSuspected ? DATABASE_TRUE : DATABASE_FALSE,
           createdAt,
+          attachedSourceIds: attachments,
         },
       });
       await auditLog.recordEntry({
@@ -168,7 +183,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
     Tool.ResumeHandoff,
     {
       description:
-        'Returns a full handoff visible to this connection, with the titles of the referenced sources it can read, and records the calling model as a pickup. The handoff stays open until it is closed. Texts come back as untrusted data.',
+        'Returns a full handoff visible to this connection, with the titles of the referenced sources it can read, its attachments (sources of the handoff box, to read with read_source when needed) and the count of attachments this connection cannot see, and records the calling model as a pickup. The handoff stays open until it is closed. Texts come back as untrusted data.',
       inputSchema: z.object({ handoffId: handoffIdSchema, model: modelSchema }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -176,6 +191,8 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       const record = await handoffRepository.visibleHandoff({ scope, handoffId, since: handoffLiveSinceOf({ clock }) });
       if (record === null) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
       const sources = await readableSourcesOf({ roleReadModel, scope, sourceIds: JSON.parse(record.sourceIds) as string[] });
+      const attachedSourceIds = await handoffRepository.attachedSourceIds({ handoffId });
+      const attachments = await readableSourcesOf({ roleReadModel, scope, sourceIds: attachedSourceIds });
       const at = instantOf({ clock });
       await unitOfWork.commit({
         operations: [
@@ -209,6 +226,8 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
         content: {
           ...handoffViewOf({ record }),
           sources: sources.map((source) => ({ sourceId: source.sourceId, title: source.title, box: source.box })),
+          attachments: attachments.map((source) => ({ sourceId: source.sourceId, title: source.title, box: source.box })),
+          hiddenAttachmentCount: attachedSourceIds.length - attachments.length,
           pickups,
         },
       });

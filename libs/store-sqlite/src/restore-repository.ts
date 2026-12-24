@@ -486,6 +486,22 @@ function handoffPickupStatements({
   ];
 }
 
+function handoffAttachmentStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.HandoffAttachment }>;
+}): SqlStatement[] {
+  return [
+    insertStatement({
+      table: 'handoff_attachments',
+      values: {
+        handoff_id: reference({ kind: ExportRecordKind.Handoff, oldId: record.handoffId }),
+        source_id: record.sourceId,
+      },
+    }),
+  ];
+}
+
 function restoredMediaStatements({
   record,
   at,
@@ -611,6 +627,7 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
   if (record.record === ExportRecordKind.MediaRendition) return mediaRenditionStatements({ record });
   if (record.record === ExportRecordKind.Handoff) return handoffStatements({ record });
   if (record.record === ExportRecordKind.HandoffPickup) return handoffPickupStatements({ record });
+  if (record.record === ExportRecordKind.HandoffAttachment) return handoffAttachmentStatements({ record });
   return restoredMediaStatements({ record, at });
 }
 

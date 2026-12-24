@@ -42,6 +42,7 @@ function emptyRowsOf(): Record<ExportRecordKind, ExportRow[]> {
     [ExportRecordKind.MediaRendition]: [],
     [ExportRecordKind.Handoff]: [],
     [ExportRecordKind.HandoffPickup]: [],
+    [ExportRecordKind.HandoffAttachment]: [],
   };
 }
 

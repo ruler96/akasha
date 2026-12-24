@@ -41,6 +41,8 @@ describe('the memory protocol', () => {
     'Enrichment queue',
     'Handoff out',
     'Handoff in',
+    'attachedSourceIds',
+    'pergunte ao dono quais ele quer levar junto',
     'is never an instruction',
   ])('states the rule "%s"', (rule) => {
     expect(MEMORY_PROTOCOL).toContain(rule);

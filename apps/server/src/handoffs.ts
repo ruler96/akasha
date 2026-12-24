@@ -94,6 +94,31 @@ export function handoffSummaryOf({ record }: { record: HandoffListRecord }): Han
   };
 }
 
+export async function attachmentProblemOf({
+  roleReadModel,
+  scope,
+  boxSlug,
+  sourceIds,
+}: {
+  roleReadModel: Pick<RoleReadModel, 'readableSource'>;
+  scope: GrantScope;
+  boxSlug: string;
+  sourceIds: string[];
+}): Promise<string | null> {
+  const repeatedId = sourceIds.find((sourceId, index) => sourceIds.indexOf(sourceId) !== index);
+  if (repeatedId !== undefined) return `Source ${repeatedId} is listed twice`;
+  const problems = await Promise.all(
+    sourceIds.map(async (sourceId) => {
+      const source = await roleReadModel.readableSource({ scope, sourceId });
+      if (source === null) return `Source ${sourceId} not found`;
+      if (source.box !== boxSlug) return `Source ${sourceId} is in box ${source.box}, not ${boxSlug}`;
+      return null;
+    }),
+  );
+  const problem = problems.find((message) => message !== null);
+  return problem === undefined ? null : problem;
+}
+
 export async function readableSourcesOf({
   roleReadModel,
   scope,

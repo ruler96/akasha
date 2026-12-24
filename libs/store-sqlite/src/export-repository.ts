@@ -153,6 +153,11 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
     from: 'handoff_pickups t',
     columns: 't.id AS id, t.handoff_id AS handoffId, t.model AS model, t.picked_up_at AS pickedUpAt',
   },
+  [ExportRecordKind.HandoffAttachment]: {
+    table: 'handoff_attachments',
+    from: 'handoff_attachments t',
+    columns: 't.id AS id, t.handoff_id AS handoffId, t.source_id AS sourceId',
+  },
 };
 
 export function exportRowsStatement({

@@ -296,6 +296,13 @@ const restoreHandoffPickupSchema = z.strictObject({
   pickedUpAt: z.string(),
 });
 
+const restoreHandoffAttachmentSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.HandoffAttachment),
+  id: identifier,
+  handoffId: identifier,
+  sourceId: z.string().min(1),
+});
+
 export const exportFormatSchema = z.strictObject({
   record: z.literal(ExportFormatKind.Format),
   version: z.number().int(),
@@ -321,6 +328,7 @@ export const restoreRecordSchema = z.discriminatedUnion('record', [
   restoreMediaRenditionSchema,
   restoreHandoffSchema,
   restoreHandoffPickupSchema,
+  restoreHandoffAttachmentSchema,
   restoreEntityIdReservationSchema,
   restoreEntityRedirectSchema,
   restoreMergeCandidateSchema,

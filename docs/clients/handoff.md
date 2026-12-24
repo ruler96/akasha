@@ -12,6 +12,8 @@ Quando você pede o handoff, a IA chama `handoff` com:
 - os `sourceIds` das fontes do akasha em que ela se apoiou;
 - o nome dela (o campo `model`) e a caixa, o domínio e a sensibilidade, escolhidos como em `remember`.
 
+Antes disso, a IA lista os arquivos desta conversa que passaram pelo akasha e pergunta quais você quer levar junto. Só os escolhidos entram, como `attachedSourceIds`: cada um vai para a caixa do handoff pelo mesmo caminho de `remember` ou `attach_media`. Um arquivo que já está na caixa não entra de novo; a IA usa o id que ele já tem. Se um arquivo for recusado, a IA diz o motivo e deixa ele de fora. Os anexos precisam estar na caixa do handoff.
+
 O servidor grava o texto, marca se detectou algo suspeito de injeção e devolve o id do handoff. A IA diz o id e a caixa para você.
 
 Um handoff novo com o mesmo título, na mesma caixa, fecha o handoff anterior com esse título: a versão mais nova é a que fica aberta.
@@ -29,7 +31,7 @@ Se você disser para qual IA é o handoff, a IA grava esse nome em `targetHint`,
 ## Pegar um handoff
 
 1. A IA chama `handoffs`, que lista os handoffs abertos que esta conexão pode ver, do mais novo para o mais antigo.
-2. Ela chama `resume_handoff` para o que você indicar, ou o mais novo, com o próprio nome como `model`. O servidor registra essa retirada no handoff.
+2. Ela chama `resume_handoff` para o que você indicar, ou o mais novo, com o próprio nome como `model`. O servidor registra essa retirada no handoff e devolve os anexos que esta conexão pode ver, com título e caixa. Anexos de caixas que a conexão não enxerga não aparecem: o servidor só informa quantos são (`hiddenAttachmentCount`).
 3. Ela continua do estado atual e dos próximos passos, e diz o que aproveitou. Antes de se apoiar nos detalhes, lê cada fonte citada com `read_sources`.
 4. Ela chama `close_handoff` só quando você disser que o trabalho terminou. Um handoff retomado continua aberto até lá.
 

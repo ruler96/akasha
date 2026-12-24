@@ -327,6 +327,10 @@ function handoffStatements(): SqlStatement[] {
       sql: 'INSERT INTO handoff_pickups (id, handoff_id, model, picked_up_at) VALUES (1, 1, ?, ?)',
       params: [SEED_MODEL, SEED_INSTANT],
     },
+    {
+      sql: 'INSERT INTO handoff_attachments (id, handoff_id, source_id) VALUES (1, 1, ?)',
+      params: [source.id],
+    },
   ];
 }
 
