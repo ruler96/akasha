@@ -111,6 +111,13 @@ export function memoryHandoffRepository({ boxes }: { boxes: BoxRecord[] }): Memo
       if (handoff === undefined) return [];
       return handoff.pickups;
     },
+    closedHandoffVisible: async ({ scope, handoffId }) => {
+      const handoff = state.handoffs.find((candidate) => candidate.id === handoffId);
+      return handoff !== undefined && handoff.closedAt !== null && isRowInScope({ scope, row: handoff, boxes });
+    },
+    discardHandoff: async ({ handoffId }) => {
+      state.handoffs = state.handoffs.filter((handoff) => handoff.id !== handoffId);
+    },
     closeOperation: ({ scope, handoffId, at }) =>
       operationOf({
         apply: () => {

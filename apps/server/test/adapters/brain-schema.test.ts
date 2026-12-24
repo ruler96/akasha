@@ -119,6 +119,7 @@ const PREVIOUS_SHAPE_TABLES = [
   'edge_origins',
   'edge_chunk_judgments',
   'edge_jobs',
+  'handoff_attachments',
   'handoff_pickups',
   'handoffs',
   'media_split_progress',

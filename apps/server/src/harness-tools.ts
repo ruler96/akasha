@@ -33,11 +33,27 @@ import {
   BRIEF_TEXT_MAX_CHARACTERS,
 } from './harness-constants';
 import { handoffBriefLineOf, handoffLiveSinceOf } from './handoffs';
+import { sweepExpiredAttachmentsOf } from './handoff-attachments';
 import { notImportedBriefLineOf, notImportedLiveSinceOf } from './not-imported';
 import { instantOf, todayIsoDate } from './time';
 
 function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
+}
+
+async function handoffAttachmentBytesOf({
+  context,
+}: {
+  context: Pick<RoleContext, 'clock' | 'handoffAttachmentBlobs' | 'handoffAttachmentRepository' | 'scope' | 'unitOfWork'>;
+}): Promise<number> {
+  const since = handoffLiveSinceOf({ clock: context.clock });
+  await sweepExpiredAttachmentsOf({
+    repository: context.handoffAttachmentRepository,
+    blobs: context.handoffAttachmentBlobs,
+    unitOfWork: context.unitOfWork,
+    since,
+  });
+  return context.handoffAttachmentRepository.openBytes({ scope: context.scope, since });
 }
 
 async function vectorBackfillOf({ context }: { context: Pick<RoleContext, 'embeddingBackfill' | 'embeddingSpend' | 'ownerTimeZone'> }) {
@@ -60,6 +76,8 @@ type HarnessToolsContext = Pick<
   | 'database'
   | 'embeddingBackfill'
   | 'embeddingSpend'
+  | 'handoffAttachmentBlobs'
+  | 'handoffAttachmentRepository'
   | 'handoffRepository'
   | 'harnessReadModel'
   | 'notImportedRepository'
@@ -68,13 +86,25 @@ type HarnessToolsContext = Pick<
   | 'ownerIgnoredChunkKinds'
   | 'ownerRelationshipReview'
   | 'ownerTimeZone'
+  | 'unitOfWork'
   | 'roleReadModel'
   | 'scope'
   | 'userLocale'
 >;
 
 export function registerHarnessTools({ server, context }: { server: ToolServer; context: HarnessToolsContext }): void {
-  const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
+  const {
+    database,
+    scope,
+    connection,
+    handoffRepository,
+    handoffAttachmentBlobs,
+    handoffAttachmentRepository,
+    harnessReadModel,
+    roleReadModel,
+    notImportedRepository,
+    boxRepository,
+  } = context;
 
   server.registerTool(
     Tool.Brief,
@@ -224,6 +254,7 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
           boxes,
           pendingEnrichment,
           userLocale: context.userLocale,
+          handoffAttachmentBytes: await handoffAttachmentBytesOf({ context }),
           ...(scope.role === AgentRole.Owner
             ? {
                 vectorBackfill,

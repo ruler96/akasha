@@ -10,6 +10,8 @@ import {
 } from '@akasha/core';
 import {
   closeHandoffStatement,
+  closedHandoffVisibleStatement,
+  discardHandoffStatement,
   handoffPickupsStatement,
   handoffSummaryStatement,
   insertHandoffStatement,
@@ -40,6 +42,11 @@ export function sqlHandoffRepository({ database }: { database: SqlDatabase }): H
     recordPickupOperation: ({ handoffId, model, at, keep }) =>
       sqlWriteOperation({ statements: recordPickupStatements({ handoffId, model, at, keep }) }),
     pickups: ({ handoffId }) => database.all<HandoffPickupRecord>(handoffPickupsStatement({ handoffId })),
+    closedHandoffVisible: async ({ scope, handoffId }) =>
+      (await database.first<{ id: number }>(closedHandoffVisibleStatement({ boxScope: boxScopeOf({ scope }), handoffId }))) !== null,
+    discardHandoff: async ({ handoffId }) => {
+      await database.run(discardHandoffStatement({ handoffId }));
+    },
     closeOperation: ({ scope, handoffId, at }) =>
       sqlWriteOperation({ statements: [closeHandoffStatement({ boxScope: boxScopeOf({ scope }), handoffId, at })] }),
   };

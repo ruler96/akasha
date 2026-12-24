@@ -7,6 +7,7 @@ const BRAIN_BINDING = /\bBRAIN\b|\bBindingName\.Brain\b/;
 const CONFIGURATION_MODULE = '../src/configuration.ts';
 const MEDIA_BUCKET = /\.MEDIA\b/;
 const BLOB_STORE_MODULE = '../src/adapters/media-blob-store.ts';
+const HANDOFF_BLOB_STORE_MODULE = '../src/adapters/handoff-attachment-blobs.ts';
 const OBJECT_ID_FACTORIES = /\b(idFromName|idFromString|newUniqueId|getByName|getExisting)\b/;
 const NAMESPACE_TYPE = /\bDurableObjectNamespace\b/;
 const REMOVED_SECRET = /OWNER_SECRET/;
@@ -35,7 +36,9 @@ describe('static guard on the server source', () => {
   });
 
   it('only the blob store adapter reaches the MEDIA bucket', () => {
-    expect(filesMatching({ pattern: MEDIA_BUCKET, allowed: [BLOB_STORE_MODULE, ENVIRONMENT_DECLARATION] })).toEqual([]);
+    expect(
+      filesMatching({ pattern: MEDIA_BUCKET, allowed: [BLOB_STORE_MODULE, HANDOFF_BLOB_STORE_MODULE, ENVIRONMENT_DECLARATION] }),
+    ).toEqual([]);
   });
 
   it('only the routing module turns an owner id into an object id', () => {
