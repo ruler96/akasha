@@ -5,7 +5,18 @@ import { ExportFormatKind, ExportRecordKind } from './export-records';
 import { MediaJobStatus } from './media-extraction';
 import { MediaPreparationStatus, MediaRenderer } from './media-preparation';
 import { boxSlugSchema, mediaSha256Schema } from './path-schemas';
-import { CommitmentStatus, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, ReviewOrigin } from './graph-enums';
+import {
+  CandidateReason,
+  CandidateStatus,
+  CommitmentStatus,
+  EnrichmentStatus,
+  EntityKind,
+  EvidenceKind,
+  FactStatus,
+  MergeOrigin,
+  ReviewOrigin,
+  ReviewState,
+} from './graph-enums';
 import { ChunkKind } from './chunk-kind';
 import { ChunkJudgmentStage } from './chunk-judgment';
 
@@ -133,6 +144,24 @@ const restoreEdgeChunkJudgmentSchema = z.strictObject({
   promptVersion: z.string(),
   judgedAt: z.string(),
 });
+const restoreEntityRedirectSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.EntityRedirect),
+  fromEntityId: identifier,
+  toEntityId: identifier,
+  mergeOrigin: z.enum(MergeOrigin),
+  reviewState: z.enum(ReviewState),
+  migrationRun: z.number().int().min(0),
+  createdAt: z.string(),
+});
+const restoreMergeCandidateSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.MergeCandidate),
+  entityAId: identifier,
+  boxAId: identifier,
+  entityBId: identifier,
+  boxBId: identifier,
+  reason: z.enum(CandidateReason),
+  status: z.enum(CandidateStatus),
+});
 const restoreEdgeSchema = z.strictObject({
   record: z.literal(ExportRecordKind.Edge),
   id: identifier,
@@ -252,6 +281,8 @@ export const restoreRecordSchema = z.discriminatedUnion('record', [
   restoreMediaRenditionSchema,
   restoreHandoffSchema,
   restoreHandoffPickupSchema,
+  restoreEntityRedirectSchema,
+  restoreMergeCandidateSchema,
 ]);
 
 export type RestoreRecord = z.infer<typeof restoreRecordSchema>;

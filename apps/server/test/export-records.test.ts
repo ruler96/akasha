@@ -57,6 +57,8 @@ describe('export_records', () => {
               ExportRecordKind.Edge,
               ExportRecordKind.EdgeOrigin,
               ExportRecordKind.EdgeChunkJudgment,
+              ExportRecordKind.EntityRedirect,
+              ExportRecordKind.MergeCandidate,
               ExportRecordKind.SourceMedia,
               ExportRecordKind.MediaJob,
               ExportRecordKind.MediaPreparation,
