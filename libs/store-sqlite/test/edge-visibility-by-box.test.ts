@@ -15,7 +15,7 @@ import {
 import { insertChunkJudgmentStatement } from '../src/chunk-judgment-statements';
 import { insertEdgeStatement, intakeStatements } from '../src/graph-statements';
 import { sqlGraphReadModel } from '../src/sql-graph-read-model';
-import { boxIdBySlug, BoxSeed, CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, seedBoxEntity, seedBoxes } from './box-fixture';
+import { boxIdBySlug, type BoxSeed, CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, seedBoxEntity, seedBoxes } from './box-fixture';
 import { scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
