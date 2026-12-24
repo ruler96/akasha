@@ -6,6 +6,7 @@ import {
   ConnectionBoxMode,
   Domain,
   EdgeEligibility,
+  EdgeRejectionReason,
   IMPORT_BATCH_MAX_ITEMS,
   ImportOutcome,
   judgedKindCountsOf,
@@ -37,6 +38,19 @@ const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
 };
+const NO_REJECTED: Record<EdgeRejectionReason, number> = {
+  [EdgeRejectionReason.From]: 0,
+  [EdgeRejectionReason.Relation]: 0,
+  [EdgeRejectionReason.Label]: 0,
+  [EdgeRejectionReason.To]: 0,
+  [EdgeRejectionReason.Evidence]: 0,
+  [EdgeRejectionReason.ValidFrom]: 0,
+  [EdgeRejectionReason.Confidence]: 0,
+  [EdgeRejectionReason.Unreadable]: 0,
+  [EdgeRejectionReason.Ungrounded]: 0,
+  [EdgeRejectionReason.Placeholder]: 0,
+  [EdgeRejectionReason.SelfLink]: 0,
+};
 const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
 
 type BacklogOutcome = {
@@ -44,6 +58,7 @@ type BacklogOutcome = {
   alreadyQueued: number;
   ineligible: number;
   ineligibleByReason: Record<EdgeIneligibility, number>;
+  rejectedByReason: Record<EdgeRejectionReason, number>;
   remaining: number;
   byJudgedKind: Record<ChunkKind, Record<KindVisibility, number>>;
 };
@@ -117,6 +132,7 @@ describe('edge extraction backlog on a large brain', () => {
         alreadyQueued: SEEDED_SOURCE_COUNT,
         ineligible: 0,
         ineligibleByReason: NO_INELIGIBLE,
+        rejectedByReason: NO_REJECTED,
         remaining: 0,
         byJudgedKind: NO_JUDGED_KINDS,
       });

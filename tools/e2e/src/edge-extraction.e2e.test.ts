@@ -9,6 +9,7 @@ import {
   ConnectionBoxMode,
   Domain,
   EdgeEligibility,
+  EdgeRejectionReason,
   EdgeJobState,
   judgedKindCountsOf,
   KindVisibility,
@@ -66,6 +67,16 @@ const MEDIA_EDGE = {
   validFrom: null,
   confidence: EdgeConfidence.Implied,
 };
+const REFUSED_TEXT = 'Marta coordena a equipe de produto e participa da reunião de planejamento da empresa Atlas.';
+const REFUSED_EDGE = {
+  from: 'Marta',
+  relation: RelationKind.WorksWith,
+  label: RelationKind.WorksWith,
+  to: 'Atlas',
+  evidence: 'Marta lidera a empresa Atlas',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
+};
 const TWO_WINDOW_TEXT = 'Marta trabalha com João na empresa Atlas. Rafael é cliente da padaria do bairro. '.repeat(400);
 const FIRST_WINDOW_EDGE = {
   from: 'Marta',
@@ -94,6 +105,19 @@ const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
 };
+const NO_REJECTED: Record<EdgeRejectionReason, number> = {
+  [EdgeRejectionReason.From]: 0,
+  [EdgeRejectionReason.Relation]: 0,
+  [EdgeRejectionReason.Label]: 0,
+  [EdgeRejectionReason.To]: 0,
+  [EdgeRejectionReason.Evidence]: 0,
+  [EdgeRejectionReason.ValidFrom]: 0,
+  [EdgeRejectionReason.Confidence]: 0,
+  [EdgeRejectionReason.Unreadable]: 0,
+  [EdgeRejectionReason.Ungrounded]: 0,
+  [EdgeRejectionReason.Placeholder]: 0,
+  [EdgeRejectionReason.SelfLink]: 0,
+};
 const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
 
 type BacklogOutcome = {
@@ -101,6 +125,7 @@ type BacklogOutcome = {
   alreadyQueued: number;
   ineligible: number;
   ineligibleByReason: Record<EdgeIneligibility, number>;
+  rejectedByReason: Record<EdgeRejectionReason, number>;
   remaining: number;
   byJudgedKind: Record<ChunkKind, Record<KindVisibility, number>>;
 };
@@ -191,6 +216,7 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       alreadyQueued: 1,
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
+      rejectedByReason: NO_REJECTED,
       remaining: 0,
       byJudgedKind: { ...NO_JUDGED_KINDS, [ChunkKind.Conversation]: { [KindVisibility.Visible]: 1, [KindVisibility.Ignored]: 0 } },
     });
@@ -268,6 +294,26 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       expect(backlog.enqueued).toBe(0);
     },
     EXTRACTION_TIMEOUT_MILLISECONDS * 3,
+  );
+
+  it(
+    'counts the edges the server refused by reason on the backlog',
+    async () => {
+      stub.answer({ edges: [REFUSED_EDGE], kind: ChunkKind.Conversation });
+      await rememberOf({ text: REFUSED_TEXT });
+      await vi.waitFor(
+        async () => {
+          const backlog = await contentOfCall<BacklogOutcome>({
+            token: owner.accessToken,
+            name: Tool.EdgeExtractionBacklog,
+            args: { limit: BACKLOG_LIMIT },
+          });
+          expect(backlog.rejectedByReason).toEqual({ ...NO_REJECTED, [EdgeRejectionReason.Ungrounded]: 1 });
+        },
+        { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
+      );
+    },
+    EXTRACTION_TIMEOUT_MILLISECONDS,
   );
 
   it(

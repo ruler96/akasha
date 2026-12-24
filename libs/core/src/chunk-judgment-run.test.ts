@@ -12,6 +12,7 @@ import {
 } from './edge-extractor-port';
 import { memoryChunkJudgmentRepository } from './memory-chunk-judgment-repository';
 import { VerificationLanguage } from './verification-language';
+import { EdgeRejectionReason } from './edge-extractor-port';
 
 const STEP_CHARACTERS = EDGE_WINDOW_MAX_CHARACTERS - EDGE_WINDOW_OVERLAP_CHARACTERS;
 const JUDGE: ChunkJudgmentIdentity = { model: 'judge-model', promptVersion: 'judge-v1' };
@@ -178,6 +179,7 @@ describe('judging the chunks of a source', () => {
       invalidPath: null,
       chunks: [],
       newJudgments: [],
+      rejections: [],
       costUsd: 0,
     });
   });
@@ -220,7 +222,7 @@ describe('judging the chunks of a source', () => {
       extract: async () => ({
         kind: ChunkKind.PersonalNote,
         edges: [],
-        rejections: [{ reason: 'validFrom', count: 1 }],
+        rejections: [{ reason: EdgeRejectionReason.ValidFrom, count: 1 }],
         costUsd: COST_USD,
       }),
     };
@@ -237,6 +239,6 @@ describe('judging the chunks of a source', () => {
       extractor: models,
       extractionIdentity: EXTRACTION,
     });
-    expect(outcome).toMatchObject({ status: ChunkRunStatus.Judged, rejections: [{ reason: 'validFrom', count: 2 }] });
+    expect(outcome).toMatchObject({ status: ChunkRunStatus.Judged, rejections: [{ reason: EdgeRejectionReason.ValidFrom, count: 2 }] });
   });
 });

@@ -17,6 +17,7 @@ import {
   EdgeExtractionFailureReason,
   EdgeConfidence,
   EdgeJobState,
+  EdgeRejectionReason,
   Sensitivity,
   VerificationLanguage,
   constantOwnerEdgeCeilingOf,
@@ -426,6 +427,36 @@ describe('chunk edge runner', () => {
       expect(writer.writes).toEqual([
         { sourceId: SOURCE_ID, edges: [PARTIAL_EDGE] },
         { sourceId: SOURCE_ID, edges: [PARTIAL_EDGE] },
+      ]);
+    });
+  });
+
+  it('keeps the edges the model proposed and the server refused, counted by reason on their job', async () => {
+    await withOwnerBrain(async (database) => {
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const refusingExtractor = {
+        ...extractor,
+        extract: async () => ({
+          kind: ChunkKind.Conversation,
+          edges: [],
+          rejections: [
+            { reason: EdgeRejectionReason.Evidence, count: 2 },
+            { reason: EdgeRejectionReason.Ungrounded, count: 1 },
+          ],
+          costUsd: COST_USD,
+        }),
+      };
+      const edgeJobs = await seededJobsOf();
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: refusingExtractor,
+        writer: recordingWriter(),
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(await edgeJobs.rejectionCountsByReason()).toEqual([
+        { reason: EdgeRejectionReason.Evidence, count: 2 },
+        { reason: EdgeRejectionReason.Ungrounded, count: 1 },
       ]);
     });
   });

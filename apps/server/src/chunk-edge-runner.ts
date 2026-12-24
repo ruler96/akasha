@@ -217,7 +217,11 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       })
     : [];
   await unitOfWork.commit({
-    operations: [...edgeOperations, ...outcome.newJudgments.map((judgment) => judgments.saveOperation(judgment))],
+    operations: [
+      ...edgeOperations,
+      ...outcome.newJudgments.map((judgment) => judgments.saveOperation(judgment)),
+      ...outcome.rejections.map((rejection) => edgeJobs.rejectionOperation({ edgeJobId: job.id, rejection })),
+    ],
   });
   if (outcome.status === ChunkRunStatus.Judged) {
     await edgeJobs.finish({

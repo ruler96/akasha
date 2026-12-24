@@ -1,4 +1,4 @@
-import { EdgeJobState, type ChunkJudgmentIdentity, type SqlStatement } from '@akasha/core';
+import { EdgeJobState, type ChunkJudgmentIdentity, type EdgeRejection, type SqlStatement } from '@akasha/core';
 
 export function rerunCandidatesStatement({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }): SqlStatement {
   return {
@@ -137,6 +137,18 @@ export function failedEdgeJobsStatement({ limit }: { limit: number }): SqlStatem
     sql: 'SELECT source_id AS sourceId, last_error AS lastError FROM edge_jobs WHERE state = ? ORDER BY updated_at DESC LIMIT ?',
     params: [EdgeJobState.Failed, limit],
   };
+}
+
+export function rejectionStatement({ edgeJobId, rejection }: { edgeJobId: number; rejection: EdgeRejection }): SqlStatement {
+  return {
+    sql: `INSERT INTO edge_job_rejections (edge_job_id, reason, count) VALUES (?, ?, ?)
+      ON CONFLICT (edge_job_id, reason) DO UPDATE SET count = excluded.count`,
+    params: [edgeJobId, rejection.reason, rejection.count],
+  };
+}
+
+export function rejectionCountsStatement(): SqlStatement {
+  return { sql: 'SELECT reason, SUM(count) AS count FROM edge_job_rejections GROUP BY reason ORDER BY reason', params: [] };
 }
 
 export function queuedEdgeKeysStatement({ model }: { model: string }): SqlStatement {

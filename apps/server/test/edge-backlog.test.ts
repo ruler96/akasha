@@ -1,6 +1,7 @@
 import {
   ChunkKind,
   EdgeJobState,
+  EdgeRejectionReason,
   memoryEdgeJobRepository,
   DEFAULT_IGNORED_CHUNK_KINDS,
   EdgeEligibility,
@@ -13,6 +14,7 @@ import {
   type EdgeIneligibility,
   type EdgeJobKey,
   type EdgeJobRepository,
+  type EdgeRejection,
   type EdgeSourceCatalog,
   type NewEdgeJob,
 } from '@akasha/core';
@@ -26,6 +28,19 @@ const GROWN_TEXT = `${ELIGIBLE_TEXT}\n\nTranscricao do audio: a Ana aceitou revi
 const RAW_INTAKE_HASH = 'd'.repeat(64);
 const AT = '2026-12-22T10:00:00.000Z';
 const LIMIT = 5;
+const NO_REJECTED: Record<EdgeRejectionReason, number> = {
+  [EdgeRejectionReason.From]: 0,
+  [EdgeRejectionReason.Relation]: 0,
+  [EdgeRejectionReason.Label]: 0,
+  [EdgeRejectionReason.To]: 0,
+  [EdgeRejectionReason.Evidence]: 0,
+  [EdgeRejectionReason.ValidFrom]: 0,
+  [EdgeRejectionReason.Confidence]: 0,
+  [EdgeRejectionReason.Unreadable]: 0,
+  [EdgeRejectionReason.Ungrounded]: 0,
+  [EdgeRejectionReason.Placeholder]: 0,
+  [EdgeRejectionReason.SelfLink]: 0,
+};
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
@@ -72,9 +87,18 @@ async function keyOf({ sourceId, text }: { sourceId: string; text: string }): Pr
   return { sourceId, contentSha256: await sha256Hex({ text }) };
 }
 
-function jobRepositoryOf({ queuedKeys, enqueued }: { queuedKeys: EdgeJobKey[]; enqueued: string[] }): EdgeJobRepository {
+function jobRepositoryOf({
+  queuedKeys,
+  enqueued,
+  rejections = [],
+}: {
+  queuedKeys: EdgeJobKey[];
+  enqueued: string[];
+  rejections?: EdgeRejection[];
+}): EdgeJobRepository {
   return {
     queuedKeys: () => Promise.resolve(queuedKeys),
+    rejectionCountsByReason: () => Promise.resolve(rejections),
     enqueueAll: ({ jobs }: { jobs: NewEdgeJob[] }) => {
       enqueued.push(...jobs.map((job) => job.sourceId));
       return Promise.resolve();
@@ -113,6 +137,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: SOURCE_COUNT - LIMIT,
+      rejectedByReason: NO_REJECTED,
       byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual(sources.slice(0, LIMIT).map((source) => source.sourceId));
@@ -145,10 +170,37 @@ describe('enqueueEdgeBacklogOf', () => {
       alreadyQueued: 1,
       ineligible: 1,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.EmptyText]: 1 },
+      rejectedByReason: NO_REJECTED,
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual([sourceIdOf({ index: 1 }), sourceIdOf({ index: 2 })]);
+  });
+
+  it('reports the edge rejections of the jobs by reason, and zero for the reasons never refused', async () => {
+    const backlog = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources: [], requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({
+        queuedKeys: [],
+        enqueued: [],
+        rejections: [
+          { reason: EdgeRejectionReason.Evidence, count: 3 },
+          { reason: EdgeRejectionReason.Ungrounded, count: 4 },
+        ],
+      }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    });
+
+    expect(backlog.rejectedByReason).toEqual({
+      ...NO_REJECTED,
+      [EdgeRejectionReason.Evidence]: 3,
+      [EdgeRejectionReason.Ungrounded]: 4,
+    });
   });
 
   it('queues the intimate and secret sources when the owner ceiling is secret', async () => {
@@ -175,6 +227,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
+      rejectedByReason: NO_REJECTED,
       byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual([sourceIdOf({ index: 0 }), sourceIdOf({ index: 1 })]);
@@ -200,6 +253,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
+      rejectedByReason: NO_REJECTED,
       byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual([sourceIdOf({ index: 0 })]);
@@ -220,6 +274,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
+      rejectedByReason: NO_REJECTED,
       byJudgedKind: NO_JUDGED_KINDS,
     });
   });
@@ -256,6 +311,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
+      rejectedByReason: NO_REJECTED,
       byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
@@ -282,6 +338,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
+      rejectedByReason: NO_REJECTED,
       byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual([]);
@@ -311,6 +368,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 2,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 2 },
       remaining: 0,
+      rejectedByReason: NO_REJECTED,
       byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual([]);
@@ -347,6 +405,7 @@ describe('enqueueEdgeBacklogOf', () => {
         [EdgeEligibility.AboveCeiling]: 1,
       },
       remaining: 0,
+      rejectedByReason: NO_REJECTED,
       byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual([sourceIdOf({ index: 1 }), sourceIdOf({ index: 2 }), sourceIdOf({ index: 4 })]);
@@ -408,6 +467,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const jobKeys: string[][] = [];
     const edgeJobs = {
       queuedKeys: () => Promise.resolve([]),
+      rejectionCountsByReason: () => Promise.resolve([]),
       enqueueAll: ({ jobs }: { jobs: NewEdgeJob[] }) => {
         jobKeys.push(...jobs.map((job) => Object.keys(job)));
         return Promise.resolve();
