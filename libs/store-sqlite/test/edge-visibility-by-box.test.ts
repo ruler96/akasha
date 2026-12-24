@@ -104,7 +104,10 @@ beforeEach(async () => {
   await seedBoxEntity({ database, box: CAREER_BOX, name: ANA, fact: 'leads the roadmap' });
   await seedBoxEntity({ database, box: CAREER_BOX, name: BRUNO, fact: 'joins the team' });
   const anaRow = await database.first<{ id: number }>({ sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?', params: [ANA] });
-  const brunoRow = await database.first<{ id: number }>({ sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?', params: [BRUNO] });
+  const brunoRow = await database.first<{ id: number }>({
+    sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?',
+    params: [BRUNO],
+  });
   if (anaRow === null || brunoRow === null) throw new Error('Entities not seeded');
   ana = anaRow.id;
   bruno = brunoRow.id;
@@ -136,7 +139,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await database.run({ sql: 'DELETE FROM edge_origins_unified WHERE source_id IN (?, ?)', params: [CLIENT_SOURCE_ID, OTHER_CLIENT_SOURCE_ID] });
+  await database.run({
+    sql: 'DELETE FROM edge_origins_unified WHERE source_id IN (?, ?)',
+    params: [CLIENT_SOURCE_ID, OTHER_CLIENT_SOURCE_ID],
+  });
 });
 
 describe('an origin of another box never decides whether an edge of box A is visible', () => {
