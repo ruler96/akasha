@@ -340,7 +340,10 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
     owner,
     work: async (database) => {
       const clientBox = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [CLIENT_BOX.slug] });
-      const source = await database.first<{ id: string }>({ sql: 'SELECT id FROM sources ORDER BY id LIMIT 1', params: [] });
+      const source = await database.first<{ id: string }>({
+        sql: 'SELECT id FROM sources WHERE external_reference = ? AND superseded_by IS NULL',
+        params: [RENDERED_SOURCE_REFERENCE],
+      });
       await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
       const clientEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
       if (clientBox === null || source === null || clientEntity === null) throw new Error('client seed rows missing');
@@ -426,8 +429,8 @@ async function seedJudgedEdges({ owner }: { owner: TestOwner }): Promise<void> {
     owner,
     work: async (database) => {
       const source = await database.first<{ id: string; box_id: number; domain: string; sensitivity: string }>({
-        sql: 'SELECT id, box_id, domain, sensitivity FROM sources ORDER BY id LIMIT 1',
-        params: [],
+        sql: 'SELECT id, box_id, domain, sensitivity FROM sources WHERE external_reference = ? AND superseded_by IS NULL',
+        params: [RENDERED_SOURCE_REFERENCE],
       });
       const entities = await database.all<{ id: number }>({ sql: 'SELECT id FROM entities_unified ORDER BY id LIMIT 2', params: [] });
       const [fromEntity, toEntity] = entities;
