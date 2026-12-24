@@ -21,7 +21,8 @@ describe('restoreBatchesOf', () => {
 
     expect(batches.every((batch) => importBatchBytes({ items: batch }) <= IMPORT_BATCH_MAX_BYTES || batch.length === 1)).toBe(true);
     expect(parts.length).toBeGreaterThan(1);
-    expect(parts.every((part) => part.recordSha256 === recordSha256Of({ record: sourceWith({ text }) }))).toBe(true);
+    const digest = recordSha256Of({ record: sourceWith({ text }) });
+    expect(parts.every((part) => part.recordSha256 === digest)).toBe(true);
     expect(joinExportTextParts({ records: parts }).map(({ recordSha256, ...record }) => record)).toEqual([sourceWith({ text })]);
   });
 
