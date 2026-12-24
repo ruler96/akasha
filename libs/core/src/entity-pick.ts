@@ -4,7 +4,7 @@ import { SENSITIVITY_ORDER } from './policy';
 
 export type EntityScope = { boxId: number };
 
-export type EntityPlacement = { domain: Domain; sensitivity: Sensitivity };
+type EntityPlacement = { domain: Domain; sensitivity: Sensitivity };
 
 export type EntityCandidate = ResolvedEntity & EntityPlacement;
 

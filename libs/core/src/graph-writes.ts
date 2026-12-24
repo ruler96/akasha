@@ -24,7 +24,7 @@ export type IntakeInsert = {
 
 export type EntityRequest = { name: string; aliases: string[]; kind: EntityKind };
 
-export type EntityLocator = { name: string; boxId: number };
+type EntityLocator = { name: string; boxId: number };
 
 export type EntityReference = { entityId: number } | EntityLocator;
 

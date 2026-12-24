@@ -1,7 +1,5 @@
 export type RankedId = { id: string; score: number };
 
-export type VectorCandidate = { id: string; vector: number[] };
-
 export function reciprocalRankFusion({ rankings, constant }: { rankings: string[][]; constant: number }): RankedId[] {
   const scores = rankings.reduce<Map<string, number>>((totals, ranking) => {
     ranking.forEach((id, index) => {

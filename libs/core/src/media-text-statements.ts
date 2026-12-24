@@ -27,7 +27,7 @@ type ExtractedAssessment = { isRaised: boolean; floor: Sensitivity; injectionSus
 
 const BLOCK_SEPARATOR = '\n';
 
-export function mediaLabelOf({ sha256 }: { sha256: string }): string {
+function mediaLabelOf({ sha256 }: { sha256: string }): string {
   return `[media ${sha256.slice(0, MEDIA_LABEL_HASH_LENGTH)}]`;
 }
 
@@ -56,7 +56,7 @@ export function holdReasonOf({ current, extracted }: { current: SourceTextRow; e
   return openBoxFloorHoldReason({ floor: assessment.floor, boxSlug: current.boxSlug });
 }
 
-export type DivergenceWrite = { sourceId: string; divergences: string[]; injectionSuspected: boolean };
+type DivergenceWrite = { sourceId: string; divergences: string[]; injectionSuspected: boolean };
 
 export type ExtractedTextPlan = {
   text: { appended: string; excerpts: Excerpt[] };

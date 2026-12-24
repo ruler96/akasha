@@ -36,25 +36,3 @@ export function entityNameStatement({ entityId, boxId }: { entityId: number; box
     params: [entityId, boxId],
   };
 }
-
-export function mentionsStatement({ entityId, limit }: { entityId: number; limit: number }): SqlStatement {
-  return {
-    sql: `SELECT source_id AS sourceId, quote, domain, sensitivity FROM evidence_unified
-      WHERE entity_id = ? AND kind = '${EvidenceKind.Mention}' ORDER BY id LIMIT ?`,
-    params: [entityId, limit],
-  };
-}
-
-export function sourcesWithDateStatement({ isoDate }: { isoDate: string }): SqlStatement {
-  return {
-    sql: `SELECT DISTINCT source_id AS sourceId FROM evidence_unified WHERE kind = '${EvidenceKind.Date}' AND iso_date = ?`,
-    params: [isoDate],
-  };
-}
-
-export function sourceDatesStatement({ sourceId }: { sourceId: string }): SqlStatement {
-  return {
-    sql: `SELECT quote, iso_date AS isoDate FROM evidence_unified WHERE source_id = ? AND kind = '${EvidenceKind.Date}' ORDER BY id`,
-    params: [sourceId],
-  };
-}
