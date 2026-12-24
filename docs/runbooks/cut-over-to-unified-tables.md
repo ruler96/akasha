@@ -20,15 +20,18 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
    Expected: the deploy ends with a Current Version ID, and the live checks answer `200` and `401`.
    If it fails: follow the failure path of that runbook. If a migration fails, the database is unchanged; stop.
 
-5. **Record the counts after the deploy.** Repeat step 2 and step 3 with the same owner session, once the live checks pass.
-   Expected: the cut-over is a move, not a change of data, so every count from step 2 is equal, and every `ignored` count from step 3 is equal.
-   If it fails: any difference is a rollback, see step 8.
+5. **Record the counts after the deploy.** Repeat step 2 and step 3 with the same owner session, once the live checks pass. Also record `automatic_redirects`, the number of redirect rows the migration created for exact full-name merges, and `merged_edge_archive`, the number of duplicate edges the merge archived. Neither is an export record kind or a status field today, so the owner session cannot read them: see the blocked check in step 6.
+   Expected: the counts of step 2 and step 3 match the relations in step 6.
+   If it fails: any violated relation is a rollback, see step 8.
 
-6. **Check the counts that must hold after the move.** From the step 5 export counts:
-   - `entity_name` is at least `entity` (each entity has at least one name row).
-   - `entity` after the move equals `entity` before the move, from step 2.
-   - `edge`, `fact` and `commitment` equal the values before the move.
-   Expected: all three hold.
+6. **Check the relations that must hold after the move.** From the counts before (step 2) and after (step 5):
+   - `entity` after equals `entity` before minus `automatic_redirects`.
+   - `entity_name` after equals `entity` before, one name per legacy entity.
+   - `edge` after plus `merged_edge_archive` equals `edge` before.
+   - `fact` and `commitment` after equal their values before.
+   - The ignored-edge count of step 3 is equal before and after.
+   Expected: all hold.
+   Blocked: `automatic_redirects` and `merged_edge_archive` cannot be read through `export_records` or `status`. Until track-n adds those two totals to the export or the status tool, the entity and edge relations cannot be checked through MCP. Do not substitute ad hoc SQL. The cut-over waits for those totals.
    If it fails: a violated relation is a rollback, see step 8.
 
 7. **Run the privacy smoke check.** The smoke check is one connection limited to a test box, through the owner session.
