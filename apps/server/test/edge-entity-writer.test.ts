@@ -1,5 +1,6 @@
 import {
   sqlAuditLog,
+  sqlEdgeJobRepository,
   sqlEdgeOriginRepository,
   sqlEdgeSourceCatalog,
   sqlEntityRepository,
@@ -14,6 +15,7 @@ import {
   EDGE_ENTITY_SIMILARITY_THRESHOLD,
   EDGE_MERGE_CANDIDATE_LABEL,
   EdgeConfidence,
+  EdgeJobState,
   EntityRole,
   ValidFromOrigin,
   EmbedOutcomeKind,
@@ -30,6 +32,7 @@ import {
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { edgeWriterOf } from '../src/edge-entity-writer';
+import { rerunEdgeExtractionOf } from '../src/edge-rerun';
 import { acceptProposedRelationships } from '../src/relationship-review';
 import { relationshipView } from '../src/relationships';
 import type { EdgeWriter } from '../src/chunk-edge-runner';
@@ -978,3 +981,279 @@ describe('relationships accepted automatically', () => {
     });
   });
 });
+
+const FIRST_WINDOW_SHA256 = 'a'.repeat(64);
+const RERUN_WINDOW_SHA256 = 'b'.repeat(64);
+const V2_ONLY_EDGE = {
+  from: 'Caio',
+  relation: RelationKind.MemberOf,
+  label: 'member_of',
+  to: 'Brisa Tecnologia',
+  evidence: 'Caio é sócio da Brisa Tecnologia',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
+};
+const V3_ONLY_EDGE = {
+  from: 'Duda',
+  relation: RelationKind.MemberOf,
+  label: 'member_of',
+  to: 'Brisa Tecnologia',
+  evidence: 'Duda trabalha na Brisa Tecnologia',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
+};
+
+async function replaceSourceOf({ database, sourceId }: { database: SqlDatabase; sourceId: string }): Promise<void> {
+  await sqlUnitOfWork({ database }).commit({ operations: [sqlEdgeOriginRepository().replaceSourceOperation({ sourceId })] });
+}
+
+async function writerOf({ database }: { database: SqlDatabase }) {
+  return committingWriterOf({
+    unitOfWork: sqlUnitOfWork({ database }),
+    writer: edgeWriterOf({
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+      relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
+      auditLog: sqlAuditLog({ database }),
+      graphRepository: sqlGraphRepository(),
+      edgeOriginRepository: sqlEdgeOriginRepository(),
+      sources: sqlEdgeSourceCatalog({ database }),
+      entities: sqlEntityRepository({ database }),
+      unifiedEntities: sqlUnifiedEntityRepository({ database }),
+      embedder: fakeEmbedderOf({ vectorsByText: {} }),
+      clock,
+      originModel: MODEL,
+    }),
+  });
+}
+
+async function originsOf({ database, sourceId }: { database: SqlDatabase; sourceId: string }): Promise<{ windowSha256: string }[]> {
+  return database.all({
+    sql: 'SELECT window_sha256 AS windowSha256 FROM edge_origins_unified WHERE source_id = ? ORDER BY id',
+    params: [sourceId],
+  });
+}
+
+async function edgeKeysOf({ database }: { database: SqlDatabase }): Promise<{ key: string; status: string }[]> {
+  const rows = await edgeRows({ database });
+  return rows.map((row) => ({ key: `${row.fromName}>${row.toName}`, status: row.status }));
+}
+
+describe('edge origin replacement for a re-run', () => {
+  it('leaves no v2 edge beside the v3 ones: one edge per relation and one origin each', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = await writerOf({ database });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE, V2_ONLY_EDGE] }],
+        });
+        await replaceSourceOf({ database, sourceId: SOURCE_ID });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: RERUN_WINDOW_SHA256, edges: [HELENA_EDGE, V3_ONLY_EDGE] }],
+        });
+        expect((await edgeKeysOf({ database })).map((edge) => edge.key).sort()).toEqual([
+          'Duda>Brisa Tecnologia',
+          'Helena>Brisa Tecnologia',
+        ]);
+        expect(await originsOf({ database, sourceId: SOURCE_ID })).toEqual([
+          { windowSha256: RERUN_WINDOW_SHA256 },
+          { windowSha256: RERUN_WINDOW_SHA256 },
+        ]);
+      },
+    });
+  });
+
+  it('keeps an edge the owner accepted or rejected by hand, without this source as its origin', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = await writerOf({ database });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [V2_ONLY_EDGE] }],
+        });
+        await database.run({ sql: "UPDATE edges_unified SET status = 'accepted', review_origin = 'owner'", params: [] });
+        await replaceSourceOf({ database, sourceId: SOURCE_ID });
+        expect(await edgeKeysOf({ database })).toEqual([{ key: 'Caio>Brisa Tecnologia', status: 'accepted' }]);
+        expect(await originsOf({ database, sourceId: SOURCE_ID })).toEqual([]);
+      },
+    });
+  });
+
+  it('deletes an automatically accepted edge that the re-run no longer finds', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = await writerOf({ database });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [V2_ONLY_EDGE] }],
+        });
+        await database.run({ sql: "UPDATE edges_unified SET status = 'accepted', review_origin = 'automatic'", params: [] });
+        await replaceSourceOf({ database, sourceId: SOURCE_ID });
+        expect(await edgeKeysOf({ database })).toEqual([]);
+      },
+    });
+  });
+
+  it('keeps an edge the owner rejected when the re-run finds it again, and does not bring it back as proposed', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = await writerOf({ database });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE] }],
+        });
+        await database.run({ sql: "UPDATE edges_unified SET status = 'rejected', review_origin = 'owner'", params: [] });
+        await replaceSourceOf({ database, sourceId: SOURCE_ID });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: RERUN_WINDOW_SHA256, edges: [HELENA_EDGE] }],
+        });
+        expect(await edgeKeysOf({ database })).toEqual([{ key: 'Helena>Brisa Tecnologia', status: 'rejected' }]);
+        expect(await originsOf({ database, sourceId: SOURCE_ID })).toEqual([{ windowSha256: RERUN_WINDOW_SHA256 }]);
+      },
+    });
+  });
+
+  it('shows the kind of the latest judgment of a window, so the earlier prompt version does not win', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = await writerOf({ database });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE] }],
+        });
+        const judge = (kind: string, promptVersion: string, judgedAt: string) =>
+          database.run({
+            sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
+              VALUES (?, ?, ?, ?, 0, 'full', 'test-model', ?, ?)`,
+            params: [SOURCE_ID, WINDOW_INDEX, FIRST_WINDOW_SHA256, kind, promptVersion, judgedAt],
+          });
+        await judge('legal', 'v2', '2026-12-20T10:00:00.000Z');
+        await judge('conversation', 'v3', '2026-12-23T10:00:00.000Z');
+        const kinds = await database.all<{ kind: string }>({ sql: 'SELECT kind FROM edge_origin_kinds', params: [] });
+        expect(kinds).toEqual([{ kind: 'conversation' }]);
+      },
+    });
+  });
+});
+
+const RERUN_IDENTITY = { model: MODEL, promptVersion: 'v3' };
+const OLD_PROMPT_VERSION = 'v2';
+const OLD_CONTENT_SHA256 = 'c'.repeat(64);
+const RERUN_AT = NOW;
+
+async function insertDoneJobOf({
+  database,
+  sourceId,
+  promptVersion,
+}: {
+  database: SqlDatabase;
+  sourceId: string;
+  promptVersion: string;
+}): Promise<void> {
+  await database.run({
+    sql: `INSERT INTO edge_jobs (source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 1, NULL, 0, NULL, ?)`,
+    params: [sourceId, OLD_CONTENT_SHA256, promptVersion, MODEL, EdgeJobState.Done, NOW],
+  });
+}
+
+async function jobCountOf({ database, promptVersion }: { database: SqlDatabase; promptVersion: string }): Promise<number> {
+  const rows = await database.all<{ count: number }>({
+    sql: 'SELECT COUNT(*) AS count FROM edge_jobs WHERE prompt_version = ?',
+    params: [promptVersion],
+  });
+  return rows[0]?.count ?? 0;
+}
+
+async function rerunOf({ database, limit }: { database: SqlDatabase; limit: number }): Promise<{ queued: number }> {
+  return rerunEdgeExtractionOf({
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeOriginRepository: sqlEdgeOriginRepository(),
+    unitOfWork: sqlUnitOfWork({ database }),
+    identity: RERUN_IDENTITY,
+    at: RERUN_AT,
+    limit,
+  });
+}
+
+describe('edge re-run under the current prompt version', () => {
+  it('queues the source under the current identity and replaces its v2 origins in the same step', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = await writerOf({ database });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE] }],
+        });
+        await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
+        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 1 });
+        expect(await jobCountOf({ database, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
+        expect(await originsOf({ database, sourceId: SOURCE_ID })).toEqual([]);
+        expect(await edgeKeysOf({ database })).toEqual([]);
+      },
+    });
+  });
+
+  it('queues nothing and replaces nothing on a second run', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
+        await rerunOf({ database, limit: LARGE_RERUN_LIMIT });
+        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0 });
+        expect(await jobCountOf({ database, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
+      },
+    });
+  });
+
+  it('leaves a source already done under the current identity alone', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: RERUN_IDENTITY.promptVersion });
+        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0 });
+      },
+    });
+  });
+
+  it('never queues more sources than the limit', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database, sourceId: SOURCE_ID });
+        await seedSource({ database, sourceId: OTHER_SOURCE_ID, contentHash: OTHER_CONTENT_HASH });
+        await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
+        await insertDoneJobOf({ database, sourceId: OTHER_SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
+        expect(await rerunOf({ database, limit: 1 })).toEqual({ queued: 1 });
+        expect(await jobCountOf({ database, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
+      },
+    });
+  });
+});
+
+const LARGE_RERUN_LIMIT = 100;

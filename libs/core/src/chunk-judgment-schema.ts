@@ -6,7 +6,16 @@ import { DATABASE_FALSE } from './constants';
 const CHUNK_KIND_VALUES = sqlList({ values: Object.values(ChunkKind) });
 const CHUNK_JUDGMENT_STAGE_VALUES = sqlList({ values: Object.values(ChunkJudgmentStage) });
 
-export function edgeOriginKindsViewSql({ origins }: { origins: string }): string {
+const STAGE_FIRST_JUDGMENT_ORDER = `w.stage = '${ChunkJudgmentStage.Full}' DESC`;
+const LATEST_JUDGMENT_ORDER = `w.judged_at DESC, w.stage = '${ChunkJudgmentStage.Full}' DESC`;
+
+export function edgeOriginKindsViewSql({
+  origins,
+  judgmentOrder = STAGE_FIRST_JUDGMENT_ORDER,
+}: {
+  origins: string;
+  judgmentOrder?: string;
+}): string {
   return `CREATE VIEW edge_origin_kinds AS
   SELECT o.id AS origin_id, o.edge_id AS edge_id,
     COALESCE(j.kind, '${ChunkKind.Unjudged}') AS kind,
@@ -15,10 +24,13 @@ export function edgeOriginKindsViewSql({ origins }: { origins: string }): string
   LEFT JOIN edge_chunk_judgments j ON j.id = (
     SELECT w.id FROM edge_chunk_judgments w
     WHERE w.source_id = o.source_id AND w.window_index = o.window_index AND w.window_sha256 = o.window_sha256
-    ORDER BY w.stage = '${ChunkJudgmentStage.Full}' DESC
+    ORDER BY ${judgmentOrder}
     LIMIT 1
   );`;
 }
+
+export const LATEST_JUDGMENT_EDGE_ORIGIN_KINDS_SQL = `DROP VIEW edge_origin_kinds;
+${edgeOriginKindsViewSql({ origins: 'edge_origins_unified', judgmentOrder: LATEST_JUDGMENT_ORDER })}`;
 
 export const LEGACY_EDGE_ORIGINS_SQL = `INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256)
   SELECT id, source_id, NULL, NULL FROM edges;`;

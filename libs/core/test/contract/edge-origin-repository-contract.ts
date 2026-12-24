@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { Domain, RelationKind, Sensitivity } from '../../src/contract';
 import type { EdgeKey, EdgeOriginRepository } from '../../src/edge-origin';
-import { FactStatus } from '../../src/graph-enums';
+import { FactStatus, ReviewOrigin } from '../../src/graph-enums';
 import type { GraphRepository, NewEdgeRequest } from '../../src/graph-repository';
 import type { EntityReference } from '../../src/graph-writes';
 import type { UnitOfWork } from '../../src/unit-of-work';
@@ -39,6 +39,38 @@ function edgeKeyOf({ from, to }: { from: EntityReference; to: EntityReference })
 }
 
 export function runEdgeOriginRepositoryContract({ createFixture }: { createFixture: () => Promise<EdgeOriginRepositoryFixture> }): void {
+  it('drops the origins of the source it replaces', async () => {
+    const { repository, graph, unitOfWork, seedEndpoints, originCount } = await createFixture();
+    const { boxId, from, to } = await seedEndpoints();
+    await unitOfWork.commit({
+      operations: [
+        graph.insertEdgeOperation({ ...edgeRequestOf({ boxId, from, to }), status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Owner }),
+        repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...FIRST_WINDOW }),
+      ],
+    });
+    await unitOfWork.commit({ operations: [repository.replaceSourceOperation({ sourceId: CONTRACT_SOURCE_ID })] });
+    expect(await originCount()).toBe(0);
+  });
+
+  it('replaces the origins of a source with the origins of its new run, one per edge and window', async () => {
+    const { repository, graph, unitOfWork, seedEndpoints, originCount } = await createFixture();
+    const { boxId, from, to } = await seedEndpoints();
+    await unitOfWork.commit({
+      operations: [
+        graph.insertEdgeOperation(edgeRequestOf({ boxId, from, to })),
+        repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...FIRST_WINDOW }),
+      ],
+    });
+    await unitOfWork.commit({
+      operations: [
+        repository.replaceSourceOperation({ sourceId: CONTRACT_SOURCE_ID }),
+        graph.insertEdgeOperation(edgeRequestOf({ boxId, from, to })),
+        repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...SECOND_WINDOW }),
+      ],
+    });
+    expect(await originCount()).toBe(1);
+  });
+
   it('records the origin of an edge written in the same unit of work', async () => {
     const { repository, graph, unitOfWork, seedEndpoints, originCount } = await createFixture();
     const { boxId, from, to } = await seedEndpoints();

@@ -1,4 +1,16 @@
-import { EdgeJobState, type SqlStatement } from '@akasha/core';
+import { EdgeJobState, type ChunkJudgmentIdentity, type SqlStatement } from '@akasha/core';
+
+export function rerunCandidatesStatement({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }): SqlStatement {
+  return {
+    sql: `SELECT d.source_id AS sourceId, d.content_sha256 AS contentSha256 FROM edge_jobs d
+      WHERE d.state = ? AND d.prompt_version <> ?
+        AND d.id = (SELECT MAX(x.id) FROM edge_jobs x WHERE x.source_id = d.source_id AND x.state = ?)
+        AND NOT EXISTS (SELECT 1 FROM edge_jobs c WHERE c.source_id = d.source_id AND c.content_sha256 = d.content_sha256
+          AND c.prompt_version = ? AND c.model = ?)
+      ORDER BY d.id LIMIT ?`,
+    params: [EdgeJobState.Done, identity.promptVersion, EdgeJobState.Done, identity.promptVersion, identity.model, limit],
+  };
+}
 
 export function enqueueEdgeJobStatement({
   sourceId,

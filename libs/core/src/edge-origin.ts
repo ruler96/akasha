@@ -16,6 +16,11 @@ export type EdgeOriginRequest = {
   windowSha256: string | null;
 };
 
+export type EdgeOriginReplacementRequest = {
+  sourceId: string;
+};
+
 export type EdgeOriginRepository = {
   originOperation: (request: EdgeOriginRequest) => WriteOperation;
+  replaceSourceOperation: (request: EdgeOriginReplacementRequest) => WriteOperation;
 };
