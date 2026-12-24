@@ -77,6 +77,11 @@ export enum OwnerDeletionRefusal {
   ConfirmationMismatch = 'confirmation_mismatch',
 }
 
+export enum EdgeSpendLimit {
+  Open = 'open',
+  TotalLimitReached = 'total_limit_reached',
+}
+
 export enum EdgeExtractorState {
   Configured = 'configured',
   NotConfigured = 'not_configured',

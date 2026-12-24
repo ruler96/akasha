@@ -8,6 +8,10 @@ export function memorySpendLedger(): SpendLedger {
       if (total === undefined) return SPEND_LEDGER_ROW_MISSING;
       return total;
     },
+    totalSpentOn: async ({ provider }) =>
+      [...totals.entries()]
+        .filter(([key]) => key.startsWith(`${provider}:`))
+        .reduce((sum, [, total]) => sum + total, SPEND_LEDGER_ROW_MISSING),
     record: async ({ provider, day, costUsd }) => {
       const key = `${provider}:${day}`;
       const total = totals.get(key);
