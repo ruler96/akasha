@@ -101,6 +101,12 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at }),
       });
     },
+    requeueFailed: async ({ at }) => {
+      updateWhere({
+        matches: (job) => job.state === EdgeJobState.Failed,
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts: 0, updatedAt: at }),
+      });
+    },
     dueJobs: async ({ limit }): Promise<DueEdgeJob[]> =>
       jobs
         .filter((job) => job.state === EdgeJobState.Pending)

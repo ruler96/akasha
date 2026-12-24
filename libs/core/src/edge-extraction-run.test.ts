@@ -35,26 +35,26 @@ function fakeExtractor({ responses }: { responses: (EdgeExtraction | EdgeExtract
 describe('extracting the edges of one source', () => {
   it('grounds an edge against the redacted window the model saw, so evidence quoting the raw CPF is dropped', async () => {
     const quotingRawCpf = { ...EDGE, evidence: 'CPF 123.456.789-09 aparece aqui' };
-    const extractor = fakeExtractor({ responses: [{ edges: [quotingRawCpf], costUsd: COST_PER_CALL }] });
+    const extractor = fakeExtractor({ responses: [{ edges: [quotingRawCpf], rejections: [], costUsd: COST_PER_CALL }] });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(outcome).toEqual({ status: EdgeRunStatus.Extracted, edges: [], costUsd: COST_PER_CALL });
   });
 
   it('keeps an edge whose evidence quotes the redaction mark the model saw', async () => {
     const quotingMark = { ...EDGE, evidence: `CPF ${EDGE_REDACTED_MARK} aparece aqui` };
-    const extractor = fakeExtractor({ responses: [{ edges: [quotingMark], costUsd: COST_PER_CALL }] });
+    const extractor = fakeExtractor({ responses: [{ edges: [quotingMark], rejections: [], costUsd: COST_PER_CALL }] });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(outcome).toEqual({ status: EdgeRunStatus.Extracted, edges: [quotingMark], costUsd: COST_PER_CALL });
   });
 
   it('returns the grounded edges with the cost of the call', async () => {
-    const extractor = fakeExtractor({ responses: [{ edges: [EDGE], costUsd: COST_PER_CALL }] });
+    const extractor = fakeExtractor({ responses: [{ edges: [EDGE], rejections: [], costUsd: COST_PER_CALL }] });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(outcome).toEqual({ status: EdgeRunStatus.Extracted, edges: [EDGE], costUsd: COST_PER_CALL });
   });
 
   it('sends the redacted text to the extractor, never the raw personal number', async () => {
-    const extractor = fakeExtractor({ responses: [{ edges: [], costUsd: 0 }] });
+    const extractor = fakeExtractor({ responses: [{ edges: [], rejections: [], costUsd: 0 }] });
     await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(extractor.calls).toEqual([expect.not.stringContaining('123.456.789-09')]);
     expect(extractor.calls[0]).toContain('[redigido]');
@@ -62,21 +62,21 @@ describe('extracting the edges of one source', () => {
 
   it('calls once per window and keeps one copy of an edge found in the overlap', async () => {
     const longText = `${'a'.repeat(EDGE_WINDOW_MAX_CHARACTERS - 50)} ${TEXT}`;
-    const extractor = fakeExtractor({ responses: [{ edges: [EDGE], costUsd: COST_PER_CALL }] });
+    const extractor = fakeExtractor({ responses: [{ edges: [EDGE], rejections: [], costUsd: COST_PER_CALL }] });
     const outcome = await extractEdgesOf({ extractor, text: longText, language: VerificationLanguage.Portuguese });
     expect(extractor.calls).toHaveLength(2);
     expect(outcome).toEqual({ status: EdgeRunStatus.Extracted, edges: [EDGE], costUsd: 2 * COST_PER_CALL });
   });
 
   it('drops an edge the rule filter refuses', async () => {
-    const extractor = fakeExtractor({ responses: [{ edges: [{ ...EDGE, from: 'Ela' }], costUsd: COST_PER_CALL }] });
+    const extractor = fakeExtractor({ responses: [{ edges: [{ ...EDGE, from: 'Ela' }], rejections: [], costUsd: COST_PER_CALL }] });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(outcome).toEqual({ status: EdgeRunStatus.Extracted, edges: [], costUsd: COST_PER_CALL });
   });
 
   it('retries an invalid response once and succeeds on the second answer', async () => {
     const extractor = fakeExtractor({
-      responses: [{ reason: EdgeExtractionFailureReason.InvalidResponse }, { edges: [EDGE], costUsd: COST_PER_CALL }],
+      responses: [{ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: null }, { edges: [EDGE], rejections: [], costUsd: COST_PER_CALL }],
     });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(extractor.calls).toHaveLength(2);
@@ -84,14 +84,14 @@ describe('extracting the edges of one source', () => {
   });
 
   it('fails with the reason after an invalid response twice', async () => {
-    const extractor = fakeExtractor({ responses: [{ reason: EdgeExtractionFailureReason.InvalidResponse }] });
+    const extractor = fakeExtractor({ responses: [{ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: null }] });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(extractor.calls).toHaveLength(2);
     expect(outcome).toEqual({ status: EdgeRunStatus.Failed, reason: EdgeExtractionFailureReason.InvalidResponse });
   });
 
   it('fails at once with a rate limit and does not retry it here', async () => {
-    const extractor = fakeExtractor({ responses: [{ reason: EdgeExtractionFailureReason.RateLimited }] });
+    const extractor = fakeExtractor({ responses: [{ reason: EdgeExtractionFailureReason.RateLimited, costUsd: 0, invalidPath: null }] });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(extractor.calls).toHaveLength(1);
     expect(outcome).toEqual({ status: EdgeRunStatus.Failed, reason: EdgeExtractionFailureReason.RateLimited });

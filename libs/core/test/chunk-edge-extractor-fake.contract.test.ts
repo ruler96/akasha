@@ -8,7 +8,7 @@ describe('fake chunk edge extractor', () => {
     implementations: [
       {
         name: 'fakeChunkEdgeExtractorOf',
-        extractor: fakeChunkEdgeExtractorOf({ answer: { kind: ChunkKind.Conversation, edges: [], costUsd: 0 } }),
+        extractor: fakeChunkEdgeExtractorOf({ answer: { kind: ChunkKind.Conversation, edges: [], rejections: [], costUsd: 0 } }),
       },
     ],
   });

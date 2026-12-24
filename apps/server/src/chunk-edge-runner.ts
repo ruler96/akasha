@@ -83,6 +83,10 @@ type EdgeRunEnvironment = {
   ownerEdgeCeiling: OwnerEdgeCeiling;
 };
 
+function failureLabelOf({ outcome }: { outcome: { reason: EdgeExtractionFailureReason; invalidPath: string | null } }): string {
+  return outcome.invalidPath === null ? outcome.reason : `${outcome.reason}:${outcome.invalidPath}`;
+}
+
 function isoOf({ milliseconds }: { milliseconds: number }): string {
   return new Date(milliseconds).toISOString();
 }
@@ -227,7 +231,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     return JobStep.Continue;
   }
   if (outcome.reason === EdgeExtractionFailureReason.Unauthorized) {
-    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: outcome.reason, at });
+    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: failureLabelOf({ outcome }), at });
     return JobStep.Stop;
   }
   const attempts = job.attempts + 1;
@@ -236,13 +240,13 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),
       attempts,
-      lastError: outcome.reason,
+      lastError: failureLabelOf({ outcome }),
       costUsd: 0,
       at,
     });
     return JobStep.Continue;
   }
-  await edgeJobs.defer({ id: job.id, attempts, lastError: outcome.reason, at });
+  await edgeJobs.defer({ id: job.id, attempts, lastError: failureLabelOf({ outcome }), at });
   await pause({ milliseconds: edgeRetryDelayMillisecondsOf({ attempts, random }), signal: new AbortController().signal });
   return JobStep.Continue;
 }

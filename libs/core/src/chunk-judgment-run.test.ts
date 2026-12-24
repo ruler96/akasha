@@ -34,7 +34,7 @@ function recordingModelsOf({ kind }: { kind: ChunkKind }): ChunkKindJudge & Chun
     },
     extract: async () => {
       models.extracted += 1;
-      return { kind, edges: [], costUsd: COST_USD };
+      return { kind, edges: [], rejections: [], costUsd: COST_USD };
     },
   };
   return models;
@@ -149,15 +149,15 @@ describe('judging the chunks of a source', () => {
     models.extracted = 0;
     const outcome = await runOf({ text, models, judgments });
     expect(models.judged + models.extracted).toBe(0);
-    expect(outcome).toEqual({ status: ChunkRunStatus.Judged, chunks: [], newJudgments: [], costUsd: 0 });
+    expect(outcome).toEqual({ status: ChunkRunStatus.Judged, chunks: [], newJudgments: [], rejections: [], costUsd: 0 });
   });
 
   it('fails with the reason of a failed judge call and makes no full call', async () => {
     const failing = {
       extracted: 0,
       identity: EXTRACTION,
-      judge: async () => ({ reason: EdgeExtractionFailureReason.RateLimited }),
-      extract: async () => ({ reason: EdgeExtractionFailureReason.RateLimited }),
+      judge: async () => ({ reason: EdgeExtractionFailureReason.RateLimited, costUsd: 0, invalidPath: null }),
+      extract: async () => ({ reason: EdgeExtractionFailureReason.RateLimited, costUsd: 0, invalidPath: null }),
     };
     const outcome = await judgeSourceChunksOf({
       sourceId: 'source-a',
@@ -175,8 +175,67 @@ describe('judging the chunks of a source', () => {
     expect(outcome).toEqual({
       status: ChunkRunStatus.Failed,
       reason: EdgeExtractionFailureReason.RateLimited,
+      invalidPath: null,
       newJudgments: [],
       costUsd: 0,
     });
+  });
+
+  it('counts the cost of a paid full call that came back invalid, next to the judge call before it', async () => {
+    const models = {
+      identity: EXTRACTION,
+      judge: async () => ({ kind: ChunkKind.PersonalNote, costUsd: COST_USD }),
+      extract: async () => ({
+        reason: EdgeExtractionFailureReason.InvalidResponse,
+        costUsd: COST_USD,
+        invalidPath: 'kind',
+      }),
+    };
+    const outcome = await judgeSourceChunksOf({
+      sourceId: 'source-a',
+      text: textOfWindowCount({ windowCount: 1 }),
+      language: VerificationLanguage.Portuguese,
+      judgedAt: JUDGED_AT,
+      ignoredKinds: [],
+      judgments: memoryChunkJudgmentRepository(),
+      windowSha256Of,
+      judge: models,
+      judgeIdentity: JUDGE,
+      extractor: models,
+      extractionIdentity: EXTRACTION,
+    });
+    expect(outcome).toMatchObject({
+      status: ChunkRunStatus.Failed,
+      reason: EdgeExtractionFailureReason.InvalidResponse,
+      invalidPath: 'kind',
+      costUsd: COST_USD * 2,
+    });
+  });
+
+  it('sums the edges rejected for each field across the windows it judged', async () => {
+    const models = {
+      identity: EXTRACTION,
+      judge: async () => ({ kind: ChunkKind.PersonalNote, costUsd: COST_USD }),
+      extract: async () => ({
+        kind: ChunkKind.PersonalNote,
+        edges: [],
+        rejections: [{ reason: 'validFrom', count: 1 }],
+        costUsd: COST_USD,
+      }),
+    };
+    const outcome = await judgeSourceChunksOf({
+      sourceId: 'source-a',
+      text: textOfWindowCount({ windowCount: 2 }),
+      language: VerificationLanguage.Portuguese,
+      judgedAt: JUDGED_AT,
+      ignoredKinds: [],
+      judgments: memoryChunkJudgmentRepository(),
+      windowSha256Of,
+      judge: models,
+      judgeIdentity: JUDGE,
+      extractor: models,
+      extractionIdentity: EXTRACTION,
+    });
+    expect(outcome).toMatchObject({ status: ChunkRunStatus.Judged, rejections: [{ reason: 'validFrom', count: 2 }] });
   });
 });
