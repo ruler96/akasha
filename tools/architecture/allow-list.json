@@ -389,20 +389,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/import-command.test.ts",
-    "rule": "processor",
-    "detail": "./adapters/import-cost-adapter",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/import-stress.test.ts",
-    "rule": "processor",
-    "detail": "./adapters/import-cost-adapter",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
     "file": "tools/docs-check/src/constants.ts",
     "rule": "locale",
     "detail": "en-US",

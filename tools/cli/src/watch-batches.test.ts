@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pauseFor } from './adapters/node-adapters';
+import { nodeWaiterOf } from './adapters/node-adapters';
 import { mapInBatchesOf } from './watch-batches';
 
 const BATCH_SIZE = 4;
@@ -18,7 +18,7 @@ describe('mapInBatchesOf', () => {
       run: async (item) => {
         inFlight += 1;
         maxInFlight = Math.max(maxInFlight, inFlight);
-        await pauseFor({ milliseconds: PAUSE_MILLISECONDS });
+        await nodeWaiterOf()({ milliseconds: PAUSE_MILLISECONDS });
         inFlight -= 1;
         return item * 2;
       },

@@ -1,4 +1,3 @@
-import { estimateVerifyUsd } from './adapters/import-cost-adapter';
 import { nodeRetryAdapters } from './adapters/node-adapters';
 import { type Fetcher, withRateLimitRetry } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
@@ -13,7 +12,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MediaMime } from '@akasha/media-preparer';
 import { createFakeImportServer, type FakeImportServer } from './fake-import-server';
 import { createFakeMediaPreparer } from './fake-media-preparer';
-import { ImportSourceKind, planImport, prepareImport, runImport, statePathOf, type ImportReport } from './import-command';
+import {
+  ImportSourceKind,
+  planImport,
+  prepareImport,
+  runImport,
+  statePathOf,
+  type ImportReport,
+  type VerifyCostEstimator,
+} from './import-command';
 import { FloorPolicy } from './import-floor';
 import { hashFile } from './media-file';
 import type { MediaPreparer } from '@akasha/media-preparer';
@@ -31,6 +38,7 @@ const LARGE_FILE_PART_BUDGET = 3;
 const TIMEOUT_MILLISECONDS = 180_000;
 const MEDIA_PATH = /\/media\/([0-9a-f]{64})\/uploads(?:\/([^/]+)\/(complete|\d+))?$/;
 const MILLISECONDS_PER_SECOND = 1000;
+const fakeEstimateCostUsd: VerifyCostEstimator = () => 0;
 
 let workspace: string;
 let planPath: string;
@@ -73,7 +81,7 @@ async function runPlan({
 }): Promise<ImportReport> {
   const preparation = await prepareImport({ path: planPath });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-  const plan = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });
+  const plan = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });
   return runImport({
     lock: PASS_THROUGH_LOCK,
     session: SESSION,

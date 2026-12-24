@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
-import { pauseFor, postJson } from '../src/adapters/node-adapters';
+import { nodeJsonPosterOf, nodeWaiterOf } from '../src/adapters/node-adapters';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { DEFAULT_LOCALE } from '@akasha/core';
@@ -326,7 +326,7 @@ async function waitUntil({
   const deadline = systemClock.now() + timeoutMilliseconds;
   while (systemClock.now() < deadline) {
     if (condition()) return true;
-    await pauseFor({ milliseconds: POLL_MILLISECONDS });
+    await nodeWaiterOf()({ milliseconds: POLL_MILLISECONDS });
   }
   return false;
 }
@@ -505,7 +505,7 @@ async function waitForRealServer({ realServer }: { realServer: RealServer }): Pr
 async function observabilityDumpOf(): Promise<string> {
   const dumps = await Promise.all(
     OBSERVABILITY_QUERIES.map(async (sql) => {
-      const response = await postJson({ url: `${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, body: { sql } });
+      const response = await nodeJsonPosterOf()({ url: `${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, body: { sql } });
       return `${sql}\n${await response.text()}`;
     }),
   );

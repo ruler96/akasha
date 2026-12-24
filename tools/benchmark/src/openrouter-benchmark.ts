@@ -18,7 +18,7 @@ import {
 } from './constants';
 import { parseBatchOutput } from './batch-output';
 import { estimateBatchCost, type ModelEstimate } from './openrouter-cost';
-import { runOpenRouter } from './openrouter';
+import type { OpenRouterPort } from './openrouter-port';
 import { toInputItem, type InputItem } from './input';
 import { buildUserMessage } from './classification.prompt';
 import { PERSONA } from './persona';
@@ -249,7 +249,7 @@ async function runBatch({
   budget,
   estimate,
   reasoningEffort,
-  fetcher,
+  openRouter,
 }: {
   model: OpenRouterModel;
   key: string;
@@ -257,16 +257,15 @@ async function runBatch({
   budget: Budget;
   estimate: ModelEstimate;
   reasoningEffort: ReasoningEffort | null;
-  fetcher: typeof fetch;
+  openRouter: OpenRouterPort;
 }): Promise<BatchRun> {
   requireBalance({ budget, estimateUsd: estimateBatchCost({ estimate, golds: batch }) });
   const items: InputItem[] = batch.map((gold) => toInputItem({ item: gold }));
-  const response = await runOpenRouter({
+  const response = await openRouter.chat({
     model,
     key,
     reasoningEffort,
     userMessage: buildUserMessage({ items, people: PERSONA.people }),
-    fetcher,
   });
   recordSpend({ budget, costUsd: response.costUsd });
   const parsed = parseBatchOutput({ outputText: response.text, expectedIds: items.map((item) => item.id) });
@@ -283,7 +282,7 @@ async function runOnce({
   budget: Budget;
   estimate: ModelEstimate;
   reasoningEffort: ReasoningEffort | null;
-  fetcher: typeof fetch;
+  openRouter: OpenRouterPort;
 }): Promise<ModelRun> {
   const batchRuns = await splitGoldIntoBatches({ golds }).reduce<Promise<BatchRun[]>>(
     async (accumulated, batch) => [...(await accumulated), await runBatch({ ...parameters, batch })],
@@ -310,7 +309,7 @@ export async function runModel({
   golds: GoldItem[];
   key: string;
   budget: Budget;
-  fetcher: typeof fetch;
+  openRouter: OpenRouterPort;
 }): Promise<ModelRun[]> {
   const reasoningEffort = estimate.supportsReasoning ? ReasoningEffort.Minimal : null;
   const accumulated = await Array.from({ length: desiredRuns }).reduce<Promise<{ runs: ModelRun[]; exhausted: boolean }>>(
@@ -344,7 +343,7 @@ export async function runBenchmark({
   golds: GoldItem[];
   key: string;
   budget: Budget;
-  fetcher: typeof fetch;
+  openRouter: OpenRouterPort;
 }): Promise<BenchmarkResult> {
   const completedNames = new Set(completed.map((row) => row.name));
   const pending = estimates.filter((estimate) => !completedNames.has(estimate.model));

@@ -11,7 +11,7 @@ import { homeDirectoryOf } from './session-lock';
 import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession, processLocaleOrFallback } from './account-commands';
-import { pauseFor } from './adapters/node-adapters';
+import { nodeWaiterOf } from './adapters/node-adapters';
 import { installLaunchAgentOf, runLaunchctl } from './watch-install';
 import { importReportLines } from './import-command';
 import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf, type NotImportedItem } from './watch-not-imported';
@@ -335,6 +335,6 @@ async function runLoopCommand({
       reportFailure: (message) => process.stderr.write(`${message}\n`),
       locale: (await processLocaleOrFallback({ clock, random, environment, keychain })).locale,
     });
-    await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });
+    await nodeWaiterOf()({ milliseconds: WATCH_INTERVAL_MILLISECONDS });
   }
 }

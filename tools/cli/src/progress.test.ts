@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LOCALE, OutputTextKey } from '@akasha/core';
 import { PROGRESS_INTERVAL_MILLISECONDS } from './constants';
 import { progressLineOf, ProgressUnit, withProgress } from './progress';
-import { repeatEvery } from './adapters/node-adapters';
+import { nodeRepeatOf } from './adapters/node-adapters';
 
 const LABEL = 'export';
 
@@ -136,7 +136,7 @@ describe('withProgress', () => {
       write: (text) => writes.push(text),
       now: () => Date.now(),
       intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
-      repeat: repeatEvery,
+      repeat: nodeRepeatOf(),
       run: async (progress) => {
         progress.update({
           phase: OutputTextKey.ProgressPhaseFetchingPages,
@@ -168,7 +168,7 @@ describe('withProgress', () => {
         write: (text) => writes.push(text),
         now: () => Date.now(),
         intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
-        repeat: repeatEvery,
+        repeat: nodeRepeatOf(),
         run: async () => {
           throw new Error('boom');
         },
@@ -186,7 +186,7 @@ describe('withProgress', () => {
       write: (text) => writes.push(text),
       now: () => Date.now(),
       intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
-      repeat: repeatEvery,
+      repeat: nodeRepeatOf(),
       run: () => new Promise<void>((resolve) => setTimeout(resolve, PROGRESS_INTERVAL_MILLISECONDS * 3 + 1)),
     });
     await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MILLISECONDS * 3 + 1);

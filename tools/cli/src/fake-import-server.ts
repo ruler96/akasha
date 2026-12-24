@@ -10,7 +10,7 @@ import {
   Tool,
   refusedMediaOf,
 } from '@akasha/core';
-import { pauseFor } from './adapters/node-adapters';
+import { nodeWaiterOf } from './adapters/node-adapters';
 
 type FakeImportCall = { name: string; itemCount: number };
 
@@ -159,7 +159,7 @@ export function createFakeImportServer({
 
   const fetcher: Fetcher = async (input, init) => {
     answered += 1;
-    if (delayMilliseconds > 0) await pauseFor({ milliseconds: delayMilliseconds });
+    if (delayMilliseconds > 0) await nodeWaiterOf()({ milliseconds: delayMilliseconds });
     if (answered <= rateLimitedCalls) {
       return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: retryAfter === null ? {} : { 'retry-after': retryAfter } });
     }

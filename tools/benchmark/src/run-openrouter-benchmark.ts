@@ -4,10 +4,12 @@ import { loadBudget } from './budget';
 import { COST_DECIMALS, HAIKU_REFERENCE_NAME, JSON_INDENT, OPENROUTER_SAFETY_MARGIN_USD, RULES_REFERENCE_NAME } from './constants';
 import { readBenchmarkArguments } from './benchmark-arguments';
 import { loadGold } from './input';
-import { estimateAllModels, fetchOpenRouterModels } from './openrouter-cost';
+import { estimateAllModels } from './openrouter-cost';
 import { formatRanking, loadReference, QUALITY_NOTE, roundRow, runBenchmark, type BenchmarkRow } from './openrouter-benchmark';
-import { fetchAccountUsage, loadOpenRouterKey, type AccountUsage } from './openrouter';
+import { loadOpenRouterKey } from './openrouter';
+import type { AccountUsage } from './openrouter-port';
 import { nodeFetcher } from './adapters/node-adapters';
+import { openRouterAdapterOf } from './adapters/openrouter-adapter';
 import { HAIKU_REFERENCE_PATH, OPENROUTER_BENCHMARK_PATH, OPENROUTER_SPEND_PATH, RULES_REFERENCE_PATH } from './paths';
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
@@ -25,9 +27,10 @@ function loadCompletedRows(): BenchmarkRow[] {
 async function main(): Promise<void> {
   const { runs, capUsd, only } = readBenchmarkArguments();
   const golds = loadGold();
-  const estimates = estimateAllModels({ models: await fetchOpenRouterModels({ fetcher: nodeFetcher() }), golds, runs, only });
+  const openRouter = openRouterAdapterOf({ fetcher: nodeFetcher() });
+  const estimates = estimateAllModels({ models: await openRouter.fetchListedModels(), golds, runs, only });
   const key = loadOpenRouterKey();
-  const usageBefore = await fetchAccountUsage({ key, fetcher: nodeFetcher() });
+  const usageBefore = await openRouter.fetchAccountUsage({ key });
   process.stdout.write(formatAccountUsage({ label: 'before', usage: usageBefore }));
   const budget = loadBudget({ path: OPENROUTER_SPEND_PATH, capUsd, marginUsd: OPENROUTER_SAFETY_MARGIN_USD });
   const references = [
@@ -47,11 +50,11 @@ async function main(): Promise<void> {
     golds,
     key,
     budget,
-    fetcher: nodeFetcher(),
+    openRouter,
   });
   save({ rows: result.rows, notExecuted: result.notExecuted });
   process.stdout.write(`${formatRanking({ rows: [...result.rows, ...references] })}\n\n${QUALITY_NOTE}\n`);
-  const usageAfter = await fetchAccountUsage({ key, fetcher: nodeFetcher() });
+  const usageAfter = await openRouter.fetchAccountUsage({ key });
   process.stdout.write(formatAccountUsage({ label: 'after', usage: usageAfter }));
   process.stdout.write(`Account variation: US$ ${(usageAfter.usageUsd - usageBefore.usageUsd).toFixed(COST_DECIMALS)}\n`);
   const notExecutedText = result.notExecuted.length === 0 ? 'none' : result.notExecuted.join(', ');

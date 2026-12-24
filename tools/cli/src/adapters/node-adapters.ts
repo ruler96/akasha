@@ -1,36 +1,38 @@
 import { withTimeoutSignal, type Fetcher, type RetryAdapters, type TimeoutSignal } from '@akasha/client';
+import type { JsonPoster, Repeat, Timer, Waiter } from '@akasha/core';
 import { systemClock } from '@akasha/core';
 
-export type Cancelable = { cancel: () => void };
-
-export function processEnvironment(): NodeJS.ProcessEnv {
+export function nodeEnvironmentOf(): NodeJS.ProcessEnv {
   return process.env;
 }
 
-export function pauseFor({ milliseconds }: { milliseconds: number }): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+export function nodeWaiterOf(): Waiter {
+  return ({ milliseconds }) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-export function startTimer({ milliseconds, onElapsed }: { milliseconds: number; onElapsed: () => void }): Cancelable {
-  const timer = setTimeout(onElapsed, milliseconds);
-  return { cancel: () => clearTimeout(timer) };
+export function nodeTimerOf(): Timer {
+  return ({ milliseconds, onElapsed }) => {
+    const timer = setTimeout(onElapsed, milliseconds);
+    return { cancel: () => clearTimeout(timer) };
+  };
 }
 
-export function repeatEvery({ milliseconds, run }: { milliseconds: number; run: () => void }): Cancelable {
-  const timer = setInterval(run, milliseconds);
-  return { cancel: () => clearInterval(timer) };
+export function nodeRepeatOf(): Repeat {
+  return ({ milliseconds, run }) => {
+    const timer = setInterval(run, milliseconds);
+    return { cancel: () => clearInterval(timer) };
+  };
 }
 
-export function postJson({ url, body }: { url: string; body: unknown }): Promise<Response> {
-  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export function nodeJsonPosterOf(): JsonPoster {
+  return ({ url, body }) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
-
-const nodeTimeoutSignal: TimeoutSignal = ({ milliseconds }) => AbortSignal.timeout(milliseconds);
 
 export function nodeFetcher(): Fetcher {
-  return withTimeoutSignal({ fetcher: fetch, timeoutSignal: nodeTimeoutSignal });
+  const timeoutSignal: TimeoutSignal = ({ milliseconds }) => AbortSignal.timeout(milliseconds);
+  return withTimeoutSignal({ fetcher: fetch, timeoutSignal });
 }
 
 export function nodeRetryAdapters(): RetryAdapters {
-  return { pause: pauseFor, jitter: Math.random, clock: systemClock.now };
+  return { pause: nodeWaiterOf(), jitter: Math.random, clock: systemClock.now };
 }

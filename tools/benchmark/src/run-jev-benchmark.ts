@@ -1,8 +1,7 @@
 import { writeFileSync } from 'node:fs';
-import { systemClock, VerificationLanguage } from '@akasha/core';
-import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
-import { buildJevBody, decideByJev, runJev, typeSafeTransportOf, verificationRequestCostUsd } from '@akasha/jev-client';
-import { loadBudget } from '../budget';
+import { VerificationLanguage } from '@akasha/core';
+import { jevAdapterOf } from './adapters/jev-adapter';
+import { loadBudget } from './budget';
 import {
   COST_DECIMALS,
   EnvVariable,
@@ -10,29 +9,18 @@ import {
   RULES_REFERENCE_NAME,
   TYPESAFE_SAFETY_MARGIN_USD,
   TYPESAFE_SPEND_CAP_USD,
-} from '../constants';
-import { loadKeyFromEnv } from '../env';
-import { loadGold } from '../input';
-import { formatJevComparison, loadOpenRouterRows, runJevBenchmark, type JevPort, type JevRun } from '../jev-benchmark';
-import { formatRanking, loadReference, QUALITY_NOTE, roundRow, type BenchmarkRow } from '../openrouter-benchmark';
-import { JEV_BENCHMARK_PATH, OPENROUTER_BENCHMARK_PATH, RULES_REFERENCE_PATH, TYPESAFE_SPEND_PATH } from '../paths';
-import { jevSpendRecorderOf } from '../jev-spend-recorder';
+} from './constants';
+import { loadKeyFromEnv } from './env';
+import { loadGold } from './input';
+import { formatJevComparison, loadOpenRouterRows, runJevBenchmark, type JevRun } from './jev-benchmark';
+import { formatRanking, loadReference, QUALITY_NOTE, roundRow, type BenchmarkRow } from './openrouter-benchmark';
+import { JEV_BENCHMARK_PATH, OPENROUTER_BENCHMARK_PATH, RULES_REFERENCE_PATH, TYPESAFE_SPEND_PATH } from './paths';
 
 async function main(): Promise<void> {
   const golds = loadGold();
   const key = loadKeyFromEnv({ variable: EnvVariable.TypeSafeApiKey });
   const budget = loadBudget({ path: TYPESAFE_SPEND_PATH, capUsd: TYPESAFE_SPEND_CAP_USD, marginUsd: TYPESAFE_SAFETY_MARGIN_USD });
-  const jev: JevPort = {
-    callJev: ({ text, language, key: callKey }) =>
-      runJev({
-        body: buildJevBody({ text, language }),
-        key: callKey,
-        transport: typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetch }),
-        recordPaidCall: jevSpendRecorderOf({ budget }),
-      }),
-    estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),
-    decide: decideByJev,
-  };
+  const jev = jevAdapterOf({ budget });
   const runs = await Object.values(VerificationLanguage).reduce<Promise<JevRun[]>>(
     async (accumulated, language) => [...(await accumulated), await runJevBenchmark({ golds, language, key, budget, jev })],
     Promise.resolve([]),

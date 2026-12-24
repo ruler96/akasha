@@ -13,7 +13,7 @@ import {
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
 import { isMissingFile } from './file-errors';
-import { pauseFor, repeatEvery } from './adapters/node-adapters';
+import { nodeRepeatOf, nodeWaiterOf } from './adapters/node-adapters';
 import { CommandFailure } from './command-failure';
 
 export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
@@ -98,7 +98,7 @@ async function waitForGuard({
   clock: () => number;
 }): Promise<void> {
   const deadGuard = await staleHolderOf({ path: guardPath, staleMilliseconds, clock });
-  if (deadGuard === null) return pauseFor({ milliseconds: retryMilliseconds });
+  if (deadGuard === null) return nodeWaiterOf()({ milliseconds: retryMilliseconds });
   await rm(guardPath, { force: true });
 }
 
@@ -143,7 +143,7 @@ async function acquire({
   if (isTimedOut) throw new CommandFailure({ key: OutputTextKey.SessionLockBusy, values: {} });
   const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock });
   if (staleHolder === null) {
-    await pauseFor({ milliseconds: retryMilliseconds });
+    await nodeWaiterOf()({ milliseconds: retryMilliseconds });
     return acquire({ options, startedAt, token });
   }
   const isRemoved = await takeOver({ options, staleHolder });
@@ -179,7 +179,7 @@ export function createFileLock({
       const startedAt = clock();
       const { isTakenOver } = await acquire({ options, startedAt, token });
       let heartbeatFailure: unknown = null;
-      const heartbeat = repeatEvery({
+      const heartbeat = nodeRepeatOf()({
         milliseconds: staleMilliseconds / SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW,
         run: () => {
           touchFile({ path, at: new Date(clock()) }).catch((error: unknown) => {

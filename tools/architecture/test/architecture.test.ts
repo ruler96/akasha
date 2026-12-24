@@ -18,6 +18,7 @@ import {
   forbiddenApiViolationsOf,
   hostRegistryViolationsOf,
   hostViolationsOf,
+  vendorHostViolationsOf,
   handoffAttachmentIsolationViolationsOf,
   importViolationsOf,
   statementImportViolationsOf,
@@ -244,7 +245,7 @@ describe('forbidden API rule, by syntax tree', () => {
   it('allows the adapters of the benchmark and the recall evaluation', () => {
     expect(
       forbiddenApiViolationsOf({
-        file: 'tools/benchmark/src/adapters/run-jev-benchmark-adapter.ts',
+        file: 'tools/benchmark/src/adapters/jev-adapter.ts',
         text: 'await fetch(url);',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }),
@@ -414,6 +415,58 @@ describe('outbound host rule', () => {
   it('allows a registered host in a wrangler configuration variable', () => {
     const text = 'JEV_SYSTEM_ONE_URL = "https://api.typesafe.ai/v1/systemone"\n';
     expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text })).toEqual([]);
+  });
+});
+
+describe('vendor host rule', () => {
+  const OPENROUTER_TEXT = "const url = 'https://openrouter.ai/api/v1';";
+  it('flags a registered vendor host in a tool source file outside an adapter folder', () => {
+    expect(vendorHostViolationsOf({ file: 'tools/benchmark/src/planted.ts', text: OPENROUTER_TEXT, adapterDirectories: [] }).length).toBe(
+      1,
+    );
+  });
+  it('flags a registered vendor host in an app or library source file outside an adapter', () => {
+    expect(
+      vendorHostViolationsOf({ file: 'apps/media-container/src/planted.ts', text: OPENROUTER_TEXT, adapterDirectories: [] }).length,
+    ).toBe(1);
+    expect(vendorHostViolationsOf({ file: 'libs/core/src/planted.ts', text: OPENROUTER_TEXT, adapterDirectories: [] }).length).toBe(1);
+  });
+  it('allows the vendor host inside an adapters folder', () => {
+    expect(
+      vendorHostViolationsOf({ file: 'tools/benchmark/src/adapters/planted-adapter.ts', text: OPENROUTER_TEXT, adapterDirectories: [] }),
+    ).toEqual([]);
+  });
+  it('allows the vendor host in a file of an adapter package', () => {
+    expect(
+      vendorHostViolationsOf({
+        file: 'libs/planted-adapter/src/planted.ts',
+        text: OPENROUTER_TEXT,
+        adapterDirectories: ['libs/planted-adapter'],
+      }),
+    ).toEqual([]);
+  });
+  it('does not let an adapter package exempt its tool source, only an adapters folder', () => {
+    expect(
+      vendorHostViolationsOf({ file: 'tools/benchmark/src/planted.ts', text: OPENROUTER_TEXT, adapterDirectories: ['tools/benchmark'] })
+        .length,
+    ).toBe(1);
+  });
+  it('allows the vendor host in a test file and in the processor host list', () => {
+    expect(vendorHostViolationsOf({ file: 'tools/benchmark/src/planted.test.ts', text: OPENROUTER_TEXT, adapterDirectories: [] })).toEqual(
+      [],
+    );
+    expect(
+      vendorHostViolationsOf({ file: 'libs/processors/src/external-processors.ts', text: OPENROUTER_TEXT, adapterDirectories: [] }),
+    ).toEqual([]);
+  });
+  it('ignores a host that is not registered', () => {
+    expect(
+      vendorHostViolationsOf({
+        file: 'tools/benchmark/src/planted.ts',
+        text: "const url = 'https://api.unregistered.example/v1';",
+        adapterDirectories: [],
+      }),
+    ).toEqual([]);
   });
 });
 
