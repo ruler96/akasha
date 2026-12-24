@@ -8,6 +8,7 @@ import {
   EDGE_JOB_STALE_MILLISECONDS,
   EDGE_MAX_ATTEMPTS,
   EDGE_SPEND_PROVIDER,
+  EDGE_TOTAL_SPEND_LIMIT_USD,
   EdgeExtractionFailureReason,
   EdgeJobEvent,
   EdgeJobState,
@@ -38,6 +39,8 @@ import {
 import { sha256Hex } from './sha256-hex';
 
 const EDGE_SOURCE_MISSING_ERROR = 'source not found';
+const EDGE_DAILY_CAP_REACHED_ERROR = 'daily spend cap reached';
+const EDGE_TOTAL_LIMIT_REACHED_ERROR = 'total spend limit reached';
 
 enum JobStep {
   Continue = 'Continue',
@@ -59,6 +62,7 @@ export type JudgmentPolicyMemory = {
 
 type EdgeRunEnvironment = {
   language: VerificationLanguage;
+  jobReservationUsd: number;
   judge: ChunkKindJudge;
   judgeIdentity: ChunkJudgmentIdentity;
   extractionIdentity: ChunkJudgmentIdentity;
@@ -99,6 +103,7 @@ async function isQueuedUnder({
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
   const {
     language,
+    jobReservationUsd,
     judge,
     judgeIdentity,
     extractionIdentity,
@@ -162,6 +167,16 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     });
     return JobStep.Continue;
   }
+  const day = localDayOf({ milliseconds: clock.now(), timeZone: await ownerTimeZone.current() });
+  await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: jobReservationUsd });
+  const reservedDayUsd = await spendLedger.spentOn({ provider: EDGE_SPEND_PROVIDER, day });
+  const reservedTotalUsd = await spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER });
+  if (reservedDayUsd > EDGE_DAILY_SPEND_LIMIT_USD || reservedTotalUsd > EDGE_TOTAL_SPEND_LIMIT_USD) {
+    await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: -jobReservationUsd });
+    const capError = reservedTotalUsd > EDGE_TOTAL_SPEND_LIMIT_USD ? EDGE_TOTAL_LIMIT_REACHED_ERROR : EDGE_DAILY_CAP_REACHED_ERROR;
+    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: capError, at });
+    return JobStep.Stop;
+  }
   const outcome = await judgeSourceChunksOf({
     sourceId: job.sourceId,
     text: source.text,
@@ -174,14 +189,11 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     extractionIdentity,
     judgments,
     windowSha256Of,
+  }).catch(async (error: unknown) => {
+    await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: -jobReservationUsd });
+    throw error;
   });
-  if (outcome.costUsd > 0) {
-    await spendLedger.record({
-      provider: EDGE_SPEND_PROVIDER,
-      day: localDayOf({ milliseconds: clock.now(), timeZone: await ownerTimeZone.current() }),
-      costUsd: outcome.costUsd,
-    });
-  }
+  await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: outcome.costUsd - jobReservationUsd });
   const edgeOperations =
     outcome.status === ChunkRunStatus.Judged
       ? await writer.operationsOf({
@@ -240,6 +252,7 @@ async function drainWaves({ environment }: { environment: EdgeRunEnvironment }):
   const timeZone = await ownerTimeZone.current();
   const day = localDayOf({ milliseconds: clock.now(), timeZone });
   const spentUsd = await spendLedger.spentOn({ provider: EDGE_SPEND_PROVIDER, day });
+  if ((await spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER })) >= EDGE_TOTAL_SPEND_LIMIT_USD) return null;
   if (spentUsd >= EDGE_DAILY_SPEND_LIMIT_USD)
     return isoOf({ milliseconds: nextLocalMidnightMilliseconds({ milliseconds: clock.now(), timeZone }) });
   const dueJobs = await edgeJobs.dueJobs({ limit: EDGE_CONCURRENCY });

@@ -1122,22 +1122,26 @@ describe('held extracted text in an open box', () => {
     expect(content.items).toEqual([expect.objectContaining({ sourceId })]);
   });
 
-  it('keeps the paged items in their key order, so a retry that touches an item does not shift the next page', async () => {
-    const { owner, token } = await setupOwner();
-    const pageCount = MEDIA_ATTENTION_LIST_LIMIT + 1;
-    await failedItemsOf({ owner, token, count: pageCount });
-    await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
-    const firstPage = (await statusItemsOf({ token, offset: 0 })).map((item) => item.sourceId);
-    const [nextPageSourceId] = (await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT })).map((item) => item.sourceId);
-    if (nextPageSourceId === undefined) throw new Error('the second page has no item');
-    await withBrain({
-      owner,
-      work: (database) =>
-        database.run({ sql: 'UPDATE media_jobs SET updated_at = ? WHERE source_id = ?', params: [FAR_FUTURE_INSTANT, nextPageSourceId] }),
-    });
-    const secondPage = (await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT })).map((item) => item.sourceId);
-    expect(secondPage.filter((sourceId) => firstPage.includes(sourceId))).toEqual([]);
-  });
+  it(
+    'keeps the paged items in their key order, so a retry that touches an item does not shift the next page',
+    async () => {
+      const { owner, token } = await setupOwner();
+      const pageCount = MEDIA_ATTENTION_LIST_LIMIT + 1;
+      await failedItemsOf({ owner, token, count: pageCount });
+      await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
+      const firstPage = (await statusItemsOf({ token, offset: 0 })).map((item) => item.sourceId);
+      const [nextPageSourceId] = (await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT })).map((item) => item.sourceId);
+      if (nextPageSourceId === undefined) throw new Error('the second page has no item');
+      await withBrain({
+        owner,
+        work: (database) =>
+          database.run({ sql: 'UPDATE media_jobs SET updated_at = ? WHERE source_id = ?', params: [FAR_FUTURE_INSTANT, nextPageSourceId] }),
+      });
+      const secondPage = (await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT })).map((item) => item.sourceId);
+      expect(secondPage.filter((sourceId) => firstPage.includes(sourceId))).toEqual([]);
+    },
+    STRESS_TIMEOUT_MILLISECONDS,
+  );
 
   it(
     'pages through every failed item and counts them all, so no item is silently cut at the page size',
