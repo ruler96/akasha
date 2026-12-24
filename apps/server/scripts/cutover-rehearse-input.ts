@@ -51,3 +51,21 @@ export function manifestCountsMatchOf({ manifest, headers }: { manifest: ExportM
   const kinds = new Set([...Object.keys(manifest.counts), ...Object.keys(actual)]);
   return [...kinds].every((kind) => countOfKindIn({ counts: manifest.counts, kind }) === countOfKindIn({ counts: actual, kind }));
 }
+
+const RETRY_AFTER_HEADER = 'retry-after';
+const MILLISECONDS_PER_SECOND = 1000;
+const DEFAULT_RETRY_AFTER_MILLISECONDS = 60 * MILLISECONDS_PER_SECOND;
+const UNKNOWN_FAILURE_MESSAGE = 'unknown failure';
+
+export function failureReasonOf({ error }: { error: unknown }): string {
+  if (!(error instanceof Error)) return UNKNOWN_FAILURE_MESSAGE;
+  const { cause } = error;
+  if (!(cause instanceof Error)) return error.message;
+  const code: unknown = Reflect.get(cause, 'code');
+  return typeof code === 'string' ? code : cause.message;
+}
+
+export function retryAfterMillisecondsOf({ response }: { response: Response }): number {
+  const seconds = Number(response.headers.get(RETRY_AFTER_HEADER));
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * MILLISECONDS_PER_SECOND : DEFAULT_RETRY_AFTER_MILLISECONDS;
+}

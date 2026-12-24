@@ -27,10 +27,12 @@ import { httpFetch, monotonicMilliseconds, waitMilliseconds } from './adapters/n
 import { readFlagValue } from './flags';
 import {
   ExportInputFile,
+  failureReasonOf,
   jsonLinesOf,
   manifestCountsMatchOf,
   manifestOf,
   recordHeadersOf,
+  retryAfterMillisecondsOf,
   type ExportManifest,
 } from './cutover-rehearse-input';
 import {
@@ -86,6 +88,8 @@ const TOKEN_SCRIPT = join('scripts', 'token-local.ts');
 const UNTRUSTED_OPENING = `<${UNTRUSTED_TAG} `;
 const UNTRUSTED_CLOSING = `\n</${UNTRUSTED_TAG}>`;
 const TAG_END = '>\n';
+const TOO_MANY_REQUESTS_STATUS = 429;
+const MAX_RATE_LIMIT_ATTEMPTS = 5;
 
 const toolReplySchema = z.object({
   result: z.object({
@@ -231,12 +235,29 @@ function protocolJsonOf({ text, contentType }: { text: string; contentType: stri
   return dataLine.slice(EVENT_DATA_PREFIX.length);
 }
 
-async function callTool({ token, name, args }: { token: string; name: Tool; args: Record<string, unknown> }): Promise<ToolReply> {
+async function callTool({
+  token,
+  name,
+  args,
+  attempt = 1,
+}: {
+  token: string;
+  name: Tool;
+  args: Record<string, unknown>;
+  attempt?: number;
+}): Promise<ToolReply> {
+  const body = JSON.stringify({ jsonrpc: JSON_RPC_VERSION, id: 1, method: ProtocolMethod.ToolsCall, params: { name, arguments: args } });
   const response = await httpFetch(`${REHEARSAL_ORIGIN}${RESOURCE_ROUTE}`, {
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}` },
-    body: JSON.stringify({ jsonrpc: JSON_RPC_VERSION, id: 1, method: ProtocolMethod.ToolsCall, params: { name, arguments: args } }),
+    body,
+  }).catch((error: unknown) => {
+    throw new Error(`${name} request of ${new TextEncoder().encode(body).length} bytes failed: ${failureReasonOf({ error })}`);
   });
+  if (response.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
+    await waitMilliseconds({ milliseconds: retryAfterMillisecondsOf({ response }) });
+    return callTool({ token, name, args, attempt: attempt + 1 });
+  }
   if (!response.ok) throw new Error(`${name} refused with HTTP ${response.status}: ${await response.text()}`);
   const reply = toolReplySchema.parse(
     JSON.parse(protocolJsonOf({ text: await response.text(), contentType: response.headers.get('content-type') })),
@@ -249,6 +270,7 @@ async function restoreRecords({ token, records }: { token: string; records: Lega
   const commitMilliseconds = await batches.reduce<Promise<number>>(async (previous, batch, index) => {
     await previous;
     const startedAt = monotonicMilliseconds();
+    console.log(`Restore batch ${index + 1} of ${batches.length}: ${batch.length} records, ${importBatchBytes({ items: batch })} bytes`);
     const reply = await callTool({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: index === batches.length - 1 } });
     if (reply.isError) throw new Error(`Restore refused at batch ${index + 1} of ${batches.length}`);
     return monotonicMilliseconds() - startedAt;
