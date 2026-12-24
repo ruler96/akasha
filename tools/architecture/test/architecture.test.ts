@@ -23,6 +23,7 @@ import {
   importViolationsOf,
   statementImportViolationsOf,
   manifestViolationsOf,
+  mcpSdkIsolationViolationsOf,
   networkViolationsOf,
   patchViolationsOf,
   graphEdgeReadViolationsOf,
@@ -534,6 +535,26 @@ describe('runtime dependency rule', () => {
   it('ignores development dependencies in a manifest', () => {
     const text = JSON.stringify({ devDependencies: { openai: '5.0.0' }, dependencies: { zod: '4.6.7' } });
     expect(manifestViolationsOf({ file: 'apps/server/package.json', text, allowed })).toEqual([]);
+  });
+});
+
+describe('mcp sdk isolation rule', () => {
+  const sdkImport = "import type { McpServer } from '@modelcontextprotocol/server';";
+
+  it('flags the MCP SDK imported by server code outside the mcp adapter', () => {
+    expect(mcpSdkIsolationViolationsOf({ file: 'apps/server/src/planted.ts', text: sdkImport }).length).toBe(1);
+    expect(mcpSdkIsolationViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text: sdkImport }).length).toBe(1);
+  });
+
+  it('treats a nested folder of the adapters folder as adapter code', () => {
+    const text = "import { mcpToolServerOf } from './tool-server';";
+    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/adapters/mcp/server.ts', text })).toEqual([]);
+  });
+
+  it('allows the MCP SDK inside the mcp adapter, in tests and outside the server', () => {
+    expect(mcpSdkIsolationViolationsOf({ file: 'apps/server/src/adapters/mcp/planted.ts', text: sdkImport })).toEqual([]);
+    expect(mcpSdkIsolationViolationsOf({ file: 'apps/server/test/planted.ts', text: sdkImport })).toEqual([]);
+    expect(mcpSdkIsolationViolationsOf({ file: 'tools/architecture/src/planted.ts', text: sdkImport })).toEqual([]);
   });
 });
 

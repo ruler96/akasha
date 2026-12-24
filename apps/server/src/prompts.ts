@@ -1,18 +1,28 @@
 import { AgentRole } from '@akasha/core';
-import type { GetPromptResult, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { RoleContext } from './context';
+import { TEXT_RESPONSE_TYPE } from './constants';
 import { PROMPT_TOPIC_MAX_LENGTH, PROMPT_USER_ROLE } from './harness-constants';
 import { PromptName } from './harness-enums';
 import { recallPromptOf, rememberThisPromptOf, weeklyReviewPromptOf } from './memory-workflow.prompt';
 
-function userMessage({ text }: { text: string }): GetPromptResult {
-  return { messages: [{ role: PROMPT_USER_ROLE, content: { type: 'text', text } }] };
+type PromptResult = { messages: { role: typeof PROMPT_USER_ROLE; content: { type: typeof TEXT_RESPONSE_TYPE; text: string } }[] };
+
+export type PromptServer = {
+  registerPrompt: <ArgsSchema extends z.ZodObject>(
+    name: string,
+    config: { title: string; description: string; argsSchema?: ArgsSchema },
+    handler: (args: z.infer<ArgsSchema>) => PromptResult,
+  ) => void;
+};
+
+function userMessage({ text }: { text: string }): PromptResult {
+  return { messages: [{ role: PROMPT_USER_ROLE, content: { type: TEXT_RESPONSE_TYPE, text } }] };
 }
 
 export type PromptsContext = Pick<RoleContext, 'scope'>;
 
-export function registerPrompts({ server, context }: { server: McpServer; context: PromptsContext }): void {
+export function registerPrompts({ server, context }: { server: PromptServer; context: PromptsContext }): void {
   const isOwner = context.scope.role === AgentRole.Owner;
 
   server.registerPrompt(
