@@ -33,6 +33,8 @@ import {
   manifestOf,
   recordHeadersOf,
   retryAfterMillisecondsOf,
+  RetryableRequestError,
+  sendWithRetriesOf,
   type ExportManifest,
 } from './cutover-rehearse-input';
 import {
@@ -298,29 +300,24 @@ async function callTool({
   return { isError: reply.result.isError === true, text: reply.result.content.map(({ text }) => text).join('') };
 }
 
-class RetryableRequestError extends Error {}
-
 async function sendBatchOf({
   token,
   batch,
   batchNumber,
   batchCount,
   isLastBatch,
-  attempt = 1,
 }: {
   token: string;
   batch: LegacyRecord[];
   batchNumber: number;
   batchCount: number;
   isLastBatch: boolean;
-  attempt?: number;
 }): Promise<ToolReply> {
-  return callTool({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } }).catch((error: unknown) => {
-    if (!(error instanceof RetryableRequestError)) throw error;
-    if (attempt > BATCH_RETRY_LIMIT)
-      throw new Error(`Batch ${batchNumber} of ${batchCount} failed after ${attempt} attempts: ${error.message}`);
-    console.log(`Batch ${batchNumber} of ${batchCount}: ${error.message}; sending the same batch again (attempt ${attempt + 1})`);
-    return sendBatchOf({ token, batch, batchNumber, batchCount, isLastBatch, attempt: attempt + 1 });
+  return sendWithRetriesOf({
+    send: () => callTool({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } }),
+    label: `Batch ${batchNumber} of ${batchCount}`,
+    retryLimit: BATCH_RETRY_LIMIT,
+    log: console.log,
   });
 }
 

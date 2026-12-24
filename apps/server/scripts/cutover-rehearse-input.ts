@@ -69,3 +69,40 @@ export function retryAfterMillisecondsOf({ response }: { response: Response }): 
   const seconds = Number(response.headers.get(RETRY_AFTER_HEADER));
   return Number.isFinite(seconds) && seconds > 0 ? seconds * MILLISECONDS_PER_SECOND : DEFAULT_RETRY_AFTER_MILLISECONDS;
 }
+
+export class RetryableRequestError extends Error {}
+
+export async function sendWithRetriesOf<Reply>({
+  send,
+  label,
+  retryLimit,
+  log,
+}: {
+  send: () => Promise<Reply>;
+  label: string;
+  retryLimit: number;
+  log: (message: string) => void;
+}): Promise<Reply> {
+  return attemptOf({ send, label, retryLimit, log, attempt: 1 });
+}
+
+async function attemptOf<Reply>({
+  send,
+  label,
+  retryLimit,
+  log,
+  attempt,
+}: {
+  send: () => Promise<Reply>;
+  label: string;
+  retryLimit: number;
+  log: (message: string) => void;
+  attempt: number;
+}): Promise<Reply> {
+  return send().catch((error: unknown) => {
+    if (!(error instanceof RetryableRequestError)) throw error;
+    if (attempt > retryLimit) throw new Error(`${label} failed after ${attempt} attempts: ${error.message}`);
+    log(`${label}: ${error.message}; sending it again (attempt ${attempt + 1})`);
+    return attemptOf({ send, label, retryLimit, log, attempt: attempt + 1 });
+  });
+}

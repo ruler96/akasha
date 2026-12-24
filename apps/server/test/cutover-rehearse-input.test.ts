@@ -6,6 +6,8 @@ import {
   manifestOf,
   recordHeadersOf,
   retryAfterMillisecondsOf,
+  RetryableRequestError,
+  sendWithRetriesOf,
 } from '../scripts/cutover-rehearse-input';
 import v1ExportFixture from './fixtures/v1-export-marta.json';
 import recordsText from './fixtures/v1-export-marta-cli/records.jsonl?raw';
@@ -47,5 +49,52 @@ describe('cutover rehearsal request failures', () => {
     expect(retryAfterMillisecondsOf({ response: new Response(null, { headers: { 'retry-after': '7' } }) })).toBe(7000);
     expect(retryAfterMillisecondsOf({ response: new Response(null) })).toBe(60000);
     expect(retryAfterMillisecondsOf({ response: new Response(null, { headers: { 'retry-after': 'soon' } }) })).toBe(60000);
+  });
+});
+
+const BATCH_LABEL = 'Batch 1 of 2';
+const RETRY_LIMIT = 3;
+const RESET_FAILURES = 2;
+const RESET_MESSAGE = 'restore_records request of 743726 bytes failed: ECONNRESET';
+const ANSWER = 'answered';
+
+describe('sendWithRetriesOf', () => {
+  it('sends the same batch again after two resets and returns the answer of the third call', async () => {
+    let calls = 0;
+    const messages: string[] = [];
+    const send = async (): Promise<string> => {
+      calls += 1;
+      if (calls <= RESET_FAILURES) throw new RetryableRequestError(RESET_MESSAGE);
+      return ANSWER;
+    };
+    await expect(
+      sendWithRetriesOf({ send, label: BATCH_LABEL, retryLimit: RETRY_LIMIT, log: (message) => messages.push(message) }),
+    ).resolves.toBe(ANSWER);
+    expect(calls).toBe(RESET_FAILURES + 1);
+    expect(messages).toHaveLength(RESET_FAILURES);
+  });
+
+  it('gives up after the retry limit and names the number of attempts', async () => {
+    let calls = 0;
+    const send = async (): Promise<string> => {
+      calls += 1;
+      throw new RetryableRequestError(RESET_MESSAGE);
+    };
+    await expect(sendWithRetriesOf({ send, label: BATCH_LABEL, retryLimit: RETRY_LIMIT, log: () => undefined })).rejects.toThrow(
+      `${BATCH_LABEL} failed after ${RETRY_LIMIT + 1} attempts: ${RESET_MESSAGE}`,
+    );
+    expect(calls).toBe(RETRY_LIMIT + 1);
+  });
+
+  it('does not send again a failure that is not retryable', async () => {
+    let calls = 0;
+    const send = async (): Promise<string> => {
+      calls += 1;
+      throw new Error('Restore needs an empty brain');
+    };
+    await expect(sendWithRetriesOf({ send, label: BATCH_LABEL, retryLimit: RETRY_LIMIT, log: () => undefined })).rejects.toThrow(
+      'Restore needs an empty brain',
+    );
+    expect(calls).toBe(1);
   });
 });
