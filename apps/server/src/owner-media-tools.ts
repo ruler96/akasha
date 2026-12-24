@@ -1,4 +1,5 @@
 import {
+  EdgeJobState,
   EdgeRerunScope,
   unsupportedReasonOf,
   type PendingMediaJob,
@@ -20,6 +21,7 @@ import {
   RENDITION_MIMES,
   Tool,
   type AttentionMediaJob,
+  type EdgeJobRepository,
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
@@ -255,6 +257,10 @@ type OwnerMediaToolsContext = Pick<
   | 'unitOfWork'
 >;
 
+async function hasPendingEdgeJobsOf({ edgeJobs }: { edgeJobs: EdgeJobRepository }): Promise<boolean> {
+  return (await edgeJobs.countByState()).some((row) => row.state === EdgeJobState.Pending);
+}
+
 export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: OwnerMediaToolsContext }): void {
   const { database, scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
 
@@ -478,7 +484,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         chunkJudgments: context.chunkJudgments,
         ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
       });
-      if (backlog.enqueued > 0) await context.scheduleSourceVectors();
+      if (await hasPendingEdgeJobsOf({ edgeJobs: context.edgeJobs })) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });
     },
   );
