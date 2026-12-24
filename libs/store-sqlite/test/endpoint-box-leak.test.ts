@@ -23,8 +23,8 @@ describe('an edge in a box the grant sees, whose endpoint sits in a box the gran
   it('does not name the endpoint from the other box to a grant that sees only the edge box', async () => {
     await seedBoxEntity({ database, box: CLIENT_BOX, name: ANA, fact: 'is a client' });
     await seedBoxEntity({ database, box: CAREER_BOX, name: BRUNO, fact: 'joins the team' });
-    const ana = await database.first<{ id: number }>({ sql: 'SELECT id FROM entities WHERE canonical_name = ?', params: [ANA] });
-    const bruno = await database.first<{ id: number }>({ sql: 'SELECT id FROM entities WHERE canonical_name = ?', params: [BRUNO] });
+    const ana = await database.first<{ id: number }>({ sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?', params: [ANA] });
+    const bruno = await database.first<{ id: number }>({ sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?', params: [BRUNO] });
     const careerBoxId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
     if (ana === null || bruno === null) throw new Error('Entities not seeded');
     await database.transaction([
@@ -61,10 +61,13 @@ describe('an edge in a box the grant sees, whose endpoint sits in a box the gran
 
   it('shows a hidden owner endpoint as someone, never as the owner name', async () => {
     await seedBoxEntity({ database, box: CLIENT_BOX, name: OWNER_NAME, fact: 'is the owner' });
-    await database.run({ sql: 'UPDATE entities SET role = ? WHERE canonical_name = ?', params: [EntityRole.Owner, OWNER_NAME] });
+    await database.run({ sql: 'UPDATE entity_names SET role = ? WHERE name = ?', params: [EntityRole.Owner, OWNER_NAME] });
     await seedBoxEntity({ database, box: CAREER_BOX, name: BRUNO, fact: 'joins the team' });
-    const owner = await database.first<{ id: number }>({ sql: 'SELECT id FROM entities WHERE canonical_name = ?', params: [OWNER_NAME] });
-    const bruno = await database.first<{ id: number }>({ sql: 'SELECT id FROM entities WHERE canonical_name = ?', params: [BRUNO] });
+    const owner = await database.first<{ id: number }>({
+      sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?',
+      params: [OWNER_NAME],
+    });
+    const bruno = await database.first<{ id: number }>({ sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?', params: [BRUNO] });
     const careerBoxId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
     if (owner === null || bruno === null) throw new Error('Entities not seeded');
     await database.transaction([

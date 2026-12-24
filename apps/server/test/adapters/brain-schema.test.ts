@@ -1,11 +1,12 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, Domain, GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from '../../src/adapters/brain-schema';
 import { withBrain } from '../brain';
 import { callTool, obtainToken, sourcesOf, toolContent } from '../client';
 import { defaultBoxIdOf } from '../default-boxes';
 import { createOwner, primaryOwner } from '../owners';
+import { revertSchemaToPreviousShape } from '../previous-shape';
 
 const INITIAL_VERSION = BRAIN_MIGRATIONS.length;
 const EXTRA_TABLE_MIGRATION = 'CREATE TABLE IF NOT EXISTS later_feature (id INTEGER PRIMARY KEY)';
@@ -91,14 +92,17 @@ describe('brain schema inside the Durable Object', () => {
     await withBrain({
       owner: first,
       work: (database) =>
-        database.run({
-          sql: "INSERT INTO entities (canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES ('Only here', 'person', 'work', 'personal', (SELECT id FROM boxes WHERE slug = 'work-personal'), 'origin')",
-          params: [],
-        }),
+        database.transaction([
+          { sql: "INSERT INTO entities_unified (id, created_at) VALUES (1, '2026-12-01')", params: [] },
+          {
+            sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (1, 'Only here', 'only here', 'person', 'origin', '2026-12-01', 'work', 'personal', (SELECT id FROM boxes WHERE slug = 'work-personal'))",
+            params: [],
+          },
+        ]),
     });
     const inSecond = await withBrain({
       owner: second,
-      work: (database) => database.all<Row>({ sql: 'SELECT id FROM entities', params: [] }),
+      work: (database) => database.all<Row>({ sql: 'SELECT id FROM entities_unified', params: [] }),
     });
     expect(inSecond).toEqual([]);
     expect(env.BRAIN.idFromName(first.ownerId).toString()).not.toBe(env.BRAIN.idFromName(second.ownerId).toString());
@@ -137,19 +141,14 @@ const PREVIOUS_SHAPE_TABLES = [
   'sources',
   'boxes',
 ];
-const RESTORE_TABLES = ['restore_part', 'restore_pending', 'restore_map', 'restore_session', 'source_verification'];
+const RESTORE_TABLES = ['restore_buffer', 'restore_part', 'restore_pending', 'restore_map', 'restore_session', 'source_verification'];
 const LEGACY_SOURCES = [
   { id: 'legacy-work', domain: 'work', sensitivity: 'personal', entity: 'Legacy Rafa', text: 'lighthouse of the work notes' },
   { id: 'legacy-legal', domain: 'legal', sensitivity: 'secret', entity: 'Legacy Carla', text: 'lighthouse of the legal notes' },
 ];
 
 async function revertToPreviousShape({ storage }: { storage: DurableObjectStorage }): Promise<void> {
-  storage.sql.exec('DROP VIEW IF EXISTS edge_origin_kinds');
-  PREVIOUS_SHAPE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
-  RESTORE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
-  storage.sql.exec(GRAPH_SCHEMA_SQL);
-  storage.sql.exec(SERVER_SCHEMA_SQL);
-  storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_BEFORE_BOXES);
+  revertSchemaToPreviousShape({ storage });
   LEGACY_SOURCES.forEach(({ id, domain, sensitivity, entity, text }, index) => {
     storage.sql.exec(
       `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences)
@@ -237,12 +236,12 @@ describe('migrating a brain of the previous version to boxes', () => {
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
         const after = {
           sources: await countOf('sources'),
-          entities: await countOf('entities'),
-          facts: await countOf('facts'),
-          commitments: await countOf('commitments'),
+          entities: await countOf('entities_unified'),
+          facts: await countOf('facts_unified'),
+          commitments: await countOf('commitments_unified'),
         };
         const placed = await database.all<{ boxId: number; domain: string; sensitivity: string }>({
-          sql: 'SELECT box_id AS boxId, domain, sensitivity FROM entities ORDER BY id',
+          sql: 'SELECT box_id AS boxId, domain, sensitivity FROM entity_names ORDER BY id',
           params: [],
         });
         return {
@@ -250,7 +249,7 @@ describe('migrating a brain of the previous version to boxes', () => {
           after,
           placed,
           version: await schemaVersionOf({ storage }),
-          edges: await countOf('edges'),
+          edges: await countOf('edges_unified'),
           boxes: await countOf('boxes'),
         };
       },
@@ -294,33 +293,7 @@ describe('migrating a brain of the previous version to boxes', () => {
     const result = await withBrain({
       owner: primaryOwner(),
       work: async (database, storage) => {
-        [
-          'DROP TABLE merged_edge_archive',
-          'DROP TABLE entity_merge_candidates',
-          'DROP TABLE entity_redirects',
-          'DROP TABLE entity_names',
-          ...RESTORE_TABLES.map((table) => `DROP TABLE ${table}`),
-          'DROP INDEX sources_by_external_reference',
-          'DROP TABLE media_renditions',
-          'DROP TABLE media_preparations',
-          'DROP TABLE media_jobs',
-          'DROP TABLE source_media',
-          'DROP TABLE media',
-          'DROP TABLE media_split_progress',
-          'DROP INDEX sources_by_part_of',
-          'DROP VIEW edge_origin_kinds',
-          'DROP TABLE edge_origins',
-          'DROP TABLE edge_chunk_judgments',
-          'DROP TABLE edge_jobs',
-        ].forEach((statement) => storage.sql.exec(statement));
-        ['original_date', 'external_reference', 'superseded_by', 'part_of_source_id', 'part_index'].forEach((column) =>
-          storage.sql.exec(`ALTER TABLE sources DROP COLUMN ${column}`),
-        );
-        storage.sql.exec('ALTER TABLE edges DROP COLUMN review_origin');
-        storage.sql.exec('ALTER TABLE edges DROP COLUMN valid_from_origin');
-        storage.sql.exec('DROP INDEX entities_one_owner_per_box');
-        storage.sql.exec('ALTER TABLE entities DROP COLUMN role');
-        storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_WITH_BOXES);
+        await revertToPreviousShape({ storage });
         const before = await database.all({ sql: 'SELECT id, title FROM sources ORDER BY id', params: [] });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
         return {

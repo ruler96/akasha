@@ -10,6 +10,7 @@ import {
   type GrantScope,
   type SqlDatabase,
   type SqlStatement,
+  EntityKind,
   EntityRole,
 } from '@akasha/core';
 import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
@@ -82,16 +83,18 @@ export async function seedEntity({
 }): Promise<number> {
   await database.transaction(
     createEntityStatements({
-      request: { name, aliases },
+      request: { name, aliases, kind: EntityKind.Person },
       domain: source.domain,
       sensitivity: source.sensitivity,
       boxId: boxIdOf({ source }),
       originSourceId: source.id,
+      at: NOW,
+      mergeCandidates: [],
       role: EntityRole.None,
     }),
   );
   const row = await database.first<{ id: number }>({
-    sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+    sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?',
     params: [name, boxIdOf({ source })],
   });
   if (row === null) throw new Error(`Entity not seeded: ${name}`);
@@ -147,7 +150,7 @@ export async function seedCommitment({
   source: SeedSource;
 }): Promise<void> {
   await database.run({
-    sql: 'INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+    sql: 'INSERT INTO commitments_unified (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
     params: [ownerId, description, dueDate, CommitmentStatus.Open, source.id, source.domain, source.sensitivity, boxIdOf({ source })],
   });
 }

@@ -1,7 +1,7 @@
-import { AgentRole, normalizeText, EntityRole } from '@akasha/core';
+import { EntityKind, AgentRole, normalizeText, EntityRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlEntityRepository, sqlUnitOfWork } from '../src';
-import { WORK_SOURCE, boxIdOf, seedEntity, seedSources } from './graph-fixture';
+import { NOW, WORK_SOURCE, boxIdOf, seedEntity, seedSources } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const OWNER_GRANT = { role: AgentRole.Owner, allowedBoxes: null };
@@ -42,18 +42,23 @@ describe('sqlEntityRepository', () => {
     await sqlUnitOfWork({ database }).commit({
       operations: [
         sqlEntityRepository({ database }).createEntityOperation({
-          request: { name: 'Carla', aliases: ['Carlinha'] },
+          request: { name: 'Carla', aliases: ['Carlinha'], kind: EntityKind.Person },
           domain: WORK_SOURCE.domain,
           sensitivity: WORK_SOURCE.sensitivity,
           boxId,
           originSourceId: WORK_SOURCE.id,
+          at: NOW,
+          mergeCandidates: [],
           role: EntityRole.None,
         }),
       ],
     });
 
     expect(
-      await database.all({ sql: 'SELECT normalized_alias AS alias FROM entity_aliases WHERE box_id = ? ORDER BY alias', params: [boxId] }),
+      await database.all({
+        sql: 'SELECT normalized_alias AS alias FROM entity_aliases_unified WHERE box_id = ? ORDER BY alias',
+        params: [boxId],
+      }),
     ).toEqual(expect.arrayContaining([{ alias: 'carla' }, { alias: 'carlinha' }]));
   });
 
@@ -64,9 +69,11 @@ describe('sqlEntityRepository', () => {
     const intoEntityId = await seedEntity({ database, name: 'Rafael Lima', aliases: [], source: WORK_SOURCE });
 
     await sqlUnitOfWork({ database }).commit({
-      operations: [sqlEntityRepository({ database }).mergeEntitiesOperation({ fromEntityId, intoEntityId })],
+      operations: [
+        sqlEntityRepository({ database }).mergeEntitiesOperation({ fromEntityId, intoEntityId, at: '2026-12-22T00:00:00.000Z' }),
+      ],
     });
 
-    expect(await database.first({ sql: 'SELECT id FROM entities WHERE id = ?', params: [fromEntityId] })).toBeNull();
+    expect(await database.first({ sql: 'SELECT id FROM entities_unified WHERE id = ?', params: [fromEntityId] })).toBeNull();
   });
 });

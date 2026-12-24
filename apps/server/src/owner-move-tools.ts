@@ -9,6 +9,7 @@ import {
   Tool,
   type BoxRecord,
   type ChainSource,
+  newEdgeReviewOf,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -62,6 +63,7 @@ type OwnerMoveToolsContext = Pick<
   | 'intakeRepository'
   | 'mediaJobRepository'
   | 'mediaPreparationRepository'
+  | 'ownerRelationshipReview'
   | 'scheduleSourceVectors'
   | 'scope'
   | 'sourceMoveRepository'
@@ -160,6 +162,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
           sources: uniqueChain.map((member) => ({ sourceId: member.sourceId, fromBoxId: member.boxId })),
           target: { boxId: target.id, domain: target.domain, sensitivity: target.sensitivity },
           audits,
+          newEdgeReview: newEdgeReviewOf({ mode: await context.ownerRelationshipReview.current() }),
         });
         await reapplyHeldJobs({
           clock: context.clock,

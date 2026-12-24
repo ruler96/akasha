@@ -39,6 +39,7 @@ export enum HttpHeader {
   ContentTypeOptions = 'x-content-type-options',
   Origin = 'origin',
   ReferrerPolicy = 'referrer-policy',
+  RetryAfter = 'retry-after',
   WwwAuthenticate = 'www-authenticate',
 }
 

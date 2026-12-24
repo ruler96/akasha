@@ -32,10 +32,13 @@ import {
   type WriteOperation,
   type EdgeSourceCatalog,
   type EdgeSourcePlacement,
+  EntityKind,
+  type UnifiedEntityNames,
+  type EntityRequest,
 } from '@akasha/core';
 import type { EdgeWriter, EdgeChunk } from './chunk-edge-runner';
 import { chunkEdgeOperationsOf } from './edge-origin-operations';
-import { ensureEntities, resolveEntity, targetOfName } from './entities';
+import { attachEntityNameOperation, ensureEntities, nameDecisionOf, targetOfName, visibleNamesOf } from './entities';
 import { todayIsoDate } from './time';
 
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
@@ -97,6 +100,7 @@ async function similarityScoresOf({
 async function resolveEndpoint({
   auditLog,
   entities,
+  unifiedEntities,
   embedder,
   name,
   placement,
@@ -106,6 +110,7 @@ async function resolveEndpoint({
 }: {
   auditLog: AuditLog;
   entities: EntityRepository;
+  unifiedEntities: UnifiedEntityNames;
   embedder: Embedder;
   name: string;
   placement: EdgeSourcePlacement;
@@ -113,9 +118,31 @@ async function resolveEndpoint({
   originModel: string;
   at: string;
 }): Promise<EndpointResolution> {
-  if (isOwnerAliasOf({ name })) return ownerEndpointOf({ entities, placement, sourceId });
-  const exact = await resolveEntity({ entities, grant: OWNER_GRANT, name, scope: { boxId: placement.boxId } });
-  if (exact !== null) return { reference: { entityId: exact.entityId }, operations: [], mergeCandidates: [] };
+  if (isOwnerAliasOf({ name })) return ownerEndpointOf({ entities, placement, sourceId, at });
+  const request: EntityRequest = { name, aliases: [], kind: EntityKind.Person };
+  const names = await visibleNamesOf({ unifiedEntities, grant: OWNER_GRANT, request });
+  const { entity } = nameDecisionOf({ request, boxId: placement.boxId, names });
+  if (entity !== null && entity.boxId === placement.boxId)
+    return { reference: { entityId: entity.entityId }, operations: [], mergeCandidates: [] };
+  if (entity !== null) {
+    return {
+      reference: { entityId: entity.entityId },
+      operations: [
+        attachEntityNameOperation({
+          unifiedEntities,
+          entityId: entity.entityId,
+          name,
+          kind: EntityKind.Person,
+          boxId: placement.boxId,
+          domain: placement.domain,
+          sensitivity: placement.sensitivity,
+          originSourceId: sourceId,
+          at,
+        }),
+      ],
+      mergeCandidates: [],
+    };
+  }
   const visible = await entities.visibleEntities({ grant: OWNER_GRANT });
   const nearby = visible.filter((candidate) => candidate.boxId === placement.boxId && sharesTokenWith({ name, candidate }));
   const scores = await similarityScoresOf({ name, candidates: nearby, embedder });
@@ -126,9 +153,10 @@ async function resolveEndpoint({
   });
   const ensured = await ensureEntities({
     entities,
+    unifiedEntities,
     auditLog,
     grant: OWNER_GRANT,
-    requests: [{ name, aliases: [] }],
+    requests: [{ name, aliases: [], kind: EntityKind.Person }],
     domain: placement.domain,
     sensitivity: placement.sensitivity,
     boxId: placement.boxId,
@@ -174,10 +202,12 @@ async function ownerEndpointOf({
   entities,
   placement,
   sourceId,
+  at,
 }: {
   entities: EntityRepository;
   placement: EdgeSourcePlacement;
   sourceId: string;
+  at: string;
 }): Promise<EndpointResolution> {
   const owner = await entities.ownerEntity({ boxId: placement.boxId });
   if (owner !== null) return { reference: { entityId: owner.entityId }, operations: [], mergeCandidates: [] };
@@ -185,11 +215,13 @@ async function ownerEndpointOf({
     reference: { name: EDGE_OWNER_ALIAS, boxId: placement.boxId },
     operations: [
       entities.createEntityOperation({
-        request: { name: EDGE_OWNER_ALIAS, aliases: [] },
+        request: { name: EDGE_OWNER_ALIAS, aliases: [], kind: EntityKind.Person },
         domain: placement.domain,
         sensitivity: placement.sensitivity,
         boxId: placement.boxId,
         originSourceId: sourceId,
+        at,
+        mergeCandidates: [],
         role: EntityRole.Owner,
       }),
     ],
@@ -220,6 +252,7 @@ async function edgeOperationsOfEdge({
   placement,
   sourceId,
   originModel,
+  promptVersion,
   at,
   today,
   windowIndex,
@@ -234,6 +267,7 @@ async function edgeOperationsOfEdge({
   placement: EdgeSourcePlacement;
   sourceId: string;
   originModel: string;
+  promptVersion: string;
   at: string;
   today: string;
   windowIndex: number;
@@ -247,6 +281,7 @@ async function edgeOperationsOfEdge({
     edgeOriginRepository,
     windowIndex,
     windowSha256,
+    promptVersion,
     request: {
       from: from.reference,
       to: to.reference,
@@ -267,6 +302,7 @@ async function edgeOperationsOfEdge({
       edgeOriginRepository,
       windowIndex,
       windowSha256,
+      promptVersion,
       request: {
         from: from.reference,
         to: { entityId },
@@ -298,10 +334,12 @@ export function edgeWriterOf({
   edgeOriginRepository,
   sources,
   entities,
+  unifiedEntities,
   embedder,
   clock,
   ownerTimeZone,
   originModel,
+  promptVersion,
   relationshipReview,
 }: {
   auditLog: AuditLog;
@@ -309,10 +347,12 @@ export function edgeWriterOf({
   edgeOriginRepository: EdgeOriginRepository;
   sources: EdgeSourceCatalog;
   entities: EntityRepository;
+  unifiedEntities: UnifiedEntityNames;
   embedder: Embedder;
   clock: Clock;
   ownerTimeZone: OwnerTimeZone;
   originModel: string;
+  promptVersion: string;
   relationshipReview: OwnerRelationshipReview;
 }): EdgeWriter {
   return {
@@ -323,12 +363,12 @@ export function edgeWriterOf({
       const at = new Date(clock.now()).toISOString();
       const today = todayIsoDate({ clock, timeZone: await ownerTimeZone.current() });
       const endpointOf = endpointResolverOf({
-        resolve: (name) => resolveEndpoint({ auditLog, entities, embedder, name, placement, sourceId, originModel, at }),
+        resolve: (name) => resolveEndpoint({ auditLog, entities, unifiedEntities, embedder, name, placement, sourceId, originModel, at }),
       });
       const placedEdges = chunks.flatMap(({ windowIndex, windowSha256, edges }) =>
         edges.map((edge) => ({ edge, windowIndex, windowSha256 })),
       );
-      return placedEdges.reduce<Promise<WriteOperation[]>>(
+      const edgeOperations = placedEdges.reduce<Promise<WriteOperation[]>>(
         async (previous, { edge, windowIndex, windowSha256 }) => [
           ...(await previous),
           ...(await edgeOperationsOfEdge({
@@ -339,6 +379,7 @@ export function edgeWriterOf({
             placement,
             sourceId,
             originModel,
+            promptVersion,
             at,
             today,
             windowIndex,
@@ -348,6 +389,7 @@ export function edgeWriterOf({
         ],
         Promise.resolve([]),
       );
+      return [...(await edgeOperations), edgeOriginRepository.retireOlderOriginsOperation({ sourceId, promptVersion })];
     },
   };
 }

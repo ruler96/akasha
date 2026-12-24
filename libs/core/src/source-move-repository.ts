@@ -1,4 +1,5 @@
 import type { GrantScope } from './boxes';
+import type { NewEdgeReview } from './owner-relationship-review';
 import type { Domain, Sensitivity } from './contract';
 import type { auditStatement } from './role-queries';
 
@@ -46,9 +47,11 @@ export type SourceMoveRepository = {
     sources,
     target,
     audits,
+    newEdgeReview,
   }: {
     sources: MoveSource[];
     target: MoveTarget;
     audits: Parameters<typeof auditStatement>[0][];
+    newEdgeReview: NewEdgeReview;
   }): Promise<void>;
 };

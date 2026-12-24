@@ -1,11 +1,19 @@
 import { callTool, type Fetcher, exportPageSchema, type ExportedPage, type ExportedRecord } from '@akasha/client';
-import { completesTextPart, ExportRecordKind, joinExportTextParts, OUTPUT_TOO_LARGE_TEXT, Tool, OutputTextKey } from '@akasha/core';
+import {
+  completesTextPart,
+  ExportRecordKind,
+  joinExportTextParts,
+  OUTPUT_TOO_LARGE_TEXT,
+  Tool,
+  OutputTextKey,
+  type ExportFormat,
+} from '@akasha/core';
 import { EXPORT_MIN_PAGE_LIMIT, EXPORT_PAGE_LIMIT } from './constants';
 import { ProgressUnit, type ProgressState } from './progress';
 import type { Session } from './session';
 import { CommandFailure } from './command-failure';
 
-export type ExportedBrain = { records: ExportedRecord[]; counts: Record<ExportRecordKind, number> };
+export type ExportedBrain = { format: ExportFormat; records: ExportedRecord[]; counts: Record<ExportRecordKind, number> };
 const KIND_SEPARATOR = ', ';
 
 type KindCounts = Record<ExportRecordKind, number>;
@@ -85,7 +93,8 @@ async function collectFrom({
 export function brainOf({ pages }: { pages: ExportedPage[] }): ExportedBrain {
   const [first] = pages;
   if (first === undefined || first.counts === null) throw new CommandFailure({ key: OutputTextKey.ExportTotalsMissing, values: {} });
-  return { records: joinExportTextParts({ records: pages.flatMap((page) => page.records) }), counts: first.counts };
+  if (first.format === undefined) throw new CommandFailure({ key: OutputTextKey.ExportFormatMissing, values: {} });
+  return { format: first.format, records: joinExportTextParts({ records: pages.flatMap((page) => page.records) }), counts: first.counts };
 }
 
 function countsOfRecords({ records }: { records: ExportedRecord[] }): KindCounts {

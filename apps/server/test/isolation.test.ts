@@ -134,7 +134,10 @@ describe('owner isolation through every tool', () => {
     const rival = await seededRival();
     const ownToken = await tokenOf({ owner: primaryOwner() });
     await call({ token: ownToken, name: Tool.CorrectFact, args: { factId: 1, newObject: 'Corrected only here', validFrom: '2026-03-01' } });
-    const rivalFact = await rowsOf({ owner: rival, sql: 'SELECT object_text AS object, valid_to AS validTo FROM facts WHERE id = 1' });
+    const rivalFact = await rowsOf({
+      owner: rival,
+      sql: 'SELECT object_text AS object, valid_to AS validTo FROM facts_unified WHERE id = 1',
+    });
     expect(rivalFact).toEqual([{ object: 'Mapa Criativo Ltda', validTo: null }]);
     const missing = await callTool({
       token: ownToken,
@@ -161,7 +164,7 @@ describe('owner isolation through every tool', () => {
     });
     expect(toolError(foreignItem)).toContain('not found');
     await call({ token: rivalToken, name: Tool.SubmitEnrichment, args: { itemId: SOURCES.rafaelWork.id, model: 'test', classification } });
-    const [proposed] = await rowsOf({ owner: rival, sql: `SELECT id FROM facts WHERE predicate = '${PROPOSED_PREDICATE}'` });
+    const [proposed] = await rowsOf({ owner: rival, sql: `SELECT id FROM facts_unified WHERE predicate = '${PROPOSED_PREDICATE}'` });
     const proposedId = Number(proposed?.id);
     const foreignReview = await callTool({
       token: ownToken,
@@ -169,9 +172,11 @@ describe('owner isolation through every tool', () => {
       args: { factId: proposedId, verdict: FactStatus.Accepted },
     });
     expect(toolError(foreignReview)).not.toBeNull();
-    const status = await rowsOf({ owner: rival, sql: `SELECT status FROM facts WHERE id = ${proposedId}` });
+    const status = await rowsOf({ owner: rival, sql: `SELECT status FROM facts_unified WHERE id = ${proposedId}` });
     expect(status).toEqual([{ status: FactStatus.Proposed }]);
-    expect(await rowsOf({ owner: primaryOwner(), sql: `SELECT id FROM facts WHERE predicate = '${PROPOSED_PREDICATE}'` })).toEqual([]);
+    expect(await rowsOf({ owner: primaryOwner(), sql: `SELECT id FROM facts_unified WHERE predicate = '${PROPOSED_PREDICATE}'` })).toEqual(
+      [],
+    );
   });
 
   it('role scoping still holds inside one brain', async () => {

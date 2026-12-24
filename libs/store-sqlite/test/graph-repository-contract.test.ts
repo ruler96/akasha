@@ -1,4 +1,4 @@
-import { normalizeText, EntityRole } from '@akasha/core';
+import { EntityKind, normalizeText, EntityRole } from '@akasha/core';
 import { createEntityStatements, insertEdgeStatement, insertFactStatements } from '../src/graph-statements';
 import { describe } from 'vitest';
 import { runGraphRepositoryContract, type GraphInspector, type GraphSeed } from '../../core/test/contract/graph-repository-contract';
@@ -7,7 +7,13 @@ import { NOW } from './graph-fixture';
 import { sqlGraphRepository, sqlUnitOfWork } from '../src';
 import { seedBoxWork, sourceIntakeStatements } from './contract-seeds';
 
-async function lastIdOf({ database, table }: { database: NodeSqliteDatabase; table: 'facts' | 'edges' }): Promise<number> {
+async function lastIdOf({
+  database,
+  table,
+}: {
+  database: NodeSqliteDatabase;
+  table: 'facts_unified' | 'edges' | 'edges_unified';
+}): Promise<number> {
   const row = await database.first<{ id: number }>({ sql: `SELECT MAX(id) AS id FROM ${table}`, params: [] });
   if (row === null) throw new Error(`No row in ${table}`);
   return row.id;
@@ -20,10 +26,19 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
     },
     entity: async ({ name, boxId, domain, sensitivity, originSourceId }) => {
       await database.transaction(
-        createEntityStatements({ request: { name, aliases: [] }, domain, sensitivity, boxId, originSourceId, role: EntityRole.None }),
+        createEntityStatements({
+          request: { name, aliases: [], kind: EntityKind.Person },
+          domain,
+          sensitivity,
+          boxId,
+          originSourceId,
+          at: NOW,
+          mergeCandidates: [],
+          role: EntityRole.None,
+        }),
       );
       const row = await database.first<{ id: number }>({
-        sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+        sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?',
         params: [name, boxId],
       });
       if (row === null) throw new Error(`Entity not seeded: ${name}`);
@@ -31,8 +46,8 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
     },
     alias: async ({ entityId, alias, originSourceId }) => {
       await database.run({
-        sql: `INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
-          SELECT ?, ?, id, domain, sensitivity, box_id, ? FROM entities WHERE id = ?`,
+        sql: `INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
+          SELECT ?, ?, entity_id, domain, sensitivity, box_id, ? FROM entity_names WHERE entity_id = ? ORDER BY id LIMIT 1`,
         params: [normalizeText({ text: alias }), alias, originSourceId, entityId],
       });
     },
@@ -54,7 +69,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
           indexText: objectText,
         }),
       );
-      return lastIdOf({ database, table: 'facts' });
+      return lastIdOf({ database, table: 'facts_unified' });
     },
     edge: async ({ fromEntityId, toEntityId, relation, status, sourceId, boxId, domain, sensitivity }) => {
       await database.transaction([
@@ -70,7 +85,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
           status,
         }),
       ]);
-      return lastIdOf({ database, table: 'edges' });
+      return lastIdOf({ database, table: 'edges_unified' });
     },
   };
 }
@@ -81,41 +96,43 @@ function sqlInspectorOf({ database }: { database: NodeSqliteDatabase }): GraphIn
     queue: () => database.all({ sql: 'SELECT source_id AS sourceId, status FROM enrichment_queue ORDER BY source_id', params: [] }),
     entities: () =>
       database.all({
-        sql: 'SELECT id, canonical_name AS canonicalName, origin_source_id AS originSourceId FROM entities ORDER BY id',
+        sql: 'SELECT entity_id AS id, name AS canonicalName, origin_source_id AS originSourceId FROM entity_names ORDER BY entity_id',
         params: [],
       }),
     aliases: () =>
       database.all({
-        sql: 'SELECT entity_id AS entityId, alias, origin_source_id AS originSourceId FROM entity_aliases ORDER BY rowid',
+        sql: 'SELECT entity_id AS entityId, alias, origin_source_id AS originSourceId FROM entity_aliases_unified ORDER BY rowid',
         params: [],
       }),
     facts: () =>
       database.all({
         sql: `SELECT id, subject_entity_id AS subjectEntityId, predicate, object_text AS objectText, valid_to AS validTo,
-          superseded_by AS supersededBy, status, source_id AS sourceId, box_id AS boxId FROM facts ORDER BY id`,
+          superseded_by AS supersededBy, status, source_id AS sourceId, box_id AS boxId FROM facts_unified ORDER BY id`,
         params: [],
       }),
     edges: () =>
       database.all({
-        sql: 'SELECT id, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, status, review_origin AS reviewOrigin, source_id AS sourceId FROM edges ORDER BY id',
+        sql: 'SELECT id, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, status, review_origin AS reviewOrigin, source_id AS sourceId FROM edges_unified ORDER BY id',
         params: [],
       }),
     evidence: () =>
       database.all({
-        sql: 'SELECT id, source_id AS sourceId, kind, quote, iso_date AS isoDate, box_id AS boxId FROM evidence ORDER BY id',
+        sql: 'SELECT id, source_id AS sourceId, kind, quote, iso_date AS isoDate, box_id AS boxId FROM evidence_unified ORDER BY id',
         params: [],
       }),
     commitments: () =>
       database.all({
         sql: `SELECT id, owner_entity_id AS ownerEntityId, description, due_date AS dueDate, status, source_id AS sourceId,
-          box_id AS boxId FROM commitments ORDER BY id`,
+          box_id AS boxId FROM commitments_unified ORDER BY id`,
         params: [],
       }),
-    identityLinks: () =>
+    entityRedirects: () =>
       database.all({
-        sql: 'SELECT entity_a_id AS entityAId, entity_b_id AS entityBId FROM identity_links ORDER BY entity_a_id, entity_b_id',
+        sql: 'SELECT from_entity_id AS fromEntityId, to_entity_id AS toEntityId, merge_origin AS mergeOrigin FROM entity_redirects ORDER BY from_entity_id',
         params: [],
       }),
+    entityNames: () =>
+      database.all({ sql: 'SELECT entity_id AS entityId, name, box_id AS boxId FROM entity_names ORDER BY id', params: [] }),
   };
 }
 

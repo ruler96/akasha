@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   AgentRole,
   boxScopeOf,
@@ -59,11 +59,11 @@ function sourceStatementsIn({ sourceId, box, boxId }: { sourceId: string; box: B
   });
 }
 
-async function legacyOriginOf({ sourceId, windowSha256 }: { sourceId: string; windowSha256: string }): Promise<void> {
-  const edge = await database.first<{ id: number }>({ sql: 'SELECT id FROM edges WHERE from_entity_id = ?', params: [ana] });
+async function originOf({ sourceId, windowSha256 }: { sourceId: string; windowSha256: string }): Promise<void> {
+  const edge = await database.first<{ id: number }>({ sql: 'SELECT id FROM edges_unified WHERE from_entity_id = ?', params: [ana] });
   if (edge === null) throw new Error('Edge not seeded');
   await database.run({
-    sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, ?, ?)',
+    sql: 'INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, ?, ?)',
     params: [edge.id, sourceId, WINDOW_INDEX, windowSha256],
   });
 }
@@ -103,8 +103,11 @@ beforeEach(async () => {
   clientBoxId = await boxIdBySlug({ database, slug: CLIENT_BOX.slug });
   await seedBoxEntity({ database, box: CAREER_BOX, name: ANA, fact: 'leads the roadmap' });
   await seedBoxEntity({ database, box: CAREER_BOX, name: BRUNO, fact: 'joins the team' });
-  const anaRow = await database.first<{ id: number }>({ sql: 'SELECT id FROM entities WHERE canonical_name = ?', params: [ANA] });
-  const brunoRow = await database.first<{ id: number }>({ sql: 'SELECT id FROM entities WHERE canonical_name = ?', params: [BRUNO] });
+  const anaRow = await database.first<{ id: number }>({ sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?', params: [ANA] });
+  const brunoRow = await database.first<{ id: number }>({
+    sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?',
+    params: [BRUNO],
+  });
   if (anaRow === null || brunoRow === null) throw new Error('Entities not seeded');
   ana = anaRow.id;
   bruno = brunoRow.id;
@@ -135,23 +138,38 @@ beforeEach(async () => {
   ]);
 });
 
+afterEach(async () => {
+  await database.run({
+    sql: 'DELETE FROM edge_origins_unified WHERE source_id IN (?, ?)',
+    params: [CLIENT_SOURCE_ID, OTHER_CLIENT_SOURCE_ID],
+  });
+});
+
 describe('an origin of another box never decides whether an edge of box A is visible', () => {
   it('a source of another box judged as ignored does not hide a visible edge of box A', async () => {
-    await legacyOriginOf({ sourceId: CLIENT_SOURCE_ID, windowSha256: CLIENT_WINDOW_SHA256 });
+    await originOf({ sourceId: CLIENT_SOURCE_ID, windowSha256: CLIENT_WINDOW_SHA256 });
     await judge({ sourceId: CLIENT_SOURCE_ID, windowSha256: CLIENT_WINDOW_SHA256, kind: ChunkKind.Code });
     expect(await careerNeighborNames()).toEqual([ANA]);
   });
 
   it('a source of another box judged as visible does not show an edge that box A hides', async () => {
-    await legacyOriginOf({ sourceId: CAREER_SOURCE_ID, windowSha256: CAREER_WINDOW_SHA256 });
+    await originOf({ sourceId: CAREER_SOURCE_ID, windowSha256: CAREER_WINDOW_SHA256 });
     await judge({ sourceId: CAREER_SOURCE_ID, windowSha256: CAREER_WINDOW_SHA256, kind: ChunkKind.Code });
-    await legacyOriginOf({ sourceId: OTHER_CLIENT_SOURCE_ID, windowSha256: CLIENT_WINDOW_SHA256 });
+    await originOf({ sourceId: OTHER_CLIENT_SOURCE_ID, windowSha256: CLIENT_WINDOW_SHA256 });
     await judge({ sourceId: OTHER_CLIENT_SOURCE_ID, windowSha256: CLIENT_WINDOW_SHA256, kind: ChunkKind.PersonalNote });
     expect(await careerNeighborNames()).toEqual([]);
   });
 
+  it('a source of another box judged as ignored does not show or hide an edge that box A hides', async () => {
+    await originOf({ sourceId: CAREER_SOURCE_ID, windowSha256: CAREER_WINDOW_SHA256 });
+    await judge({ sourceId: CAREER_SOURCE_ID, windowSha256: CAREER_WINDOW_SHA256, kind: ChunkKind.Code });
+    await originOf({ sourceId: OTHER_CLIENT_SOURCE_ID, windowSha256: CLIENT_WINDOW_SHA256 });
+    await judge({ sourceId: OTHER_CLIENT_SOURCE_ID, windowSha256: CLIENT_WINDOW_SHA256, kind: ChunkKind.Code });
+    expect(await careerNeighborNames()).toEqual([]);
+  });
+
   it('a source of box A judged as visible keeps the edge visible', async () => {
-    await legacyOriginOf({ sourceId: CAREER_SOURCE_ID, windowSha256: CAREER_WINDOW_SHA256 });
+    await originOf({ sourceId: CAREER_SOURCE_ID, windowSha256: CAREER_WINDOW_SHA256 });
     await judge({ sourceId: CAREER_SOURCE_ID, windowSha256: CAREER_WINDOW_SHA256, kind: ChunkKind.PersonalNote });
     expect(await careerNeighborNames()).toEqual([ANA]);
   });

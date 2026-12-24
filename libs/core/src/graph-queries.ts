@@ -30,28 +30,9 @@ export function scopeClause({ scope, prefix }: { scope: GrantScope; prefix: stri
   return { sql: ` AND ${condition.sql}`, params: condition.params };
 }
 
-export function entityNameStatement({ entityId }: { entityId: number }): SqlStatement {
-  return { sql: 'SELECT canonical_name AS canonicalName FROM entities WHERE id = ?', params: [entityId] };
-}
-
-export function mentionsStatement({ entityId, limit }: { entityId: number; limit: number }): SqlStatement {
+export function entityNameStatement({ entityId, boxId }: { entityId: number; boxId: number }): SqlStatement {
   return {
-    sql: `SELECT source_id AS sourceId, quote, domain, sensitivity FROM evidence
-      WHERE entity_id = ? AND kind = '${EvidenceKind.Mention}' ORDER BY id LIMIT ?`,
-    params: [entityId, limit],
-  };
-}
-
-export function sourcesWithDateStatement({ isoDate }: { isoDate: string }): SqlStatement {
-  return {
-    sql: `SELECT DISTINCT source_id AS sourceId FROM evidence WHERE kind = '${EvidenceKind.Date}' AND iso_date = ?`,
-    params: [isoDate],
-  };
-}
-
-export function sourceDatesStatement({ sourceId }: { sourceId: string }): SqlStatement {
-  return {
-    sql: `SELECT quote, iso_date AS isoDate FROM evidence WHERE source_id = ? AND kind = '${EvidenceKind.Date}' ORDER BY id`,
-    params: [sourceId],
+    sql: 'SELECT name AS canonicalName FROM entity_names WHERE entity_id = ? AND box_id = ? ORDER BY id LIMIT 1',
+    params: [entityId, boxId],
   };
 }

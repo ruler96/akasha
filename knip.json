@@ -22,15 +22,5 @@
       "project": ["src/**/*.ts", "test/**/*.ts"],
       "includeEntryExports": true
     }
-  },
-  "ignoreIssues": {
-    "libs/core/src/index.ts": ["exports"],
-    "libs/core/src/restore-records.ts": ["types"],
-    "libs/core/src/chunk-judgment-run.ts": ["types"],
-    "libs/core/src/memory-entity-repository.ts": ["types"],
-    "libs/core/src/entity-pick.ts": ["types"],
-    "libs/core/src/graph-writes.ts": ["types"],
-    "libs/core/src/graph-repository.ts": ["types"],
-    "libs/core/src/graph-queries.ts": ["exports"]
   }
 }

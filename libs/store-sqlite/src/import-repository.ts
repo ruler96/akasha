@@ -12,7 +12,7 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 
-const PROPOSAL_TABLES = ['facts', 'edges'];
+const PROPOSAL_TABLES = ['facts_unified', 'edges_unified'];
 
 function selectionClause({ selection }: { selection: AcceptSelection }): SqlStatement {
   const { sourceIds, externalReferencePrefix } = selection;
@@ -48,8 +48,8 @@ export function proposedBySourceStatement({ scope, selection }: { scope: GrantSc
   const filter = scopeClause({ scope, prefix: 's.' });
   return {
     sql: `SELECT s.id AS sourceId, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId,
-        (SELECT COUNT(*) FROM facts f WHERE f.source_id = s.id AND f.status = ?) AS facts,
-        (SELECT COUNT(*) FROM edges e WHERE e.source_id = s.id AND e.status = ?) AS relationships
+        (SELECT COUNT(*) FROM facts_unified f WHERE f.source_id = s.id AND f.status = ?) AS facts,
+        (SELECT COUNT(*) FROM edges_unified e WHERE e.source_id = s.id AND e.status = ?) AS relationships
       FROM sources s WHERE (${chosen.sql})${filter.sql} ORDER BY s.rowid`,
     params: [FactStatus.Proposed, FactStatus.Proposed, ...chosen.params, ...filter.params],
   };

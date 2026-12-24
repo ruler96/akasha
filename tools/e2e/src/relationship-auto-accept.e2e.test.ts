@@ -14,6 +14,8 @@ const CAREER_BOX = { slug: 'carreira', name: 'Carreira', domain: Domain.Work, se
 const CAREER_TEXT = 'Marta Dias e Paulo Reis sao amigos da faculdade, e Paulo trabalha com Dora Nunes.';
 const MARTA = 'Marta Dias';
 const PAULO = 'Paulo Reis';
+const PROPOSED_RELATIONSHIP_COUNT = 2;
+const NOTHING_ACCEPTED_COUNT = 0;
 
 type Neighbor = { other: string; status: string; reviewedByOwner: boolean };
 type Neighbors = { entity: { name: string } | null; neighbors: Neighbor[] };
@@ -93,26 +95,27 @@ describe('owner accepts relationships automatically', () => {
       },
     });
     expect((await neighborsOf({ entity: MARTA })).neighbors).toEqual([]);
-    expect(await briefOf()).toMatchObject({ pending: { proposedRelationships: 2, automaticRelationships: 0 } });
+    expect(await briefOf()).toMatchObject({ pending: { proposedRelationships: PROPOSED_RELATIONSHIP_COUNT, automaticRelationships: 0 } });
 
     const confirmed = await contentOfCall({
       token: owner.accessToken,
       name: Tool.SetRelationshipReview,
       args: { mode: RelationshipReview.AcceptAutomatically },
     });
-    expect(confirmed).toEqual({ mode: RelationshipReview.AcceptAutomatically });
+    expect(confirmed).toEqual({ mode: RelationshipReview.AcceptAutomatically, acceptedCount: PROPOSED_RELATIONSHIP_COUNT });
 
     expect((await neighborsOf({ entity: MARTA })).neighbors).toEqual([
       expect.objectContaining({ other: PAULO, status: FactStatus.Accepted, reviewedByOwner: false }),
     ]);
-    expect(await briefOf()).toMatchObject({ pending: { proposedRelationships: 0, automaticRelationships: 2 } });
+    expect(await briefOf()).toMatchObject({ pending: { proposedRelationships: 0, automaticRelationships: PROPOSED_RELATIONSHIP_COUNT } });
 
-    await contentOfCall({
+    const repeated = await contentOfCall({
       token: owner.accessToken,
       name: Tool.SetRelationshipReview,
       args: { mode: RelationshipReview.AcceptAutomatically },
     });
+    expect(repeated).toEqual({ mode: RelationshipReview.AcceptAutomatically, acceptedCount: NOTHING_ACCEPTED_COUNT });
     expect((await neighborsOf({ entity: PAULO })).neighbors.map((neighbor) => neighbor.other).sort()).toEqual(['Dora Nunes', MARTA]);
-    expect(await briefOf()).toMatchObject({ pending: { automaticRelationships: 2 } });
+    expect(await briefOf()).toMatchObject({ pending: { automaticRelationships: PROPOSED_RELATIONSHIP_COUNT } });
   });
 });

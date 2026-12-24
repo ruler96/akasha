@@ -15,8 +15,8 @@ export type EdgeRow = {
   validTo: string | null;
   status: string;
   reviewOrigin: ReviewOrigin;
-  confidence: number;
-  evidence: string;
+  confidence: number | null;
+  evidence: string | null;
   sourceId: string;
 };
 

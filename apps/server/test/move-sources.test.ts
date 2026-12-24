@@ -116,12 +116,12 @@ describe('move_sources', () => {
     const sourceId = ids.moving as string;
     const [vault] = await rowsOf({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [VAULT.slug] });
     const vaultId = Number(vault?.id);
-    const entitiesBefore = await rowsOf({ sql: 'SELECT id, canonical_name AS name FROM entities ORDER BY id' });
+    const entitiesBefore = await rowsOf({ sql: 'SELECT entity_id AS id, name FROM entity_names ORDER BY entity_id, box_id' });
     const result = await move({ token, args: { sourceIds: [sourceId], toBox: VAULT.slug } });
     expect(result.results).toEqual([{ requested: sourceId, outcome: MoveOutcome.Moved, sourceId, reason: null }]);
     expect(await boxOf({ sourceId })).toBe(VAULT.slug);
     expect(await boxOf({ sourceId: ids.staying as string })).toBe(WORK_BOX);
-    const tables = ['facts', 'edges', 'evidence', 'enrichment_queue', 'search_index'];
+    const tables = ['facts_unified', 'edges_unified', 'evidence_unified', 'enrichment_queue', 'search_index'];
     for (const table of tables) {
       const rows = await rowsOf({
         sql: `SELECT DISTINCT box_id AS boxId, domain, sensitivity FROM ${table} WHERE source_id = ?`,
@@ -133,7 +133,9 @@ describe('move_sources', () => {
     expect(
       await rowsOf({ sql: 'SELECT verified_at IS NOT NULL AS verified FROM source_verification WHERE source_id = ?', params: [sourceId] }),
     ).toEqual([{ verified: 1 }]);
-    const entitiesAfter = await rowsOf({ sql: 'SELECT id, canonical_name AS name, box_id AS boxId FROM entities ORDER BY id' });
+    const entitiesAfter = await rowsOf({
+      sql: 'SELECT entity_id AS id, name, box_id AS boxId FROM entity_names ORDER BY entity_id, box_id',
+    });
     const bruno = entitiesAfter.find((entity) => entity.name === 'Bruno Lima');
     expect(bruno).toMatchObject({ id: entitiesBefore.find((entity) => entity.name === 'Bruno Lima')?.id, boxId: vaultId });
     const anaRows = entitiesAfter.filter((entity) => entity.name === 'Ana Souza');
@@ -142,17 +144,17 @@ describe('move_sources', () => {
     );
     expect(anaRows).toHaveLength(2);
     const stayingFact = await rowsOf({
-      sql: 'SELECT e.box_id AS boxId FROM facts f JOIN entities e ON e.id = f.subject_entity_id WHERE f.source_id = ?',
+      sql: 'SELECT e.box_id AS boxId FROM facts_unified f JOIN entity_names e ON e.entity_id = f.subject_entity_id AND e.box_id = f.box_id WHERE f.source_id = ?',
       params: [ids.staying as string],
     });
     expect(stayingFact).toEqual([{ boxId: Number(anaRows.find((entity) => entity.boxId !== vaultId)?.boxId) }]);
     const movedFacts = await rowsOf({
-      sql: 'SELECT e.box_id AS boxId FROM facts f JOIN entities e ON e.id = f.subject_entity_id WHERE f.source_id = ?',
+      sql: 'SELECT e.box_id AS boxId FROM facts_unified f JOIN entity_names e ON e.entity_id = f.subject_entity_id AND e.box_id = f.box_id WHERE f.source_id = ?',
       params: [sourceId],
     });
     expect(movedFacts).toEqual([{ boxId: vaultId }]);
     const edge = await rowsOf({
-      sql: 'SELECT a.box_id AS fromBox, b.box_id AS toBox FROM edges e JOIN entities a ON a.id = e.from_entity_id JOIN entities b ON b.id = e.to_entity_id WHERE e.source_id = ?',
+      sql: 'SELECT a.box_id AS fromBox, b.box_id AS toBox FROM edges_unified e JOIN entity_names a ON a.entity_id = e.from_entity_id AND a.box_id = e.box_id JOIN entity_names b ON b.entity_id = e.to_entity_id AND b.box_id = e.box_id WHERE e.source_id = ?',
       params: [sourceId],
     });
     expect(edge).toEqual([{ fromBox: vaultId, toBox: vaultId }]);
@@ -174,7 +176,7 @@ describe('move_sources', () => {
       `moved from ${VAULT.slug} to ${WORK_BOX}; lowered protection`,
     ]);
     const names = await rowsOf({
-      sql: "SELECT canonical_name AS name, COUNT(*) AS total FROM entities WHERE canonical_name IN ('Ana Souza', 'Bruno Lima') GROUP BY canonical_name ORDER BY canonical_name",
+      sql: "SELECT name, COUNT(*) AS total FROM entity_names WHERE name IN ('Ana Souza', 'Bruno Lima') GROUP BY name ORDER BY name",
     });
     expect(names).toEqual([
       { name: 'Ana Souza', total: 1 },

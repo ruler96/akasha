@@ -8,19 +8,19 @@ import {
   type BoxScope,
   type SqlStatement,
 } from '@akasha/core';
-import { boxVisibilitySql, rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
+import { boxScopeConditionSql, boxVisibilitySql, rowScopeClauseSql } from './box-scope-sql';
 import { edgeVisibilitySql } from './edge-visibility-sql';
 
 export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
-  const subjectScope = boxScopeConditionSql({ boxScope, prefix: 'e.' });
+  const subjectNameScope = boxScopeConditionSql({ boxScope, prefix: 'n.' });
   return {
-    sql: `SELECT f.id AS id, CASE WHEN ${subjectScope.sql} THEN e.canonical_name ELSE ? END AS subject, f.predicate AS predicate,
-        f.object_text AS object, f.valid_from AS validFrom, f.domain AS domain, f.sensitivity AS sensitivity
-      FROM facts f JOIN entities e ON e.id = f.subject_entity_id
+    sql: `SELECT f.id AS id, COALESCE((SELECT n.name FROM entity_names n WHERE n.entity_id = f.subject_entity_id AND ${subjectNameScope.sql} ORDER BY n.id LIMIT 1), ?) AS subject,
+        f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom, f.domain AS domain, f.sensitivity AS sensitivity
+      FROM facts_unified f
       WHERE f.status = ? AND f.valid_to IS NULL${filter.sql}
       ORDER BY f.id DESC LIMIT ?`,
-    params: [...subjectScope.params, HIDDEN_OWNER_NAME, FactStatus.Accepted, ...filter.params, limit],
+    params: [...subjectNameScope.params, HIDDEN_OWNER_NAME, FactStatus.Accepted, ...filter.params, limit],
   };
 }
 
@@ -44,9 +44,9 @@ export function roleProposedCountStatement({
   const edgeFilter = rowScopeClauseSql({ boxScope, prefix: 'g.' });
   const edgeVisibility = edgeVisibilitySql({ prefix: 'g.', ignoredChunkKinds });
   return {
-    sql: `SELECT (SELECT COUNT(*) FROM facts f WHERE f.status = ?${factFilter.sql}) AS facts,
-        (SELECT COUNT(*) FROM edges g WHERE g.status = ?${edgeFilter.sql}${edgeVisibility.sql}) AS relationships,
-        (SELECT COUNT(*) FROM edges g WHERE g.status = ? AND g.review_origin = ?${edgeFilter.sql}${edgeVisibility.sql}) AS automaticRelationships`,
+    sql: `SELECT (SELECT COUNT(*) FROM facts_unified f WHERE f.status = ?${factFilter.sql}) AS facts,
+        (SELECT COUNT(*) FROM edges_unified g WHERE g.status = ?${edgeFilter.sql}${edgeVisibility.sql}) AS relationships,
+        (SELECT COUNT(*) FROM edges_unified g WHERE g.status = ? AND g.review_origin = ?${edgeFilter.sql}${edgeVisibility.sql}) AS automaticRelationships`,
     params: [
       FactStatus.Proposed,
       ...factFilter.params,
@@ -66,8 +66,8 @@ export function boxCountsStatement({ boxScope }: { boxScope: BoxScope }): SqlSta
   return {
     sql: `SELECT b.slug AS slug, b.domain AS domain, b.sensitivity AS sensitivity,
         (SELECT COUNT(*) FROM sources s WHERE s.box_id = b.id) AS sources,
-        (SELECT COUNT(*) FROM facts f WHERE f.box_id = b.id) AS facts,
-        (SELECT COUNT(*) FROM entities e WHERE e.box_id = b.id) AS entities
+        (SELECT COUNT(*) FROM facts_unified f WHERE f.box_id = b.id) AS facts,
+        (SELECT COUNT(DISTINCT n.entity_id) FROM entity_names n WHERE n.box_id = b.id) AS entities
       FROM boxes b WHERE ${visibility.sql} ORDER BY b.id`,
     params: visibility.params,
   };

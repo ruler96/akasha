@@ -42,6 +42,7 @@ const UNAUTHORIZED_TEXT = 'Unauthorized';
 const BEARER_CHALLENGE = 'Bearer';
 const NOT_FOUND_TEXT = 'Not found';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
+const MCP_RATE_LIMIT_WINDOW_SECONDS = 60;
 const PAYLOAD_TOO_LARGE_TEXT = 'Payload too large';
 
 async function admittedOwner({
@@ -76,7 +77,9 @@ async function admittedOwner({
     return refusal;
   }
   if (await isOwnerRateLimited({ limiter: bindingLimiterOf({ binding: env.MCP_LIMITER }), ownerId: opened.ownerId })) {
-    return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
+    const refusal = textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
+    refusal.headers.set(HttpHeader.RetryAfter, String(MCP_RATE_LIMIT_WINDOW_SECONDS));
+    return refusal;
   }
   return opened;
 }

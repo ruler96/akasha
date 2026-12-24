@@ -12,7 +12,7 @@ import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { ExportRecordKind, isHighSurrogate, largestFittingEnd, type ExportRecord, type ExportTextPart } from './export-records';
 import { CommitmentStatus, FactStatus } from './graph-enums';
 import { recordSha256Of, type RecordDigestPort } from './record-digest';
-import type { RestoreRecord } from './restore-records';
+import type { AnyRestoreRecord } from './restore-records';
 import { restoreOrdered } from './restore-references';
 
 const nullableText = z.string().nullable();
@@ -40,7 +40,8 @@ const sourceRecordSchema = z.looseObject({
   supersededBy: nullableText,
   text: nullableText,
 });
-const entityRecordSchema = z.looseObject({ id: z.number(), canonicalName: z.string(), originSourceId: z.string() });
+const legacyEntityRecordSchema = z.looseObject({ id: z.number(), canonicalName: z.string(), originSourceId: z.string() });
+const entityNameRecordSchema = z.looseObject({ entityId: z.number(), name: z.string(), originSourceId: z.string() });
 const aliasRecordSchema = z.looseObject({ alias: z.string(), entityId: z.number() });
 const evidenceRecordSchema = z.looseObject({
   sourceId: z.string(),
@@ -162,7 +163,16 @@ export function replayOf({ records }: { records: ExportRecord[] }): Replay {
   const sources = recordsOf({ records, kind: ExportRecordKind.Source, schema: sourceRecordSchema }).filter(
     (source) => source.supersededBy === null,
   );
-  const entities = recordsOf({ records, kind: ExportRecordKind.Entity, schema: entityRecordSchema });
+  const legacyEntities = recordsOf({
+    records: records.filter((record) => 'canonicalName' in record),
+    kind: ExportRecordKind.Entity,
+    schema: legacyEntityRecordSchema,
+  });
+  const entityNames = recordsOf({ records, kind: ExportRecordKind.EntityName, schema: entityNameRecordSchema });
+  const entities = [
+    ...legacyEntities.map((entity) => ({ id: entity.id, canonicalName: entity.canonicalName, originSourceId: entity.originSourceId })),
+    ...entityNames.map((name) => ({ id: name.entityId, canonicalName: name.name, originSourceId: name.originSourceId })),
+  ];
   const aliases = recordsOf({ records, kind: ExportRecordKind.Alias, schema: aliasRecordSchema });
   const evidence = recordsOf({ records, kind: ExportRecordKind.Evidence, schema: evidenceRecordSchema });
   const facts = recordsOf({ records, kind: ExportRecordKind.Fact, schema: factRecordSchema });
@@ -258,15 +268,15 @@ export function importBatchesOf<Item>({ items }: { items: Item[] }): Item[][] {
   return batchesOf({ items, maxItems: IMPORT_BATCH_MAX_ITEMS });
 }
 
-export async function restoreBatchesOf({
+export async function restoreBatchesOf<Item extends AnyRestoreRecord>({
   records,
   digest,
   maxRecords = RESTORE_BATCH_MAX_RECORDS,
 }: {
-  records: RestoreRecord[];
+  records: Item[];
   digest: RecordDigestPort;
   maxRecords?: number;
-}): Promise<RestoreRecord[][]> {
+}): Promise<Item[][]> {
   const partsOfRecords = await Promise.all(
     restoreOrdered({ records }).map((record) => restorePartsOf({ record, byteBudget: IMPORT_BATCH_MAX_BYTES, digest })),
   );
@@ -275,7 +285,7 @@ export async function restoreBatchesOf({
 
 type LongestText = { field: string; text: string };
 
-function longestTextOf({ record }: { record: RestoreRecord }): LongestText | null {
+function longestTextOf<Item extends AnyRestoreRecord>({ record }: { record: Item }): LongestText | null {
   const texts = Object.entries(record).flatMap(([field, value]) =>
     field !== 'record' && typeof value === 'string' ? [{ field, text: value }] : [],
   );
@@ -283,20 +293,20 @@ function longestTextOf({ record }: { record: RestoreRecord }): LongestText | nul
   return texts.reduce((longest, candidate) => (candidate.text.length > longest.text.length ? candidate : longest));
 }
 
-function textPartsFrom({
+function textPartsFrom<Item extends AnyRestoreRecord>({
   record,
   longest,
   recordSha256,
   offset,
   byteBudget,
 }: {
-  record: RestoreRecord;
+  record: Item;
   longest: LongestText;
   recordSha256: string;
   offset: number;
   byteBudget: number;
-}): RestoreRecord[] {
-  const partEndingAt = (end: number): RestoreRecord & { textPart: ExportTextPart; recordSha256: string } => ({
+}): Item[] {
+  const partEndingAt = (end: number): Item & { textPart: ExportTextPart; recordSha256: string } => ({
     ...record,
     [longest.field]: longest.text.slice(offset, end),
     textPart: { field: longest.field, offset, length: longest.text.length },
@@ -313,15 +323,15 @@ function textPartsFrom({
   return [part, ...textPartsFrom({ record, longest, recordSha256, offset: end, byteBudget })];
 }
 
-async function restorePartsOf({
+async function restorePartsOf<Item extends AnyRestoreRecord>({
   record,
   byteBudget,
   digest,
 }: {
-  record: RestoreRecord;
+  record: Item;
   byteBudget: number;
   digest: RecordDigestPort;
-}): Promise<RestoreRecord[]> {
+}): Promise<Item[]> {
   if (importBatchBytes({ items: [record] }) <= byteBudget) return [record];
   const longest = longestTextOf({ record });
   if (longest === null) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);

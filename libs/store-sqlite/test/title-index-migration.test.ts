@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { SCHEMA_MIGRATIONS, SearchKind, TITLE_INDEX_SCHEMA_SQL } from '@akasha/core';
 import { CAREER_BOX } from './box-fixture';
-import { sourceStatements } from './graph-fixture';
+import { legacySourceStatements } from './frozen/legacy-seed';
 
 type Row = Record<string, unknown>;
 
@@ -16,7 +16,7 @@ describe('title index migration', () => {
   it('indexes the title of every source that existed before it, in the scope of the source', () => {
     const database = new DatabaseSync(':memory:');
     SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(TITLE_INDEX_SCHEMA_SQL)).forEach((migration) => database.exec(migration));
-    sourceStatements({ source: SOURCE }).forEach((statement) => database.prepare(statement.sql).run(...statement.params));
+    legacySourceStatements({ source: SOURCE }).forEach((statement) => database.prepare(statement.sql).run(...statement.params));
     database.prepare("DELETE FROM search_index WHERE kind = 'title'").run();
     const before = database.prepare("SELECT COUNT(*) AS total FROM search_index WHERE kind = 'title'").get() as Row;
     database.exec(TITLE_INDEX_SCHEMA_SQL);

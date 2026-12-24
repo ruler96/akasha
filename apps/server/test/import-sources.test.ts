@@ -114,10 +114,10 @@ describe('import_sources', () => {
       supersededBy: null,
     });
     expect(String(source?.ingestedAt).slice(0, 4)).not.toBe('2019');
-    expect(await rowsOf({ sql: "SELECT status, origin_model AS model FROM facts WHERE predicate = 'role'" })).toEqual([
+    expect(await rowsOf({ sql: "SELECT status, origin_model AS model FROM facts_unified WHERE predicate = 'role'" })).toEqual([
       { status: 'proposed', model: 'importer-test' },
     ]);
-    expect(await rowsOf({ sql: 'SELECT status, relation FROM edges' })).toEqual([{ status: 'proposed', relation: 'works_with' }]);
+    expect(await rowsOf({ sql: 'SELECT status, relation FROM edges_unified' })).toEqual([{ status: 'proposed', relation: 'works_with' }]);
     expect(await rowsOf({ sql: "SELECT actor, action, detail FROM audit WHERE action = 'import_sources'" })).toEqual([
       { actor: 'owner', action: 'import_sources', detail: 'note by importer-test' },
     ]);
@@ -144,7 +144,7 @@ describe('import_sources', () => {
     ]);
     expect(
       await rowsOf({
-        sql: 'SELECT source_id AS sourceId, object_text AS object, status FROM facts WHERE predicate = ? ORDER BY id',
+        sql: 'SELECT source_id AS sourceId, object_text AS object, status FROM facts_unified WHERE predicate = ? ORDER BY id',
         params: ['role'],
       }),
     ).toEqual([

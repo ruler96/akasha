@@ -49,6 +49,7 @@ import { notImportedLiveSinceOf } from './not-imported';
 import { chooseBox } from './source-intake';
 import { edgeExtractionStatusOf } from './edge-status';
 import { enqueueEdgeBacklogOf } from './edge-backlog';
+import { rerunEdgeExtractionOf } from './edge-rerun';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { instantOf } from './time';
@@ -231,6 +232,7 @@ type OwnerMediaToolsContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
+  | 'crossBoxCountRepository'
   | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
@@ -390,6 +392,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         offset: notImportedOffset,
       });
       const notImportedTotal = await context.notImportedRepository.notImportedCount({ scope, since: notImportedSince });
+      const crossBoxCounts = await context.crossBoxCountRepository.counts();
       const edgeExtraction = await edgeExtractionStatusOf({
         edgeJobs: context.edgeJobs,
         isConfigured: context.isEdgeExtractorConfigured,
@@ -417,6 +420,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
           notImportedTotal,
           preparesMedia: context.preparesMedia,
           edgeExtraction,
+          ...crossBoxCounts,
         },
       });
     },
@@ -475,6 +479,27 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });
+    },
+  );
+
+  server.registerTool(
+    Tool.EdgeExtractionRerun,
+    {
+      description:
+        'Queues the edge extraction again, under the current prompt version, for the sources whose latest edge extraction ran under an older one, at most limit per call (1 to 500). For each of them the edges that no owner decision keeps are replaced by the new run. It only queues: the background runner does the work.',
+      inputSchema: z.object({ limit: z.number().int().min(1).max(EDGE_BACKLOG_MAX_LIMIT) }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ limit }) => {
+      const rerun = await rerunEdgeExtractionOf({
+        edgeJobs: context.edgeJobs,
+        unitOfWork: context.unitOfWork,
+        identity: context.edgeJobIdentity,
+        at: instantOf({ clock: context.clock }),
+        limit,
+      });
+      if (rerun.queued > 0) await context.scheduleSourceVectors();
+      return simpleResult({ content: rerun });
     },
   );
 }

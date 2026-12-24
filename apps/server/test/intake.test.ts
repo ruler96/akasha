@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SERVER_INSTRUCTIONS } from '../src/constants';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, readProtocolBody, toolContent, toolError } from './client';
 import { queryBrain } from './brain';
+import { defaultBoxIdOf } from './default-boxes';
 import { primaryOwner } from './owners';
 
 type Registration = { sourceId: string; alreadyRegistered: boolean; sensitivity?: string; injectionSuspected?: boolean };
@@ -43,12 +44,12 @@ describe('intake by the client AI', () => {
     const registration = toolContent(response) as Registration;
     expect(registration.alreadyRegistered).toBe(false);
     const facts = await queryDatabase(
-      'SELECT status, origin_model AS origin, subject_entity_id AS subject, source_id AS source FROM facts WHERE predicate = ?',
+      'SELECT status, origin_model AS origin, subject_entity_id AS subject, source_id AS source FROM facts_unified WHERE predicate = ?',
       ['lives_in'],
     );
-    const [created] = await queryDatabase("SELECT id FROM entities WHERE canonical_name = 'Rafael Lima' AND domain = 'home'");
+    const [created] = await queryDatabase("SELECT entity_id AS id FROM entity_names WHERE name = 'Rafael Lima' AND domain = 'home'");
     const createdId = Number(created?.id);
-    expect(createdId).not.toBe(1);
+    expect(created).toBeDefined();
     expect(facts).toEqual([{ status: 'proposed', origin: CLAUDE_MODEL, subject: createdId, source: registration.sourceId }]);
     const source = await queryDatabase(
       'SELECT media_type AS type, title, occurred_at AS occurredAt, url, intake_model AS model FROM sources WHERE id = ?',
@@ -66,17 +67,18 @@ describe('intake by the client AI', () => {
     const queue = await queryDatabase('SELECT status FROM enrichment_queue WHERE source_id = ?', [registration.sourceId]);
     expect(queue).toEqual([{ status: 'done' }]);
     const commitments = await queryDatabase(
-      'SELECT owner_entity_id AS owner, due_date AS dueDate, status FROM commitments WHERE source_id = ?',
+      'SELECT owner_entity_id AS owner, due_date AS dueDate, status FROM commitments_unified WHERE source_id = ?',
       [registration.sourceId],
     );
     expect(commitments).toEqual([{ owner: createdId, dueDate: '2026-12-19', status: 'open' }]);
-    const dates = await queryDatabase("SELECT iso_date AS date FROM evidence WHERE source_id = ? AND kind = 'date'", [
+    const dates = await queryDatabase("SELECT iso_date AS date FROM evidence_unified WHERE source_id = ? AND kind = 'date'", [
       registration.sourceId,
     ]);
     expect(dates).toEqual([{ date: '2026-12-19' }]);
-    const seeded = await queryDatabase('SELECT COUNT(*) AS total FROM facts WHERE subject_entity_id = 1 AND source_id = ?', [
-      registration.sourceId,
-    ]);
+    const seeded = await queryDatabase(
+      'SELECT COUNT(*) AS total FROM facts_unified WHERE subject_entity_id = 1 AND source_id = ? AND box_id = ?',
+      [registration.sourceId, defaultBoxIdOf({ domain: Domain.Relationships, sensitivity: Sensitivity.Personal })],
+    );
     expect(seeded).toEqual([{ total: 0 }]);
   });
 
@@ -86,7 +88,7 @@ describe('intake by the client AI', () => {
     ) as Registration;
     const queue = await queryDatabase('SELECT status FROM enrichment_queue WHERE source_id = ?', [registration.sourceId]);
     expect(queue).toEqual([{ status: 'pending' }]);
-    const facts = await queryDatabase('SELECT COUNT(*) AS total FROM facts WHERE source_id = ?', [registration.sourceId]);
+    const facts = await queryDatabase('SELECT COUNT(*) AS total FROM facts_unified WHERE source_id = ?', [registration.sourceId]);
     expect(facts).toEqual([{ total: 0 }]);
   });
 
@@ -102,21 +104,23 @@ describe('intake by the client AI', () => {
         args: { text: 'Maria now works at the Central Bakery.', domain: Domain.Work, sensitivity: Sensitivity.Personal, classification },
       }),
     ) as Registration;
-    const entities = await queryDatabase("SELECT id, kind, domain, sensitivity FROM entities WHERE canonical_name = 'Maria Souza'");
+    const entities = await queryDatabase("SELECT entity_id AS id, kind, domain, sensitivity FROM entity_names WHERE name = 'Maria Souza'");
     expect(entities).toEqual([{ id: entities[0]?.id, kind: 'person', domain: 'work', sensitivity: 'personal' }]);
-    const aliases = await queryDatabase('SELECT normalized_alias AS alias FROM entity_aliases WHERE entity_id = ? ORDER BY alias', [
+    const aliases = await queryDatabase('SELECT normalized_alias AS alias FROM entity_aliases_unified WHERE entity_id = ? ORDER BY alias', [
       Number(entities[0]?.id),
     ]);
     expect(aliases).toEqual([{ alias: 'maria' }, { alias: 'maria souza' }]);
     const audit = await queryDatabase("SELECT actor, detail FROM audit WHERE target_table = 'entities'");
     expect(audit).toEqual([{ actor: AgentRole.Mentor, detail: `entity created by ${CLAUDE_MODEL}` }]);
-    const fact = await queryDatabase('SELECT subject_entity_id AS subject, status FROM facts WHERE source_id = ?', [first.sourceId]);
+    const fact = await queryDatabase('SELECT subject_entity_id AS subject, status FROM facts_unified WHERE source_id = ?', [
+      first.sourceId,
+    ]);
     expect(fact).toEqual([{ subject: entities[0]?.id, status: 'proposed' }]);
     const reused = { ...classification, facts: [{ ...classification.facts[0], predicate: 'moved_to', object: 'Apartment 12' }] };
     await remember({
       args: { text: 'Maria moved into her new apartment.', domain: Domain.Work, sensitivity: Sensitivity.Personal, classification: reused },
     });
-    const total = await queryDatabase("SELECT COUNT(*) AS total FROM entities WHERE canonical_name LIKE 'Maria%'");
+    const total = await queryDatabase("SELECT COUNT(*) AS total FROM entity_names WHERE name LIKE 'Maria%'");
     expect(total).toEqual([{ total: 1 }]);
   });
 
@@ -187,7 +191,7 @@ describe('intake by the client AI', () => {
     const first = toolContent(await remember({ args })) as Registration;
     const second = toolContent(await remember({ args })) as Registration;
     expect(second).toEqual({ sourceId: first.sourceId, alreadyRegistered: true });
-    const facts = await queryDatabase('SELECT COUNT(*) AS total FROM facts WHERE predicate = ?', ['lives_in']);
+    const facts = await queryDatabase('SELECT COUNT(*) AS total FROM facts_unified WHERE predicate = ?', ['lives_in']);
     expect(facts).toEqual([{ total: 1 }]);
   });
 
@@ -220,7 +224,7 @@ describe('intake by the client AI', () => {
       role: AgentRole.Finance,
       args: { text: 'Maria sent the invoice.', domain: Domain.Money, sensitivity: Sensitivity.Personal, classification },
     });
-    const entities = await queryDatabase("SELECT domain FROM entities WHERE canonical_name = 'Maria Souza' ORDER BY domain");
+    const entities = await queryDatabase("SELECT domain FROM entity_names WHERE name = 'Maria Souza' ORDER BY domain");
     expect(entities).toEqual([{ domain: 'health' }, { domain: 'money' }]);
   });
 

@@ -1,7 +1,17 @@
 import { callTool, type Fetcher } from '@akasha/client';
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ExportRecordKind, restoreBatchesOf, restoreRecordSchema, Tool, type RecordDigestPort, type RestoreRecord } from '@akasha/core';
+import {
+  type AnyRestoreRecord,
+  exportFormatSchema,
+  ExportRecordKind,
+  restoreBatchesOf,
+  restoreLegacyRecordSchema,
+  restoreRecordSchema,
+  type RecordDigestPort,
+  Tool,
+  type ExportFormat,
+} from '@akasha/core';
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { isMissingFile } from './file-errors';
@@ -13,7 +23,13 @@ import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 import type { SessionLock } from './session-lock';
 
-export type RestorePreparation = { records: number; batches: RestoreRecord[][]; files: MediaFile[]; missingMedia: string[] };
+export type RestorePreparation = {
+  format: ExportFormat | undefined;
+  records: number;
+  batches: AnyRestoreRecord[][];
+  files: MediaFile[];
+  missingMedia: string[];
+};
 
 export type RestoreReport = {
   dryRun: boolean;
@@ -49,7 +65,14 @@ export async function readRestorePreparation({
   digest: RecordDigestPort;
 }): Promise<RestorePreparation> {
   const lines = (await readFile(join(directory, ExportFileName.Records), 'utf8')).split(JSON_LINES_SEPARATOR).filter((line) => line !== '');
-  const records = z.array(restoreRecordSchema).parse(lines.map((line) => JSON.parse(line)));
+  const [firstLine, ...restLines] = lines;
+  const header = exportFormatSchema.safeParse(JSON.parse(z.string().parse(firstLine)));
+  const format = header.success ? header.data : undefined;
+  const recordLines = header.success ? restLines : lines;
+  const records: AnyRestoreRecord[] =
+    format === undefined
+      ? z.array(restoreLegacyRecordSchema).parse(recordLines.map((line) => JSON.parse(line)))
+      : z.array(restoreRecordSchema).parse(recordLines.map((line) => JSON.parse(line)));
   const media = new Map(
     records.flatMap((record) => (record.record === ExportRecordKind.SourceMedia ? [[record.sha256, record] as const] : [])),
   );
@@ -63,6 +86,7 @@ export async function readRestorePreparation({
     candidates.map(async (file) => ({ file, isPresent: await isPresent({ path: filePathOf({ file }) }) })),
   );
   return {
+    format,
     records: records.length,
     batches: await restoreBatchesOf({ records, digest }),
     files: presence.filter((entry) => entry.isPresent).map((entry) => entry.file),
@@ -126,7 +150,11 @@ export async function runRestore({
         session,
         fetcher,
         name: Tool.RestoreRecords,
-        toolArguments: { records: batch, isLastBatch: index === preparation.batches.length - 1 },
+        toolArguments: {
+          records: batch,
+          format: preparation.format,
+          isLastBatch: index === preparation.batches.length - 1,
+        },
         answer: restoreAnswerSchema,
       });
       const next = { ...current.state, completed: [...current.state.completed, key] };

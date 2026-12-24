@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { MEDIA_PREPARATION_SCHEMA_SQL, MediaJobStatus, SCHEMA_MIGRATIONS } from '@akasha/core';
-import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
+import { NOW, WORK_SOURCE } from './graph-fixture';
+import { legacySourceStatements } from './frozen/legacy-seed';
 
 const PREVIOUS_MIGRATION_COUNT = SCHEMA_MIGRATIONS.indexOf(MEDIA_PREPARATION_SCHEMA_SQL);
 const MEDIA_HASH = 'a'.repeat(64);
@@ -18,7 +19,7 @@ function databaseBeforePreparation(): DatabaseSync {
   const database = new DatabaseSync(':memory:');
   SCHEMA_MIGRATIONS.slice(0, PREVIOUS_MIGRATION_COUNT - 1).forEach((migration) => database.exec(migration));
   database.exec(previousMediaJobsSql());
-  sourceStatements({ source: WORK_SOURCE }).forEach((statement) => database.prepare(statement.sql).run(...statement.params));
+  legacySourceStatements({ source: WORK_SOURCE }).forEach((statement) => database.prepare(statement.sql).run(...statement.params));
   database.prepare('INSERT INTO media (sha256, mime, size, uploaded_at) VALUES (?, ?, ?, ?)').run(MEDIA_HASH, 'video/mp4', 10, NOW);
   database.prepare('INSERT INTO media (sha256, mime, size, uploaded_at) VALUES (?, ?, ?, ?)').run(RENDITION_HASH, 'image/jpeg', 5, NOW);
   database.prepare('INSERT INTO source_media (source_id, sha256) VALUES (?, ?)').run(WORK_SOURCE.id, MEDIA_HASH);

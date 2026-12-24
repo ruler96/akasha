@@ -20,5 +20,6 @@ declare namespace Cloudflare {
     JEV_DAILY_SPEND_CAP_USD: string;
     EMBEDDING_DAILY_SPEND_CAP_USD: string;
     TRUSTED_REDIRECT_URIS: string;
+    EXPOSE_SQL_ERROR_CAUSE?: string;
   }
 }

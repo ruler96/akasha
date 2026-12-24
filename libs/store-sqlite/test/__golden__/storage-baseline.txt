@@ -55,7 +55,7 @@ plan: SEARCH b USING INDEX sqlite_autoindex_boxes_1 (slug=?)
 ---
 all #1
 {
-  "sql": "SELECT f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,\n  f.valid_to AS validTo, f.status AS status, f.source_id AS sourceId, f.domain AS domain, f.sensitivity AS sensitivity FROM facts f\n      WHERE f.subject_entity_id = ? AND f.status <> ? AND f.domain IN (?, ?, ?, ?, ?, ?, ?, ?) AND f.sensitivity IN (?, ?, ?, ?)\n      AND f.box_id IN (SELECT visible_box.id FROM boxes visible_box WHERE visible_box.domain IN (?, ?, ?, ?, ?, ?, ?, ?) AND visible_box.sensitivity IN (?, ?, ?, ?))\n      ORDER BY f.valid_from, f.id LIMIT ?",
+  "sql": "SELECT f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,\n  f.valid_to AS validTo, f.status AS status, f.source_id AS sourceId, f.domain AS domain, f.sensitivity AS sensitivity FROM facts_unified f\n      WHERE f.subject_entity_id = ? AND f.status <> ? AND f.domain IN (?, ?, ?, ?, ?, ?, ?, ?) AND f.sensitivity IN (?, ?, ?, ?)\n      AND f.box_id IN (SELECT visible_box.id FROM boxes visible_box WHERE visible_box.domain IN (?, ?, ?, ?, ?, ?, ?, ?) AND visible_box.sensitivity IN (?, ?, ?, ?))\n      ORDER BY f.valid_from, f.id LIMIT ?",
   "params": [
     1,
     "rejected",
@@ -86,7 +86,7 @@ all #1
     50
   ]
 }
-plan: SEARCH f USING INDEX facts_by_time (subject_entity_id=?) | LIST SUBQUERY 1 | SCAN visible_box USING COVERING INDEX sqlite_autoindex_boxes_2 | CREATE BLOOM FILTER
+plan: SEARCH f USING INDEX facts_unified_by_subject_time (subject_entity_id=?) | LIST SUBQUERY 1 | SCAN visible_box USING COVERING INDEX sqlite_autoindex_boxes_2 | CREATE BLOOM FILTER
 ---
 all #1
 {

@@ -40,9 +40,11 @@ import type {
   MediaPreparationRepository,
   SplitRepository,
   ChunkJudgmentIdentity,
+  CrossBoxCountRepository,
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
+  UnifiedEntityNames,
   GraphRepository,
   EdgeOriginRepository,
   IntakeRepository,
@@ -57,6 +59,7 @@ export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: Medi
 
 export type BrainDependencies = {
   clock: Clock;
+  exposeSqlErrorCause: () => boolean;
   random: Random;
   pause: Pause;
   sourceVerifier: Verifier;
@@ -72,8 +75,10 @@ export type BrainDependencies = {
   splitRepository: SplitRepository;
   intakeRepository: IntakeRepository;
   edgeJobRepository: EdgeJobRepository;
+  crossBoxCountRepository: CrossBoxCountRepository;
   edgeSourceCatalog: EdgeSourceCatalog;
   entityRepository: EntityRepository;
+  unifiedEntityRepository: UnifiedEntityNames;
   graphRepository: GraphRepository;
   edgeOriginRepository: EdgeOriginRepository;
   exportRepository: ExportRepository;

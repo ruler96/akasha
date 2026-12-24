@@ -6,20 +6,21 @@ This PR is docs only. No code moves until the owner approves the plan. Merge, mo
 
 ## Split into small PRs
 
-This PR is docs only. No code moves until the owner approves the plan. Merge, move and forget code (`merge_entities`, `move_sources`, `forget`) is not touched before PR 5, because other tracks are working in those areas.
+This PR is docs only. No code moves until the owner approves the plan. Merge, move and forget code (`merge_entities`, `move_sources`, `forget`) is not touched before PR 3, because other tracks are working in those areas.
 
-**Dependency.** PR 3 changes the `edges` key and the edge reads, so it comes after track-x's relationships auto-accept PR (branch `feat/relationship-auto-accept`), which also touches edges. PR 3 merges main after that PR lands, not in parallel with it. #319 has landed, so PR 2 needs no wait.
+1. **Docs (merged).** ADR 0041, feature docs, index rows, and a status line on ADR 0008.
+2. **Safe slice (#321, merged).** The SQL name fold, tested for equality against `normalizeText`, and the four new tables created empty with enum CHECKs. Nothing reads or writes them.
+3. **Single cutover (one PR, one deploy).** The data migration, the read switch, the write switch (intake, merge, move, forget) and the drop of the old tables ship together. A migration without the read switch would show box A's name to a reader of box B, and a forget on the old model with a remember on the new one would leave data behind in the new tables. Commits inside the PR, each with its own tests:
+   a. Migration: copy into the unified tables, identity merges, exact full name merges, review list, name rows, repoint, self-loop archive. Tests on a seeded two-box database, run twice, and an unmerge round trip.
+   b. Reads: candidate lookup, visible entities, display name, edge and commitment names, `path`, `identity_of`, redirect resolution.
+   c. Intake writes: attach through visible names, add the name row for the box, and the kind rule (Kind section of the spec).
+   d. Merge, move and forget on the unified model, including `unmerge` and the review tools. `forget` over migrated data must leave 0 rows in both models.
+   e. Drop the old tables, rename the unified tables to their final names, and remove `identity_links`. This commit is last.
+   Tests that must be in the PR: forget over migrated data leaves 0 rows, the end-to-end test with two connections and different boxes runs over migrated data, a migration run twice is idempotent, an unmerge round trip matches its snapshot, and the 100-parameter limit is on in the test database.
+   Before deploy, an export of the whole brain is taken as a backup.
+4. **Owner review.** Review tools and the brief count if not in PR 3 (absorbed in 3d).
 
-Each PR keeps the app working on its own. The schema change lands with its migration, and every read keeps its current filter until its PR switches it.
-
-1. **Docs (this PR).** ADR 0041, feature docs, index rows, and a status line on ADR 0008.
-2. **Safe slice: SQL fold and empty tables.** `foldedNameSql` generates the accent and case fold in SQL from the same Latin-1 table as `normalizeText`, tested for equality on a corpus. The four new tables (`entity_names`, `entity_redirects`, `entity_merge_candidates`, `merged_edge_archive`) are created empty, with enum CHECKs and their box keys. Nothing reads or writes them, and no existing row changes, so behaviour is unchanged. The migration pin is updated for the appended entry, and the brain-schema rewind lists drop the new tables.
-   **Why the data step is not here.** The data migration rewrites `entities`, `facts`, `edges` and `identity_links`. Today's reads still filter by box on those rows and show `entities.canonical_name`, so a migration that runs before the read switch would show box A's name to a reader of box B. The data step moves to PR 3.
-3. **Data migration and read switch, together.** One PR, one deploy, never one without the other. The migration (spec, Migration steps 1 to 8: copy, identity merges, exact full name merges, review list, name rows, repoint, self-loop archive, drop the old tables) runs in the same change as the reads that use its tables: candidate lookup, visible entities, display name, edge and commitment names, `path`, `identity_of`, redirect resolution. Store tests on a seeded two-box database, run twice, plus an unmerge round trip. The end-to-end test with two connections and different boxes runs against the migrated data, not only fresh data.
-4. **Writes.** Attach-through-visible-names rule for `remember` and the entity scope check. Store and server tests for a write whose only match is in a hidden box.
-4b. **Kind from the relation.** `EntityRequest` gets a required `kind`; the target of `works_at`, `client_of`, `founded` and `member_of` is an organization, and a disagreement becomes a divergence (spec, Kind). Red store test first: a `works_at` write to a new organization stores `company`. Own PR, after PR 2, because it touches the write path that PR 2 changes.
-5. **Merge, move and forget.** `merge_entities` across boxes (owner only), `move_sources` moving name rows, `forget` removing name rows and orphan persons. Replaces `identity_links` in `link_identity`. Store and server tests for each.
-6. **Owner review, unmerge and counts.** Owner tools to list and approve `entity_merge_candidates` (one by one, by person, by kind), the merged-automatically list, `unmerge`, the count in `brief` and `status` (owner only), removal of `identity_links` reads, and the two-connection end-to-end suite (test plan, end-to-end section).
+**Dependency.** PR 3 comes after track-x's relationships auto-accept PR (#319, merged) and the 100-parameter limit (#323, merged), and merges main before it opens.
 
 ## Files by area
 

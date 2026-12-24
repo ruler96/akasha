@@ -93,7 +93,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   constructor(state: DurableObjectState, env: Cloudflare.Env, dependencies: BrainDependencies) {
     super(state, env);
-    this.database = createDurableDatabase({ storage: state.storage });
+    this.database = createDurableDatabase({ storage: state.storage, exposeCause: dependencies.exposeSqlErrorCause });
     this.dependencies = dependencies;
     state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
   }
@@ -223,9 +223,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
         edgeOriginRepository: this.dependencies.edgeOriginRepository,
         sources: this.dependencies.edgeSourceCatalog,
         entities: this.dependencies.entityRepository,
+        unifiedEntities: this.dependencies.unifiedEntityRepository,
         embedder: sourceEmbedder,
         clock,
         originModel: chunkEdgeModels.extractor.identity.model,
+        promptVersion: chunkEdgeModels.extractor.identity.promptVersion,
       }),
       spendLedger,
       clock,
@@ -335,6 +337,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             edgeJobIdentity: this.dependencies.edgeJobIdentity,
             edgeSources: this.dependencies.edgeSourceCatalog,
             entityRepository: this.dependencies.entityRepository,
+            unifiedEntityRepository: this.dependencies.unifiedEntityRepository,
             graphRepository: this.dependencies.graphRepository,
             edgeOriginRepository: this.dependencies.edgeOriginRepository,
             sourceVerifier: this.dependencies.sourceVerifier,
@@ -361,6 +364,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             verificationRepository: this.dependencies.verificationRepository,
             sourceMoveRepository: this.dependencies.sourceMoveRepository,
             mediaJobRepository: this.dependencies.mediaJobRepository,
+            crossBoxCountRepository: this.dependencies.crossBoxCountRepository,
             mediaPreparationRepository: this.dependencies.mediaPreparationRepository,
             splitRepository: this.dependencies.splitRepository,
             exportRepository: this.dependencies.exportRepository,

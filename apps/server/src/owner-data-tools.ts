@@ -81,7 +81,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
         throw new Error('Only accepted, current facts can be corrected');
       }
       if (validFrom <= fact.validFrom) throw new Error('The correction must start after the old fact');
-      const subject = await database.first<{ canonicalName: string }>(entityNameStatement({ entityId: fact.entityId }));
+      const subject = await database.first<{ canonicalName: string }>(entityNameStatement({ entityId: fact.entityId, boxId: fact.boxId }));
       if (subject === null) throw new Error(`Entity does not exist: ${fact.entityId}`);
       await unitOfWork.commit({
         operations: [

@@ -5,11 +5,11 @@ export function supersedeSourceStatements({ previousSourceId, sourceId }: { prev
   return [
     { sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: [sourceId, previousSourceId] },
     {
-      sql: 'UPDATE facts SET status = ? WHERE source_id = ? AND status = ?',
+      sql: 'UPDATE facts_unified SET status = ? WHERE source_id = ? AND status = ?',
       params: [FactStatus.Rejected, previousSourceId, FactStatus.Proposed],
     },
     {
-      sql: 'UPDATE edges SET status = ? WHERE source_id = ? AND status = ?',
+      sql: 'UPDATE edges_unified SET status = ? WHERE source_id = ? AND status = ?',
       params: [FactStatus.Rejected, previousSourceId, FactStatus.Proposed],
     },
   ];

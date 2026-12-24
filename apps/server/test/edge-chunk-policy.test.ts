@@ -46,12 +46,12 @@ async function call({ token, name, args }: { token: string; name: string; args: 
 }
 
 async function edgeIdOf({ relation }: { relation: string }): Promise<number> {
-  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges WHERE relation = ?', params: [relation] });
+  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified WHERE relation = ?', params: [relation] });
   return Number(rows[0]?.id);
 }
 
 async function edgeCount(): Promise<number> {
-  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS count FROM edges', params: [] });
+  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS count FROM edges_unified', params: [] });
   return Number(rows[0]?.count);
 }
 
@@ -91,7 +91,7 @@ async function rememberRelationships({ token }: { token: string }): Promise<void
 
 async function seedAcceptedRelationships({ token }: { token: string }): Promise<void> {
   await rememberRelationships({ token });
-  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges ORDER BY id', params: [] });
+  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified ORDER BY id', params: [] });
   for (const row of rows) {
     await call({ token, name: Tool.ReviewRelationship, args: { edgeId: Number(row.id), verdict: FactStatus.Accepted } });
   }
@@ -112,7 +112,7 @@ async function recordOrigins({ origins }: { origins: Origin[] }): Promise<void> 
             relation: RelationKind;
             validFrom: string;
           }>({
-            sql: 'SELECT source_id AS sourceId, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, valid_from AS validFrom FROM edges WHERE id = ?',
+            sql: 'SELECT source_id AS sourceId, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, valid_from AS validFrom FROM edges_unified WHERE id = ?',
             params: [origin.edgeId],
           });
           if (edge === null) throw new Error(`Edge not found: ${origin.edgeId}`);
@@ -141,6 +141,7 @@ async function recordOrigins({ origins }: { origins: Origin[] }): Promise<void> 
             sourceId: edge.sourceId,
             windowIndex: 0,
             windowSha256: WINDOW_SHA256,
+            promptVersion: PROMPT_VERSION,
           });
         }),
       );
@@ -244,7 +245,7 @@ describe('hiding edges of ignored chunk kinds', () => {
     await seedAcceptedRelationships({ token });
     const orphans = await queryBrain({
       owner: primaryOwner(),
-      sql: 'SELECT COUNT(*) AS count FROM edges e WHERE NOT EXISTS (SELECT 1 FROM edge_origins o WHERE o.edge_id = e.id)',
+      sql: 'SELECT COUNT(*) AS count FROM edges_unified e WHERE NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.edge_id = e.id)',
       params: [],
     });
     expect(Number(orphans[0]?.count)).toBe(0);

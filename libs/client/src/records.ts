@@ -1,14 +1,24 @@
 import {
   boxSlugSchema,
+  CandidateReason,
+  CandidateStatus,
+  ChunkJudgmentStage,
+  ChunkKind,
   CommitmentStatus,
   Domain,
   EntityKind,
   ExportRecordKind,
+  exportFormatSchema,
   FactStatus,
   MediaJobStatus,
   mediaSha256Schema,
   MediaPreparationStatus,
   MediaRenderer,
+  MergeOrigin,
+  MoveAction,
+  MovedTable,
+  ReservationReason,
+  ReviewState,
   MediaType,
   RelationKind,
   Sensitivity,
@@ -59,23 +69,19 @@ const sourceSchema = z.looseObject({
 
 const evidenceSchema = z.looseObject({ record: z.literal(ExportRecordKind.Evidence), id: z.number(), sourceId: z.string() });
 
-const entitySchema = z.looseObject({
-  record: z.literal(ExportRecordKind.Entity),
-  id: z.number(),
-  canonicalName: z.string(),
-  entityKind: z.enum(EntityKind),
+const entitySchema = z.looseObject({ record: z.literal(ExportRecordKind.Entity), id: z.number(), createdAt: z.string() });
+
+const entityNameSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EntityName),
+  entityId: z.number(),
+  name: z.string(),
+  kind: z.enum(EntityKind),
   domain: z.enum(Domain),
   sensitivity: z.enum(Sensitivity),
   boxId: z.number(),
 });
 
 const aliasSchema = z.looseObject({ record: z.literal(ExportRecordKind.Alias), alias: z.string(), entityId: z.number() });
-
-const identityLinkSchema = z.looseObject({
-  record: z.literal(ExportRecordKind.IdentityLink),
-  entityAId: z.number(),
-  entityBId: z.number(),
-});
 
 const factSchema = z.looseObject({
   record: z.literal(ExportRecordKind.Fact),
@@ -88,6 +94,74 @@ const factSchema = z.looseObject({
   confidence: z.number(),
   status: z.enum(FactStatus),
   sourceId: z.string(),
+});
+
+const edgeOriginSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EdgeOrigin),
+  edgeId: z.number(),
+  sourceId: z.string(),
+  windowIndex: z.number().nullable(),
+  windowSha256: z.string().nullable(),
+});
+
+const edgeChunkJudgmentSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EdgeChunkJudgment),
+  sourceId: z.string(),
+  windowIndex: z.number(),
+  windowSha256: z.string(),
+  kind: z.enum(ChunkKind),
+  injectionSignal: z.number(),
+  stage: z.enum(ChunkJudgmentStage),
+  model: z.string(),
+  promptVersion: z.string(),
+  judgedAt: z.string(),
+});
+
+const entityRedirectSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EntityRedirect),
+  fromEntityId: z.number(),
+  toEntityId: z.number(),
+  mergeOrigin: z.enum(MergeOrigin),
+  reviewState: z.enum(ReviewState),
+  migrationRun: z.number(),
+  createdAt: z.string(),
+});
+
+const mergeCandidateSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.MergeCandidate),
+  entityAId: z.number(),
+  boxAId: z.number(),
+  entityBId: z.number(),
+  boxBId: z.number(),
+  reason: z.enum(CandidateReason),
+  status: z.enum(CandidateStatus),
+});
+
+const entityIdReservationSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EntityIdReservation),
+  entityId: z.number(),
+  reason: z.enum(ReservationReason),
+  createdAt: z.string(),
+});
+
+const mergedEdgeArchiveSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.MergedEdgeArchive),
+  id: z.number(),
+  mergeId: z.number(),
+  fromEntityId: z.number(),
+  toEntityId: z.number(),
+  boxId: z.number(),
+});
+
+const entityMergeMoveSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EntityMergeMove),
+  fromEntityId: z.number(),
+  movedTable: z.enum(MovedTable),
+  movedRowId: z.number(),
+  movedColumn: z.string(),
+  action: z.enum(MoveAction),
+  beforeJson: z.string(),
+  boxId: z.number(),
 });
 
 const edgeSchema = z.looseObject({
@@ -173,9 +247,11 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   evidenceSchema,
   entitySchema,
   aliasSchema,
-  identityLinkSchema,
+  entityNameSchema,
   factSchema,
   edgeSchema,
+  edgeOriginSchema,
+  edgeChunkJudgmentSchema,
   commitmentSchema,
   sourceMediaSchema,
   mediaJobSchema,
@@ -183,9 +259,15 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   mediaRenditionSchema,
   handoffSchema,
   handoffPickupSchema,
+  entityRedirectSchema,
+  mergeCandidateSchema,
+  entityIdReservationSchema,
+  mergedEdgeArchiveSchema,
+  entityMergeMoveSchema,
 ]);
 
 export const exportPageSchema = z.object({
+  format: exportFormatSchema.optional(),
   records: z.array(exportRecordSchema),
   nextCursor: z.string().nullable(),
   counts: z.record(z.enum(ExportRecordKind), z.number()).nullable(),

@@ -16,3 +16,29 @@ CREATE TABLE restore_pending (
   target_old_id INTEGER NOT NULL
 ) STRICT;
 `;
+
+// NB a restore stages its records here until its last batch commits them in one transaction; an abandoned restore drops them.
+export const RESTORE_BUFFER_SCHEMA_SQL = `ALTER TABLE restore_session ADD COLUMN format_version INTEGER;
+
+CREATE TABLE restore_buffer (
+  position INTEGER PRIMARY KEY,
+  record_json TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  old_id INTEGER,
+  source_id TEXT
+) STRICT;
+
+CREATE INDEX restore_buffer_identity ON restore_buffer (kind, old_id);
+`;
+
+export const RESTORE_BUFFER_IDENTITY_SQL = `DROP INDEX restore_buffer_identity;
+
+CREATE UNIQUE INDEX restore_buffer_identity ON restore_buffer (kind, old_id, json_extract(record_json, '$.record'));
+`;
+
+export const RESTORE_BUFFER_RECORD_IDENTITY_SQL = `DROP INDEX restore_buffer_identity;
+
+ALTER TABLE restore_buffer ADD COLUMN identity TEXT;
+
+CREATE UNIQUE INDEX restore_buffer_identity ON restore_buffer (identity) WHERE identity IS NOT NULL;
+`;
