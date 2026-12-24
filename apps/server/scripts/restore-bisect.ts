@@ -339,6 +339,7 @@ async function outcomeOf({
       detached: true,
     },
   );
+  console.log(`Server started: process group ${server.pid}, origin ${origin}`);
   const outcome = await probeServerOf({ origin, server, persistDirectory, records, prefixBatches }).catch(async (error: unknown) => {
     await stopServer({ server, origin });
     throw error;

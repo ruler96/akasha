@@ -228,6 +228,7 @@ async function withServer<Result>({
       detached: true,
     },
   );
+  console.log(`Server started: process group ${server.pid}, origin ${origin}`);
   let isKeptAfterFailure = false;
   try {
     await waitUntilServing({ origin, attempt: 0 });
