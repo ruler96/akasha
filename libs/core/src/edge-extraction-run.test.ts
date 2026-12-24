@@ -74,24 +74,12 @@ describe('extracting the edges of one source', () => {
     expect(outcome).toEqual({ status: EdgeRunStatus.Extracted, edges: [], costUsd: COST_PER_CALL });
   });
 
-  it('retries an invalid response once and succeeds on the second answer', async () => {
+  it('makes exactly one paid call for an invalid window and fails it with the reason, without a second call', async () => {
     const extractor = fakeExtractor({
-      responses: [
-        { reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: null },
-        { edges: [EDGE], rejections: [], costUsd: COST_PER_CALL },
-      ],
+      responses: [{ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: COST_PER_CALL, invalidPath: 'choices' }],
     });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
-    expect(extractor.calls).toHaveLength(2);
-    expect(outcome).toEqual({ status: EdgeRunStatus.Extracted, edges: [EDGE], costUsd: COST_PER_CALL });
-  });
-
-  it('fails with the reason after an invalid response twice', async () => {
-    const extractor = fakeExtractor({
-      responses: [{ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: null }],
-    });
-    const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
-    expect(extractor.calls).toHaveLength(2);
+    expect(extractor.calls).toHaveLength(1);
     expect(outcome).toEqual({ status: EdgeRunStatus.Failed, reason: EdgeExtractionFailureReason.InvalidResponse });
   });
 

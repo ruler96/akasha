@@ -14,25 +14,6 @@ export type EdgeRunOutcome =
   | { status: EdgeRunStatus.Extracted; edges: ProposedEdge[]; costUsd: number }
   | { status: EdgeRunStatus.Failed; reason: EdgeExtractionFailureReason };
 
-function isInvalidResponse({ result }: { result: EdgeExtraction | EdgeExtractionFailure }): boolean {
-  return isEdgeExtractionFailure(result) && result.reason === EdgeExtractionFailureReason.InvalidResponse;
-}
-
-async function extractWindowOf({
-  extractor,
-  window,
-  language,
-}: {
-  extractor: EdgeExtractor;
-  window: string;
-  language: VerificationLanguage;
-}): Promise<EdgeExtraction | EdgeExtractionFailure> {
-  const firstResult = await extractor.extract({ text: window, language });
-  if (!isInvalidResponse({ result: firstResult })) return firstResult;
-  const retryResult = await extractor.extract({ text: window, language });
-  return { ...retryResult, costUsd: retryResult.costUsd + firstResult.costUsd };
-}
-
 function groundedEdgesOf({ window, result }: { window: string; result: EdgeExtraction | EdgeExtractionFailure }): ProposedEdge[] {
   if (isEdgeExtractionFailure(result)) return [];
   return keptEdgesOf({ edges: result.edges, window });
@@ -61,7 +42,7 @@ export async function extractEdgesOf({
 }): Promise<EdgeRunOutcome> {
   const windows = textWindowsOf({ text: redactedTextOf({ text }) });
   const windowResults = await Promise.all(
-    windows.map(async (window) => ({ window, result: await extractWindowOf({ extractor, window, language }) })),
+    windows.map(async (window) => ({ window, result: await extractor.extract({ text: window, language }) })),
   );
   const failures = windowResults
     .map(({ result }) => result)
