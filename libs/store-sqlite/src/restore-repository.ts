@@ -264,6 +264,53 @@ function edgeChunkJudgmentStatements({
   ];
 }
 
+function entityRedirectStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.EntityRedirect }>;
+}): SqlStatement[] {
+  const reservedEntity = {
+    sql: 'DELETE FROM entities_unified WHERE id = (SELECT new_id FROM restore_map WHERE kind = ? AND old_id = ?)',
+    params: [ExportRecordKind.Entity, record.fromEntityId],
+  };
+  return [
+    insertStatement({ table: 'entities_unified', values: { created_at: record.createdAt } }),
+    mapStatement({ kind: ExportRecordKind.Entity, oldId: record.fromEntityId }),
+    reservedEntity,
+    insertStatement({
+      table: 'entity_redirects',
+      values: {
+        from_entity_id: reference({ kind: ExportRecordKind.Entity, oldId: record.fromEntityId }),
+        to_entity_id: reference({ kind: ExportRecordKind.Entity, oldId: record.toEntityId }),
+        merge_origin: record.mergeOrigin,
+        review_state: record.reviewState,
+        migration_run: record.migrationRun,
+        created_at: record.createdAt,
+      },
+    }),
+  ];
+}
+
+function mergeCandidateStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.MergeCandidate }>;
+}): SqlStatement[] {
+  return [
+    insertStatement({
+      table: 'entity_merge_candidates',
+      values: {
+        entity_a_id: reference({ kind: ExportRecordKind.Entity, oldId: record.entityAId }),
+        box_a_id: reference({ kind: ExportRecordKind.Box, oldId: record.boxAId }),
+        entity_b_id: reference({ kind: ExportRecordKind.Entity, oldId: record.entityBId }),
+        box_b_id: reference({ kind: ExportRecordKind.Box, oldId: record.boxBId }),
+        reason: record.reason,
+        status: record.status,
+      },
+    }),
+  ];
+}
+
 function entityStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Entity }> }): SqlStatement[] {
   return [
     insertStatement({ table: 'entities_unified', values: { created_at: record.createdAt } }),
@@ -442,6 +489,8 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
   if (record.record === ExportRecordKind.Commitment) return commitmentStatements({ record });
   if (record.record === ExportRecordKind.EdgeOrigin) return edgeOriginStatements({ record });
   if (record.record === ExportRecordKind.EdgeChunkJudgment) return edgeChunkJudgmentStatements({ record });
+  if (record.record === ExportRecordKind.EntityRedirect) return entityRedirectStatements({ record });
+  if (record.record === ExportRecordKind.MergeCandidate) return mergeCandidateStatements({ record });
   if (record.record === ExportRecordKind.MediaJob) return mediaJobStatements({ record });
   if (record.record === ExportRecordKind.MediaPreparation) return mediaPreparationStatements({ record });
   if (record.record === ExportRecordKind.MediaRendition) return mediaRenditionStatements({ record });

@@ -5,6 +5,8 @@ import {
   CURRENT_EXPORT_FORMAT,
   Domain,
   ChunkJudgmentStage,
+  CandidateReason,
+  CandidateStatus,
   ChunkKind,
   EntityKind,
   ExportRecordKind,
@@ -63,7 +65,11 @@ const EXPORT_PAGE_LIMIT = 7;
 const FLOOR_TEXT = 'Cotas da sociedade e minuta do aditivo';
 const FLOOR_SOURCE_ID = 'legacy-floor-source';
 const NORMALIZED_FIELDS = [
+  'boxAId',
+  'boxBId',
   'boxId',
+  'entityAId',
+  'entityBId',
   'entityId',
   'evidenceId',
   'fromEntityId',
@@ -81,6 +87,10 @@ const REFERENCE_KINDS: Record<string, ExportRecordKind> = {
   objectEntityId: ExportRecordKind.Entity,
   fromEntityId: ExportRecordKind.Entity,
   toEntityId: ExportRecordKind.Entity,
+  entityAId: ExportRecordKind.Entity,
+  entityBId: ExportRecordKind.Entity,
+  boxAId: ExportRecordKind.Box,
+  boxBId: ExportRecordKind.Box,
   ownerEntityId: ExportRecordKind.Entity,
   evidenceId: ExportRecordKind.Evidence,
 };
@@ -344,6 +354,32 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
           VALUES (?, 'Ana Souza', 'ana souza', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)`,
         params: [clientEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
       });
+      await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
+      const doraEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+      await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
+      const nunesEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+      if (doraEntity === null || nunesEntity === null) throw new Error('candidate seed entities missing');
+      await database.transaction([
+        {
+          sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (?, 'Dora Nunes', 'dora nunes', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)",
+          params: [doraEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
+        },
+        {
+          sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (?, 'D. Nunes', 'd nunes', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)",
+          params: [nunesEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
+        },
+        {
+          sql: 'INSERT INTO entity_merge_candidates (entity_a_id, box_a_id, entity_b_id, box_b_id, reason, status) VALUES (?, ?, ?, ?, ?, ?)',
+          params: [
+            Math.min(doraEntity.id, nunesEntity.id),
+            clientBox.id,
+            Math.max(doraEntity.id, nunesEntity.id),
+            clientBox.id,
+            CandidateReason.AliasOnly,
+            CandidateStatus.Pending,
+          ],
+        },
+      ]);
     },
   });
   const [linked] = await rowsOf({
@@ -395,7 +431,9 @@ async function seedJudgedEdges({ owner }: { owner: TestOwner }): Promise<void> {
       });
       const entities = await database.all<{ id: number }>({ sql: 'SELECT id FROM entities_unified ORDER BY id LIMIT 2', params: [] });
       if (source === null || entities.length < 2) throw new Error('judged edge seed rows missing');
-      const [fromEntity, toEntity] = entities;
+      const fromEntity = entities[0];
+      const toEntity = entities[1];
+      if (fromEntity === undefined || toEntity === undefined) throw new Error('judged edge entities missing');
       await database.transaction(
         judgedEdges.flatMap((judged) => [
           {
@@ -499,6 +537,47 @@ describe('restore_records', () => {
     const sourceKinds = await originKindsOf(source);
     expect(sourceKinds.map((row) => row.kind)).toEqual(expect.arrayContaining([ChunkKind.Code, ChunkKind.Financial]));
     expect(await originKindsOf(target)).toEqual(sourceKinds);
+  });
+
+  it('restores merge redirects and candidates to the same survivor, and never reuses a dead entity id', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+
+    const redirectsOf = (owner: TestOwner): Promise<Row[]> =>
+      rowsOf({
+        owner,
+        sql: `SELECT r.merge_origin AS mergeOrigin, r.review_state AS reviewState,
+          (SELECT GROUP_CONCAT(name) FROM entity_names WHERE entity_id = r.to_entity_id) AS survivorNames
+          FROM entity_redirects r ORDER BY survivorNames`,
+      });
+    const sourceRedirects = await redirectsOf(source);
+    expect(sourceRedirects.length).toBeGreaterThan(0);
+    expect(await redirectsOf(target)).toEqual(sourceRedirects);
+    expect(
+      await rowsOf({
+        owner: target,
+        sql: 'SELECT COUNT(*) AS total FROM entity_redirects r JOIN entities_unified e ON e.id = r.from_entity_id',
+      }),
+    ).toEqual([{ total: 0 }]);
+
+    const freshAndDead = await withBrain({
+      owner: target,
+      work: async (database) => {
+        const dead = await database.all<{ id: number }>({ sql: 'SELECT from_entity_id AS id FROM entity_redirects', params: [] });
+        await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
+        const fresh = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+        if (fresh === null) throw new Error('fresh entity missing');
+        return { freshId: fresh.id, deadIds: dead.map((row) => row.id) };
+      },
+    });
+    expect(freshAndDead.deadIds).not.toContain(freshAndDead.freshId);
+    expect(freshAndDead.freshId).toBeGreaterThan(Math.max(...freshAndDead.deadIds));
   });
 
   it('restores an export into an empty brain so that a second export is identical but for the remapped ids', async () => {

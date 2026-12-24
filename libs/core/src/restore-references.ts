@@ -16,6 +16,8 @@ const RESTORE_ORDER: (ExportRecordKind | LegacyExportRecordKind)[] = [
   ExportRecordKind.Edge,
   ExportRecordKind.EdgeOrigin,
   ExportRecordKind.Commitment,
+  ExportRecordKind.EntityRedirect,
+  ExportRecordKind.MergeCandidate,
   ExportRecordKind.SourceMedia,
   ExportRecordKind.MediaJob,
   ExportRecordKind.MediaPreparation,
@@ -59,6 +61,14 @@ function referencesOf({ record }: { record: AnyRestoreRecord }): RestoreReferenc
     return [];
   if (record.record === ExportRecordKind.HandoffPickup) return [{ kind: ExportRecordKind.Handoff, oldId: record.handoffId }];
   if (record.record === ExportRecordKind.EdgeChunkJudgment) return [];
+  if (record.record === ExportRecordKind.EntityRedirect) return entityReferences({ ids: [record.toEntityId] });
+  if (record.record === ExportRecordKind.MergeCandidate) {
+    return [
+      { kind: ExportRecordKind.Box, oldId: record.boxAId },
+      { kind: ExportRecordKind.Box, oldId: record.boxBId },
+      ...entityReferences({ ids: [record.entityAId, record.entityBId] }),
+    ];
+  }
   if (record.record === ExportRecordKind.EdgeOrigin) return [{ kind: ExportRecordKind.Edge, oldId: record.edgeId }];
   const box = boxReferenceOf({ record });
   if (record.record === ExportRecordKind.EntityName) return [box, ...entityReferences({ ids: [record.entityId] })];
@@ -80,6 +90,8 @@ function referencesOf({ record }: { record: AnyRestoreRecord }): RestoreReferenc
 
 function definitionOf({ record }: { record: AnyRestoreRecord }): RestoreReference[] {
   if (record.record === LegacyExportRecordKind.IdentityLink) return [];
+  if (record.record === ExportRecordKind.EntityRedirect) return [{ kind: ExportRecordKind.Entity, oldId: record.fromEntityId }];
+  if (record.record === ExportRecordKind.MergeCandidate) return [];
   const isMapped = MAPPED_KINDS.includes(record.record);
   if (!isMapped || !('id' in record) || typeof record.id !== 'number') return [];
   return [{ kind: record.record, oldId: record.id }];

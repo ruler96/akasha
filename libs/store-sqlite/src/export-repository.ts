@@ -80,6 +80,18 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
     columns: `t.source_id AS sourceId, t.window_index AS windowIndex, t.window_sha256 AS windowSha256, t.kind AS kind,
       t.injection_signal AS injectionSignal, t.stage AS stage, t.model AS model, t.prompt_version AS promptVersion, t.judged_at AS judgedAt`,
   },
+  [ExportRecordKind.EntityRedirect]: {
+    table: 'entity_redirects',
+    from: 'entity_redirects t',
+    columns: `t.from_entity_id AS fromEntityId, t.to_entity_id AS toEntityId, t.merge_origin AS mergeOrigin,
+      t.review_state AS reviewState, t.migration_run AS migrationRun, t.created_at AS createdAt`,
+  },
+  [ExportRecordKind.MergeCandidate]: {
+    table: 'entity_merge_candidates',
+    from: 'entity_merge_candidates t',
+    columns:
+      't.entity_a_id AS entityAId, t.box_a_id AS boxAId, t.entity_b_id AS entityBId, t.box_b_id AS boxBId, t.reason AS reason, t.status AS status',
+  },
   [ExportRecordKind.Commitment]: {
     table: 'commitments_unified',
     from: 'commitments_unified t',

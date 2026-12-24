@@ -1,5 +1,7 @@
 import {
   boxSlugSchema,
+  CandidateReason,
+  CandidateStatus,
   ChunkJudgmentStage,
   ChunkKind,
   CommitmentStatus,
@@ -12,6 +14,8 @@ import {
   mediaSha256Schema,
   MediaPreparationStatus,
   MediaRenderer,
+  MergeOrigin,
+  ReviewState,
   MediaType,
   RelationKind,
   Sensitivity,
@@ -110,6 +114,26 @@ const edgeChunkJudgmentSchema = z.looseObject({
   judgedAt: z.string(),
 });
 
+const entityRedirectSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EntityRedirect),
+  fromEntityId: z.number(),
+  toEntityId: z.number(),
+  mergeOrigin: z.enum(MergeOrigin),
+  reviewState: z.enum(ReviewState),
+  migrationRun: z.number(),
+  createdAt: z.string(),
+});
+
+const mergeCandidateSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.MergeCandidate),
+  entityAId: z.number(),
+  boxAId: z.number(),
+  entityBId: z.number(),
+  boxBId: z.number(),
+  reason: z.enum(CandidateReason),
+  status: z.enum(CandidateStatus),
+});
+
 const edgeSchema = z.looseObject({
   record: z.literal(ExportRecordKind.Edge),
   id: z.number(),
@@ -205,6 +229,8 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   mediaRenditionSchema,
   handoffSchema,
   handoffPickupSchema,
+  entityRedirectSchema,
+  mergeCandidateSchema,
 ]);
 
 export const exportPageSchema = z.object({

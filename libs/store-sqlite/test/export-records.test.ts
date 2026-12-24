@@ -3,8 +3,12 @@ import {
   AgentRole,
   decodeExportCursor,
   exportPage,
+  CandidateReason,
+  CandidateStatus,
   ChunkJudgmentStage,
   ChunkKind,
+  MergeOrigin,
+  ReviewState,
   ExportRecordKind,
   registerMediaStatement,
   RelationKind,
@@ -53,6 +57,7 @@ async function recordsAfter({
 }
 
 const WINDOW_SHA256 = 'a'.repeat(64);
+const DEAD_ENTITY_ID = 999;
 
 beforeEach(async () => {
   database = new NodeSqliteDatabase();
@@ -92,6 +97,24 @@ beforeEach(async () => {
     {
       sql: "INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, last_error, rendered_by, updated_at) VALUES (?, 'done', 0, 12, ?, NULL, 'server', ?)",
       params: [MEDIA_SHA, NOW, NOW],
+    },
+  ]);
+  const careerBoxId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
+  await database.transaction([
+    {
+      sql: 'INSERT INTO entity_redirects (from_entity_id, to_entity_id, merge_origin, review_state, migration_run, created_at) VALUES (?, ?, ?, ?, 0, ?)',
+      params: [DEAD_ENTITY_ID, marta, MergeOrigin.OwnerApproved, ReviewState.ReviewedByOwner, NOW],
+    },
+    {
+      sql: 'INSERT INTO entity_merge_candidates (entity_a_id, box_a_id, entity_b_id, box_b_id, reason, status) VALUES (?, ?, ?, ?, ?, ?)',
+      params: [
+        Math.min(marta, paulo),
+        careerBoxId,
+        Math.max(marta, paulo),
+        careerBoxId,
+        CandidateReason.AliasOnly,
+        CandidateStatus.Pending,
+      ],
     },
   ]);
   await database.transaction([
