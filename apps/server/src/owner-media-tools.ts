@@ -438,7 +438,9 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       const nowSupported = unsupported.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) !== MediaJobStatus.Unsupported);
       const requeued = [...restorable, ...nowSupported];
       const edgeCounts = await context.edgeJobs.countByState();
-      const failedEdgeCount = edgeCounts.filter(({ state }) => state === EdgeJobState.Failed).reduce((total, { count }) => total + count, 0);
+      const failedEdgeCount = edgeCounts
+        .filter(({ state }) => state === EdgeJobState.Failed)
+        .reduce((total, { count }) => total + count, 0);
       await unitOfWork.commit({
         operations: [
           mediaPreparationRepository.retryFailedOperation({ at }),

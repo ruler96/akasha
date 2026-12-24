@@ -76,7 +76,10 @@ describe('extracting the edges of one source', () => {
 
   it('retries an invalid response once and succeeds on the second answer', async () => {
     const extractor = fakeExtractor({
-      responses: [{ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: null }, { edges: [EDGE], rejections: [], costUsd: COST_PER_CALL }],
+      responses: [
+        { reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: null },
+        { edges: [EDGE], rejections: [], costUsd: COST_PER_CALL },
+      ],
     });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(extractor.calls).toHaveLength(2);
@@ -84,7 +87,9 @@ describe('extracting the edges of one source', () => {
   });
 
   it('fails with the reason after an invalid response twice', async () => {
-    const extractor = fakeExtractor({ responses: [{ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: null }] });
+    const extractor = fakeExtractor({
+      responses: [{ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: null }],
+    });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
     expect(extractor.calls).toHaveLength(2);
     expect(outcome).toEqual({ status: EdgeRunStatus.Failed, reason: EdgeExtractionFailureReason.InvalidResponse });

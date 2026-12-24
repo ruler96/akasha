@@ -130,7 +130,8 @@ export async function openRouterCompletionOf({
     return unpaidFailureOf({ reason: failureReasonOfError({ error }) });
   }
   if (response.status === OPENROUTER_RATE_LIMITED_STATUS) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.RateLimited });
-  if (OPENROUTER_UNAUTHORIZED_STATUSES.includes(response.status)) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unauthorized });
+  if (OPENROUTER_UNAUTHORIZED_STATUSES.includes(response.status))
+    return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unauthorized });
   if (!response.ok) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unavailable });
   const parsedCompletion = parseWithSchemaOf({ schema: completionSchema, text: await response.text() });
   if ('invalidPath' in parsedCompletion) return invalidResponseOf({ costUsd: 0, invalidPath: parsedCompletion.invalidPath });

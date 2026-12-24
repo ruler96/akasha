@@ -22,10 +22,16 @@ describe('chunk edge response schema', () => {
   });
 
   it('drops an edge whose validFrom is not AAAA-MM-DD and counts it by its field, so a year alone never becomes a valid from', () => {
-    expect(acceptedEdgesOf({ rawEdges: [{ ...EDGE, validFrom: '2019' }] })).toEqual({ edges: [], rejections: [{ reason: 'validFrom', count: 1 }] });
+    expect(acceptedEdgesOf({ rawEdges: [{ ...EDGE, validFrom: '2019' }] })).toEqual({
+      edges: [],
+      rejections: [{ reason: 'validFrom', count: 1 }],
+    });
   });
 
   it('drops an edge whose confidence is outside the two values and counts it by its field', () => {
-    expect(acceptedEdgesOf({ rawEdges: [{ ...EDGE, confidence: 'high' }] })).toEqual({ edges: [], rejections: [{ reason: 'confidence', count: 1 }] });
+    expect(acceptedEdgesOf({ rawEdges: [{ ...EDGE, confidence: 'high' }] })).toEqual({
+      edges: [],
+      rejections: [{ reason: 'confidence', count: 1 }],
+    });
   });
 });

@@ -475,7 +475,13 @@ describe('chunk edge runner', () => {
       await database.run({
         sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
           VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
-        params: [SOURCE_ID, CONTENT_HASH, `r2-${SOURCE_ID}`, NOW, defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal })],
+        params: [
+          SOURCE_ID,
+          CONTENT_HASH,
+          `r2-${SOURCE_ID}`,
+          NOW,
+          defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal }),
+        ],
       });
       const edgeJobs = sqlEdgeJobRepository({ database });
       await edgeJobs.enqueueAll({ jobs: [jobOf()] });

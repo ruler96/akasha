@@ -122,7 +122,14 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
     const failedJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
     await repository.claim({ id: failedJob.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
-    await repository.finish({ id: failedJob.id, state: EdgeJobState.Failed, attempts: 3, lastError: 'InvalidResponse:validFrom', costUsd: 0.02, at: LATER });
+    await repository.finish({
+      id: failedJob.id,
+      state: EdgeJobState.Failed,
+      attempts: 3,
+      lastError: 'InvalidResponse:validFrom',
+      costUsd: 0.02,
+      at: LATER,
+    });
     const doneJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
     await repository.claim({ id: doneJob.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
     await repository.finish({ id: doneJob.id, state: EdgeJobState.Done, attempts: 1, lastError: null, costUsd: 0, at: LATER });
