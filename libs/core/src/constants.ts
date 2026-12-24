@@ -236,3 +236,4 @@ export const EDGE_RETRY_JITTER_FLOOR = 0.5;
 export const EDGE_MERGE_CANDIDATE_LABEL = 'merge_candidate';
 export const EDGE_NAME_TOKEN_MIN_LENGTH = 3;
 export const EDGE_STATUS_FAILURE_LIMIT = 10;
+export const RE_ENROLL_USER_NAME = 'akasha owner';

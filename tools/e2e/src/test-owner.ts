@@ -1,5 +1,5 @@
 import { chmod, writeFile } from 'node:fs/promises';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, RE_ENROLL_USER_NAME } from '@akasha/core';
 import { enrollPasskey, openBrowser } from './browser';
 import { INVITE_OPTIONS_STEP, PASSKEY_HOLDER_NAME, TOKEN_FILE_MODE } from './constants';
 import { connect } from './oauth';
@@ -22,7 +22,7 @@ async function registrationOptionsOf({ inviteAddress }: { inviteAddress: string 
 
 async function assertNewOwnerInvite({ inviteAddress }: { inviteAddress: string }): Promise<void> {
   const options = await registrationOptionsOf({ inviteAddress });
-  if (options.user.name !== PASSKEY_HOLDER_NAME) throw new Error(ADD_DEVICE_REFUSAL);
+  if (options.user.name === RE_ENROLL_USER_NAME || options.user.name !== PASSKEY_HOLDER_NAME) throw new Error(ADD_DEVICE_REFUSAL);
 }
 
 export async function createTestOwner({ inviteAddress, tokenFile }: { inviteAddress: string; tokenFile: string }): Promise<void> {

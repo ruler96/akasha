@@ -1,9 +1,9 @@
 import { access, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, Tool } from '@akasha/core';
+import { AgentRole, RE_ENROLL_USER_NAME, Tool } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DIRECTORY_PREFIX, TOKEN_FILE_MODE } from './constants';
+import { DIRECTORY_PREFIX, INVITE_OPTIONS_STEP, PASSKEY_HOLDER_NAME, TOKEN_FILE_MODE } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { ADD_DEVICE_REFUSAL, createTestOwner } from './test-owner';
@@ -40,6 +40,19 @@ describe('a test owner created from an invite with a virtual passkey', () => {
     expect((await stat(tokenFile)).mode & PERMISSION_BITS).toBe(TOKEN_FILE_MODE);
     const status = await contentOfCall<{ role: string }>({ token: accessToken, name: Tool.Status, args: {} });
     expect(status.role).toBe(AgentRole.Owner);
+  });
+
+  it('the server answers an add-device invite with the re-enroll name, never the requested one', async () => {
+    const [existingOwnerId] = ownerIdsOf();
+    if (existingOwnerId === undefined) throw new Error('No owner to add a device to');
+    const inviteAddress = await createInvite({ directory, label: 'echo check', ownerId: existingOwnerId });
+    const response = await fetch(`${inviteAddress}/${INVITE_OPTIONS_STEP}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: new URL(inviteAddress).origin },
+      body: JSON.stringify({ displayName: PASSKEY_HOLDER_NAME }),
+    });
+    const options = (await response.json()) as { user: { name: string } };
+    expect(options.user.name).toBe(RE_ENROLL_USER_NAME);
   });
 
   it('refuses an add-device invite before any passkey is enrolled and writes no token file', async () => {
