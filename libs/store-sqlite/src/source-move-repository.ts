@@ -14,7 +14,7 @@ import {
 } from '@akasha/core';
 import { nameReferencedSql, sourceReferencedSql } from './unified-name-sql';
 
-const MOVED_ROW_TABLES = ['facts', 'edges', 'commitments', 'evidence', 'enrichment_queue', 'source_chunks'];
+const MOVED_ROW_TABLES = ['enrichment_queue', 'source_chunks'];
 const UNIFIED_MOVED_ROW_TABLES = ['facts_unified', 'edges_unified', 'commitments_unified', 'evidence_unified'];
 function targetColumns({ target }: { target: MoveTarget }): SqlParameter[] {
   return [target.domain, target.sensitivity, target.boxId];
