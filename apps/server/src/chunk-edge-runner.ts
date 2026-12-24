@@ -4,7 +4,6 @@ import {
   type UnitOfWork,
   type WriteOperation,
   EDGE_CONCURRENCY,
-  EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_JOB_STALE_MILLISECONDS,
   EDGE_MAX_ATTEMPTS,
   EDGE_SPEND_PROVIDER,
@@ -73,6 +72,7 @@ export type JudgmentPolicyMemory = {
 type EdgeRunEnvironment = {
   language: VerificationLanguage;
   jobReservationUsd: number;
+  dailySpendLimitUsd: number;
   judge: ChunkKindJudge;
   judgeIdentity: ChunkJudgmentIdentity;
   extractionIdentity: ChunkJudgmentIdentity;
@@ -118,6 +118,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
   const {
     language,
     jobReservationUsd,
+    dailySpendLimitUsd,
     judge,
     judgeIdentity,
     extractionIdentity,
@@ -185,7 +186,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
   await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: jobReservationUsd });
   const reservedDayUsd = await spendLedger.spentOn({ provider: EDGE_SPEND_PROVIDER, day });
   const reservedTotalUsd = await spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER });
-  if (reservedDayUsd > EDGE_DAILY_SPEND_LIMIT_USD || reservedTotalUsd > EDGE_TOTAL_SPEND_LIMIT_USD) {
+  if (reservedDayUsd > dailySpendLimitUsd || reservedTotalUsd > EDGE_TOTAL_SPEND_LIMIT_USD) {
     await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: -jobReservationUsd });
     const capError = reservedTotalUsd > EDGE_TOTAL_SPEND_LIMIT_USD ? EDGE_TOTAL_LIMIT_REACHED_ERROR : EDGE_DAILY_CAP_REACHED_ERROR;
     await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: capError, costUsd: 0, at });
@@ -268,12 +269,12 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
 }
 
 async function drainWaves({ environment }: { environment: EdgeRunEnvironment }): Promise<string | null> {
-  const { edgeJobs, spendLedger, clock, ownerTimeZone } = environment;
+  const { edgeJobs, spendLedger, clock, ownerTimeZone, dailySpendLimitUsd } = environment;
   const timeZone = await ownerTimeZone.current();
   const day = localDayOf({ milliseconds: clock.now(), timeZone });
   const spentUsd = await spendLedger.spentOn({ provider: EDGE_SPEND_PROVIDER, day });
   if ((await spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER })) >= EDGE_TOTAL_SPEND_LIMIT_USD) return null;
-  if (spentUsd >= EDGE_DAILY_SPEND_LIMIT_USD)
+  if (spentUsd >= dailySpendLimitUsd)
     return isoOf({ milliseconds: nextLocalMidnightMilliseconds({ milliseconds: clock.now(), timeZone }) });
   const dueJobs = await edgeJobs.dueJobs({ limit: EDGE_CONCURRENCY });
   if (dueJobs.length === 0) return null;

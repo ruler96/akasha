@@ -55,7 +55,7 @@ A job row per key: `pending`, `running`, `done`, `failed`, with `attempts`, `las
 - Timeout per request (`EDGE_REQUEST_TIMEOUT_MILLISECONDS`).
 - 429 and 5xx: bounded exponential backoff through the existing Pause, Clock and Random ports. No sleep.
 - Concurrency bounded by `EDGE_CONCURRENCY`.
-- Daily spend cap in its own spend category of the ledger (US$2 per owner per UTC day, `EDGE_DAILY_SPEND_LIMIT_USD`), separate from Jev's cap (ADR 0032). The total daily exposure is the sum of the caps. At the cap the job stops, the items stay `pending`, and they resume the next UTC day.
+- Daily spend cap in its own spend category of the ledger (`EDGE_DAILY_SPEND_CAP_USD`, per owner per UTC day; US$2 in dev and test, US$4.5 in production), separate from Jev's cap (ADR 0032). The total daily exposure is the sum of the caps. At the cap the job stops, the items stay `pending`, and they resume the next UTC day.
 
 ### Triggers
 

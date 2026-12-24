@@ -187,6 +187,7 @@ async function runExtractionSlice(): Promise<number> {
         language: VerificationLanguage.Portuguese,
         judge: { identity: JUDGE_IDENTITY, judge: async () => ({ kind: ChunkKind.Code, costUsd: 0 }) },
         jobReservationUsd: EDGE_JOB_RESERVATION_USD,
+        dailySpendLimitUsd: 2,
         judgeIdentity: JUDGE_IDENTITY,
         extractionIdentity: JUDGE_IDENTITY,
         ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),

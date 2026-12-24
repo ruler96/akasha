@@ -7,7 +7,6 @@ import {
   defaultBoxSlug,
   Domain,
   RelationKind,
-  EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_SPEND_PROVIDER,
   EDGE_TOTAL_SPEND_LIMIT_USD,
   localDayOf,
@@ -45,6 +44,7 @@ const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
 const NOW = new Date(NOW_MILLISECONDS).toISOString();
 const TODAY_DAY = localDayOf({ milliseconds: NOW_MILLISECONDS, timeZone: 'UTC' });
 const COST_USD = 0.01;
+const DAILY_SPEND_LIMIT_USD = 2;
 const SOURCE_ID = 'source-work';
 const CONTENT_HASH = 'a'.repeat(64);
 const STEP_CHARACTERS = EDGE_WINDOW_MAX_CHARACTERS - EDGE_WINDOW_OVERLAP_CHARACTERS;
@@ -153,6 +153,7 @@ async function runWith({
   judgmentPolicy = memoryJudgmentPolicyOf(),
   ignoredKinds = DEFAULT_IGNORED_CHUNK_KINDS,
   jobReservationUsd = COST_USD,
+  dailySpendLimitUsd = DAILY_SPEND_LIMIT_USD,
   sources = readerOf({ source }),
 }: {
   database: SqlDatabase;
@@ -164,6 +165,7 @@ async function runWith({
   judgmentPolicy?: ReturnType<typeof memoryJudgmentPolicyOf>;
   ignoredKinds?: ChunkKind[];
   jobReservationUsd?: number;
+  dailySpendLimitUsd?: number;
   sources?: ChunkEdgeSourceReader;
 }): Promise<string | null> {
   return runChunkEdgeSlice({
@@ -174,6 +176,7 @@ async function runWith({
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     jobReservationUsd,
+    dailySpendLimitUsd,
     ownerIgnoredChunkKinds: ignoredKindsOf({ ignoredKinds }),
     judgments,
     unitOfWork: memoryUnitOfWork(),
@@ -262,9 +265,40 @@ describe('chunk edge runner', () => {
     });
   });
 
+  it('keeps running while today is under a configured daily cap above the default', async () => {
+    await withOwnerBrain(async (database) => {
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: TODAY_DAY, costUsd: 2.5 });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      await runWith({
+        database,
+        edgeJobs: await seededJobsOf(),
+        extractor,
+        dailySpendLimitUsd: 3,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBeGreaterThan(0);
+    });
+  });
+
+  it('stops at the total limit even while the configured daily cap still has room', async () => {
+    await withOwnerBrain(async (database) => {
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: EDGE_TOTAL_SPEND_LIMIT_USD });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const next = await runWith({
+        database,
+        edgeJobs: await seededJobsOf(),
+        extractor,
+        dailySpendLimitUsd: 3,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBe(0);
+      expect(next).toBeNull();
+    });
+  });
+
   it('never goes past the daily cap, even with parallel waves', async () => {
     await withOwnerBrain(async (database) => {
-      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation, costUsd: EDGE_DAILY_SPEND_LIMIT_USD });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation, costUsd: DAILY_SPEND_LIMIT_USD });
       const edgeJobs = memoryEdgeJobRepository();
       const sourceIds = [0, 1, 2].map((index) => `source-parallel-${index}`);
       await edgeJobs.enqueueAll({
@@ -274,7 +308,7 @@ describe('chunk edge runner', () => {
         database,
         edgeJobs,
         extractor,
-        jobReservationUsd: EDGE_DAILY_SPEND_LIMIT_USD,
+        jobReservationUsd: DAILY_SPEND_LIMIT_USD,
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
         sources: {
           readSource: async ({ sourceId }) => ({
@@ -286,7 +320,7 @@ describe('chunk edge runner', () => {
       });
       const spentUsd = await sqlSpendLedger({ database }).spentOn({ provider: EDGE_SPEND_PROVIDER, day: TODAY_DAY });
       expect(extractor.calls).toBeLessThanOrEqual(1);
-      expect(spentUsd).toBeLessThanOrEqual(EDGE_DAILY_SPEND_LIMIT_USD);
+      expect(spentUsd).toBeLessThanOrEqual(DAILY_SPEND_LIMIT_USD);
     });
   });
 
@@ -521,7 +555,7 @@ describe('chunk edge runner', () => {
       await sqlSpendLedger({ database }).record({
         provider: EDGE_SPEND_PROVIDER,
         day: localDayOf({ milliseconds: NOW_MILLISECONDS, timeZone: 'UTC' }),
-        costUsd: EDGE_DAILY_SPEND_LIMIT_USD,
+        costUsd: DAILY_SPEND_LIMIT_USD,
       });
       await runWith({
         database,

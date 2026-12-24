@@ -9,6 +9,7 @@ import {
   presentConfigOf,
   requiredBindingOf,
   requiredConfigOf,
+  spendCapUsdOf,
   urlConfigOf,
 } from '../src/configuration';
 
@@ -100,6 +101,24 @@ describe('requiredBindingOf', () => {
 
   it('fails the server assembly when env.DIRECTORY is missing in the deployment', () => {
     expect(() => serverStoresOf({ env: { OAUTH_KV: {}, BRAIN: {} } as unknown as Cloudflare.Env })).toThrow('Missing binding: DIRECTORY');
+  });
+});
+
+describe('spendCapUsdOf', () => {
+  it('reads the edge daily spend cap as a number', () => {
+    expect(spendCapUsdOf({ key: ConfigKey.EdgeDailySpendCapUsd, value: '4.5' })).toBe(4.5);
+  });
+
+  it('fails the assembly naming the edge daily spend cap when it is missing', () => {
+    expect(() => spendCapUsdOf({ key: ConfigKey.EdgeDailySpendCapUsd, value: undefined })).toThrow(
+      'Missing configuration: EDGE_DAILY_SPEND_CAP_USD',
+    );
+  });
+
+  it('refuses a value that is not a number', () => {
+    expect(() => spendCapUsdOf({ key: ConfigKey.EdgeDailySpendCapUsd, value: 'many' })).toThrow(
+      'Invalid configuration: EDGE_DAILY_SPEND_CAP_USD',
+    );
   });
 });
 
