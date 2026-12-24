@@ -89,7 +89,7 @@ export async function seedEntity({
       boxId: boxIdOf({ source }),
       originSourceId: source.id,
       at: NOW,
-      aliasMatches: [],
+      mergeCandidates: [],
       role: EntityRole.None,
     }),
   );

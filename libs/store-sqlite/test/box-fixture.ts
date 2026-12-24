@@ -99,7 +99,7 @@ export async function seedBoxEntity({
       boxId,
       originSourceId: sourceId,
       at: NOW,
-      aliasMatches: [],
+      mergeCandidates: [],
       role: EntityRole.None,
     }),
   ]);

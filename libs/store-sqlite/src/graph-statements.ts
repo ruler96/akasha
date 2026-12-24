@@ -9,7 +9,6 @@ import {
   EntityRole,
   EvidenceKind,
   factIndexText,
-  CandidateReason,
   CandidateStatus,
   FactStatus,
   isSymmetricRelation,
@@ -17,7 +16,7 @@ import {
   SearchKind,
   STORAGE_PREFIX,
   type Domain,
-  type EntityAliasMatch,
+  type MergeCandidateMatch,
   type EntityReference,
   type EntityRequest,
   type RelationKind,
@@ -497,7 +496,7 @@ export function createEntityStatements({
   boxId,
   originSourceId,
   at,
-  aliasMatches,
+  mergeCandidates,
   role,
 }: {
   request: EntityRequest;
@@ -506,7 +505,7 @@ export function createEntityStatements({
   boxId: number;
   originSourceId: string;
   at: string;
-  aliasMatches: EntityAliasMatch[];
+  mergeCandidates: MergeCandidateMatch[];
   role: EntityRole;
 }): SqlStatement[] {
   const normalizedName = normalizeText({ text: request.name });
@@ -524,10 +523,10 @@ export function createEntityStatements({
       SELECT ?, ?, entity_id, ?, ?, ?, ? FROM entity_names WHERE normalized_name = ? AND box_id = ?`,
     params: [normalizeText({ text: alias }), alias, originSourceId, domain, sensitivity, boxId, normalizedName, boxId],
   }));
-  const candidates = aliasMatches.map((match): SqlStatement => ({
+  const candidates = mergeCandidates.map((match): SqlStatement => ({
     sql: `INSERT OR IGNORE INTO entity_merge_candidates (entity_a_id, box_a_id, entity_b_id, box_b_id, reason, status)
       VALUES (?, ?, (SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ?), ?, ?, ?)`,
-    params: [match.entityId, match.boxId, normalizedName, boxId, boxId, CandidateReason.AliasOnly, CandidateStatus.Pending],
+    params: [match.entityId, match.boxId, normalizedName, boxId, boxId, match.reason, CandidateStatus.Pending],
   }));
   return [person, name, ...aliases, ...candidates];
 }

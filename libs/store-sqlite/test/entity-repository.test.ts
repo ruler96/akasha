@@ -48,7 +48,7 @@ describe('sqlEntityRepository', () => {
           boxId,
           originSourceId: WORK_SOURCE.id,
           at: NOW,
-          aliasMatches: [],
+          mergeCandidates: [],
           role: EntityRole.None,
         }),
       ],

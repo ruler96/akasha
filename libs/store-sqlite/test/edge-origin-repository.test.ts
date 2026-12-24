@@ -18,7 +18,7 @@ async function seedEntity({ database, name, boxId }: { database: NodeSqliteDatab
       boxId,
       originSourceId: CONTRACT_SOURCE_ID,
       at: NOW,
-      aliasMatches: [],
+      mergeCandidates: [],
       role: EntityRole.None,
     }),
   );

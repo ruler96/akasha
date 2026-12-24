@@ -327,10 +327,11 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
       const source = await database.first<{ id: string }>({ sql: 'SELECT id FROM sources ORDER BY id LIMIT 1', params: [] });
       await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
       const clientEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+      if (clientBox === null || source === null || clientEntity === null) throw new Error('the client seed is missing');
       await database.run({
         sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
           VALUES (?, 'Ana Souza', 'ana souza', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)`,
-        params: [clientEntity?.id, EntityKind.Person, source?.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox?.id],
+        params: [clientEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
       });
     },
   });

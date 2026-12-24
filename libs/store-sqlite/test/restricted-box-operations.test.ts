@@ -113,7 +113,7 @@ describe('restricted box operations', () => {
           boxId,
           originSourceId: SOURCE_ID,
           at: NOW,
-          aliasMatches: [],
+          mergeCandidates: [],
           role: EntityRole.None,
         }),
         sqlGraphRepository().proposedFactsOperation({

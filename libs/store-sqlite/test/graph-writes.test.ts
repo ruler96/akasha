@@ -162,7 +162,7 @@ describe('entities created inside the intake transaction', () => {
         boxId,
         originSourceId: WORK_SOURCE.id,
         at: NOW,
-        aliasMatches: [],
+        mergeCandidates: [],
         role: EntityRole.None,
       }),
       ...proposedFactsStatements({
@@ -200,7 +200,7 @@ describe('entities created inside the intake transaction', () => {
         boxId,
         originSourceId: WORK_SOURCE.id,
         at: NOW,
-        aliasMatches: [],
+        mergeCandidates: [],
         role: EntityRole.None,
       }),
       informedCommitmentStatement({

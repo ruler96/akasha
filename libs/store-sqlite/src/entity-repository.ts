@@ -15,9 +15,9 @@ export function sqlEntityRepository({ database }: { database: SqlDatabase }): En
       database.all<EntityCandidate>(entityByAliasStatement({ boxScope: boxScopeOf({ scope: grant }), normalizedAlias })),
     visibleEntities: ({ grant }) => database.all<EntityCandidate>(entitiesInScopeStatement({ boxScope: boxScopeOf({ scope: grant }) })),
     ownerEntity: ({ boxId }) => database.first<EntityCandidate>(ownerEntityStatement({ boxId })),
-    createEntityOperation: ({ request, domain, sensitivity, boxId, originSourceId, at, aliasMatches, role }) =>
+    createEntityOperation: ({ request, domain, sensitivity, boxId, originSourceId, at, mergeCandidates, role }) =>
       sqlWriteOperation({
-        statements: createEntityStatements({ request, domain, sensitivity, boxId, originSourceId, at, aliasMatches, role }),
+        statements: createEntityStatements({ request, domain, sensitivity, boxId, originSourceId, at, mergeCandidates, role }),
       }),
     mergeEntitiesOperation: (request) => sqlWriteOperation({ statements: ownerMergeStatements(request) }),
   };

@@ -33,7 +33,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
           boxId,
           originSourceId,
           at: NOW,
-          aliasMatches: [],
+          mergeCandidates: [],
           role: EntityRole.None,
         }),
       );

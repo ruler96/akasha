@@ -33,7 +33,7 @@ async function seedEntity(name: string): Promise<number> {
       boxId,
       originSourceId: SOURCE_ID,
       at: NOW,
-      aliasMatches: [],
+      mergeCandidates: [],
       role: EntityRole.None,
     }),
   );

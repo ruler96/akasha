@@ -1,5 +1,16 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, Divergence, Domain, EntityRole, FactStatus, RelationKind, RelationshipReview, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  CandidateReason,
+  Divergence,
+  Domain,
+  EntityRole,
+  FactStatus,
+  RelationKind,
+  RelationshipReview,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
@@ -387,6 +398,38 @@ describe('relationships respect boxes', () => {
     const careerBoxRows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM boxes WHERE slug = ?', params: [CAREER.slug] });
     expect(neighbors.entity).toMatchObject({ name: 'Lais Prado', boxId: careerBoxRows[0]?.id });
     expect(neighbors.neighbors).toEqual([expect.objectContaining({ relation: RelationKind.Knows, other: 'Marta Dias' })]);
+    expect(
+      await queryBrain({
+        owner: primaryOwner(),
+        sql: "SELECT b.slug AS slug FROM edges_unified e JOIN boxes b ON b.id = e.box_id WHERE e.relation = 'knows'",
+        params: [],
+      }),
+    ).toEqual([{ slug: CAREER.slug }]);
+  });
+
+  it('an endpoint that is a single token in another box becomes a new person with a candidate and its edge is written', async () => {
+    const token = await ownerToken();
+    await call({ token, name: Tool.CreateBox, args: CAREER });
+    await call({ token, name: Tool.CreateBox, args: CLIENT });
+    await rememberIn({ token, box: CLIENT, text: 'Anselmo is on the client team', people: ['Anselmo'], relationships: [] });
+    const remembered = await rememberIn({
+      token,
+      box: CAREER,
+      text: 'Marta Dias knows Anselmo',
+      people: ['Marta Dias'],
+      relationships: [relationship({ from: 'Marta Dias', relation: RelationKind.Knows, to: 'Anselmo' })],
+    });
+    expect(remembered.divergences).not.toContain(Divergence.UnresolvedEndpoint);
+    expect(
+      await queryBrain({
+        owner: primaryOwner(),
+        sql: "SELECT COUNT(DISTINCT entity_id) AS total FROM entity_names WHERE name = 'Anselmo'",
+        params: [],
+      }),
+    ).toEqual([{ total: 2 }]);
+    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT reason FROM entity_merge_candidates', params: [] })).toEqual([
+      { reason: CandidateReason.SingleTokenName },
+    ]);
     expect(
       await queryBrain({
         owner: primaryOwner(),

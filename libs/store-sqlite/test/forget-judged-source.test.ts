@@ -39,7 +39,7 @@ async function seedEntity(name: string): Promise<number> {
       boxId,
       originSourceId: FORGOTTEN_SOURCE_ID,
       at: NOW,
-      aliasMatches: [],
+      mergeCandidates: [],
       role: EntityRole.None,
     }),
   );
@@ -60,7 +60,7 @@ async function seedEntityOf({ name, originSourceId }: { name: string; originSour
       boxId,
       originSourceId,
       at: NOW,
-      aliasMatches: [],
+      mergeCandidates: [],
       role: EntityRole.None,
     }),
   );
@@ -261,7 +261,7 @@ describe('moving a source out of its box', () => {
         boxId: target.id,
         originSourceId: KEPT_SOURCE_ID,
         at: NOW,
-        aliasMatches: [],
+        mergeCandidates: [],
         role: EntityRole.None,
       }),
     );
