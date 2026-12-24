@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nodeEnvironmentOf, nodeFetcher, nodeRepeatOf, nodeRetryAdapters, nodeTimerOf, nodeWaiterOf } from './node-adapters';
+import { nodeEnvironmentOf, nodeFetcher, nodeRepeatOf, nodeRetryAdapters, nodeTimerOf, nodePauseOf } from './node-adapters';
+import { NEVER_ABORTED_SIGNAL } from '../constants';
 
 const SHORT_MILLISECONDS = 5;
 const CLOCK_TOLERANCE_MILLISECONDS = 1000;
@@ -22,7 +23,7 @@ describe('node adapters', () => {
 
   it('waits for the given milliseconds', async () => {
     const startedAt = Date.now();
-    await nodeWaiterOf()({ milliseconds: SHORT_MILLISECONDS });
+    await nodePauseOf()({ milliseconds: SHORT_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
     expect(Date.now() - startedAt).toBeGreaterThanOrEqual(SHORT_MILLISECONDS - 1);
   });
 
@@ -30,17 +31,17 @@ describe('node adapters', () => {
     const elapsed: string[] = [];
     nodeTimerOf()({ milliseconds: SHORT_MILLISECONDS, onElapsed: () => elapsed.push('fired') });
     nodeTimerOf()({ milliseconds: SHORT_MILLISECONDS, onElapsed: () => elapsed.push('cancelled') }).cancel();
-    await nodeWaiterOf()({ milliseconds: SHORT_MILLISECONDS * 4 });
+    await nodePauseOf()({ milliseconds: SHORT_MILLISECONDS * 4, signal: NEVER_ABORTED_SIGNAL });
     expect(elapsed).toEqual(['fired']);
   });
 
   it('repeats until cancelled', async () => {
     let runs = 0;
     const repetition = nodeRepeatOf()({ milliseconds: SHORT_MILLISECONDS, run: () => (runs += 1) });
-    await nodeWaiterOf()({ milliseconds: SHORT_MILLISECONDS * 6 });
+    await nodePauseOf()({ milliseconds: SHORT_MILLISECONDS * 6, signal: NEVER_ABORTED_SIGNAL });
     repetition.cancel();
     const runsAtCancel = runs;
-    await nodeWaiterOf()({ milliseconds: SHORT_MILLISECONDS * 4 });
+    await nodePauseOf()({ milliseconds: SHORT_MILLISECONDS * 4, signal: NEVER_ABORTED_SIGNAL });
     expect(runsAtCancel).toBeGreaterThan(0);
     expect(runs).toBe(runsAtCancel);
   });

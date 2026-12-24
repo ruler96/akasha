@@ -118,7 +118,6 @@ export * from './embedding-backfill-port';
 export * from './stopwatch';
 export * from './deadline';
 export * from './embedder';
-export * from './environment';
 export * from './provider-failure';
 export * from './pause';
 export * from './hybrid-sources';

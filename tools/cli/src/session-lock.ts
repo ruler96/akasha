@@ -13,7 +13,8 @@ import {
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
 import { isMissingFile } from './file-errors';
-import { nodeRepeatOf, nodeWaiterOf } from './adapters/node-adapters';
+import { nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
+import { NEVER_ABORTED_SIGNAL } from './constants';
 import { CommandFailure } from './command-failure';
 
 export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
@@ -98,7 +99,7 @@ async function waitForGuard({
   clock: () => number;
 }): Promise<void> {
   const deadGuard = await staleHolderOf({ path: guardPath, staleMilliseconds, clock });
-  if (deadGuard === null) return nodeWaiterOf()({ milliseconds: retryMilliseconds });
+  if (deadGuard === null) return nodePauseOf()({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
   await rm(guardPath, { force: true });
 }
 
@@ -143,7 +144,7 @@ async function acquire({
   if (isTimedOut) throw new CommandFailure({ key: OutputTextKey.SessionLockBusy, values: {} });
   const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock });
   if (staleHolder === null) {
-    await nodeWaiterOf()({ milliseconds: retryMilliseconds });
+    await nodePauseOf()({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
     return acquire({ options, startedAt, token });
   }
   const isRemoved = await takeOver({ options, staleHolder });

@@ -1,13 +1,13 @@
 import { withTimeoutSignal, type Fetcher, type RetryAdapters, type TimeoutSignal } from '@akasha/client';
-import type { JsonPoster, Repeat, Timer, Waiter } from '@akasha/core';
-import { systemClock } from '@akasha/core';
+import { type JsonPoster, type Pause, type Repeat, type Timer, systemClock } from '@akasha/core';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export function nodeEnvironmentOf(): NodeJS.ProcessEnv {
   return process.env;
 }
 
-export function nodeWaiterOf(): Waiter {
-  return ({ milliseconds }) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+export function nodePauseOf(): Pause {
+  return ({ milliseconds, signal }) => delay(milliseconds, undefined, { signal });
 }
 
 export function nodeTimerOf(): Timer {
@@ -34,5 +34,5 @@ export function nodeFetcher(): Fetcher {
 }
 
 export function nodeRetryAdapters(): RetryAdapters {
-  return { pause: nodeWaiterOf(), jitter: Math.random, clock: systemClock.now };
+  return { pause: nodePauseOf(), jitter: Math.random, clock: systemClock.now };
 }

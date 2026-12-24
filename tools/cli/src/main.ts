@@ -6,7 +6,7 @@ import { estimateVerifyUsd } from '@akasha/jev-client';
 import { startCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
-import { nodeEnvironmentOf, nodeRepeatOf, nodeWaiterOf } from './adapters/node-adapters';
+import { nodeEnvironmentOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
@@ -197,7 +197,7 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
         dryRun,
         includeUnrecorded,
         progress,
-        pause: nodeWaiterOf(),
+        pause: nodePauseOf(),
       }),
   });
   writeReportOf({ lines: verifyReportLines({ report, dryRun, locale }), locale });

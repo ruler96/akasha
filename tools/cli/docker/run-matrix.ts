@@ -4,7 +4,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
-import { nodeJsonPosterOf, nodeWaiterOf } from '../src/adapters/node-adapters';
+import { nodeJsonPosterOf, nodePauseOf } from '../src/adapters/node-adapters';
+import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { DEFAULT_LOCALE } from '@akasha/core';
@@ -326,7 +327,7 @@ async function waitUntil({
   const deadline = systemClock.now() + timeoutMilliseconds;
   while (systemClock.now() < deadline) {
     if (condition()) return true;
-    await nodeWaiterOf()({ milliseconds: POLL_MILLISECONDS });
+    await nodePauseOf()({ milliseconds: POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
   }
   return false;
 }
