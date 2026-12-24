@@ -31,7 +31,7 @@ const HEX_WORD_LENGTH = 8;
 
 type Registers = { a: number; b: number; c: number; d: number; e: number; f: number; g: number; h: number };
 
-function wordAt({ words, index }: { words: number[]; index: number }): number {
+function wordAt({ words, index }: { words: ArrayLike<number>; index: number }): number {
   const word = words[index];
   if (word === undefined) throw new Error(WORD_INDEX_MESSAGE);
   return word;
@@ -69,15 +69,19 @@ function paddedBytesOf({ bytes }: { bytes: Uint8Array }): Uint8Array {
   return padded;
 }
 
-function expandedWordsOf({ block }: { block: Uint8Array }): number[] {
+function expandedWordOf({ words, index }: { words: Uint32Array; index: number }): number {
+  const sigma0 = smallSigma0({ word: wordAt({ words, index: index - 15 }) });
+  const sigma1 = smallSigma1({ word: wordAt({ words, index: index - 2 }) });
+  return (sigma1 + wordAt({ words, index: index - 7 }) + sigma0 + wordAt({ words, index: index - 16 })) % TWO_POW_WORD;
+}
+
+function expandedWordsOf({ block }: { block: Uint8Array }): Uint32Array {
   const view = new DataView(block.buffer, block.byteOffset, block.byteLength);
-  return Array.from({ length: SHA256_ROUNDS }).reduce<number[]>((words, _, index) => {
-    if (index < SHA256_BLOCK_WORDS) return [...words, view.getUint32(index * SHA256_WORD_BYTES)];
-    const sigma0 = smallSigma0({ word: wordAt({ words, index: index - 15 }) });
-    const sigma1 = smallSigma1({ word: wordAt({ words, index: index - 2 }) });
-    const sum = sigma1 + wordAt({ words, index: index - 7 }) + sigma0 + wordAt({ words, index: index - 16 });
-    return [...words, sum % TWO_POW_WORD];
-  }, []);
+  const words = new Uint32Array(SHA256_ROUNDS);
+  for (let index = 0; index < SHA256_ROUNDS; index += 1) {
+    words[index] = index < SHA256_BLOCK_WORDS ? view.getUint32(index * SHA256_WORD_BYTES) : expandedWordOf({ words, index });
+  }
+  return words;
 }
 
 function roundOf({ registers, constant, word }: { registers: Registers; constant: number; word: number }): Registers {

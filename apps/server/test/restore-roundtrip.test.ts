@@ -785,6 +785,10 @@ function isLaterPartOf({ record }: { record: RestoreRecord }): boolean {
   return offset !== null && offset > 0;
 }
 
+function partBatchesOf({ batches }: { batches: RestoreRecord[][] }): RestoreRecord[][] {
+  return batches.map((batch) => batch.filter((record) => 'textPart' in record)).filter((batch) => batch.length > 0);
+}
+
 function withTamperedText({ record }: { record: RestoreRecord }): RestoreRecord {
   if (!('textPart' in record)) return record;
   const { field } = record.textPart as { field: string };
@@ -898,7 +902,7 @@ describe('restore_records of records above one request', () => {
     expect(await lastErrorOf({ replies })).toMatch(/digest/);
     expect(await sourcesWithTextOf({ owner: target, text: sourceText })).toEqual([{ total: 0 }]);
 
-    await sendSequence({ token: targetToken, batches: batches.slice(1) });
+    expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches: partBatchesOf({ batches }) }) })).toBeNull();
     const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
     expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
   });
@@ -913,16 +917,15 @@ describe('restore_records of records above one request', () => {
       (record) => record.record === ExportRecordKind.Box || (record.record === ExportRecordKind.Source && record.id === sourceId),
     );
     const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }) });
-    const boxBatches = batches.slice(0, 1);
-    const sourceBatches = batches.slice(1);
-    const divergentBatches = sourceBatches.slice(0, 1).map((batch) => batch.map((record) => withTamperedText({ record })));
+    const partBatches = partBatchesOf({ batches });
+    const divergentBatches = partBatches.slice(0, 1).map((batch) => batch.map((record) => withTamperedText({ record })));
 
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const replies = await sendSequence({ token: targetToken, batches: [...boxBatches, ...sourceBatches.slice(0, 1), ...divergentBatches] });
+    const replies = await sendSequence({ token: targetToken, batches: [...batches.slice(0, 1), ...divergentBatches] });
     expect(await lastErrorOf({ replies })).toMatch(/disagree/);
 
-    await sendSequence({ token: targetToken, batches: sourceBatches });
+    expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches: partBatches }) })).toBeNull();
     const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
     expect(restored.filter((record) => record.record === ExportRecordKind.Source && record.text === sourceText)).toHaveLength(1);
   });

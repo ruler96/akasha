@@ -4,6 +4,7 @@ import {
   IMPORT_BATCH_MAX_BYTES,
   IMPORT_BATCH_MAX_ITEMS,
   ISO_DATE_LENGTH,
+  JSON_MAX_BYTES_PER_TEXT_UNIT,
   RESTORE_BATCH_MAX_RECORDS,
   RESTORE_TEXT_PART_TOO_LARGE_MESSAGE,
 } from './constants';
@@ -297,17 +298,15 @@ function textPartsFrom({
     textPart: { field: longest.field, offset, length: longest.text.length },
     recordSha256,
   });
-  const end = largestFittingEnd({
-    low: offset,
-    high: longest.text.length,
-    fits: (candidate) => importBatchBytes({ items: [partEndingAt(candidate)] }) <= byteBudget,
-  });
-  const splitsSurrogatePair = end > offset && end < longest.text.length && isHighSurrogate({ code: longest.text.charCodeAt(end - 1) });
-  const cut = splitsSurrogatePair ? end - 1 : end;
-  if (cut <= offset) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);
-  const part = partEndingAt(cut);
-  if (cut === longest.text.length) return [part];
-  return [part, ...textPartsFrom({ record, longest, recordSha256, offset: cut, byteBudget })];
+  const overheadBytes = importBatchBytes({ items: [partEndingAt(offset)] });
+  const unitsPerPart = Math.floor((byteBudget - overheadBytes) / JSON_MAX_BYTES_PER_TEXT_UNIT);
+  const rawEnd = Math.min(offset + unitsPerPart, longest.text.length);
+  const splitsSurrogatePair = rawEnd < longest.text.length && isHighSurrogate({ code: longest.text.charCodeAt(rawEnd - 1) });
+  const end = splitsSurrogatePair ? rawEnd - 1 : rawEnd;
+  if (end <= offset) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);
+  const part = partEndingAt(end);
+  if (end === longest.text.length) return [part];
+  return [part, ...textPartsFrom({ record, longest, recordSha256, offset: end, byteBudget })];
 }
 
 function restorePartsOf({ record, byteBudget }: { record: RestoreRecord; byteBudget: number }): RestoreRecord[] {
