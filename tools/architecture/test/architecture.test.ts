@@ -12,6 +12,7 @@ import {
   infraRoleViolationsOf,
   adapterFileViolationsOf,
   adapterPlacementViolationsOf,
+  adapterPortViolationsOf,
   castViolationsOf,
   checkRepository,
   environmentViolationsOf,
@@ -778,6 +779,91 @@ describe('exemptions per rule', () => {
 });
 
 describe('adapter files', () => {
+  it('applies the export rule to every file of an adapters folder, not only the adapter-named ones', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted-store.ts',
+        text: 'export const RATE = 0.2;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('skips the test files of an adapters folder', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/test/adapters/planted.test.ts',
+        text: 'export const RATE = 0.2;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter function that does not return a port declared outside adapters', () => {
+    expect(
+      adapterPortViolationsOf({
+        file: 'apps/server/src/adapters/planted-store.ts',
+        text: 'export function plantedOf(): number { return 1; }',
+        domainPortNames: ['PlantedPort'],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows an adapter factory that returns a port, also inside a Promise', () => {
+    const text =
+      'export function plantedOf(): PlantedPort { return { run: async () => 1 }; }\nexport async function asyncOf(): Promise<PlantedPort> { return plantedOf(); }';
+    expect(
+      adapterPortViolationsOf({
+        file: 'apps/server/src/adapters/planted-store.ts',
+        text,
+        domainPortNames: ['PlantedPort'],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a system function named after its port, such as systemPause for Pause', () => {
+    expect(
+      adapterPortViolationsOf({
+        file: 'apps/server/src/adapters/pause-adapter.ts',
+        text: 'export function systemPause({ milliseconds }: { milliseconds: number }): Promise<void> { return Promise.resolve(); }',
+        domainPortNames: ['Pause'],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter class that does not implement a port, and allows one that does', () => {
+    expect(
+      adapterPortViolationsOf({
+        file: 'apps/server/src/adapters/planted-store.ts',
+        text: 'export class Planted {}',
+        domainPortNames: ['PlantedPort'],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterPortViolationsOf({
+        file: 'apps/server/src/adapters/planted-store.ts',
+        text: 'export class Planted implements PlantedPort {}',
+        domainPortNames: ['PlantedPort'],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
+  it('ignores files outside an adapters folder for the port rule', () => {
+    expect(
+      adapterPortViolationsOf({
+        file: 'apps/server/src/planted-store.ts',
+        text: 'export function plantedOf(): number { return 1; }',
+        domainPortNames: [],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
   it('flags an adapter file under libs/core', () => {
     expect(
       adapterFileViolationsOf({
@@ -816,7 +902,14 @@ describe('adapter files', () => {
     expect(
       adapterFileViolationsOf({
         file: 'apps/server/src/planted-adapter.ts',
-        text: 'export class Planted {}',
+        text: 'export const planted = 1;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/planted-adapter.ts',
+        text: 'export enum Planted { A = "a" }',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }).length,
     ).toBe(1);
@@ -848,6 +941,51 @@ describe('adapter files', () => {
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text, adapterDirectories: ADAPTER_DIRECTORIES })).toEqual(
       [],
     );
+  });
+});
+
+describe('node shims', () => {
+  it.each(['apps/server/scripts/planted-shim.ts', 'apps/server/e2e/planted-shim.ts'])(
+    'flags setTimeout in %s, which must go through a port',
+    (file) => {
+      expect(forbiddenApiViolationsOf({ file, text: 'setTimeout(run, 10);' }).length).toBe(1);
+    },
+  );
+
+  it.each(['apps/server/scripts/adapters/planted-shim.ts', 'apps/server/e2e/adapters/planted-shim.ts'])(
+    'flags an export that is not a port factory in %s',
+    (file) => {
+      expect(
+        adapterPortViolationsOf({
+          file,
+          text: 'export function plantedOf(): number { return 1; }',
+          domainPortNames: ['Pause'],
+          adapterDirectories: ADAPTER_DIRECTORIES,
+        }).length,
+      ).toBe(1);
+    },
+  );
+
+  it('allows a shim export that returns a port', () => {
+    expect(
+      adapterPortViolationsOf({
+        file: 'apps/server/scripts/adapters/planted-shim.ts',
+        text: 'export function pauseOf(): Pause { return async () => undefined; }',
+        domainPortNames: ['Pause'],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
+  it('leaves non-enforced adapter folders out of the port rule', () => {
+    expect(
+      adapterPortViolationsOf({
+        file: 'tools/cli/src/adapters/planted-shim.ts',
+        text: 'export function plantedOf(): number { return 1; }',
+        domainPortNames: ['Pause'],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
   });
 });
 

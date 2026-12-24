@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pdfBodyTextOf } from './media-extraction';
 import {
   MEDIA_ARCHIVE_MAX_BYTES,
   MEDIA_AUDIO_MAX_BYTES,
@@ -197,5 +198,12 @@ describe('tooLargeReasonOf', () => {
     expect(tooLargeReasonOf({ mime: 'application/pdf', size: MEDIA_PDF_MAX_BYTES + 1 })).toBe(
       `PDF of ${MEDIA_PDF_MAX_BYTES + 1} bytes is over the ${MEDIA_PDF_MAX_BYTES} bytes limit for its text layer`,
     );
+  });
+});
+
+describe('pdfBodyTextOf', () => {
+  it('drops the title, the metadata, the contents heading and the page headings of a converted PDF', () => {
+    const markdown = '# Title\n## Metadata\nAuthor: x\n## Contents\n### Page 1\nBody one\n### Page 2\nBody two';
+    expect(pdfBodyTextOf({ markdown }).trim()).toBe('Body one\n\nBody two');
   });
 });

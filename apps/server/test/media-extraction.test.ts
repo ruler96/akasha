@@ -67,13 +67,9 @@ import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
-import { classifyAiError, workersAiExtractor } from '../src/index';
-import {
-  MEDIA_IMAGE_TOO_SMALL_MESSAGE,
-  MEDIA_QUEUED_REASON,
-  MEDIA_TEXT_WINDOW_BYTES,
-  MEDIA_VISION_TRUNCATED_MESSAGE,
-} from '../src/constants';
+import { workersAiExtractor } from '../src/index';
+import { MEDIA_QUEUED_REASON, MEDIA_TEXT_WINDOW_BYTES, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
+import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, PDF_MIME } from '@akasha/core';
 import { mediaKeyOf } from '../src/media-key';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
@@ -1687,22 +1683,32 @@ describe('transient retry jitter', () => {
   });
 });
 
-describe('classifyAiError', () => {
-  it('does not take a longer number that contains 8005 for the provider internal error', () => {
-    expect(classifyAiError({ error: new Error('request 18005 failed') })).not.toBeInstanceOf(TransientExtractionError);
+describe('provider error classification', () => {
+  async function extractionErrorOf({ error }: { error: Error }): Promise<unknown> {
+    const ai = { toMarkdown: async () => Promise.reject(error) } as unknown as Ai;
+    const extractor = workersAiExtractor({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    return extractor
+      .extract({ bytes: new ArrayBuffer(0), mime: PDF_MIME, kind: MediaKind.Document, name: 'a.pdf' })
+      .catch((caught: unknown) => caught);
+  }
+
+  it('does not take a longer number that contains 8005 for the provider internal error', async () => {
+    expect(await extractionErrorOf({ error: new Error('request 18005 failed') })).not.toBeInstanceOf(TransientExtractionError);
   });
 
-  it('classifies a daily allocation error as quota and a rate limit as transient', () => {
-    expect(classifyAiError({ error: new Error('4006: you have used up your daily free allocation') })).toBeInstanceOf(QuotaExhaustedError);
-    const rateLimited = classifyAiError({ error: new Error('429 rate limit exceeded') });
+  it('classifies a daily allocation error as quota and a rate limit as transient', async () => {
+    expect(await extractionErrorOf({ error: new Error('4006: you have used up your daily free allocation') })).toBeInstanceOf(
+      QuotaExhaustedError,
+    );
+    const rateLimited = await extractionErrorOf({ error: new Error('429 rate limit exceeded') });
     expect(rateLimited).toBeInstanceOf(TransientExtractionError);
     expect(rateLimited).not.toBeInstanceOf(QuotaExhaustedError);
   });
 
-  it('keeps the provider code of an internal server error and classifies it as transient', () => {
-    const internal = classifyAiError({ error: new Error('8005: Internal server error') });
+  it('keeps the provider code of an internal server error and classifies it as transient', async () => {
+    const internal = await extractionErrorOf({ error: new Error('8005: Internal server error') });
     expect(internal).toBeInstanceOf(TransientExtractionError);
-    expect(internal.message).toBe('8005: Internal server error');
+    expect(internal).toHaveProperty('message', '8005: Internal server error');
   });
 });
 

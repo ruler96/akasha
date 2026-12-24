@@ -41,7 +41,7 @@ export function operatorBodyOf({
   return JSON.stringify({ ownerId, mode, confirmation });
 }
 
-export function operatorTokenOf({ value }: { value: string | undefined }): string {
-  if (value === undefined || value === '') throw new Error(`${OPERATOR_TOKEN_VARIABLE} is required`);
+export function operatorTokenOf({ value }: { value: string | null }): string {
+  if (value === null || value === '') throw new Error(`${OPERATOR_TOKEN_VARIABLE} is required`);
   return value;
 }

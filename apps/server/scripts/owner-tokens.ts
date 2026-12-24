@@ -5,9 +5,10 @@ import { promisify } from 'node:util';
 import { AgentRole } from '@akasha/core';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
-import { httpFetch } from './adapters/node-adapters';
+import { httpFetchOf } from './adapters/node-adapters';
 
 const execFileAsync = promisify(execFile);
+const httpFetch = httpFetchOf();
 const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TSX_BINARY = join('node_modules', '.bin', 'tsx');
 const TOKEN_SCRIPT = join('scripts', 'token-local.ts');

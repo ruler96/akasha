@@ -62,7 +62,7 @@ describe('owner deletion request', () => {
 
   it('reads the operator token from its environment value and refuses an empty one', () => {
     expect(operatorTokenOf({ value: 'secret-token' })).toBe('secret-token');
-    expect(() => operatorTokenOf({ value: undefined })).toThrow('AKASHA_OPERATOR_TOKEN is required');
+    expect(() => operatorTokenOf({ value: null })).toThrow('AKASHA_OPERATOR_TOKEN is required');
     expect(() => operatorTokenOf({ value: '' })).toThrow('AKASHA_OPERATOR_TOKEN is required');
   });
 });

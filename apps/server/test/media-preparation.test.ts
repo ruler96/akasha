@@ -39,7 +39,7 @@ import {
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
-import { preparationStubOf } from '../src/adapters/durable-object-stubs';
+import { containerPreparationPortOf } from '../src/adapters/media-preparation-adapter';
 import { preparationInstanceNameOf } from '../src/brain-routing';
 import type { RoleContext } from '../src/context';
 import {
@@ -57,7 +57,6 @@ import {
 } from '../src/constants';
 import { PreparationInstanceStatus } from '../src/enums';
 import { htmlTextOf } from '../src/html-text';
-import { containerPreparationPort } from '../src/adapters/media-preparation-adapter';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
@@ -944,7 +943,7 @@ describe('server media preparation', () => {
         },
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-    const port = containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
+    const port = containerPreparationPortOf({ namespace });
     const instance = { ownerId: 'owner-one', sha256: 'b'.repeat(64) };
     expect(await port.upload({ instance, offset: 0, mime: 'video/mp4', bytes: new Uint8Array(3).buffer })).toEqual({ receivedBytes: 3 });
     await port.start({ instance, mime: 'video/mp4', size: 3, extractText: false, fromPage: 1 });

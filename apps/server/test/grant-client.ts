@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { serverStoresOf } from '../src/composition/server-stores';
 import {
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,

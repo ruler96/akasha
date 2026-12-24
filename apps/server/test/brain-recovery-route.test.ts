@@ -59,7 +59,7 @@ function fakePortsOf({
   calls: Calls;
   behaviour: Behaviour;
   events: RecoveryEvents;
-  operatorToken: string | undefined;
+  operatorToken: string | null;
 }): ServerPorts {
   return {
     ...serverPortsOf({ env }),
@@ -140,7 +140,7 @@ describe('brain recovery route, authentication', () => {
         calls,
         behaviour: {},
         events: d1BrainRecoveryEventsOf({ directory: env.DIRECTORY }),
-        operatorToken: undefined,
+        operatorToken: null,
       }),
       clock: systemClock,
       timingSafeComparer: testTimingSafeComparer,

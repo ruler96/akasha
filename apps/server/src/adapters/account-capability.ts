@@ -12,11 +12,12 @@ import {
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
-import type { ConnectionSelectionStore, GrantSelection } from '../connection-selection';
+import { boxesOfSelection, selectionOfGrant, type ConnectionSelectionStore } from '../connection-selection';
 import type { DirectoryStore } from '../directory';
 import { type AccountCapabilityPort, type Connection, type PasskeyListing, PasskeyRevocation } from '../capabilities';
 
 import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from '../grants';
+import { redirectHostOf } from '../redirect-confirmation';
 import { instantOf } from '../time';
 
 type AccountContext = {
@@ -28,22 +29,6 @@ type AccountContext = {
 };
 
 const SOLE_PASSKEY_COUNT = 1;
-
-function selectionOfGrant({ selections, grantId }: { selections: GrantSelection[]; grantId: string }): ConnectionBoxSelection | null {
-  const found = selections.find((candidate) => candidate.grantId === grantId);
-  if (found === undefined) return null;
-  return found.selection;
-}
-
-function boxesOfSelection({ selection }: { selection: ConnectionBoxSelection | null }): string[] {
-  if (selection === null) return [];
-  return selection.boxes;
-}
-
-function redirectHostOf({ redirectUri }: { redirectUri: string | undefined }): string | null {
-  if (redirectUri === undefined) return null;
-  return new URL(redirectUri).hostname;
-}
 
 // NB ADR 0007: the only way an owner tool touches the directory or the OAuth grants; the owner id is fixed at construction from verified token props. Revoking a passkey revokes every grant of the owner first and deletes the passkey last, so a failure leaves it in place to retry.
 export class AccountCapability extends RpcTarget implements AccountCapabilityPort {

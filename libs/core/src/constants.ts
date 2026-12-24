@@ -245,3 +245,10 @@ export const EXPORT_FORMAT_VERSION = 2;
 export const LEGACY_EXPORT_FORMAT_VERSION = 1;
 export const RUNTIME_MERGE_MIGRATION_RUN = 0;
 export const RE_ENROLL_USER_NAME = 'akasha owner';
+
+export const MEDIA_IMAGE_TOO_SMALL_MESSAGE = 'Image is smaller than the vision model accepts';
+export const MEDIA_VISION_MIN_DIMENSION_PIXELS = 10;
+export const PDF_MARKDOWN_TITLE_PATTERN = /^# .*$/m;
+export const PDF_MARKDOWN_METADATA_PATTERN = /^## Metadata\n[\s\S]*?(?=^## )/m;
+export const PDF_MARKDOWN_CONTENTS_HEADING_PATTERN = /^## Contents$/m;
+export const PDF_MARKDOWN_PAGE_HEADING_PATTERN = /^### Page \d+$/gm;

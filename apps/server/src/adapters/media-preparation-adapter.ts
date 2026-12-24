@@ -8,16 +8,24 @@ import {
   MEDIA_PREPARATION_TILES_PATH,
 } from '../constants';
 import { z } from 'zod';
+import { preparationInstanceNameOf } from '../brain-routing';
 import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationInstanceStatus } from '../enums';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
+  type PreparationDestroyer,
   type PreparationInstance,
   type PreparationStatus,
   type PreparedRenditionInfo,
 } from '../media-preparation-port';
 
 const SERVER_ERROR_FLOOR = 500;
+
+type PreparationNamespace = NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
+
+function preparationStubOf({ namespace, instance }: { namespace: PreparationNamespace; instance: PreparationInstance }) {
+  return namespace.get(namespace.idFromName(preparationInstanceNameOf(instance)));
+}
 
 const RENDITION_SCHEMA = z.object({ name: z.string(), mime: z.string(), size: z.number().int().nonnegative() });
 
@@ -130,5 +138,15 @@ export function containerPreparationPort({
       const response = await send({ instance, path: MEDIA_PREPARATION_ROOT_PATH, method: HttpMethod.Delete });
       if (!response.ok) throw failureOf({ response });
     },
+  };
+}
+
+export function containerPreparationPortOf({ namespace }: { namespace: PreparationNamespace }): MediaPreparationPort {
+  return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
+}
+
+export function preparationDestroyerOf({ namespace }: { namespace: PreparationNamespace }): PreparationDestroyer {
+  return {
+    destroy: (instance) => preparationStubOf({ namespace, instance }).destroyInstance(),
   };
 }

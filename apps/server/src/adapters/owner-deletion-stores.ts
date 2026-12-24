@@ -1,84 +1,25 @@
-import type { BrainStore } from '../brain-store';
-import { BindingName } from '../configuration';
+import { destroyOwnerPreparations } from '@akasha/core';
 import type { BrainDeletionStore, OauthStateStore } from '../owner-deletion';
-import { optionalBindingOf } from './environment';
-import { brainStubInEnvironmentOf, preparationStubOf } from './durable-object-stubs';
-import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../constants';
-import { ownerObjectsPrefixOf } from '../media-key';
+import type { BrainRouter } from '../server-ports';
+import type { PreparationDestroyer } from '../media-preparation-port';
+import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX } from '../constants';
 
-export function brainDeletionStoreOf({ env }: { env: Cloudflare.Env }): BrainDeletionStore {
+export function brainDeletionStoreOf({
+  brainOf,
+  preparationDestroyer,
+}: {
+  brainOf: BrainRouter;
+  preparationDestroyer: PreparationDestroyer | null;
+}): BrainDeletionStore {
   return {
-    sourceCount: ({ ownerId }) => brainSourceCountOf({ env, ownerId }),
-    mediaSha256s: ({ ownerId }) => brainMediaSha256sOf({ env, ownerId }),
-    destroyPreparations: ({ ownerId, sha256s }) =>
-      destroyPreparationsOf({ namespace: optionalBindingOf({ env, name: BindingName.MediaPreparer }), ownerId, sha256s }),
-    erase: ({ ownerId }) => eraseBrain({ env, ownerId }),
+    sourceCount: ({ ownerId }) => brainOf({ ownerId }).countSources(),
+    mediaSha256s: ({ ownerId }) => brainOf({ ownerId }).mediaSha256s(),
+    destroyPreparations: async ({ ownerId, sha256s }) => {
+      if (preparationDestroyer === null) return;
+      await destroyOwnerPreparations({ ownerId, sha256s, destroyInstance: preparationDestroyer.destroy });
+    },
+    erase: ({ ownerId }) => brainOf({ ownerId }).deleteAll(),
   };
-}
-
-async function brainSourceCountOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<number> {
-  return brainStubInEnvironmentOf({ env, ownerId }).countSources();
-}
-
-function brainMediaSha256sOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<string[]> {
-  return brainStubInEnvironmentOf({ env, ownerId }).mediaSha256s();
-}
-
-// NB ADR 0023: the brain is erased by its own Durable Object, so no other path reads or writes the owner's graph during deletion.
-export async function eraseBrain({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<void> {
-  await brainStubInEnvironmentOf({ env, ownerId }).deleteAll();
-}
-
-// NB ADR 0018: a preparation container is named by its owner and original, so destroying the names of this owner's originals stops only this owner's containers.
-export async function destroyPreparationsOf({
-  namespace,
-  ownerId,
-  sha256s,
-}: {
-  namespace: NonNullable<Cloudflare.Env['MEDIA_PREPARER']> | undefined;
-  ownerId: string;
-  sha256s: string[];
-}): Promise<void> {
-  if (namespace === undefined) return;
-  const outcomes = await Promise.allSettled(
-    sha256s.map((sha256) => preparationStubOf({ namespace, instance: { ownerId, sha256 } }).destroyInstance()),
-  );
-  const failure = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
-  if (failure !== undefined) throw failure.reason;
-}
-
-async function listStoredKeys({
-  bucket,
-  prefix,
-  cursor,
-  collected,
-}: {
-  bucket: R2Bucket;
-  prefix: string;
-  cursor?: string;
-  collected: string[];
-}): Promise<string[]> {
-  const page = await bucket.list({ prefix, cursor });
-  const keys = [...collected, ...page.objects.map((object) => object.key)];
-  if (!page.truncated) return keys;
-  return listStoredKeys({ bucket, prefix, cursor: page.cursor, collected: keys });
-}
-
-export function storedKeysOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): Promise<string[]> {
-  return listStoredKeys({ bucket, prefix: ownerObjectsPrefixOf({ ownerId }), collected: [] });
-}
-
-export async function deleteStoredObjects({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): Promise<number> {
-  const keys = await storedKeysOf({ bucket, ownerId });
-  const batches = Array.from({ length: Math.ceil(keys.length / OBJECT_DELETE_MAX_KEYS) }, (_, index) =>
-    keys.slice(index * OBJECT_DELETE_MAX_KEYS, (index + 1) * OBJECT_DELETE_MAX_KEYS),
-  );
-  await Promise.all(batches.map((batch) => bucket.delete(batch)));
-  return keys.length;
-}
-
-function oauthPrefixesOf({ ownerId }: { ownerId: string }): string[] {
-  return [OAUTH_GRANT_KEY_PREFIX, OAUTH_TOKEN_KEY_PREFIX].map((prefix) => [prefix, ownerId, ''].join(OAUTH_KEY_SEPARATOR));
 }
 
 async function listOauthKeys({
@@ -98,6 +39,10 @@ async function listOauthKeys({
   return listOauthKeys({ oauthNamespace, prefix, cursor: page.cursor, collected: names });
 }
 
+function oauthPrefixesOf({ ownerId }: { ownerId: string }): string[] {
+  return [OAUTH_GRANT_KEY_PREFIX, OAUTH_TOKEN_KEY_PREFIX].map((prefix) => [prefix, ownerId, ''].join(OAUTH_KEY_SEPARATOR));
+}
+
 async function oauthKeysOf({ oauthNamespace, ownerId }: { oauthNamespace: KVNamespace; ownerId: string }): Promise<string[]> {
   const namesPerPrefix = await Promise.all(
     oauthPrefixesOf({ ownerId }).map((prefix) => listOauthKeys({ oauthNamespace, prefix, collected: [] })),
@@ -105,15 +50,15 @@ async function oauthKeysOf({ oauthNamespace, ownerId }: { oauthNamespace: KVName
   return namesPerPrefix.flat();
 }
 
+async function deleteOauthState({ oauthNamespace, ownerId }: { oauthNamespace: KVNamespace; ownerId: string }): Promise<number> {
+  const names = await oauthKeysOf({ oauthNamespace, ownerId });
+  await Promise.all(names.map((name) => oauthNamespace.delete(name)));
+  return names.length;
+}
+
 export function kvOauthStateStoreOf({ oauthNamespace }: { oauthNamespace: KVNamespace }): OauthStateStore {
   return {
     keysOf: ({ ownerId }) => oauthKeysOf({ oauthNamespace, ownerId }),
     deleteAll: ({ ownerId }) => deleteOauthState({ oauthNamespace, ownerId }),
   };
-}
-
-export async function deleteOauthState({ oauthNamespace, ownerId }: { oauthNamespace: KVNamespace; ownerId: string }): Promise<number> {
-  const names = await oauthKeysOf({ oauthNamespace, ownerId });
-  await Promise.all(names.map((name) => oauthNamespace.delete(name)));
-  return names.length;
 }
