@@ -105,6 +105,7 @@ async function citeEdge({ from, to, sourceId }: { from: number; to: number; sour
         sourceId,
         windowIndex: 0,
         windowSha256: WINDOW_SHA256,
+        promptVersion: 'v1',
       }),
     ],
   });

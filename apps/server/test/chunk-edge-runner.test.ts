@@ -286,6 +286,34 @@ describe('chunk edge runner', () => {
     });
   });
 
+  it('defers a re-run that would cross the total limit, writes nothing, and keeps the spend as it was', async () => {
+    await withOwnerBrain(async (database) => {
+      const spentBeforeUsd = EDGE_TOTAL_SPEND_LIMIT_USD - 0.02;
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: spentBeforeUsd });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const edgeJobs = await seededJobsOf();
+      let writeCount = 0;
+      const countingWriter: EdgeWriter = {
+        operationsOf: async () => {
+          writeCount += 1;
+          return [];
+        },
+      };
+      await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        writer: countingWriter,
+        jobReservationUsd: 0.05,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBe(0);
+      expect(writeCount).toBe(0);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
+      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(spentBeforeUsd);
+    });
+  });
+
   it('settles the reservation back out when the judge throws, and rethrows', async () => {
     await withOwnerBrain(async (database) => {
       const crashing = {
@@ -373,6 +401,34 @@ describe('chunk edge runner', () => {
     });
   });
 
+  it('defers a job while the daily spend is over its limit, and writes nothing so the edges already there stay', async () => {
+    await withOwnerBrain(async (database) => {
+      const edgeJobs = await seededJobsOf();
+      let writeCount = 0;
+      const countingWriter: EdgeWriter = {
+        operationsOf: async () => {
+          writeCount += 1;
+          return [];
+        },
+      };
+      await sqlSpendLedger({ database }).record({
+        provider: EDGE_SPEND_PROVIDER,
+        day: localDayOf({ milliseconds: NOW_MILLISECONDS, timeZone: 'UTC' }),
+        costUsd: EDGE_DAILY_SPEND_LIMIT_USD,
+      });
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: chunkExtractorOf({ kind: ChunkKind.Conversation }),
+        writer: countingWriter,
+        judgments: memoryChunkJudgmentRepository(),
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(writeCount).toBe(0);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
+    });
+  });
+
   it('saves no judgment when writing the edges fails, so the chunk is judged again on the next slice', async () => {
     await withOwnerBrain(async (database) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
@@ -417,6 +473,28 @@ describe('chunk edge runner', () => {
           stage: ChunkJudgmentStage.Full,
         }),
       ).toBeNull();
+    });
+  });
+
+  it('never swaps the earlier edges when the job fails for good, so its v2 origins stay', async () => {
+    await withOwnerBrain(async (database) => {
+      const edgeJobs = await seededJobsOf();
+      let writeCount = 0;
+      const countingWriter: EdgeWriter = {
+        operationsOf: async () => {
+          writeCount += 1;
+          return [];
+        },
+      };
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: failingExtractor(),
+        writer: countingWriter,
+        source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(writeCount).toBe(0);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Failed, count: 1 }]);
     });
   });
 

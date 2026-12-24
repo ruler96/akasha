@@ -1,4 +1,5 @@
 import type { EdgeJobState } from './edge-job';
+import type { ChunkJudgmentIdentity } from './edge-extractor-port';
 import type { WriteOperation } from './unit-of-work';
 
 export type DueEdgeJob = { id: number; sourceId: string; contentSha256: string; promptVersion: string; model: string; attempts: number };
@@ -16,6 +17,7 @@ export type EdgeJobRepository = {
   enqueueOperation: (job: NewEdgeJob) => WriteOperation;
   deleteForSourceOperation: ({ sourceId }: { sourceId: string }) => WriteOperation;
   queuedKeys: ({ model }: { model: string }) => Promise<EdgeJobKey[]>;
+  rerunCandidates: ({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }) => Promise<EdgeJobKey[]>;
   resetStaleRunning: ({ staleBefore, at }: { staleBefore: string; at: string }) => Promise<void>;
   requeueJudgedSkipped: ({ at }: { at: string }) => Promise<void>;
   dueJobs: ({ limit }: { limit: number }) => Promise<DueEdgeJob[]>;

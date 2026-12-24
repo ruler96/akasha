@@ -175,9 +175,10 @@ export function registerOwnerTools({
     async ({ mode }) => {
       await account.setRelationshipReview({ mode });
       await context.storeOwnerRelationshipReview({ mode });
+      let acceptedCount = 0;
       if (mode === RelationshipReview.AcceptAutomatically) {
         try {
-          await acceptProposedRelationships({
+          acceptedCount = await acceptProposedRelationships({
             graphReadModel: context.graphReadModel,
             graphRepository,
             unitOfWork,
@@ -187,7 +188,7 @@ export function registerOwnerTools({
           return errorResult({ message: RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE });
         }
       }
-      return simpleResult({ content: { mode } });
+      return simpleResult({ content: { mode, acceptedCount } });
     },
   );
 

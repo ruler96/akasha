@@ -126,6 +126,21 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     expect(await repository.failures({ limit: 5 })).toEqual([{ sourceId: FIRST_SOURCE, lastError: 'provider refused' }]);
   });
 
+  it('lists a source once when its latest done job ran under an older prompt version, and not once it is queued under the current one', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE, promptVersion: 'older' })] });
+    const olderJobs = await repository.dueJobs({ limit: 10 });
+    await olderJobs.reduce(async (previous, job) => {
+      await previous;
+      await repository.claim({ id: job.id, at: AT, promptVersion: job.promptVersion, model: job.model });
+      await repository.finish({ id: job.id, state: EdgeJobState.Done, attempts: 0, lastError: null, costUsd: 0, at: LATER });
+    }, Promise.resolve());
+    const identity = { model: MODEL, promptVersion: PROMPT_VERSION };
+    expect(await repository.rerunCandidates({ identity, limit: 10 })).toEqual([{ sourceId: FIRST_SOURCE, contentSha256: CONTENT }]);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    expect(await repository.rerunCandidates({ identity, limit: 10 })).toEqual([]);
+  });
+
   it('commits the enqueue operation with other writes and removes the jobs of a source with its delete operation', async () => {
     const { repository, unitOfWork } = await seededFixture(createFixture);
     await unitOfWork.commit({ operations: [repository.enqueueOperation(jobOf({ sourceId: FIRST_SOURCE }))] });

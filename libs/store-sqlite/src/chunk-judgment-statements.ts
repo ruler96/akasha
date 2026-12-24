@@ -2,9 +2,12 @@ import {
   ChunkJudgmentStage,
   DATABASE_FALSE,
   DATABASE_TRUE,
+  FactStatus,
+  ReviewOrigin,
   type ChunkJudgment,
   type ChunkJudgmentKey,
   type EdgeOriginRequest,
+  type EdgeOriginRetirementRequest,
   type SqlStatement,
 } from '@akasha/core';
 import { edgeEndpointsOperand } from './graph-statements';
@@ -36,7 +39,13 @@ export function chunkJudgmentByKeyStatement(key: ChunkJudgmentKey): SqlStatement
   };
 }
 
-export function insertEdgeOriginStatements({ edgeKey, sourceId, windowIndex, windowSha256 }: EdgeOriginRequest): SqlStatement[] {
+export function insertEdgeOriginStatements({
+  edgeKey,
+  sourceId,
+  windowIndex,
+  windowSha256,
+  promptVersion,
+}: EdgeOriginRequest): SqlStatement[] {
   const endpoints = edgeEndpointsOperand({ from: edgeKey.from, to: edgeKey.to, relation: edgeKey.relation });
   const edgeMatch = `(e.from_entity_id, e.to_entity_id) = (${endpoints.sql}) AND e.relation = ? AND e.valid_from = ?
     AND e.box_id = (SELECT s.box_id FROM sources s WHERE s.id = ?)`;
@@ -48,11 +57,29 @@ export function insertEdgeOriginStatements({ edgeKey, sourceId, windowIndex, win
       params: [windowIndex, ...edgeParams],
     },
     {
-      sql: `INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256)
-        SELECT e.id, ?, ?, ? FROM edges_unified e
+      sql: `INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256, prompt_version)
+        SELECT e.id, ?, ?, ?, ? FROM edges_unified e
         WHERE ${edgeMatch}
-          AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.edge_id = e.id AND o.source_id = ? AND o.window_index IS ?)`,
-      params: [sourceId, windowIndex, windowSha256, ...edgeParams, sourceId, windowIndex],
+          AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.edge_id = e.id AND o.source_id = ? AND o.window_index IS ? AND o.prompt_version IS ?)`,
+      params: [sourceId, windowIndex, windowSha256, promptVersion, ...edgeParams, sourceId, windowIndex, promptVersion],
+    },
+  ];
+}
+
+export function retireOlderOriginsStatements({ sourceId, promptVersion }: EdgeOriginRetirementRequest): SqlStatement[] {
+  return [
+    {
+      sql: `DELETE FROM edges_unified WHERE id IN (
+          SELECT o.edge_id FROM edge_origins_unified o
+          WHERE o.source_id = ? AND o.prompt_version IS NOT NULL AND o.prompt_version <> ?)
+        AND (status = ? OR review_origin = ?)
+        AND NOT EXISTS (SELECT 1 FROM edge_origins_unified k
+          WHERE k.edge_id = edges_unified.id AND (k.source_id <> ? OR k.prompt_version IS NULL OR k.prompt_version = ?))`,
+      params: [sourceId, promptVersion, FactStatus.Proposed, ReviewOrigin.Automatic, sourceId, promptVersion],
+    },
+    {
+      sql: 'DELETE FROM edge_origins_unified WHERE source_id = ? AND prompt_version IS NOT NULL AND prompt_version <> ?',
+      params: [sourceId, promptVersion],
     },
   ];
 }

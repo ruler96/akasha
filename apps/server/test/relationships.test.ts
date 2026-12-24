@@ -519,8 +519,15 @@ describe('accepting relationships automatically', () => {
     const args = { box: CAREER.slug, entity: 'Marta Dias' };
     expect(((await call({ token, name: Tool.Neighbors, args })) as Neighbors).neighbors).toEqual([]);
 
+    const proposedBefore = (
+      await queryBrain({ owner: primaryOwner(), sql: "SELECT COUNT(*) AS total FROM edges_unified WHERE status = 'proposed'", params: [] })
+    )
+      .map((row) => Number(row.total))
+      .reduce((total, count) => total + count, 0);
+    expect(proposedBefore).toBeGreaterThan(0);
     expect(await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.AcceptAutomatically } })).toEqual({
       mode: RelationshipReview.AcceptAutomatically,
+      acceptedCount: proposedBefore,
     });
 
     const marta = (await call({ token, name: Tool.Neighbors, args })) as Neighbors;
@@ -648,5 +655,26 @@ describe('reviewed by the owner', () => {
     ['a relationship accepted automatically', FactStatus.Accepted, ReviewOrigin.Automatic, false],
   ])('%s is reviewed by the owner: %s', (_label, status, reviewOrigin, expected) => {
     expect(reviewedByOwnerOf({ status, reviewOrigin })).toBe(expected);
+  });
+});
+
+describe('relationship review mode', () => {
+  it('owner_reviews accepts no proposal and says so', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+    expect(await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.OwnerReviews } })).toEqual({
+      mode: RelationshipReview.OwnerReviews,
+      acceptedCount: 0,
+    });
+  });
+
+  it('brief shows the stored mode, owner_reviews by default and accept_automatically after the switch', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+    expect(await call({ token, name: Tool.Brief, args: {} })).toMatchObject({ relationshipReviewMode: RelationshipReview.OwnerReviews });
+    await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.AcceptAutomatically } });
+    expect(await call({ token, name: Tool.Brief, args: {} })).toMatchObject({
+      relationshipReviewMode: RelationshipReview.AcceptAutomatically,
+    });
   });
 });

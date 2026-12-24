@@ -1,5 +1,5 @@
 import { BOXES_SCHEMA_SQL } from './boxes-schema';
-import { CHUNK_JUDGMENT_SCHEMA_SQL } from './chunk-judgment-schema';
+import { CHUNK_JUDGMENT_SCHEMA_SQL, EDGE_ORIGIN_PROMPT_VERSION_SQL, LATEST_JUDGMENT_EDGE_ORIGIN_KINDS_SQL } from './chunk-judgment-schema';
 import { ENTITY_MERGE_LEDGER_SCHEMA_SQL } from './entity-merge-ledger-schema';
 import { LEGACY_TABLES_DROP_SQL } from './legacy-tables-drop-schema';
 import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
@@ -65,4 +65,6 @@ export const SCHEMA_MIGRATIONS: string[] = [
   ENTITY_MERGE_LEDGER_SCHEMA_SQL,
   LEGACY_TABLES_DROP_SQL,
   CROSS_BOX_ORIGIN_NORMALIZATION_SQL,
+  LATEST_JUDGMENT_EDGE_ORIGIN_KINDS_SQL,
+  EDGE_ORIGIN_PROMPT_VERSION_SQL,
 ];
