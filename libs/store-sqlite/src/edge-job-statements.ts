@@ -73,16 +73,18 @@ export function deferEdgeJobStatement({
   id,
   attempts,
   lastError,
+  costUsd,
   at,
 }: {
   id: number;
   attempts: number;
   lastError: string;
+  costUsd: number;
   at: string;
 }): SqlStatement {
   return {
-    sql: 'UPDATE edge_jobs SET state = ?, attempts = ?, last_error = ?, updated_at = ? WHERE id = ?',
-    params: [EdgeJobState.Pending, attempts, lastError, at, id],
+    sql: 'UPDATE edge_jobs SET state = ?, attempts = ?, last_error = ?, cost_usd = cost_usd + ?, updated_at = ? WHERE id = ?',
+    params: [EdgeJobState.Pending, attempts, lastError, costUsd, at, id],
   };
 }
 

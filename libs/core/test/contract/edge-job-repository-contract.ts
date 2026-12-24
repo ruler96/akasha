@@ -83,7 +83,7 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
     const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
     await repository.claim({ id: job.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
-    await repository.defer({ id: job.id, attempts: 1, lastError: 'busy', at: LATER });
+    await repository.defer({ id: job.id, attempts: 1, lastError: 'busy', costUsd: 0, at: LATER });
     expect(await repository.dueJobs({ limit: 1 })).toEqual([
       { id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, promptVersion: PROMPT_VERSION, model: MODEL, attempts: 1 },
     ]);

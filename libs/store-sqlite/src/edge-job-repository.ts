@@ -26,7 +26,7 @@ export function sqlEdgeJobRepository({ database }: { database: SqlDatabase }): E
     requeueFailed: ({ at }) => database.run(requeueFailedStatement({ at })),
     dueJobs: ({ limit }) => database.all<DueEdgeJob>(dueEdgeJobsStatement({ limit })),
     claim: ({ id, at, promptVersion, model }) => database.run(claimEdgeJobStatement({ id, at, promptVersion, model })),
-    defer: ({ id, attempts, lastError, at }) => database.run(deferEdgeJobStatement({ id, attempts, lastError, at })),
+    defer: ({ id, attempts, lastError, costUsd, at }) => database.run(deferEdgeJobStatement({ id, attempts, lastError, costUsd, at })),
     finish: ({ id, state, attempts, lastError, costUsd, at }) =>
       database.run(finishEdgeJobStatement({ id, state, attempts, lastError, costUsd, at })),
     countByState: () => database.all<EdgeJobCount>(edgeJobCountsStatement()),

@@ -178,7 +178,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
   if (reservedDayUsd > EDGE_DAILY_SPEND_LIMIT_USD || reservedTotalUsd > EDGE_TOTAL_SPEND_LIMIT_USD) {
     await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: -jobReservationUsd });
     const capError = reservedTotalUsd > EDGE_TOTAL_SPEND_LIMIT_USD ? EDGE_TOTAL_LIMIT_REACHED_ERROR : EDGE_DAILY_CAP_REACHED_ERROR;
-    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: capError, at });
+    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: capError, costUsd: 0, at });
     return JobStep.Stop;
   }
   const outcome = await judgeSourceChunksOf({
@@ -231,7 +231,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     return JobStep.Continue;
   }
   if (outcome.reason === EdgeExtractionFailureReason.Unauthorized) {
-    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: failureLabelOf({ outcome }), at });
+    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: failureLabelOf({ outcome }), costUsd: outcome.costUsd, at });
     return JobStep.Stop;
   }
   const attempts = job.attempts + 1;
@@ -241,12 +241,12 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),
       attempts,
       lastError: failureLabelOf({ outcome }),
-      costUsd: 0,
+      costUsd: outcome.costUsd,
       at,
     });
     return JobStep.Continue;
   }
-  await edgeJobs.defer({ id: job.id, attempts, lastError: failureLabelOf({ outcome }), at });
+  await edgeJobs.defer({ id: job.id, attempts, lastError: failureLabelOf({ outcome }), costUsd: outcome.costUsd, at });
   await pause({ milliseconds: edgeRetryDelayMillisecondsOf({ attempts, random }), signal: new AbortController().signal });
   return JobStep.Continue;
 }

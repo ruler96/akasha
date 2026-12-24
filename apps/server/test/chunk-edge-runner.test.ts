@@ -4,6 +4,8 @@ import {
   ChunkKind,
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
+  defaultBoxSlug,
+  Domain,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_SPEND_PROVIDER,
   EDGE_TOTAL_SPEND_LIMIT_USD,
@@ -28,7 +30,7 @@ import {
   type NewEdgeJob,
   type SqlDatabase,
 } from '@akasha/core';
-import { sqlSpendLedger } from '@akasha/store-sqlite';
+import { sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
@@ -470,7 +472,13 @@ describe('chunk edge runner', () => {
           invalidPath: 'validFrom',
         }),
       };
-      const edgeJobs = await seededJobsOf();
+      await database.run({
+        sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
+          VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
+        params: [SOURCE_ID, CONTENT_HASH, `r2-${SOURCE_ID}`, NOW, defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal })],
+      });
+      const edgeJobs = sqlEdgeJobRepository({ database });
+      await edgeJobs.enqueueAll({ jobs: [jobOf()] });
       await runWith({
         database,
         edgeJobs,
@@ -478,9 +486,11 @@ describe('chunk edge runner', () => {
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       expect(await edgeJobs.failures({ limit: 1 })).toEqual([{ sourceId: SOURCE_ID, lastError: 'InvalidResponse:validFrom' }]);
-      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(
-        JUDGE_COST_USD + EDGE_MAX_ATTEMPTS * EXTRACTION_COST_USD,
-      );
+      const expectedCostUsd = JUDGE_COST_USD + EDGE_MAX_ATTEMPTS * EXTRACTION_COST_USD;
+      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(expectedCostUsd);
+      expect(await database.all<{ costUsd: number }>({ sql: 'SELECT cost_usd AS costUsd FROM edge_jobs', params: [] })).toEqual([
+        { costUsd: expect.closeTo(expectedCostUsd) },
+      ]);
     });
   });
 });
