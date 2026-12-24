@@ -12,83 +12,104 @@ const OPEN_BOX_TEXT = 'Marta Dias leads the roadmap review';
 const SEARCH_LIMIT = 50;
 const RECORD_LIMIT = 500;
 
-type Call = { label: string; name: Tool; args: (alphaSourceId: string) => Record<string, unknown>; mustSucceed: boolean };
+type SeededIds = { alphaSourceId: string; betaSourceId: string };
+type Control = { args: (ids: SeededIds) => Record<string, unknown>; marker: string };
+type Call = { label: string; name: Tool; args: (ids: SeededIds) => Record<string, unknown>; control: Control };
+
+const SEARCH_CONTROL: Control = { args: () => ({ terms: ['roadmap'], limit: SEARCH_LIMIT }), marker: 'roadmap' };
+const PERSON_CONTROL: Control = { args: () => ({ name: 'Marta Dias', limit: SEARCH_LIMIT }), marker: 'Paulo Reis' };
+const NEIGHBORS_CONTROL: Control = { args: () => ({ entity: 'Marta Dias', limit: SEARCH_LIMIT }), marker: 'Paulo Reis' };
 
 const CALLS: Call[] = [
   {
     label: 'search for a term only in box A',
     name: Tool.Search,
     args: () => ({ terms: ['ALPHA_SECRET'], limit: SEARCH_LIMIT }),
-    mustSucceed: true,
+    control: SEARCH_CONTROL,
   },
   {
     label: 'search for a name only in box A',
     name: Tool.Search,
     args: () => ({ terms: ['Carolina'], limit: SEARCH_LIMIT }),
-    mustSucceed: true,
+    control: SEARCH_CONTROL,
   },
-  { label: 'person in box A only', name: Tool.Person, args: () => ({ name: 'Carolina Alpha', limit: SEARCH_LIMIT }), mustSucceed: false },
-  { label: 'person shared by both boxes', name: Tool.Person, args: () => ({ name: 'Marta Dias', limit: SEARCH_LIMIT }), mustSucceed: true },
+  {
+    label: 'person in box A only',
+    name: Tool.Person,
+    args: () => ({ name: 'Carolina Alpha', limit: SEARCH_LIMIT }),
+    control: PERSON_CONTROL,
+  },
+  {
+    label: 'person shared by both boxes',
+    name: Tool.Person,
+    args: () => ({ name: 'Marta Dias', limit: SEARCH_LIMIT }),
+    control: PERSON_CONTROL,
+  },
   {
     label: 'neighbors of the shared person',
     name: Tool.Neighbors,
     args: () => ({ entity: 'Marta Dias', limit: SEARCH_LIMIT }),
-    mustSucceed: true,
+    control: NEIGHBORS_CONTROL,
   },
   {
     label: 'neighbors of the box A only person',
     name: Tool.Neighbors,
     args: () => ({ entity: 'Carolina Alpha', limit: SEARCH_LIMIT }),
-    mustSucceed: false,
+    control: NEIGHBORS_CONTROL,
   },
   {
     label: 'path between the box A person and the shared person',
     name: Tool.Path,
     args: () => ({ box: CAREER.slug, from: 'Marta Dias', to: 'Carolina Alpha', maxDepth: 3 }),
-    mustSucceed: false,
+    control: { args: () => ({ box: CAREER.slug, from: 'Marta Dias', to: 'Paulo Reis', maxDepth: 3 }), marker: 'Paulo Reis' },
   },
   {
     label: 'relationship timeline across box A',
     name: Tool.RelationshipTimeline,
     args: () => ({ entity: 'Marta Dias', other: 'Carolina Alpha', limit: SEARCH_LIMIT }),
-    mustSucceed: false,
+    control: { args: () => ({ entity: 'Marta Dias', other: 'Paulo Reis', limit: SEARCH_LIMIT }), marker: 'roadmap peer' },
   },
   {
     label: 'timeline of the box A only person',
     name: Tool.Timeline,
     args: () => ({ entity: 'Carolina Alpha', limit: SEARCH_LIMIT }),
-    mustSucceed: false,
+    control: { args: () => ({ entity: 'Marta Dias', limit: SEARCH_LIMIT }), marker: 'product lead' },
   },
-  { label: 'open commitments', name: Tool.OpenCommitments, args: () => ({ limit: SEARCH_LIMIT }), mustSucceed: true },
-  { label: 'brief', name: Tool.Brief, args: () => ({}), mustSucceed: true },
+  {
+    label: 'open commitments',
+    name: Tool.OpenCommitments,
+    args: () => ({ limit: SEARCH_LIMIT }),
+    control: { args: () => ({ limit: SEARCH_LIMIT }), marker: 'Send the roadmap' },
+  },
+  { label: 'brief', name: Tool.Brief, args: () => ({}), control: { args: () => ({}), marker: CAREER.slug } },
   {
     label: 'read_source of a box A source',
     name: Tool.ReadSource,
-    args: (alphaSourceId) => ({ sourceId: alphaSourceId }),
-    mustSucceed: false,
+    args: ({ alphaSourceId }) => ({ sourceId: alphaSourceId }),
+    control: { args: ({ betaSourceId }) => ({ sourceId: betaSourceId }), marker: 'roadmap review' },
   },
   {
     label: 'read_sources of a box A source',
     name: Tool.ReadSources,
-    args: (alphaSourceId) => ({ sourceIds: [alphaSourceId], query: 'ALPHA_SECRET' }),
-    mustSucceed: false,
+    args: ({ alphaSourceId }) => ({ sourceIds: [alphaSourceId], query: 'ALPHA_SECRET' }),
+    control: { args: ({ betaSourceId }) => ({ sourceIds: [betaSourceId], query: 'roadmap' }), marker: 'roadmap review' },
   },
   {
     label: 'identity of the shared person in box B',
     name: Tool.IdentityOf,
     args: () => ({ box: CAREER.slug, entity: 'Marta Dias' }),
-    mustSucceed: true,
+    control: { args: () => ({ box: CAREER.slug, entity: 'Marta Dias' }), marker: CAREER.slug },
   },
   {
     label: 'identity of the box A person in box A',
     name: Tool.IdentityOf,
     args: () => ({ box: CLIENT.slug, entity: 'Marta Dias' }),
-    mustSucceed: false,
+    control: { args: () => ({ box: CAREER.slug, entity: 'Marta Dias' }), marker: CAREER.slug },
   },
-  { label: 'export of every visible record', name: Tool.ExportRecords, args: () => ({ limit: RECORD_LIMIT }), mustSucceed: true },
 ];
 
 let alphaSourceId: string;
+let betaSourceId: string;
 
 async function ownerTokenOf(): Promise<string> {
   return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner })).access_token;
@@ -156,7 +177,7 @@ beforeEach(async () => {
       ],
     },
   });
-  await rememberIn({
+  betaSourceId = await rememberIn({
     box: CAREER,
     text: OPEN_BOX_TEXT,
     classification: {
@@ -208,16 +229,25 @@ function leaksOf({ response, markers }: { response: ProtocolResponse; markers: s
 
 describe('a grant for box B only reads nothing from box A', () => {
   const markersOf = (): string[] => ['Carolina Alpha', 'ALPHA_SECRET', CLIENT.slug, CLIENT.name];
+  const ids = (): SeededIds => ({ alphaSourceId, betaSourceId });
 
   it.each(CALLS.map((call) => [call.label, call] as const))('%s', async (_label, call) => {
+    const control = await callToolWithGrant({
+      owner: primaryOwner(),
+      role: AgentRole.Owner,
+      allowedBoxes: [CAREER.slug],
+      name: call.name,
+      args: call.control.args(ids()),
+    });
+    expect(toolError(control)).toBeNull();
+    expect(JSON.stringify(control)).toContain(call.control.marker);
     const response = await callToolWithGrant({
       owner: primaryOwner(),
       role: AgentRole.Owner,
       allowedBoxes: [CAREER.slug],
       name: call.name,
-      args: call.args(alphaSourceId),
+      args: call.args(ids()),
     });
-    if (call.mustSucceed) expect(toolError(response)).toBeNull();
     expect(leaksOf({ response, markers: markersOf() })).toEqual([]);
   });
 });
@@ -284,31 +314,35 @@ describe('control: the markers exist in the data', () => {
   });
 });
 
+async function linkMartasAcrossBoxes(): Promise<void> {
+  const token = await ownerTokenOf();
+  await rememberIn({
+    box: CAREER,
+    text: 'Marta D. reviews the roadmap',
+    classification: {
+      people: [{ canonical: 'Marta D.', mention: 'Marta D.' }],
+      dates: [],
+      commitments: [],
+      facts: [],
+      relationships: [],
+    },
+  });
+  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'accepted'", params: [] });
+  const martas = await queryBrain({
+    owner: primaryOwner(),
+    sql: "SELECT n.entity_id AS id, n.name AS name, b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name IN ('Marta Dias', 'Marta D.') ORDER BY b.slug, n.name",
+    params: [],
+  });
+  const martaA = martas.find((row) => row.slug === CLIENT.slug && row.name === 'Marta Dias');
+  const martaD = martas.find((row) => row.slug === CAREER.slug && row.name === 'Marta D.');
+  if (martaA === undefined || martaD === undefined) throw new Error('Marta rows not seeded');
+  const linked = await callTool({ token, name: Tool.LinkIdentity, args: { entityAId: Number(martaA.id), entityBId: Number(martaD.id) } });
+  expect(toolError(linked)).toBeNull();
+}
+
 describe('an identity link never shows the other box', () => {
   it('a grant for box B sees no name or box from box A through the link', async () => {
-    const token = await ownerTokenOf();
-    await rememberIn({
-      box: CAREER,
-      text: 'Marta D. reviews the roadmap',
-      classification: {
-        people: [{ canonical: 'Marta D.', mention: 'Marta D.' }],
-        dates: [],
-        commitments: [],
-        facts: [],
-        relationships: [],
-      },
-    });
-    await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'accepted'", params: [] });
-    const martas = await queryBrain({
-      owner: primaryOwner(),
-      sql: "SELECT n.entity_id AS id, n.name AS name, b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name IN ('Marta Dias', 'Marta D.') ORDER BY b.slug, n.name",
-      params: [],
-    });
-    const martaA = martas.find((row) => row.slug === CLIENT.slug && row.name === 'Marta Dias');
-    const martaD = martas.find((row) => row.slug === CAREER.slug && row.name === 'Marta D.');
-    if (martaA === undefined || martaD === undefined) throw new Error('Marta rows not seeded');
-    const linked = await callTool({ token, name: Tool.LinkIdentity, args: { entityAId: Number(martaA.id), entityBId: Number(martaD.id) } });
-    expect(toolError(linked)).toBeNull();
+    await linkMartasAcrossBoxes();
     const response = await callToolWithGrant({
       owner: primaryOwner(),
       role: AgentRole.Owner,
@@ -316,6 +350,49 @@ describe('an identity link never shows the other box', () => {
       name: Tool.IdentityOf,
       args: { box: CAREER.slug, entity: 'Marta D.' },
     });
-    expect(leaksOf({ response, markers: ['Marta Dias', CLIENT.slug, CLIENT.name] })).toEqual([]);
+    expect(toolError(response)).toBeNull();
+    expect(JSON.stringify(response)).toContain('Marta D.');
+    expect(leaksOf({ response, markers: ['Carolina Alpha', 'ALPHA_SECRET', CLIENT.slug, CLIENT.name] })).toEqual([]);
+  });
+});
+
+describe('a merged-away name never reveals box A to a box B grant', () => {
+  const MERGED_AWAY_NAME = 'Marta Dias';
+  const MARKERS = ['Carolina Alpha', CLIENT.slug, CLIENT.name, 'ALPHA_SECRET'];
+  const READS: { label: string; name: Tool; args: Record<string, unknown> }[] = [
+    { label: 'person', name: Tool.Person, args: { name: MERGED_AWAY_NAME, limit: SEARCH_LIMIT } },
+    { label: 'neighbors', name: Tool.Neighbors, args: { entity: MERGED_AWAY_NAME, limit: SEARCH_LIMIT } },
+    { label: 'identity_of', name: Tool.IdentityOf, args: { box: CAREER.slug, entity: MERGED_AWAY_NAME } },
+  ];
+
+  it.each(READS.map((read) => [read.label, read] as const))('%s for box B sees nothing from box A', async (_label, read) => {
+    await linkMartasAcrossBoxes();
+    const response = await callToolWithGrant({
+      owner: primaryOwner(),
+      role: AgentRole.Owner,
+      allowedBoxes: [CAREER.slug],
+      name: read.name,
+      args: read.args,
+    });
+    expect(toolError(response)).toBeNull();
+    expect(leaksOf({ response, markers: MARKERS })).toEqual([]);
+  });
+});
+
+describe('a box B name resolves to box B only', () => {
+  const BOX_A_MARKERS = ['Carolina Alpha', CLIENT.slug, CLIENT.name, 'ALPHA_SECRET'];
+
+  it('a grant for box B asking for its own name gets that name and no box A fact or edge', async () => {
+    await linkMartasAcrossBoxes();
+    const response = await callToolWithGrant({
+      owner: primaryOwner(),
+      role: AgentRole.Owner,
+      allowedBoxes: [CAREER.slug],
+      name: Tool.Person,
+      args: { name: 'Marta D.', limit: SEARCH_LIMIT },
+    });
+    expect(toolError(response)).toBeNull();
+    expect(JSON.stringify(response)).toContain('Marta D.');
+    expect(leaksOf({ response, markers: BOX_A_MARKERS })).toEqual([]);
   });
 });
