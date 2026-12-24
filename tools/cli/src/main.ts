@@ -1,4 +1,5 @@
 import { systemClock } from '@akasha/core';
+import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
 import { estimateVerifyUsd } from './adapters/import-cost-adapter';
@@ -26,6 +27,7 @@ import { failureOutputOf } from './command-failure';
 
 const clock = systemClock.now;
 const random = systemRandom();
+const recordDigest = nodeRecordDigest();
 const environment = processEnvironment();
 const keychain = createKeychain({
   platform: process.platform,
@@ -76,7 +78,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
     repeat: repeatEvery,
     label: Command.Import,
     run: async (progress) => {
-      const preparation = await readRestorePreparation({ directory });
+      const preparation = await readRestorePreparation({ directory, digest: recordDigest });
       const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
       const planned = await planRestore({ preparation, statePath, dryRun });
       if (dryRun) return planned.report;

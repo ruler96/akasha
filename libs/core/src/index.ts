@@ -91,6 +91,7 @@ export * from './path-schemas';
 export * from './policy';
 export { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 export * from './relations';
+export * from './record-digest';
 export * from './restore-records';
 export { RESTORE_SCHEMA_SQL } from './restore-schema';
 export * from './restore-references';

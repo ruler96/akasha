@@ -1,7 +1,7 @@
 import { callTool, type Fetcher } from '@akasha/client';
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ExportRecordKind, restoreBatchesOf, restoreRecordSchema, Tool, type RestoreRecord } from '@akasha/core';
+import { ExportRecordKind, restoreBatchesOf, restoreRecordSchema, Tool, type RecordDigestPort, type RestoreRecord } from '@akasha/core';
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { isMissingFile } from './file-errors';
@@ -41,7 +41,13 @@ function batchKeyOf({ index }: { index: number }): string {
   return `${RESTORE_BATCH_KEY_PREFIX}${index}`;
 }
 
-export async function readRestorePreparation({ directory }: { directory: string }): Promise<RestorePreparation> {
+export async function readRestorePreparation({
+  directory,
+  digest,
+}: {
+  directory: string;
+  digest: RecordDigestPort;
+}): Promise<RestorePreparation> {
   const lines = (await readFile(join(directory, ExportFileName.Records), 'utf8')).split(JSON_LINES_SEPARATOR).filter((line) => line !== '');
   const records = z.array(restoreRecordSchema).parse(lines.map((line) => JSON.parse(line)));
   const media = new Map(
@@ -58,7 +64,7 @@ export async function readRestorePreparation({ directory }: { directory: string 
   );
   return {
     records: records.length,
-    batches: restoreBatchesOf({ records }),
+    batches: await restoreBatchesOf({ records, digest }),
     files: presence.filter((entry) => entry.isPresent).map((entry) => entry.file),
     missingMedia: presence.filter((entry) => !entry.isPresent).map((entry) => entry.file.sha256),
   };

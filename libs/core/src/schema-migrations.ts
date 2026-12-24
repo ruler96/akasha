@@ -12,6 +12,7 @@ import { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
 import { MEDIA_PAGE_BATCH_SCHEMA_SQL, MEDIA_PREPARATION_SCHEMA_SQL } from './media-preparation-schema';
 import { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 import { RELATIONSHIP_REVIEW_SCHEMA_SQL } from './relationship-review-schema';
+import { RESTORE_PART_SCHEMA_SQL } from './restore-part-schema';
 import { RESTORE_SCHEMA_SQL } from './restore-schema';
 import { SERVER_SCHEMA_SQL } from './server-schema';
 import { SOURCE_CHUNK_SCHEMA_SQL } from './source-chunk-schema';
@@ -55,4 +56,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   RELATIONSHIP_REVIEW_SCHEMA_SQL,
   UNIFIED_ENTITIES_SCHEMA_SQL,
   OWNER_EDGES_SCHEMA_SQL,
+  RESTORE_PART_SCHEMA_SQL,
 ];

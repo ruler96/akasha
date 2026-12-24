@@ -81,6 +81,8 @@ import { z } from 'zod';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { instantOf } from '../src/time';
 import { systemPause } from '../src/adapters/pause-adapter';
+import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
+import { serverRecordDigest } from '../src/sha256-hex';
 import { testRandom } from './system-random';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -90,7 +92,6 @@ const SLOW_MILLISECONDS = 2;
 const STRESS_SOURCE_COUNT = 2000;
 const STRESS_SEARCH_COUNT = 20;
 const SEARCH_LATENCY_BOUND_MILLISECONDS = 1000;
-const STRESS_TIMEOUT_MILLISECONDS = 120_000;
 const FIVE_MEGABYTES = 5 * 1024 * 1024;
 const FLAKY_FAILURES = 2;
 const EXTRACTED_MARKER = 'vencimento da fatura';
@@ -926,7 +927,11 @@ describe('media jobs survive export and restore', () => {
 
     const target = await createOwner();
     const targetToken = (await obtainToken({ owner: target, role: AgentRole.Owner })).access_token;
-    const restoreBatches = restoreBatchesOf({ records: z.array(restoreRecordSchema).parse(exported), maxRecords: RESTORE_BATCH_SIZE });
+    const restoreBatches = await restoreBatchesOf({
+      records: z.array(restoreRecordSchema).parse(exported),
+      maxRecords: RESTORE_BATCH_SIZE,
+      digest: serverRecordDigest,
+    });
     await restoreBatches.reduce(async (previous, batch, index) => {
       await previous;
       const isLastBatch = index === restoreBatches.length - 1;
@@ -1299,7 +1304,11 @@ describe('held extracted text in an open box', () => {
     const exported = await exportEverything({ token });
     const target = await createOwner();
     const targetToken = (await obtainToken({ owner: target, role: AgentRole.Owner })).access_token;
-    const restoreBatches = restoreBatchesOf({ records: z.array(restoreRecordSchema).parse(exported), maxRecords: RESTORE_BATCH_SIZE });
+    const restoreBatches = await restoreBatchesOf({
+      records: z.array(restoreRecordSchema).parse(exported),
+      maxRecords: RESTORE_BATCH_SIZE,
+      digest: serverRecordDigest,
+    });
     await restoreBatches.reduce(async (previous, batch, index) => {
       await previous;
       const isLastBatch = index === restoreBatches.length - 1;

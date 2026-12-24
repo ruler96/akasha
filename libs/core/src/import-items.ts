@@ -4,11 +4,14 @@ import {
   IMPORT_BATCH_MAX_BYTES,
   IMPORT_BATCH_MAX_ITEMS,
   ISO_DATE_LENGTH,
+  JSON_MAX_BYTES_PER_TEXT_UNIT,
   RESTORE_BATCH_MAX_RECORDS,
+  RESTORE_TEXT_PART_TOO_LARGE_MESSAGE,
 } from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
-import { ExportRecordKind, type ExportRecord } from './export-records';
+import { ExportRecordKind, isHighSurrogate, largestFittingEnd, type ExportRecord, type ExportTextPart } from './export-records';
 import { CommitmentStatus, FactStatus } from './graph-enums';
+import { recordSha256Of, type RecordDigestPort } from './record-digest';
 import type { RestoreRecord } from './restore-records';
 import { restoreOrdered } from './restore-references';
 
@@ -255,12 +258,73 @@ export function importBatchesOf<Item>({ items }: { items: Item[] }): Item[][] {
   return batchesOf({ items, maxItems: IMPORT_BATCH_MAX_ITEMS });
 }
 
-export function restoreBatchesOf({
+export async function restoreBatchesOf({
   records,
+  digest,
   maxRecords = RESTORE_BATCH_MAX_RECORDS,
 }: {
   records: RestoreRecord[];
+  digest: RecordDigestPort;
   maxRecords?: number;
-}): RestoreRecord[][] {
-  return batchesOf({ items: restoreOrdered({ records }), maxItems: maxRecords });
+}): Promise<RestoreRecord[][]> {
+  const partsOfRecords = await Promise.all(
+    restoreOrdered({ records }).map((record) => restorePartsOf({ record, byteBudget: IMPORT_BATCH_MAX_BYTES, digest })),
+  );
+  return batchesOf({ items: partsOfRecords.flat(), maxItems: maxRecords });
+}
+
+type LongestText = { field: string; text: string };
+
+function longestTextOf({ record }: { record: RestoreRecord }): LongestText | null {
+  const texts = Object.entries(record).flatMap(([field, value]) =>
+    field !== 'record' && typeof value === 'string' ? [{ field, text: value }] : [],
+  );
+  if (texts.length === 0) return null;
+  return texts.reduce((longest, candidate) => (candidate.text.length > longest.text.length ? candidate : longest));
+}
+
+function textPartsFrom({
+  record,
+  longest,
+  recordSha256,
+  offset,
+  byteBudget,
+}: {
+  record: RestoreRecord;
+  longest: LongestText;
+  recordSha256: string;
+  offset: number;
+  byteBudget: number;
+}): RestoreRecord[] {
+  const partEndingAt = (end: number): RestoreRecord & { textPart: ExportTextPart; recordSha256: string } => ({
+    ...record,
+    [longest.field]: longest.text.slice(offset, end),
+    textPart: { field: longest.field, offset, length: longest.text.length },
+    recordSha256,
+  });
+  const overheadBytes = importBatchBytes({ items: [partEndingAt(offset)] });
+  const unitsPerPart = Math.floor((byteBudget - overheadBytes) / JSON_MAX_BYTES_PER_TEXT_UNIT);
+  const rawEnd = Math.min(offset + unitsPerPart, longest.text.length);
+  const splitsSurrogatePair = rawEnd < longest.text.length && isHighSurrogate({ code: longest.text.charCodeAt(rawEnd - 1) });
+  const end = splitsSurrogatePair ? rawEnd - 1 : rawEnd;
+  if (end <= offset) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);
+  const part = partEndingAt(end);
+  if (end === longest.text.length) return [part];
+  return [part, ...textPartsFrom({ record, longest, recordSha256, offset: end, byteBudget })];
+}
+
+async function restorePartsOf({
+  record,
+  byteBudget,
+  digest,
+}: {
+  record: RestoreRecord;
+  byteBudget: number;
+  digest: RecordDigestPort;
+}): Promise<RestoreRecord[]> {
+  if (importBatchBytes({ items: [record] }) <= byteBudget) return [record];
+  const longest = longestTextOf({ record });
+  if (longest === null) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);
+  const recordSha256 = await recordSha256Of({ record, digest });
+  return textPartsFrom({ record, longest, recordSha256, offset: 0, byteBudget });
 }

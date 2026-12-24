@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { DATABASE_FALSE, DATABASE_TRUE } from './constants';
+import { DATABASE_FALSE, DATABASE_TRUE, SHA256_HEX_LENGTH } from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
-import { ExportRecordKind } from './export-records';
+import { ExportRecordKind, textPartSchema } from './export-records';
 import { MediaJobStatus } from './media-extraction';
 import { MediaPreparationStatus, MediaRenderer } from './media-preparation';
 import { boxSlugSchema, mediaSha256Schema } from './path-schemas';
@@ -223,4 +223,11 @@ export const restoreRecordSchema = z.discriminatedUnion('record', [
 ]);
 
 export type RestoreRecord = z.infer<typeof restoreRecordSchema>;
+export const restoreTextPartSchema = z.looseObject({
+  record: z.enum(ExportRecordKind),
+  id: z.union([z.string().min(1), identifier]),
+  textPart: textPartSchema,
+  recordSha256: z.string().length(SHA256_HEX_LENGTH),
+});
+export type RestoreTextPart = z.infer<typeof restoreTextPartSchema>;
 export type RestoreRecordOf<Kind extends ExportRecordKind> = Extract<RestoreRecord, { record: Kind }>;
