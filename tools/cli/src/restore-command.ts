@@ -8,6 +8,7 @@ import {
   restoreBatchesOf,
   restoreLegacyRecordSchema,
   restoreRecordSchema,
+  type RecordDigestPort,
   Tool,
   type ExportFormat,
 } from '@akasha/core';
@@ -56,7 +57,13 @@ function batchKeyOf({ index }: { index: number }): string {
   return `${RESTORE_BATCH_KEY_PREFIX}${index}`;
 }
 
-export async function readRestorePreparation({ directory }: { directory: string }): Promise<RestorePreparation> {
+export async function readRestorePreparation({
+  directory,
+  digest,
+}: {
+  directory: string;
+  digest: RecordDigestPort;
+}): Promise<RestorePreparation> {
   const lines = (await readFile(join(directory, ExportFileName.Records), 'utf8')).split(JSON_LINES_SEPARATOR).filter((line) => line !== '');
   const [firstLine, ...restLines] = lines;
   const header = exportFormatSchema.safeParse(JSON.parse(z.string().parse(firstLine)));
@@ -81,7 +88,7 @@ export async function readRestorePreparation({ directory }: { directory: string 
   return {
     format,
     records: records.length,
-    batches: restoreBatchesOf({ records }),
+    batches: await restoreBatchesOf({ records, digest }),
     files: presence.filter((entry) => entry.isPresent).map((entry) => entry.file),
     missingMedia: presence.filter((entry) => !entry.isPresent).map((entry) => entry.file.sha256),
   };

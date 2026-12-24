@@ -70,6 +70,16 @@ describe('restore buffer', () => {
     ]);
   });
 
+  it('stages an identical resend of a batch once', async () => {
+    const database = freshDatabase();
+    const repository = sqlRestoreRepository({ database });
+    const batch = [entityOf({ id: 1 }), evidenceOf({ id: 2, sourceId: 'source-a' })];
+    await repository.stageBatch({ records: batch, at: AT, isSessionOpen: false, formatVersion: EXPORT_FORMAT_VERSION });
+    await repository.stageBatch({ records: batch, at: AT, isSessionOpen: true, formatVersion: EXPORT_FORMAT_VERSION });
+
+    expect(await countOf({ database, table: 'restore_buffer' })).toBe(2);
+  });
+
   it('commits the whole staged restore in one step and leaves no buffer or session behind', async () => {
     const database = freshDatabase();
     const repository = sqlRestoreRepository({ database });

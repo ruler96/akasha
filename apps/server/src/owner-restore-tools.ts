@@ -1,17 +1,26 @@
 import {
+  canonicalJsonOf,
+  completesTextPart,
   EXPORT_FORMAT_VERSION,
   exportFormatSchema,
+  ExportRecordKind,
   IMPORT_BATCH_MAX_BYTES,
   importBatchBytes,
+  joinExportTextParts,
+  LEGACY_EXPORT_FORMAT_VERSION,
+  recordSha256Of,
   restoreExternalReferences,
+  restoreLegacyRecordSchema,
   restoreRecordSchema,
+  restoreTextPartSchema,
   RESTORE_BATCH_MAX_RECORDS,
   Tool,
   type AnyRestoreRecord,
-  ExportRecordKind,
-  LEGACY_EXPORT_FORMAT_VERSION,
-  restoreLegacyRecordSchema,
+  type ExportRecord,
+  type RestoreRecord,
   type RestoreReference,
+  type RestoreTextPart,
+  type RestoreTextPartKey,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -20,26 +29,27 @@ import { recordRead } from './audit';
 import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
+import { serverRecordDigest } from './sha256-hex';
 import { instantOf } from './time';
 
 const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has sources';
+const SUPPORTED_FORMAT_VERSIONS = [LEGACY_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION];
+const FORMAT_CHANGED_MESSAGE = 'This restore was started with another export format; send the rest of it in that format';
 const BATCH_TOO_LARGE_MESSAGE = `The records exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer records per call`;
 const UNRESOLVED_SUPERSESSION_MESSAGE = 'Some facts point to a superseding fact that was not sent; the restore stays open';
 const RESTORE_FAILED_LOG = 'Restore batch failed';
-const SUPPORTED_FORMAT_VERSIONS = [LEGACY_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION];
-const FORMAT_CHANGED_MESSAGE = 'This restore was started with another export format; send the rest of it in that format';
+const TEXT_PARTS_INCOMPLETE_MESSAGE = 'Some text parts of a record are missing; send them before the last batch, the restore stays open';
+const TEXT_PARTS_REJECTED_MESSAGE =
+  'The text parts of a record do not form a valid record: check their order, overlaps and content; the record is discarded, send its parts again';
+const TEXT_PARTS_DISAGREE_MESSAGE =
+  'The text parts of a record disagree: a part differs from the one already sent at its offset, or they carry different digests; the record is discarded, send its parts again';
+const TEXT_PARTS_DIGEST_MESSAGE = 'The text parts of a record do not match its digest; the record is discarded, send its parts again';
+
 const unsupportedFormatMessage = ({ version }: { version: number }): string =>
   `Export format ${version} is not supported; this server restores formats ${SUPPORTED_FORMAT_VERSIONS.join(', ')}`;
 
 function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
-}
-
-function unresolvedSupersessionsOf({ records }: { records: AnyRestoreRecord[] }): boolean {
-  const factIds = new Set(records.flatMap((record) => (record.record === ExportRecordKind.Fact ? [record.id] : [])));
-  return records.some(
-    (record) => record.record === ExportRecordKind.Fact && record.supersededBy !== null && !factIds.has(record.supersededBy),
-  );
 }
 
 function chunksOf<Item>({ items }: { items: Item[] }): Item[][] {
@@ -52,10 +62,110 @@ function missingMessage({ missing }: { missing: RestoreReference[] }): string {
   return `References not restored yet: ${missing.map((entry) => `${entry.kind} ${entry.oldId}`).join(', ')}; send them in an earlier batch`;
 }
 
+function unresolvedSupersessionsOf({ records }: { records: AnyRestoreRecord[] }): boolean {
+  const factIds = new Set(records.flatMap((record) => (record.record === ExportRecordKind.Fact ? [record.id] : [])));
+  return records.some(
+    (record) => record.record === ExportRecordKind.Fact && record.supersededBy !== null && !factIds.has(record.supersededBy),
+  );
+}
+
+function isTextPart(record: AnyRestoreRecord | RestoreTextPart): record is RestoreTextPart {
+  return 'textPart' in record;
+}
+
+function isWholeRecord(record: AnyRestoreRecord | RestoreTextPart): record is AnyRestoreRecord {
+  return !isTextPart(record);
+}
+
+class TextPartsRefusedError extends Error {
+  readonly key: RestoreTextPartKey;
+
+  constructor({ key, message }: { key: RestoreTextPartKey; message: string }) {
+    super(message);
+    this.key = key;
+  }
+}
+
+type CompletedRecords = { records: RestoreRecord[]; keys: RestoreTextPartKey[]; pieceCount: number };
+
+function partKeysOf({ parts }: { parts: RestoreTextPart[] }): RestoreTextPartKey[] {
+  const keys = parts.map((part) => ({ kind: part.record, oldId: String(part.id) }));
+  return keys.filter((key, index) => keys.findIndex((other) => other.kind === key.kind && other.oldId === key.oldId) === index);
+}
+
+function partsOfKeyOf({ key, parts }: { key: RestoreTextPartKey; parts: RestoreTextPart[] }): RestoreTextPart[] {
+  return parts.filter((part) => part.record === key.kind && String(part.id) === key.oldId);
+}
+
+function isDisagreeingOf({ parts }: { parts: RestoreTextPart[] }): boolean {
+  return parts.some((part, index) =>
+    parts.some(
+      (other, otherIndex) =>
+        index !== otherIndex &&
+        (part.recordSha256 !== other.recordSha256 ||
+          (part.textPart.offset === other.textPart.offset && canonicalJsonOf({ value: part }) !== canonicalJsonOf({ value: other }))),
+    ),
+  );
+}
+
+function withoutRecordSha256({ part }: { part: RestoreTextPart }): ExportRecord {
+  const { recordSha256, ...fields } = part;
+  return fields;
+}
+
+function joinedRecordsOf({ pieces }: { pieces: ExportRecord[] }): unknown[] | null {
+  try {
+    return joinExportTextParts({ records: pieces });
+  } catch {
+    return null;
+  }
+}
+
+async function wholeRecordOf({ key, pieces }: { key: RestoreTextPartKey; pieces: RestoreTextPart[] }): Promise<RestoreRecord> {
+  const joined = joinedRecordsOf({ pieces: pieces.map((part) => withoutRecordSha256({ part })) });
+  if (joined === null) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
+  const [raw] = joined;
+  if (raw === undefined) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
+  const digest = await recordSha256Of({ record: raw, digest: serverRecordDigest });
+  if (pieces.some((part) => part.recordSha256 !== digest)) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_DIGEST_MESSAGE });
+  const parsed = restoreRecordSchema.safeParse(raw);
+  if (!parsed.success) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
+  return parsed.data;
+}
+
 type OwnerRestoreToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'restoreRepository' | 'scope'>;
 
 export function registerOwnerRestoreTools({ server, context }: { server: ToolServer; context: OwnerRestoreToolsContext }): void {
   const { restoreRepository } = context;
+
+  async function stagedPartsOf({ key }: { key: RestoreTextPartKey }): Promise<RestoreTextPart[]> {
+    const texts = await restoreRepository.stagedTextPartsOf(key);
+    return texts.map((text) => restoreTextPartSchema.parse(JSON.parse(text)));
+  }
+
+  async function refuseDisagreeingPartsOf({ parts }: { parts: RestoreTextPart[] }): Promise<void> {
+    const checks = await Promise.all(
+      partKeysOf({ parts }).map(async (key) => {
+        const staged = await stagedPartsOf({ key });
+        return { key, isDisagreeing: isDisagreeingOf({ parts: [...staged, ...partsOfKeyOf({ key, parts })] }) };
+      }),
+    );
+    const disagreeing = checks.find(({ isDisagreeing }) => isDisagreeing);
+    if (disagreeing !== undefined) throw new TextPartsRefusedError({ key: disagreeing.key, message: TEXT_PARTS_DISAGREE_MESSAGE });
+  }
+
+  async function completedRecordsOf({ parts }: { parts: RestoreTextPart[] }): Promise<CompletedRecords> {
+    const groups = await Promise.all(partKeysOf({ parts }).map(async (key) => ({ key, pieces: await stagedPartsOf({ key }) })));
+    const finished = groups.filter(({ pieces }) => {
+      const [last] = pieces.slice(-1);
+      return last !== undefined && completesTextPart({ record: last });
+    });
+    return {
+      records: await Promise.all(finished.map(({ key, pieces }) => wholeRecordOf({ key, pieces }))),
+      keys: finished.map(({ key }) => key),
+      pieceCount: finished.reduce((total, { pieces }) => total + pieces.length, 0),
+    };
+  }
 
   async function missingReferences({ references }: { references: RestoreReference[] }): Promise<RestoreReference[]> {
     const kinds = [...new Set(references.map((entry) => entry.kind))];
@@ -76,7 +186,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
     Tool.RestoreRecords,
     {
       description:
-        'Writes exported records back verbatim into an empty brain, as a restore and not as an intake: no classification, no keyword floor, no verifier. Send the export pages in order, each call with the format of the export, at most 200 records per call; exported ids are remapped. Nothing is written to the brain until the call with isLastBatch, which writes the whole restore in one commit. Refused when the brain already has sources and no restore is open. Owner only.',
+        'Writes exported records back verbatim into an empty brain, as a restore and not as an intake: no classification, no keyword floor, no verifier. Send the export pages in order, each call with the format of the export, at most 200 records per call; a record too large for one call comes as its text parts (textPart), in order, and is applied with its last part; exported ids are remapped so references stay consistent across calls. Nothing is written to the brain until the call with isLastBatch, which writes the whole restore in one commit. Refused when the brain already has sources and no restore is open. Owner only.',
       inputSchema: z.object({
         records: z
           .array(z.unknown())
@@ -94,9 +204,12 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
         return errorResult({ message: unsupportedFormatMessage({ version: formatVersion }) });
       const parsed =
         formatVersion === EXPORT_FORMAT_VERSION
-          ? z.array(restoreRecordSchema).safeParse(records)
+          ? z.array(z.union([restoreRecordSchema, restoreTextPartSchema])).safeParse(records)
           : z.array(restoreLegacyRecordSchema).safeParse(records);
       if (!parsed.success) return errorResult({ message: issuesOf({ error: parsed.error }) });
+      const batch: (AnyRestoreRecord | RestoreTextPart)[] = parsed.data;
+      const wholeRecords = batch.filter(isWholeRecord);
+      const textParts = batch.filter(isTextPart);
       try {
         const at = instantOf({ clock: context.clock });
         await restoreRepository.abandonExpiredSession({ at });
@@ -105,9 +218,16 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
         if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
         if (isOpen && (await restoreRepository.sessionFormatVersion()) !== formatVersion)
           return errorResult({ message: FORMAT_CHANGED_MESSAGE });
-        const missing = await missingReferences({ references: restoreExternalReferences({ records: parsed.data }) });
+        await refuseDisagreeingPartsOf({ parts: textParts });
+        await restoreRepository.stageTextParts({ parts: textParts });
+        const completed = await completedRecordsOf({ parts: textParts });
+        const allRecords = [...wholeRecords, ...completed.records];
+        const missing = await missingReferences({ references: restoreExternalReferences({ records: allRecords }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
-        await restoreRepository.stageBatch({ records: parsed.data, at, isSessionOpen: isOpen, formatVersion });
+        await restoreRepository.stageBatch({ records: allRecords, at, isSessionOpen: isOpen, formatVersion });
+        await Promise.all(completed.keys.map((key) => restoreRepository.discardTextParts(key)));
+        if (isLastBatch && (await restoreRepository.stagedTextPartCount()) > 0)
+          return errorResult({ message: TEXT_PARTS_INCOMPLETE_MESSAGE });
         if (isLastBatch) {
           const staged = await restoreRepository.stagedRestore();
           if (unresolvedSupersessionsOf({ records: staged.records })) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
@@ -119,10 +239,14 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
           clientId: context.clientId,
           clock: context.clock,
           tool: Tool.RestoreRecords,
-          count: parsed.data.length,
+          count: allRecords.length,
         });
-        return simpleResult({ content: { restored: parsed.data.length, finished: isLastBatch } });
-      } catch {
+        return simpleResult({ content: { restored: allRecords.length, finished: isLastBatch } });
+      } catch (error) {
+        if (error instanceof TextPartsRefusedError) {
+          await restoreRepository.discardTextParts(error.key);
+          return errorResult({ message: error.message });
+        }
         console.error(RESTORE_FAILED_LOG);
         return errorResult({ message: STORAGE_ERROR_MESSAGE });
       }

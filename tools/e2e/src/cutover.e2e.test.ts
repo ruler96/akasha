@@ -1,4 +1,5 @@
 import { mkdtemp, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -54,7 +55,10 @@ async function exportedRecordsOf({ token }: { token: string }): Promise<unknown[
 }
 
 async function restoreInto({ token, exported }: { token: string; exported: unknown[] }): Promise<void> {
-  const records = restoreBatchesOf({ records: exported.map((record) => restoreRecordSchema.parse(record)) });
+  const records = await restoreBatchesOf({
+    records: exported.map((record) => restoreRecordSchema.parse(record)),
+    digest: { digestOf: async ({ text }) => createHash('sha256').update(text).digest('hex') },
+  });
   const lastIndex = records.length - 1;
   await records.reduce<Promise<void>>(async (previous, batch, index) => {
     await previous;

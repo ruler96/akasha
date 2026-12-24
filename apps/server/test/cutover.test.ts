@@ -19,6 +19,7 @@ import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { revertSchemaToPreviousShape } from './previous-shape';
+import { serverRecordDigest } from '../src/sha256-hex';
 import v1ExportFixture from './fixtures/v1-export-marta.json';
 import { z } from 'zod';
 
@@ -180,7 +181,7 @@ async function tokenOf({ owner }: { owner: TestOwner }): Promise<string> {
 
 async function restoreInto({ token, exported }: { token: string; exported: ExportedRecord[] }): Promise<void> {
   const records = z.array(restoreRecordSchema).parse(exported);
-  const batches = restoreBatchesOf({ records });
+  const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
   await batches.reduce<Promise<void>>(async (previous, batch, index) => {
     await previous;
     const response = await callTool({
@@ -262,7 +263,7 @@ describe('cutover: a headerless v1 export of the old brain restores to the same 
 
     const restored = await createOwner();
     const targetToken = await tokenOf({ owner: restored });
-    const batches = restoreBatchesOf({ records: z.array(restoreLegacyRecordSchema).parse(legacy) });
+    const batches = await restoreBatchesOf({ records: z.array(restoreLegacyRecordSchema).parse(legacy), digest: serverRecordDigest });
     await batches.reduce<Promise<void>>(async (previous, batch, index) => {
       await previous;
       const response = await callTool({

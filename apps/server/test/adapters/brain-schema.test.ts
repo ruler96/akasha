@@ -109,6 +109,39 @@ describe('brain schema inside the Durable Object', () => {
   });
 });
 
+const VERSION_BEFORE_BOXES = 2;
+const VERSION_WITH_BOXES = 3;
+const PREVIOUS_SHAPE_TABLES = [
+  'merged_edge_archive',
+  'entity_merge_candidates',
+  'entity_redirects',
+  'entity_names',
+  'edge_origins',
+  'edge_chunk_judgments',
+  'edge_jobs',
+  'handoff_pickups',
+  'handoffs',
+  'media_split_progress',
+  'source_chunks',
+  'media_renditions',
+  'media_preparations',
+  'media_jobs',
+  'source_media',
+  'media',
+  'search_index',
+  'identity_links',
+  'enrichment_queue',
+  'commitments',
+  'facts',
+  'evidence',
+  'edges',
+  'entity_aliases',
+  'entities',
+  'audit',
+  'sources',
+  'boxes',
+];
+const RESTORE_TABLES = ['restore_buffer', 'restore_part', 'restore_pending', 'restore_map', 'restore_session', 'source_verification'];
 const LEGACY_SOURCES = [
   { id: 'legacy-work', domain: 'work', sensitivity: 'personal', entity: 'Legacy Rafa', text: 'lighthouse of the work notes' },
   { id: 'legacy-legal', domain: 'legal', sensitivity: 'secret', entity: 'Legacy Carla', text: 'lighthouse of the legal notes' },

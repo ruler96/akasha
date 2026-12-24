@@ -27,4 +27,6 @@ CREATE TABLE restore_buffer (
   old_id INTEGER,
   source_id TEXT
 ) STRICT;
+
+CREATE INDEX restore_buffer_identity ON restore_buffer (kind, old_id);
 `;

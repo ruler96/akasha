@@ -19,6 +19,7 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
+import { serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { MCP_BODY_MAX_BYTES, RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { httpFetch, waitMilliseconds } from './adapters/node-adapters';
@@ -249,7 +250,7 @@ async function restoreRecords({ token, records }: { token: string; records: Lega
   const [oversized] = oversizedRecordsOf({ records, maxBytes: RESTORE_REQUEST_BYTE_BUDGET });
   if (oversized !== undefined)
     throw new Error(`Record exceeds the ${RESTORE_REQUEST_BYTE_BUDGET} byte restore request budget: ${oversized.record}`);
-  const batches = restoreBatchesOf({ records });
+  const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
   await batches.reduce<Promise<void>>(async (previous, batch, index) => {
     await previous;
     const reply = await callTool({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: index === batches.length - 1 } });

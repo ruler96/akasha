@@ -73,7 +73,7 @@ const legacyExportCursorWithoutTextPartSchema = exportCursorFieldsSchema.transfo
   ...legacyCursor,
   textOffset: 0,
 }));
-const textPartSchema = z.object({ field: z.string(), offset: exportMarkSchema, length: exportMarkSchema });
+export const textPartSchema = z.object({ field: z.string(), offset: exportMarkSchema, length: exportMarkSchema });
 export type ExportTextPart = z.infer<typeof textPartSchema>;
 const textEncoder = new TextEncoder();
 
@@ -133,14 +133,14 @@ function textPartRecordOf({
   return { ...whole, [field]: text, textPart: { field, offset, length: totalLength } };
 }
 
-function largestFittingEnd({ low, high, fits }: { low: number; high: number; fits: (end: number) => boolean }): number {
+export function largestFittingEnd({ low, high, fits }: { low: number; high: number; fits: (end: number) => boolean }): number {
   if (low >= high) return low;
   const middle = Math.ceil((low + high) / 2);
   if (fits(middle)) return largestFittingEnd({ low: middle, high, fits });
   return largestFittingEnd({ low, high: middle - 1, fits });
 }
 
-function isHighSurrogate({ code }: { code: number }): boolean {
+export function isHighSurrogate({ code }: { code: number }): boolean {
   return code >= HIGH_SURROGATE_MIN && code <= HIGH_SURROGATE_MAX;
 }
 

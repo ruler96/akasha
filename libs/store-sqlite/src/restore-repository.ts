@@ -22,6 +22,8 @@ import {
   type RestoreRecord,
   type RestoreReference,
   type RestoreRepository,
+  type RestoreTextPart,
+  type RestoreTextPartKey,
   type StagedRestore,
   type SqlDatabase,
   type SqlParameter,
@@ -653,10 +655,38 @@ function sourceIdOf({ record }: { record: AnyRestoreRecord }): string | null {
 }
 
 function bufferedRecordStatements({ records }: { records: AnyRestoreRecord[] }): SqlStatement[] {
-  return records.map((record) => ({
-    sql: 'INSERT INTO restore_buffer (record_json, kind, old_id, source_id) VALUES (?, ?, ?, ?)',
-    params: [JSON.stringify(record), definedKindOf({ record }), oldIdOf({ record }), sourceIdOf({ record })],
-  }));
+  return records.map((record) => {
+    const json = JSON.stringify(record);
+    const kind = definedKindOf({ record });
+    const oldId = oldIdOf({ record });
+    return {
+      sql: `INSERT INTO restore_buffer (record_json, kind, old_id, source_id)
+        SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM restore_buffer WHERE kind = ? AND old_id IS ? AND record_json = ?)`,
+      params: [json, kind, oldId, sourceIdOf({ record }), kind, oldId, json],
+    };
+  });
+}
+
+function stageTextPartStatement({ part }: { part: RestoreTextPart }): SqlStatement {
+  return {
+    sql: 'INSERT OR IGNORE INTO restore_part (record_kind, old_id, part_offset, part_length, record_json) VALUES (?, ?, ?, ?, ?)',
+    params: [part.record, String(part.id), part.textPart.offset, part.textPart.length, JSON.stringify(part)],
+  };
+}
+
+function stagedTextPartsStatement({ kind, oldId }: RestoreTextPartKey): SqlStatement {
+  return {
+    sql: 'SELECT record_json AS recordJson FROM restore_part WHERE record_kind = ? AND old_id = ? ORDER BY part_offset',
+    params: [kind, oldId],
+  };
+}
+
+function stagedTextPartCountStatement(): SqlStatement {
+  return { sql: 'SELECT COUNT(*) AS total FROM restore_part', params: [] };
+}
+
+function discardTextPartsStatement({ kind, oldId }: RestoreTextPartKey): SqlStatement {
+  return { sql: 'DELETE FROM restore_part WHERE record_kind = ? AND old_id = ?', params: [kind, oldId] };
 }
 
 function resolvedSupersessionsSql(): string {
@@ -689,7 +719,7 @@ export function restoreBatchStatements({ records, at }: { records: RestoreRecord
 }
 
 function closeRestoreStatements(): SqlStatement[] {
-  return ['restore_buffer', 'restore_pending', 'restore_map', 'restore_session'].map((table) => ({
+  return ['restore_buffer', 'restore_part', 'restore_pending', 'restore_map', 'restore_session'].map((table) => ({
     sql: `DELETE FROM ${table}`,
     params: [],
   }));
@@ -765,6 +795,17 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
     stageBatch: async ({ records, at, isSessionOpen, formatVersion }) => {
       const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at, formatVersion })];
       await database.transaction([...openStatements, ...bufferedRecordStatements({ records })]);
+    },
+    stageTextParts: async ({ parts }) => {
+      await database.transaction(parts.map((part) => stageTextPartStatement({ part })));
+    },
+    stagedTextPartsOf: async ({ kind, oldId }) => {
+      const rows = await database.all<{ recordJson: string }>(stagedTextPartsStatement({ kind, oldId }));
+      return rows.map((row) => row.recordJson);
+    },
+    stagedTextPartCount: async () => totalOf({ statement: stagedTextPartCountStatement() }),
+    discardTextParts: async ({ kind, oldId }) => {
+      await database.transaction([discardTextPartsStatement({ kind, oldId })]);
     },
     stagedRestore: stagedRestoreOf,
     commit: async ({ at }) => {
