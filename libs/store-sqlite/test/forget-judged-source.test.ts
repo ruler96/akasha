@@ -10,9 +10,10 @@ import {
   type ChunkJudgment,
   EntityRole,
 } from '@akasha/core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
+import { expectNoOriginAcrossBoxes } from './edge-box-invariant';
 
 const MOVE_TARGET_SLUG = 'work-moved';
 import { createEntityStatements, insertFactStatements } from '../src/graph-statements';
@@ -131,6 +132,10 @@ async function countOf({ sql, params = [] }: { sql: string; params?: (string | n
 async function forget({ sourceId }: { sourceId: string }): Promise<void> {
   await sqlUnitOfWork({ database }).commit({ operations: [sqlGraphRepository().forgetSourceOperation({ sourceId })] });
 }
+
+afterEach(async () => {
+  await expectNoOriginAcrossBoxes({ database });
+});
 
 beforeEach(async () => {
   database = await databaseWithBox();
@@ -399,6 +404,14 @@ describe('moving a source out of its box', () => {
       });
     }
 
+    async function legacyCrossBoxOrigin({ from, to, sourceId }: { from: number; to: number; sourceId: string }): Promise<void> {
+      await database.run({
+        sql: `INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256)
+          SELECT e.id, ?, 0, ? FROM edges_unified e WHERE e.from_entity_id = ? AND e.to_entity_id = ? AND e.relation = ? AND e.valid_from = ?`,
+        params: [sourceId, WINDOW_SHA256, from, to, RelationKind.Other, VALID_FROM],
+      });
+    }
+
     async function moveForgottenSource(): Promise<number> {
       const target = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [MOVE_TARGET_SLUG] });
       if (target === null) throw new Error('Target box not seeded');
@@ -519,16 +532,55 @@ describe('moving a source out of its box', () => {
       if (third === null) throw new Error('Third box not seeded');
       await database.run({ sql: 'UPDATE sources SET box_id = ? WHERE id = ?', params: [third.id, THIRD_SOURCE_ID] });
       await insertEdgeBetween({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
-      await citeEdge({ from: ana, to: bruno, sourceId: THIRD_SOURCE_ID });
+      await legacyCrossBoxOrigin({ from: ana, to: bruno, sourceId: THIRD_SOURCE_ID });
       await citeEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
       await citeEdge({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
 
       const targetId = await moveForgottenSource();
 
       expect(await originsOfEdgesFrom({ entityId: ana })).toEqual([
-        { boxId, ownerSourceId: KEPT_SOURCE_ID, originSourceId: THIRD_SOURCE_ID },
+        { boxId: third.id, ownerSourceId: THIRD_SOURCE_ID, originSourceId: THIRD_SOURCE_ID },
         { boxId, ownerSourceId: KEPT_SOURCE_ID, originSourceId: KEPT_SOURCE_ID },
         { boxId: targetId, ownerSourceId: FORGOTTEN_SOURCE_ID, originSourceId: FORGOTTEN_SOURCE_ID },
+      ]);
+    });
+
+    it('gives each source box its own row and origins when a legacy origin crosses boxes', async () => {
+      const THIRD_SOURCE_ID = 'source-third';
+      const THIRD_SLUG = 'work-third';
+      await database.transaction([
+        createBoxStatement({
+          slug: THIRD_SLUG,
+          name: THIRD_SLUG,
+          description: null,
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          restricted: false,
+          at: VALID_FROM,
+        }),
+        createBoxStatement({
+          slug: MOVE_TARGET_SLUG,
+          name: MOVE_TARGET_SLUG,
+          description: null,
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          restricted: false,
+          at: VALID_FROM,
+        }),
+      ]);
+      await seedSource({ database, sourceId: THIRD_SOURCE_ID });
+      const third = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [THIRD_SLUG] });
+      if (third === null) throw new Error('Third box not seeded');
+      await database.run({ sql: 'UPDATE sources SET box_id = ? WHERE id = ?', params: [third.id, THIRD_SOURCE_ID] });
+      await insertEdgeBetween({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+      await citeEdge({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+      await legacyCrossBoxOrigin({ from: ana, to: bruno, sourceId: THIRD_SOURCE_ID });
+
+      const targetId = await moveForgottenSource();
+
+      expect(await originsOfEdgesFrom({ entityId: ana })).toEqual([
+        { boxId: targetId, ownerSourceId: FORGOTTEN_SOURCE_ID, originSourceId: FORGOTTEN_SOURCE_ID },
+        { boxId: third.id, ownerSourceId: THIRD_SOURCE_ID, originSourceId: THIRD_SOURCE_ID },
       ]);
     });
 
