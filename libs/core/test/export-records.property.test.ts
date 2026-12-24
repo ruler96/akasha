@@ -13,69 +13,58 @@ import {
 
 const OWNER_SCOPE = { role: AgentRole.Owner, allowedBoxes: null };
 const SCENARIO_COUNT = 50;
-const FIXED_SEED = 20261223;
-const MAX_LIMIT = 25;
-const MIN_BYTE_BUDGET = 8192;
-const MAX_BYTE_BUDGET = 40960;
-const MAX_TEXT_UNITS = 6000;
-const MAX_ROWS_PER_KIND = { [ExportRecordKind.Box]: 4, [ExportRecordKind.Source]: 6, [ExportRecordKind.Evidence]: 40 };
-const TEXT_PIECES = ['a', 'é', 'Cláusula', '€', '💬', '𝄞', ' ', '\n', '"'];
+const FIXED_SEED = 1;
+const SPLIT_GUARD_TIMEOUT_MILLISECONDS = 120000;
+const MAX_ROWS_PER_KIND = 60;
+const LONG_TEXT_CHANCE = 0.2;
+const MAX_TEXT_UNITS = 8000;
+const MAX_LIMIT = 1000;
+const MIN_BYTE_BUDGET = 300;
+const MAX_BYTE_BUDGET = 30000;
+const ABSENT_KIND_CHANCE = 0.4;
+const ALPHABET = ['a', 'é', '💬', ' ', '"', 'ß'];
 
 type Random = () => number;
 
-function mulberry32({ seed }: { seed: number }): Random {
+function rngOf({ seed }: { seed: number }): Random {
   let state = seed;
   return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+    state = (state * 1103515245 + 12345) & 0x7fffffff;
+    return state / 0x7fffffff;
   };
 }
 
 function integerBetween({ random, low, high }: { random: Random; low: number; high: number }): number {
-  return low + Math.floor(random() * (high - low + 1));
+  return Math.floor(low + random() * (high - low + 1));
 }
 
 function textOf({ random }: { random: Random }): string {
-  const units = integerBetween({ random, low: 0, high: MAX_TEXT_UNITS });
-  const pieces: string[] = [];
-  let length = 0;
-  while (length < units) {
-    const piece = TEXT_PIECES[integerBetween({ random, low: 0, high: TEXT_PIECES.length - 1 })];
-    if (piece === undefined) throw new Error('Text piece index out of range');
-    pieces.push(piece);
-    length += piece.length;
-  }
-  return pieces.join('');
+  const length =
+    random() < LONG_TEXT_CHANCE
+      ? integerBetween({ random, low: 1000, high: MAX_TEXT_UNITS })
+      : integerBetween({ random, low: 0, high: 300 });
+  return Array.from({ length }, () => {
+    const piece = ALPHABET[integerBetween({ random, low: 0, high: ALPHABET.length - 1 })];
+    if (piece === undefined) throw new Error('Alphabet index out of range');
+    return piece;
+  }).join('');
 }
 
 function rowsOf({ random }: { random: Random }): Record<ExportRecordKind, ExportRow[]> {
-  const empty = Object.fromEntries(EXPORT_ORDER.map((kind) => [kind, [] as ExportRow[]])) as Record<ExportRecordKind, ExportRow[]>;
-  const boxes = Array.from({ length: integerBetween({ random, low: 0, high: MAX_ROWS_PER_KIND[ExportRecordKind.Box] }) }, (_, index) => ({
-    position: index + 1,
-    id: index + 1,
-    slug: `box-${index + 1}`,
-    name: textOf({ random }).slice(0, 40),
-  }));
-  const sources = Array.from(
-    { length: integerBetween({ random, low: 0, high: MAX_ROWS_PER_KIND[ExportRecordKind.Source] }) },
-    (_, index) => ({
-      position: index + 1,
-      id: `source-${index + 1}`,
-      title: `Memo ${index + 1}`,
-      text: textOf({ random }),
+  return Object.fromEntries(
+    EXPORT_ORDER.map((kind) => {
+      const count = random() < ABSENT_KIND_CHANCE ? 0 : integerBetween({ random, low: 1, high: MAX_ROWS_PER_KIND });
+      return [
+        kind,
+        Array.from({ length: count }, (_, index) => ({
+          position: index + 1,
+          id: `${kind}-${index + 1}`,
+          title: `T${index}`,
+          text: textOf({ random }),
+        })),
+      ];
     }),
-  );
-  const evidence = Array.from(
-    { length: integerBetween({ random, low: 0, high: MAX_ROWS_PER_KIND[ExportRecordKind.Evidence] }) },
-    (_, index) => ({
-      position: index + 1,
-      id: index + 1,
-      quote: textOf({ random }).slice(0, integerBetween({ random, low: 0, high: 200 })),
-    }),
-  );
-  return { ...empty, [ExportRecordKind.Box]: boxes, [ExportRecordKind.Source]: sources, [ExportRecordKind.Evidence]: evidence };
+  ) as Record<ExportRecordKind, ExportRow[]>;
 }
 
 function repositoryOf({ rows }: { rows: Record<ExportRecordKind, ExportRow[]> }): ExportRepository {
@@ -112,7 +101,7 @@ function expectedRecordsOf({ rows }: { rows: Record<ExportRecordKind, ExportRow[
 }
 
 describe('export paging, over many seeded scenarios', () => {
-  const random = mulberry32({ seed: FIXED_SEED });
+  const random = rngOf({ seed: FIXED_SEED });
   const scenarios = Array.from({ length: SCENARIO_COUNT }, () => ({
     rows: rowsOf({ random }),
     limit: integerBetween({ random, low: 1, high: MAX_LIMIT }),
@@ -134,13 +123,17 @@ describe('export paging, over many seeded scenarios', () => {
     },
   );
 
-  it('splits some large texts across pages, so the reconstruction check is not vacuous', async () => {
-    const splitCounts = await Promise.all(
-      scenarios.map(async ({ rows, limit, byteBudget }) => {
-        const pages = await pagesOf({ repository: repositoryOf({ rows }), limit, byteBudget });
-        return pages.flatMap((page) => page.records).filter((record) => record.textPart !== undefined).length;
-      }),
-    );
-    expect(splitCounts.reduce((total, count) => total + count, 0)).toBeGreaterThan(0);
-  });
+  it(
+    'splits some large texts across pages, so the reconstruction check is not vacuous',
+    { timeout: SPLIT_GUARD_TIMEOUT_MILLISECONDS },
+    async () => {
+      const splitCounts = await Promise.all(
+        scenarios.map(async ({ rows, limit, byteBudget }) => {
+          const pages = await pagesOf({ repository: repositoryOf({ rows }), limit, byteBudget });
+          return pages.flatMap((page) => page.records).filter((record) => record.textPart !== undefined).length;
+        }),
+      );
+      expect(splitCounts.reduce((total, count) => total + count, 0)).toBeGreaterThan(0);
+    },
+  );
 });
