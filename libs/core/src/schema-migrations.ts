@@ -3,6 +3,7 @@ import { CHUNK_JUDGMENT_SCHEMA_SQL, EDGE_ORIGIN_PROMPT_VERSION_SQL, LATEST_JUDGM
 import { ENTITY_MERGE_LEDGER_SCHEMA_SQL } from './entity-merge-ledger-schema';
 import { LEGACY_TABLES_DROP_SQL } from './legacy-tables-drop-schema';
 import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
+import { EDGE_JOB_REJECTIONS_SCHEMA_SQL } from './edge-job-rejections-schema';
 import { EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL, EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
 import { SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL } from './embedding-failure-schema';
 import { GRAPH_SCHEMA_SQL } from './graph-schema';
@@ -76,4 +77,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   EDGE_ORIGIN_PROMPT_VERSION_SQL,
   RESTORE_BUFFER_IDENTITY_SQL,
   RESTORE_BUFFER_RECORD_IDENTITY_SQL,
+  EDGE_JOB_REJECTIONS_SCHEMA_SQL,
 ];

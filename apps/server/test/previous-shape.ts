@@ -8,6 +8,7 @@ const PREVIOUS_SHAPE_TABLES = [
   'entity_names',
   'edge_origins',
   'edge_chunk_judgments',
+  'edge_job_rejections',
   'edge_jobs',
   'handoff_pickups',
   'handoffs',

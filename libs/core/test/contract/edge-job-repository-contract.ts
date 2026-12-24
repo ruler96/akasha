@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { EdgeJobState } from '../../src/edge-job';
+import { EdgeRejectionReason } from '../../src/edge-extractor-port';
 import type { DueEdgeJob, EdgeJobRepository, NewEdgeJob } from '../../src/edge-job-repository';
 import type { UnitOfWork } from '../../src/unit-of-work';
 
@@ -170,5 +171,23 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     expect(await repository.queuedKeys({ model: MODEL })).toEqual([{ sourceId: FIRST_SOURCE, contentSha256: CONTENT }]);
     await unitOfWork.commit({ operations: [repository.deleteForSourceOperation({ sourceId: FIRST_SOURCE })] });
     expect(await repository.queuedKeys({ model: MODEL })).toEqual([]);
+  });
+
+  it('adds up the rejections of each job by reason, and counts them across jobs', async () => {
+    const { repository, unitOfWork } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
+    const [firstJob, secondJob] = await repository.dueJobs({ limit: 2 });
+    if (firstJob === undefined || secondJob === undefined) throw new Error(NO_JOB_MESSAGE);
+    await unitOfWork.commit({
+      operations: [
+        repository.rejectionOperation({ edgeJobId: firstJob.id, rejection: { reason: EdgeRejectionReason.Evidence, count: 1 } }),
+        repository.rejectionOperation({ edgeJobId: firstJob.id, rejection: { reason: EdgeRejectionReason.Evidence, count: 2 } }),
+        repository.rejectionOperation({ edgeJobId: secondJob.id, rejection: { reason: EdgeRejectionReason.Ungrounded, count: 4 } }),
+      ],
+    });
+    expect(await repository.rejectionCountsByReason()).toEqual([
+      { reason: EdgeRejectionReason.Evidence, count: 3 },
+      { reason: EdgeRejectionReason.Ungrounded, count: 4 },
+    ]);
   });
 }

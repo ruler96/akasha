@@ -1,4 +1,5 @@
 import { EdgeJobState } from './edge-job';
+import { mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
 import type { DueEdgeJob, EdgeJobCount, EdgeJobFailure, EdgeJobKey, EdgeJobRepository, NewEdgeJob } from './edge-job-repository';
 import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
 
@@ -14,6 +15,7 @@ type StoredEdgeJob = {
   costUsd: number;
   startedAt: string | null;
   updatedAt: string;
+  rejections: EdgeRejection[];
 };
 
 function isRequeueableFailure({ job, skippedReasonPrefix }: { job: StoredEdgeJob; skippedReasonPrefix: string }): boolean {
@@ -49,6 +51,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
       costUsd: 0,
       startedAt: null,
       updatedAt: job.at,
+      rejections: [],
     };
     jobs = [...jobs, stored];
     return stored;
@@ -162,6 +165,30 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         change: (job) => ({ ...job, state, attempts, lastError, costUsd: job.costUsd + costUsd, updatedAt: at }),
       });
     },
+    rejectionOperation: ({ edgeJobId, rejection }): WriteOperation => {
+      let previousRejections: EdgeRejection[] = [];
+      return memoryWriteOperationOf({
+        apply: () => {
+          updateWhere({
+            matches: (job) => job.id === edgeJobId,
+            change: (job) => {
+              previousRejections = job.rejections;
+              return { ...job, rejections: mergeRejectionsOf({ rejections: [...job.rejections, rejection] }) };
+            },
+          });
+        },
+        revert: () => {
+          updateWhere({
+            matches: (job) => job.id === edgeJobId,
+            change: (job) => ({ ...job, rejections: previousRejections }),
+          });
+        },
+      });
+    },
+    rejectionCountsByReason: async (): Promise<EdgeRejection[]> =>
+      mergeRejectionsOf({ rejections: jobs.flatMap((job) => job.rejections) }).sort((first, second) =>
+        first.reason < second.reason ? -1 : 1,
+      ),
     countByState: async (): Promise<EdgeJobCount[]> =>
       Object.values(EdgeJobState)
         .map((state) => ({ state, count: jobs.filter((job) => job.state === state).length }))

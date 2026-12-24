@@ -4,6 +4,7 @@ import {
   defaultBoxSlug,
   Domain,
   EdgeEligibility,
+  EdgeRejectionReason,
   EdgeJobState,
   MediaType,
   Sensitivity,
@@ -19,6 +20,19 @@ import { EDGE_BACKLOG_MAX_LIMIT } from '../src/constants';
 
 const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
 
+const NO_REJECTED: Record<EdgeRejectionReason, number> = {
+  [EdgeRejectionReason.From]: 0,
+  [EdgeRejectionReason.Relation]: 0,
+  [EdgeRejectionReason.Label]: 0,
+  [EdgeRejectionReason.To]: 0,
+  [EdgeRejectionReason.Evidence]: 0,
+  [EdgeRejectionReason.ValidFrom]: 0,
+  [EdgeRejectionReason.Confidence]: 0,
+  [EdgeRejectionReason.Unreadable]: 0,
+  [EdgeRejectionReason.Ungrounded]: 0,
+  [EdgeRejectionReason.Placeholder]: 0,
+  [EdgeRejectionReason.SelfLink]: 0,
+};
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
@@ -87,6 +101,7 @@ describe('edge extraction backlog tool', () => {
       alreadyQueued: 0,
       ineligible: 1,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 1 },
+      rejectedByReason: NO_REJECTED,
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
@@ -95,6 +110,7 @@ describe('edge extraction backlog tool', () => {
       alreadyQueued: 1,
       ineligible: 1,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 1 },
+      rejectedByReason: NO_REJECTED,
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
@@ -112,6 +128,7 @@ describe('edge extraction backlog tool', () => {
       alreadyQueued: 0,
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
+      rejectedByReason: NO_REJECTED,
       remaining: 1,
       byJudgedKind: NO_JUDGED_KINDS,
     });
@@ -120,6 +137,7 @@ describe('edge extraction backlog tool', () => {
       alreadyQueued: 1,
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
+      rejectedByReason: NO_REJECTED,
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
@@ -128,6 +146,7 @@ describe('edge extraction backlog tool', () => {
       alreadyQueued: 2,
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
+      rejectedByReason: NO_REJECTED,
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });

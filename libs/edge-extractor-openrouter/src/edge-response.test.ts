@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EdgeConfidence, RelationKind } from '@akasha/core';
+import { EdgeConfidence, EdgeRejectionReason, RelationKind } from '@akasha/core';
 import { acceptedEdgesOf, chunkEdgeResponseSchema } from './edge-response';
 
 const EDGE = {
@@ -32,6 +32,15 @@ describe('chunk edge response schema', () => {
     expect(acceptedEdgesOf({ rawEdges: [{ ...EDGE, confidence: 'high' }] })).toEqual({
       edges: [],
       rejections: [{ reason: 'confidence', count: 1 }],
+    });
+  });
+});
+
+describe('an edge the model wrote in no readable shape', () => {
+  it('is counted as unreadable, not under a generic edge reason', () => {
+    expect(acceptedEdgesOf({ rawEdges: ['not an edge'] })).toEqual({
+      edges: [],
+      rejections: [{ reason: EdgeRejectionReason.Unreadable, count: 1 }],
     });
   });
 });

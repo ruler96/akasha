@@ -11,7 +11,21 @@ export enum EdgeExtractionFailureReason {
   Unauthorized = 'Unauthorized',
 }
 
-export type EdgeRejection = { reason: string; count: number };
+export enum EdgeRejectionReason {
+  From = 'from',
+  Relation = 'relation',
+  Label = 'label',
+  To = 'to',
+  Evidence = 'evidence',
+  ValidFrom = 'validFrom',
+  Confidence = 'confidence',
+  Unreadable = 'unreadable',
+  Ungrounded = 'ungrounded',
+  Placeholder = 'placeholder',
+  SelfLink = 'selfLink',
+}
+
+export type EdgeRejection = { reason: EdgeRejectionReason; count: number };
 
 export type EdgeExtraction = { edges: ProposedEdge[]; rejections: EdgeRejection[]; costUsd: number };
 

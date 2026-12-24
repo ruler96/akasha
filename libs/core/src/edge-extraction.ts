@@ -10,6 +10,7 @@ import {
   EDGE_WINDOW_OVERLAP_CHARACTERS,
 } from './constants';
 import { SENSITIVITY_ORDER } from './policy';
+import { EdgeRejectionReason, mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
 import { EdgeConfidence } from './graph-enums';
 import { normalizeText } from './text';
 
@@ -75,12 +76,22 @@ function isGroundedIn({ edge, window }: { edge: ProposedEdge; window: string }):
   return normalizeText({ text: window }).includes(normalizeText({ text: edge.evidence }));
 }
 
-export function keptEdgesOf({ edges, window }: { edges: ProposedEdge[]; window: string }): ProposedEdge[] {
-  return edges.filter(
-    (edge) =>
-      isGroundedIn({ edge, window }) &&
-      !isPlaceholderName({ name: edge.from }) &&
-      !isPlaceholderName({ name: edge.to }) &&
-      !isSelfLink({ edge }),
-  );
+function screeningReasonOf({ edge, window }: { edge: ProposedEdge; window: string }): EdgeRejectionReason | null {
+  if (!isGroundedIn({ edge, window })) return EdgeRejectionReason.Ungrounded;
+  if (isPlaceholderName({ name: edge.from }) || isPlaceholderName({ name: edge.to })) return EdgeRejectionReason.Placeholder;
+  if (isSelfLink({ edge })) return EdgeRejectionReason.SelfLink;
+  return null;
+}
+
+export function screenedEdgesOf({ edges, window }: { edges: ProposedEdge[]; window: string }): {
+  edges: ProposedEdge[];
+  rejections: EdgeRejection[];
+} {
+  const screenings = edges.map((edge) => ({ edge, reason: screeningReasonOf({ edge, window }) }));
+  return {
+    edges: screenings.filter(({ reason }) => reason === null).map(({ edge }) => edge),
+    rejections: mergeRejectionsOf({
+      rejections: screenings.flatMap(({ reason }) => (reason === null ? [] : [{ reason, count: 1 }])),
+    }),
+  };
 }

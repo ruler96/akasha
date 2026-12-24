@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind, Sensitivity } from './contract';
 import { EdgeConfidence } from './graph-enums';
+import { EdgeRejectionReason } from './edge-extractor-port';
 import {
   edgeEligibilityOf,
   EdgeEligibility,
   isEligibleForChunkJudgment,
-  keptEdgesOf,
+  screenedEdgesOf,
   redactedTextOf,
   textWindowsOf,
 } from './edge-extraction';
@@ -101,21 +102,30 @@ describe('the rule filter', () => {
     ...overrides,
   });
 
-  it('keeps an edge whose evidence is a literal span of the window', () => {
-    expect(keptEdgesOf({ edges: [edge({})], window: NOTE })).toHaveLength(1);
+  it('keeps an edge whose evidence is a literal span of the window, with no rejection', () => {
+    expect(screenedEdgesOf({ edges: [edge({})], window: NOTE })).toEqual({ edges: [edge({})], rejections: [] });
   });
 
-  it('drops an edge whose evidence is altered', () => {
-    expect(keptEdgesOf({ edges: [edge({ evidence: 'sócia da Brisa Tech' })], window: NOTE })).toEqual([]);
+  it('drops an edge whose evidence is altered, and counts it as ungrounded', () => {
+    expect(screenedEdgesOf({ edges: [edge({ evidence: 'sócia da Brisa Tech' })], window: NOTE })).toEqual({
+      edges: [],
+      rejections: [{ reason: EdgeRejectionReason.Ungrounded, count: 1 }],
+    });
   });
 
-  it('drops an edge with a placeholder on either side, with or without accents or case', () => {
-    expect(keptEdgesOf({ edges: [edge({ from: 'Ela' })], window: `Ela é sócia da Brisa Tecnologia. ${NOTE}` })).toEqual([]);
-    expect(keptEdgesOf({ edges: [edge({ to: 'Você' })], window: 'sócia da Brisa Tecnologia, você' })).toEqual([]);
-    expect(keptEdgesOf({ edges: [edge({ from: 'Sócio' })], window: NOTE })).toEqual([]);
+  it('drops an edge with a placeholder on either side, with or without accents or case, and counts it as a placeholder', () => {
+    expect(screenedEdgesOf({ edges: [edge({ from: 'Ela' })], window: `Ela é sócia da Brisa Tecnologia. ${NOTE}` })).toEqual({
+      edges: [],
+      rejections: [{ reason: EdgeRejectionReason.Placeholder, count: 1 }],
+    });
+    expect(screenedEdgesOf({ edges: [edge({ to: 'Você' })], window: 'sócia da Brisa Tecnologia, você' }).edges).toEqual([]);
+    expect(screenedEdgesOf({ edges: [edge({ from: 'Sócio' })], window: NOTE }).edges).toEqual([]);
   });
 
-  it('drops a self-link, with names that differ only in accents or case', () => {
-    expect(keptEdgesOf({ edges: [edge({ from: 'Brisa Tecnologia', to: 'brisa tecnologia' })], window: NOTE })).toEqual([]);
+  it('drops a self-link, with names that differ only in accents or case, and counts it as a self-link', () => {
+    expect(screenedEdgesOf({ edges: [edge({ from: 'Brisa Tecnologia', to: 'brisa tecnologia' })], window: NOTE })).toEqual({
+      edges: [],
+      rejections: [{ reason: EdgeRejectionReason.SelfLink, count: 1 }],
+    });
   });
 });

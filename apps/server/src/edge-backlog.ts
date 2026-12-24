@@ -1,6 +1,7 @@
 import {
   ChunkKind,
   EdgeEligibility,
+  EdgeRejectionReason,
   edgeEligibilityOf,
   judgedKindCountsOf,
   type ChunkJudgmentRepository,
@@ -10,6 +11,7 @@ import {
   type EdgeIneligibility,
   type EdgeJobKey,
   type EdgeJobRepository,
+  type EdgeRejection,
   type ChunkJudgmentIdentity,
   type EdgeSourceCatalog,
   type Sensitivity,
@@ -22,6 +24,7 @@ export type EdgeBacklog = {
   alreadyQueued: number;
   ineligible: number;
   ineligibleByReason: Record<EdgeIneligibility, number>;
+  rejectedByReason: Record<EdgeRejectionReason, number>;
   remaining: number;
   byJudgedKind: Record<ChunkKind, KindVisibilityCounts>;
 };
@@ -38,6 +41,20 @@ type BacklogTally = {
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
+};
+
+const NO_REJECTED: Record<EdgeRejectionReason, number> = {
+  [EdgeRejectionReason.From]: 0,
+  [EdgeRejectionReason.Relation]: 0,
+  [EdgeRejectionReason.Label]: 0,
+  [EdgeRejectionReason.To]: 0,
+  [EdgeRejectionReason.Evidence]: 0,
+  [EdgeRejectionReason.ValidFrom]: 0,
+  [EdgeRejectionReason.Confidence]: 0,
+  [EdgeRejectionReason.Unreadable]: 0,
+  [EdgeRejectionReason.Ungrounded]: 0,
+  [EdgeRejectionReason.Placeholder]: 0,
+  [EdgeRejectionReason.SelfLink]: 0,
 };
 
 const EMPTY_TALLY: BacklogTally = { ineligibleByReason: NO_INELIGIBLE, alreadyQueued: 0, pendingCount: 0, pending: [] };
@@ -125,6 +142,13 @@ async function scanBacklogOf({
   });
 }
 
+function rejectionsByReasonOf({ rejections }: { rejections: EdgeRejection[] }): Record<EdgeRejectionReason, number> {
+  return rejections.reduce(
+    (counts, rejection) => ({ ...counts, [rejection.reason]: counts[rejection.reason] + rejection.count }),
+    NO_REJECTED,
+  );
+}
+
 export async function enqueueEdgeBacklogOf({
   edgeSources,
   edgeJobs,
@@ -156,11 +180,13 @@ export async function enqueueEdgeBacklogOf({
     })),
   });
   const tallies = await chunkJudgments.countWinningByKind();
+  const rejections = await edgeJobs.rejectionCountsByReason();
   return {
     enqueued: tally.pending.length,
     alreadyQueued: tally.alreadyQueued,
     ineligible: ineligibleTotalOf({ ineligibleByReason: tally.ineligibleByReason }),
     ineligibleByReason: tally.ineligibleByReason,
+    rejectedByReason: rejectionsByReasonOf({ rejections }),
     remaining: tally.pendingCount - tally.pending.length,
     byJudgedKind: judgedKindCountsOf({ tallies, ignoredKinds: ignoredChunkKinds }),
   };
