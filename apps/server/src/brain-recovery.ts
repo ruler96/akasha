@@ -94,11 +94,16 @@ export async function restoreBrainOf({
     at,
   });
   const failure = await restoreFailureOf({ brain, bookmark });
-  if (failure === null) {
-    await events.settle({ eventId, status: BrainRecoveryStatus.Completed, failure: null });
-    return { status: BrainRecoveryStatus.Completed, bookmark };
+  try {
+    await events.settle({
+      eventId,
+      status: failure === null ? BrainRecoveryStatus.Completed : BrainRecoveryStatus.Failed,
+      failure,
+    });
+  } catch {
+    return { status: BrainRecoveryStatus.Failed, failure: BrainRecoveryFailure.Settle };
   }
-  await events.settle({ eventId, status: BrainRecoveryStatus.Failed, failure });
+  if (failure === null) return { status: BrainRecoveryStatus.Completed, bookmark };
   return { status: BrainRecoveryStatus.Failed, failure };
 }
 

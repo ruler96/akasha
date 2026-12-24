@@ -40,10 +40,12 @@ function eventsOf({
   calls,
   recorded,
   recordFails = false,
+  settleFails = false,
 }: {
   calls: string[];
   recorded: RecoveryEvent[];
   recordFails?: boolean;
+  settleFails?: boolean;
 }): RecoveryEvents {
   return {
     ownerExists: async () => true,
@@ -55,6 +57,7 @@ function eventsOf({
     },
     settle: async ({ status, failure }) => {
       calls.push(`settle:${status}:${failure}`);
+      if (settleFails) throw UNEXPECTED_ERROR;
     },
   };
 }
@@ -149,6 +152,21 @@ describe('restore', () => {
       }),
     ).rejects.toThrow(UNEXPECTED_ERROR.message);
     expect(calls).toEqual([`record:${BrainRecoveryStatus.Armed}`]);
+  });
+
+  it('answers settle when the armed restore cannot be settled, after the brain was armed', async () => {
+    const calls: string[] = [];
+    const outcome = await restoreBrainOf({
+      brain: brainOf({ calls, behaviour: { restartError: RESTART_ABORT } }),
+      events: eventsOf({ calls, recorded: [], settleFails: true }),
+      ownerId: OWNER_ID,
+      bookmark: BOOKMARK,
+      reason: REASON,
+      requestedBy: REQUESTED_BY,
+      at: AT,
+    });
+    expect(outcome).toEqual({ status: BrainRecoveryStatus.Failed, failure: BrainRecoveryFailure.Settle });
+    expect(calls).toContain(`armRestore:${BOOKMARK}`);
   });
 
   it('settles as failed on arm and does not restart', async () => {

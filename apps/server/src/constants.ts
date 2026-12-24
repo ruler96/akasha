@@ -194,6 +194,7 @@ export const HTML_LINE_BREAKS_PATTERN = /\n+/g;
 export const OPERATOR_ROUTE = '/operator/owner-deletion';
 export const BRAIN_RECOVERY_ROUTE = '/operator/brain-recovery';
 export const BRAIN_RESTART_REASON = 'point-in-time restore';
+export const RECOVERY_RECORD_NOT_UPDATED_MESSAGE = 'restore armed, record not updated: check the brain';
 export const OAUTH_KEY_SEPARATOR = ':';
 export const OAUTH_GRANT_KEY_PREFIX = 'grant';
 export const OAUTH_TOKEN_KEY_PREFIX = 'token';

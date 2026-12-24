@@ -2,6 +2,7 @@ import type { Clock, TimingSafeComparer } from '@akasha/core';
 import { z } from 'zod';
 import { bookmarkBrainOf, restoreBrainOf, type RecoveryBrain, type RecoveryEvents, type RecoveryOutcome } from './brain-recovery';
 import { operatorTokenOf } from './config';
+import { RECOVERY_RECORD_NOT_UPDATED_MESSAGE } from './constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMethod, HttpStatus } from './enums';
 import { isAuthorized } from './operator-route';
 import { readJsonBody } from './request-body';
@@ -108,7 +109,12 @@ function failureResponseOf({
   failure: BrainRecoveryFailure;
 }): Response {
   return jsonResponse({
-    body: { ownerId, kind, status: BrainRecoveryStatus.Failed, failure },
+    body: { ownerId, kind, status: BrainRecoveryStatus.Failed, failure, message: messageOf({ failure }) },
     status: HttpStatus.InternalServerError,
   });
+}
+
+function messageOf({ failure }: { failure: BrainRecoveryFailure }): string | null {
+  if (failure === BrainRecoveryFailure.Settle) return RECOVERY_RECORD_NOT_UPDATED_MESSAGE;
+  return null;
 }

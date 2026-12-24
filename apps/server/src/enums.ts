@@ -83,6 +83,7 @@ export enum BrainRecoveryFailure {
   Arm = 'arm',
   Restart = 'restart',
   Confirm = 'confirm',
+  Settle = 'settle',
 }
 
 export enum OwnerDeletionMode {

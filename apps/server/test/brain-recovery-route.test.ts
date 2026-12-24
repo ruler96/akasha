@@ -206,6 +206,7 @@ describe('brain recovery route, bookmark', () => {
       kind: BrainRecoveryKind.Bookmark,
       status: BrainRecoveryStatus.Failed,
       failure: BrainRecoveryFailure.Bookmark,
+      message: null,
     });
     expect(await rowsOf({ ownerId: owner.ownerId })).toEqual([]);
   });
@@ -277,6 +278,33 @@ describe('brain recovery route, restore', () => {
     expect(response.status).toBe(HttpStatus.InternalServerError);
     expect(await response.json()).toMatchObject({ failure: BrainRecoveryFailure.Store });
     expect(calls).toEqual(freshCalls());
+  });
+
+  it('says the restore is armed and its record not updated when settling fails after arming', async () => {
+    const owner = await createOwner();
+    const calls = freshCalls();
+    const settleFailingEvents: RecoveryEvents = {
+      ...d1BrainRecoveryEventsOf({ directory: env.DIRECTORY }),
+      settle: async () => {
+        throw UNEXPECTED_ERROR;
+      },
+    };
+    const response = await callRoute({
+      body: restoreBody({ owner, bookmark: FAKE_BOOKMARK }),
+      calls,
+      behaviour: { restartError: RESTART_ABORT },
+      events: settleFailingEvents,
+    });
+    expect(response.status).toBe(HttpStatus.InternalServerError);
+    expect(await response.json()).toEqual({
+      ownerId: owner.ownerId,
+      kind: BrainRecoveryKind.Restore,
+      status: BrainRecoveryStatus.Failed,
+      failure: BrainRecoveryFailure.Settle,
+      message: 'restore armed, record not updated: check the brain',
+    });
+    expect(calls.armed).toEqual([FAKE_BOOKMARK]);
+    expect(await rowsOf({ ownerId: owner.ownerId })).toMatchObject([{ status: BrainRecoveryStatus.Armed, failure: null }]);
   });
 
   it('settles the restore as failed with arm when arming fails, and does not restart', async () => {
