@@ -22,9 +22,17 @@ export async function databaseWithBox(): Promise<NodeSqliteDatabase> {
   return database;
 }
 
-export async function seedSource({ database, sourceId }: { database: NodeSqliteDatabase; sourceId: string }): Promise<void> {
-  const box = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [BOX_SLUG] });
-  if (box === null) throw new Error(`Box not seeded: ${BOX_SLUG}`);
+export async function seedSource({
+  database,
+  sourceId,
+  boxSlug = BOX_SLUG,
+}: {
+  database: NodeSqliteDatabase;
+  sourceId: string;
+  boxSlug?: string;
+}): Promise<void> {
+  const box = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [boxSlug] });
+  if (box === null) throw new Error(`Box not seeded: ${boxSlug}`);
   await database.transaction(
     intakeStatements({
       sourceId,
