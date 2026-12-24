@@ -49,7 +49,7 @@ import {
 const billingSchema = z.object({ usage: z.object({ cost: z.number() }) });
 
 const completionSchema = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string() }), finish_reason: z.string() })),
+  choices: z.array(z.object({ message: z.object({ content: z.string() }), finish_reason: z.string().nullish() })),
 });
 
 type OpenRouterCompletion = { content: string; costUsd: number };

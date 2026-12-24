@@ -176,6 +176,24 @@ describe('OpenRouter edge extractor failures', () => {
     expect(result).toEqual({ reason: EdgeExtractionFailureReason.Truncated, costUsd: COST_USD, invalidPath: null });
   });
 
+  it('reads a reply without a finish reason, or with a null one, as a complete answer', async () => {
+    const withoutReason = await extractionOf({
+      respond: () =>
+        new Response(JSON.stringify({ choices: [{ message: { content: VALID_CONTENT } }], usage: { cost: COST_USD } }), { status: 200 }),
+    });
+    const nullReason = await extractionOf({
+      respond: () =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: VALID_CONTENT }, finish_reason: null }], usage: { cost: COST_USD } }),
+          { status: 200 },
+        ),
+    });
+    expect(withoutReason).toMatchObject({ costUsd: COST_USD });
+    expect(withoutReason).not.toHaveProperty('reason');
+    expect(nullReason).toMatchObject({ costUsd: COST_USD });
+    expect(nullReason).not.toHaveProperty('reason');
+  });
+
   it('retries once when the reply has no choices, and keeps the edges of the retry', async () => {
     let calls = 0;
     const { extractor, requests } = extractorWith({
