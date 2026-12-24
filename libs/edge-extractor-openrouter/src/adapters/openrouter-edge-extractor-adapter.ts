@@ -10,6 +10,8 @@ import {
   type EdgeExtractor,
 } from '@akasha/core';
 import {
+  INVALID_JSON_PATH,
+  MISSING_CHOICE_PATH,
   OPENROUTER_CHAT_COMPLETIONS_PATH,
   OPENROUTER_EDGE_MAX_TOKENS,
   OPENROUTER_EDGE_MODEL,
@@ -18,6 +20,7 @@ import {
   OPENROUTER_RATE_LIMITED_STATUS,
   OPENROUTER_TIMEOUT_ERROR_NAMES,
   OPENROUTER_UNAUTHORIZED_STATUSES,
+  ROOT_INVALID_PATH,
 } from '../constants';
 import {
   CHUNK_EDGE_PROMPT_VERSION,
@@ -30,9 +33,11 @@ import {
   CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
   CHUNK_KIND_RESPONSE_JSON_SCHEMA,
   EDGE_RESPONSE_JSON_SCHEMA,
+  acceptedEdgesOf,
   chunkEdgeResponseSchema,
   chunkKindResponseSchema,
   edgeResponseSchema,
+  firstFieldOf,
 } from '../edge-response';
 import { OpenRouterDataCollection, OpenRouterReasoningEffort, OpenRouterResponseFormatType } from '../openrouter-enums';
 
@@ -74,14 +79,26 @@ function failureReasonOfError({ error }: { error: unknown }): EdgeExtractionFail
   return EdgeExtractionFailureReason.Unavailable;
 }
 
-export function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: string }): T | null {
+type ParseResult<T> = { value: T } | { invalidPath: string };
+
+function unpaidFailureOf({ reason }: { reason: EdgeExtractionFailureReason }): EdgeExtractionFailure {
+  return { reason, costUsd: 0, invalidPath: null };
+}
+
+function invalidResponseOf({ costUsd, invalidPath }: { costUsd: number; invalidPath: string }): EdgeExtractionFailure {
+  return { reason: EdgeExtractionFailureReason.InvalidResponse, costUsd, invalidPath };
+}
+
+export function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: string }): ParseResult<T> {
+  let json: unknown;
   try {
-    const parsed = schema.safeParse(JSON.parse(text));
-    if (!parsed.success) return null;
-    return parsed.data;
+    json = JSON.parse(text);
   } catch {
-    return null;
+    return { invalidPath: INVALID_JSON_PATH };
   }
+  const parsed = schema.safeParse(json);
+  if (parsed.success) return { value: parsed.data };
+  return { invalidPath: firstFieldOf({ error: parsed.error, fallback: ROOT_INVALID_PATH }) };
 }
 
 export async function openRouterCompletionOf({
@@ -110,16 +127,17 @@ export async function openRouterCompletionOf({
       signal: AbortSignal.timeout(OPENROUTER_EDGE_REQUEST_TIMEOUT_MILLISECONDS),
     });
   } catch (error) {
-    return { reason: failureReasonOfError({ error }) };
+    return unpaidFailureOf({ reason: failureReasonOfError({ error }) });
   }
-  if (response.status === OPENROUTER_RATE_LIMITED_STATUS) return { reason: EdgeExtractionFailureReason.RateLimited };
-  if (OPENROUTER_UNAUTHORIZED_STATUSES.includes(response.status)) return { reason: EdgeExtractionFailureReason.Unauthorized };
-  if (!response.ok) return { reason: EdgeExtractionFailureReason.Unavailable };
-  const completion = parseWithSchemaOf({ schema: completionSchema, text: await response.text() });
-  if (completion === null) return { reason: EdgeExtractionFailureReason.InvalidResponse };
-  const [choice] = completion.choices;
-  if (choice === undefined) return { reason: EdgeExtractionFailureReason.InvalidResponse };
-  return { content: choice.message.content, costUsd: completion.usage.cost };
+  if (response.status === OPENROUTER_RATE_LIMITED_STATUS) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.RateLimited });
+  if (OPENROUTER_UNAUTHORIZED_STATUSES.includes(response.status))
+    return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unauthorized });
+  if (!response.ok) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unavailable });
+  const parsedCompletion = parseWithSchemaOf({ schema: completionSchema, text: await response.text() });
+  if ('invalidPath' in parsedCompletion) return invalidResponseOf({ costUsd: 0, invalidPath: parsedCompletion.invalidPath });
+  const [choice] = parsedCompletion.value.choices;
+  if (choice === undefined) return invalidResponseOf({ costUsd: 0, invalidPath: MISSING_CHOICE_PATH });
+  return { content: choice.message.content, costUsd: parsedCompletion.value.usage.cost };
 }
 
 export function openRouterEdgeExtractorOf({
@@ -147,8 +165,8 @@ export function openRouterEdgeExtractorOf({
       });
       if ('reason' in completion) return completion;
       const answer = parseWithSchemaOf({ schema: edgeResponseSchema, text: completion.content });
-      if (answer === null) return { reason: EdgeExtractionFailureReason.InvalidResponse };
-      return { edges: answer.edges, costUsd: completion.costUsd };
+      if ('invalidPath' in answer) return invalidResponseOf({ costUsd: completion.costUsd, invalidPath: answer.invalidPath });
+      return { ...acceptedEdgesOf({ rawEdges: answer.value.edges }), costUsd: completion.costUsd };
     },
   };
 }
@@ -179,8 +197,8 @@ export function openRouterChunkEdgeExtractorOf({
       });
       if ('reason' in completion) return completion;
       const answer = parseWithSchemaOf({ schema: chunkEdgeResponseSchema, text: completion.content });
-      if (answer === null) return { reason: EdgeExtractionFailureReason.InvalidResponse };
-      return { kind: answer.kind, edges: answer.edges, costUsd: completion.costUsd };
+      if ('invalidPath' in answer) return invalidResponseOf({ costUsd: completion.costUsd, invalidPath: answer.invalidPath });
+      return { kind: answer.value.kind, ...acceptedEdgesOf({ rawEdges: answer.value.edges }), costUsd: completion.costUsd };
     },
   };
 }
@@ -211,8 +229,8 @@ export function openRouterChunkKindJudgeOf({
       });
       if ('reason' in completion) return completion;
       const answer = parseWithSchemaOf({ schema: chunkKindResponseSchema, text: completion.content });
-      if (answer === null) return { reason: EdgeExtractionFailureReason.InvalidResponse };
-      return { kind: answer.kind, costUsd: completion.costUsd };
+      if ('invalidPath' in answer) return invalidResponseOf({ costUsd: completion.costUsd, invalidPath: answer.invalidPath });
+      return { kind: answer.value.kind, costUsd: completion.costUsd };
     },
   };
 }

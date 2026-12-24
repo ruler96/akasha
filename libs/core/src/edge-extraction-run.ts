@@ -29,7 +29,8 @@ async function extractWindowOf({
 }): Promise<EdgeExtraction | EdgeExtractionFailure> {
   const firstResult = await extractor.extract({ text: window, language });
   if (!isInvalidResponse({ result: firstResult })) return firstResult;
-  return extractor.extract({ text: window, language });
+  const retryResult = await extractor.extract({ text: window, language });
+  return { ...retryResult, costUsd: retryResult.costUsd + firstResult.costUsd };
 }
 
 function groundedEdgesOf({ window, result }: { window: string; result: EdgeExtraction | EdgeExtractionFailure }): ProposedEdge[] {
@@ -38,7 +39,6 @@ function groundedEdgesOf({ window, result }: { window: string; result: EdgeExtra
 }
 
 function costOf({ result }: { result: EdgeExtraction | EdgeExtractionFailure }): number {
-  if (isEdgeExtractionFailure(result)) return 0;
   return result.costUsd;
 }
 

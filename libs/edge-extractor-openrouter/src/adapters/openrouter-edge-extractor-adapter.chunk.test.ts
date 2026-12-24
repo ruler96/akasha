@@ -31,7 +31,7 @@ function extractionOf({ respond }: { respond: () => Response }) {
 describe('OpenRouter chunk edge extractor', () => {
   it('returns the kind the model gave, its validated edges and the cost of the call', async () => {
     const { outcome } = extractionOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: OPENROUTER_TEST_COST_USD }) });
-    expect(await outcome).toEqual({ kind: ChunkKind.PersonalNote, edges: [EDGE], costUsd: OPENROUTER_TEST_COST_USD });
+    expect(await outcome).toEqual({ kind: ChunkKind.PersonalNote, edges: [EDGE], rejections: [], costUsd: OPENROUTER_TEST_COST_USD });
   });
 
   it('sends one chunk with the pinned model, the chunk schema, the data policy and the bearer key', async () => {
@@ -59,19 +59,64 @@ describe('OpenRouter chunk edge extractor', () => {
       .outcome;
     const unjudged = await extractionOf({ respond: () => completionOf({ content: unjudgedKind, costUsd: OPENROUTER_TEST_COST_USD }) })
       .outcome;
-    expect(unknown).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
-    expect(unjudged).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
+    expect(unknown).toEqual({
+      reason: EdgeExtractionFailureReason.InvalidResponse,
+      costUsd: OPENROUTER_TEST_COST_USD,
+      invalidPath: 'kind',
+    });
+    expect(unjudged).toEqual({
+      reason: EdgeExtractionFailureReason.InvalidResponse,
+      costUsd: OPENROUTER_TEST_COST_USD,
+      invalidPath: 'kind',
+    });
   });
 
   it('reports a missing kind as InvalidResponse', async () => {
     const content = JSON.stringify({ edges: [EDGE] });
     const { outcome } = extractionOf({ respond: () => completionOf({ content, costUsd: OPENROUTER_TEST_COST_USD }) });
-    expect(await outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
+    expect(await outcome).toEqual({
+      reason: EdgeExtractionFailureReason.InvalidResponse,
+      costUsd: OPENROUTER_TEST_COST_USD,
+      invalidPath: 'kind',
+    });
   });
 
   it('passes a failed call through as its reason', async () => {
     const { outcome } = extractionOf({ respond: () => new Response('{}', { status: 429 }) });
-    expect(await outcome).toEqual({ reason: EdgeExtractionFailureReason.RateLimited });
+    expect(await outcome).toEqual({ reason: EdgeExtractionFailureReason.RateLimited, costUsd: 0, invalidPath: null });
+  });
+
+  it('drops only the edge whose validFrom is not a full date and counts it by its field', async () => {
+    const partialDate = { ...EDGE, validFrom: '2024' };
+    const content = JSON.stringify({ kind: ChunkKind.PersonalNote, edges: [EDGE, partialDate] });
+    const { outcome } = extractionOf({ respond: () => completionOf({ content, costUsd: OPENROUTER_TEST_COST_USD }) });
+    expect(await outcome).toEqual({
+      kind: ChunkKind.PersonalNote,
+      edges: [EDGE],
+      rejections: [{ reason: 'validFrom', count: 1 }],
+      costUsd: OPENROUTER_TEST_COST_USD,
+    });
+  });
+
+  it('tells the schema the validFrom date pattern, so the model is asked for a full date', async () => {
+    const { outcome, requests } = extractionOf({
+      respond: () => completionOf({ content: VALID_CONTENT, costUsd: OPENROUTER_TEST_COST_USD }),
+    });
+    await outcome;
+    const body = JSON.parse(String(requests[0]?.init.body));
+    expect(body.response_format.json_schema.schema.properties.edges.items.properties.validFrom).toMatchObject({
+      pattern: '^\\d{4}-\\d{2}-\\d{2}$',
+    });
+  });
+
+  it('records the cost of a paid call whose answer is invalid, with the path that failed', async () => {
+    const content = JSON.stringify({ kind: 'diary', edges: [] });
+    const { outcome } = extractionOf({ respond: () => completionOf({ content, costUsd: OPENROUTER_TEST_COST_USD }) });
+    expect(await outcome).toEqual({
+      reason: EdgeExtractionFailureReason.InvalidResponse,
+      costUsd: OPENROUTER_TEST_COST_USD,
+      invalidPath: 'kind',
+    });
   });
 });
 
@@ -99,12 +144,20 @@ describe('OpenRouter chunk kind judge', () => {
     const unjudged = await judgmentOf({
       respond: () => completionOf({ content: '{"kind":"unjudged"}', costUsd: OPENROUTER_TEST_COST_USD }),
     }).outcome;
-    expect(unknown).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
-    expect(unjudged).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
+    expect(unknown).toEqual({
+      reason: EdgeExtractionFailureReason.InvalidResponse,
+      costUsd: OPENROUTER_TEST_COST_USD,
+      invalidPath: 'kind',
+    });
+    expect(unjudged).toEqual({
+      reason: EdgeExtractionFailureReason.InvalidResponse,
+      costUsd: OPENROUTER_TEST_COST_USD,
+      invalidPath: 'kind',
+    });
   });
 
   it('passes a rejected key through as Unauthorized', async () => {
     const { outcome } = judgmentOf({ respond: () => new Response('{}', { status: 401 }) });
-    expect(await outcome).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized });
+    expect(await outcome).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized, costUsd: 0, invalidPath: null });
   });
 });

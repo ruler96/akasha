@@ -101,6 +101,12 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at }),
       });
     },
+    requeueFailed: async ({ at }) => {
+      updateWhere({
+        matches: (job) => job.state === EdgeJobState.Failed,
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts: 0, updatedAt: at }),
+      });
+    },
     dueJobs: async ({ limit }): Promise<DueEdgeJob[]> =>
       jobs
         .filter((job) => job.state === EdgeJobState.Pending)
@@ -119,10 +125,10 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         change: (job) => ({ ...job, state: EdgeJobState.Running, promptVersion, model, startedAt: at, updatedAt: at }),
       });
     },
-    defer: async ({ id, attempts, lastError, at }) => {
+    defer: async ({ id, attempts, lastError, costUsd, at }) => {
       updateWhere({
         matches: (job) => job.id === id,
-        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts, lastError, updatedAt: at }),
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts, lastError, costUsd: job.costUsd + costUsd, updatedAt: at }),
       });
     },
     finish: async ({ id, state, attempts, lastError, costUsd, at }) => {

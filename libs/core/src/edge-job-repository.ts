@@ -18,9 +18,22 @@ export type EdgeJobRepository = {
   queuedKeys: ({ model }: { model: string }) => Promise<EdgeJobKey[]>;
   resetStaleRunning: ({ staleBefore, at }: { staleBefore: string; at: string }) => Promise<void>;
   requeueJudgedSkipped: ({ at }: { at: string }) => Promise<void>;
+  requeueFailed: ({ at }: { at: string }) => Promise<void>;
   dueJobs: ({ limit }: { limit: number }) => Promise<DueEdgeJob[]>;
   claim: ({ id, at, promptVersion, model }: { id: number; at: string; promptVersion: string; model: string }) => Promise<void>;
-  defer: ({ id, attempts, lastError, at }: { id: number; attempts: number; lastError: string; at: string }) => Promise<void>;
+  defer: ({
+    id,
+    attempts,
+    lastError,
+    costUsd,
+    at,
+  }: {
+    id: number;
+    attempts: number;
+    lastError: string;
+    costUsd: number;
+    at: string;
+  }) => Promise<void>;
   finish: ({
     id,
     state,

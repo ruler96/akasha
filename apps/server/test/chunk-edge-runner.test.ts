@@ -4,12 +4,15 @@ import {
   ChunkKind,
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
+  defaultBoxSlug,
+  Domain,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_SPEND_PROVIDER,
   EDGE_TOTAL_SPEND_LIMIT_USD,
   localDayOf,
   EDGE_WINDOW_MAX_CHARACTERS,
   EDGE_WINDOW_OVERLAP_CHARACTERS,
+  EDGE_MAX_ATTEMPTS,
   EdgeExtractionFailureReason,
   EdgeJobState,
   Sensitivity,
@@ -27,7 +30,7 @@ import {
   type NewEdgeJob,
   type SqlDatabase,
 } from '@akasha/core';
-import { sqlSpendLedger } from '@akasha/store-sqlite';
+import { sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
@@ -66,7 +69,7 @@ function chunkExtractorOf({
     judged: 0,
     extract: async () => {
       extractor.calls += 1;
-      return { kind, edges: [], costUsd };
+      return { kind, edges: [], rejections: [], costUsd };
     },
     judge: async () => {
       extractor.judged += 1;
@@ -77,7 +80,7 @@ function chunkExtractorOf({
 }
 
 function failingExtractor(): ChunkEdgeExtractor & ChunkKindJudge {
-  const failure = async () => ({ reason: EdgeExtractionFailureReason.RateLimited });
+  const failure = async () => ({ reason: EdgeExtractionFailureReason.RateLimited, costUsd: 0, invalidPath: null });
   return { identity: { model: 'fixture-model', promptVersion: 'fixture-v1' }, extract: failure, judge: failure };
 }
 
@@ -164,6 +167,8 @@ const UNKNOWN_CONTENT_HASH = 'b'.repeat(64);
 const OLDER_PROMPT_VERSION = 'older-prompt';
 const PRIOR_DAY = '2026-12-21';
 const JUDGE_CRASH_MESSAGE = 'judge crashed';
+const JUDGE_COST_USD = 0.01;
+const EXTRACTION_COST_USD = 0.02;
 
 describe('chunk edge runner', () => {
   it('answers a pending job keyed by the raw intake hash with the job of the grown text, at no cost, when the grown text is queued', async () => {
@@ -248,6 +253,29 @@ describe('chunk edge runner', () => {
       const spentUsd = await sqlSpendLedger({ database }).spentOn({ provider: EDGE_SPEND_PROVIDER, day: TODAY_DAY });
       expect(extractor.calls).toBeLessThanOrEqual(1);
       expect(spentUsd).toBeLessThanOrEqual(EDGE_DAILY_SPEND_LIMIT_USD);
+    });
+  });
+
+  it('holds a requeued failed job at the total limit: it is not dispatched and calls no model', async () => {
+    await withOwnerBrain(async (database) => {
+      const edgeJobs = await seededJobsOf();
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: failingExtractor(),
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      await edgeJobs.requeueFailed({ at: NOW });
+      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: EDGE_TOTAL_SPEND_LIMIT_USD });
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(extractor.calls).toBe(0);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
     });
   });
 
@@ -430,6 +458,45 @@ describe('chunk edge runner', () => {
         source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Failed, count: 1 }]);
+    });
+  });
+
+  it('records every paid call of a job that fails on an invalid answer, and names the path that failed', async () => {
+    await withOwnerBrain(async (database) => {
+      const invalidAnswer = {
+        identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
+        judge: async () => ({ kind: ChunkKind.Conversation, costUsd: JUDGE_COST_USD }),
+        extract: async () => ({
+          reason: EdgeExtractionFailureReason.InvalidResponse,
+          costUsd: EXTRACTION_COST_USD,
+          invalidPath: 'validFrom',
+        }),
+      };
+      await database.run({
+        sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
+          VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
+        params: [
+          SOURCE_ID,
+          CONTENT_HASH,
+          `r2-${SOURCE_ID}`,
+          NOW,
+          defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal }),
+        ],
+      });
+      const edgeJobs = sqlEdgeJobRepository({ database });
+      await edgeJobs.enqueueAll({ jobs: [jobOf()] });
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: invalidAnswer,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(await edgeJobs.failures({ limit: 1 })).toEqual([{ sourceId: SOURCE_ID, lastError: 'InvalidResponse:validFrom' }]);
+      const expectedCostUsd = JUDGE_COST_USD + EDGE_MAX_ATTEMPTS * EXTRACTION_COST_USD;
+      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(expectedCostUsd);
+      expect(await database.all<{ costUsd: number }>({ sql: 'SELECT cost_usd AS costUsd FROM edge_jobs', params: [] })).toEqual([
+        { costUsd: expect.closeTo(expectedCostUsd) },
+      ]);
     });
   });
 });

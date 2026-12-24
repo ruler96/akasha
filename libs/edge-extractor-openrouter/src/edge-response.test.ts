@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EdgeConfidence, RelationKind } from '@akasha/core';
-import { chunkEdgeResponseSchema } from './edge-response';
+import { acceptedEdgesOf, chunkEdgeResponseSchema } from './edge-response';
 
 const EDGE = {
   from: 'dono',
@@ -21,11 +21,17 @@ describe('chunk edge response schema', () => {
     expect(parsed.success).toBe(true);
   });
 
-  it('refuses a date that is not AAAA-MM-DD, so a year alone never becomes a valid from', () => {
-    expect(chunkEdgeResponseSchema.safeParse({ kind: 'personal-note', edges: [{ ...EDGE, validFrom: '2019' }] }).success).toBe(false);
+  it('drops an edge whose validFrom is not AAAA-MM-DD and counts it by its field, so a year alone never becomes a valid from', () => {
+    expect(acceptedEdgesOf({ rawEdges: [{ ...EDGE, validFrom: '2019' }] })).toEqual({
+      edges: [],
+      rejections: [{ reason: 'validFrom', count: 1 }],
+    });
   });
 
-  it('refuses a confidence outside the two values', () => {
-    expect(chunkEdgeResponseSchema.safeParse({ kind: 'personal-note', edges: [{ ...EDGE, confidence: 'high' }] }).success).toBe(false);
+  it('drops an edge whose confidence is outside the two values and counts it by its field', () => {
+    expect(acceptedEdgesOf({ rawEdges: [{ ...EDGE, confidence: 'high' }] })).toEqual({
+      edges: [],
+      rejections: [{ reason: 'confidence', count: 1 }],
+    });
   });
 });
