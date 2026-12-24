@@ -1,4 +1,5 @@
 import {
+  EDGE_JOB_RESERVATION_USD,
   AgentRole,
   type Clock,
   type Random,
@@ -187,6 +188,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     if (chunkEdgeModels === null) return null;
     return runChunkEdgeSlice({
       language,
+      jobReservationUsd: EDGE_JOB_RESERVATION_USD,
       judge: chunkEdgeModels.judge,
       judgeIdentity: chunkEdgeModels.judge.identity,
       extractionIdentity: chunkEdgeModels.extractor.identity,

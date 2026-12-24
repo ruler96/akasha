@@ -11,6 +11,7 @@ import {
   Tool,
   VerificationLanguage,
   ChunkKind,
+  EDGE_JOB_RESERVATION_USD,
 } from '@akasha/core';
 import { sqlChunkJudgmentRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
@@ -77,6 +78,7 @@ describe('lowering the edge extraction ceiling', () => {
         await runChunkEdgeSlice({
           language: VerificationLanguage.Portuguese,
           judge: { identity: JUDGE_IDENTITY, judge: async () => ({ kind: ChunkKind.Other, costUsd: 1 }) },
+          jobReservationUsd: EDGE_JOB_RESERVATION_USD,
           judgeIdentity: JUDGE_IDENTITY,
           extractionIdentity: JUDGE_IDENTITY,
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),

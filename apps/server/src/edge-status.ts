@@ -1,6 +1,7 @@
 import {
   EDGE_SPEND_PROVIDER,
   EDGE_STATUS_FAILURE_LIMIT,
+  EDGE_TOTAL_SPEND_LIMIT_USD,
   EdgeJobState,
   localDayOf,
   type Clock,
@@ -11,12 +12,14 @@ import {
   type Sensitivity,
   type SpendLedger,
 } from '@akasha/core';
-import { EdgeExtractorState } from './enums';
+import { EdgeExtractorState, EdgeSpendLimit } from './enums';
 
 export type EdgeExtractionStatus = {
   edgeExtractor: EdgeExtractorState;
   countByState: Record<EdgeJobState, number>;
   spendTodayUsd: number;
+  spendTotalUsd: number;
+  spendLimit: EdgeSpendLimit;
   failures: EdgeJobFailure[];
   ceiling: Sensitivity;
 };
@@ -42,6 +45,7 @@ export async function edgeExtractionStatusOf({
     provider: EDGE_SPEND_PROVIDER,
     day: localDayOf({ milliseconds: clock.now(), timeZone: await ownerTimeZone.current() }),
   });
+  const spendTotalUsd = await spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER });
   const countOf = (state: EdgeJobState): number => counts.filter((row) => row.state === state).reduce((total, row) => total + row.count, 0);
   return {
     edgeExtractor: isConfigured ? EdgeExtractorState.Configured : EdgeExtractorState.NotConfigured,
@@ -53,6 +57,8 @@ export async function edgeExtractionStatusOf({
       [EdgeJobState.Failed]: countOf(EdgeJobState.Failed),
     },
     spendTodayUsd,
+    spendTotalUsd,
+    spendLimit: spendTotalUsd >= EDGE_TOTAL_SPEND_LIMIT_USD ? EdgeSpendLimit.TotalLimitReached : EdgeSpendLimit.Open,
     failures,
     ceiling: await ownerEdgeCeiling.current(),
   };
