@@ -38,8 +38,9 @@ export function chunkJudgmentByKeyStatement(key: ChunkJudgmentKey): SqlStatement
 
 export function insertEdgeOriginStatements({ edgeKey, sourceId, windowIndex, windowSha256 }: EdgeOriginRequest): SqlStatement[] {
   const endpoints = edgeEndpointsOperand({ from: edgeKey.from, to: edgeKey.to, relation: edgeKey.relation });
-  const edgeMatch = `(e.from_entity_id, e.to_entity_id) = (${endpoints.sql}) AND e.relation = ? AND e.valid_from = ?`;
-  const edgeParams = [...endpoints.params, edgeKey.relation, edgeKey.validFrom];
+  const edgeMatch = `(e.from_entity_id, e.to_entity_id) = (${endpoints.sql}) AND e.relation = ? AND e.valid_from = ?
+    AND e.box_id = (SELECT s.box_id FROM sources s WHERE s.id = ?)`;
+  const edgeParams = [...endpoints.params, edgeKey.relation, edgeKey.validFrom, sourceId];
   return [
     {
       sql: `DELETE FROM edge_origins_unified WHERE window_index IS NULL AND ? IS NOT NULL

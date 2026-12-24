@@ -1,9 +1,11 @@
 import { NOW } from './graph-fixture';
-import { EntityKind, Domain, Sensitivity, EntityRole } from '@akasha/core';
-import { describe } from 'vitest';
+import { EntityKind, Domain, FactStatus, RelationKind, Sensitivity, EntityRole } from '@akasha/core';
+import { describe, expect, it } from 'vitest';
 import { runEdgeOriginRepositoryContract } from '../../core/test/contract/edge-origin-repository-contract';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
+import { expectNoOriginAcrossBoxes } from './edge-box-invariant';
+import { createBoxStatement } from '../src/boxes';
 import { createEntityStatements } from '../src/graph-statements';
 import { sqlEdgeOriginRepository, sqlGraphRepository, sqlUnitOfWork } from '../src';
 
@@ -53,5 +55,62 @@ describe('sqlEdgeOriginRepository', () => {
         },
       };
     },
+  });
+});
+
+describe('an origin from a source in another box', () => {
+  it('is not attached to the same-key edge of the first box', async () => {
+    const database = await databaseWithBox();
+    await seedSource({ database, sourceId: CONTRACT_SOURCE_ID });
+    const OTHER_SLUG = 'work-other';
+    await database.transaction([
+      createBoxStatement({
+        slug: OTHER_SLUG,
+        name: OTHER_SLUG,
+        description: null,
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        restricted: false,
+        at: NOW,
+      }),
+    ]);
+    const box = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [BOX_SLUG] });
+    const other = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [OTHER_SLUG] });
+    if (box === null || other === null) throw new Error('Boxes not seeded');
+    const from = await seedEntity({ database, name: 'Ana', boxId: box.id });
+    const to = await seedEntity({ database, name: 'Bruno', boxId: box.id });
+    const OTHER_SOURCE_ID = 'source-other';
+    await seedSource({ database, sourceId: OTHER_SOURCE_ID });
+    await database.run({ sql: 'UPDATE sources SET box_id = ? WHERE id = ?', params: [other.id, OTHER_SOURCE_ID] });
+    const unitOfWork = sqlUnitOfWork({ database });
+    const edgeKey = { from: { entityId: from }, to: { entityId: to }, relation: RelationKind.Other, validFrom: NOW };
+    await unitOfWork.commit({
+      operations: [
+        sqlGraphRepository().insertEdgeOperation({
+          from: edgeKey.from,
+          to: edgeKey.to,
+          relationship: { relation: RelationKind.Other, label: null, validFrom: NOW, validTo: null, confidence: 1, evidence: 'test' },
+          originModel: 'test',
+          sourceId: CONTRACT_SOURCE_ID,
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          boxId: box.id,
+          status: FactStatus.Proposed,
+        }),
+      ],
+    });
+
+    await unitOfWork.commit({
+      operations: [
+        sqlEdgeOriginRepository().originOperation({ edgeKey, sourceId: OTHER_SOURCE_ID, windowIndex: 0, windowSha256: 'e'.repeat(64) }),
+      ],
+    });
+
+    const row = await database.first<{ total: number }>({
+      sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified WHERE source_id = ?',
+      params: [OTHER_SOURCE_ID],
+    });
+    expect(row).toEqual({ total: 0 });
+    await expectNoOriginAcrossBoxes({ database });
   });
 });
