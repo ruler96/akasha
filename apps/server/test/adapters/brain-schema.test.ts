@@ -137,7 +137,7 @@ const PREVIOUS_SHAPE_TABLES = [
   'sources',
   'boxes',
 ];
-const RESTORE_TABLES = ['restore_pending', 'restore_map', 'restore_session', 'source_verification'];
+const RESTORE_TABLES = ['restore_part', 'restore_pending', 'restore_map', 'restore_session', 'source_verification'];
 const LEGACY_SOURCES = [
   { id: 'legacy-work', domain: 'work', sensitivity: 'personal', entity: 'Legacy Rafa', text: 'lighthouse of the work notes' },
   { id: 'legacy-legal', domain: 'legal', sensitivity: 'secret', entity: 'Legacy Carla', text: 'lighthouse of the legal notes' },

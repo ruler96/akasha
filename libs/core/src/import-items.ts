@@ -5,9 +5,10 @@ import {
   IMPORT_BATCH_MAX_ITEMS,
   ISO_DATE_LENGTH,
   RESTORE_BATCH_MAX_RECORDS,
+  RESTORE_TEXT_PART_TOO_LARGE_MESSAGE,
 } from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
-import { ExportRecordKind, type ExportRecord } from './export-records';
+import { ExportRecordKind, isHighSurrogate, largestFittingEnd, type ExportRecord, type ExportTextPart } from './export-records';
 import { CommitmentStatus, FactStatus } from './graph-enums';
 import type { RestoreRecord } from './restore-records';
 import { restoreOrdered } from './restore-references';
@@ -262,5 +263,52 @@ export function restoreBatchesOf({
   records: RestoreRecord[];
   maxRecords?: number;
 }): RestoreRecord[][] {
-  return batchesOf({ items: restoreOrdered({ records }), maxItems: maxRecords });
+  const items = restoreOrdered({ records }).flatMap((record) => restorePartsOf({ record, byteBudget: IMPORT_BATCH_MAX_BYTES }));
+  return batchesOf({ items, maxItems: maxRecords });
+}
+
+type LongestText = { field: string; text: string };
+
+function longestTextOf({ record }: { record: RestoreRecord }): LongestText | null {
+  const texts = Object.entries(record).flatMap(([field, value]) =>
+    field !== 'record' && typeof value === 'string' ? [{ field, text: value }] : [],
+  );
+  if (texts.length === 0) return null;
+  return texts.reduce((longest, candidate) => (candidate.text.length > longest.text.length ? candidate : longest));
+}
+
+function textPartsFrom({
+  record,
+  longest,
+  offset,
+  byteBudget,
+}: {
+  record: RestoreRecord;
+  longest: LongestText;
+  offset: number;
+  byteBudget: number;
+}): RestoreRecord[] {
+  const partEndingAt = (end: number): RestoreRecord & { textPart: ExportTextPart } => ({
+    ...record,
+    [longest.field]: longest.text.slice(offset, end),
+    textPart: { field: longest.field, offset, length: longest.text.length },
+  });
+  const end = largestFittingEnd({
+    low: offset,
+    high: longest.text.length,
+    fits: (candidate) => importBatchBytes({ items: [partEndingAt(candidate)] }) <= byteBudget,
+  });
+  const splitsSurrogatePair = end > offset && end < longest.text.length && isHighSurrogate({ code: longest.text.charCodeAt(end - 1) });
+  const cut = splitsSurrogatePair ? end - 1 : end;
+  if (cut <= offset) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);
+  const part = partEndingAt(cut);
+  if (cut === longest.text.length) return [part];
+  return [part, ...textPartsFrom({ record, longest, offset: cut, byteBudget })];
+}
+
+function restorePartsOf({ record, byteBudget }: { record: RestoreRecord; byteBudget: number }): RestoreRecord[] {
+  if (importBatchBytes({ items: [record] }) <= byteBudget) return [record];
+  const longest = longestTextOf({ record });
+  if (longest === null) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);
+  return textPartsFrom({ record, longest, offset: 0, byteBudget });
 }

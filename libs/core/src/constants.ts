@@ -62,6 +62,7 @@ export const BOX_SLUG_MAX_LENGTH = 64;
 export const BOX_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const ISO_DATE_LENGTH = 10;
 export const BOX_EXISTS_MESSAGE = 'A box with this slug already exists';
+export const RESTORE_TEXT_PART_TOO_LARGE_MESSAGE = 'A restore record without text is larger than one request';
 export const RESTORE_BATCH_MAX_RECORDS = 200;
 export const FACT_INDEX_SEPARATOR = ' ';
 export const PREDICATE_SEPARATOR_CHARACTER = '_';
