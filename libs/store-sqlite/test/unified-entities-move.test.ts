@@ -10,11 +10,10 @@ const UNREFERENCED_IN_OWN_BOX_SQL = `SELECT COUNT(*) AS total FROM facts_unified
   OR (f.object_entity_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM entity_names n WHERE n.entity_id = f.object_entity_id AND n.box_id = f.box_id))`;
 
 async function migratedDatabase(): Promise<NodeSqliteDatabase> {
-  const database = new NodeSqliteDatabase({
-    migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
-  });
+  const unifiedIndex = SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL);
+  const database = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, unifiedIndex) });
   await seedTwoBoxPeople({ database });
-  database.exec(UNIFIED_ENTITIES_MIGRATION_SQL);
+  SCHEMA_MIGRATIONS.slice(unifiedIndex).forEach((migration) => database.exec(migration));
   return database;
 }
 

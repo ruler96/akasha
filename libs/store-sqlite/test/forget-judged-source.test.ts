@@ -460,5 +460,33 @@ describe('moving a source out of its box', () => {
       ]);
       expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE box_id = ?', params: [targetId] })).toBe(0);
     });
+
+    it('splits an edge cited from both boxes into one row per box', async () => {
+      await database.transaction([
+        createBoxStatement({
+          slug: MOVE_TARGET_SLUG,
+          name: MOVE_TARGET_SLUG,
+          description: null,
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          restricted: false,
+          at: VALID_FROM,
+        }),
+      ]);
+      await insertEdgeBetween({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+      await citeEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
+      await citeEdge({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+
+      const targetId = await moveForgottenSource();
+
+      const rows = await originsOfEdgesFrom({ entityId: ana });
+      expect(rows).toHaveLength(2);
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { boxId, ownerSourceId: KEPT_SOURCE_ID, originSourceId: KEPT_SOURCE_ID },
+          { boxId: targetId, ownerSourceId: FORGOTTEN_SOURCE_ID, originSourceId: FORGOTTEN_SOURCE_ID },
+        ]),
+      );
+    });
   });
 });
