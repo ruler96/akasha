@@ -7,6 +7,10 @@ const STATUS_OK = 200;
 const STATUS_RATE_LIMITED = 429;
 const FAKE_COST_USD = 0.002;
 
+enum StubFinishReason {
+  Stop = 'stop',
+}
+
 enum OpenRouterSchemaName {
   Edges = 'edges',
   Chunk = 'chunk',
@@ -83,7 +87,9 @@ export async function startOpenRouterStub({ edges, kind }: OpenRouterStubAnswer)
     const chosen = schemaName === OpenRouterSchemaName.Chunk ? chunkAnswerOf({ body, rules: chunkRules, fallback: answer }) : answer;
     const content = chosen === null ? 'not an edge response' : JSON.stringify(contentOf({ schemaName, answer: chosen }));
     response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ choices: [{ message: { content } }], usage: { cost: FAKE_COST_USD } }));
+    response.end(
+      JSON.stringify({ choices: [{ message: { content }, finish_reason: StubFinishReason.Stop }], usage: { cost: FAKE_COST_USD } }),
+    );
   });
   const port = await listen({ server });
   return {
