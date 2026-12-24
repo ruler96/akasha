@@ -5,7 +5,6 @@ import {
   defaultBoxSlug,
   Domain,
   EDGE_SPEND_PROVIDER,
-  EDGE_TOTAL_SPEND_LIMIT_USD,
   EdgeJobState,
   Sensitivity,
   systemClock,
@@ -23,6 +22,7 @@ import { createOwner } from './owners';
 const SOURCE_ID = 'source-status';
 const BOX_SLUG = defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal });
 const NOW = new Date().toISOString();
+const TOTAL_SPEND_LIMIT_USD = 4.5;
 
 async function seedPendingJob({ database }: { database: SqlDatabase }): Promise<void> {
   await database.run({
@@ -57,6 +57,7 @@ describe('edge extraction status', () => {
           spendLedger: memorySpendLedger(),
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
           ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
+          totalSpendLimitUsd: TOTAL_SPEND_LIMIT_USD,
         });
         expect(status).toMatchObject({
           edgeExtractor: EdgeExtractorState.NotConfigured,
@@ -79,6 +80,7 @@ describe('edge extraction status', () => {
           spendLedger: memorySpendLedger(),
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
           ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
+          totalSpendLimitUsd: TOTAL_SPEND_LIMIT_USD,
         });
         expect(status.edgeExtractor).toBe(EdgeExtractorState.Configured);
       },
@@ -108,6 +110,7 @@ describe('edge extraction status', () => {
           spendLedger,
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
           ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
+          totalSpendLimitUsd: TOTAL_SPEND_LIMIT_USD,
         });
         expect(status).toMatchObject({
           spendTodayUsd: 0.25,
@@ -124,7 +127,7 @@ describe('edge extraction status', () => {
       owner,
       work: async (database) => {
         const spendLedger = memorySpendLedger();
-        await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: '2026-12-21', costUsd: EDGE_TOTAL_SPEND_LIMIT_USD });
+        await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: '2026-12-21', costUsd: TOTAL_SPEND_LIMIT_USD });
         const status = await edgeExtractionStatusOf({
           edgeJobs: sqlEdgeJobRepository({ database }),
           isConfigured: true,
@@ -132,9 +135,10 @@ describe('edge extraction status', () => {
           spendLedger,
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
           ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
+          totalSpendLimitUsd: TOTAL_SPEND_LIMIT_USD,
         });
         expect(status).toMatchObject({
-          spendTotalUsd: EDGE_TOTAL_SPEND_LIMIT_USD,
+          spendTotalUsd: TOTAL_SPEND_LIMIT_USD,
           spendLimit: EdgeSpendLimit.TotalLimitReached,
         });
       },

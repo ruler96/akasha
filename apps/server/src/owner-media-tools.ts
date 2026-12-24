@@ -238,6 +238,7 @@ type OwnerMediaToolsContext = Pick<
   | 'crossBoxCountRepository'
   | 'database'
   | 'edgeJobs'
+  | 'edgeTotalSpendCapUsd'
   | 'edgeJobIdentity'
   | 'edgeSources'
   | 'intakeRepository'
@@ -407,6 +408,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         spendLedger: context.spendLedger,
         ownerTimeZone: context.ownerTimeZone,
         ownerEdgeCeiling: context.ownerEdgeCeiling,
+        totalSpendLimitUsd: context.edgeTotalSpendCapUsd,
       });
       return simpleResult({
         content: {

@@ -6,6 +6,7 @@ export enum ConfigKey {
   OpenRouterBaseUrl = 'OPENROUTER_BASE_URL',
   EmbeddingDailySpendCapUsd = 'EMBEDDING_DAILY_SPEND_CAP_USD',
   EdgeDailySpendCapUsd = 'EDGE_DAILY_SPEND_CAP_USD',
+  EdgeTotalSpendCapUsd = 'EDGE_TOTAL_SPEND_CAP_USD',
 }
 
 export const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';

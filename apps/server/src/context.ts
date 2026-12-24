@@ -104,6 +104,7 @@ export type RoleContext = {
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
   isEdgeExtractorConfigured: boolean;
+  edgeTotalSpendCapUsd: number;
   spendLedger: SpendLedger;
   random: Random;
   clock: Clock;
