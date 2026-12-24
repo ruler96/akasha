@@ -215,21 +215,29 @@ describe('merging entities through the ledger', () => {
     const survivorId = await seedEntity({ database, name: 'Maria Souza', aliases: [], source: LEGAL_SOURCE });
     const mergedId = await seedEntity({ database, name: 'Maria Lima', aliases: [], source: WORK_SOURCE });
     const repository = sqlUnifiedEntityRepository({ database });
-    await sqlUnitOfWork({ database }).commit({ operations: [repository.mergeOperation({
-        survivorEntityId: survivorId,
-        mergedEntityId: mergedId,
-        mergeOrigin: MergeOrigin.OwnerApproved,
-        reviewState: ReviewState.ReviewedByOwner,
-        at: AT,
-      })] });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.mergeOperation({
+          survivorEntityId: survivorId,
+          mergedEntityId: mergedId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
     const duplicateId = await seedEntity({ database, name: 'Maria Lima', aliases: [], source: WORK_SOURCE });
-    await sqlUnitOfWork({ database }).commit({ operations: [repository.mergeOperation({
-        survivorEntityId: duplicateId,
-        mergedEntityId: survivorId,
-        mergeOrigin: MergeOrigin.OwnerApproved,
-        reviewState: ReviewState.ReviewedByOwner,
-        at: AT,
-      })] });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.mergeOperation({
+          survivorEntityId: duplicateId,
+          mergedEntityId: survivorId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
 
     await expect(
       sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: mergedId })] }),
