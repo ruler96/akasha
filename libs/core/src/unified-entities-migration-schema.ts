@@ -251,7 +251,7 @@ CREATE TABLE IF NOT EXISTS edges_unified (
   confidence REAL NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
   origin_model TEXT NOT NULL,
   status TEXT NOT NULL ${FACT_STATUS_IN},
-  evidence TEXT NOT NULL,
+  evidence TEXT,
   source_id TEXT NOT NULL REFERENCES sources (id),
   review_origin TEXT NOT NULL CHECK (review_origin IN (${sqlList({ values: Object.values(ReviewOrigin) })})),
   ${BOX_COLUMNS},

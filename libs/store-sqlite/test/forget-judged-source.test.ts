@@ -399,6 +399,13 @@ describe('moving a source out of its box', () => {
       });
     }
 
+    async function evidenceOfEdgesFrom({ entityId }: { entityId: number }): Promise<{ boxId: number; evidence: string | null }[]> {
+      return database.all({
+        sql: 'SELECT box_id AS boxId, evidence FROM edges_unified WHERE from_entity_id = ? ORDER BY id',
+        params: [entityId],
+      });
+    }
+
     async function legacyCrossBoxOrigin({ from, to, sourceId }: { from: number; to: number; sourceId: string }): Promise<void> {
       await database.run({
         sql: `INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256)
@@ -576,6 +583,10 @@ describe('moving a source out of its box', () => {
       expect(await originsOfEdgesFrom({ entityId: ana })).toEqual([
         { boxId: targetId, ownerSourceId: FORGOTTEN_SOURCE_ID, originSourceId: FORGOTTEN_SOURCE_ID },
         { boxId: third.id, ownerSourceId: THIRD_SOURCE_ID, originSourceId: THIRD_SOURCE_ID },
+      ]);
+      expect(await evidenceOfEdgesFrom({ entityId: ana })).toEqual([
+        { boxId: targetId, evidence: 'test' },
+        { boxId: third.id, evidence: null },
       ]);
     });
 

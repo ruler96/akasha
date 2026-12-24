@@ -1,6 +1,7 @@
 import {
   auditStatement,
   jsonInSql,
+  ownBoxTextSql,
   scopeClause,
   type ChainSource,
   type GrantScope,
@@ -111,7 +112,9 @@ function edgeMoveStatements({ source, target }: { source: MoveSource; target: Mo
     },
     {
       sql: `INSERT OR IGNORE INTO edges_unified (${EDGE_COPY_COLUMNS}, domain, sensitivity, box_id)
-        SELECT e.from_entity_id, e.to_entity_id, e.relation, e.label, e.valid_from, e.valid_to, e.confidence, e.origin_model, e.status, e.evidence,
+        SELECT e.from_entity_id, e.to_entity_id, e.relation, ${ownBoxTextSql({ column: 'label', groupBoxIdSql: 'p.groupBoxId' })}, e.valid_from,
+          ${ownBoxTextSql({ column: 'valid_to', groupBoxIdSql: 'p.groupBoxId' })}, e.confidence, e.origin_model, e.status,
+          ${ownBoxTextSql({ column: 'evidence', groupBoxIdSql: 'p.groupBoxId' })},
           (SELECT o.source_id FROM edge_origins_unified o JOIN sources s ON s.id = o.source_id WHERE o.edge_id = e.id AND s.box_id = p.groupBoxId ORDER BY o.id LIMIT 1),
           e.review_origin, e.valid_from_origin,
           (SELECT domain FROM boxes WHERE id = p.groupBoxId), (SELECT sensitivity FROM boxes WHERE id = p.groupBoxId), p.groupBoxId
