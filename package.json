@@ -18,6 +18,7 @@
     "test:hooks": "bash .agents/hooks/hooks.test.sh",
     "dead-code": "knip",
     "typecheck": "pnpm -r typecheck",
+    "cutover:rehearse": "pnpm --filter @akasha/server cutover:rehearse --",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "docs:generate": "pnpm --filter @akasha/docs-check generate",

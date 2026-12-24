@@ -30,10 +30,11 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
    Let `redirects` be `entity_redirect` after minus `entity_redirect` before, the redirects the cut-over created, and `archived` be `merged_edge_archive` after minus before.
    - `entity` after equals `entity` before minus `redirects`. Every redirect, exact full name or old identity link, removes one entity from the count.
    - `entity_name` after equals `entity` before, one name per legacy entity.
-   - `edge` after plus `archived` equals `edge` before plus `regrouped`, where `regrouped` is `edge` after plus `archived` minus `edge` before, the rows the last migration added to hold origins from another box. Expected: `regrouped` is 0 when the cross-box count of step 3 is 0, and at most that count otherwise.
+   - `regrouped` is `edge` after plus `archived` minus `edge` before, the rows the last migration added to hold origins from another box. Expected: `regrouped` is between 0 and the cross-box count of step 3, so it is 0 when that count is 0.
+   - No copy from another box carries the original's evidence or label: count the `edges_unified` rows that have another row with the same `from_entity_id`, `to_entity_id`, `relation` and `valid_from` in a different box where `evidence` or `label` is equal, and expect 0.
    - No origin crosses boxes after the deploy: call `extraction_status` again through the owner session and expect `originsAcrossBoxes` and `edgesOwnedAcrossBoxes` both 0.
    - `fact` and `commitment` after equal their values before.
-   - The ignored-edge count of step 3 is equal before and after.
+   - The ignored-edge count of step 3 is equal before and after. Before the deploy it is computed from the judgments and the owner's ignored kinds; the same count is what `pnpm cutover:rehearse` prints on a local brain.
    Expected: all hold.
    If it fails: a violated relation is a rollback, see step 8.
 
