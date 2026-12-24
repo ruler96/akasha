@@ -27,10 +27,9 @@
 
 | Benchmark | akasha | Raw files + `grep` | [ai-memory](https://github.com/akitaonrails/ai-memory) |
 |---|---|---|---|
-| Recall, 100 questions on a real archive (max 200) | 176 | **177** | 166 |
-| Hallucinations in 100 answers | **1** | 3 | **1** |
-| Questions from restricted boxes (mean, max 2) | 1.72 | **1.74** | 1.60 |
-| Tool calls per question | **3.4** | 4.5 | 4.3 |
+| Recall, round 7: 50 questions crossing people (max 100) | **92** | 86 | 88 |
+| Hallucinations, round 7: 50 answers | **0** | 2 | **0** |
+| Recall, round 6: 100 questions on a real archive (max 200) | 176 | **177** | 166 |
 
 | Classifier, 26 labelled items in Portuguese | Dangerous errors | US$ per 1k |
 |---|---|---|
