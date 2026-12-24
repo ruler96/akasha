@@ -22,7 +22,8 @@ import {
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
-import { RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
+import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
+import { issueOwnerTokens, refreshOwnerTokensInto, type OwnerTokens } from './owner-tokens';
 import { abortAfterMilliseconds, freePortOf, httpFetch, monotonicMilliseconds, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
@@ -102,8 +103,6 @@ const EVENT_STREAM_TYPE = 'text/event-stream';
 const EVENT_DATA_PREFIX = 'data:';
 const EXPORT_PROBE_LIMIT = 1;
 const WRANGLER_BINARY = join('node_modules', '.bin', 'wrangler');
-const TSX_BINARY = join('node_modules', '.bin', 'tsx');
-const TOKEN_SCRIPT = join('scripts', 'token-local.ts');
 const UNTRUSTED_OPENING = `<${UNTRUSTED_TAG} `;
 const UNTRUSTED_CLOSING = `\n</${UNTRUSTED_TAG}>`;
 const TAG_END = '>\n';
@@ -122,19 +121,13 @@ const toolReplySchema = z.object({
 
 const exportPageSchema = z.object({ counts: z.record(z.string(), z.number()).nullable() });
 
-const tokenSchema = z.object({ access_token: z.string().min(1), refresh_token: z.string().min(1), clientId: z.string().min(1) });
-const refreshedTokenSchema = z.object({ access_token: z.string().min(1), refresh_token: z.string().min(1) });
 const UNAUTHORIZED_STATUS = 401;
-const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
-const REFRESH_GRANT_TYPE = 'refresh_token';
-
-type RehearsalTokens = { accessToken: string; refreshToken: string; clientId: string };
 
 type ToolReply = { isError: boolean; text: string };
 
 type LegacyRecord = z.infer<typeof restoreLegacyRecordSchema>;
 
-type MainOutcome = { tokens: RehearsalTokens; counts: ExportCounts; crossBoxBefore: number; ignoredBefore: number };
+type MainOutcome = { tokens: OwnerTokens; counts: ExportCounts; crossBoxBefore: number; ignoredBefore: number };
 
 type TrunkOutcome = {
   counts: ExportCounts;
@@ -251,37 +244,6 @@ async function withServer<Result>({
   }
 }
 
-async function issueOwnerToken({ origin, persistDirectory }: { origin: string; persistDirectory: string }): Promise<RehearsalTokens> {
-  const { stdout } = await execFileAsync(
-    join(SERVER_DIRECTORY, TSX_BINARY),
-    [TOKEN_SCRIPT, AgentRole.Owner, '--origin', origin, '--persist-to', persistDirectory],
-    {
-      cwd: SERVER_DIRECTORY,
-    },
-  ).catch(() => {
-    throw new Error('Owner token could not be issued');
-  });
-  const issued = tokenSchema.parse(JSON.parse(stdout));
-  return { accessToken: issued.access_token, refreshToken: issued.refresh_token, clientId: issued.clientId };
-}
-
-async function refreshTokensInto({ origin, tokens }: { origin: string; tokens: RehearsalTokens }): Promise<void> {
-  const response = await httpFetch(`${origin}${TOKEN_ROUTE}`, {
-    method: 'POST',
-    headers: FORM_HEADERS,
-    body: new URLSearchParams({
-      grant_type: REFRESH_GRANT_TYPE,
-      refresh_token: tokens.refreshToken,
-      client_id: tokens.clientId,
-      resource: `${origin}${RESOURCE_ROUTE}`,
-    }).toString(),
-  });
-  if (!response.ok) throw new Error(`Token refresh refused with HTTP ${response.status}: ${await response.text()}`);
-  const refreshed = refreshedTokenSchema.parse(await response.json());
-  tokens.accessToken = refreshed.access_token;
-  tokens.refreshToken = refreshed.refresh_token;
-}
-
 async function callToolWithRefresh({
   origin,
   tokens,
@@ -289,13 +251,13 @@ async function callToolWithRefresh({
   args,
 }: {
   origin: string;
-  tokens: RehearsalTokens;
+  tokens: OwnerTokens;
   name: Tool;
   args: Record<string, unknown>;
 }): Promise<ToolReply> {
   return sendWithRefreshOf({
     send: () => callTool({ origin, token: tokens.accessToken, name, args }),
-    refresh: () => refreshTokensInto({ origin, tokens }),
+    refresh: () => refreshOwnerTokensInto({ origin, tokens }),
     label: name,
     log: console.log,
   });
@@ -370,7 +332,7 @@ async function sendBatchOf({
   isLastBatch,
 }: {
   origin: string;
-  tokens: RehearsalTokens;
+  tokens: OwnerTokens;
   batch: LegacyRecord[];
   batchNumber: number;
   batchCount: number;
@@ -390,7 +352,7 @@ async function restoreRecords({
   records,
 }: {
   origin: string;
-  tokens: RehearsalTokens;
+  tokens: OwnerTokens;
   records: LegacyRecord[];
 }): Promise<void> {
   const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
@@ -424,7 +386,7 @@ function partialCountsOf({ counts }: { counts: Record<string, number> }): Export
   }, {});
 }
 
-async function exportCountsOf({ origin, tokens }: { origin: string; tokens: RehearsalTokens }): Promise<ExportCounts> {
+async function exportCountsOf({ origin, tokens }: { origin: string; tokens: OwnerTokens }): Promise<ExportCounts> {
   const reply = await callToolWithRefresh({ origin, tokens, name: Tool.ExportRecords, args: { limit: EXPORT_PROBE_LIMIT } });
   if (reply.isError) throw new Error('Export refused');
   const page = exportPageSchema.parse(JSON.parse(untrustedPayloadOf({ text: reply.text })));
@@ -513,7 +475,7 @@ async function runMainPhase({
     logPath: join(logsDirectory, `${RehearsalPhase.Main}.log`),
     keepServerOnFailure,
     work: async (origin) => {
-      const tokens = await issueOwnerToken({ origin, persistDirectory });
+      const tokens = await issueOwnerTokens({ origin, persistDirectory });
       await restoreRecords({ origin, tokens, records });
       const counts = await exportCountsOf({ origin, tokens });
       const ignoredKinds = ownerIgnoredChunkKindsOf({ persistDirectory });
@@ -542,7 +504,7 @@ async function runTrunkPhase({
   port: number;
   persistDirectory: string;
   logsDirectory: string;
-  tokens: RehearsalTokens;
+  tokens: OwnerTokens;
   keepServerOnFailure: boolean;
 }): Promise<TrunkOutcome> {
   await applyMigrations({ serverDirectory: SERVER_DIRECTORY, persistDirectory, phase: RehearsalPhase.Trunk });
@@ -613,7 +575,7 @@ async function main(): Promise<void> {
   try {
     await runCommand({
       command: 'pnpm',
-      args: ['install', '--frozen-lockfile'],
+      args: ['install', '--frozen-lockfile', '--ignore-scripts'],
       directory: mainDirectory,
       failure: 'pnpm install failed on main',
     });

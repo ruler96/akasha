@@ -28,7 +28,10 @@ import {
   manifestOf,
   recordHeadersOf,
   retryAfterMillisecondsOf,
+  sendWithRefreshOf,
+  UnauthorizedRequestError,
 } from './cutover-rehearse-input';
+import { issueOwnerTokens, refreshOwnerTokensInto, type OwnerTokens } from './owner-tokens';
 
 enum ScriptFlag {
   Export = '--export',
@@ -67,8 +70,6 @@ const USAGE_MESSAGE =
   'Usage: pnpm --filter @akasha/server tsx scripts/restore-bisect.ts --export <path> --batch <number> [--ref <git ref>]';
 const MIGRATIONS_DATABASE_NAME = 'DIRECTORY';
 const WRANGLER_BINARY = join('node_modules', '.bin', 'wrangler');
-const TSX_BINARY = join('node_modules', '.bin', 'tsx');
-const TOKEN_SCRIPT = join('scripts', 'token-local.ts');
 const PROTOCOL_HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
 const JSON_RPC_VERSION = '2.0';
 const HANG_MILLISECONDS = 60_000;
@@ -82,8 +83,6 @@ const ID_FIELD_PATTERN = /(Id|Ids|By|Reference)$/;
 const SUPERSEDED_FIELD = 'supersededBy';
 const TEXT_PART_FIELD = 'textPart';
 const DIGEST_FIELD = 'recordSha256';
-
-const tokenSchema = z.object({ access_token: z.string() });
 
 function byteLengthOf({ value }: { value: unknown }): number {
   return TEXT_ENCODER.encode(JSON.stringify(value)).length;
@@ -201,24 +200,17 @@ async function stopServer({ server, origin }: { server: ChildProcess; origin: st
   await waitUntilStopped({ origin, attempt: 0 });
 }
 
-async function issueOwnerToken({ origin, persistDirectory }: { origin: string; persistDirectory: string }): Promise<string> {
-  const { stdout } = await execFileAsync(
-    join(SERVER_DIRECTORY, TSX_BINARY),
-    [TOKEN_SCRIPT, AgentRole.Owner, '--origin', origin, '--persist-to', persistDirectory],
-    { cwd: SERVER_DIRECTORY },
-  );
-  return tokenSchema.parse(JSON.parse(stdout)).access_token;
-}
+const UNAUTHORIZED_STATUS = 401;
 
 async function outcomeOfRestore({
   origin,
-  token,
+  tokens,
   records,
   timeoutMilliseconds,
   attempt = 1,
 }: {
   origin: string;
-  token: string;
+  tokens: OwnerTokens;
   records: LegacyRecord[];
   timeoutMilliseconds: number | undefined;
   attempt?: number;
@@ -231,7 +223,7 @@ async function outcomeOfRestore({
   });
   const reply = await httpFetch(`${origin}${RESOURCE_ROUTE}`, {
     method: 'POST',
-    headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}` },
+    headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${tokens.accessToken}` },
     body,
     signal: timeoutMilliseconds === undefined ? undefined : abortAfterMilliseconds({ milliseconds: timeoutMilliseconds }),
   }).then(
@@ -241,8 +233,9 @@ async function outcomeOfRestore({
   if (!(reply instanceof Response)) return reply;
   if (reply.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     await waitMilliseconds({ milliseconds: retryAfterMillisecondsOf({ response: reply }) });
-    return outcomeOfRestore({ origin, token, records, timeoutMilliseconds, attempt: attempt + 1 });
+    return outcomeOfRestore({ origin, tokens, records, timeoutMilliseconds, attempt: attempt + 1 });
   }
+  if (reply.status === UNAUTHORIZED_STATUS) throw new UnauthorizedRequestError('Restore probe refused with HTTP 401');
   const isRefused = await reply.text().then(
     (text) => reply.status !== TOO_MANY_REQUESTS_STATUS && (!reply.ok || REFUSED_PATTERN.test(text)),
     () => false,
@@ -250,24 +243,43 @@ async function outcomeOfRestore({
   return isRefused ? RoundOutcome.Refused : RoundOutcome.Answered;
 }
 
+async function outcomeWithRefreshOf({
+  origin,
+  tokens,
+  records,
+  timeoutMilliseconds,
+}: {
+  origin: string;
+  tokens: OwnerTokens;
+  records: LegacyRecord[];
+  timeoutMilliseconds: number | undefined;
+}): Promise<RoundOutcome> {
+  return sendWithRefreshOf({
+    send: () => outcomeOfRestore({ origin, tokens, records, timeoutMilliseconds }),
+    refresh: () => refreshOwnerTokensInto({ origin, tokens }),
+    label: `Restore probe of ${records.length} records`,
+    log: console.log,
+  });
+}
+
 async function restoredOutcomeOf({
   origin,
-  token,
+  tokens,
   prefixBatches,
   records,
 }: {
   origin: string;
-  token: string;
+  tokens: OwnerTokens;
   prefixBatches: LegacyRecord[][];
   records: LegacyRecord[];
 }): Promise<RoundOutcome> {
   const prefixOutcome = await prefixBatches.reduce<Promise<RoundOutcome>>(async (pending, batch) => {
     const previous = await pending;
     if (previous !== RoundOutcome.Answered) return previous;
-    return outcomeOfRestore({ origin, token, records: batch, timeoutMilliseconds: undefined });
+    return outcomeWithRefreshOf({ origin, tokens, records: batch, timeoutMilliseconds: undefined });
   }, Promise.resolve(RoundOutcome.Answered));
   if (prefixOutcome !== RoundOutcome.Answered) return prefixOutcome;
-  return outcomeOfRestore({ origin, token, records, timeoutMilliseconds: HANG_MILLISECONDS });
+  return outcomeWithRefreshOf({ origin, tokens, records, timeoutMilliseconds: HANG_MILLISECONDS });
 }
 
 function isHangOf({ outcome }: { outcome: RoundOutcome }): boolean {
@@ -367,8 +379,8 @@ async function probeServerOf({
   prefixBatches: LegacyRecord[][];
 }): Promise<RoundOutcome> {
   await waitUntilServing({ origin, attempt: 0 });
-  const token = await issueOwnerToken({ origin, persistDirectory });
-  const outcome = await restoredOutcomeOf({ origin, token, prefixBatches, records });
+  const tokens = await issueOwnerTokens({ origin, persistDirectory });
+  const outcome = await restoredOutcomeOf({ origin, tokens, prefixBatches, records });
   console.log(`probe: ${records.length} records, ${byteLengthOf({ value: records })} bytes -> ${outcome}`);
   return outcome;
 }
@@ -450,7 +462,12 @@ async function main(): Promise<void> {
     failure: `Could not create a worktree at ${reference}`,
   });
   try {
-    await runCommand({ command: 'pnpm', args: ['install', '--frozen-lockfile'], directory: mainDirectory, failure: 'pnpm install failed' });
+    await runCommand({
+      command: 'pnpm',
+      args: ['install', '--frozen-lockfile', '--ignore-scripts'],
+      directory: mainDirectory,
+      failure: 'pnpm install failed',
+    });
     const repeatFlag = readFlagValue({ args, flag: ScriptFlag.Repeat });
     if (repeatFlag !== null) {
       const outcomes = await repeatedOutcomesOf({
