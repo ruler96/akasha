@@ -3,8 +3,8 @@ import {
   EntityRole,
   ExportRecordKind,
   FACT_INDEX_SEPARATOR,
+  LEGACY_STAGING_SCHEMA_SQL,
   LEGACY_STAGING_TABLE_NAMES,
-  LIVE_LEGACY_TABLE_NAMES,
   LegacyExportRecordKind,
   type LegacyRestoreRecord,
   type LegacyTableNames,
@@ -29,18 +29,8 @@ const STAGED_KEYS: (keyof LegacyTableNames)[] = [
   'identityLinks',
 ];
 
-const ALIAS_ID_SELECT_SQL = `${LIVE_LEGACY_TABLE_NAMES.entityAliasId} AS ${LEGACY_STAGING_TABLE_NAMES.entityAliasId}, `;
-
-function stagingCopyStatement({ key }: { key: keyof LegacyTableNames }): SqlStatement {
-  const idSelectSql = key === 'entityAliases' ? ALIAS_ID_SELECT_SQL : '';
-  return {
-    sql: `CREATE TABLE ${LEGACY_STAGING_TABLE_NAMES[key]} AS SELECT ${idSelectSql}* FROM ${LIVE_LEGACY_TABLE_NAMES[key]} WHERE 0`,
-    params: [],
-  };
-}
-
 function stagingCopyStatements(): SqlStatement[] {
-  return STAGED_KEYS.map((key) => stagingCopyStatement({ key }));
+  return statementsOfScript(LEGACY_STAGING_SCHEMA_SQL);
 }
 
 function plainInsertStatement({ table, columns }: { table: string; columns: Record<string, SqlParameter> }): SqlStatement {
