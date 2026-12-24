@@ -117,26 +117,27 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     ]);
   });
 
-  it('requeues the failed jobs from their first attempt once, and leaves the done jobs alone', async () => {
+  it('requeues the transient failed jobs from their first attempt once, and keeps the invalid-response ones failed', async () => {
     const { repository } = await seededFixture(createFixture);
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
-    const failedJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
-    await repository.claim({ id: failedJob.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
+    const transientJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
+    await repository.claim({ id: transientJob.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
+    await repository.finish({ id: transientJob.id, state: EdgeJobState.Failed, attempts: 3, lastError: 'Timeout', costUsd: 0, at: LATER });
+    const invalidJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
+    await repository.claim({ id: invalidJob.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
     await repository.finish({
-      id: failedJob.id,
+      id: invalidJob.id,
       state: EdgeJobState.Failed,
-      attempts: 3,
-      lastError: 'InvalidResponse:validFrom',
+      attempts: 1,
+      lastError: 'InvalidResponse:choices',
       costUsd: 0.02,
       at: LATER,
     });
-    const doneJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
-    await repository.claim({ id: doneJob.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
-    await repository.finish({ id: doneJob.id, state: EdgeJobState.Done, attempts: 1, lastError: null, costUsd: 0, at: LATER });
-    await repository.requeueFailed({ at: LATER });
-    await repository.requeueFailed({ at: LATER });
-    expect(await repository.dueJobs({ limit: 2 })).toEqual([{ ...failedJob, attempts: 0 }]);
-    expect(await repository.failures({ limit: 5 })).toEqual([]);
+    expect(await repository.countRequeueableFailed({ skippedReasonPrefix: 'InvalidResponse' })).toBe(1);
+    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse' });
+    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse' });
+    expect(await repository.dueJobs({ limit: 2 })).toEqual([{ ...transientJob, attempts: 0 }]);
+    expect(await repository.failures({ limit: 5 })).toEqual([{ sourceId: SECOND_SOURCE, lastError: 'InvalidResponse:choices' }]);
   });
 
   it('lists the failed jobs with their last error', async () => {
