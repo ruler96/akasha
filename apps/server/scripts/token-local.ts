@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { SoftwareAuthenticator } from '../test/software-authenticator';
-import { assertLocalOrigin, ownerStatements } from './local-origin';
+import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
 import { wranglerExecuteArguments } from './invite-command';
 import { readFlagValue } from './flags';
 import { httpFetch } from './adapters/node-adapters';
@@ -23,6 +23,7 @@ const PACKAGE_RUNNER = 'pnpm';
 const HEX_BYTE_WIDTH = 2;
 const ORIGIN_FLAG = '--origin';
 const PERSIST_TO_FLAG = '--persist-to';
+const OWNER_ID_FLAG = '--owner-id';
 
 type VerifierPair = { verifier: string; challenge: string };
 
@@ -69,18 +70,20 @@ function createLocalOwner({
   authenticator,
   ownerId,
   persistTo,
+  isNewOwner,
 }: {
   authenticator: SoftwareAuthenticator;
   ownerId: string;
   persistTo: string | null;
+  isNewOwner: boolean;
 }): void {
-  const statement = ownerStatements({
+  const passkey = {
     ownerId,
-    displayName: LOCAL_DISPLAY_NAME,
     credentialId: authenticator.credentialIdText,
     publicKeyHex: hexOf({ bytes: authenticator.publicKeyCose }),
     createdAt: new Date(systemClock.now()).toISOString(),
-  });
+  };
+  const statement = isNewOwner ? ownerStatements({ ...passkey, displayName: LOCAL_DISPLAY_NAME }) : passkeyStatementOf(passkey);
   execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote: false, persistTo }), {
     stdio: ['ignore', 'ignore', 'inherit'],
   });
@@ -153,14 +156,16 @@ async function issueToken({
   origin,
   role,
   persistTo,
+  existingOwnerId,
 }: {
   origin: string;
   role: AgentRole;
   persistTo: string | null;
+  existingOwnerId: string | null;
 }): Promise<IssuedToken> {
-  const ownerId = testRandom.uuid();
+  const ownerId = existingOwnerId === null ? testRandom.uuid() : existingOwnerId;
   const authenticator = await SoftwareAuthenticator.create({ ownerId });
-  createLocalOwner({ authenticator, ownerId, persistTo });
+  createLocalOwner({ authenticator, ownerId, persistTo, isNewOwner: existingOwnerId === null });
   const resource = `${origin}${RESOURCE_ROUTE}`;
   const clientId = await registerClient({ origin });
   const { verifier, challenge } = await generateVerifierPair();
@@ -186,7 +191,9 @@ async function main(): Promise<void> {
   const role = readRole({ args });
   const origin = assertLocalOrigin({ origin: readOrigin({ args }) }).origin;
   const persistTo = readFlagValue({ args, flag: PERSIST_TO_FLAG });
-  console.log(JSON.stringify(await issueToken({ origin, role, persistTo }), null, 2));
+  const existingOwnerFlag = readFlagValue({ args, flag: OWNER_ID_FLAG });
+  const existingOwnerId = existingOwnerFlag === null ? null : existingOwnerIdOf({ value: existingOwnerFlag });
+  console.log(JSON.stringify(await issueToken({ origin, role, persistTo, existingOwnerId }), null, 2));
 }
 
 main().catch((error: unknown) => {
