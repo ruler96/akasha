@@ -11,7 +11,7 @@ import {
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { ExportRecordKind, isHighSurrogate, largestFittingEnd, type ExportRecord, type ExportTextPart } from './export-records';
 import { CommitmentStatus, FactStatus } from './graph-enums';
-import { recordSha256Of } from './record-digest';
+import { recordSha256Of, type RecordDigestPort } from './record-digest';
 import type { RestoreRecord } from './restore-records';
 import { restoreOrdered } from './restore-references';
 
@@ -258,15 +258,19 @@ export function importBatchesOf<Item>({ items }: { items: Item[] }): Item[][] {
   return batchesOf({ items, maxItems: IMPORT_BATCH_MAX_ITEMS });
 }
 
-export function restoreBatchesOf({
+export async function restoreBatchesOf({
   records,
+  digest,
   maxRecords = RESTORE_BATCH_MAX_RECORDS,
 }: {
   records: RestoreRecord[];
+  digest: RecordDigestPort;
   maxRecords?: number;
-}): RestoreRecord[][] {
-  const items = restoreOrdered({ records }).flatMap((record) => restorePartsOf({ record, byteBudget: IMPORT_BATCH_MAX_BYTES }));
-  return batchesOf({ items, maxItems: maxRecords });
+}): Promise<RestoreRecord[][]> {
+  const partsOfRecords = await Promise.all(
+    restoreOrdered({ records }).map((record) => restorePartsOf({ record, byteBudget: IMPORT_BATCH_MAX_BYTES, digest })),
+  );
+  return batchesOf({ items: partsOfRecords.flat(), maxItems: maxRecords });
 }
 
 type LongestText = { field: string; text: string };
@@ -309,9 +313,18 @@ function textPartsFrom({
   return [part, ...textPartsFrom({ record, longest, recordSha256, offset: end, byteBudget })];
 }
 
-function restorePartsOf({ record, byteBudget }: { record: RestoreRecord; byteBudget: number }): RestoreRecord[] {
+async function restorePartsOf({
+  record,
+  byteBudget,
+  digest,
+}: {
+  record: RestoreRecord;
+  byteBudget: number;
+  digest: RecordDigestPort;
+}): Promise<RestoreRecord[]> {
   if (importBatchBytes({ items: [record] }) <= byteBudget) return [record];
   const longest = longestTextOf({ record });
   if (longest === null) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);
-  return textPartsFrom({ record, longest, recordSha256: recordSha256Of({ record }), offset: 0, byteBudget });
+  const recordSha256 = await recordSha256Of({ record, digest });
+  return textPartsFrom({ record, longest, recordSha256, offset: 0, byteBudget });
 }
