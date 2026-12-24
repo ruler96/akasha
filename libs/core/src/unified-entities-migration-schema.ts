@@ -133,7 +133,7 @@ DROP TABLE IF EXISTS entity_redirects;
 DROP TABLE IF EXISTS entity_names;
 
 CREATE TABLE entity_names (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   entity_id INTEGER NOT NULL,
   name TEXT NOT NULL,
   normalized_name TEXT NOT NULL,
@@ -188,7 +188,7 @@ CREATE TABLE IF NOT EXISTS entities_unified (
 );
 
 CREATE TABLE IF NOT EXISTS entity_aliases_unified (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   normalized_alias TEXT NOT NULL,
   alias TEXT NOT NULL,
   entity_id INTEGER NOT NULL REFERENCES entities_unified (id),
@@ -264,7 +264,7 @@ CREATE INDEX IF NOT EXISTS edges_unified_by_from ON edges_unified (box_id, from_
 CREATE INDEX IF NOT EXISTS edges_unified_by_to ON edges_unified (box_id, to_entity_id);
 
 CREATE TABLE IF NOT EXISTS edge_origins_unified (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   edge_id INTEGER NOT NULL,
   source_id TEXT NOT NULL REFERENCES sources (id),
   window_index INTEGER CHECK (window_index >= 0),
