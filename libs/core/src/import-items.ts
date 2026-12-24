@@ -37,7 +37,8 @@ const sourceRecordSchema = z.looseObject({
   supersededBy: nullableText,
   text: nullableText,
 });
-const entityRecordSchema = z.looseObject({ id: z.number(), canonicalName: z.string(), originSourceId: z.string() });
+const legacyEntityRecordSchema = z.looseObject({ id: z.number(), canonicalName: z.string(), originSourceId: z.string() });
+const entityNameRecordSchema = z.looseObject({ entityId: z.number(), name: z.string(), originSourceId: z.string() });
 const aliasRecordSchema = z.looseObject({ alias: z.string(), entityId: z.number() });
 const evidenceRecordSchema = z.looseObject({
   sourceId: z.string(),
@@ -159,7 +160,16 @@ export function replayOf({ records }: { records: ExportRecord[] }): Replay {
   const sources = recordsOf({ records, kind: ExportRecordKind.Source, schema: sourceRecordSchema }).filter(
     (source) => source.supersededBy === null,
   );
-  const entities = recordsOf({ records, kind: ExportRecordKind.Entity, schema: entityRecordSchema });
+  const legacyEntities = recordsOf({
+    records: records.filter((record) => 'canonicalName' in record),
+    kind: ExportRecordKind.Entity,
+    schema: legacyEntityRecordSchema,
+  });
+  const entityNames = recordsOf({ records, kind: ExportRecordKind.EntityName, schema: entityNameRecordSchema });
+  const entities = [
+    ...legacyEntities.map((entity) => ({ id: entity.id, canonicalName: entity.canonicalName, originSourceId: entity.originSourceId })),
+    ...entityNames.map((name) => ({ id: name.entityId, canonicalName: name.name, originSourceId: name.originSourceId })),
+  ];
   const aliases = recordsOf({ records, kind: ExportRecordKind.Alias, schema: aliasRecordSchema });
   const evidence = recordsOf({ records, kind: ExportRecordKind.Evidence, schema: evidenceRecordSchema });
   const facts = recordsOf({ records, kind: ExportRecordKind.Fact, schema: factRecordSchema });

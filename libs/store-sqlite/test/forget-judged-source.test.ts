@@ -1,5 +1,15 @@
 import { NOW } from './graph-fixture';
-import { EntityKind, ChunkJudgmentStage, ChunkKind, Domain, FactStatus, RelationKind, Sensitivity, type ChunkJudgment } from '@akasha/core';
+import {
+  EntityKind,
+  ChunkJudgmentStage,
+  ChunkKind,
+  Domain,
+  FactStatus,
+  RelationKind,
+  Sensitivity,
+  type ChunkJudgment,
+  EntityRole,
+} from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
@@ -30,6 +40,7 @@ async function seedEntity(name: string): Promise<number> {
       originSourceId: FORGOTTEN_SOURCE_ID,
       at: NOW,
       aliasMatches: [],
+      role: EntityRole.None,
     }),
   );
   const row = await database.first<{ id: number }>({
@@ -50,6 +61,7 @@ async function seedEntityOf({ name, originSourceId }: { name: string; originSour
       originSourceId,
       at: NOW,
       aliasMatches: [],
+      role: EntityRole.None,
     }),
   );
   const row = await database.first<{ id: number }>({
@@ -250,6 +262,7 @@ describe('moving a source out of its box', () => {
         originSourceId: KEPT_SOURCE_ID,
         at: NOW,
         aliasMatches: [],
+        role: EntityRole.None,
       }),
     );
     const liaInTarget = await database.first<{ id: number }>({

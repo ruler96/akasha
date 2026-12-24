@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  EdgeConfidence,
   AgentRole,
   ChunkKind,
   ConnectionBoxMode,
@@ -38,6 +39,8 @@ const COLLEAGUES_EDGE = {
   label: RelationKind.WorksWith,
   to: 'João',
   evidence: 'Marta trabalha com João',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
 };
 const OTHER_EDGE = {
   from: 'Rafael',
@@ -45,6 +48,8 @@ const OTHER_EDGE = {
   label: RelationKind.ClientOf,
   to: 'padaria do bairro',
   evidence: 'Rafael é cliente da padaria do bairro',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
 };
 
 type Remembered = { sourceId: string; alreadyRegistered: boolean };
@@ -58,6 +63,8 @@ const MEDIA_EDGE = {
   label: RelationKind.ClientOf,
   to: 'Atlas',
   evidence: 'Rafael é cliente da Atlas',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
 };
 const MEDIA_MIME = 'text/plain';
 const MEDIA_REFERENCE = 'edge-media-note';

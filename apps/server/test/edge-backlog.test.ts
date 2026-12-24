@@ -1,5 +1,7 @@
 import {
   ChunkKind,
+  EdgeJobState,
+  memoryEdgeJobRepository,
   DEFAULT_IGNORED_CHUNK_KINDS,
   EdgeEligibility,
   JUDGED_CHUNK_KINDS,
@@ -220,6 +222,43 @@ describe('enqueueEdgeBacklogOf', () => {
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
+  });
+
+  it('does not queue again a source already queued under an older prompt version', async () => {
+    const sources = [sourceOf({ index: 0, text: ELIGIBLE_TEXT })];
+    const edgeJobs = memoryEdgeJobRepository();
+    await edgeJobs.enqueueAll({
+      jobs: [
+        {
+          sourceId: sourceIdOf({ index: 0 }),
+          contentSha256: await sha256Hex({ text: ELIGIBLE_TEXT }),
+          promptVersion: 'older-prompt',
+          model: 'fixture-model',
+          at: AT,
+        },
+      ],
+    });
+
+    const backlog = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs,
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v3' },
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    });
+
+    expect(backlog).toEqual({
+      enqueued: 0,
+      alreadyQueued: 1,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
+    });
+    expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
   });
 
   it('counts a source as queued when its job carries the raw intake hash', async () => {

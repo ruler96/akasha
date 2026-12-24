@@ -87,10 +87,8 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         },
       });
     },
-    queuedKeys: async ({ promptVersion, model }): Promise<EdgeJobKey[]> =>
-      jobs
-        .filter((job) => job.promptVersion === promptVersion && job.model === model)
-        .map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 })),
+    queuedKeys: async ({ model }): Promise<EdgeJobKey[]> =>
+      jobs.filter((job) => job.model === model).map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 })),
     resetStaleRunning: async ({ staleBefore, at }) => {
       updateWhere({
         matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < staleBefore,
@@ -115,10 +113,10 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
           model: job.model,
           attempts: job.attempts,
         })),
-    claim: async ({ id, at }) => {
+    claim: async ({ id, at, promptVersion, model }) => {
       updateWhere({
         matches: (job) => job.id === id,
-        change: (job) => ({ ...job, state: EdgeJobState.Running, startedAt: at, updatedAt: at }),
+        change: (job) => ({ ...job, state: EdgeJobState.Running, promptVersion, model, startedAt: at, updatedAt: at }),
       });
     },
     defer: async ({ id, attempts, lastError, at }) => {

@@ -244,6 +244,46 @@ describe('replay of an export', () => {
     );
   });
 
+  it('replays a v2 export whose entities take their names from entity_name records', () => {
+    const { items } = replayOf({
+      records: [
+        BOX_RECORD,
+        sourceRecord({ id: 'one' }),
+        recordOf({ kind: ExportRecordKind.Entity, fields: { id: 1, createdAt: '2026-01-01' } }),
+        recordOf({
+          kind: ExportRecordKind.EntityName,
+          fields: {
+            entityId: 1,
+            name: 'Ana Souza',
+            normalizedName: 'ana souza',
+            kind: 'person',
+            originSourceId: 'one',
+            createdAt: '2026-01-01',
+            domain: 'work',
+            sensitivity: 'personal',
+            boxId: 1,
+          },
+        }),
+        recordOf({
+          kind: ExportRecordKind.Fact,
+          fields: {
+            subjectEntityId: 1,
+            predicate: 'role',
+            objectText: 'lead',
+            validFrom: '2020-01-01',
+            validTo: null,
+            confidence: 0.9,
+            status: 'accepted',
+            sourceId: 'one',
+          },
+        }),
+      ],
+    });
+    const [item] = items;
+    expect(item?.people).toContainEqual({ canonical: 'Ana Souza', mention: 'Ana Souza' });
+    expect(item?.facts[0]).toMatchObject({ subject: 'Ana Souza', object: 'lead' });
+  });
+
   it('carries facts, relationships and commitments with their status and the names of their entities', () => {
     const entity = (id: number, name: string) =>
       recordOf({

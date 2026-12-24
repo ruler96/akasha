@@ -1,4 +1,4 @@
-import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+import { CHUNK_EDGE_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,
@@ -87,7 +87,7 @@ export function intakeRoleContextOf({
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
-    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: EDGE_EXTRACTION_PROMPT_VERSION },
+    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
     edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     entityRepository: sqlEntityRepository({ database }),

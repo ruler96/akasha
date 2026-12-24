@@ -5,6 +5,8 @@ import {
   DATABASE_TRUE,
   EDGE_MERGE_CANDIDATE_LABEL,
   EnrichmentStatus,
+  EntityKind,
+  EntityRole,
   EvidenceKind,
   factIndexText,
   CandidateReason,
@@ -20,6 +22,7 @@ import {
   type EntityRequest,
   type RelationKind,
   ReviewOrigin,
+  ValidFromOrigin,
   type EntityTarget,
   queuedTextOf,
   type Excerpt,
@@ -279,22 +282,25 @@ export function staleChunksStatement({ sourceId }: { sourceId: string }): SqlSta
   return { sql: 'DELETE FROM source_chunks WHERE source_id = ?', params: [sourceId] };
 }
 
+const REFERENCING_ROWS: [string, string][] = [
+  ['facts_unified', 'subject_entity_id'],
+  ['facts_unified', 'object_entity_id'],
+  ['commitments_unified', 'owner_entity_id'],
+  ['evidence_unified', 'entity_id'],
+  ['edges_unified', 'from_entity_id'],
+  ['edges_unified', 'to_entity_id'],
+];
+
 function keptNameCondition(): string {
   return `(${recordNameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}
     OR (NOT EXISTS (SELECT 1 FROM entity_names other WHERE other.entity_id = entity_names.entity_id AND other.id <> entity_names.id)
       AND ${entityReferencedSql({ entityColumn: 'entity_names.entity_id' })}))`;
 }
 
-function referencingSourceSql(): string {
-  return `COALESCE(
-    (SELECT source_id FROM facts_unified WHERE subject_entity_id = entity_names.entity_id LIMIT 1),
-    (SELECT source_id FROM facts_unified WHERE object_entity_id = entity_names.entity_id LIMIT 1),
-    (SELECT source_id FROM commitments_unified WHERE owner_entity_id = entity_names.entity_id LIMIT 1),
-    (SELECT source_id FROM evidence_unified WHERE entity_id = entity_names.entity_id LIMIT 1),
-    (SELECT source_id FROM edges_unified WHERE from_entity_id = entity_names.entity_id LIMIT 1),
-    (SELECT source_id FROM edges_unified WHERE to_entity_id = entity_names.entity_id LIMIT 1),
-    (SELECT origin_source_id FROM entity_aliases_unified WHERE entity_id = entity_names.entity_id AND origin_source_id <> ? LIMIT 1)
-  )`;
+function referencingSourceSqls(): string[] {
+  return REFERENCING_ROWS.map(
+    ([table, column]) => `(SELECT r.source_id FROM ${table} r WHERE r.${column} = entity_names.entity_id LIMIT 1)`,
+  );
 }
 
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
@@ -341,10 +347,10 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     },
     {
       sql: `UPDATE entity_names
-        SET origin_source_id = ${referencingSourceSql()}
+        SET origin_source_id = COALESCE(${referencingSourceSqls().join(', ')})
         WHERE entity_names.origin_source_id = ?
           AND ${keptNameCondition()}`,
-      params: [sourceId, sourceId],
+      params: [sourceId],
     },
     { sql: 'DELETE FROM entity_aliases_unified WHERE origin_source_id = ?', params: [sourceId] },
     {
@@ -492,6 +498,7 @@ export function createEntityStatements({
   originSourceId,
   at,
   aliasMatches,
+  role,
 }: {
   request: EntityRequest;
   domain: Domain;
@@ -500,6 +507,7 @@ export function createEntityStatements({
   originSourceId: string;
   at: string;
   aliasMatches: EntityAliasMatch[];
+  role: EntityRole;
 }): SqlStatement[] {
   const normalizedName = normalizeText({ text: request.name });
   const person: SqlStatement = {
@@ -507,9 +515,9 @@ export function createEntityStatements({
     params: [at, normalizedName, boxId],
   };
   const name: SqlStatement = {
-    sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
-      VALUES (COALESCE((SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ? ORDER BY entity_id LIMIT 1), last_insert_rowid()), ?, ?, ?, ?, ?, ?, ?, ?)`,
-    params: [normalizedName, boxId, request.name, normalizedName, request.kind, originSourceId, at, domain, sensitivity, boxId],
+    sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id, role)
+      VALUES (COALESCE((SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ? ORDER BY entity_id LIMIT 1), last_insert_rowid()), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    params: [normalizedName, boxId, request.name, normalizedName, request.kind, originSourceId, at, domain, sensitivity, boxId, role],
   };
   const aliases = [request.name, ...request.aliases].map((alias): SqlStatement => ({
     sql: `INSERT OR IGNORE INTO entity_aliases_unified (normalized_alias, alias, entity_id, origin_source_id, domain, sensitivity, box_id)
@@ -549,12 +557,14 @@ export function insertEdgeStatement({
   boxId,
   status = FactStatus.Proposed,
   reviewOrigin = ReviewOrigin.Owner,
+  validFromOrigin = ValidFromOrigin.Stated,
 }: {
   from: EntityReference;
   to: EntityReference;
   relationship: ProposedRelationship;
   status?: FactStatus;
   reviewOrigin?: ReviewOrigin;
+  validFromOrigin?: ValidFromOrigin;
   originModel: string;
   sourceId: string;
   domain: Domain;
@@ -563,13 +573,14 @@ export function insertEdgeStatement({
 }): SqlStatement {
   const endpoints = edgeEndpointsOperand({ from, to, relation: relationship.relation });
   return {
-    sql: `INSERT OR IGNORE INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, review_origin, evidence, source_id, domain, sensitivity, box_id)
-      VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT OR IGNORE INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_from_origin, valid_to, confidence, origin_model, status, review_origin, evidence, source_id, domain, sensitivity, box_id)
+      VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
       ...endpoints.params,
       relationship.relation,
       relationship.label,
       relationship.validFrom,
+      validFromOrigin,
       relationship.validTo,
       relationship.confidence,
       originModel,

@@ -14,6 +14,7 @@ import {
   AuditedTable,
   factIndexText,
   EntityKind,
+  EntityRole,
 } from '@akasha/core';
 import {
   completeQueueStatement,
@@ -162,6 +163,7 @@ describe('entities created inside the intake transaction', () => {
         originSourceId: WORK_SOURCE.id,
         at: NOW,
         aliasMatches: [],
+        role: EntityRole.None,
       }),
       ...proposedFactsStatements({
         facts: [{ predicate: 'lives_in', object: 'Campinas', validFrom: '2026-12-16', confidence: 0.9 }],
@@ -199,6 +201,7 @@ describe('entities created inside the intake transaction', () => {
         originSourceId: WORK_SOURCE.id,
         at: NOW,
         aliasMatches: [],
+        role: EntityRole.None,
       }),
       informedCommitmentStatement({
         sourceId: WORK_SOURCE.id,
@@ -370,7 +373,15 @@ describe('erasure of entities', () => {
   async function seedAliasInBox({ entityId, alias, source }: { entityId: number; alias: string; source: SeedSource }): Promise<void> {
     await database.run({
       sql: 'INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, origin_source_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      params: [alias.toLowerCase(), alias, entityId, source.id, WORK_SOURCE.domain, WORK_SOURCE.sensitivity, boxIdOf({ source: WORK_SOURCE })],
+      params: [
+        alias.toLowerCase(),
+        alias,
+        entityId,
+        source.id,
+        WORK_SOURCE.domain,
+        WORK_SOURCE.sensitivity,
+        boxIdOf({ source: WORK_SOURCE }),
+      ],
     });
   }
 

@@ -45,10 +45,20 @@ export function dueEdgeJobsStatement({ limit }: { limit: number }): SqlStatement
   };
 }
 
-export function claimEdgeJobStatement({ id, at }: { id: number; at: string }): SqlStatement {
+export function claimEdgeJobStatement({
+  id,
+  at,
+  promptVersion,
+  model,
+}: {
+  id: number;
+  at: string;
+  promptVersion: string;
+  model: string;
+}): SqlStatement {
   return {
-    sql: 'UPDATE edge_jobs SET state = ?, started_at = ?, updated_at = ? WHERE id = ?',
-    params: [EdgeJobState.Running, at, at, id],
+    sql: 'UPDATE OR IGNORE edge_jobs SET state = ?, started_at = ?, updated_at = ?, prompt_version = ?, model = ? WHERE id = ?',
+    params: [EdgeJobState.Running, at, at, promptVersion, model, id],
   };
 }
 
@@ -101,9 +111,9 @@ export function failedEdgeJobsStatement({ limit }: { limit: number }): SqlStatem
   };
 }
 
-export function queuedEdgeKeysStatement({ promptVersion, model }: { promptVersion: string; model: string }): SqlStatement {
+export function queuedEdgeKeysStatement({ model }: { model: string }): SqlStatement {
   return {
-    sql: 'SELECT source_id AS sourceId, content_sha256 AS contentSha256 FROM edge_jobs WHERE prompt_version = ? AND model = ?',
-    params: [promptVersion, model],
+    sql: 'SELECT source_id AS sourceId, content_sha256 AS contentSha256 FROM edge_jobs WHERE model = ?',
+    params: [model],
   };
 }

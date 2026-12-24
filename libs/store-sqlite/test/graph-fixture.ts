@@ -11,6 +11,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
   EntityKind,
+  EntityRole,
 } from '@akasha/core';
 import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
 
@@ -89,6 +90,7 @@ export async function seedEntity({
       originSourceId: source.id,
       at: NOW,
       aliasMatches: [],
+      role: EntityRole.None,
     }),
   );
   const row = await database.first<{ id: number }>({

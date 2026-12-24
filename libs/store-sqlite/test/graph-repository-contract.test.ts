@@ -1,4 +1,4 @@
-import { EntityKind, normalizeText } from '@akasha/core';
+import { EntityKind, normalizeText, EntityRole } from '@akasha/core';
 import { createEntityStatements, insertEdgeStatement, insertFactStatements } from '../src/graph-statements';
 import { describe } from 'vitest';
 import { runGraphRepositoryContract, type GraphInspector, type GraphSeed } from '../../core/test/contract/graph-repository-contract';
@@ -34,6 +34,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
           originSourceId,
           at: NOW,
           aliasMatches: [],
+          role: EntityRole.None,
         }),
       );
       const row = await database.first<{ id: number }>({

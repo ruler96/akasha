@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind, Sensitivity } from './contract';
+import { EdgeConfidence } from './graph-enums';
 import {
   edgeEligibilityOf,
   EdgeEligibility,
@@ -95,6 +96,8 @@ describe('the rule filter', () => {
     label: 'member_of',
     to: 'Brisa Tecnologia',
     evidence: 'sócia da Brisa Tecnologia',
+    validFrom: null,
+    confidence: EdgeConfidence.Implied,
     ...overrides,
   });
 

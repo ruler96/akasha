@@ -10,6 +10,16 @@ const RECORD_REFERENCES: [string, string][] = [
 ];
 const ALIAS_REFERENCES: [string, string][] = [['entity_aliases_unified', 'entity_id']];
 
+const SOURCE_REFERENCES: [string, string, string][] = [
+  ['facts_unified', 'subject_entity_id', 'source_id'],
+  ['facts_unified', 'object_entity_id', 'source_id'],
+  ['edges_unified', 'from_entity_id', 'source_id'],
+  ['edges_unified', 'to_entity_id', 'source_id'],
+  ['commitments_unified', 'owner_entity_id', 'source_id'],
+  ['evidence_unified', 'entity_id', 'source_id'],
+  ['entity_aliases_unified', 'entity_id', 'origin_source_id'],
+];
+
 function referencedSql({
   references,
   entityColumn,
@@ -38,15 +48,12 @@ export function entityReferencedSql({ entityColumn }: { entityColumn: string }):
   return `(${conditions.join(' OR ')})`;
 }
 
-export function sourceEntityIdsStatement({ sourceId }: { sourceId: string }): SqlStatement {
-  return {
-    sql: `(SELECT subject_entity_id AS id FROM facts_unified WHERE source_id = ?
-      UNION SELECT object_entity_id FROM facts_unified WHERE source_id = ?
-      UNION SELECT from_entity_id FROM edges_unified WHERE source_id = ?
-      UNION SELECT to_entity_id FROM edges_unified WHERE source_id = ?
-      UNION SELECT owner_entity_id FROM commitments_unified WHERE source_id = ?
-      UNION SELECT entity_id FROM evidence_unified WHERE source_id = ?
-      UNION SELECT entity_id FROM entity_aliases_unified WHERE origin_source_id = ?)`,
-    params: [sourceId, sourceId, sourceId, sourceId, sourceId, sourceId, sourceId],
-  };
+export function sourceReferencedSql({ entityColumn, sourceId }: { entityColumn: string; sourceId: string }): {
+  sql: string;
+  params: string[];
+} {
+  const conditions = SOURCE_REFERENCES.map(
+    ([table, column, sourceColumn]) => `EXISTS (SELECT 1 FROM ${table} r WHERE r.${column} = ${entityColumn} AND r.${sourceColumn} = ?)`,
+  );
+  return { sql: `(${conditions.join(' OR ')})`, params: SOURCE_REFERENCES.map(() => sourceId) };
 }

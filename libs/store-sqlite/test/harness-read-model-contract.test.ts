@@ -1,4 +1,4 @@
-import { EntityKind, MediaType, segmentsOf } from '@akasha/core';
+import { EntityKind, MediaType, segmentsOf, EntityRole } from '@akasha/core';
 import { createEntityStatements, insertEdgeStatement, insertFactStatements, intakeStatements } from '../src/graph-statements';
 import { describe } from 'vitest';
 import { runHarnessReadModelContract, type HarnessSeed } from '../../core/test/contract/harness-read-model-contract';
@@ -39,6 +39,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): HarnessSeed 
           originSourceId: ORIGIN_SOURCE_ID,
           at: NOW,
           aliasMatches: [],
+          role: EntityRole.None,
         }),
       );
       const row = await database.first<{ id: number }>({

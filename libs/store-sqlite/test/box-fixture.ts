@@ -9,6 +9,7 @@ import {
   segmentsOf,
   Sensitivity,
   type SqlDatabase,
+  EntityRole,
 } from '@akasha/core';
 import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
 import { NOW } from './graph-fixture';
@@ -99,6 +100,7 @@ export async function seedBoxEntity({
       originSourceId: sourceId,
       at: NOW,
       aliasMatches: [],
+      role: EntityRole.None,
     }),
   ]);
   const entity = await database.first<{ id: number }>({

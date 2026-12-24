@@ -1,6 +1,8 @@
 import {
   AuditedTable,
   EntityKind,
+  EntityRole,
+  isOwnerAliasOf,
   normalizeText,
   SENSITIVITY_ORDER,
   targetOfEntity,
@@ -157,7 +159,16 @@ export async function ensureEntities({
       ];
     }
     return [
-      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId, at, aliasMatches }),
+      entities.createEntityOperation({
+        request,
+        domain,
+        sensitivity,
+        boxId,
+        originSourceId: sourceId,
+        at,
+        aliasMatches,
+        role: isOwnerAliasOf({ name: request.name }) ? EntityRole.Owner : EntityRole.None,
+      }),
       auditLog.auditOperation({
         entry: {
           role: grant.role,
