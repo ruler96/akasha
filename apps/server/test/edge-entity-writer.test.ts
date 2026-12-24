@@ -1,5 +1,6 @@
 import {
   sqlAuditLog,
+  sqlChunkJudgmentRepository,
   sqlEdgeJobRepository,
   sqlEdgeOriginRepository,
   sqlEdgeSourceCatalog,
@@ -16,6 +17,7 @@ import {
   EDGE_MERGE_CANDIDATE_LABEL,
   EdgeConfidence,
   EdgeJobState,
+  EdgeRerunScope,
   EntityRole,
   ValidFromOrigin,
   EmbedOutcomeKind,
@@ -26,6 +28,9 @@ import {
   ReviewOrigin,
   Sensitivity,
   defaultBoxSlug,
+  type ChunkJudgment,
+  ChunkJudgmentStage,
+  ChunkKind,
   type Embedder,
   type SqlDatabase,
 } from '@akasha/core';
@@ -1218,9 +1223,11 @@ async function jobCountOf({ database, promptVersion }: { database: SqlDatabase; 
   return rows[0]?.count ?? 0;
 }
 
-async function rerunOf({ database, limit }: { database: SqlDatabase; limit: number }): Promise<{ queued: number }> {
+async function rerunOf({ database, limit }: { database: SqlDatabase; limit: number }): Promise<{ queued: number; chunksCleared: number }> {
   return rerunEdgeExtractionOf({
+    scope: EdgeRerunScope.OlderPrompt,
     edgeJobs: sqlEdgeJobRepository({ database }),
+    chunkJudgments: sqlChunkJudgmentRepository({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
     identity: RERUN_IDENTITY,
     at: RERUN_AT,
@@ -1241,7 +1248,7 @@ describe('edge re-run under the current prompt version', () => {
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE, V2_ONLY_EDGE] }],
         });
         await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
-        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 1 });
+        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 1, chunksCleared: 0 });
         expect(await jobCountOf({ database, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
         expect((await edgeKeysOf({ database })).map((edge) => edge.key).sort()).toEqual([
           'Caio>Brisa Tecnologia',
@@ -1271,7 +1278,7 @@ describe('edge re-run under the current prompt version', () => {
         await seedSource({ database });
         await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
         await rerunOf({ database, limit: LARGE_RERUN_LIMIT });
-        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0 });
+        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0, chunksCleared: 0 });
         expect(await jobCountOf({ database, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
       },
     });
@@ -1284,7 +1291,7 @@ describe('edge re-run under the current prompt version', () => {
       work: async (database) => {
         await seedSource({ database });
         await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: RERUN_IDENTITY.promptVersion });
-        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0 });
+        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0, chunksCleared: 0 });
       },
     });
   });
@@ -1298,7 +1305,7 @@ describe('edge re-run under the current prompt version', () => {
         await seedSource({ database, sourceId: OTHER_SOURCE_ID, contentHash: OTHER_CONTENT_HASH });
         await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
         await insertDoneJobOf({ database, sourceId: OTHER_SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
-        expect(await rerunOf({ database, limit: 1 })).toEqual({ queued: 1 });
+        expect(await rerunOf({ database, limit: 1 })).toEqual({ queued: 1, chunksCleared: 0 });
         expect(await jobCountOf({ database, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
       },
     });
@@ -1306,3 +1313,99 @@ describe('edge re-run under the current prompt version', () => {
 });
 
 const LARGE_RERUN_LIMIT = 100;
+
+async function insertFailedJobOf({ database, promptVersion }: { database: SqlDatabase; promptVersion: string }): Promise<void> {
+  await database.run({
+    sql: `INSERT INTO edge_jobs (source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 3, 'Unavailable', 0.5, NULL, ?)`,
+    params: [SOURCE_ID, 'd'.repeat(64), promptVersion, MODEL, EdgeJobState.Failed, NOW],
+  });
+}
+
+function judgmentOf({ windowIndex, stage }: { windowIndex: number; stage: ChunkJudgmentStage }): ChunkJudgment {
+  return {
+    sourceId: SOURCE_ID,
+    windowIndex,
+    windowSha256: WINDOW_SHA256,
+    kind: ChunkKind.Conversation,
+    injectionSignal: false,
+    stage,
+    model: MODEL,
+    promptVersion: V3_PROMPT_VERSION,
+    judgedAt: NOW,
+  };
+}
+
+async function judgmentsKeptOf({ database }: { database: SqlDatabase }): Promise<{ windowIndex: number; stage: string }[]> {
+  return database.all({
+    sql: 'SELECT window_index AS windowIndex, stage FROM edge_chunk_judgments ORDER BY window_index, stage',
+    params: [],
+  });
+}
+
+describe('edge re-run of the failed jobs', () => {
+  it('clears only the full judgments of the chunks with no edge, and requeues the failed job from its first attempt', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await insertFailedJobOf({ database, promptVersion: V3_PROMPT_VERSION });
+        const unitOfWork = sqlUnitOfWork({ database });
+        const chunkJudgments = sqlChunkJudgmentRepository({ database });
+        await rerunWriteOf({ database, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }] });
+        await unitOfWork.commit({
+          operations: [
+            chunkJudgments.saveOperation(judgmentOf({ windowIndex: 0, stage: ChunkJudgmentStage.Full })),
+            chunkJudgments.saveOperation(judgmentOf({ windowIndex: 1, stage: ChunkJudgmentStage.Full })),
+            chunkJudgments.saveOperation(judgmentOf({ windowIndex: 1, stage: ChunkJudgmentStage.Sample })),
+          ],
+        });
+        const result = await rerunEdgeExtractionOf({
+          scope: EdgeRerunScope.Failed,
+          edgeJobs: sqlEdgeJobRepository({ database }),
+          chunkJudgments,
+          unitOfWork,
+          identity: RERUN_IDENTITY,
+          at: RERUN_AT,
+          limit: LARGE_RERUN_LIMIT,
+        });
+        expect(result).toEqual({ queued: 1, chunksCleared: 1 });
+        expect(await judgmentsKeptOf({ database })).toEqual([
+          { windowIndex: 0, stage: ChunkJudgmentStage.Full },
+          { windowIndex: 1, stage: ChunkJudgmentStage.Sample },
+        ]);
+        expect(await database.all({ sql: 'SELECT state, attempts, last_error AS lastError FROM edge_jobs', params: [] })).toEqual([
+          { state: EdgeJobState.Pending, attempts: 0, lastError: null },
+        ]);
+      },
+    });
+  });
+
+  it('leaves the failed jobs of another prompt version alone', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await insertFailedJobOf({ database, promptVersion: OLD_PROMPT_VERSION });
+        const unitOfWork = sqlUnitOfWork({ database });
+        const chunkJudgments = sqlChunkJudgmentRepository({ database });
+        await unitOfWork.commit({
+          operations: [chunkJudgments.saveOperation(judgmentOf({ windowIndex: 1, stage: ChunkJudgmentStage.Full }))],
+        });
+        const result = await rerunEdgeExtractionOf({
+          scope: EdgeRerunScope.Failed,
+          edgeJobs: sqlEdgeJobRepository({ database }),
+          chunkJudgments,
+          unitOfWork,
+          identity: RERUN_IDENTITY,
+          at: RERUN_AT,
+          limit: LARGE_RERUN_LIMIT,
+        });
+        expect(result).toEqual({ queued: 0, chunksCleared: 0 });
+        expect(await judgmentsKeptOf({ database })).toEqual([{ windowIndex: 1, stage: ChunkJudgmentStage.Full }]);
+      },
+    });
+  });
+});

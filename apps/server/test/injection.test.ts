@@ -19,6 +19,7 @@ const EXPECTED_TOOLS = [
   'path',
   'pending_enrichment',
   'person',
+  'read_handoff_attachment',
   'read_source',
   'read_sources',
   'relationship_timeline',

@@ -26,6 +26,8 @@ export type ChunkJudgmentRepository = {
   find: (key: ChunkJudgmentKey) => Promise<ChunkJudgment | null>;
   saveOperation: (judgment: ChunkJudgment) => WriteOperation;
   countWinningByKind: () => Promise<ChunkJudgmentTally[]>;
+  unoriginedFullKeys: ({ sourceId, promptVersion }: { sourceId: string; promptVersion: string }) => Promise<ChunkJudgmentKey[]>;
+  deleteOperation: (key: ChunkJudgmentKey) => WriteOperation;
 };
 
 export enum KindVisibility {

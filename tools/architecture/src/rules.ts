@@ -28,6 +28,7 @@ export enum Rule {
   Fallback = 'fallback',
   Patch = 'patch',
   GraphEdgeRead = 'graph-edge-read',
+  HandoffAttachmentIsolation = 'handoff-attachment-isolation',
   Environment = 'environment',
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
@@ -1479,6 +1480,7 @@ function typeScriptViolationsOf({
     ...fallbackViolationsOf({ file, text }),
     ...patchViolationsOf({ file, text }),
     ...graphEdgeReadViolationsOf({ file, text }),
+    ...handoffAttachmentIsolationViolationsOf({ file, text }),
     ...environmentViolationsOf({ file, text, adapterDirectories }),
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text }),
@@ -1488,4 +1490,34 @@ function typeScriptViolationsOf({
     ...userTextViolationsOf({ file, text }),
     ...testSupportViolationsOf({ file, text }),
   ];
+}
+
+const HANDOFF_ATTACHMENT_FILE_PATTERN = /(^|\/)handoff-attachment[^/]*\.ts$/;
+const HANDOFF_ATTACHMENT_SPECIFIER_PATTERN = /handoff-attachment/;
+const MEMORY_FILE_PATTERN = /(^|\/)(search|person|timeline|brief|neighbors|path|edge|enrich|export|lexical|vector|embedding)[^/]*\.ts$/;
+const MEMORY_SPECIFIER_PATTERN = /(search|person|timeline|brief|neighbors|edge|enrich|export|lexical|vector|embedding|intake)/;
+const HANDOFF_ATTACHMENT_ISOLATION_DETAIL = 'handoff attachments stay apart from memory: import the handoff attachment port instead';
+
+export function handoffAttachmentIsolationViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (TEST_PATTERN.test(file)) return [];
+  const specifiers = moduleSpecifiersOf({ file, text });
+  if (MEMORY_FILE_PATTERN.test(file)) {
+    return specifiers
+      .filter((specifier) => HANDOFF_ATTACHMENT_SPECIFIER_PATTERN.test(specifier))
+      .map((specifier) => ({
+        file,
+        rule: Rule.HandoffAttachmentIsolation,
+        detail: `${specifier}: ${HANDOFF_ATTACHMENT_ISOLATION_DETAIL}`,
+      }));
+  }
+  if (HANDOFF_ATTACHMENT_FILE_PATTERN.test(file)) {
+    return specifiers
+      .filter((specifier) => MEMORY_SPECIFIER_PATTERN.test(specifier))
+      .map((specifier) => ({
+        file,
+        rule: Rule.HandoffAttachmentIsolation,
+        detail: `${specifier}: ${HANDOFF_ATTACHMENT_ISOLATION_DETAIL}`,
+      }));
+  }
+  return [];
 }

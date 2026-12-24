@@ -7,6 +7,7 @@ import { EDGE_JOB_REJECTIONS_SCHEMA_SQL } from './edge-job-rejections-schema';
 import { EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL, EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
 import { SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL } from './embedding-failure-schema';
 import { GRAPH_SCHEMA_SQL } from './graph-schema';
+import { HANDOFF_ATTACHMENTS_SCHEMA_SQL } from './handoff-attachments-schema';
 import { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 import { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
 import { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
@@ -79,5 +80,6 @@ export const SCHEMA_MIGRATIONS: string[] = [
   RESTORE_BUFFER_IDENTITY_SQL,
   RESTORE_BUFFER_RECORD_IDENTITY_SQL,
   EDGE_JOB_REJECTIONS_SCHEMA_SQL,
+  HANDOFF_ATTACHMENTS_SCHEMA_SQL,
   RESTORE_SESSION_REFUSED_SQL,
 ];

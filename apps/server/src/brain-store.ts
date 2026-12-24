@@ -50,6 +50,7 @@ import {
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './adapters/durable-sql-database';
+import { r2HandoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
 import { r2MediaBlobStoreOf } from './adapters/media-blob-store';
 import { mediaVerifierOf } from './media-verifier';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
@@ -350,6 +351,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             embeddingSpend: this.dependencies.embeddingSpend,
             intakeDuplicates: this.dependencies.intakeDuplicates,
             handoffRepository: this.dependencies.handoffRepository,
+            handoffAttachmentRepository: this.dependencies.handoffAttachmentRepository,
+            handoffAttachmentBlobs: r2HandoffAttachmentBlobStoreOf({ env: this.env, ownerId }),
             harnessReadModel: this.dependencies.harnessReadModel,
             auditLog: this.dependencies.auditLog,
             unitOfWork: this.dependencies.unitOfWork,

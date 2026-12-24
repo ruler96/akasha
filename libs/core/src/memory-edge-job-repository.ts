@@ -115,6 +115,31 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         .slice(0, limit)
         .map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 }));
     },
+    failedCandidates: async ({ identity, limit }) =>
+      jobs
+        .filter((job) => job.state === EdgeJobState.Failed && job.promptVersion === identity.promptVersion && job.model === identity.model)
+        .slice(0, limit)
+        .map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 })),
+    requeueFailedJobOperation: (job: NewEdgeJob): WriteOperation => {
+      let previous: StoredEdgeJob[] = [];
+      return memoryWriteOperationOf({
+        apply: () => {
+          previous = jobs;
+          jobs = jobs.map((other) =>
+            other.state === EdgeJobState.Failed &&
+            other.sourceId === job.sourceId &&
+            other.contentSha256 === job.contentSha256 &&
+            other.promptVersion === job.promptVersion &&
+            other.model === job.model
+              ? { ...other, state: EdgeJobState.Pending, attempts: 0, lastError: null, updatedAt: job.at }
+              : other,
+          );
+        },
+        revert: () => {
+          jobs = previous;
+        },
+      });
+    },
     resetStaleRunning: async ({ staleBefore, at }) => {
       updateWhere({
         matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < staleBefore,

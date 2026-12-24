@@ -23,6 +23,8 @@ import type {
   GraphRepository,
   EdgeOriginRepository,
   RoleReadModel,
+  HandoffAttachmentBlobStore,
+  HandoffAttachmentRepository,
   HandoffRepository,
   GraphReadModel,
   HarnessReadModel,
@@ -79,6 +81,8 @@ export type RoleContext = {
   exportRepository: ExportRepository;
   restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;
+  handoffAttachmentRepository: HandoffAttachmentRepository;
+  handoffAttachmentBlobs: HandoffAttachmentBlobStore;
   edgeJobs: EdgeJobRepository;
   crossBoxCountRepository: CrossBoxCountRepository;
   edgeJobIdentity: ChunkJudgmentIdentity;

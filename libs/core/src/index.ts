@@ -50,6 +50,8 @@ export * from './memory-entity-repository';
 export * from './memory-handoff-repository';
 export * from './brain-inventory';
 export * from './handoff-repository';
+export * from './handoff-attachment-repository';
+export * from './handoff-attachment-store';
 export { NotImportedReason } from './not-imported-reason';
 export * from './not-imported-repository';
 export * from './intake-duplicates';

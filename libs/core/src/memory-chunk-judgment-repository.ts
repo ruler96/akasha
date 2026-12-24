@@ -27,6 +27,8 @@ function talliesOf({ judgments }: { judgments: ChunkJudgment[] }): ChunkJudgment
   }, []);
 }
 
+const NO_ORIGINS_IN_MEMORY_MESSAGE = 'The memory store keeps no edge origins, so it cannot list the judgments without one';
+
 export function memoryChunkJudgmentRepository(): ChunkJudgmentRepository {
   const stored = new Map<string, ChunkJudgment>();
   return {
@@ -44,5 +46,19 @@ export function memoryChunkJudgmentRepository(): ChunkJudgmentRepository {
         },
       }),
     countWinningByKind: async () => talliesOf({ judgments: [...stored.values()] }),
+    unoriginedFullKeys: async () => {
+      throw new Error(NO_ORIGINS_IN_MEMORY_MESSAGE);
+    },
+    deleteOperation: (key) => {
+      const removed = stored.get(keyTextOf({ key }));
+      return memoryWriteOperationOf({
+        apply: () => {
+          stored.delete(keyTextOf({ key }));
+        },
+        revert: () => {
+          if (removed !== undefined) stored.set(keyTextOf({ key }), removed);
+        },
+      });
+    },
   };
 }
