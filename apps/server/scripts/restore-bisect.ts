@@ -6,23 +6,41 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { AgentRole, ExportRecordKind, Tool, restoreBatchesOf, restoreLegacyRecordSchema } from '@akasha/core';
+import {
+  AgentRole,
+  ExportRecordKind,
+  Tool,
+  joinExportTextParts,
+  type ExportRecord,
+  restoreBatchesOf,
+  restoreLegacyRecordSchema,
+  textPartOf,
+} from '@akasha/core';
 import { z } from 'zod';
 import { RESOURCE_ROUTE } from '../src/constants';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { abortAfterMilliseconds, httpFetch, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
-import { ExportInputFile, jsonLinesOf, manifestCountsMatchOf, manifestOf, recordHeadersOf } from './cutover-rehearse-input';
+import {
+  ExportInputFile,
+  jsonLinesOf,
+  manifestCountsMatchOf,
+  manifestOf,
+  recordHeadersOf,
+  retryAfterMillisecondsOf,
+} from './cutover-rehearse-input';
 
 enum ScriptFlag {
   Export = '--export',
   Batch = '--batch',
   Ref = '--ref',
   Repeat = '--repeat',
+  Prefix = '--prefix',
 }
 
 enum RoundOutcome {
   Answered = 'answered',
+  Refused = 'refused',
   TimedOut = 'timed out',
   Dropped = 'dropped',
 }
@@ -58,6 +76,9 @@ const HANG_MILLISECONDS = 60_000;
 const PROBE_MILLISECONDS = 2_000;
 const SERVER_START_ATTEMPTS = 120;
 const SERVER_START_POLL_MILLISECONDS = 1000;
+const TOO_MANY_REQUESTS_STATUS = 429;
+const MAX_RATE_LIMIT_ATTEMPTS = 5;
+const REFUSED_PATTERN = /"isError":true/;
 const ID_FIELD_PATTERN = /(Id|Ids|By|Reference)$/;
 const SUPERSEDED_FIELD = 'supersededBy';
 const TEXT_PART_FIELD = 'textPart';
@@ -187,32 +208,105 @@ async function issueOwnerToken({ persistDirectory }: { persistDirectory: string 
   return tokenSchema.parse(JSON.parse(stdout)).access_token;
 }
 
-async function outcomeOfRestore({ token, records }: { token: string; records: LegacyRecord[] }): Promise<RoundOutcome> {
+async function outcomeOfRestore({
+  token,
+  records,
+  attempt = 1,
+}: {
+  token: string;
+  records: LegacyRecord[];
+  attempt?: number;
+}): Promise<RoundOutcome> {
   const body = JSON.stringify({
     jsonrpc: JSON_RPC_VERSION,
     id: 1,
     method: ProtocolMethod.ToolsCall,
     params: { name: Tool.RestoreRecords, arguments: { records, isLastBatch: false } },
   });
-  return httpFetch(`${REHEARSAL_ORIGIN}${RESOURCE_ROUTE}`, {
+  const reply = await httpFetch(`${REHEARSAL_ORIGIN}${RESOURCE_ROUTE}`, {
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}` },
     body,
     signal: abortAfterMilliseconds({ milliseconds: HANG_MILLISECONDS }),
   }).then(
-    () => RoundOutcome.Answered,
+    (response) => response,
     (error: unknown) => (failureNameOf({ error }) === 'TimeoutError' ? RoundOutcome.TimedOut : RoundOutcome.Dropped),
   );
+  if (!(reply instanceof Response)) return reply;
+  if (reply.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
+    await waitMilliseconds({ milliseconds: retryAfterMillisecondsOf({ response: reply }) });
+    return outcomeOfRestore({ token, records, attempt: attempt + 1 });
+  }
+  const isRefused = await reply.text().then(
+    (text) => reply.status !== TOO_MANY_REQUESTS_STATUS && (!reply.ok || REFUSED_PATTERN.test(text)),
+    () => false,
+  );
+  return isRefused ? RoundOutcome.Refused : RoundOutcome.Answered;
+}
+
+async function restoredOutcomeOf({
+  token,
+  prefixBatches,
+  records,
+}: {
+  token: string;
+  prefixBatches: LegacyRecord[][];
+  records: LegacyRecord[];
+}): Promise<RoundOutcome> {
+  const prefixOutcome = await prefixBatches.reduce<Promise<RoundOutcome>>(async (pending, batch) => {
+    const previous = await pending;
+    if (previous !== RoundOutcome.Answered) return previous;
+    return outcomeOfRestore({ token, records: batch });
+  }, Promise.resolve(RoundOutcome.Answered));
+  if (prefixOutcome !== RoundOutcome.Answered) return prefixOutcome;
+  return outcomeOfRestore({ token, records });
+}
+
+function isHangOf({ outcome }: { outcome: RoundOutcome }): boolean {
+  return outcome === RoundOutcome.TimedOut || outcome === RoundOutcome.Dropped;
+}
+
+function isPartRecordOf({ record }: { record: LegacyRecord }): boolean {
+  return 'textPart' in record;
+}
+
+function partKeyOf({ record }: { record: LegacyRecord }): string {
+  return `${record.record}:${'id' in record ? String(record.id) : ''}`;
+}
+
+function partOffsetOf({ record }: { record: LegacyRecord }): number {
+  const part = textPartOf({ record: record as ExportRecord });
+  return part === null ? -1 : part.offset;
+}
+
+function completionLinesOf({ batches, probeIndex }: { batches: LegacyRecord[][]; probeIndex: number }): string[] {
+  const probe = batches[probeIndex];
+  if (probe === undefined) return [];
+  const probeParts = probe.filter((record) => isPartRecordOf({ record }));
+  const keys = [...new Set(probeParts.map((record) => partKeyOf({ record })))];
+  const everyPart = batches.flat().filter((record) => isPartRecordOf({ record }));
+  return keys.map((key) => {
+    const parts = everyPart.filter((record) => partKeyOf({ record }) === key);
+    const [first] = parts;
+    if (first === undefined) return `key ${key}: no parts`;
+    const last = parts.reduce((latest, part) => (partOffsetOf({ record: part }) > partOffsetOf({ record: latest }) ? part : latest), first);
+    const partsInProbe = probeParts.filter((record) => partKeyOf({ record }) === key).length;
+    if (!probe.includes(last)) return `partial: kind=${first.record} parts=${parts.length} partsInProbe=${partsInProbe}`;
+    const [joined] = joinExportTextParts({ records: parts as ExportRecord[] });
+    return `completes: kind=${first.record} parts=${parts.length} partsInProbe=${partsInProbe} bytes=${byteLengthOf({ value: joined })}`;
+  });
 }
 
 async function outcomeOf({
   serverDirectory,
   stateDirectory,
   records,
+  prefixBatches = [],
 }: {
   serverDirectory: string;
   stateDirectory: string;
   records: LegacyRecord[];
+  prefixBatches?: LegacyRecord[][];
 }): Promise<RoundOutcome> {
   const persistDirectory = mkdtempSync(join(stateDirectory, 'persist-'));
   await applyMigrations({ serverDirectory, persistDirectory });
@@ -229,7 +323,7 @@ async function outcomeOf({
   try {
     await waitUntilServing({ attempt: 0 });
     const token = await issueOwnerToken({ persistDirectory });
-    const outcome = await outcomeOfRestore({ token, records });
+    const outcome = await restoredOutcomeOf({ token, prefixBatches, records });
     console.log(`probe: ${records.length} records, ${byteLengthOf({ value: records })} bytes -> ${outcome}`);
     return outcome;
   } finally {
@@ -326,8 +420,15 @@ async function main(): Promise<void> {
       );
       return;
     }
+    if (args.includes(ScriptFlag.Prefix)) {
+      const probeIndex = Number(batchFlag) - 1;
+      const outcome = await outcomeOf({ serverDirectory, stateDirectory, records: batch, prefixBatches: batches.slice(0, probeIndex) });
+      completionLinesOf({ batches, probeIndex }).forEach((line) => console.log(line));
+      console.log(`prefix of ${probeIndex} batches, probe ${batchFlag}: ${outcome}`);
+      return;
+    }
     const isFailing: Probe = async (subset) =>
-      (await outcomeOf({ serverDirectory, stateDirectory, records: [...boxes, ...subset] })) !== RoundOutcome.Answered;
+      isHangOf({ outcome: await outcomeOf({ serverDirectory, stateDirectory, records: [...boxes, ...subset] }) });
     if (!(await isFailing(candidates))) {
       console.log('The whole batch was answered: no hang with this run');
       return;
