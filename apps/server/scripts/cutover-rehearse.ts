@@ -65,6 +65,7 @@ const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
 const MAIN_REFERENCE = 'origin/main';
 const EXPORT_FLAG = '--export';
+const KEEP_SERVER_FLAG = '--keep-server';
 const USAGE_MESSAGE = 'Usage: pnpm cutover:rehearse --export <path to a v1 export json file or an akasha export directory>';
 const REHEARSAL_PORT = '8787';
 const REHEARSAL_ORIGIN = `http://localhost:${REHEARSAL_PORT}`;
@@ -184,11 +185,13 @@ async function withServer<Result>({
   serverDirectory,
   persistDirectory,
   logPath,
+  keepServerOnFailure,
   work,
 }: {
   serverDirectory: string;
   persistDirectory: string;
   logPath: string;
+  keepServerOnFailure: boolean;
   work: () => Promise<Result>;
 }): Promise<Result> {
   const logDescriptor = openSync(logPath, 'a');
@@ -201,11 +204,16 @@ async function withServer<Result>({
       detached: true,
     },
   );
+  let isKeptAfterFailure = false;
   try {
     await waitUntilServing({ attempt: 0 });
     return await work();
+  } catch (error) {
+    isKeptAfterFailure = keepServerOnFailure;
+    throw error;
   } finally {
-    await stopServer({ server });
+    if (isKeptAfterFailure) console.error(`Server kept running after a failure (pid ${server.pid}, log ${logPath})`);
+    if (!isKeptAfterFailure) await stopServer({ server });
   }
 }
 
@@ -358,17 +366,20 @@ async function runMainPhase({
   persistDirectory,
   logsDirectory,
   records,
+  keepServerOnFailure,
 }: {
   mainServerDirectory: string;
   persistDirectory: string;
   logsDirectory: string;
   records: LegacyRecord[];
+  keepServerOnFailure: boolean;
 }): Promise<MainOutcome> {
   await applyMigrations({ serverDirectory: mainServerDirectory, persistDirectory, phase: RehearsalPhase.Main });
   return withServer({
     serverDirectory: mainServerDirectory,
     persistDirectory,
     logPath: join(logsDirectory, `${RehearsalPhase.Main}.log`),
+    keepServerOnFailure,
     work: async () => {
       const token = await issueOwnerToken({ persistDirectory });
       await restoreRecords({ token, records });
@@ -393,16 +404,19 @@ async function runTrunkPhase({
   persistDirectory,
   logsDirectory,
   token,
+  keepServerOnFailure,
 }: {
   persistDirectory: string;
   logsDirectory: string;
   token: string;
+  keepServerOnFailure: boolean;
 }): Promise<TrunkOutcome> {
   await applyMigrations({ serverDirectory: SERVER_DIRECTORY, persistDirectory, phase: RehearsalPhase.Trunk });
   return withServer({
     serverDirectory: SERVER_DIRECTORY,
     persistDirectory,
     logPath: join(logsDirectory, `${RehearsalPhase.Trunk}.log`),
+    keepServerOnFailure,
     work: async () => {
       const counts = await exportCountsOf({ token });
       const ignoredKinds = ownerIgnoredChunkKindsOf({ persistDirectory });
@@ -444,6 +458,7 @@ async function main(): Promise<void> {
   const exportPath = readFlagValue({ args: process.argv.slice(2), flag: EXPORT_FLAG });
   if (exportPath === null) throw new Error(USAGE_MESSAGE);
   const records = exportRecordsOf({ exportPath });
+  const keepServerOnFailure = process.argv.includes(KEEP_SERVER_FLAG);
   const stateDirectory = mkdtempSync(join(tmpdir(), 'akasha-rehearse-'));
   const persistDirectory = join(stateDirectory, 'persist');
   const mainDirectory = join(stateDirectory, 'main');
@@ -467,8 +482,19 @@ async function main(): Promise<void> {
       directory: mainDirectory,
       failure: 'pnpm install failed on main',
     });
-    const mainOutcome = await runMainPhase({ mainServerDirectory, persistDirectory, logsDirectory: stateDirectory, records });
-    const trunkOutcome = await runTrunkPhase({ persistDirectory, logsDirectory: stateDirectory, token: mainOutcome.token });
+    const mainOutcome = await runMainPhase({
+      mainServerDirectory,
+      persistDirectory,
+      logsDirectory: stateDirectory,
+      records,
+      keepServerOnFailure,
+    });
+    const trunkOutcome = await runTrunkPhase({
+      persistDirectory,
+      logsDirectory: stateDirectory,
+      token: mainOutcome.token,
+      keepServerOnFailure,
+    });
     const result: RehearsalResult = {
       before: kindCountsOf({ exportCounts: mainOutcome.counts, mayBeAbsent: true }),
       after: kindCountsOf({ exportCounts: trunkOutcome.counts, mayBeAbsent: false }),
