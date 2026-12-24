@@ -70,6 +70,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | `OPENROUTER_BASE_URL` | var | required: the OpenRouter API base URL the edge extractor posts to under `/chat/completions`; the e2e harness overrides it with a local stub |
 | `OPENROUTER_API_KEY` | secret | the OpenRouter key of the edge extractor; without it edge jobs stay pending (`not_configured`), never failed; never in `wrangler.toml` |
 | `OPERATOR_TOKEN` | secret | the bearer token of the owner deletion route; without it the route answers 404 |
+| `EXPOSE_SQL_ERROR_CAUSE` | var | test only: when set to the enabled value the storage errors carry the SQL cause; no wrangler configuration, local, production or e2e, sets it |
 | `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |
 | `OAUTH_KV` | KV | OAuth state (library-owned) |
 | `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
