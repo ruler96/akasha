@@ -40,6 +40,7 @@ import { sha256Hex } from './sha256-hex';
 
 const EDGE_SOURCE_MISSING_ERROR = 'source not found';
 const EDGE_DAILY_CAP_REACHED_ERROR = 'daily spend cap reached';
+const EDGE_TOTAL_LIMIT_REACHED_ERROR = 'total spend limit reached';
 
 enum JobStep {
   Continue = 'Continue',
@@ -172,7 +173,8 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
   const reservedTotalUsd = await spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER });
   if (reservedDayUsd > EDGE_DAILY_SPEND_LIMIT_USD || reservedTotalUsd > EDGE_TOTAL_SPEND_LIMIT_USD) {
     await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: -jobReservationUsd });
-    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: EDGE_DAILY_CAP_REACHED_ERROR, at });
+    const capError = reservedTotalUsd > EDGE_TOTAL_SPEND_LIMIT_USD ? EDGE_TOTAL_LIMIT_REACHED_ERROR : EDGE_DAILY_CAP_REACHED_ERROR;
+    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: capError, at });
     return JobStep.Stop;
   }
   const outcome = await judgeSourceChunksOf({
@@ -187,6 +189,9 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     extractionIdentity,
     judgments,
     windowSha256Of,
+  }).catch(async (error: unknown) => {
+    await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: -jobReservationUsd });
+    throw error;
   });
   await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: outcome.costUsd - jobReservationUsd });
   const edgeOperations =

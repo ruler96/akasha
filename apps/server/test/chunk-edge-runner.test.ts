@@ -163,6 +163,7 @@ const GROWN_TEXT = `${PERSONAL_TEXT}\n\nTranscrição do áudio: a Helena confir
 const UNKNOWN_CONTENT_HASH = 'b'.repeat(64);
 const OLDER_PROMPT_VERSION = 'older-prompt';
 const PRIOR_DAY = '2026-12-21';
+const JUDGE_CRASH_MESSAGE = 'judge crashed';
 
 describe('chunk edge runner', () => {
   it('answers a pending job keyed by the raw intake hash with the job of the grown text, at no cost, when the grown text is queued', async () => {
@@ -282,6 +283,28 @@ describe('chunk edge runner', () => {
       });
       expect(extractor.calls).toBe(0);
       expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(spentBeforeUsd);
+    });
+  });
+
+  it('settles the reservation back out when the judge throws, and rethrows', async () => {
+    await withOwnerBrain(async (database) => {
+      const crashing = {
+        ...chunkExtractorOf({ kind: ChunkKind.Conversation }),
+        judge: async (): Promise<never> => {
+          throw new Error(JUDGE_CRASH_MESSAGE);
+        },
+      };
+      const edgeJobs = await seededJobsOf();
+      await expect(
+        runWith({
+          database,
+          edgeJobs,
+          extractor: crashing,
+          jobReservationUsd: 0.05,
+          source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+        }),
+      ).rejects.toThrow(JUDGE_CRASH_MESSAGE);
+      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(0);
     });
   });
 
