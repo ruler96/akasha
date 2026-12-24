@@ -1,6 +1,16 @@
-import { AgentRole, Domain, FactStatus, RelationKind, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  CROSS_BOX_ORIGIN_NORMALIZATION_SQL,
+  Domain,
+  FactStatus,
+  RelationKind,
+  ReviewOrigin,
+  Sensitivity,
+  Tool,
+  ValidFromOrigin,
+} from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { queryBrain } from './brain';
+import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
@@ -394,5 +404,163 @@ describe('a box B name resolves to box B only', () => {
     expect(toolError(response)).toBeNull();
     expect(JSON.stringify(response)).toMatch(/Marta (D\.|Dias)/);
     expect(leaksOf({ response, markers: BOX_A_MARKERS })).toEqual([]);
+  });
+});
+
+const SECRET_LINK_MARKER = 'ALPHA_SECRET_LINK';
+const SHARED_EDGE_VALID_FROM = '2023-06-01';
+const SHARED_WINDOW_SHA256 = 'a'.repeat(64);
+const STATEMENT_END = ';\n';
+
+async function boxIdOf({ slug }: { slug: string }): Promise<number> {
+  return withBrain({
+    owner: primaryOwner(),
+    work: async (database) => {
+      const row = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [slug] });
+      if (row === null) throw new Error(`Box not seeded: ${slug}`);
+      return row.id;
+    },
+  });
+}
+
+async function entityIdOf({ name }: { name: string }): Promise<number> {
+  return withBrain({
+    owner: primaryOwner(),
+    work: async (database) => {
+      const row = await database.first<{ id: number }>({ sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?', params: [name] });
+      if (row === null) throw new Error(`Entity not seeded: ${name}`);
+      return row.id;
+    },
+  });
+}
+
+function originStatementOf({ edgeId, sourceId }: { edgeId: number; sourceId: string }) {
+  return {
+    sql: 'INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
+    params: [edgeId, sourceId, SHARED_WINDOW_SHA256],
+  };
+}
+
+async function seedAlphaEdgeCitedFromCareer(): Promise<void> {
+  const clientBoxId = await boxIdOf({ slug: CLIENT.slug });
+  const marta = await entityIdOf({ name: 'Marta Dias' });
+  const paulo = await entityIdOf({ name: 'Paulo Reis' });
+  await withBrain({
+    owner: primaryOwner(),
+    work: (database) =>
+      database.transaction([
+        {
+          sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_from_origin, valid_to, confidence,
+            origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
+            VALUES (?, ?, ?, ?, ?, ?, NULL, 0.9, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          params: [
+            marta,
+            paulo,
+            RelationKind.Friend,
+            SECRET_LINK_MARKER,
+            SHARED_EDGE_VALID_FROM,
+            ValidFromOrigin.Stated,
+            'privacy-test',
+            FactStatus.Accepted,
+            SECRET_LINK_MARKER,
+            alphaSourceId,
+            ReviewOrigin.Owner,
+            CLIENT.domain,
+            CLIENT.sensitivity,
+            clientBoxId,
+          ],
+        },
+      ]),
+  });
+  const edge = await withBrain({
+    owner: primaryOwner(),
+    work: (database) =>
+      database.first<{ id: number }>({
+        sql: 'SELECT id FROM edges_unified WHERE from_entity_id = ? AND to_entity_id = ? AND valid_from = ? AND box_id = ?',
+        params: [marta, paulo, SHARED_EDGE_VALID_FROM, clientBoxId],
+      }),
+  });
+  if (edge === null) throw new Error('Shared edge not seeded');
+  await withBrain({
+    owner: primaryOwner(),
+    work: (database) =>
+      database.transaction([
+        originStatementOf({ edgeId: edge.id, sourceId: alphaSourceId }),
+        originStatementOf({ edgeId: edge.id, sourceId: betaSourceId }),
+      ]),
+  });
+  const normalization = CROSS_BOX_ORIGIN_NORMALIZATION_SQL.split(STATEMENT_END)
+    .map((sql) => sql.trim())
+    .filter((sql) => sql.length > 0)
+    .map((sql) => ({ sql, params: [] }));
+  await withBrain({ owner: primaryOwner(), work: (database) => database.transaction(normalization) });
+  const careerBoxId = await boxIdOf({ slug: CAREER.slug });
+  const copy = await withBrain({
+    owner: primaryOwner(),
+    work: (database) =>
+      database.first<{ id: number }>({
+        sql: 'SELECT id FROM edges_unified WHERE valid_from = ? AND box_id = ?',
+        params: [SHARED_EDGE_VALID_FROM, careerBoxId],
+      }),
+  });
+  if (copy === null) throw new Error('Box B copy not created');
+  const reviewed = await callTool({
+    token: await ownerTokenOf(),
+    name: Tool.ReviewRelationship,
+    args: { edgeId: copy.id, verdict: FactStatus.Accepted },
+  });
+  expect(toolError(reviewed)).toBeNull();
+}
+
+describe('the copy of an edge cited across boxes carries no text from box A', () => {
+  beforeEach(seedAlphaEdgeCitedFromCareer);
+
+  it('the box B copy has no box A label or evidence, and the box A row keeps them', async () => {
+    const rows = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT b.slug AS slug, e.label AS label, e.evidence AS evidence FROM edges_unified e JOIN boxes b ON b.id = e.box_id WHERE e.valid_from = ? ORDER BY b.slug',
+      params: [SHARED_EDGE_VALID_FROM],
+    });
+    expect(rows).toEqual([
+      { slug: CAREER.slug, label: null, evidence: null },
+      { slug: CLIENT.slug, label: SECRET_LINK_MARKER, evidence: SECRET_LINK_MARKER },
+    ]);
+  });
+
+  it.each([
+    ['neighbors of the shared person', Tool.Neighbors, { entity: 'Marta Dias', limit: SEARCH_LIMIT }],
+    [
+      'relationship timeline of the shared pair',
+      Tool.RelationshipTimeline,
+      { entity: 'Marta Dias', other: 'Paulo Reis', limit: SEARCH_LIMIT },
+    ],
+  ] as const)('a box B grant reads %s with no box A label or evidence', async (_label, name, args) => {
+    const response = await callToolWithGrant({
+      owner: primaryOwner(),
+      role: AgentRole.Owner,
+      allowedBoxes: [CAREER.slug],
+      name,
+      args,
+    });
+    expect(toolError(response)).toBeNull();
+    expect(leaksOf({ response, markers: [SECRET_LINK_MARKER] })).toEqual([]);
+  });
+
+  it.each([
+    ['neighbors of the shared person', Tool.Neighbors, { entity: 'Marta Dias', limit: SEARCH_LIMIT }],
+    [
+      'relationship timeline of the shared pair',
+      Tool.RelationshipTimeline,
+      { entity: 'Marta Dias', other: 'Paulo Reis', limit: SEARCH_LIMIT },
+    ],
+  ] as const)('control: a grant for box A and B reads the box A label in %s', async (_label, name, args) => {
+    const response = await callToolWithGrant({
+      owner: primaryOwner(),
+      role: AgentRole.Owner,
+      allowedBoxes: [CLIENT.slug, CAREER.slug],
+      name,
+      args,
+    });
+    expect(leaksOf({ response, markers: [SECRET_LINK_MARKER] })).toEqual([SECRET_LINK_MARKER]);
   });
 });

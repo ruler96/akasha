@@ -9,6 +9,9 @@ import {
   Sensitivity,
   type ChunkJudgment,
   EntityRole,
+  newEdgeReviewOf,
+  RelationshipReview,
+  ReviewOrigin,
 } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
@@ -276,6 +279,7 @@ describe('moving a source out of its box', () => {
 
     const originsBefore = await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified', params: [] });
     await sqlSourceMoveRepository({ database }).moveSources({
+      newEdgeReview: newEdgeReviewOf({ mode: RelationshipReview.AcceptAutomatically }),
       sources: [{ sourceId: FORGOTTEN_SOURCE_ID, fromBoxId: boxId }],
       target: { boxId: target.id, domain: Domain.Work, sensitivity: Sensitivity.Personal },
       audits: [],
@@ -337,6 +341,7 @@ describe('moving a source out of its box', () => {
     await citeEdge({ from: vera.id, to: caio, sourceId: FORGOTTEN_SOURCE_ID });
 
     await sqlSourceMoveRepository({ database }).moveSources({
+      newEdgeReview: newEdgeReviewOf({ mode: RelationshipReview.AcceptAutomatically }),
       sources: [{ sourceId: FORGOTTEN_SOURCE_ID, fromBoxId: boxId }],
       target: { boxId: target.id, domain: Domain.Work, sensitivity: Sensitivity.Personal },
       audits: [],
@@ -406,6 +411,17 @@ describe('moving a source out of its box', () => {
       });
     }
 
+    async function reviewOfEdgesFrom({
+      entityId,
+    }: {
+      entityId: number;
+    }): Promise<{ boxId: number; status: string; reviewOrigin: string; confidence: number | null }[]> {
+      return database.all({
+        sql: 'SELECT box_id AS boxId, status, review_origin AS reviewOrigin, confidence FROM edges_unified WHERE from_entity_id = ? ORDER BY id',
+        params: [entityId],
+      });
+    }
+
     async function legacyCrossBoxOrigin({ from, to, sourceId }: { from: number; to: number; sourceId: string }): Promise<void> {
       await database.run({
         sql: `INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256)
@@ -418,6 +434,7 @@ describe('moving a source out of its box', () => {
       const target = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [MOVE_TARGET_SLUG] });
       if (target === null) throw new Error('Target box not seeded');
       await sqlSourceMoveRepository({ database }).moveSources({
+        newEdgeReview: newEdgeReviewOf({ mode: RelationshipReview.AcceptAutomatically }),
         sources: [{ sourceId: FORGOTTEN_SOURCE_ID, fromBoxId: boxId }],
         target: { boxId: target.id, domain: Domain.Work, sensitivity: Sensitivity.Personal },
         audits: [],
@@ -587,6 +604,10 @@ describe('moving a source out of its box', () => {
       expect(await evidenceOfEdgesFrom({ entityId: ana })).toEqual([
         { boxId: targetId, evidence: 'test' },
         { boxId: third.id, evidence: null },
+      ]);
+      expect(await reviewOfEdgesFrom({ entityId: ana })).toEqual([
+        { boxId: targetId, status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic, confidence: null },
+        { boxId: third.id, status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic, confidence: null },
       ]);
     });
 

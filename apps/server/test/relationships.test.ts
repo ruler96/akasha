@@ -8,14 +8,17 @@ import {
   FactStatus,
   RelationKind,
   RelationshipReview,
+  ReviewOrigin,
   Sensitivity,
   Tool,
+  type EdgeRow,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
+import { relationshipView } from '../src/relationships';
 
 type Neighbor = {
   relation: string;
@@ -615,5 +618,35 @@ describe('reading relationships without a box, and failing loudly', () => {
     });
 
     expect(toolError(response)).toBe('Entity not found');
+  });
+});
+
+describe('reviewed by the owner', () => {
+  function reviewedByOwnerOf({ status, reviewOrigin }: { status: FactStatus; reviewOrigin: ReviewOrigin }): boolean {
+    const edge: EdgeRow = {
+      id: 1,
+      fromEntityId: 1,
+      toEntityId: 2,
+      fromName: 'Marta Dias',
+      toName: 'Paulo Reis',
+      relation: RelationKind.Friend,
+      label: null,
+      validFrom: '2024-01-01',
+      validTo: null,
+      status,
+      reviewOrigin,
+      confidence: null,
+      evidence: null,
+      sourceId: 'source-career',
+    };
+    return relationshipView({ edge, viewpointEntityId: 1 }).reviewedByOwner;
+  }
+
+  it.each([
+    ['a proposal', FactStatus.Proposed, ReviewOrigin.Owner, false],
+    ['a relationship the owner accepted', FactStatus.Accepted, ReviewOrigin.Owner, true],
+    ['a relationship accepted automatically', FactStatus.Accepted, ReviewOrigin.Automatic, false],
+  ])('%s is reviewed by the owner: %s', (_label, status, reviewOrigin, expected) => {
+    expect(reviewedByOwnerOf({ status, reviewOrigin })).toBe(expected);
   });
 });

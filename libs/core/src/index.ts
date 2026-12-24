@@ -135,7 +135,7 @@ export { EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
 export * from './edge-job';
 export * from './edge-job-repository';
 export * from './cross-box-count-repository';
-export { ownBoxTextSql } from './cross-box-origin-schema';
+export { CROSS_BOX_ORIGIN_NORMALIZATION_SQL, ownBoxTextSql } from './cross-box-origin-schema';
 export * from './edge-source-catalog';
 export * from './edge-extraction';
 export * from './edge-extraction-run';
