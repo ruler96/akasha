@@ -1,6 +1,9 @@
 import { ChunkKind, ExportRecordKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
+import { createOwner } from './owners';
+import { withBrain } from './brain';
 import {
+  copiesFromOtherBoxStatementOf,
   RehearsalRelation,
   countOf,
   ignoredEdgeCountOf,
@@ -169,5 +172,79 @@ describe('reportLinesOf', () => {
     expect(lines).toContain('edges owned across boxes after: 0');
     expect(lines).toContain('windowed origins without prompt_version: column absent');
     expect(lines).not.toMatch(/Marta|Brisa/);
+  });
+});
+
+const COPY_CHECK_TABLE = 'copy_check_edges';
+const EDGES_SCHEMA = `CREATE TABLE ${COPY_CHECK_TABLE} (
+  id INTEGER PRIMARY KEY,
+  box_id INTEGER NOT NULL,
+  from_entity_id INTEGER NOT NULL,
+  to_entity_id INTEGER NOT NULL,
+  relation TEXT NOT NULL,
+  valid_from TEXT NOT NULL,
+  label TEXT,
+  evidence TEXT
+)`;
+const INSERT_EDGE_STATEMENT = `INSERT INTO ${COPY_CHECK_TABLE} (id, box_id, from_entity_id, to_entity_id, relation, valid_from, label, evidence) VALUES (?, ?, 1, 2, ?, ?, ?, ?)`;
+const DROP_EDGES_STATEMENT = `DROP TABLE ${COPY_CHECK_TABLE}`;
+const KINSHIP_RELATION = 'parent_of';
+const VALID_FROM = '2020-01-01';
+const SHARED_LABEL = 'pai';
+const SHARED_EVIDENCE = 'Marta é a mãe do Dhyego';
+const OTHER_EVIDENCE = 'Vamos ao cinema no sábado';
+const FIRST_BOX = 1;
+const SECOND_BOX = 2;
+
+type EdgeRow = { box: number; label: string | null; evidence: string | null };
+
+async function copiesCountOf({ rows }: { rows: EdgeRow[] }): Promise<number> {
+  const owner = await createOwner();
+  return withBrain({
+    owner,
+    work: async (_database, storage) => {
+      storage.sql.exec(EDGES_SCHEMA);
+      rows.forEach((row, index) =>
+        storage.sql.exec(INSERT_EDGE_STATEMENT, index + 1, row.box, KINSHIP_RELATION, VALID_FROM, row.label, row.evidence),
+      );
+      const [counted] = storage.sql.exec<{ total: number }>(copiesFromOtherBoxStatementOf({ edgesTable: COPY_CHECK_TABLE })).toArray();
+      storage.sql.exec(DROP_EDGES_STATEMENT);
+      return counted === undefined ? 0 : counted.total;
+    },
+  });
+}
+
+describe('copies from another box', () => {
+  it('does not count two independent edges that only share a label', async () => {
+    expect(
+      await copiesCountOf({
+        rows: [
+          { box: FIRST_BOX, label: SHARED_LABEL, evidence: SHARED_EVIDENCE },
+          { box: SECOND_BOX, label: SHARED_LABEL, evidence: OTHER_EVIDENCE },
+        ],
+      }),
+    ).toBe(0);
+  });
+
+  it('does not count two independent edges without label or evidence', async () => {
+    expect(
+      await copiesCountOf({
+        rows: [
+          { box: FIRST_BOX, label: null, evidence: null },
+          { box: SECOND_BOX, label: null, evidence: null },
+        ],
+      }),
+    ).toBe(0);
+  });
+
+  it('counts both edges when an edge is copied into another box with the same label and evidence', async () => {
+    expect(
+      await copiesCountOf({
+        rows: [
+          { box: FIRST_BOX, label: SHARED_LABEL, evidence: SHARED_EVIDENCE },
+          { box: SECOND_BOX, label: SHARED_LABEL, evidence: SHARED_EVIDENCE },
+        ],
+      }),
+    ).toBe(2);
   });
 });

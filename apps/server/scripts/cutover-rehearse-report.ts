@@ -51,10 +51,14 @@ export const UNIFIED_CROSS_BOX_STATEMENT = `SELECT (SELECT COUNT(*) FROM edge_or
 
 export const OWNED_ACROSS_BOXES_STATEMENT = `SELECT COUNT(*) AS total FROM edges_unified e JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e.box_id`;
 
-export const COPIES_FROM_OTHER_BOX_STATEMENT = `SELECT COUNT(*) AS total FROM edges_unified e WHERE EXISTS (
-  SELECT 1 FROM edges_unified o WHERE o.box_id <> e.box_id AND o.from_entity_id = e.from_entity_id
+export function copiesFromOtherBoxStatementOf({ edgesTable }: { edgesTable: string }): string {
+  return `SELECT COUNT(*) AS total FROM ${edgesTable} e WHERE EXISTS (
+  SELECT 1 FROM ${edgesTable} o WHERE o.box_id <> e.box_id AND o.from_entity_id = e.from_entity_id
     AND o.to_entity_id = e.to_entity_id AND o.relation = e.relation AND o.valid_from = e.valid_from
-    AND (o.evidence = e.evidence OR o.label IS e.label))`;
+    AND o.evidence = e.evidence AND o.label = e.label)`;
+}
+
+export const COPIES_FROM_OTHER_BOX_STATEMENT = copiesFromOtherBoxStatementOf({ edgesTable: 'edges_unified' });
 
 const ORIGIN_COLUMNS_STATEMENT = 'PRAGMA table_info(edge_origins_unified)';
 
