@@ -33,6 +33,8 @@ type MemoryGraphEntity = {
 
 type MemoryGraphAlias = { entityId: number; alias: string; originSourceId: string };
 
+type MemoryGraphEntityName = { entityId: number; name: string; boxId: number };
+
 type MemoryGraphFact = {
   id: number;
   subjectEntityId: number;
@@ -100,6 +102,7 @@ export type MemoryGraphState = {
   edgeOrigins: MemoryEdgeOrigin[];
   queue: MemoryGraphQueueItem[];
   entities: MemoryGraphEntity[];
+  entityNames: MemoryGraphEntityName[];
   aliases: MemoryGraphAlias[];
   facts: MemoryGraphFact[];
   edges: MemoryGraphEdge[];
@@ -115,6 +118,7 @@ export function emptyMemoryGraphState(): MemoryGraphState {
     sources: [],
     queue: [],
     entities: [],
+    entityNames: [],
     aliases: [],
     facts: [],
     edges: [],
@@ -130,10 +134,11 @@ function nextIdOf({ rows }: { rows: { id: number }[] }): number {
 }
 
 export function entityOf({ state, reference }: { state: MemoryGraphState; reference: EntityReference }): MemoryGraphEntity {
-  const entity =
+  const entityId =
     'entityId' in reference
-      ? state.entities.find((candidate) => candidate.id === reference.entityId)
-      : state.entities.find((candidate) => candidate.canonicalName === reference.name && candidate.boxId === reference.boxId);
+      ? reference.entityId
+      : state.entityNames.find((nameRow) => nameRow.name === reference.name && nameRow.boxId === reference.boxId)?.entityId;
+  const entity = state.entities.find((candidate) => candidate.id === entityId);
   if (entity === undefined) throw new Error(`Entity reference cannot be resolved: ${JSON.stringify(reference)}`);
   return entity;
 }
@@ -274,13 +279,48 @@ function submitClassification({ state, request }: { state: MemoryGraphState; req
   completeQueue({ state, sourceId: request.sourceId });
 }
 
+function survivingEntityIdOf({ state, entityId }: { state: MemoryGraphState; entityId: number }): number {
+  const redirect = state.identityLinks.find((link) => link.entityBId === entityId);
+  return redirect === undefined ? entityId : survivingEntityIdOf({ state, entityId: redirect.entityAId });
+}
+
+function mergeEntityInto({
+  state,
+  fromEntityId,
+  intoEntityId,
+}: {
+  state: MemoryGraphState;
+  fromEntityId: number;
+  intoEntityId: number;
+}): void {
+  state.entityNames = state.entityNames.map((nameRow) =>
+    nameRow.entityId === fromEntityId ? { ...nameRow, entityId: intoEntityId } : nameRow,
+  );
+  state.aliases.forEach((alias) => {
+    if (alias.entityId === fromEntityId) alias.entityId = intoEntityId;
+  });
+  state.facts.forEach((fact) => {
+    if (fact.subjectEntityId === fromEntityId) fact.subjectEntityId = intoEntityId;
+  });
+  state.edges.forEach((edge) => {
+    if (edge.fromEntityId === fromEntityId) edge.fromEntityId = intoEntityId;
+    if (edge.toEntityId === fromEntityId) edge.toEntityId = intoEntityId;
+  });
+  state.commitments.forEach((commitment) => {
+    if (commitment.ownerEntityId === fromEntityId) commitment.ownerEntityId = intoEntityId;
+  });
+  state.entities = state.entities.filter((entity) => entity.id !== fromEntityId);
+}
+
 function linkIdentity({ state, request }: { state: MemoryGraphState; request: LinkIdentityRequest }): void {
-  entityOf({ state, reference: { entityId: request.entityAId } });
-  entityOf({ state, reference: { entityId: request.entityBId } });
-  const lowerEntityId = Math.min(request.entityAId, request.entityBId);
-  const higherEntityId = Math.max(request.entityAId, request.entityBId);
-  const isLinked = state.identityLinks.some((link) => link.entityAId === lowerEntityId && link.entityBId === higherEntityId);
-  if (isLinked) return;
+  const entityAId = survivingEntityIdOf({ state, entityId: request.entityAId });
+  const entityBId = survivingEntityIdOf({ state, entityId: request.entityBId });
+  entityOf({ state, reference: { entityId: entityAId } });
+  entityOf({ state, reference: { entityId: entityBId } });
+  const lowerEntityId = Math.min(entityAId, entityBId);
+  const higherEntityId = Math.max(entityAId, entityBId);
+  if (lowerEntityId === higherEntityId) return;
+  mergeEntityInto({ state, fromEntityId: higherEntityId, intoEntityId: lowerEntityId });
   state.identityLinks.push({ entityAId: lowerEntityId, entityBId: higherEntityId, confirmedAt: request.at });
 }
 
