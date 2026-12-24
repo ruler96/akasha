@@ -60,6 +60,17 @@ enum FailureName {
   Timeout = 'TimeoutError',
 }
 
+enum ConnectionHeader {
+  Close = 'close',
+}
+
+enum ConnectionFailure {
+  Reset = 'ECONNRESET',
+  Socket = 'UND_ERR_SOCKET',
+}
+
+const RETRYABLE_CONNECTION_FAILURES: string[] = [ConnectionFailure.Reset, ConnectionFailure.Socket];
+
 enum ProtocolMethod {
   ToolsCall = 'tools/call',
 }
@@ -96,6 +107,7 @@ const TAG_END = '>\n';
 const TOO_MANY_REQUESTS_STATUS = 429;
 const MAX_RATE_LIMIT_ATTEMPTS = 5;
 const REQUEST_TIMEOUT_SECONDS = 120;
+const BATCH_RETRY_LIMIT = 3;
 const REQUEST_TIMEOUT_MILLISECONDS = 120_000;
 
 const toolReplySchema = z.object({
@@ -263,13 +275,17 @@ async function callTool({
   const body = JSON.stringify({ jsonrpc: JSON_RPC_VERSION, id: 1, method: ProtocolMethod.ToolsCall, params: { name, arguments: args } });
   const response = await httpFetch(`${REHEARSAL_ORIGIN}${RESOURCE_ROUTE}`, {
     method: 'POST',
-    headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}` },
+    headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}`, connection: ConnectionHeader.Close },
     body,
     signal: abortAfterMilliseconds({ milliseconds: REQUEST_TIMEOUT_MILLISECONDS }),
   }).catch((error: unknown) => {
     const bytes = new TextEncoder().encode(body).length;
-    if (error instanceof Error && error.name === FailureName.Timeout) throw new RequestTimedOutError({ name, bytes });
-    throw new Error(`${name} request of ${bytes} bytes failed: ${failureReasonOf({ error })}`);
+    const reason = failureReasonOf({ error });
+    if (error instanceof Error && error.name === FailureName.Timeout)
+      throw new RetryableRequestError(`${name} request of ${bytes} bytes did not respond in ${REQUEST_TIMEOUT_SECONDS} s`);
+    if (RETRYABLE_CONNECTION_FAILURES.some((code) => code === reason))
+      throw new RetryableRequestError(`${name} request of ${bytes} bytes failed: ${reason}`);
+    throw new Error(`${name} request of ${bytes} bytes failed: ${reason}`);
   });
   if (response.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     await waitMilliseconds({ milliseconds: retryAfterMillisecondsOf({ response }) });
@@ -282,11 +298,7 @@ async function callTool({
   return { isError: reply.result.isError === true, text: reply.result.content.map(({ text }) => text).join('') };
 }
 
-class RequestTimedOutError extends Error {
-  constructor({ name, bytes }: { name: string; bytes: number }) {
-    super(`${name} request of ${bytes} bytes did not respond in ${REQUEST_TIMEOUT_SECONDS} s`);
-  }
-}
+class RetryableRequestError extends Error {}
 
 async function sendBatchOf({
   token,
@@ -294,22 +306,21 @@ async function sendBatchOf({
   batchNumber,
   batchCount,
   isLastBatch,
+  attempt = 1,
 }: {
   token: string;
   batch: LegacyRecord[];
   batchNumber: number;
   batchCount: number;
   isLastBatch: boolean;
+  attempt?: number;
 }): Promise<ToolReply> {
-  const args = { records: batch, isLastBatch };
-  return callTool({ token, name: Tool.RestoreRecords, args }).catch(async (error: unknown) => {
-    if (!(error instanceof RequestTimedOutError)) throw error;
-    console.log(`Batch ${batchNumber} of ${batchCount} did not respond in ${REQUEST_TIMEOUT_SECONDS} s; sending the same batch again`);
-    return callTool({ token, name: Tool.RestoreRecords, args }).catch((retryError: unknown) => {
-      if (retryError instanceof RequestTimedOutError)
-        throw new Error(`Batch ${batchNumber} of ${batchCount} didn't respond in ${REQUEST_TIMEOUT_SECONDS} s, twice`);
-      throw retryError;
-    });
+  return callTool({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } }).catch((error: unknown) => {
+    if (!(error instanceof RetryableRequestError)) throw error;
+    if (attempt > BATCH_RETRY_LIMIT)
+      throw new Error(`Batch ${batchNumber} of ${batchCount} failed after ${attempt} attempts: ${error.message}`);
+    console.log(`Batch ${batchNumber} of ${batchCount}: ${error.message}; sending the same batch again (attempt ${attempt + 1})`);
+    return sendBatchOf({ token, batch, batchNumber, batchCount, isLastBatch, attempt: attempt + 1 });
   });
 }
 
