@@ -203,6 +203,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     return runChunkEdgeSlice({
       language,
       jobReservationUsd: EDGE_JOB_RESERVATION_USD,
+      dailySpendLimitUsd: this.dependencies.edgeDailySpendCapUsd,
       judge: chunkEdgeModels.judge,
       judgeIdentity: chunkEdgeModels.judge.identity,
       extractionIdentity: chunkEdgeModels.extractor.identity,

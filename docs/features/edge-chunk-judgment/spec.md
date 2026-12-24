@@ -105,7 +105,7 @@ Eligibility keeps two rules: the text is not empty, and the owner's edge ceiling
 
 ### Spend
 
-Both stages call the spend ledger with the stage recorded (`sample` or `full`). The cap is `EDGE_DAILY_SPEND_LIMIT_USD`, unchanged, counted on the owner's local day.
+Both stages call the spend ledger with the stage recorded (`sample` or `full`). The daily cap is `EDGE_DAILY_SPEND_CAP_USD` (configuration), counted on the owner's local day; the total cap is the constant `EDGE_TOTAL_SPEND_LIMIT_USD`.
 
 ### Backfill (outside this feature)
 

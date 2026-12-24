@@ -100,6 +100,7 @@ export type BrainDependencies = {
   preparesMedia: boolean;
   chunkEdgeModels: ChunkEdgeModels | null;
   edgeJobIdentity: ChunkJudgmentIdentity;
+  edgeDailySpendCapUsd: number;
   chunkJudgmentRepository: ChunkJudgmentRepository;
   judgmentPolicyMemory: JudgmentPolicyMemory;
   spendLedger: SpendLedger;

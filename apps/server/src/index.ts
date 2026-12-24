@@ -224,6 +224,7 @@ export function brainDependenciesOf({
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
+    edgeDailySpendCapUsd: spendCapUsdOf({ key: ConfigKey.EdgeDailySpendCapUsd, value: env.EDGE_DAILY_SPEND_CAP_USD }),
     chunkEdgeModels:
       env.OPENROUTER_API_KEY === undefined
         ? null
