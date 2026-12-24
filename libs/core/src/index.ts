@@ -128,7 +128,6 @@ export * from './clock';
 export * from './output-text';
 export * from './random';
 export * from './timing';
-export * from './json-poster';
 export * from './timing-safe-comparer';
 export * from './source-vectors';
 export * from './source-page';

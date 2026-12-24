@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
-import { nodeJsonPosterOf, nodePauseOf } from '../src/adapters/node-adapters';
+import { nodeFetcher, nodePauseOf } from '../src/adapters/node-adapters';
 import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
@@ -506,7 +506,11 @@ async function waitForRealServer({ realServer }: { realServer: RealServer }): Pr
 async function observabilityDumpOf(): Promise<string> {
   const dumps = await Promise.all(
     OBSERVABILITY_QUERIES.map(async (sql) => {
-      const response = await nodeJsonPosterOf()({ url: `${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, body: { sql } });
+      const response = await nodeFetcher()(`${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql }),
+      });
       return `${sql}\n${await response.text()}`;
     }),
   );

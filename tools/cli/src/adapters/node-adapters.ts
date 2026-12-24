@@ -1,5 +1,5 @@
 import { withTimeoutSignal, type Fetcher, type RetryAdapters, type TimeoutSignal } from '@akasha/client';
-import { type JsonPoster, type Pause, type Repeat, type Timer, systemClock } from '@akasha/core';
+import { type Pause, type Repeat, type Timer, systemClock } from '@akasha/core';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export function nodeEnvironmentOf(): NodeJS.ProcessEnv {
@@ -22,10 +22,6 @@ export function nodeRepeatOf(): Repeat {
     const timer = setInterval(run, milliseconds);
     return { cancel: () => clearInterval(timer) };
   };
-}
-
-export function nodeJsonPosterOf(): JsonPoster {
-  return ({ url, body }) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
 export function nodeFetcher(): Fetcher {
