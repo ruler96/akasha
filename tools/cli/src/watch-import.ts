@@ -1,6 +1,5 @@
-import type { Random } from '@akasha/core';
+import type { Environment, Random } from '@akasha/core';
 import type { Keychain } from './keychain';
-import type { SessionEnvironment } from './session';
 import { writeFile } from 'node:fs/promises';
 import { FloorPolicy } from './import-floor';
 import { prepareImport, planImport, statePathOf, ImportSourceKind, type VerifyCostEstimator } from './import-command';
@@ -29,7 +28,7 @@ export async function importWatchedFilesOf({
   estimateCostUsd: VerifyCostEstimator;
   locale: string;
   clock: () => number;
-  environment: SessionEnvironment;
+  environment: Environment;
   platform: string;
   keychain: Keychain;
   random: Random;

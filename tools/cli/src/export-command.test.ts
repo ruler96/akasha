@@ -18,6 +18,7 @@ import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 import { sessionFromEnvironment } from './session';
+import { fakeEnvironmentOf } from './fake-environment';
 
 const FORMAT_LINE_COUNT = 1;
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
@@ -491,10 +492,14 @@ describe('command line and session', () => {
   });
 
   it('takes the server address and token from the environment and refuses a missing one', () => {
-    const environment = { [EnvironmentVariable.Url]: SERVER_URL, [EnvironmentVariable.Token]: TOKEN };
+    const environment = fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL, [EnvironmentVariable.Token]: TOKEN } });
     expect(sessionFromEnvironment({ environment })).toEqual(SESSION);
-    expect(() => sessionFromEnvironment({ environment: { [EnvironmentVariable.Url]: SERVER_URL } })).toThrow('AKASHA_TOKEN is not set');
-    expect(() => sessionFromEnvironment({ environment: { [EnvironmentVariable.Token]: TOKEN } })).toThrow('AKASHA_URL is not set');
+    expect(() => sessionFromEnvironment({ environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL } }) })).toThrow(
+      'AKASHA_TOKEN is not set',
+    );
+    expect(() => sessionFromEnvironment({ environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Token]: TOKEN } }) })).toThrow(
+      'AKASHA_URL is not set',
+    );
   });
 });
 

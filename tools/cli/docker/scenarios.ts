@@ -49,17 +49,18 @@ const serverUrl = requiredVariable('AKASHA_MATRIX_SERVER');
 const toolState = requiredVariable('AKASHA_MATRIX_TOOLS') === ToolState.Present ? ToolState.Present : ToolState.Absent;
 
 function requiredVariable(name: string): string {
-  const value = nodeEnvironmentOf()[name];
-  if (value === undefined || value.length === 0) throw new Error(`${name} is not set`);
+  const value = nodeEnvironmentOf().valueOf({ name });
+  if (value === null || value.length === 0) throw new Error(`${name} is not set`);
   return value;
 }
 
 function cleanEnvironment(): NodeJS.ProcessEnv {
-  const environment: NodeJS.ProcessEnv = {};
-  CLEAN_ENVIRONMENT_KEYS.forEach((key) => {
-    environment[key] = nodeEnvironmentOf()[key];
+  const entries = CLEAN_ENVIRONMENT_KEYS.flatMap((key) => {
+    const value = nodeEnvironmentOf().valueOf({ name: key });
+    if (value === null) return [];
+    return [[key, value]];
   });
-  return environment;
+  return Object.fromEntries(entries);
 }
 
 function baseEnvironment(): NodeJS.ProcessEnv {
@@ -250,7 +251,7 @@ function cliScenarios(): Scenario[] {
       name: 'whoami-without-credentials-says-how-to-sign-in',
       group: ScenarioGroup.Cli,
       run: async () => {
-        const outcome = akasha({ args: ['whoami'], environment: { PATH: nodeEnvironmentOf().PATH } });
+        const outcome = akasha({ args: ['whoami'], environment: cleanEnvironment() });
         return verdict({
           condition: outcome.status !== 0 && outcome.stderr.includes('Not signed in'),
           detail: 'whoami without token',

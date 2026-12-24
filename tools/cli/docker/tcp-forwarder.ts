@@ -4,8 +4,8 @@ import { nodeEnvironmentOf } from '../src/adapters/node-adapters';
 const READY_LINE = 'forwarder listening\n';
 
 function requiredVariable({ name }: { name: string }): string {
-  const value = nodeEnvironmentOf()[name];
-  if (value === undefined) throw new Error(`${name} is not set`);
+  const value = nodeEnvironmentOf().valueOf({ name });
+  if (value === null) throw new Error(`${name} is not set`);
   return value;
 }
 

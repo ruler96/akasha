@@ -15,11 +15,11 @@ import type { CommandRunner } from '@akasha/media-preparer';
 import { Command } from './constants';
 import type { Keychain } from './keychain';
 import { runLogin } from './login-command';
-import { hasSession, openSession, type SessionEnvironment } from './session';
+import { hasSession, openSession } from './session';
 import type { SessionLock } from './session-lock';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 import { CommandFailure } from './command-failure';
-import { OutputTextKey, outputTemplateOf, outputTextOf } from '@akasha/core';
+import { type Environment, OutputTextKey, outputTemplateOf, outputTextOf } from '@akasha/core';
 
 const SUCCESS_STATUS = 0;
 const MARKETPLACE_LINE = new RegExp(`^\\W*${MARKETPLACE_NAME}\\s*$`, 'm');
@@ -114,7 +114,7 @@ export async function runSetup({
   lock: SessionLock;
   clock: () => number;
   fetcher: Fetcher;
-  environment: SessionEnvironment;
+  environment: Environment;
   isInteractive: boolean;
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;

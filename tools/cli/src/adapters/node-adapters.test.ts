@@ -18,7 +18,7 @@ describe('node adapters', () => {
   });
 
   it('exposes the process environment', () => {
-    expect(nodeEnvironmentOf()).toBe(process.env);
+    expect(nodeEnvironmentOf().valueOf({ name: 'PATH' })).toBe(process.env.PATH);
   });
 
   it('waits for the given milliseconds', async () => {

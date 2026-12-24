@@ -19,8 +19,8 @@ const VERIFY_PAGE_COUNT = 200;
 const HOST_NAME = 'akasha-fake';
 
 function requiredVariable({ name }: { name: string }): string {
-  const value = nodeEnvironmentOf()[name];
-  if (value === undefined) throw new Error(`${name} is not set`);
+  const value = nodeEnvironmentOf().valueOf({ name });
+  if (value === null) throw new Error(`${name} is not set`);
   return value;
 }
 

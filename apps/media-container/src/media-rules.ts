@@ -1,4 +1,4 @@
-import { TILES_MAX_BAND_COUNT } from './constants';
+import { MISSING_REQUEST_URL_MESSAGE, TILES_MAX_BAND_COUNT } from './constants';
 
 export type StartRequest = { mime: string; size: number; extractText: boolean; fromPage: number };
 
@@ -22,4 +22,9 @@ export function isTilesRequest(value: unknown): value is TilesRequest {
   if (!isSizedRequest(value)) return false;
   const { bandCount } = value as Record<string, unknown>;
   return typeof bandCount === 'number' && Number.isInteger(bandCount) && bandCount > 0 && bandCount <= TILES_MAX_BAND_COUNT;
+}
+
+export function routeUrlOf({ url, baseUrl }: { url: string | undefined; baseUrl: string }): URL {
+  if (url === undefined) throw new Error(MISSING_REQUEST_URL_MESSAGE);
+  return new URL(url, baseUrl);
 }

@@ -1,9 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Pause } from '@akasha/core';
+import type { Environment, Pause } from '@akasha/core';
+import type { HttpFetch } from '../http-port';
 
-type ProcessEnvironment = Readonly<Record<string, string | undefined>>;
-
-export function httpFetchOf(): typeof fetch {
+export function httpFetchOf(): HttpFetch {
   return (input, init) => fetch(input, init);
 }
 
@@ -11,6 +10,11 @@ export function pauseOf(): Pause {
   return ({ milliseconds, signal }) => delay(milliseconds, undefined, { signal });
 }
 
-export function processEnvironmentOf(): ProcessEnvironment {
-  return process.env;
+export function environmentOf(): Environment {
+  return {
+    valueOf: ({ name }) => {
+      const value = process.env[name];
+      return value === undefined ? null : value;
+    },
+  };
 }

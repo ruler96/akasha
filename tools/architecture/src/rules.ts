@@ -193,7 +193,16 @@ const CORE_ADAPTER_ROLE_DETAIL = 'declares the adapter role in libs/core';
 const ADAPTER_PLACEMENT_DETAIL = 'placed outside apps, tools and the adapter package';
 const ADAPTER_FOLDER_DETAIL = 'named like an adapter outside an adapters folder';
 const ADAPTER_EXPORT_DETAIL = 'exports more than factory functions';
-const PORT_ENFORCED_ADAPTER_ROOTS = ['apps/server/src/adapters/', 'apps/server/scripts/adapters/', 'apps/server/e2e/adapters/'];
+const PORT_ENFORCED_ADAPTER_ROOTS = [
+  'apps/server/src/adapters/',
+  'apps/server/scripts/adapters/',
+  'apps/server/e2e/adapters/',
+  'apps/media-container/src/adapters/',
+  'apps/media-container/e2e/adapters/',
+  'tools/benchmark/src/adapters/',
+  'tools/cli/src/adapters/',
+  'tools/recall-eval/src/adapters/',
+];
 const ADAPTER_PORT_DETAIL = 'exports a function or class that is not a port of the domain';
 const ADAPTER_CORE_NAME_DETAIL = 'named like an adapter inside libs/core';
 const STORE_PACKAGE = '@akasha/store-sqlite';

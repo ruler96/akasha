@@ -1,7 +1,7 @@
 import { systemClock } from '@akasha/core';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
 import { PreparationStatus } from '../src/constants';
-import { httpFetchOf, pauseOf, processEnvironmentOf } from './adapters/node-adapters';
+import { environmentOf, httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { execFile } from 'node:child_process';
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -28,6 +28,7 @@ import {
 } from './constants';
 
 const httpFetch = httpFetchOf();
+const environment = environmentOf();
 const pause = pauseOf();
 const execute = promisify(execFile);
 
@@ -80,8 +81,8 @@ async function waitUntil<T>({ read, isReady }: { read: () => Promise<T>; isReady
 }
 
 async function buildImage(): Promise<void> {
-  const requestedPlatform = processEnvironmentOf().E2E_PLATFORM;
-  const platform = requestedPlatform === undefined ? nativePlatform() : requestedPlatform;
+  const requestedPlatform = environment.valueOf({ name: 'E2E_PLATFORM' });
+  const platform = requestedPlatform === null ? nativePlatform() : requestedPlatform;
   await execute('docker', ['build', '--build-arg', `PLATFORM=${platform}`, '-t', IMAGE_TAG, '-f', 'Dockerfile', '.'], {
     maxBuffer: 64 * MEBIBYTE,
   });

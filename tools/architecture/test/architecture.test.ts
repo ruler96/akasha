@@ -1033,12 +1033,31 @@ describe('node shims', () => {
   it('leaves non-enforced adapter folders out of the port rule', () => {
     expect(
       adapterPortViolationsOf({
-        file: 'tools/cli/src/adapters/planted-shim.ts',
+        file: 'tools/e2e/src/adapters/planted-shim.ts',
         text: 'export function plantedOf(): number { return 1; }',
         domainPortNames: ['Pause'],
         adapterDirectories: ADAPTER_DIRECTORIES,
       }),
     ).toEqual([]);
+  });
+
+  it('enforces the port rule in the tools and media-container adapter folders', () => {
+    expect(
+      adapterPortViolationsOf({
+        file: 'tools/cli/src/adapters/planted-shim.ts',
+        text: 'export function plantedOf(): number { return 1; }',
+        domainPortNames: ['Pause'],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterPortViolationsOf({
+        file: 'apps/media-container/e2e/adapters/planted-shim.ts',
+        text: 'export function plantedOf(): number { return 1; }',
+        domainPortNames: ['Pause'],
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Random } from '@akasha/core';
+import type { Environment, Random } from '@akasha/core';
 import {
   MCP_ROUTE,
   MILLISECONDS_PER_SECOND,
@@ -24,21 +24,19 @@ export type Session = { serverUrl: string; token: string };
 
 export type OpenedSession = { session: Session; fetcher: Fetcher };
 
-export type SessionEnvironment = Partial<Record<EnvironmentVariable, string>>;
-
-function requiredVariable({ environment, variable }: { environment: SessionEnvironment; variable: EnvironmentVariable }): string {
-  const value = environment[variable];
-  if (value === undefined || value.length === 0)
+function requiredVariable({ environment, variable }: { environment: Environment; variable: EnvironmentVariable }): string {
+  const value = environment.valueOf({ name: variable });
+  if (value === null || value.length === 0)
     throw new CommandFailure({ key: OutputTextKey.EnvironmentVariableNotSet, values: { variable } });
   return value;
 }
 
-function isSet({ environment, variable }: { environment: SessionEnvironment; variable: EnvironmentVariable }): boolean {
-  const value = environment[variable];
-  return value !== undefined && value.length > 0;
+function isSet({ environment, variable }: { environment: Environment; variable: EnvironmentVariable }): boolean {
+  const value = environment.valueOf({ name: variable });
+  return value !== null && value.length > 0;
 }
 
-export function hasEnvironmentToken({ environment }: { environment: SessionEnvironment }): boolean {
+export function hasEnvironmentToken({ environment }: { environment: Environment }): boolean {
   return isSet({ environment, variable: EnvironmentVariable.Token });
 }
 
@@ -49,7 +47,7 @@ export function processLockOf({
   clock,
   random,
 }: {
-  environment: SessionEnvironment;
+  environment: Environment;
   clock: () => number;
   random: Random;
 }): SessionLock {
@@ -62,7 +60,7 @@ export async function hasSession({
   origin,
   keychain,
 }: {
-  environment: SessionEnvironment;
+  environment: Environment;
   origin: string;
   keychain: Keychain;
 }): Promise<boolean> {
@@ -71,24 +69,24 @@ export async function hasSession({
   return (await keychain.read({ host: new URL(origin).host })) !== null;
 }
 
-export function sessionFromEnvironment({ environment }: { environment: SessionEnvironment }): Session {
+export function sessionFromEnvironment({ environment }: { environment: Environment }): Session {
   return {
     serverUrl: resourceOf({ origin: originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }) }),
     token: requiredVariable({ environment, variable: EnvironmentVariable.Token }),
   };
 }
 
-export function originOfEnvironment({ environment }: { environment: SessionEnvironment }): string {
+export function originOfEnvironment({ environment }: { environment: Environment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.Url })) return DEFAULT_URL;
   return originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
 }
 
-export function keychainServiceOfEnvironment({ environment }: { environment: SessionEnvironment }): string {
+export function keychainServiceOfEnvironment({ environment }: { environment: Environment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.KeychainService })) return KEYCHAIN_SERVICE;
   return requiredVariable({ environment, variable: EnvironmentVariable.KeychainService });
 }
 
-export function openProgramOfEnvironment({ environment }: { environment: SessionEnvironment }): string {
+export function openProgramOfEnvironment({ environment }: { environment: Environment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.OpenProgram })) return OPEN_PROGRAM;
   return requiredVariable({ environment, variable: EnvironmentVariable.OpenProgram });
 }
@@ -227,7 +225,7 @@ export async function openSession({
   clock,
   attempts = DISCARDING_SESSION_LOG,
 }: {
-  environment: SessionEnvironment;
+  environment: Environment;
   origin: string;
   keychain: Keychain;
   lock: SessionLock;

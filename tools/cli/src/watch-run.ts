@@ -1,6 +1,5 @@
-import type { Random } from '@akasha/core';
+import type { Environment, Random } from '@akasha/core';
 import type { Keychain } from './keychain';
-import type { SessionEnvironment } from './session';
 import type { VerifyCostEstimator } from './import-command';
 import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -134,7 +133,7 @@ function importFilesOf({
   estimateCostUsd: VerifyCostEstimator;
   locale: string;
   clock: () => number;
-  environment: SessionEnvironment;
+  environment: Environment;
   platform: string;
   keychain: Keychain;
   random: Random;
@@ -169,7 +168,7 @@ function recordItemsOf({
 }: {
   locale: string;
   clock: () => number;
-  environment: SessionEnvironment;
+  environment: Environment;
   keychain: Keychain;
   random: Random;
 }): RecordItems {
@@ -191,7 +190,7 @@ async function watchCycleCommandOf({
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
-  environment: SessionEnvironment;
+  environment: Environment;
   platform: string;
   keychain: Keychain;
   random: Random;
@@ -227,7 +226,7 @@ export async function watchCommand({
   argv: string[];
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
-  environment: SessionEnvironment;
+  environment: Environment;
   platform: string;
   keychain: Keychain;
   random: Random;
@@ -252,7 +251,7 @@ async function installWatchAgentCommand({
 }: {
   clock: () => number;
   random: Random;
-  environment: SessionEnvironment;
+  environment: Environment;
   keychain: Keychain;
 }): Promise<void> {
   const invokedPath = process.argv[1];
@@ -280,7 +279,7 @@ async function statusWatchCommand({
   storePath: string;
   clock: () => number;
   random: Random;
-  environment: SessionEnvironment;
+  environment: Environment;
   keychain: Keychain;
 }): Promise<void> {
   const store = await loadWatchStore({ path: storePath });
@@ -302,7 +301,7 @@ async function addWatchFolderCommand({
   box: string;
   clock: () => number;
   random: Random;
-  environment: SessionEnvironment;
+  environment: Environment;
   keychain: Keychain;
 }): Promise<void> {
   const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder, box });
@@ -326,7 +325,7 @@ async function runLoopCommand({
   runCycle: () => Promise<WatchCycleOutcome>;
   clock: () => number;
   random: Random;
-  environment: SessionEnvironment;
+  environment: Environment;
   keychain: Keychain;
 }): Promise<void> {
   while (true) {
