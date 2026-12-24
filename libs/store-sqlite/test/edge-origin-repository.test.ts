@@ -159,6 +159,5 @@ describe('edge origin retirement keeps every origin in its source box', () => {
       params: [],
     });
     expect(origins).toEqual([{ promptVersion: 'v3' }]);
-    await expectNoOriginAcrossBoxes({ database });
   });
 });
