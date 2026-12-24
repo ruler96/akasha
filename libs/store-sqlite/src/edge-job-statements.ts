@@ -50,6 +50,34 @@ export function requeueJudgedSkippedStatement({ at }: { at: string }): SqlStatem
   };
 }
 
+export function failedCandidatesStatement({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }): SqlStatement {
+  return {
+    sql: `SELECT source_id AS sourceId, content_sha256 AS contentSha256 FROM edge_jobs
+      WHERE state = ? AND prompt_version = ? AND model = ? ORDER BY id LIMIT ?`,
+    params: [EdgeJobState.Failed, identity.promptVersion, identity.model, limit],
+  };
+}
+
+export function requeueFailedJobStatement({
+  sourceId,
+  contentSha256,
+  promptVersion,
+  model,
+  at,
+}: {
+  sourceId: string;
+  contentSha256: string;
+  promptVersion: string;
+  model: string;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: `UPDATE edge_jobs SET state = ?, attempts = 0, last_error = NULL, updated_at = ?
+      WHERE source_id = ? AND content_sha256 = ? AND prompt_version = ? AND model = ? AND state = ?`,
+    params: [EdgeJobState.Pending, at, sourceId, contentSha256, promptVersion, model, EdgeJobState.Failed],
+  };
+}
+
 export function requeueFailedStatement({ at, skippedReasonPrefix }: { at: string; skippedReasonPrefix: string }): SqlStatement {
   return {
     sql: 'UPDATE edge_jobs SET state = ?, attempts = 0, updated_at = ? WHERE state = ? AND (last_error IS NULL OR last_error NOT LIKE ?)',

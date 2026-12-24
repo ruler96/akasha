@@ -15,12 +15,14 @@ enum OpenRouterSchemaName {
 
 type OpenRouterStubRequest = { authorization: string | undefined; body: string; schemaName: OpenRouterSchemaName };
 type OpenRouterStubAnswer = { edges: unknown[]; kind: ChunkKind };
+type OpenRouterStubChunkAnswer = OpenRouterStubAnswer | null;
 
 export type OpenRouterStub = {
   baseUrl: string;
   requests: OpenRouterStubRequest[];
   answer: (answer: OpenRouterStubAnswer) => void;
   refuseNextChunks: ({ count }: { count: number }) => void;
+  respondTo: ({ marker, answer }: { marker: string; answer: OpenRouterStubChunkAnswer }) => void;
   stop: () => Promise<void>;
 };
 
@@ -50,10 +52,24 @@ function contentOf({ schemaName, answer }: { schemaName: OpenRouterSchemaName; a
   return { edges: answer.edges };
 }
 
+function chunkAnswerOf({
+  body,
+  rules,
+  fallback,
+}: {
+  body: string;
+  rules: Map<string, OpenRouterStubChunkAnswer>;
+  fallback: OpenRouterStubAnswer;
+}): OpenRouterStubChunkAnswer {
+  const matched = [...rules].find(([marker]) => body.includes(marker));
+  return matched === undefined ? fallback : matched[1];
+}
+
 export async function startOpenRouterStub({ edges, kind }: OpenRouterStubAnswer): Promise<OpenRouterStub> {
   const requests: OpenRouterStubRequest[] = [];
   let answer: OpenRouterStubAnswer = { edges, kind };
   let refusalsLeft = 0;
+  const chunkRules = new Map<string, OpenRouterStubChunkAnswer>();
   const server = createServer(async (request, response) => {
     const body = await bodyOf({ request });
     const schemaName = schemaNameOf({ body });
@@ -64,7 +80,8 @@ export async function startOpenRouterStub({ edges, kind }: OpenRouterStubAnswer)
       response.end(JSON.stringify({ error: { message: 'refused by the e2e stub' } }));
       return;
     }
-    const content = JSON.stringify(contentOf({ schemaName, answer }));
+    const chosen = schemaName === OpenRouterSchemaName.Chunk ? chunkAnswerOf({ body, rules: chunkRules, fallback: answer }) : answer;
+    const content = chosen === null ? 'not an edge response' : JSON.stringify(contentOf({ schemaName, answer: chosen }));
     response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ choices: [{ message: { content } }], usage: { cost: FAKE_COST_USD } }));
   });
@@ -77,6 +94,9 @@ export async function startOpenRouterStub({ edges, kind }: OpenRouterStubAnswer)
     },
     refuseNextChunks: ({ count }) => {
       refusalsLeft = count;
+    },
+    respondTo: ({ marker, answer: next }) => {
+      chunkRules.set(marker, next);
     },
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };

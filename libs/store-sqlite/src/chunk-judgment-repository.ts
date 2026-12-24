@@ -9,9 +9,11 @@ import type {
 import { DATABASE_TRUE } from '@akasha/core';
 import {
   chunkJudgmentByKeyStatement,
+  deleteChunkJudgmentStatement,
   insertChunkJudgmentStatement,
   insertEdgeOriginStatements,
   retireOlderOriginsStatements,
+  unoriginedFullKeysStatement,
   winningChunkJudgmentTalliesStatement,
 } from './chunk-judgment-statements';
 import { sqlWriteOperation } from './unit-of-work';
@@ -32,6 +34,9 @@ export function sqlChunkJudgmentRepository({ database }: { database: SqlDatabase
       const rows = await database.all<ChunkJudgmentTallyRow>(winningChunkJudgmentTalliesStatement());
       return rows.map((row) => ({ ...row, injectionSignal: row.injectionSignal === DATABASE_TRUE }));
     },
+    unoriginedFullKeys: ({ sourceId, promptVersion }) =>
+      database.all<ChunkJudgmentKey>(unoriginedFullKeysStatement({ sourceId, promptVersion })),
+    deleteOperation: (key) => sqlWriteOperation({ statements: [deleteChunkJudgmentStatement(key)] }),
   };
 }
 

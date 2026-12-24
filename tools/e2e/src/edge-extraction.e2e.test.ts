@@ -11,6 +11,7 @@ import {
   EdgeEligibility,
   EdgeRejectionReason,
   EdgeJobState,
+  EdgeRerunScope,
   judgedKindCountsOf,
   KindVisibility,
   MediaType,
@@ -78,6 +79,10 @@ const REFUSED_EDGE = {
   confidence: EdgeConfidence.Implied,
 };
 const TWO_WINDOW_TEXT = 'Marta trabalha com João na empresa Atlas. Rafael é cliente da padaria do bairro. '.repeat(400);
+const WINDOW_FILLER = 'Texto de apoio sem nomes próprios. ';
+const FIRST_MARKER = 'MARCADOR-UM';
+const SECOND_MARKER = 'MARCADOR-DOIS';
+const THIRD_MARKER = 'MARCADOR-TRES';
 const FIRST_WINDOW_EDGE = {
   from: 'Marta',
   relation: RelationKind.WorksWith,
@@ -96,6 +101,38 @@ const RETRIED_WINDOW_EDGE = {
   validFrom: null,
   confidence: EdgeConfidence.Implied,
 };
+const THIRD_WINDOW_EDGE = {
+  from: 'Paulo',
+  relation: RelationKind.WorksWith,
+  label: RelationKind.WorksWith,
+  to: 'Atlas',
+  evidence: 'Paulo trabalha na empresa Atlas',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
+};
+const MARKED_FIRST_WINDOW_EDGE = {
+  from: 'Carolina',
+  relation: RelationKind.WorksWith,
+  label: RelationKind.WorksWith,
+  to: 'Atlas',
+  evidence: 'Carolina trabalha na empresa Atlas',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
+};
+const SECOND_WINDOW_EDGE = {
+  from: 'Beatriz',
+  relation: RelationKind.WorksWith,
+  label: RelationKind.WorksWith,
+  to: 'Atlas',
+  evidence: 'Beatriz trabalha na empresa Atlas',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
+};
+const THREE_WINDOW_TEXT = [
+  `${FIRST_MARKER} ${MARKED_FIRST_WINDOW_EDGE.evidence}. ${WINDOW_FILLER.repeat(1000)}`,
+  `${SECOND_MARKER} ${SECOND_WINDOW_EDGE.evidence}. ${WINDOW_FILLER.repeat(900)}`,
+  `${THIRD_MARKER} ${THIRD_WINDOW_EDGE.evidence}. ${WINDOW_FILLER.repeat(300)}`,
+].join('');
 const MEDIA_MIME = 'text/plain';
 const MEDIA_REFERENCE = 'edge-media-note';
 const ORIGINAL_DATE = '2026-03-04';
@@ -150,6 +187,15 @@ async function rememberOf({ text }: { text: string }): Promise<Remembered> {
       sensitivity: CAREER.sensitivity,
     },
   });
+}
+
+async function failedJobCountOf(): Promise<number> {
+  const status = await contentOfCall<{ edgeExtraction: { countByState: Record<EdgeJobState, number> } }>({
+    token: owner.accessToken,
+    name: Tool.ExtractionStatus,
+    args: {},
+  });
+  return status.edgeExtraction.countByState[EdgeJobState.Failed];
 }
 
 async function proposedRelationshipsOf(): Promise<number> {
@@ -314,6 +360,44 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       );
     },
     EXTRACTION_TIMEOUT_MILLISECONDS,
+  );
+
+  it(
+    'after a failed job, the rerun of the failed scope judges again only the window that got no edge, and keeps the edge of the other',
+    async () => {
+      const proposedBefore = await proposedRelationshipsOf();
+      const failedBefore = await failedJobCountOf();
+      const chunkRequestsBefore = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk }).length;
+      stub.answer({ edges: [], kind: ChunkKind.Conversation });
+      stub.respondTo({ marker: FIRST_MARKER, answer: { edges: [MARKED_FIRST_WINDOW_EDGE], kind: ChunkKind.Conversation } });
+      stub.respondTo({ marker: SECOND_MARKER, answer: { edges: [], kind: ChunkKind.Conversation } });
+      stub.respondTo({ marker: THIRD_MARKER, answer: null });
+      await rememberOf({ text: THREE_WINDOW_TEXT });
+      await vi.waitFor(
+        async () => {
+          expect(await failedJobCountOf()).toBe(failedBefore + 1);
+        },
+        { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
+      );
+      stub.respondTo({ marker: SECOND_MARKER, answer: { edges: [SECOND_WINDOW_EDGE], kind: ChunkKind.Conversation } });
+      stub.respondTo({ marker: THIRD_MARKER, answer: { edges: [THIRD_WINDOW_EDGE], kind: ChunkKind.Conversation } });
+      const rerun = await contentOfCall<{ queued: number; chunksCleared: number }>({
+        token: owner.accessToken,
+        name: Tool.EdgeExtractionRerun,
+        args: { scope: EdgeRerunScope.Failed, limit: BACKLOG_LIMIT },
+      });
+      expect(rerun).toEqual({ queued: 1, chunksCleared: 1 });
+      await vi.waitFor(
+        async () => {
+          expect(await proposedRelationshipsOf()).toBe(proposedBefore + 3);
+        },
+        { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
+      );
+      const chunkRequests = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk });
+      expect(chunkRequests).toHaveLength(chunkRequestsBefore + 5);
+      expect(chunkRequests.filter((request) => request.body.includes(FIRST_MARKER))).toHaveLength(1);
+    },
+    EXTRACTION_TIMEOUT_MILLISECONDS * 3,
   );
 
   it(

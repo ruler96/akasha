@@ -194,4 +194,30 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
       { reason: EdgeRejectionReason.Ungrounded, count: 4 },
     ]);
   });
+
+  it('lists the failed jobs of an identity, and requeues one from its first attempt', async () => {
+    const { repository, unitOfWork } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    const [job] = await repository.dueJobs({ limit: 1 });
+    if (job === undefined) throw new Error(NO_JOB_MESSAGE);
+    await repository.claim({ id: job.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
+    await repository.finish({ id: job.id, state: EdgeJobState.Failed, attempts: 3, lastError: 'Unavailable', costUsd: 0.5, at: LATER });
+    const identity = { model: MODEL, promptVersion: PROMPT_VERSION };
+    expect(await repository.failedCandidates({ identity, limit: 10 })).toEqual([{ sourceId: FIRST_SOURCE, contentSha256: CONTENT }]);
+    await unitOfWork.commit({
+      operations: [
+        repository.requeueFailedJobOperation({
+          sourceId: FIRST_SOURCE,
+          contentSha256: CONTENT,
+          promptVersion: PROMPT_VERSION,
+          model: MODEL,
+          at: LATER,
+        }),
+      ],
+    });
+    expect(await repository.failedCandidates({ identity, limit: 10 })).toEqual([]);
+    expect(await repository.dueJobs({ limit: 10 })).toEqual([
+      { id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, promptVersion: PROMPT_VERSION, model: MODEL, attempts: 0 },
+    ]);
+  });
 }

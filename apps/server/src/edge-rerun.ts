@@ -1,22 +1,66 @@
-import type { ChunkJudgmentIdentity, EdgeJobRepository, UnitOfWork } from '@akasha/core';
+import {
+  EdgeRerunScope,
+  type ChunkJudgmentIdentity,
+  type ChunkJudgmentRepository,
+  type EdgeJobRepository,
+  type UnitOfWork,
+} from '@akasha/core';
 
 export async function rerunEdgeExtractionOf({
+  scope,
   edgeJobs,
+  chunkJudgments,
+  unitOfWork,
+  identity,
+  at,
+  limit,
+}: {
+  scope: EdgeRerunScope;
+  edgeJobs: EdgeJobRepository;
+  chunkJudgments: ChunkJudgmentRepository;
+  unitOfWork: UnitOfWork;
+  identity: ChunkJudgmentIdentity;
+  at: string;
+  limit: number;
+}): Promise<{ queued: number; chunksCleared: number }> {
+  if (scope === EdgeRerunScope.Failed) {
+    return rerunFailedOf({ edgeJobs, chunkJudgments, unitOfWork, identity, at, limit });
+  }
+  const candidates = await edgeJobs.rerunCandidates({ identity, limit });
+  const operations = candidates.map(({ sourceId, contentSha256 }) =>
+    edgeJobs.enqueueOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
+  );
+  await unitOfWork.commit({ operations });
+  return { queued: candidates.length, chunksCleared: 0 };
+}
+
+async function rerunFailedOf({
+  edgeJobs,
+  chunkJudgments,
   unitOfWork,
   identity,
   at,
   limit,
 }: {
   edgeJobs: EdgeJobRepository;
+  chunkJudgments: ChunkJudgmentRepository;
   unitOfWork: UnitOfWork;
   identity: ChunkJudgmentIdentity;
   at: string;
   limit: number;
-}): Promise<{ queued: number }> {
-  const candidates = await edgeJobs.rerunCandidates({ identity, limit });
-  const operations = candidates.map(({ sourceId, contentSha256 }) =>
-    edgeJobs.enqueueOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
-  );
+}): Promise<{ queued: number; chunksCleared: number }> {
+  const candidates = await edgeJobs.failedCandidates({ identity, limit });
+  const judgmentKeys = (
+    await Promise.all(
+      candidates.map(({ sourceId }) => chunkJudgments.unoriginedFullKeys({ sourceId, promptVersion: identity.promptVersion })),
+    )
+  ).flat();
+  const operations = [
+    ...judgmentKeys.map((key) => chunkJudgments.deleteOperation(key)),
+    ...candidates.map(({ sourceId, contentSha256 }) =>
+      edgeJobs.requeueFailedJobOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
+    ),
+  ];
   await unitOfWork.commit({ operations });
-  return { queued: candidates.length };
+  return { queued: candidates.length, chunksCleared: judgmentKeys.length };
 }
