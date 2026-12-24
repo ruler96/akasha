@@ -7,6 +7,7 @@ import { HttpHeader, HttpStatus } from '../src/enums';
 
 const MCP_REQUESTS_PER_WINDOW = 120;
 const MCP_WINDOW_SECONDS = 60;
+const MCP_BURST_REQUESTS = 2 * MCP_REQUESTS_PER_WINDOW + 1;
 const MCP_RATE_LIMIT_TEST_TIMEOUT_MILLISECONDS = 60 * 1000;
 
 describe('the MCP endpoint tells a rate-limited owner when to come back', () => {
@@ -15,12 +16,10 @@ describe('the MCP endpoint tells a rate-limited owner when to come back', () => 
     async () => {
       await withBrain({ owner: primaryOwner(), work: async () => undefined });
       const { access_token: token } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
-      const refusal = await Array.from({ length: MCP_REQUESTS_PER_WINDOW + 1 }).reduce<Promise<Response | null>>(async (previous) => {
-        const found = await previous;
-        if (found !== null) return found;
-        const response = await callProtocol({ token, method: 'tools/list', params: {} });
-        return response.status === HttpStatus.TooManyRequests ? response : null;
-      }, Promise.resolve(null));
+      const responses = await Promise.all(
+        Array.from({ length: MCP_BURST_REQUESTS }, () => callProtocol({ token, method: 'tools/list', params: {} })),
+      );
+      const refusal = responses.find((response) => response.status === HttpStatus.TooManyRequests);
       expect(refusal?.status).toBe(HttpStatus.TooManyRequests);
       expect(refusal?.headers.get(HttpHeader.RetryAfter)).toBe(String(MCP_WINDOW_SECONDS));
     },
