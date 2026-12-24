@@ -70,7 +70,7 @@ function assertOwner({ scope }: { scope: GrantScope }): void {
   if (scope.role !== AgentRole.Owner) throw new Error(EXPORT_OWNER_ONLY_MESSAGE);
 }
 
-export function encodeExportCursor({ cursor }: { cursor: ExportCursor }): string {
+function encodeExportCursor({ cursor }: { cursor: ExportCursor }): string {
   return btoa(JSON.stringify(cursor));
 }
 
@@ -309,7 +309,7 @@ function pageOf({
   return { records, nextCursor: next === null ? null : encodeExportCursor({ cursor: next }), counts };
 }
 
-export function textPartOf({ record }: { record: ExportRecord }): ExportTextPart | null {
+function textPartOf({ record }: { record: ExportRecord }): ExportTextPart | null {
   if (record.textPart === undefined) return null;
   return textPartSchema.parse(record.textPart);
 }

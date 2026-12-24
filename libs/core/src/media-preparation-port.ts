@@ -1,6 +1,6 @@
 import type { ProviderFailureKind } from './provider-failure';
 
-export enum PreparationInstanceStatus {
+enum PreparationInstanceStatus {
   Idle = 'idle',
   Running = 'running',
   Done = 'done',
@@ -12,11 +12,11 @@ export enum PreparationOutcomeKind {
   Failed = 'failed',
 }
 
-export type PreparationInstance = { ownerId: string; sha256: string };
+type PreparationInstance = { ownerId: string; sha256: string };
 
-export type PreparedRenditionInfo = { name: string; mime: string; size: number };
+type PreparedRenditionInfo = { name: string; mime: string; size: number };
 
-export type PreparationStatus = {
+type PreparationStatus = {
   status: PreparationInstanceStatus;
   reason: string | null;
   note: string | null;
@@ -26,26 +26,7 @@ export type PreparationStatus = {
 export type PreparationOutcome<Value> =
   { kind: PreparationOutcomeKind.Ok; value: Value } | { kind: PreparationOutcomeKind.Failed; failure: ProviderFailureKind; reason: string };
 
-export type PreparedBytesOutcome = PreparationOutcome<ArrayBuffer>;
-
-export interface MediaPreparationPort {
-  upload(input: {
-    instance: PreparationInstance;
-    offset: number;
-    mime: string;
-    bytes: ArrayBuffer;
-  }): Promise<PreparationOutcome<{ receivedBytes: number }>>;
-  start(input: { instance: PreparationInstance; mime: string; size: number; extractText: boolean }): Promise<PreparationOutcome<null>>;
-  status(input: { instance: PreparationInstance }): Promise<PreparationOutcome<PreparationStatus | null>>;
-  tile(input: {
-    instance: PreparationInstance;
-    mime: string;
-    size: number;
-    bandCount: number;
-  }): Promise<PreparationOutcome<PreparedRenditionInfo[]>>;
-  download(input: { instance: PreparationInstance; name: string; size: number }): Promise<PreparedBytesOutcome>;
-  cleanup(input: { instance: PreparationInstance }): Promise<PreparationOutcome<null>>;
-}
+type PreparedBytesOutcome = PreparationOutcome<ArrayBuffer>;
 
 export function okOutcomeOf<Value>({ value }: { value: Value }): PreparationOutcome<Value> {
   return { kind: PreparationOutcomeKind.Ok, value };

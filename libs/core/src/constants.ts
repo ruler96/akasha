@@ -1,6 +1,5 @@
 import { NotImportedReason } from './not-imported-reason';
 
-export const MIN_DATE = '0001-01-01';
 export const UNBOUNDED_DATE = '9999-12-31';
 export const DATABASE_MAX_BOUND_PARAMETERS = 100;
 export const DEFAULT_LIMIT = 20;

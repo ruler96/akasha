@@ -28,11 +28,11 @@ import { SpendCapReachedError } from './spend-ledger';
 import type { EmbeddedChunkVector, EmbeddingBackfill, UnembeddedSource } from './embedding-backfill-port';
 import type { IndexedChunk, VectorIndex } from './vector-index-port';
 
-export class EmbeddingFailedError extends Error {}
+class EmbeddingFailedError extends Error {}
 
 type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
 
-export type ChunkVectorCache = {
+type ChunkVectorCache = {
   fingerprint: string;
   dimensions: number;
   values: Int8Array;

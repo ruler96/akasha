@@ -4,7 +4,7 @@ export const INTAKE_COUNT_FAILED_MESSAGE = 'Counting the duplicates returned no 
 
 export type DuplicateSourceGroup = { key: string; sourceIds: string[]; boxSlugs: string[] };
 export type DuplicateRecordGroup = { key: string; boxSlugs: string[] };
-export type DuplicateSection<Group> = { count: number; groups: Group[] };
+type DuplicateSection<Group> = { count: number; groups: Group[] };
 
 export type IntakeDuplicateReport = {
   contentHashes: DuplicateSection<DuplicateSourceGroup>;

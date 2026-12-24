@@ -62,13 +62,13 @@ export class BudgetExhaustedError extends Error {}
 
 export const PDF_MIME = 'application/pdf';
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-export const CSV_MIME = 'text/csv';
-export const EMAIL_MIME = 'message/rfc822';
+const CSV_MIME = 'text/csv';
+const EMAIL_MIME = 'message/rfc822';
 const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
-export const GIF_MIME = 'image/gif';
+const GIF_MIME = 'image/gif';
 const VIDEO_MIME_PREFIX = 'video/';
 export const ZIP_MIME = 'application/zip';
-export const GENERIC_MIME = 'application/octet-stream';
+const GENERIC_MIME = 'application/octet-stream';
 const ARCHIVE_MIMES: string[] = [ZIP_MIME];
 const DOCUMENT_MIMES: string[] = [
   PDF_MIME,
@@ -87,8 +87,8 @@ const DOCUMENT_MIMES: string[] = [
 const TEXT_MIMES: string[] = ['application/json', 'application/xml', 'image/svg+xml'];
 const TEXT_MIME_PREFIX = 'text/';
 const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', GIF_MIME, ...CONVERTIBLE_IMAGE_MIMES];
-export const OGG_MIMES: string[] = ['audio/ogg', 'audio/opus'];
-export const AAC_MIME = 'audio/aac';
+const OGG_MIMES: string[] = ['audio/ogg', 'audio/opus'];
+const AAC_MIME = 'audio/aac';
 export const SPEECH_CONVERTED_MIMES: string[] = [...OGG_MIMES, AAC_MIME];
 const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', ...SPEECH_CONVERTED_MIMES];
 
@@ -127,7 +127,7 @@ export function isCsvOf({ mime }: { mime: string }): boolean {
   return mime.toLowerCase() === CSV_MIME;
 }
 
-export function maxBytesOf({ mime }: { mime: string }): number | null {
+function maxBytesOf({ mime }: { mime: string }): number | null {
   if (isCsvOf({ mime })) return MEDIA_MAX_BYTES;
   return MAX_BYTES_BY_KIND[mediaKindOf({ mime })];
 }
