@@ -196,7 +196,7 @@ async function waitUntilStopped({ attempt }: { attempt: number }): Promise<void>
 async function stopServer({ server }: { server: ChildProcess }): Promise<void> {
   if (server.pid !== undefined && server.exitCode === null && server.signalCode === null) {
     const exited = once(server, 'exit');
-    process.kill(-server.pid, 'SIGTERM');
+    process.kill(-server.pid, 'SIGKILL');
     await exited;
   }
   await waitUntilStopped({ attempt: 0 });
@@ -276,6 +276,7 @@ async function callTool({
   attempt?: number;
 }): Promise<ToolReply> {
   const body = JSON.stringify({ jsonrpc: JSON_RPC_VERSION, id: 1, method: ProtocolMethod.ToolsCall, params: { name, arguments: args } });
+  const startedAt = monotonicMilliseconds();
   const response = await httpFetch(`${REHEARSAL_ORIGIN}${RESOURCE_ROUTE}`, {
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}`, connection: ConnectionHeader.Close },
@@ -284,12 +285,14 @@ async function callTool({
   }).catch((error: unknown) => {
     const bytes = new TextEncoder().encode(body).length;
     const reason = failureReasonOf({ error });
+    console.log(`${name} attempt ${attempt} got no answer in ${Math.round(monotonicMilliseconds() - startedAt)} ms: ${reason}`);
     if (error instanceof Error && error.name === FailureName.Timeout)
       throw new RetryableRequestError(`${name} request of ${bytes} bytes did not respond in ${REQUEST_TIMEOUT_SECONDS} s`);
     if (RETRYABLE_CONNECTION_FAILURES.some((code) => code === reason))
       throw new RetryableRequestError(`${name} request of ${bytes} bytes failed: ${reason}`);
     throw new Error(`${name} request of ${bytes} bytes failed: ${reason}`);
   });
+  console.log(`${name} attempt ${attempt} answered ${response.status} in ${Math.round(monotonicMilliseconds() - startedAt)} ms`);
   if (response.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     const waitingMilliseconds = retryAfterMillisecondsOf({ response });
     await response.arrayBuffer();
