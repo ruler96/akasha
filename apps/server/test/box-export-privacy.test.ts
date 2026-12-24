@@ -10,7 +10,7 @@ const SEARCH_LIMIT = 50;
 const BOX_A_MARKERS = ['ALPHA_SECRET', 'Carolina Alpha', CLIENT.slug, 'work secret'];
 const BOX_A_CANONICAL_NAME = 'Marta Dias';
 
-type EntityOutcome = { entity: { entityId: number } };
+type EntityOutcome = { entity: { entityId: number; name: string } };
 
 async function ownerTokenOf(): Promise<string> {
   return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner })).access_token;
@@ -142,5 +142,36 @@ describe('a box B connection reads box B and never box A', () => {
     const boxAName = await callTool({ token: boxBToken, name: Tool.Person, args: { name: BOX_A_CANONICAL_NAME, limit: SEARCH_LIMIT } });
     expect(toolError(boxAName)).not.toBeNull();
     expect(JSON.stringify(boxAName)).not.toContain(BOX_A_CANONICAL_NAME);
+  });
+});
+
+describe('strict: box B holds only "Marta D." and box A content never shows in a box B read', () => {
+  it('after the link, "Marta D." resolves to exactly "Marta D." and no box B read carries "Marta Dias"', async () => {
+    const token = await ownerTokenOf();
+    const linked = await callTool({
+      token,
+      name: Tool.LinkIdentity,
+      args: {
+        entityAId: await entityIdOf({ token, name: BOX_A_CANONICAL_NAME }),
+        entityBId: await entityIdOf({ token, name: 'Marta D.' }),
+      },
+    });
+    expect(toolError(linked)).toBeNull();
+    const boxBToken = await connectionOnlyTo({ box: CAREER });
+    const person = await callTool({ token: boxBToken, name: Tool.Person, args: { name: 'Marta D.', limit: SEARCH_LIMIT } });
+    expect(toolError(person)).toBeNull();
+    expect((toolContent(person) as EntityOutcome).entity.name).toBe('Marta D.');
+    const reads = await Promise.all([
+      callTool({ token: boxBToken, name: Tool.Person, args: { name: 'Marta D.', limit: SEARCH_LIMIT } }),
+      callTool({ token: boxBToken, name: Tool.Neighbors, args: { entity: 'Marta D.', limit: SEARCH_LIMIT } }),
+      callTool({ token: boxBToken, name: Tool.IdentityOf, args: { box: CAREER.slug, entity: 'Marta D.' } }),
+      callTool({ token: boxBToken, name: Tool.Search, args: { terms: ['Marta'], limit: SEARCH_LIMIT } }),
+      callTool({ token: boxBToken, name: Tool.Brief, args: {} }),
+      callTool({ token: boxBToken, name: Tool.Timeline, args: { entity: 'Marta D.', limit: SEARCH_LIMIT } }),
+    ]);
+    reads.forEach((read) => {
+      expect(toolError(read)).toBeNull();
+      expect(JSON.stringify(read)).not.toContain(BOX_A_CANONICAL_NAME);
+    });
   });
 });
