@@ -9,7 +9,7 @@ import {
   type SqlDatabase,
 } from '@akasha/core';
 import { sqlUnifiedEntityRepository, sqlUnitOfWork } from '../src';
-import { boxIdOf, seedCommitment, seedEntity, seedFact, seedSources, WORK_SOURCE } from './graph-fixture';
+import { boxIdOf, LEGAL_SOURCE, seedCommitment, seedEntity, seedFact, seedSources, WORK_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const AT = '2026-12-22T00:00:00.000Z';
@@ -178,6 +178,32 @@ describe('merging entities through the ledger', () => {
     await sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: survivorId })] });
     await sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: mergedId })] });
     expect(await snapshotOf()).toEqual(before);
+  });
+
+  it('refuses to undo a merge whose repointed name a later merge removed as a duplicate', async () => {
+    await seedSources({ database, sources: [WORK_SOURCE, LEGAL_SOURCE] });
+    const survivorId = await seedEntity({ database, name: 'Maria Souza', aliases: [], source: LEGAL_SOURCE });
+    const mergedId = await seedEntity({ database, name: 'Maria Lima', aliases: [], source: WORK_SOURCE });
+    const repository = sqlUnifiedEntityRepository({ database });
+    await sqlUnitOfWork({ database }).commit({ operations: [repository.mergeOperation({
+        survivorEntityId: survivorId,
+        mergedEntityId: mergedId,
+        mergeOrigin: MergeOrigin.OwnerApproved,
+        reviewState: ReviewState.ReviewedByOwner,
+        at: AT,
+      })] });
+    const duplicateId = await seedEntity({ database, name: 'Maria Lima', aliases: [], source: WORK_SOURCE });
+    await sqlUnitOfWork({ database }).commit({ operations: [repository.mergeOperation({
+        survivorEntityId: duplicateId,
+        mergedEntityId: survivorId,
+        mergeOrigin: MergeOrigin.OwnerApproved,
+        reviewState: ReviewState.ReviewedByOwner,
+        at: AT,
+      })] });
+
+    await expect(
+      sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: mergedId })] }),
+    ).rejects.toThrow('undo that merge first');
   });
 
   it('unmerging after a merge gives back exactly the rows it had', async () => {
