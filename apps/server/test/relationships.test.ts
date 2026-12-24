@@ -499,7 +499,7 @@ describe('identity across boxes', () => {
     expect(toolError(await link({ entityAId: careerId, entityBId: sameBoxId }))).toBe(
       'Entities in the same box cannot be linked; merge them instead',
     );
-    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT entity_a_id FROM identity_links', params: [] })).toEqual([]);
+    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT from_entity_id FROM entity_redirects', params: [] })).toEqual([]);
     expect(clientId).not.toBe(careerId);
   });
 });

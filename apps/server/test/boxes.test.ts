@@ -212,7 +212,7 @@ describe('owner box tools', () => {
     expect(
       await queryBrain({ owner: primaryOwner(), sql: 'SELECT slug, restricted, name, archived_at FROM boxes ORDER BY id', params: [] }),
     ).toEqual(before);
-    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT entity_a_id FROM identity_links', params: [] })).toEqual([]);
+    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT from_entity_id FROM entity_redirects', params: [] })).toEqual([]);
   });
 });
 

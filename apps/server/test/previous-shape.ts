@@ -32,7 +32,7 @@ const PREVIOUS_SHAPE_TABLES = [
   'boxes',
 ];
 
-export const RESTORE_TABLES = ['restore_buffer', 'restore_pending', 'restore_map', 'restore_session', 'source_verification'];
+const RESTORE_TABLES = ['restore_buffer', 'restore_pending', 'restore_map', 'restore_session', 'source_verification'];
 
 const UNIFIED_TABLES = [
   'edge_origins_unified',

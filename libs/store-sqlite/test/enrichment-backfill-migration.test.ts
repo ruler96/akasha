@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   ENRICHMENT_BACKFILL_SCHEMA_SQL,
+  UNIFIED_ENTITIES_MIGRATION_SQL,
   EnrichmentStatus,
   Domain,
   DATABASE_TRUE,
@@ -73,7 +74,9 @@ describe('enrichment backfill migration', () => {
   });
 
   it('queues again every imported source that has no facts and leaves the other queue items alone', async () => {
-    const database = new NodeSqliteDatabase();
+    const database = new NodeSqliteDatabase({
+      migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+    });
     await seedBoxes({ database, boxes: [CAREER_BOX] });
     await seedSource({ database, sourceId: IMPORTED_ID, text: 'Imported note without facts', externalReference: IMPORTED_REFERENCE });
     await seedSource({ database, sourceId: REMEMBERED_ID, text: 'Remembered note', externalReference: null });
@@ -87,7 +90,9 @@ describe('enrichment backfill migration', () => {
   });
 
   it('leaves out imported sources that already have a date, a relationship, or a flag for injection', async () => {
-    const database = new NodeSqliteDatabase();
+    const database = new NodeSqliteDatabase({
+      migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+    });
     await seedBoxes({ database, boxes: [CAREER_BOX] });
     const boxId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
     await seedSource({ database, sourceId: 'source-dated', text: 'Dated note', externalReference: 'notion:dated' });

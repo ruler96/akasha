@@ -201,7 +201,7 @@ beforeEach(async () => {
       ],
     },
   });
-  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'accepted'", params: [] });
+  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts_unified SET status = 'accepted'", params: [] });
   const edgeRows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified ORDER BY id', params: [] });
   const ownerToken = await ownerTokenOf();
   for (const row of edgeRows) {
@@ -327,7 +327,7 @@ async function linkMartasAcrossBoxes(): Promise<void> {
       relationships: [],
     },
   });
-  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'accepted'", params: [] });
+  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts_unified SET status = 'accepted'", params: [] });
   const martas = await queryBrain({
     owner: primaryOwner(),
     sql: "SELECT n.entity_id AS id, n.name AS name, b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name IN ('Marta Dias', 'Marta D.') ORDER BY b.slug, n.name",

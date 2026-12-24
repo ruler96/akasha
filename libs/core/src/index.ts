@@ -101,6 +101,7 @@ export * from './relations';
 export * from './restore-records';
 export * from './restore-legacy-tables';
 export { LEGACY_STAGING_SCHEMA_SQL } from './legacy-staging-schema';
+export { LEGACY_TABLES_DROP_SQL } from './legacy-tables-drop-schema';
 export { RESTORE_BUFFER_SCHEMA_SQL, RESTORE_SCHEMA_SQL } from './restore-schema';
 export * from './restore-references';
 export * from './restore-repository';

@@ -30,7 +30,7 @@ export function sqlEdgeSourceCatalog({ database }: { database: SqlDatabase }): E
     placementOf: ({ sourceId }) =>
       database.first<EdgeSourcePlacement>({
         sql: `SELECT s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId,
-          (SELECT MIN(d.iso_date) FROM evidence d WHERE d.source_id = s.id AND d.kind = ?) AS sourceDate
+          (SELECT MIN(d.iso_date) FROM evidence_unified d WHERE d.source_id = s.id AND d.kind = ?) AS sourceDate
           FROM sources s WHERE s.id = ?`,
         params: [EvidenceKind.Date, sourceId],
       }),

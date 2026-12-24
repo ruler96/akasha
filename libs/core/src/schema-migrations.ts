@@ -1,6 +1,7 @@
 import { BOXES_SCHEMA_SQL } from './boxes-schema';
 import { CHUNK_JUDGMENT_SCHEMA_SQL } from './chunk-judgment-schema';
 import { ENTITY_MERGE_LEDGER_SCHEMA_SQL } from './entity-merge-ledger-schema';
+import { LEGACY_TABLES_DROP_SQL } from './legacy-tables-drop-schema';
 import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
 import { EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL, EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
 import { SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL } from './embedding-failure-schema';
@@ -61,4 +62,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   UNIFIED_EDGE_VALID_FROM_ORIGIN_SQL,
   RESTORE_BUFFER_SCHEMA_SQL,
   ENTITY_MERGE_LEDGER_SCHEMA_SQL,
+  LEGACY_TABLES_DROP_SQL,
 ];

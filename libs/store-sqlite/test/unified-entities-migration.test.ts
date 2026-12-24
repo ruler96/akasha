@@ -19,8 +19,7 @@ async function entityRows({ database, name }: { database: NodeSqliteDatabase; na
 
 describe('two-box people fixture', () => {
   it('seeds one exact full name in two boxes as two entities', async () => {
-    const database = new NodeSqliteDatabase();
-    await seedTwoBoxPeople({ database });
+    const { database } = await migratedLegacyDatabase();
 
     const rows = await entityRows({ database, name: 'Ana Souza' });
 
@@ -28,15 +27,13 @@ describe('two-box people fixture', () => {
   });
 
   it('seeds a single-token name in two boxes', async () => {
-    const database = new NodeSqliteDatabase();
-    await seedTwoBoxPeople({ database });
+    const { database } = await migratedLegacyDatabase();
 
     expect((await entityRows({ database, name: 'João' })).map((row) => row.slug)).toEqual(['career', 'client-alpha']);
   });
 
   it('seeds two entities of one normalized name inside one box, and one in the other box', async () => {
-    const database = new NodeSqliteDatabase();
-    await seedTwoBoxPeople({ database });
+    const { database } = await migratedLegacyDatabase();
 
     const rows = await entityRows({ database, name: 'Carlos Lima' });
 
@@ -44,8 +41,7 @@ describe('two-box people fixture', () => {
   });
 
   it('seeds a company with the same name in two boxes, with its kind set to company', async () => {
-    const database = new NodeSqliteDatabase();
-    await seedTwoBoxPeople({ database });
+    const { database } = await migratedLegacyDatabase();
 
     const rows = await entityRows({ database, name: 'Acme Ltda' });
 
@@ -53,8 +49,7 @@ describe('two-box people fixture', () => {
   });
 
   it('seeds an alias in one box that names an entity of the other box', async () => {
-    const database = new NodeSqliteDatabase();
-    await seedTwoBoxPeople({ database });
+    const { database } = await migratedLegacyDatabase();
 
     const aliasRows = await database.all<{ slug: string }>({
       sql: `SELECT b.slug AS slug FROM entity_aliases a JOIN boxes b ON b.id = a.box_id JOIN entities e ON e.id = a.entity_id
@@ -66,8 +61,7 @@ describe('two-box people fixture', () => {
   });
 
   it('seeds an edge in each box, tagged with that box', async () => {
-    const database = new NodeSqliteDatabase();
-    await seedTwoBoxPeople({ database });
+    const { database } = await migratedLegacyDatabase();
 
     const edgeRows = await database.all<{ slug: string }>({
       sql: 'SELECT b.slug AS slug FROM edges e JOIN boxes b ON b.id = e.box_id ORDER BY e.id',

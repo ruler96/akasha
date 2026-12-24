@@ -582,7 +582,7 @@ describe('edge entity writer', () => {
       work: async (database) => {
         await seedSource({ database });
         await database.run({
-          sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'date', 'data da nota', NULL, NULL, NULL, '2020-05-10', 'work', 'personal', (SELECT id FROM boxes WHERE slug = ?))",
+          sql: "INSERT INTO evidence_unified (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'date', 'data da nota', NULL, NULL, NULL, '2020-05-10', 'work', 'personal', (SELECT id FROM boxes WHERE slug = ?))",
           params: [SOURCE_ID, BOX_SLUG],
         });
         await writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews }).write({

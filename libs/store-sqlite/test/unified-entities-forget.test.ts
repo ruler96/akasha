@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RESTORE_BUFFER_SCHEMA_SQL, SCHEMA_MIGRATIONS, UNIFIED_ENTITIES_MIGRATION_SQL } from '@akasha/core';
+import { LEGACY_TABLES_DROP_SQL, RESTORE_BUFFER_SCHEMA_SQL, SCHEMA_MIGRATIONS, UNIFIED_ENTITIES_MIGRATION_SQL } from '@akasha/core';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { forgetSourceStatements } from '../src/graph-statements';
 import { seedTwoBoxPeople, type TwoBoxPeople } from './unified-entities-fixture';
@@ -36,6 +36,7 @@ async function migratedDatabase(): Promise<{ database: NodeSqliteDatabase; peopl
   const people = await seedTwoBoxPeople({ database });
   database.exec(UNIFIED_ENTITIES_MIGRATION_SQL);
   database.exec(RESTORE_BUFFER_SCHEMA_SQL);
+  database.exec(LEGACY_TABLES_DROP_SQL);
   return { database, people };
 }
 
@@ -50,7 +51,7 @@ async function sourceIdsOf({ database }: { database: NodeSqliteDatabase }): Prom
 }
 
 describe('forget over migrated data', () => {
-  it('leaves no row in either model after every source is forgotten', async () => {
+  it('leaves no row in the unified model after every source is forgotten', async () => {
     const { database } = await migratedDatabase();
 
     for (const sourceId of await sourceIdsOf({ database })) {
@@ -58,17 +59,17 @@ describe('forget over migrated data', () => {
     }
 
     const remaining: Record<string, number> = {};
-    for (const table of [...OLD_MODEL_TABLES, ...UNIFIED_MODEL_TABLES]) {
+    for (const table of UNIFIED_MODEL_TABLES) {
       remaining[table] = await countOf({ database, table });
     }
-    expect(remaining).toEqual(Object.fromEntries([...OLD_MODEL_TABLES, ...UNIFIED_MODEL_TABLES].map((table) => [table, 0])));
+    expect(remaining).toEqual(Object.fromEntries(UNIFIED_MODEL_TABLES.map((table) => [table, 0])));
   });
 
   it('removes the rows of one forgotten source and keeps the other box of the same person', async () => {
     const { database } = await migratedDatabase();
     const anaCareerSource = await database.first<{ sourceId: string }>({
-      sql: `SELECT e.origin_source_id AS sourceId FROM entities e JOIN boxes b ON b.id = e.box_id
-        WHERE e.canonical_name = 'Ana Souza' AND b.slug = 'career'`,
+      sql: `SELECT n.origin_source_id AS sourceId FROM entity_names n JOIN boxes b ON b.id = n.box_id
+        WHERE n.name = 'Ana Souza' AND b.slug = 'career'`,
       params: [],
     });
     if (anaCareerSource === null) throw new Error('Ana has no career source');

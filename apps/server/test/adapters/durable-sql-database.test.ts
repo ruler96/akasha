@@ -3,8 +3,9 @@ import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
 import { withBrain } from '../brain';
 import { createOwner } from '../owners';
 
-const INSERT_ENTITY =
-  "INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, (SELECT id FROM boxes WHERE slug = ? || '-' || ?), ?)";
+function insertEntity({ id }: { id: number }): { sql: string; params: number[] } {
+  return { sql: "INSERT INTO entities_unified (id, created_at) VALUES (?, '2026-12-01T00:00:00.000Z')", params: [id] };
+}
 
 describe('Durable Object adapter of the SQL database port', () => {
   it('all returns every row, first returns the first row or null and run executes one statement', async () => {
@@ -12,16 +13,16 @@ describe('Durable Object adapter of the SQL database port', () => {
     const result = await withBrain({
       owner,
       work: async (database) => {
-        await database.run({ sql: INSERT_ENTITY, params: [1, 'Carla Mendes', 'person', 'legal', 'secret', 'legal', 'secret', 'origin'] });
-        await database.run({ sql: INSERT_ENTITY, params: [2, 'Rafael Lima', 'person', 'work', 'personal', 'work', 'personal', 'origin'] });
+        await database.run(insertEntity({ id: 1 }));
+        await database.run(insertEntity({ id: 2 }));
         return {
-          all: await database.all({ sql: 'SELECT canonical_name FROM entities ORDER BY id', params: [] }),
-          found: await database.first({ sql: 'SELECT id FROM entities WHERE canonical_name = ?', params: ['Carla Mendes'] }),
-          missing: await database.first({ sql: 'SELECT id FROM entities WHERE canonical_name = ?', params: ['Nobody'] }),
+          all: await database.all({ sql: 'SELECT id FROM entities_unified ORDER BY id', params: [] }),
+          found: await database.first({ sql: 'SELECT id FROM entities_unified WHERE id = ?', params: [1] }),
+          missing: await database.first({ sql: 'SELECT id FROM entities_unified WHERE id = ?', params: [99] }),
         };
       },
     });
-    expect(result.all).toEqual([{ canonical_name: 'Carla Mendes' }, { canonical_name: 'Rafael Lima' }]);
+    expect(result.all).toEqual([{ id: 1 }, { id: 2 }]);
     expect(result.found).toEqual({ id: 1 });
     expect(result.missing).toBeNull();
   });
@@ -31,16 +32,13 @@ describe('Durable Object adapter of the SQL database port', () => {
     const result = await withBrain({
       owner,
       work: async (database) => {
-        await database.run({ sql: INSERT_ENTITY, params: [1, 'Existing', 'person', 'work', 'personal', 'work', 'personal', 'origin'] });
-        const failing = database.transaction([
-          { sql: INSERT_ENTITY, params: [2, 'Rolled back', 'person', 'work', 'personal', 'work', 'personal', 'origin'] },
-          { sql: INSERT_ENTITY, params: [1, 'Duplicate', 'person', 'work', 'personal', 'work', 'personal', 'origin'] },
-        ]);
+        await database.run(insertEntity({ id: 1 }));
+        const failing = database.transaction([insertEntity({ id: 2 }), insertEntity({ id: 1 })]);
         const failed = await failing.then(
           () => false,
           () => true,
         );
-        return { failed, rows: await database.all({ sql: 'SELECT id FROM entities ORDER BY id', params: [] }) };
+        return { failed, rows: await database.all({ sql: 'SELECT id FROM entities_unified ORDER BY id', params: [] }) };
       },
     });
     expect(result.failed).toBe(true);
@@ -53,15 +51,12 @@ describe('Durable Object adapter of the SQL database port', () => {
       owner,
       work: async (_database, storage) => {
         const database = createDurableDatabase({ storage, exposeCause: () => false });
-        await database.run({ sql: INSERT_ENTITY, params: [1, 'Existing', 'person', 'work', 'personal', 'work', 'personal', 'origin'] });
+        await database.run(insertEntity({ id: 1 }));
         const failures = [
-          database.run({ sql: INSERT_ENTITY, params: [1, 'Duplicate', 'person', 'work', 'personal', 'work', 'personal', 'origin'] }),
+          database.run(insertEntity({ id: 1 })),
           database.all({ sql: 'SELECT * FROM table_that_does_not_exist', params: [] }),
           database.first({ sql: 'SELEC nothing', params: [] }),
-          database.transaction([
-            { sql: INSERT_ENTITY, params: [2, 'Existing', 'person', 'work', 'personal', 'work', 'personal', 'origin'] },
-            { sql: INSERT_ENTITY, params: [2, 'Existing', 'person', 'work', 'personal', 'work', 'personal', 'origin'] },
-          ]),
+          database.transaction([insertEntity({ id: 2 }), insertEntity({ id: 2 })]),
         ];
         return Promise.all(
           failures.map((failure) =>

@@ -6,7 +6,7 @@ import { withBrain } from '../brain';
 import { callTool, obtainToken, sourcesOf, toolContent } from '../client';
 import { defaultBoxIdOf } from '../default-boxes';
 import { createOwner, primaryOwner } from '../owners';
-import { RESTORE_TABLES, revertSchemaToPreviousShape } from '../previous-shape';
+import { revertSchemaToPreviousShape } from '../previous-shape';
 
 const INITIAL_VERSION = BRAIN_MIGRATIONS.length;
 const EXTRA_TABLE_MIGRATION = 'CREATE TABLE IF NOT EXISTS later_feature (id INTEGER PRIMARY KEY)';
@@ -109,7 +109,6 @@ describe('brain schema inside the Durable Object', () => {
   });
 });
 
-const VERSION_WITH_BOXES = 3;
 const LEGACY_SOURCES = [
   { id: 'legacy-work', domain: 'work', sensitivity: 'personal', entity: 'Legacy Rafa', text: 'lighthouse of the work notes' },
   { id: 'legacy-legal', domain: 'legal', sensitivity: 'secret', entity: 'Legacy Carla', text: 'lighthouse of the legal notes' },
@@ -204,12 +203,12 @@ describe('migrating a brain of the previous version to boxes', () => {
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
         const after = {
           sources: await countOf('sources'),
-          entities: await countOf('entities'),
-          facts: await countOf('facts'),
-          commitments: await countOf('commitments'),
+          entities: await countOf('entities_unified'),
+          facts: await countOf('facts_unified'),
+          commitments: await countOf('commitments_unified'),
         };
         const placed = await database.all<{ boxId: number; domain: string; sensitivity: string }>({
-          sql: 'SELECT box_id AS boxId, domain, sensitivity FROM entities ORDER BY id',
+          sql: 'SELECT box_id AS boxId, domain, sensitivity FROM entity_names ORDER BY id',
           params: [],
         });
         return {
@@ -217,7 +216,7 @@ describe('migrating a brain of the previous version to boxes', () => {
           after,
           placed,
           version: await schemaVersionOf({ storage }),
-          edges: await countOf('edges'),
+          edges: await countOf('edges_unified'),
           boxes: await countOf('boxes'),
         };
       },
@@ -261,34 +260,7 @@ describe('migrating a brain of the previous version to boxes', () => {
     const result = await withBrain({
       owner: primaryOwner(),
       work: async (database, storage) => {
-        [
-          'DROP TABLE merged_edge_archive',
-          'DROP TABLE entity_merge_candidates',
-          'DROP TABLE entity_redirects',
-          'DROP TABLE entity_names',
-          ...RESTORE_TABLES.map((table) => `DROP TABLE ${table}`),
-          'DROP INDEX sources_by_external_reference',
-          'DROP TABLE media_renditions',
-          'DROP TABLE media_preparations',
-          'DROP TABLE media_jobs',
-          'DROP TABLE source_media',
-          'DROP TABLE media',
-          'DROP TABLE media_split_progress',
-          'DROP INDEX sources_by_part_of',
-          'DROP VIEW edge_origin_kinds',
-          'DROP TABLE edge_origins',
-          'DROP TABLE edge_chunk_judgments',
-          'DROP TABLE edge_jobs',
-        ].forEach((statement) => storage.sql.exec(statement));
-        ['original_date', 'external_reference', 'superseded_by', 'part_of_source_id', 'part_index'].forEach((column) =>
-          storage.sql.exec(`ALTER TABLE sources DROP COLUMN ${column}`),
-        );
-        storage.sql.exec('ALTER TABLE edges DROP COLUMN review_origin');
-        storage.sql.exec('ALTER TABLE edges DROP COLUMN valid_from_origin');
-        storage.sql.exec('ALTER TABLE edges_unified DROP COLUMN valid_from_origin');
-        storage.sql.exec('DROP INDEX entities_one_owner_per_box');
-        storage.sql.exec('ALTER TABLE entities DROP COLUMN role');
-        storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_WITH_BOXES);
+        await revertToPreviousShape({ storage });
         const before = await database.all({ sql: 'SELECT id, title FROM sources ORDER BY id', params: [] });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
         return {

@@ -53,14 +53,6 @@ const EVIDENCE_COLUMNS = 'source_id, kind, quote, span_start, span_end, entity_i
 const INDEX_COLUMNS = 'text, kind, reference, source_id, domain, sensitivity, box_id';
 const ENTITY_BY_LOCATOR_SQL = '(SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ?)';
 
-function unreferencedEntityCondition({ entityColumn }: { entityColumn: string }): string {
-  return `NOT EXISTS (SELECT 1 FROM facts WHERE subject_entity_id = ${entityColumn} OR object_entity_id = ${entityColumn})
-          AND NOT EXISTS (SELECT 1 FROM commitments WHERE owner_entity_id = ${entityColumn})
-          AND NOT EXISTS (SELECT 1 FROM evidence WHERE entity_id = ${entityColumn})
-          AND NOT EXISTS (SELECT 1 FROM edges WHERE from_entity_id = ${entityColumn} OR to_entity_id = ${entityColumn})
-          AND NOT EXISTS (SELECT 1 FROM identity_links WHERE entity_a_id = ${entityColumn} OR entity_b_id = ${entityColumn})`;
-}
-
 function entityOperand({ reference }: { reference: EntityReference }): { sql: string; params: SqlParameter[] } {
   if ('entityId' in reference) return { sql: '?', params: [reference.entityId] };
   return { sql: ENTITY_BY_LOCATOR_SQL, params: [normalizeText({ text: reference.name }), reference.boxId] };
@@ -312,14 +304,6 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     { sql: 'DELETE FROM media_jobs WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_media WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_verification WHERE source_id = ?', params: [sourceId] },
-    { sql: 'DELETE FROM facts WHERE source_id = ?', params: [sourceId] },
-    {
-      sql: 'DELETE FROM edge_origins WHERE source_id = ? OR edge_id IN (SELECT id FROM edges WHERE source_id = ?)',
-      params: [sourceId, sourceId],
-    },
-    { sql: 'DELETE FROM edges WHERE source_id = ?', params: [sourceId] },
-    { sql: 'DELETE FROM commitments WHERE source_id = ?', params: [sourceId] },
-    { sql: 'DELETE FROM evidence WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM enrichment_queue WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM merged_edge_archive WHERE source_id = ?', params: [sourceId] },
     {
@@ -362,32 +346,6 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     },
     { sql: 'DELETE FROM sources WHERE id = ?', params: [sourceId] },
     {
-      sql: `UPDATE OR IGNORE entities
-        SET canonical_name = (
-          SELECT alias FROM entity_aliases WHERE entity_aliases.entity_id = entities.id AND entity_aliases.origin_source_id <> ? ORDER BY rowid LIMIT 1
-        )
-        WHERE entities.origin_source_id = ?
-          AND NOT (${unreferencedEntityCondition({ entityColumn: 'entities.id' })})
-          AND EXISTS (SELECT 1 FROM entity_aliases WHERE entity_aliases.entity_id = entities.id AND entity_aliases.origin_source_id <> ?)`,
-      params: [sourceId, sourceId, sourceId],
-    },
-    { sql: 'DELETE FROM entity_aliases WHERE origin_source_id = ?', params: [sourceId] },
-    {
-      sql: `DELETE FROM entity_aliases
-        WHERE entity_id IN (
-          SELECT id FROM entities
-          WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entities.origin_source_id)
-            AND ${unreferencedEntityCondition({ entityColumn: 'entities.id' })}
-        )`,
-      params: [],
-    },
-    {
-      sql: `DELETE FROM entities
-        WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entities.origin_source_id)
-          AND ${unreferencedEntityCondition({ entityColumn: 'entities.id' })}`,
-      params: [],
-    },
-    {
       sql: 'DELETE FROM entities_unified WHERE NOT EXISTS (SELECT 1 FROM entity_names WHERE entity_names.entity_id = entities_unified.id)',
       params: [],
     },
@@ -400,10 +358,6 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
       params: [],
     },
     { sql: 'DELETE FROM entity_redirects WHERE to_entity_id NOT IN (SELECT id FROM entities_unified)', params: [] },
-    {
-      sql: 'DELETE FROM identity_links WHERE entity_a_id NOT IN (SELECT id FROM entities) OR entity_b_id NOT IN (SELECT id FROM entities)',
-      params: [],
-    },
   ];
 }
 

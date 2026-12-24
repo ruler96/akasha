@@ -40,7 +40,7 @@ async function createAna({ database, boxId }: { database: NodeSqliteDatabase; bo
 }
 
 describe('unified entity writes', () => {
-  it('creates the person, its name row for the box and its alias rows, and no legacy entity', async () => {
+  it('creates the person, its name row for the box and its alias rows', async () => {
     const database = new NodeSqliteDatabase();
     const { careerId } = await setupBoxes(database);
 
@@ -54,11 +54,9 @@ describe('unified entity writes', () => {
       sql: 'SELECT alias FROM entity_aliases_unified ORDER BY alias',
       params: [],
     });
-    const legacy = await database.all<{ id: number }>({ sql: 'SELECT id FROM entities', params: [] });
 
     expect(names).toEqual([{ name: ANA, normalizedName: ANA_KEY, kind: EntityKind.Person, boxId: careerId }]);
     expect(aliases.map((row) => row.alias)).toEqual(['Ana', ANA]);
-    expect(legacy).toEqual([]);
   });
 
   it('attaches a second box to the same person through its name row, and adds the box name row', async () => {
