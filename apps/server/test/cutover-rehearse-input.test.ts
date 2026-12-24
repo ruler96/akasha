@@ -9,7 +9,9 @@ import {
   recordHeadersOf,
   retryAfterMillisecondsOf,
   RetryableRequestError,
+  sendWithRefreshOf,
   sendWithRetriesOf,
+  UnauthorizedRequestError,
 } from '../scripts/cutover-rehearse-input';
 import v1ExportFixture from './fixtures/v1-export-marta.json';
 import recordsText from './fixtures/v1-export-marta-cli/records.jsonl?raw';
@@ -109,5 +111,53 @@ describe('cutover rehearsal pacing', () => {
   it('does not wait when a batch took the whole interval or longer', () => {
     expect(paceMillisecondsOf({ elapsedMilliseconds: BATCH_INTERVAL_MILLISECONDS })).toBe(0);
     expect(paceMillisecondsOf({ elapsedMilliseconds: BATCH_INTERVAL_MILLISECONDS + 5 })).toBe(0);
+  });
+});
+
+describe('sendWithRefreshOf', () => {
+  it('refreshes the access token once after a 401 and sends the request again with the new token', async () => {
+    const tokens = { accessToken: 'expired' };
+    const sentWith: string[] = [];
+    const send = async () => {
+      sentWith.push(tokens.accessToken);
+      if (tokens.accessToken === 'expired') throw new UnauthorizedRequestError('invalid_token');
+      return 'answered';
+    };
+    let refreshes = 0;
+    const refresh = async () => {
+      refreshes += 1;
+      tokens.accessToken = 'fresh';
+    };
+    expect(await sendWithRefreshOf({ send, refresh, label: 'Batch 282 of 1857', log: () => undefined })).toBe('answered');
+    expect(sentWith).toEqual(['expired', 'fresh']);
+    expect(refreshes).toBe(1);
+  });
+
+  it('gives up with a clear error when the refreshed token is refused too, and refreshes only once', async () => {
+    let sends = 0;
+    let refreshes = 0;
+    const send = async () => {
+      sends += 1;
+      throw new UnauthorizedRequestError('invalid_token');
+    };
+    const refresh = async () => {
+      refreshes += 1;
+    };
+    await expect(sendWithRefreshOf({ send, refresh, label: 'Batch 1457 of 1857', log: () => undefined })).rejects.toThrow(
+      'Batch 1457 of 1857 refused after a token refresh',
+    );
+    expect(sends).toBe(2);
+    expect(refreshes).toBe(1);
+  });
+
+  it('does not refresh for a failure that is not a 401', async () => {
+    let refreshes = 0;
+    const refresh = async () => {
+      refreshes += 1;
+    };
+    await expect(
+      sendWithRefreshOf({ send: async () => Promise.reject(new Error('boom')), refresh, label: 'Batch 1', log: () => undefined }),
+    ).rejects.toThrow('boom');
+    expect(refreshes).toBe(0);
   });
 });

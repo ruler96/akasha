@@ -78,6 +78,36 @@ export function retryAfterMillisecondsOf({ response }: { response: Response }): 
 
 export class RetryableRequestError extends Error {}
 
+export class UnauthorizedRequestError extends Error {}
+
+async function answerOrUnauthorizedOf<Reply>({ send }: { send: () => Promise<Reply> }): Promise<Reply | UnauthorizedRequestError> {
+  return send().catch((error: unknown) => {
+    if (error instanceof UnauthorizedRequestError) return error;
+    throw error;
+  });
+}
+
+export async function sendWithRefreshOf<Reply>({
+  send,
+  refresh,
+  label,
+  log,
+}: {
+  send: () => Promise<Reply>;
+  refresh: () => Promise<void>;
+  label: string;
+  log: (message: string) => void;
+}): Promise<Reply> {
+  const firstAttempt = await answerOrUnauthorizedOf({ send });
+  if (!(firstAttempt instanceof UnauthorizedRequestError)) return firstAttempt;
+  log(`${label} refused with 401; refreshing the access token once`);
+  await refresh();
+  const secondAttempt = await answerOrUnauthorizedOf({ send });
+  if (secondAttempt instanceof UnauthorizedRequestError)
+    throw new Error(`${label} refused after a token refresh: ${secondAttempt.message}`);
+  return secondAttempt;
+}
+
 export async function sendWithRetriesOf<Reply>({
   send,
   label,

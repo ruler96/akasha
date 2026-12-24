@@ -137,7 +137,7 @@ function exportRecordsOf({ exportPath }: { exportPath: string }): LegacyRecord[]
   return z.array(restoreLegacyRecordSchema).parse(jsonLinesOf({ text: recordsText }));
 }
 
-type ExecFailure = Error & { stderr: string };
+type ExecFailure = Error & { stdout: string; stderr: string };
 
 async function runCommand({
   command,
@@ -151,7 +151,8 @@ async function runCommand({
   failure: string;
 }): Promise<void> {
   await execFileAsync(command, args, { cwd: directory }).catch((error: Error) => {
-    throw new Error(`${failure}: ${error.message}\n${(error as ExecFailure).stderr}`);
+    const { stdout, stderr } = error as ExecFailure;
+    throw new Error(`${failure}: ${error.message}\n${stdout}\n${stderr}`);
   });
 }
 

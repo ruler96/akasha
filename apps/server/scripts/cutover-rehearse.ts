@@ -22,7 +22,7 @@ import {
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
-import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
+import { RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { abortAfterMilliseconds, freePortOf, httpFetch, monotonicMilliseconds, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
@@ -35,7 +35,9 @@ import {
   paceMillisecondsOf,
   retryAfterMillisecondsOf,
   RetryableRequestError,
+  sendWithRefreshOf,
   sendWithRetriesOf,
+  UnauthorizedRequestError,
   type ExportManifest,
 } from './cutover-rehearse-input';
 import {
@@ -120,13 +122,19 @@ const toolReplySchema = z.object({
 
 const exportPageSchema = z.object({ counts: z.record(z.string(), z.number()).nullable() });
 
-const tokenSchema = z.object({ access_token: z.string().min(1) });
+const tokenSchema = z.object({ access_token: z.string().min(1), refresh_token: z.string().min(1), clientId: z.string().min(1) });
+const refreshedTokenSchema = z.object({ access_token: z.string().min(1), refresh_token: z.string().min(1) });
+const UNAUTHORIZED_STATUS = 401;
+const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
+const REFRESH_GRANT_TYPE = 'refresh_token';
+
+type RehearsalTokens = { accessToken: string; refreshToken: string; clientId: string };
 
 type ToolReply = { isError: boolean; text: string };
 
 type LegacyRecord = z.infer<typeof restoreLegacyRecordSchema>;
 
-type MainOutcome = { token: string; counts: ExportCounts; crossBoxBefore: number; ignoredBefore: number };
+type MainOutcome = { tokens: RehearsalTokens; counts: ExportCounts; crossBoxBefore: number; ignoredBefore: number };
 
 type TrunkOutcome = {
   counts: ExportCounts;
@@ -137,7 +145,7 @@ type TrunkOutcome = {
   windowedWithoutVersion: number | null;
 };
 
-type ExecFailure = Error & { stderr: string };
+type ExecFailure = Error & { stdout: string; stderr: string };
 
 async function runCommand({
   command,
@@ -151,7 +159,8 @@ async function runCommand({
   failure: string;
 }): Promise<void> {
   await execFileAsync(command, args, { cwd: directory }).catch((error: Error) => {
-    throw new Error(`${failure}: ${error.message}\n${(error as ExecFailure).stderr}`);
+    const { stdout, stderr } = error as ExecFailure;
+    throw new Error(`${failure}: ${error.message}\n${stdout}\n${stderr}`);
   });
 }
 
@@ -242,7 +251,7 @@ async function withServer<Result>({
   }
 }
 
-async function issueOwnerToken({ origin, persistDirectory }: { origin: string; persistDirectory: string }): Promise<string> {
+async function issueOwnerToken({ origin, persistDirectory }: { origin: string; persistDirectory: string }): Promise<RehearsalTokens> {
   const { stdout } = await execFileAsync(
     join(SERVER_DIRECTORY, TSX_BINARY),
     [TOKEN_SCRIPT, AgentRole.Owner, '--origin', origin, '--persist-to', persistDirectory],
@@ -252,7 +261,44 @@ async function issueOwnerToken({ origin, persistDirectory }: { origin: string; p
   ).catch(() => {
     throw new Error('Owner token could not be issued');
   });
-  return tokenSchema.parse(JSON.parse(stdout)).access_token;
+  const issued = tokenSchema.parse(JSON.parse(stdout));
+  return { accessToken: issued.access_token, refreshToken: issued.refresh_token, clientId: issued.clientId };
+}
+
+async function refreshTokensInto({ origin, tokens }: { origin: string; tokens: RehearsalTokens }): Promise<void> {
+  const response = await httpFetch(`${origin}${TOKEN_ROUTE}`, {
+    method: 'POST',
+    headers: FORM_HEADERS,
+    body: new URLSearchParams({
+      grant_type: REFRESH_GRANT_TYPE,
+      refresh_token: tokens.refreshToken,
+      client_id: tokens.clientId,
+      resource: `${origin}${RESOURCE_ROUTE}`,
+    }).toString(),
+  });
+  if (!response.ok) throw new Error(`Token refresh refused with HTTP ${response.status}: ${await response.text()}`);
+  const refreshed = refreshedTokenSchema.parse(await response.json());
+  tokens.accessToken = refreshed.access_token;
+  tokens.refreshToken = refreshed.refresh_token;
+}
+
+async function callToolWithRefresh({
+  origin,
+  tokens,
+  name,
+  args,
+}: {
+  origin: string;
+  tokens: RehearsalTokens;
+  name: Tool;
+  args: Record<string, unknown>;
+}): Promise<ToolReply> {
+  return sendWithRefreshOf({
+    send: () => callTool({ origin, token: tokens.accessToken, name, args }),
+    refresh: () => refreshTokensInto({ origin, tokens }),
+    label: name,
+    log: console.log,
+  });
 }
 
 function untrustedPayloadOf({ text }: { text: string }): string {
@@ -306,6 +352,8 @@ async function callTool({
     await waitMilliseconds({ milliseconds: waitingMilliseconds });
     return callTool({ origin, token, name, args, attempt: attempt + 1 });
   }
+  if (response.status === UNAUTHORIZED_STATUS)
+    throw new UnauthorizedRequestError(`${name} refused with HTTP 401: ${await response.text()}`);
   if (!response.ok) throw new Error(`${name} refused with HTTP ${response.status}: ${await response.text()}`);
   const reply = toolReplySchema.parse(
     JSON.parse(protocolJsonOf({ text: await response.text(), contentType: response.headers.get('content-type') })),
@@ -315,28 +363,36 @@ async function callTool({
 
 async function sendBatchOf({
   origin,
-  token,
+  tokens,
   batch,
   batchNumber,
   batchCount,
   isLastBatch,
 }: {
   origin: string;
-  token: string;
+  tokens: RehearsalTokens;
   batch: LegacyRecord[];
   batchNumber: number;
   batchCount: number;
   isLastBatch: boolean;
 }): Promise<ToolReply> {
   return sendWithRetriesOf({
-    send: () => callTool({ origin, token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } }),
+    send: () => callToolWithRefresh({ origin, tokens, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } }),
     label: `Batch ${batchNumber} of ${batchCount}`,
     retryLimit: BATCH_RETRY_LIMIT,
     log: console.log,
   });
 }
 
-async function restoreRecords({ origin, token, records }: { origin: string; token: string; records: LegacyRecord[] }): Promise<void> {
+async function restoreRecords({
+  origin,
+  tokens,
+  records,
+}: {
+  origin: string;
+  tokens: RehearsalTokens;
+  records: LegacyRecord[];
+}): Promise<void> {
   const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
   const commitMilliseconds = await batches.reduce<Promise<number>>(async (previous, batch, index) => {
     await previous;
@@ -344,7 +400,7 @@ async function restoreRecords({ origin, token, records }: { origin: string; toke
     console.log(`Restore batch ${index + 1} of ${batches.length}: ${batch.length} records, ${importBatchBytes({ items: batch })} bytes`);
     const reply = await sendBatchOf({
       origin,
-      token,
+      tokens,
       batch,
       batchNumber: index + 1,
       batchCount: batches.length,
@@ -368,8 +424,8 @@ function partialCountsOf({ counts }: { counts: Record<string, number> }): Export
   }, {});
 }
 
-async function exportCountsOf({ origin, token }: { origin: string; token: string }): Promise<ExportCounts> {
-  const reply = await callTool({ origin, token, name: Tool.ExportRecords, args: { limit: EXPORT_PROBE_LIMIT } });
+async function exportCountsOf({ origin, tokens }: { origin: string; tokens: RehearsalTokens }): Promise<ExportCounts> {
+  const reply = await callToolWithRefresh({ origin, tokens, name: Tool.ExportRecords, args: { limit: EXPORT_PROBE_LIMIT } });
   if (reply.isError) throw new Error('Export refused');
   const page = exportPageSchema.parse(JSON.parse(untrustedPayloadOf({ text: reply.text })));
   if (page.counts === null) throw new Error('Export page without counts');
@@ -457,14 +513,14 @@ async function runMainPhase({
     logPath: join(logsDirectory, `${RehearsalPhase.Main}.log`),
     keepServerOnFailure,
     work: async (origin) => {
-      const token = await issueOwnerToken({ origin, persistDirectory });
-      await restoreRecords({ origin, token, records });
-      const counts = await exportCountsOf({ origin, token });
+      const tokens = await issueOwnerToken({ origin, persistDirectory });
+      await restoreRecords({ origin, tokens, records });
+      const counts = await exportCountsOf({ origin, tokens });
       const ignoredKinds = ownerIgnoredChunkKindsOf({ persistDirectory });
       const database = brainDatabaseOf({ persistDirectory });
       try {
         return {
-          token,
+          tokens,
           counts,
           crossBoxBefore: countOf({ database, statement: LEGACY_CROSS_BOX_STATEMENT }),
           ignoredBefore: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
@@ -480,13 +536,13 @@ async function runTrunkPhase({
   port,
   persistDirectory,
   logsDirectory,
-  token,
+  tokens,
   keepServerOnFailure,
 }: {
   port: number;
   persistDirectory: string;
   logsDirectory: string;
-  token: string;
+  tokens: RehearsalTokens;
   keepServerOnFailure: boolean;
 }): Promise<TrunkOutcome> {
   await applyMigrations({ serverDirectory: SERVER_DIRECTORY, persistDirectory, phase: RehearsalPhase.Trunk });
@@ -497,7 +553,7 @@ async function runTrunkPhase({
     logPath: join(logsDirectory, `${RehearsalPhase.Trunk}.log`),
     keepServerOnFailure,
     work: async (origin) => {
-      const counts = await exportCountsOf({ origin, token });
+      const counts = await exportCountsOf({ origin, tokens });
       const ignoredKinds = ownerIgnoredChunkKindsOf({ persistDirectory });
       const database = brainDatabaseOf({ persistDirectory });
       try {
@@ -574,7 +630,7 @@ async function main(): Promise<void> {
       port,
       persistDirectory,
       logsDirectory: stateDirectory,
-      token: mainOutcome.token,
+      tokens: mainOutcome.tokens,
       keepServerOnFailure,
     });
     const result: RehearsalResult = {
