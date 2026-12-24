@@ -6,6 +6,7 @@ export type RestoreReference = { kind: ExportRecordKind; oldId: number };
 const RESTORE_ORDER: (ExportRecordKind | LegacyExportRecordKind)[] = [
   ExportRecordKind.Box,
   ExportRecordKind.Source,
+  ExportRecordKind.EdgeChunkJudgment,
   ExportRecordKind.Entity,
   LegacyExportRecordKind.IdentityLink,
   ExportRecordKind.EntityName,
@@ -13,6 +14,7 @@ const RESTORE_ORDER: (ExportRecordKind | LegacyExportRecordKind)[] = [
   ExportRecordKind.Alias,
   ExportRecordKind.Fact,
   ExportRecordKind.Edge,
+  ExportRecordKind.EdgeOrigin,
   ExportRecordKind.Commitment,
   ExportRecordKind.SourceMedia,
   ExportRecordKind.MediaJob,
@@ -56,6 +58,8 @@ function referencesOf({ record }: { record: AnyRestoreRecord }): RestoreReferenc
   )
     return [];
   if (record.record === ExportRecordKind.HandoffPickup) return [{ kind: ExportRecordKind.Handoff, oldId: record.handoffId }];
+  if (record.record === ExportRecordKind.EdgeChunkJudgment) return [];
+  if (record.record === ExportRecordKind.EdgeOrigin) return [{ kind: ExportRecordKind.Edge, oldId: record.edgeId }];
   const box = boxReferenceOf({ record });
   if (record.record === ExportRecordKind.EntityName) return [box, ...entityReferences({ ids: [record.entityId] })];
   if (record.record === ExportRecordKind.Evidence) return [box, ...entityReferences({ ids: [record.entityId] })];

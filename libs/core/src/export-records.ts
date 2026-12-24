@@ -15,6 +15,8 @@ export enum ExportRecordKind {
   Alias = 'alias',
   Fact = 'fact',
   Edge = 'edge',
+  EdgeOrigin = 'edge_origin',
+  EdgeChunkJudgment = 'edge_chunk_judgment',
   Commitment = 'commitment',
   SourceMedia = 'source_media',
   MediaJob = 'media_job',

@@ -6,6 +6,8 @@ import { MediaJobStatus } from './media-extraction';
 import { MediaPreparationStatus, MediaRenderer } from './media-preparation';
 import { boxSlugSchema, mediaSha256Schema } from './path-schemas';
 import { CommitmentStatus, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, ReviewOrigin } from './graph-enums';
+import { ChunkKind } from './chunk-kind';
+import { ChunkJudgmentStage } from './chunk-judgment';
 
 const nullableText = z.string().nullable();
 const absentAsNull = <T>(value: T | undefined): T | null => (value === undefined ? null : value);
@@ -111,6 +113,25 @@ const restoreFactSchema = z.strictObject({
   sourceId: z.string().min(1),
   evidenceId: nullableIdentifier,
   ...scope,
+});
+const restoreEdgeOriginSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.EdgeOrigin),
+  edgeId: identifier,
+  sourceId: z.string().min(1),
+  windowIndex: z.number().int().min(0).nullable(),
+  windowSha256: nullableText,
+});
+const restoreEdgeChunkJudgmentSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.EdgeChunkJudgment),
+  sourceId: z.string().min(1),
+  windowIndex: z.number().int().min(0),
+  windowSha256: z.string(),
+  kind: z.enum(ChunkKind),
+  injectionSignal: databaseFlag,
+  stage: z.enum(ChunkJudgmentStage),
+  model: z.string(),
+  promptVersion: z.string(),
+  judgedAt: z.string(),
 });
 const restoreEdgeSchema = z.strictObject({
   record: z.literal(ExportRecordKind.Edge),
@@ -222,6 +243,8 @@ export const restoreRecordSchema = z.discriminatedUnion('record', [
   restoreAliasSchema,
   restoreFactSchema,
   restoreEdgeSchema,
+  restoreEdgeOriginSchema,
+  restoreEdgeChunkJudgmentSchema,
   restoreCommitmentSchema,
   restoreSourceMediaSchema,
   restoreMediaJobSchema,
