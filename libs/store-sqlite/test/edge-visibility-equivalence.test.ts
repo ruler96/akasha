@@ -2,34 +2,19 @@ import { createHash } from 'node:crypto';
 import {
   ChunkJudgmentStage,
   ChunkKind,
-  DATABASE_TRUE,
   DEFAULT_IGNORED_CHUNK_KINDS,
   FactStatus,
   placeholders,
   RelationKind,
   type ChunkJudgment,
-  type SqlParameter,
 } from '@akasha/core';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlUnitOfWork } from '../src';
 import { edgeVisibilitySql } from '../src/edge-visibility-sql';
 import { insertEdgeStatement } from '../src/graph-statements';
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, OLD_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
 import { NOW } from './graph-fixture';
-
-function oldEdgeVisibilitySql({ prefix, ignoredChunkKinds }: { prefix: string; ignoredChunkKinds: ChunkKind[] }): {
-  sql: string;
-  params: SqlParameter[];
-} {
-  const ignored = placeholders({ values: ignoredChunkKinds });
-  const visibleOrigin = `k.kind NOT IN (${ignored}) AND (k.injection_signal <> ${DATABASE_TRUE} OR '${ChunkKind.ManipulationAttempt}' NOT IN (${ignored}))`;
-  return {
-    sql: ` AND (NOT EXISTS (SELECT 1 FROM edge_origins o WHERE o.edge_id = ${prefix}id)
-      OR EXISTS (SELECT 1 FROM edge_origin_kinds k WHERE k.edge_id = ${prefix}id AND ${visibleOrigin}))`,
-    params: [...ignoredChunkKinds, ...ignoredChunkKinds],
-  };
-}
 
 const KIND_CYCLE = [
   ChunkKind.Conversation,
@@ -43,21 +28,18 @@ const KIND_CYCLE = [
 ];
 const INJECTION_KIND = ChunkKind.ManipulationAttempt;
 const UNJUDGED_EVERY = 5;
-const READER_SETS: BoxSeed[][] = [
-  [CAREER_BOX],
-  [CLIENT_BOX],
-  [OLD_BOX],
-  [CAREER_BOX, CLIENT_BOX],
-  [CLIENT_BOX, OLD_BOX],
-  [CAREER_BOX, CLIENT_BOX, OLD_BOX],
-];
-const IGNORED_SETS: ChunkKind[][] = [DEFAULT_IGNORED_CHUNK_KINDS, [ChunkKind.Legal], []];
-
 let database: NodeSqliteDatabase;
 
 beforeEach(async () => {
   database = new NodeSqliteDatabase();
   await seedBoxes({ database, boxes: CUSTOM_BOXES });
+});
+
+afterEach(async () => {
+  await database.run({
+    sql: 'DELETE FROM edge_origins_unified WHERE id IN (SELECT o.id FROM edge_origins_unified o JOIN sources s ON s.id = o.source_id JOIN edges_unified e ON e.id = o.edge_id WHERE s.box_id <> e.box_id)',
+    params: [],
+  });
 });
 
 function shaOf({ text }: { text: string }): string {
@@ -182,50 +164,15 @@ async function attachOriginOf({
   await sqlUnitOfWork({ database }).commit({ operations: [sqlChunkJudgmentRepository({ database }).saveOperation(judgment)] });
 }
 
-async function visibleEdgeIds({
-  boxes,
-  ignoredChunkKinds,
-  visibility,
-}: {
-  boxes: BoxSeed[];
-  ignoredChunkKinds: ChunkKind[];
-  visibility: typeof edgeVisibilitySql;
-}): Promise<number[]> {
+async function visibleEdgeIds({ boxes, ignoredChunkKinds }: { boxes: BoxSeed[]; ignoredChunkKinds: ChunkKind[] }): Promise<number[]> {
   const boxIds = await Promise.all(boxes.map((box) => boxIdBySlug({ database, slug: box.slug })));
-  const filter = visibility({ prefix: 'e.', ignoredChunkKinds });
+  const filter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   const rows = await database.all<{ id: number }>({
-    sql: `SELECT e.id AS id FROM edges e WHERE e.box_id IN (${placeholders({ values: boxIds })})${filter.sql} ORDER BY e.id`,
+    sql: `SELECT e.id AS id FROM edges_unified e WHERE e.box_id IN (${placeholders({ values: boxIds })})${filter.sql} ORDER BY e.id`,
     params: [...boxIds, ...filter.params],
   });
   return rows.map((row) => row.id);
 }
-
-describe('edge visibility after the same-box hotfix, without cross-box origins', () => {
-  it('shows the same edges as before for every reader and every ignored set', async () => {
-    const entities = await seedEntities();
-    await seedEdgesAndOrigins(entities);
-    const total = await database.first<{ total: number }>({ sql: 'SELECT COUNT(*) AS total FROM edges', params: [] });
-    if (total === null) throw new Error('Edges not counted');
-    const everything = await visibleEdgeIds({
-      boxes: CUSTOM_BOXES,
-      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
-      visibility: edgeVisibilitySql,
-    });
-    expect(everything.length).toBeGreaterThan(0);
-    expect(everything.length).toBeLessThan(total.total);
-    for (const boxes of READER_SETS) {
-      for (const ignoredChunkKinds of IGNORED_SETS) {
-        const before = await visibleEdgeIds({ boxes, ignoredChunkKinds, visibility: oldEdgeVisibilitySql });
-        const after = await visibleEdgeIds({ boxes, ignoredChunkKinds, visibility: edgeVisibilitySql });
-        expect(after).toEqual(before);
-      }
-    }
-  });
-});
-
-type VisibilityChange = { readers: string; ignoredChunkKinds: string; removed: number[]; added: number[] };
-
-const DEFAULT_IGNORED = DEFAULT_IGNORED_CHUNK_KINDS.join(',');
 
 type CaseEdges = { ownVisible: number; ownAndOtherIgnored: number; otherIgnoredOnly: number };
 
@@ -323,25 +270,78 @@ async function seedCaseEdges(entities: Record<string, { id: number; box: BoxSeed
 
 async function attachRawOrigin({ edgeId, sourceId }: { edgeId: number; sourceId: string }): Promise<void> {
   await database.run({
-    sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
+    sql: 'INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
     params: [edgeId, sourceId, shaOf({ text: sourceId })],
   });
 }
 
 async function edgeIdOf({ from, to, validFrom }: { from: number; to: number; validFrom: string }): Promise<number> {
   const row = await database.first<{ id: number }>({
-    sql: 'SELECT id FROM edges WHERE ((from_entity_id = ? AND to_entity_id = ?) OR (from_entity_id = ? AND to_entity_id = ?)) AND valid_from = ?',
+    sql: 'SELECT id FROM edges_unified WHERE ((from_entity_id = ? AND to_entity_id = ?) OR (from_entity_id = ? AND to_entity_id = ?)) AND valid_from = ?',
     params: [from, to, to, from, validFrom],
   });
   if (row === null) throw new Error('Edge not seeded');
   return row.id;
 }
 
-describe('edge visibility after the same-box hotfix, with cross-box origins', () => {
-  it('changes only the reads that the origins from another box decided', async () => {
+const WITHOUT_CROSS_BOX_ORIGINS: { boxes: BoxSeed[]; ignoredChunkKinds: ChunkKind[]; visible: number[] }[] = [
+  { boxes: [CAREER_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [1, 2, 3] },
+  { boxes: [CAREER_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [1, 2, 3] },
+  { boxes: [CAREER_BOX], ignoredChunkKinds: [], visible: [1, 2, 3] },
+  { boxes: [CLIENT_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [4, 5, 6] },
+  { boxes: [CLIENT_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [4, 5, 6] },
+  { boxes: [CLIENT_BOX], ignoredChunkKinds: [], visible: [4, 5, 6] },
+  { boxes: [OLD_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [7] },
+  { boxes: [OLD_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [7, 8, 9] },
+  { boxes: [OLD_BOX], ignoredChunkKinds: [], visible: [7, 8, 9] },
+  { boxes: [CAREER_BOX, CLIENT_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [1, 2, 3, 4, 5, 6] },
+  { boxes: [CAREER_BOX, CLIENT_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [1, 2, 3, 4, 5, 6] },
+  { boxes: [CAREER_BOX, CLIENT_BOX], ignoredChunkKinds: [], visible: [1, 2, 3, 4, 5, 6] },
+  { boxes: [CLIENT_BOX, OLD_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [4, 5, 6, 7] },
+  { boxes: [CLIENT_BOX, OLD_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [4, 5, 6, 7, 8, 9] },
+  { boxes: [CLIENT_BOX, OLD_BOX], ignoredChunkKinds: [], visible: [4, 5, 6, 7, 8, 9] },
+  { boxes: [CAREER_BOX, CLIENT_BOX, OLD_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [1, 2, 3, 4, 5, 6, 7] },
+  { boxes: [CAREER_BOX, CLIENT_BOX, OLD_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  { boxes: [CAREER_BOX, CLIENT_BOX, OLD_BOX], ignoredChunkKinds: [], visible: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+];
+
+const WITH_CROSS_BOX_ORIGINS: { boxes: BoxSeed[]; ignoredChunkKinds: ChunkKind[]; visible: number[] }[] = [
+  { boxes: [CAREER_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [1, 2, 3, 10] },
+  { boxes: [CAREER_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [1, 2, 3, 10, 11] },
+  { boxes: [CAREER_BOX], ignoredChunkKinds: [], visible: [1, 2, 3, 10, 11] },
+  { boxes: [CLIENT_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [4, 5, 6, 12] },
+  { boxes: [CLIENT_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [4, 5, 6, 12] },
+  { boxes: [CLIENT_BOX], ignoredChunkKinds: [], visible: [4, 5, 6, 12] },
+  { boxes: [OLD_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [7] },
+  { boxes: [OLD_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [7, 8, 9] },
+  { boxes: [OLD_BOX], ignoredChunkKinds: [], visible: [7, 8, 9] },
+  { boxes: [CAREER_BOX, CLIENT_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [1, 2, 3, 4, 5, 6, 10, 12] },
+  { boxes: [CAREER_BOX, CLIENT_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [1, 2, 3, 4, 5, 6, 10, 11, 12] },
+  { boxes: [CAREER_BOX, CLIENT_BOX], ignoredChunkKinds: [], visible: [1, 2, 3, 4, 5, 6, 10, 11, 12] },
+  { boxes: [CLIENT_BOX, OLD_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [4, 5, 6, 7, 12] },
+  { boxes: [CLIENT_BOX, OLD_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [4, 5, 6, 7, 8, 9, 12] },
+  { boxes: [CLIENT_BOX, OLD_BOX], ignoredChunkKinds: [], visible: [4, 5, 6, 7, 8, 9, 12] },
+  { boxes: [CAREER_BOX, CLIENT_BOX, OLD_BOX], ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS, visible: [1, 2, 3, 4, 5, 6, 7, 10, 12] },
+  { boxes: [CAREER_BOX, CLIENT_BOX, OLD_BOX], ignoredChunkKinds: [ChunkKind.Legal], visible: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+  { boxes: [CAREER_BOX, CLIENT_BOX, OLD_BOX], ignoredChunkKinds: [], visible: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+];
+
+describe('edge visibility after the same-box hotfix, without cross-box origins', () => {
+  it('shows the fixed visible edges for every reader and every ignored set', async () => {
     const entities = await seedEntities();
     await seedEdgesAndOrigins(entities);
-    const caseEdges = await seedCaseEdges(entities);
+    const actual = await Promise.all(
+      WITHOUT_CROSS_BOX_ORIGINS.map(({ boxes, ignoredChunkKinds }) => visibleEdgeIds({ boxes, ignoredChunkKinds })),
+    );
+    expect(actual).toEqual(WITHOUT_CROSS_BOX_ORIGINS.map(({ visible }) => visible));
+  });
+});
+
+describe('edge visibility after the same-box hotfix, with cross-box origins', () => {
+  it('shows the fixed visible edges for every reader and every ignored set', async () => {
+    const entities = await seedEntities();
+    await seedEdgesAndOrigins(entities);
+    await seedCaseEdges(entities);
     const crossBoxOrigins: { edgeId: number; sourceBox: BoxSeed; name: string }[] = [
       { edgeId: 1, sourceBox: CLIENT_BOX, name: 'Carla' },
       { edgeId: 2, sourceBox: OLD_BOX, name: 'Erika' },
@@ -351,35 +351,11 @@ describe('edge visibility after the same-box hotfix, with cross-box origins', ()
       { edgeId: 8, sourceBox: CAREER_BOX, name: 'Ana' },
     ];
     for (const origin of crossBoxOrigins) {
-      const sourceId = sourceIdOf({ box: origin.sourceBox, name: origin.name });
-      await database.run({
-        sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
-        params: [origin.edgeId, sourceId, shaOf({ text: sourceId })],
-      });
+      await attachRawOrigin({ edgeId: origin.edgeId, sourceId: sourceIdOf({ box: origin.sourceBox, name: origin.name }) });
     }
-    const changes: VisibilityChange[] = [];
-    for (const boxes of READER_SETS) {
-      for (const ignoredChunkKinds of IGNORED_SETS) {
-        const before = await visibleEdgeIds({ boxes, ignoredChunkKinds, visibility: oldEdgeVisibilitySql });
-        const after = await visibleEdgeIds({ boxes, ignoredChunkKinds, visibility: edgeVisibilitySql });
-        const removed = before.filter((id) => !after.includes(id));
-        const added = after.filter((id) => !before.includes(id));
-        if (removed.length + added.length === 0) continue;
-        changes.push({
-          readers: boxes.map((box) => box.slug).join('+'),
-          ignoredChunkKinds: ignoredChunkKinds.join(','),
-          removed,
-          added,
-        });
-      }
-    }
-    const expected: VisibilityChange[] = [
-      { readers: 'client-alpha', ignoredChunkKinds: DEFAULT_IGNORED, removed: [], added: [caseEdges.otherIgnoredOnly] },
-      { readers: 'old-job', ignoredChunkKinds: DEFAULT_IGNORED, removed: [8], added: [] },
-      { readers: 'career+client-alpha', ignoredChunkKinds: DEFAULT_IGNORED, removed: [], added: [caseEdges.otherIgnoredOnly] },
-      { readers: 'client-alpha+old-job', ignoredChunkKinds: DEFAULT_IGNORED, removed: [8], added: [caseEdges.otherIgnoredOnly] },
-      { readers: 'career+client-alpha+old-job', ignoredChunkKinds: DEFAULT_IGNORED, removed: [8], added: [caseEdges.otherIgnoredOnly] },
-    ];
-    expect(changes).toEqual(expected);
+    const actual = await Promise.all(
+      WITH_CROSS_BOX_ORIGINS.map(({ boxes, ignoredChunkKinds }) => visibleEdgeIds({ boxes, ignoredChunkKinds })),
+    );
+    expect(actual).toEqual(WITH_CROSS_BOX_ORIGINS.map(({ visible }) => visible));
   });
 });
