@@ -1,8 +1,8 @@
 import { env, SELF } from 'cloudflare:test';
 import { serverStoresOf } from '../src/adapters/server-stores';
-import { AgentRole, systemClock, Tool } from '@akasha/core';
+import { AgentRole, RE_ENROLL_USER_NAME, systemClock, Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, RE_ENROLL_USER_NAME } from '../src/constants';
+import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { callTool, nextClientAddress, obtainToken, ORIGIN_ADDRESS, sourcesOf, toolContent } from './client';
 import {
   countRows,
