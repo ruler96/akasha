@@ -62,6 +62,7 @@ const RENDERED_SOURCE_REFERENCE = 'notion:roadmap';
 const BATCH_SIZE = 5;
 const UNSUPPORTED_EXPORT_VERSION = 3;
 const EXPORT_PAGE_LIMIT = 7;
+const MISSING_ENTITY_ID = 987654;
 const FLOOR_TEXT = 'Cotas da sociedade e minuta do aditivo';
 const FLOOR_SOURCE_ID = 'legacy-floor-source';
 const NORMALIZED_FIELDS = [
@@ -696,6 +697,34 @@ describe('restore_records', () => {
         params: [redirect.fromEntityId as number],
       }),
     ).not.toEqual([{ total: 0 }]);
+  });
+
+  it('refuses a restore whose merge ledger names an entity that is never restored, and writes nothing', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    const tampered = original.map((record) => {
+      if (record.record !== ExportRecordKind.EntityMergeMove) return record;
+      const fields: Record<string, unknown> = JSON.parse(record.beforeJson as string);
+      return { ...record, beforeJson: JSON.stringify({ ...fields, entity_id: MISSING_ENTITY_ID }) };
+    });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const batches = restoreBatchesOf({ records: restoreRecordsOf({ exported: tampered }), maxRecords: BATCH_SIZE });
+    const errors = await batches.reduce<Promise<(string | null)[]>>(async (previous, batch, index) => {
+      const done = await previous;
+      const response = await callTool({
+        token: targetToken,
+        name: Tool.RestoreRecords,
+        args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch: index === batches.length - 1 },
+      });
+      return [...done, toolError(response)];
+    }, Promise.resolve([]));
+
+    expect(errors.join('\n')).toContain(`entity ${MISSING_ENTITY_ID}`);
+    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM entities_unified' })).toEqual([{ total: 0 }]);
   });
 
   it('restores an export into an empty brain so that a second export is identical but for the remapped ids', async () => {

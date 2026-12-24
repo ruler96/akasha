@@ -12,6 +12,8 @@ import {
   PREDICATE_SEPARATOR_CHARACTER,
   registerMediaStatement,
   RESTORE_SESSION_LIFETIME_DAYS,
+  MOVED_ROW_KIND,
+  jsonReferencesOf,
   restoreOrdered,
   restoreLegacyRecordSchema,
   restoreRecordSchema,
@@ -548,30 +550,6 @@ function mediaRenditionStatements({
   ];
 }
 
-const MOVED_ROW_KIND: Record<MovedTable, ExportRecordKind> = {
-  [MovedTable.Entities]: ExportRecordKind.Entity,
-  [MovedTable.EntityNames]: ExportRecordKind.EntityName,
-  [MovedTable.EntityAliases]: ExportRecordKind.Alias,
-  [MovedTable.Evidence]: ExportRecordKind.Evidence,
-  [MovedTable.Facts]: ExportRecordKind.Fact,
-  [MovedTable.Commitments]: ExportRecordKind.Commitment,
-  [MovedTable.Edges]: ExportRecordKind.Edge,
-  [MovedTable.EdgeOrigins]: ExportRecordKind.EdgeOrigin,
-  [MovedTable.EntityRedirects]: ExportRecordKind.Entity,
-};
-
-const JSON_REFERENCE_KINDS: Partial<Record<string, ExportRecordKind>> = {
-  entity_id: ExportRecordKind.Entity,
-  from_entity_id: ExportRecordKind.Entity,
-  to_entity_id: ExportRecordKind.Entity,
-  subject_entity_id: ExportRecordKind.Entity,
-  object_entity_id: ExportRecordKind.Entity,
-  owner_entity_id: ExportRecordKind.Entity,
-  evidence_id: ExportRecordKind.Evidence,
-  box_id: ExportRecordKind.Box,
-  edge_id: ExportRecordKind.Edge,
-};
-
 const RESERVABLE_ID_TABLES: Partial<Record<ExportRecordKind, string>> = {
   [ExportRecordKind.Entity]: 'entities_unified',
   [ExportRecordKind.EntityName]: 'entity_names',
@@ -600,11 +578,7 @@ function reserveIdStatements({ kind, oldId }: RestoreReference): SqlStatement[] 
 }
 
 function jsonWithRestoredIds({ json, movedKind }: { json: string; movedKind: ExportRecordKind }): SqlStatement {
-  const fields: Record<string, unknown> = JSON.parse(json);
-  const references = Object.entries(fields).flatMap(([key, value]) => {
-    const kind = key === 'id' ? movedKind : JSON_REFERENCE_KINDS[key];
-    return kind === undefined || typeof value !== 'number' ? [] : [{ key, kind, oldId: value }];
-  });
+  const references = jsonReferencesOf({ json, movedKind });
   return {
     sql: references.reduce((expression, { key }) => `json_set(${expression}, '$.${key}', ${MAPPED_ID_SQL})`, '?'),
     params: [json, ...references.flatMap(({ kind, oldId }) => [kind, oldId])],
