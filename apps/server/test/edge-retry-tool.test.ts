@@ -7,8 +7,10 @@ import { createOwner, type TestOwner } from './owners';
 
 const FAILED_SOURCE_ID = 'source-retry-failed';
 const DONE_SOURCE_ID = 'source-retry-done';
+const INVALID_SOURCE_ID = 'source-retry-invalid';
 const FAILED_CONTENT_HASH = 'c'.repeat(64);
 const DONE_CONTENT_HASH = 'd'.repeat(64);
+const INVALID_CONTENT_HASH = 'e'.repeat(64);
 const BOX_SLUG = defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal });
 const PROMPT_VERSION = 'v1';
 const MODEL = 'test-model';
@@ -19,11 +21,13 @@ async function seedJobOf({
   sourceId,
   contentSha256,
   state,
+  lastError,
 }: {
   database: SqlDatabase;
   sourceId: string;
   contentSha256: string;
   state: EdgeJobState;
+  lastError: string | null;
 }): Promise<void> {
   await database.run({
     sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
@@ -41,7 +45,7 @@ async function seedJobOf({
     id: job.id,
     state,
     attempts: 3,
-    lastError: state === EdgeJobState.Failed ? 'InvalidResponse:validFrom' : null,
+    lastError,
     costUsd: 0,
     at: NOW,
   });
@@ -53,8 +57,21 @@ async function ownerWithEdgeJobs(): Promise<{ owner: TestOwner; token: string }>
   await withBrain({
     owner,
     work: async (database) => {
-      await seedJobOf({ database, sourceId: FAILED_SOURCE_ID, contentSha256: FAILED_CONTENT_HASH, state: EdgeJobState.Failed });
-      await seedJobOf({ database, sourceId: DONE_SOURCE_ID, contentSha256: DONE_CONTENT_HASH, state: EdgeJobState.Done });
+      await seedJobOf({
+        database,
+        sourceId: FAILED_SOURCE_ID,
+        contentSha256: FAILED_CONTENT_HASH,
+        state: EdgeJobState.Failed,
+        lastError: 'Unavailable',
+      });
+      await seedJobOf({
+        database,
+        sourceId: INVALID_SOURCE_ID,
+        contentSha256: INVALID_CONTENT_HASH,
+        state: EdgeJobState.Failed,
+        lastError: 'InvalidResponse:choices',
+      });
+      await seedJobOf({ database, sourceId: DONE_SOURCE_ID, contentSha256: DONE_CONTENT_HASH, state: EdgeJobState.Done, lastError: null });
     },
   });
   return { owner, token };
@@ -70,7 +87,7 @@ describe('extraction retry tool for edge jobs', () => {
         const edgeJobs = sqlEdgeJobRepository({ database });
         const due = await edgeJobs.dueJobs({ limit: 10 });
         expect(due.map(({ sourceId, attempts }) => ({ sourceId, attempts }))).toEqual([{ sourceId: FAILED_SOURCE_ID, attempts: 0 }]);
-        expect(await edgeJobs.failures({ limit: 10 })).toEqual([]);
+        expect(await edgeJobs.failures({ limit: 10 })).toEqual([{ sourceId: INVALID_SOURCE_ID, lastError: 'InvalidResponse:choices' }]);
         expect(await edgeJobs.countByState()).toEqual(
           expect.arrayContaining([
             { state: EdgeJobState.Pending, count: 1 },
