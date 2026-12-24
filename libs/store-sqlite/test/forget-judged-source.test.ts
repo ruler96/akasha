@@ -221,7 +221,7 @@ describe('other paths that delete edges with origins', () => {
 });
 
 describe('moving a source out of its box', () => {
-  it('moves an edge whose endpoint stays in the old box with its source and keeps its origin', async () => {
+  it('moves an edge with its origin when both endpoints have a name row in the target box', async () => {
     await database.transaction([
       createBoxStatement({
         slug: MOVE_TARGET_SLUG,
@@ -288,5 +288,65 @@ describe('moving a source out of its box', () => {
     expect(movedEdges).toEqual([{ boxId: target.id }]);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified', params: [] })).toBe(originsBefore);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
+  });
+
+  it('deletes an edge whose endpoint has no name row in the target box, with its origin', async () => {
+    const OTHER_SLUG = 'work-other';
+    await database.transaction([
+      createBoxStatement({
+        slug: OTHER_SLUG,
+        name: OTHER_SLUG,
+        description: null,
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        restricted: false,
+        at: VALID_FROM,
+      }),
+      createBoxStatement({
+        slug: MOVE_TARGET_SLUG,
+        name: MOVE_TARGET_SLUG,
+        description: null,
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        restricted: false,
+        at: VALID_FROM,
+      }),
+    ]);
+    const other = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [OTHER_SLUG] });
+    const target = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [MOVE_TARGET_SLUG] });
+    if (other === null || target === null) throw new Error('Boxes not seeded');
+    await database.transaction(
+      createEntityStatements({
+        request: { name: 'Vera', aliases: [], kind: EntityKind.Person },
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        boxId: other.id,
+        originSourceId: KEPT_SOURCE_ID,
+        at: NOW,
+        mergeCandidates: [],
+        role: EntityRole.None,
+      }),
+    );
+    const vera = await database.first<{ id: number }>({
+      sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?',
+      params: ['Vera', other.id],
+    });
+    if (vera === null) throw new Error('Vera not seeded in the other box');
+    const caio = await seedEntityOf({ name: 'Caio', originSourceId: FORGOTTEN_SOURCE_ID });
+    await insertEdgeBetween({ from: vera.id, to: caio, sourceId: FORGOTTEN_SOURCE_ID });
+    await citeEdge({ from: vera.id, to: caio, sourceId: FORGOTTEN_SOURCE_ID });
+
+    await sqlSourceMoveRepository({ database }).moveSources({
+      sources: [{ sourceId: FORGOTTEN_SOURCE_ID, fromBoxId: boxId }],
+      target: { boxId: target.id, domain: Domain.Work, sensitivity: Sensitivity.Personal },
+      audits: [],
+    });
+
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(
+      0,
+    );
+    expect(
+      await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] }),
+    ).toBe(0);
   });
 });
