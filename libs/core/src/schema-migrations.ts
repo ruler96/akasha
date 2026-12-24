@@ -18,6 +18,7 @@ import { RESTORE_BUFFER_SCHEMA_SQL, RESTORE_SCHEMA_SQL } from './restore-schema'
 import { SERVER_SCHEMA_SQL } from './server-schema';
 import { SOURCE_CHUNK_SCHEMA_SQL } from './source-chunk-schema';
 import { UNIFIED_EDGE_VALID_FROM_ORIGIN_SQL, UNIFIED_ENTITIES_MIGRATION_SQL } from './unified-entities-migration-schema';
+import { CROSS_BOX_ORIGIN_NORMALIZATION_SQL } from './cross-box-origin-schema';
 import { UNIFIED_ENTITIES_SCHEMA_SQL } from './unified-entities-schema';
 import { OWNER_EDGES_SCHEMA_SQL } from './owner-edges-schema';
 import { SOURCES_INDEX_SCHEMA_SQL } from './sources-index-schema';
@@ -63,6 +64,7 @@ export const SCHEMA_MIGRATIONS: string[] = [
   RESTORE_BUFFER_SCHEMA_SQL,
   ENTITY_MERGE_LEDGER_SCHEMA_SQL,
   LEGACY_TABLES_DROP_SQL,
+  CROSS_BOX_ORIGIN_NORMALIZATION_SQL,
   LATEST_JUDGMENT_EDGE_ORIGIN_KINDS_SQL,
   EDGE_ORIGIN_PROMPT_VERSION_SQL,
 ];
