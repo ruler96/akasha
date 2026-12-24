@@ -23,10 +23,15 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
    If it fails: follow the failure path of that runbook. If a migration fails, the database is unchanged; stop.
 
 5. **Record the counts after the deploy.** Repeat step 2 and step 3 with the same owner session, once the live checks pass.
-   Expected: the counts of step 2 and step 3 match the relations in step 6.
-   If it fails: any violated relation is a rollback, see step 8.
+   Expected: the counts of step 2 and step 3 match the relations in step 7.
+   If it fails: any violated relation is a rollback, see step 9.
 
-6. **Check the relations that must hold after the move.** From the counts before (step 2) and after (step 5):
+6. **Accept the migration's proposals for an owner in automatic mode.** Only when the owner has set relationship review to `accept_automatically` (ADR 0042); the owner decides the mode, and an owner in `owner_reviews` skips this step, so the migration's proposals stay proposed for the owner.
+   Through the owner session, call `brief` and write down `proposedRelationships` and `automaticRelationships`. Call `set_relationship_review` with `{"mode":"accept_automatically"}`, then call `brief` again and write down both counts.
+   Expected: `proposedRelationships` is 0, and `automaticRelationships` grew by the `proposedRelationships` written down first. Report that difference as the number of migration proposals accepted; they are marked not reviewed by the owner.
+   If it fails: a tool error means the accept stopped part way; call `set_relationship_review` with the same mode again, it finishes the job (ADR 0042).
+
+7. **Check the relations that must hold after the move.** From the counts before (step 2) and after (step 5):
    Let `redirects` be `entity_redirect` after minus `entity_redirect` before, the redirects the cut-over created, and `archived` be `merged_edge_archive` after minus before.
    - `entity` after equals `entity` before minus `redirects`. Every redirect, exact full name or old identity link, removes one entity from the count.
    - `entity_name` after equals `entity` before, one name per legacy entity.
@@ -36,17 +41,17 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
    - `fact` and `commitment` after equal their values before.
    - The ignored-edge count of step 3 is equal before and after. Before the deploy it is computed from the judgments and the owner's ignored kinds; the same count is what `pnpm cutover:rehearse` prints on a local brain.
    Expected: all hold.
-   If it fails: a violated relation is a rollback, see step 8.
+   If it fails: a violated relation is a rollback, see step 9.
 
-7. **Run the privacy smoke check.** The smoke check is one connection limited to a test box, through the owner session.
+8. **Run the privacy smoke check.** The smoke check is one connection limited to a test box, through the owner session.
    - Ask the owner for approval first: this creates a test box and one synthetic note in production. Use only fictional names.
    - Create a test box with `create_box` named `cutover-check` (domain `mind`, sensitivity `public`) and remember one synthetic note in it with `remember`, the text `Cutover check: fictional person Ana Teste.`
    - Create a connection limited to that box with `set_connection_boxes` (mode `selected`, the test box). Through that connection, call `search` for `Ana Teste`.
    Expected: the search finds the test box and only the test box; `export_records` on that connection is refused with the selection message.
    - Then archive the test box with `archive_box`, from the owner session, and check that `status` no longer lists it as visible.
-   If it fails: a result from any box other than the test box is a leak; go to step 8 at once and tell the owner.
+   If it fails: a result from any box other than the test box is a leak; go to step 9 at once and tell the owner.
 
-8. **Roll back when any check fails.** A violated relation in step 6, an ignored-edge count that changed in step 3, or a leak in step 7 means rollback.
+9. **Roll back when any check fails.** A violated relation in step 7, an ignored-edge count that changed in step 3, or a leak in step 8 means rollback.
    - Restore the bookmark from step 1 with the restore section of [Brain point-in-time recovery](brain-point-in-time-recovery.md): `POST $ORIGIN/operator/brain-recovery` with `{"action":"restore","ownerId":"$OWNER_ID","bookmark":"<bookmark>","reason":"<why>","confirmation":"<bookmark>"}`. The restore discards every write after the bookmark, for this owner only, and the owner must be told before it runs.
    - Then roll back the code with `wrangler rollback <version id> --env production` using the id from step 4, and repeat step 4's live checks.
    Expected: the owner session reads the same counts as step 2 and step 3, and the live checks answer as before.
