@@ -6,6 +6,7 @@ import {
   EDGE_PHONE_PATTERN,
   EDGE_PLACEHOLDER_NAMES,
   EDGE_REDACTED_MARK,
+  EDGE_SPLIT_SEPARATORS,
   EDGE_WINDOW_MAX_CHARACTERS,
   EDGE_WINDOW_OVERLAP_CHARACTERS,
 } from './constants';
@@ -62,6 +63,13 @@ export function textWindowsOf({ text }: { text: string }): string[] {
   return Array.from({ length: windowCount }, (_, windowIndex) =>
     text.slice(windowIndex * stepCharacters, windowIndex * stepCharacters + EDGE_WINDOW_MAX_CHARACTERS),
   );
+}
+
+export function splitWindowOf({ text }: { text: string }): [string, string] {
+  const middle = Math.floor(text.length / 2);
+  const boundaries = EDGE_SPLIT_SEPARATORS.map((separator) => text.lastIndexOf(separator, middle)).filter((index) => index > 0);
+  const boundary = boundaries.length === 0 ? middle : Math.max(...boundaries);
+  return [text.slice(0, boundary), text.slice(boundary)];
 }
 
 function isPlaceholderName({ name }: { name: string }): boolean {

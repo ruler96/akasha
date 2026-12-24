@@ -39,15 +39,22 @@ import {
   edgeResponseSchema,
   firstFieldOf,
 } from '../edge-response';
-import { OpenRouterDataCollection, OpenRouterReasoningEffort, OpenRouterResponseFormatType } from '../openrouter-enums';
+import {
+  OpenRouterDataCollection,
+  OpenRouterFinishReason,
+  OpenRouterReasoningEffort,
+  OpenRouterResponseFormatType,
+} from '../openrouter-enums';
 
 const billingSchema = z.object({ usage: z.object({ cost: z.number() }) });
 
 const completionSchema = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string() }) })),
+  choices: z.array(z.object({ message: z.object({ content: z.string() }), finish_reason: z.string() })),
 });
 
 type OpenRouterCompletion = { content: string; costUsd: number };
+
+type EmptyChoicesReply = { emptyChoicesCostUsd: number };
 
 type OpenRouterMessage = { role: string; content: string };
 
@@ -86,8 +93,18 @@ function unpaidFailureOf({ reason }: { reason: EdgeExtractionFailureReason }): E
   return { reason, costUsd: 0, invalidPath: null };
 }
 
-function invalidResponseOf({ costUsd, invalidPath }: { costUsd: number; invalidPath: string }): EdgeExtractionFailure {
+function invalidResponseOf({ costUsd, invalidPath }: { costUsd: number | null; invalidPath: string }): EdgeExtractionFailure {
   return { reason: EdgeExtractionFailureReason.InvalidResponse, costUsd, invalidPath };
+}
+
+function addCostOf({ costs }: { costs: (number | null)[] }): number | null {
+  const knownCosts = costs.filter((cost): cost is number => cost !== null);
+  if (knownCosts.length !== costs.length) return null;
+  return knownCosts.reduce((total, cost) => total + cost, 0);
+}
+
+function isEmptyChoicesReply(result: OpenRouterCompletion | EdgeExtractionFailure | EmptyChoicesReply): result is EmptyChoicesReply {
+  return 'emptyChoicesCostUsd' in result;
 }
 
 function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: string }): ParseResult<T> {
@@ -102,15 +119,7 @@ function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: st
   return { invalidPath: firstFieldOf({ error: parsed.error, fallback: ROOT_INVALID_PATH }) };
 }
 
-async function openRouterCompletionOf({
-  apiKey,
-  baseUrl,
-  fetcher,
-  model,
-  maxTokens,
-  messages,
-  responseFormat,
-}: {
+type OpenRouterCallInput = {
   apiKey: string;
   baseUrl: string;
   fetcher: typeof fetch;
@@ -118,7 +127,10 @@ async function openRouterCompletionOf({
   maxTokens: number;
   messages: OpenRouterMessage[];
   responseFormat: OpenRouterResponseFormat;
-}): Promise<OpenRouterCompletion | EdgeExtractionFailure> {
+};
+
+async function singleCompletionOf(input: OpenRouterCallInput): Promise<OpenRouterCompletion | EdgeExtractionFailure | EmptyChoicesReply> {
+  const { apiKey, baseUrl, fetcher, model, maxTokens, messages, responseFormat } = input;
   let response: Response;
   try {
     response = await fetcher(`${baseUrl}${OPENROUTER_CHAT_COMPLETIONS_PATH}`, {
@@ -136,13 +148,26 @@ async function openRouterCompletionOf({
   if (!response.ok) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unavailable });
   const text = await response.text();
   const billing = parseWithSchemaOf({ schema: billingSchema, text });
-  if ('invalidPath' in billing) return invalidResponseOf({ costUsd: 0, invalidPath: billing.invalidPath });
+  if ('invalidPath' in billing) return invalidResponseOf({ costUsd: null, invalidPath: billing.invalidPath });
   const costUsd = billing.value.usage.cost;
   const parsedCompletion = parseWithSchemaOf({ schema: completionSchema, text });
   if ('invalidPath' in parsedCompletion) return invalidResponseOf({ costUsd, invalidPath: parsedCompletion.invalidPath });
   const [choice] = parsedCompletion.value.choices;
-  if (choice === undefined) return invalidResponseOf({ costUsd, invalidPath: MISSING_CHOICE_PATH });
+  if (choice === undefined) return { emptyChoicesCostUsd: costUsd };
+  if (choice.finish_reason === OpenRouterFinishReason.Length)
+    return { reason: EdgeExtractionFailureReason.Truncated, costUsd, invalidPath: null };
   return { content: choice.message.content, costUsd };
+}
+
+async function openRouterCompletionOf(input: OpenRouterCallInput): Promise<OpenRouterCompletion | EdgeExtractionFailure> {
+  const first = await singleCompletionOf(input);
+  if (!isEmptyChoicesReply(first)) return first;
+  const retried = await singleCompletionOf(input);
+  if (isEmptyChoicesReply(retried))
+    return invalidResponseOf({ costUsd: first.emptyChoicesCostUsd + retried.emptyChoicesCostUsd, invalidPath: MISSING_CHOICE_PATH });
+  const costUsd = addCostOf({ costs: [first.emptyChoicesCostUsd, retried.costUsd] });
+  if ('reason' in retried) return { ...retried, costUsd };
+  return { content: retried.content, costUsd: first.emptyChoicesCostUsd + retried.costUsd };
 }
 
 export function openRouterEdgeExtractorOf({

@@ -1,36 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type ChunkEdgeExtractor,
+  type ChunkJudgmentRepository,
   ChunkJudgmentStage,
   ChunkKind,
+  type ChunkKindJudge,
+  constantOwnerEdgeCeilingOf,
+  constantOwnerTimeZoneOf,
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
   defaultBoxSlug,
   Domain,
-  RelationKind,
+  EDGE_MAX_ATTEMPTS,
   EDGE_SPEND_PROVIDER,
+  EDGE_SPLIT_MAX_DEPTH,
   EDGE_TOTAL_SPEND_LIMIT_USD,
-  localDayOf,
   EDGE_WINDOW_MAX_CHARACTERS,
   EDGE_WINDOW_OVERLAP_CHARACTERS,
-  EDGE_MAX_ATTEMPTS,
-  EdgeExtractionFailureReason,
   EdgeConfidence,
+  EdgeExtractionFailureReason,
+  type EdgeJobRepository,
   EdgeJobState,
   EdgeRejectionReason,
-  Sensitivity,
-  VerificationLanguage,
-  constantOwnerEdgeCeilingOf,
-  constantOwnerTimeZoneOf,
+  localDayOf,
   memoryChunkJudgmentRepository,
+  memoryEdgeJobRepository,
   memoryUnitOfWork,
   memoryWriteOperationOf,
-  memoryEdgeJobRepository,
-  type ChunkEdgeExtractor,
-  type ChunkKindJudge,
-  type ChunkJudgmentRepository,
-  type EdgeJobRepository,
   type NewEdgeJob,
+  RelationKind,
+  Sensitivity,
   type SqlDatabase,
+  VerificationLanguage,
 } from '@akasha/core';
 import { sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
@@ -649,6 +650,52 @@ describe('chunk edge runner', () => {
         source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Failed, count: 1 }]);
+    });
+  });
+
+  it('fails a job at once when the answer was truncated at the token limit, without a retry', async () => {
+    await withOwnerBrain(async (database) => {
+      const truncatedAnswer = {
+        identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
+        extracted: 0,
+        judge: async () => ({ kind: ChunkKind.Conversation, costUsd: JUDGE_COST_USD }),
+        extract: async () => {
+          truncatedAnswer.extracted += 1;
+          return { reason: EdgeExtractionFailureReason.Truncated, costUsd: EXTRACTION_COST_USD, invalidPath: null };
+        },
+      };
+      const edgeJobs = await seededJobsOf();
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: truncatedAnswer,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(await edgeJobs.failures({ limit: 1 })).toEqual([{ sourceId: SOURCE_ID, lastError: EdgeExtractionFailureReason.Truncated }]);
+      expect(truncatedAnswer.extracted).toBe(2 ** (EDGE_SPLIT_MAX_DEPTH + 1) - 1);
+    });
+  });
+
+  it('fails a job with the unknown cost labelled, and charges the reservation instead of zero', async () => {
+    await withOwnerBrain(async (database) => {
+      const unreadableAnswer = {
+        identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
+        extracted: 0,
+        judge: async () => ({ kind: ChunkKind.Conversation, costUsd: JUDGE_COST_USD }),
+        extract: async () => {
+          unreadableAnswer.extracted += 1;
+          return { reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: null, invalidPath: 'json' };
+        },
+      };
+      const edgeJobs = await seededJobsOf();
+      await runWith({
+        database,
+        edgeJobs,
+        extractor: unreadableAnswer,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
+      expect(await edgeJobs.failures({ limit: 1 })).toEqual([{ sourceId: SOURCE_ID, lastError: 'InvalidResponse:json:unknown-cost' }]);
+      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeGreaterThan(0);
     });
   });
 

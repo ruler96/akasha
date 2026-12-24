@@ -3,7 +3,9 @@ import { ChunkKind, DEFAULT_IGNORED_CHUNK_KINDS } from './chunk-kind';
 import { ChunkJudgmentStage, type ChunkJudgment, type ChunkJudgmentRepository } from './chunk-judgment';
 import { memoryUnitOfWork } from './unit-of-work';
 import { ChunkRunStatus, judgeSourceChunksOf } from './chunk-judgment-run';
-import { EDGE_WINDOW_MAX_CHARACTERS, EDGE_WINDOW_OVERLAP_CHARACTERS } from './constants';
+import { EDGE_SPLIT_MAX_DEPTH, EDGE_WINDOW_MAX_CHARACTERS, EDGE_WINDOW_OVERLAP_CHARACTERS } from './constants';
+import { RelationKind } from './contract';
+import { EdgeConfidence } from './graph-enums';
 import {
   EdgeExtractionFailureReason,
   type ChunkEdgeExtractor,
@@ -50,7 +52,7 @@ function runOf({
   ignoredKinds = DEFAULT_IGNORED_CHUNK_KINDS,
 }: {
   text: string;
-  models: ReturnType<typeof recordingModelsOf>;
+  models: ChunkKindJudge & ChunkEdgeExtractor;
   judgments?: ChunkJudgmentRepository;
   ignoredKinds?: ChunkKind[];
 }) {
@@ -240,5 +242,59 @@ describe('judging the chunks of a source', () => {
       extractionIdentity: EXTRACTION,
     });
     expect(outcome).toMatchObject({ status: ChunkRunStatus.Judged, rejections: [{ reason: EdgeRejectionReason.ValidFrom, count: 2 }] });
+  });
+});
+
+function truncatingModelsOf({ limitCharacters, costUsd }: { limitCharacters: number; costUsd: number | null }) {
+  const windowLengths: number[] = [];
+  return {
+    windowLengths,
+    identity: EXTRACTION,
+    judge: async () => ({ kind: ChunkKind.Conversation, costUsd: COST_USD }),
+    extract: async ({ text }: { text: string }) => {
+      windowLengths.push(text.length);
+      if (text.length > limitCharacters) return { reason: EdgeExtractionFailureReason.Truncated, costUsd, invalidPath: null };
+      return {
+        kind: ChunkKind.Conversation,
+        edges: [
+          {
+            from: 'dono',
+            relation: RelationKind.Spouse,
+            label: RelationKind.Spouse,
+            to: `Helena ${windowLengths.length}`,
+            evidence: 'aaa',
+            validFrom: null,
+            confidence: EdgeConfidence.Implied,
+          },
+        ],
+        rejections: [],
+        costUsd: COST_USD,
+      };
+    },
+  };
+}
+
+describe('splitting a truncated window', () => {
+  it('judges both halves of a truncated window and keeps the edges of both', async () => {
+    const models = truncatingModelsOf({ limitCharacters: 20_000, costUsd: COST_USD });
+    const outcome = await runOf({ text: 'a'.repeat(EDGE_WINDOW_MAX_CHARACTERS), models });
+    expect(models.windowLengths).toEqual([EDGE_WINDOW_MAX_CHARACTERS, 15_000, 15_000]);
+    expect(outcome).toMatchObject({ status: ChunkRunStatus.Judged });
+    expect(outcome.chunks[0]?.edges).toHaveLength(2);
+    expect(outcome.costUsd).toBeCloseTo(4 * COST_USD);
+  });
+
+  it('fails with Truncated once the window is still truncated at the depth limit', async () => {
+    const models = truncatingModelsOf({ limitCharacters: 1_000, costUsd: COST_USD });
+    const outcome = await runOf({ text: 'a'.repeat(EDGE_WINDOW_MAX_CHARACTERS), models });
+    expect(models.windowLengths).toHaveLength(2 ** (EDGE_SPLIT_MAX_DEPTH + 1) - 1);
+    expect(outcome).toMatchObject({ status: ChunkRunStatus.Failed, reason: EdgeExtractionFailureReason.Truncated, invalidPath: null });
+  });
+
+  it('does not split a truncated call whose cost is unknown and fails it with no cost', async () => {
+    const models = truncatingModelsOf({ limitCharacters: 20_000, costUsd: null });
+    const outcome = await runOf({ text: 'a'.repeat(EDGE_WINDOW_MAX_CHARACTERS), models });
+    expect(models.windowLengths).toEqual([EDGE_WINDOW_MAX_CHARACTERS]);
+    expect(outcome).toMatchObject({ status: ChunkRunStatus.Failed, reason: EdgeExtractionFailureReason.Truncated, costUsd: null });
   });
 });

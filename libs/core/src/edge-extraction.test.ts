@@ -8,6 +8,7 @@ import {
   isEligibleForChunkJudgment,
   screenedEdgesOf,
   redactedTextOf,
+  splitWindowOf,
   textWindowsOf,
 } from './edge-extraction';
 
@@ -127,5 +128,20 @@ describe('the rule filter', () => {
       edges: [],
       rejections: [{ reason: EdgeRejectionReason.SelfLink, count: 1 }],
     });
+  });
+});
+
+describe('splitting a truncated window', () => {
+  it('splits at the last line break before the middle, so no line is cut', () => {
+    const text = 'primeira linha\nsegunda linha\nterceira linha';
+    expect(splitWindowOf({ text })).toEqual(['primeira linha', '\nsegunda linha\nterceira linha']);
+  });
+
+  it('splits at the last space before the middle when there is no line break', () => {
+    expect(splitWindowOf({ text: 'Helena é a esposa do dono' })).toEqual(['Helena é a', ' esposa do dono']);
+  });
+
+  it('splits in the middle when the text has no break at all', () => {
+    expect(splitWindowOf({ text: 'abcdefgh' })).toEqual(['abcd', 'efgh']);
   });
 });

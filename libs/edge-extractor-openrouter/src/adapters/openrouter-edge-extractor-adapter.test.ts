@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EdgeConfidence, EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
 import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from '../constants';
+import { OpenRouterFinishReason } from '../openrouter-enums';
 import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
 
 const API_KEY = 'fake-key-for-tests';
@@ -21,8 +22,16 @@ const VALID_CONTENT = JSON.stringify({
   ],
 });
 
-function completionOf({ content, costUsd }: { content: string; costUsd: number }): Response {
-  return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { cost: costUsd } }), {
+function completionOf({
+  content,
+  costUsd,
+  finishReason = OpenRouterFinishReason.Stop,
+}: {
+  content: string;
+  costUsd: number;
+  finishReason?: OpenRouterFinishReason;
+}): Response {
+  return new Response(JSON.stringify({ choices: [{ message: { content }, finish_reason: finishReason }], usage: { cost: costUsd } }), {
     status: 200,
     headers: { 'content-type': 'application/json' },
   });
@@ -155,6 +164,44 @@ describe('OpenRouter edge extractor', () => {
     const outcome = await extractionOf({
       respond: () => new Response(JSON.stringify({ choices: [{ message: { content: VALID_CONTENT } }], usage: {} }), { status: 200 }),
     });
-    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: 'usage' });
+    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: null, invalidPath: 'usage' });
+  });
+});
+
+describe('OpenRouter edge extractor failures', () => {
+  it('reports a reply cut at the token limit as Truncated, with the cost it was billed', async () => {
+    const result = await extractionOf({
+      respond: () => completionOf({ content: '{"edges": [', costUsd: COST_USD, finishReason: OpenRouterFinishReason.Length }),
+    });
+    expect(result).toEqual({ reason: EdgeExtractionFailureReason.Truncated, costUsd: COST_USD, invalidPath: null });
+  });
+
+  it('retries once when the reply has no choices, and keeps the edges of the retry', async () => {
+    let calls = 0;
+    const { extractor, requests } = extractorWith({
+      respond: () => {
+        calls += 1;
+        if (calls === 1) return new Response(JSON.stringify({ choices: [], usage: { cost: COST_USD } }), { status: 200 });
+        return completionOf({ content: VALID_CONTENT, costUsd: COST_USD });
+      },
+    });
+    const result = await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    expect(requests).toHaveLength(2);
+    expect(result).toMatchObject({ costUsd: 2 * COST_USD });
+    expect(result).not.toHaveProperty('reason');
+  });
+
+  it('fails with the choices path after the retry also has no choices, charging both calls', async () => {
+    const { extractor, requests } = extractorWith({
+      respond: () => new Response(JSON.stringify({ choices: [], usage: { cost: COST_USD } }), { status: 200 }),
+    });
+    const result = await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    expect(requests).toHaveLength(2);
+    expect(result).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 2 * COST_USD, invalidPath: 'choices' });
+  });
+
+  it('reports an unreadable envelope with unknown cost instead of zero', async () => {
+    const result = await extractionOf({ respond: () => new Response('<html>gateway</html>', { status: 200 }) });
+    expect(result).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: null, invalidPath: 'json' });
   });
 });
