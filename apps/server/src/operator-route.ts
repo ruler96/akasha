@@ -24,7 +24,7 @@ const REFUSAL_STATUS: Record<OwnerDeletionRefusal, HttpStatus> = {
   [OwnerDeletionRefusal.ConfirmationMismatch]: HttpStatus.BadRequest,
 };
 
-async function isAuthorized({
+export async function isAuthorized({
   request,
   expected,
   timingSafeComparer,

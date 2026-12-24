@@ -11,7 +11,15 @@ type OwnerDirectoryCountRow = {
 
 const SINGLE_CHANGE = 1;
 const COUNT_ROW_MISSING_MESSAGE = 'Owner directory count returned no row';
-const OWNER_DIRECTORY_TABLES = ['box_approvals', 'connection_boxes', 'invites', 'passkeys', 'challenges', 'spent_refresh_tokens'];
+const OWNER_DIRECTORY_TABLES = [
+  'box_approvals',
+  'connection_boxes',
+  'invites',
+  'passkeys',
+  'challenges',
+  'spent_refresh_tokens',
+  'brain_recovery_events',
+];
 const COUNT_OWNER_DIRECTORY_SQL = `WITH target (owner_id) AS (SELECT ?)
 SELECT
   (SELECT COUNT(*) FROM passkeys WHERE owner_id = (SELECT owner_id FROM target)) AS passkeys,

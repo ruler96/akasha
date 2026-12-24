@@ -66,6 +66,26 @@ export enum VisionFinishReason {
   Length = 'length',
 }
 
+export enum BrainRecoveryKind {
+  Bookmark = 'bookmark',
+  Restore = 'restore',
+}
+
+export enum BrainRecoveryStatus {
+  Armed = 'armed',
+  Completed = 'completed',
+  Failed = 'failed',
+}
+
+export enum BrainRecoveryFailure {
+  Bookmark = 'bookmark',
+  Store = 'store',
+  Arm = 'arm',
+  Restart = 'restart',
+  Confirm = 'confirm',
+  Settle = 'settle',
+}
+
 export enum OwnerDeletionMode {
   Plan = 'plan',
   Delete = 'delete',
