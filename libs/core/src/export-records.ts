@@ -53,6 +53,7 @@ export type ExportRepository = {
 
 export const EXPORT_ORDER = Object.values(ExportRecordKind);
 const FIRST_EXPORT_RECORD = ExportRecordKind.Box;
+const EXPORT_ROW_BATCH_SIZE = 50;
 const EXPORT_OWNER_ONLY_MESSAGE = 'Export is owner only';
 const EXPORT_CURSOR_MESSAGE = 'Invalid export cursor';
 const EXPORT_RECORD_TOO_LARGE_MESSAGE = 'A record is too large to export within one page';
@@ -236,24 +237,28 @@ async function gather({
   gathered: ExportRecord[];
 }): Promise<{ records: ExportRecord[]; next: ExportCursor | null }> {
   const remaining = limit - gathered.length;
+  const batchSize = Math.min(remaining, EXPORT_ROW_BATCH_SIZE);
   const rows = await repository.rows({
     scope,
     record: start.record,
     afterPosition: start.position,
     throughPosition: start.marks[start.record],
-    limit: remaining + 1,
+    limit: batchSize + 1,
   });
   const taken = takeRowsOf({
     record: start.record,
-    rows: rows.slice(0, remaining),
+    rows: rows.slice(0, batchSize),
     start,
     byteBudget,
     isFreshPage: gathered.length === 0 && byteBudget === fullByteBudget,
   });
   const records = [...gathered, ...taken.records];
   const resumeAt = { ...start, position: taken.position, textOffset: taken.textOffset };
-  const hasMoreInRecord = rows.length > remaining;
-  if (taken.isCut || hasMoreInRecord) return { records, next: resumeAt };
+  const hasMoreInRecord = rows.length > batchSize;
+  if (taken.isCut) return { records, next: resumeAt };
+  if (hasMoreInRecord && records.length < limit)
+    return gather({ repository, scope, start: resumeAt, limit, byteBudget: byteBudget - taken.bytes, fullByteBudget, gathered: records });
+  if (hasMoreInRecord) return { records, next: resumeAt };
   const nextRecord = EXPORT_ORDER[EXPORT_ORDER.indexOf(start.record) + 1];
   if (nextRecord === undefined) return { records, next: null };
   const nextStart = { record: nextRecord, position: 0, marks: start.marks, textOffset: 0 };

@@ -11,11 +11,21 @@ export enum EdgeExtractionFailureReason {
   Unauthorized = 'Unauthorized',
 }
 
-export type EdgeExtraction = { edges: ProposedEdge[]; costUsd: number };
+export type EdgeRejection = { reason: string; count: number };
 
-export type EdgeExtractionFailure = { reason: EdgeExtractionFailureReason };
+export type EdgeExtraction = { edges: ProposedEdge[]; rejections: EdgeRejection[]; costUsd: number };
 
-export type ChunkEdgeExtraction = { kind: ChunkKind; edges: ProposedEdge[]; costUsd: number };
+export type EdgeExtractionFailure = { reason: EdgeExtractionFailureReason; costUsd: number; invalidPath: string | null };
+
+export type ChunkEdgeExtraction = { kind: ChunkKind; edges: ProposedEdge[]; rejections: EdgeRejection[]; costUsd: number };
+
+export function mergeRejectionsOf({ rejections }: { rejections: EdgeRejection[] }): EdgeRejection[] {
+  const reasons = [...new Set(rejections.map(({ reason }) => reason))];
+  return reasons.map((reason) => ({
+    reason,
+    count: rejections.filter((rejection) => rejection.reason === reason).reduce((total, rejection) => total + rejection.count, 0),
+  }));
+}
 
 export type ChunkJudgmentIdentity = { model: string; promptVersion: string };
 

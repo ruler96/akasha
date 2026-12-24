@@ -94,7 +94,7 @@ describe('lowering the edge extraction ceiling', () => {
             identity: JUDGE_IDENTITY,
             extract: async ({ text }) => {
               extractions.push(text);
-              return { kind: ChunkKind.Other, edges: [], costUsd: 1 };
+              return { kind: ChunkKind.Other, edges: [], rejections: [], costUsd: 1 };
             },
           },
           sources: edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }),

@@ -202,7 +202,7 @@ async function runExtractionSlice(): Promise<number> {
           identity: JUDGE_IDENTITY,
           extract: async ({ text }) => {
             extractions.push(text);
-            return { kind: ChunkKind.Code, edges: [], costUsd: 0 };
+            return { kind: ChunkKind.Code, edges: [], rejections: [], costUsd: 0 };
           },
         },
         sources: edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }),

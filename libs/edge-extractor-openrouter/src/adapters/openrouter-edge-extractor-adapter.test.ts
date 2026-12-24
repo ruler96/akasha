@@ -78,6 +78,7 @@ describe('OpenRouter edge extractor', () => {
           confidence: EdgeConfidence.Implied,
         },
       ],
+      rejections: [],
       costUsd: COST_USD,
     });
   });
@@ -102,14 +103,14 @@ describe('OpenRouter edge extractor', () => {
 
   it('reports a rate limit as RateLimited', async () => {
     const outcome = await extractionOf({ respond: () => new Response('{}', { status: 429 }) });
-    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.RateLimited });
+    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.RateLimited, costUsd: 0, invalidPath: null });
   });
 
   it('reports a server error and a rejected request as Unavailable', async () => {
     const serverError = await extractionOf({ respond: () => new Response('{}', { status: 503 }) });
     const rejected = await extractionOf({ respond: () => new Response('{}', { status: 400 }) });
-    expect(serverError).toEqual({ reason: EdgeExtractionFailureReason.Unavailable });
-    expect(rejected).toEqual({ reason: EdgeExtractionFailureReason.Unavailable });
+    expect(serverError).toEqual({ reason: EdgeExtractionFailureReason.Unavailable, costUsd: 0, invalidPath: null });
+    expect(rejected).toEqual({ reason: EdgeExtractionFailureReason.Unavailable, costUsd: 0, invalidPath: null });
   });
 
   it('reports a timeout as Timeout and a network failure as Unavailable, without the key in the outcome', async () => {
@@ -127,33 +128,33 @@ describe('OpenRouter edge extractor', () => {
         throw new TypeError('fetch failed');
       }) as typeof fetch,
     }).extract({ text: TEXT, language: VerificationLanguage.Portuguese });
-    expect(timeout).toEqual({ reason: EdgeExtractionFailureReason.Timeout });
-    expect(network).toEqual({ reason: EdgeExtractionFailureReason.Unavailable });
+    expect(timeout).toEqual({ reason: EdgeExtractionFailureReason.Timeout, costUsd: 0, invalidPath: null });
+    expect(network).toEqual({ reason: EdgeExtractionFailureReason.Unavailable, costUsd: 0, invalidPath: null });
     expect(JSON.stringify([timeout, network])).not.toContain(API_KEY);
   });
 
   it('reports a rejected key as Unauthorized, which is never retried', async () => {
     const unauthorized = await extractionOf({ respond: () => new Response('{}', { status: 401 }) });
     const forbidden = await extractionOf({ respond: () => new Response('{}', { status: 403 }) });
-    expect(unauthorized).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized });
-    expect(forbidden).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized });
+    expect(unauthorized).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized, costUsd: 0, invalidPath: null });
+    expect(forbidden).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized, costUsd: 0, invalidPath: null });
   });
 
-  it('reports content that is not JSON as InvalidResponse', async () => {
+  it('reports content that is not JSON as InvalidResponse, with the cost of the paid call', async () => {
     const outcome = await extractionOf({ respond: () => completionOf({ content: 'não é json', costUsd: COST_USD }) });
-    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
+    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: COST_USD, invalidPath: 'json' });
   });
 
-  it('reports a relation outside the enum as InvalidResponse', async () => {
+  it('drops an edge whose relation is outside the enum and counts it, keeping the rest of the window', async () => {
     const content = JSON.stringify({ edges: [{ from: 'a', relation: 'stranger', label: 'x', to: 'b', evidence: 'a' }] });
     const outcome = await extractionOf({ respond: () => completionOf({ content, costUsd: COST_USD }) });
-    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
+    expect(outcome).toEqual({ edges: [], rejections: [{ reason: 'relation', count: 1 }], costUsd: COST_USD });
   });
 
-  it('reports a completion without a cost as InvalidResponse', async () => {
+  it('reports a completion without a cost as InvalidResponse, with no known cost', async () => {
     const outcome = await extractionOf({
       respond: () => new Response(JSON.stringify({ choices: [{ message: { content: VALID_CONTENT } }], usage: {} }), { status: 200 }),
     });
-    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
+    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 0, invalidPath: 'usage' });
   });
 });

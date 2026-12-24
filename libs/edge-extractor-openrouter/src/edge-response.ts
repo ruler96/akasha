@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { ChunkKind, EdgeConfidence, JUDGED_CHUNK_KINDS, RelationKind } from '@akasha/core';
+import { ChunkKind, EdgeConfidence, JUDGED_CHUNK_KINDS, RelationKind, type EdgeRejection, type ProposedEdge } from '@akasha/core';
 import {
   EDGE_VALID_FROM_PATTERN,
   OPENROUTER_CHUNK_SCHEMA_NAME,
   OPENROUTER_EDGE_SCHEMA_NAME,
   OPENROUTER_JUDGE_SCHEMA_NAME,
+  UNREADABLE_EDGE_REASON,
 } from './constants';
 
 const edgeItemSchema = z.object({
@@ -27,7 +28,7 @@ const edgeItemJsonSchema = {
     label: { type: 'string' },
     to: { type: 'string' },
     evidence: { type: 'string' },
-    validFrom: { type: ['string', 'null'] },
+    validFrom: { type: ['string', 'null'], pattern: EDGE_VALID_FROM_PATTERN.source },
     confidence: { type: 'string', enum: Object.values(EdgeConfidence) },
   },
 };
@@ -35,8 +36,22 @@ const edgeItemJsonSchema = {
 const judgedKindSchema = z.enum(ChunkKind).refine((kind) => JUDGED_CHUNK_KINDS.includes(kind));
 
 export const edgeResponseSchema = z.object({
-  edges: z.array(edgeItemSchema),
+  edges: z.array(z.unknown()),
 });
+
+export function acceptedEdgesOf({ rawEdges }: { rawEdges: unknown[] }): { edges: ProposedEdge[]; rejections: EdgeRejection[] } {
+  const parsedEdges = rawEdges.map((rawEdge) => edgeItemSchema.safeParse(rawEdge));
+  const edges = parsedEdges.flatMap((parsedEdge) => (parsedEdge.success ? [parsedEdge.data] : []));
+  const rejections = parsedEdges.flatMap((parsedEdge) =>
+    parsedEdge.success ? [] : [{ reason: firstFieldOf({ error: parsedEdge.error, fallback: UNREADABLE_EDGE_REASON }), count: 1 }],
+  );
+  return { edges, rejections };
+}
+
+export function firstFieldOf({ error, fallback }: { error: z.ZodError; fallback: string }): string {
+  const [field] = error.issues.flatMap(({ path }) => path.slice(0, 1));
+  return field === undefined ? fallback : String(field);
+}
 
 export const EDGE_RESPONSE_JSON_SCHEMA = {
   name: OPENROUTER_EDGE_SCHEMA_NAME,
@@ -53,7 +68,7 @@ export const EDGE_RESPONSE_JSON_SCHEMA = {
 
 export const chunkEdgeResponseSchema = z.object({
   kind: judgedKindSchema,
-  edges: z.array(edgeItemSchema),
+  edges: z.array(z.unknown()),
 });
 
 export const CHUNK_EDGE_RESPONSE_JSON_SCHEMA = {

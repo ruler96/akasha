@@ -242,3 +242,4 @@ export const EDGE_STATUS_FAILURE_LIMIT = 10;
 export const EXPORT_FORMAT_VERSION = 2;
 export const LEGACY_EXPORT_FORMAT_VERSION = 1;
 export const RUNTIME_MERGE_MIGRATION_RUN = 0;
+export const RE_ENROLL_USER_NAME = 'akasha owner';
