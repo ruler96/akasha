@@ -1,4 +1,5 @@
 import { AuthenticationExpiredError } from '@akasha/client';
+import { CommandFailure } from './command-failure';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -189,6 +190,18 @@ describe('akasha import --from-export', () => {
     expect(report).toMatchObject({ alreadyDone: 1, mediaToUpload: 0, restored: RECORDS.length - RESTORE_BATCH_MAX_RECORDS });
     expect(fresh.restoreBatches.map((batch) => batch.isLastBatch)).toEqual([true]);
     expect(fresh.media.size).toBe(0);
+  });
+
+  it('stops at a refused batch and starts the restore over with restart on its first batch when run again', async () => {
+    await writeExport({ withMedia: false });
+    const refusing = createFakeImportServer({ refuseRestoreCall: 2 });
+    await expect(executeRestore({ server: refusing })).rejects.toThrow(CommandFailure);
+    const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
+    expect(JSON.parse(await readFile(statePath, 'utf8'))).toMatchObject({ completed: ['restore-batch-0'], restoreRefused: true });
+    const fresh = createFakeImportServer({});
+    const report = await executeRestore({ server: fresh });
+    expect(fresh.restoreBatches.map((batch) => batch.restart)).toEqual(fresh.restoreBatches.map((_, index) => index === 0));
+    expect(report).toMatchObject({ alreadyDone: 0, restored: RECORDS.length });
   });
 
   it('restores the media pointers and says that the files are missing when the export has no media', async () => {

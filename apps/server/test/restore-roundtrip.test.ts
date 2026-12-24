@@ -1054,7 +1054,7 @@ describe('restore_records', () => {
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([{ total: 0 }]);
   });
 
-  it('discards a restore once a batch is refused, refuses the batches after it and the commit, and writes nothing', async () => {
+  it('discards a restore once a batch is refused, refuses a new attempt without restart, and restores everything when restarted', async () => {
     const source = await createOwner();
     const sourceToken = await tokenOf({ owner: source });
     await seedBrain({ owner: source, token: sourceToken });
@@ -1066,15 +1066,31 @@ describe('restore_records', () => {
     if (firstBatch === undefined) throw new Error('The export has no batch');
     const facts = records.filter((record) => record.record === ExportRecordKind.Fact);
 
-    const replies = await sendSequence({ token: targetToken, batches: [firstBatch, facts, ...batches] });
-    const errors = replies.map((reply) => toolError(reply));
-    expect(errors[0]).toBeNull();
-    expect(errors[1]).toContain('not restored yet');
-    expect(errors.slice(2)).toEqual(errors.slice(2).map(() => SESSION_DISCARDED_REPLY));
+    const acceptedFirst = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: firstBatch, format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
+    });
+    expect(toolError(acceptedFirst)).toBeNull();
+    const refusedFacts = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: facts, format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
+    });
+    expect(toolError(refusedFacts)).toContain('not restored yet');
+
+    const withoutRestart = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: firstBatch, format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
+    });
+    expect(toolError(withoutRestart)).toBe(SESSION_DISCARDED_REPLY);
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM entities_unified' })).toEqual([{ total: 0 }]);
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([{ total: 0 }]);
 
-    expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches }) })).toBeNull();
+    const restarted = await sendSequence({ token: targetToken, batches, restartFirst: true });
+    expect(await lastErrorOf({ replies: restarted })).toBeNull();
+    expect(restarted.map((reply) => toolError(reply)).every((error) => error === null)).toBe(true);
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([
       { total: records.filter((record) => record.record === ExportRecordKind.Source).length },
     ]);
@@ -1193,7 +1209,8 @@ const LARGE_EVIDENCE_BYTES = 2 * 1024 * 1024;
 const LARGE_TEXT_UNIT = 'extrato ação 🙂 ';
 const LARGE_TEXT_QUEUED_AT = '2026-12-01T00:00:00.000Z';
 const TEXT_PART_MISSING_PATTERN = /missing/;
-const SESSION_DISCARDED_REPLY = 'restore session discarded after a refused batch; start again';
+const SESSION_DISCARDED_REPLY =
+  'restore session discarded after a refused batch; to start again, send restart: true on the first batch of the new attempt';
 
 function largeTextOf({ bytes }: { bytes: number }): string {
   const unitBytes = new TextEncoder().encode(LARGE_TEXT_UNIT).length;
@@ -1241,13 +1258,26 @@ function withTamperedText({ record }: { record: RestoreRecord }): RestoreRecord 
   return { ...record, [field]: `Z${text.slice(1)}` };
 }
 
-async function sendSequence({ token, batches }: { token: string; batches: RestoreRecord[][] }): Promise<ProtocolResponse[]> {
+async function sendSequence({
+  token,
+  batches,
+  restartFirst,
+}: {
+  token: string;
+  batches: RestoreRecord[][];
+  restartFirst?: boolean;
+}): Promise<ProtocolResponse[]> {
   return batches.reduce<Promise<ProtocolResponse[]>>(async (previous, batch, index) => {
     const done = await previous;
     const reply = await callTool({
       token,
       name: Tool.RestoreRecords,
-      args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch: index === batches.length - 1 },
+      args: {
+        records: batch,
+        format: CURRENT_EXPORT_FORMAT,
+        isLastBatch: index === batches.length - 1,
+        restart: index === 0 && restartFirst === true,
+      },
     });
     return [...done, reply];
   }, Promise.resolve([]));

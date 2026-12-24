@@ -1,10 +1,11 @@
-import { callTool, type Fetcher } from '@akasha/client';
+import { callTool, ToolRefusedError, type Fetcher } from '@akasha/client';
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   type AnyRestoreRecord,
   exportFormatSchema,
   ExportRecordKind,
+  OutputTextKey,
   restoreBatchesOf,
   restoreLegacyRecordSchema,
   restoreRecordSchema,
@@ -14,6 +15,7 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
+import { CommandFailure } from './command-failure';
 import { isMissingFile } from './file-errors';
 import { loadState, saveState, type ImportState } from './import-state';
 import { filePathOf, MediaLocationKind, type MediaFile } from './media-file';
@@ -104,7 +106,9 @@ export async function planRestore({
   dryRun: boolean;
 }): Promise<{ state: ImportState; report: RestoreReport }> {
   const state = await loadState({ path: statePath });
-  const alreadyDone = preparation.batches.filter((_, index) => state.completed.includes(batchKeyOf({ index }))).length;
+  const alreadyDone = state.restoreRefused
+    ? 0
+    : preparation.batches.filter((_, index) => state.completed.includes(batchKeyOf({ index }))).length;
   const mediaToUpload = preparation.files.filter((file) => !state.uploadedMedia.includes(file.sha256)).length;
   const report = {
     dryRun,
@@ -141,6 +145,11 @@ export async function runRestore({
 }): Promise<RestoreReport> {
   const pendingFiles = preparation.files.filter((file) => !state.uploadedMedia.includes(file.sha256));
   const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits, progress, lock });
+  const isRestarting = uploaded.restoreRefused;
+  const restarted: ImportState = isRestarting
+    ? { ...uploaded, completed: uploaded.completed.filter((key) => !key.startsWith(RESTORE_BATCH_KEY_PREFIX)), restoreRefused: false }
+    : uploaded;
+  if (isRestarting) await saveState({ lock, path: statePath, state: restarted });
   const { restored } = await preparation.batches.reduce<Promise<{ state: ImportState; restored: number }>>(
     async (previous, batch, index) => {
       const current = await previous;
@@ -154,8 +163,13 @@ export async function runRestore({
           records: batch,
           format: preparation.format,
           isLastBatch: index === preparation.batches.length - 1,
+          restart: index === 0 && isRestarting,
         },
         answer: restoreAnswerSchema,
+      }).catch(async (error: unknown) => {
+        if (!(error instanceof ToolRefusedError)) throw error;
+        await saveState({ lock, path: statePath, state: { ...current.state, restoreRefused: true } });
+        throw new CommandFailure({ key: OutputTextKey.RestoreRefused, values: { reason: error.message }, cause: error });
       });
       const next = { ...current.state, completed: [...current.state.completed, key] };
       await saveState({ lock, path: statePath, state: next });
@@ -168,7 +182,7 @@ export async function runRestore({
       });
       return { state: next, restored: current.restored + answer.restored };
     },
-    Promise.resolve({ state: uploaded, restored: 0 }),
+    Promise.resolve({ state: restarted, restored: 0 }),
   );
   return { ...report, restored };
 }

@@ -78,6 +78,12 @@ const TEMPLATE_CASES: [OutputTextKey, Record<string, string>, string, string][] 
     'A exportação recebeu mais registros de um tipo do que o servidor anunciou: kinds-sample',
   ],
   [
+    OutputTextKey.RestoreRefused,
+    { reason: 'reason-sample' },
+    'The restore was refused and discarded: reason-sample; run the same restore command again to start it over',
+    'A restauração foi recusada e descartada: reason-sample; rode o mesmo comando de restauração de novo para começar do zero',
+  ],
+  [
     OutputTextKey.ExportIncomplete,
     { received: 'received-sample', announced: 'announced-sample' },
     'Export is incomplete: received received-sample records, the server announced announced-sample',

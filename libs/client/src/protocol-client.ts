@@ -48,6 +48,8 @@ function detailOf({ text }: { text: string }): string {
   return oneLine.slice(0, SERVER_DETAIL_MAX_CHARACTERS);
 }
 
+export class ToolRefusedError extends Error {}
+
 export async function assertAnswered({ response }: { response: Response }): Promise<void> {
   if (response.status === HTTP_UNAUTHORIZED) throw new AuthenticationExpiredError();
   if (response.ok) return;
@@ -94,7 +96,7 @@ export async function callToolText({
   const { result } = protocolResponseSchema.parse(await protocolBodyOf({ response }));
   const [first] = result.content;
   if (first === undefined) throw new Error('Server answered without content');
-  if (result.isError === true) throw new Error(detailOf({ text: first.text }));
+  if (result.isError === true) throw new ToolRefusedError(detailOf({ text: first.text }));
   return first.text;
 }
 

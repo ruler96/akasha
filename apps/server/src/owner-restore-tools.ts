@@ -38,7 +38,9 @@ const FORMAT_CHANGED_MESSAGE = 'This restore was started with another export for
 const BATCH_TOO_LARGE_MESSAGE = `The records exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer records per call`;
 const UNRESOLVED_SUPERSESSION_MESSAGE = 'Some facts point to a superseding fact that was not sent';
 const RESTORE_DISCARDED_MESSAGE = 'the restore is discarded: start it again from the first batch';
-const REFUSED_BEFORE_MESSAGE = 'restore session discarded after a refused batch; start again';
+const REFUSED_BEFORE_MESSAGE =
+  'restore session discarded after a refused batch; to start again, send restart: true on the first batch of the new attempt';
+const RESTART_WITHOUT_REFUSAL_MESSAGE = 'restart is accepted only after a refused batch; this restore is still open and was left unchanged';
 const RESTORE_FAILED_LOG = 'Restore batch failed';
 const TEXT_PARTS_INCOMPLETE_MESSAGE = 'Some text parts of a record are missing when the last batch arrives; send every part before it';
 const TEXT_PARTS_REJECTED_MESSAGE = 'The text parts of a record do not form a valid record: check their order, overlaps and content';
@@ -256,21 +258,26 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
           .refine((records) => importBatchBytes({ items: records }) <= IMPORT_BATCH_MAX_BYTES, { message: BATCH_TOO_LARGE_MESSAGE }),
         format: exportFormatSchema.optional(),
         isLastBatch: z.boolean(),
+        restart: z.boolean().optional(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ records, format, isLastBatch }) => {
+    async ({ records, format, isLastBatch, restart }) => {
       const formatVersion = format === undefined ? LEGACY_EXPORT_FORMAT_VERSION : format.version;
       const at = instantOf({ clock: context.clock });
       try {
         await restoreRepository.abandonExpiredSession({ at });
-        const isOpen = await restoreRepository.isSessionOpen();
+        const wasOpen = await restoreRepository.isSessionOpen();
         const hasSources = await restoreRepository.hasSources();
-        if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
-        if (isOpen && (await restoreRepository.isSessionRefused())) {
+        if (!wasOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
+        const isRefused = wasOpen && (await restoreRepository.isSessionRefused());
+        if (restart === true && wasOpen && !isRefused) return errorResult({ message: RESTART_WITHOUT_REFUSAL_MESSAGE });
+        if (isRefused && restart !== true) {
           if (isLastBatch) await restoreRepository.discardRestore();
           return errorResult({ message: REFUSED_BEFORE_MESSAGE });
         }
+        if (isRefused) await restoreRepository.discardRestore();
+        const isOpen = wasOpen && !isRefused;
         if (!SUPPORTED_FORMAT_VERSIONS.includes(formatVersion))
           return refusalOf({ message: unsupportedFormatMessage({ version: formatVersion }), at, formatVersion, isLastBatch });
         if (isOpen && (await restoreRepository.sessionFormatVersion()) !== formatVersion)
