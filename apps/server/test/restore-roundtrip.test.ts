@@ -4,10 +4,14 @@ import {
   AgentRole,
   CURRENT_EXPORT_FORMAT,
   Domain,
+  ChunkJudgmentStage,
+  ChunkKind,
   EntityKind,
   ExportRecordKind,
   MediaType,
   RelationKind,
+  FactStatus,
+  ReviewOrigin,
   registerMediaStatement,
   restoreBatchesOf,
   restoreRecordSchema,
@@ -34,6 +38,8 @@ import { testRandom } from './system-random';
 type Restored = { restored: number; finished: boolean };
 type Row = Record<string, unknown>;
 
+const WINDOW_SHA256 = 'a'.repeat(64);
+const OTHER_WINDOW_SHA256 = 'b'.repeat(64);
 const CLIENT_BOX = {
   slug: 'client-alpha',
   name: 'Client Alpha',
@@ -327,10 +333,16 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
       const source = await database.first<{ id: string }>({ sql: 'SELECT id FROM sources ORDER BY id LIMIT 1', params: [] });
       await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
       const clientEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+      if (clientBox === null || source === null || clientEntity === null) throw new Error('client seed rows missing');
+      await database.run({
+        sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
+          VALUES (?, 0, ?, ?, 0, ?, 'test', 'v1', '2020-01-01T00:00:00.000Z')`,
+        params: [source.id, WINDOW_SHA256, ChunkKind.PersonalNote, ChunkJudgmentStage.Full],
+      });
       await database.run({
         sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
           VALUES (?, 'Ana Souza', 'ana souza', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)`,
-        params: [clientEntity?.id, EntityKind.Person, source?.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox?.id],
+        params: [clientEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
       });
     },
   });
@@ -367,6 +379,54 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
     },
   })) as { handoffId: number };
   await call({ token, name: Tool.ResumeHandoff, args: { handoffId: handoff.handoffId, model: 'seed-reader' } });
+}
+
+async function seedJudgedEdges({ owner }: { owner: TestOwner }): Promise<void> {
+  const judgedEdges = [
+    { validFrom: '2026-01-01', windowIndex: 2, windowSha256: WINDOW_SHA256, kind: ChunkKind.Financial },
+    { validFrom: '2026-02-01', windowIndex: 3, windowSha256: OTHER_WINDOW_SHA256, kind: ChunkKind.Code },
+  ];
+  await withBrain({
+    owner,
+    work: async (database) => {
+      const source = await database.first<{ id: string; box_id: number; domain: string; sensitivity: string }>({
+        sql: 'SELECT id, box_id, domain, sensitivity FROM sources ORDER BY id LIMIT 1',
+        params: [],
+      });
+      const entities = await database.all<{ id: number }>({ sql: 'SELECT id FROM entities_unified ORDER BY id LIMIT 2', params: [] });
+      if (source === null || entities.length < 2) throw new Error('judged edge seed rows missing');
+      const [fromEntity, toEntity] = entities;
+      await database.transaction(
+        judgedEdges.flatMap((judged) => [
+          {
+            sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
+              VALUES (?, ?, ?, NULL, ?, NULL, 0.9, 'test', ?, 'quote', ?, ?, ?, ?, ?)`,
+            params: [
+              fromEntity.id,
+              toEntity.id,
+              RelationKind.Friend,
+              judged.validFrom,
+              FactStatus.Accepted,
+              source.id,
+              ReviewOrigin.Owner,
+              source.domain,
+              source.sensitivity,
+              source.box_id,
+            ],
+          },
+          {
+            sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
+              VALUES (?, ?, ?, ?, 0, ?, 'test', 'v1', '2020-01-01T00:00:00.000Z')`,
+            params: [source.id, judged.windowIndex, judged.windowSha256, judged.kind, ChunkJudgmentStage.Full],
+          },
+          {
+            sql: 'INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256) VALUES ((SELECT MAX(id) FROM edges_unified), ?, ?, ?)',
+            params: [source.id, judged.windowIndex, judged.windowSha256],
+          },
+        ]),
+      );
+    },
+  });
 }
 
 function restoreRecordsOf({ exported }: { exported: ExportedRecord[] }): RestoreRecord[] {
@@ -420,6 +480,27 @@ function normalize({ records }: { records: ExportedRecord[] }): { records: Expor
 }
 
 describe('restore_records', () => {
+  it('restores judged edge origins so an ignored edge stays ignored and a visible one stays visible', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    await seedJudgedEdges({ owner: source });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+
+    const originKindsOf = (owner: TestOwner): Promise<Row[]> =>
+      rowsOf({
+        owner,
+        sql: 'SELECT kind, injection_signal AS injectionSignal, COUNT(*) AS total FROM edge_origin_kinds GROUP BY kind, injection_signal ORDER BY kind',
+      });
+    const sourceKinds = await originKindsOf(source);
+    expect(sourceKinds.map((row) => row.kind)).toEqual(expect.arrayContaining([ChunkKind.Code, ChunkKind.Financial]));
+    expect(await originKindsOf(target)).toEqual(sourceKinds);
+  });
+
   it('restores an export into an empty brain so that a second export is identical but for the remapped ids', async () => {
     const source = await createOwner();
     const sourceToken = await tokenOf({ owner: source });

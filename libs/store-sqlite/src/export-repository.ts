@@ -69,6 +69,17 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
       t.evidence AS evidence, t.source_id AS sourceId, t.review_origin AS reviewOrigin, t.domain AS domain, t.sensitivity AS sensitivity,
       t.box_id AS boxId`,
   },
+  [ExportRecordKind.EdgeOrigin]: {
+    table: 'edge_origins_unified',
+    from: 'edge_origins_unified t',
+    columns: 't.edge_id AS edgeId, t.source_id AS sourceId, t.window_index AS windowIndex, t.window_sha256 AS windowSha256',
+  },
+  [ExportRecordKind.EdgeChunkJudgment]: {
+    table: 'edge_chunk_judgments',
+    from: 'edge_chunk_judgments t',
+    columns: `t.source_id AS sourceId, t.window_index AS windowIndex, t.window_sha256 AS windowSha256, t.kind AS kind,
+      t.injection_signal AS injectionSignal, t.stage AS stage, t.model AS model, t.prompt_version AS promptVersion, t.judged_at AS judgedAt`,
+  },
   [ExportRecordKind.Commitment]: {
     table: 'commitments_unified',
     from: 'commitments_unified t',

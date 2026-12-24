@@ -27,6 +27,8 @@ function emptyRowsOf(): Record<ExportRecordKind, ExportRow[]> {
     [ExportRecordKind.Alias]: [],
     [ExportRecordKind.Fact]: [],
     [ExportRecordKind.Edge]: [],
+    [ExportRecordKind.EdgeOrigin]: [],
+    [ExportRecordKind.EdgeChunkJudgment]: [],
     [ExportRecordKind.Commitment]: [],
     [ExportRecordKind.SourceMedia]: [],
     [ExportRecordKind.MediaJob]: [],

@@ -227,6 +227,43 @@ function edgeStatements({ record }: { record: Extract<RestoreRecord, { record: E
   ];
 }
 
+function edgeOriginStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.EdgeOrigin }> }): SqlStatement[] {
+  return [
+    insertStatement({
+      table: 'edge_origins_unified',
+      values: {
+        edge_id: reference({ kind: ExportRecordKind.Edge, oldId: record.edgeId }),
+        source_id: record.sourceId,
+        window_index: record.windowIndex,
+        window_sha256: record.windowSha256,
+      },
+    }),
+  ];
+}
+
+function edgeChunkJudgmentStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.EdgeChunkJudgment }>;
+}): SqlStatement[] {
+  return [
+    insertStatement({
+      table: 'edge_chunk_judgments',
+      values: {
+        source_id: record.sourceId,
+        window_index: record.windowIndex,
+        window_sha256: record.windowSha256,
+        kind: record.kind,
+        injection_signal: record.injectionSignal,
+        stage: record.stage,
+        model: record.model,
+        prompt_version: record.promptVersion,
+        judged_at: record.judgedAt,
+      },
+    }),
+  ];
+}
+
 function entityStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Entity }> }): SqlStatement[] {
   return [
     insertStatement({ table: 'entities_unified', values: { created_at: record.createdAt } }),
@@ -403,6 +440,8 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
   if (record.record === ExportRecordKind.Fact) return factStatements({ record });
   if (record.record === ExportRecordKind.Edge) return edgeStatements({ record });
   if (record.record === ExportRecordKind.Commitment) return commitmentStatements({ record });
+  if (record.record === ExportRecordKind.EdgeOrigin) return edgeOriginStatements({ record });
+  if (record.record === ExportRecordKind.EdgeChunkJudgment) return edgeChunkJudgmentStatements({ record });
   if (record.record === ExportRecordKind.MediaJob) return mediaJobStatements({ record });
   if (record.record === ExportRecordKind.MediaPreparation) return mediaPreparationStatements({ record });
   if (record.record === ExportRecordKind.MediaRendition) return mediaRenditionStatements({ record });

@@ -1,5 +1,7 @@
 import {
   boxSlugSchema,
+  ChunkJudgmentStage,
+  ChunkKind,
   CommitmentStatus,
   Domain,
   EntityKind,
@@ -85,6 +87,27 @@ const factSchema = z.looseObject({
   confidence: z.number(),
   status: z.enum(FactStatus),
   sourceId: z.string(),
+});
+
+const edgeOriginSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EdgeOrigin),
+  edgeId: z.number(),
+  sourceId: z.string(),
+  windowIndex: z.number().nullable(),
+  windowSha256: z.string().nullable(),
+});
+
+const edgeChunkJudgmentSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EdgeChunkJudgment),
+  sourceId: z.string(),
+  windowIndex: z.number(),
+  windowSha256: z.string(),
+  kind: z.enum(ChunkKind),
+  injectionSignal: z.number(),
+  stage: z.enum(ChunkJudgmentStage),
+  model: z.string(),
+  promptVersion: z.string(),
+  judgedAt: z.string(),
 });
 
 const edgeSchema = z.looseObject({
@@ -173,6 +196,8 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   entityNameSchema,
   factSchema,
   edgeSchema,
+  edgeOriginSchema,
+  edgeChunkJudgmentSchema,
   commitmentSchema,
   sourceMediaSchema,
   mediaJobSchema,

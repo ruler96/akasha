@@ -3,6 +3,8 @@ import {
   AgentRole,
   decodeExportCursor,
   exportPage,
+  ChunkJudgmentStage,
+  ChunkKind,
   ExportRecordKind,
   registerMediaStatement,
   RelationKind,
@@ -50,6 +52,8 @@ async function recordsAfter({
   return collect({ cursor, records: [] });
 }
 
+const WINDOW_SHA256 = 'a'.repeat(64);
+
 beforeEach(async () => {
   database = new NodeSqliteDatabase();
   await seedBoxes({ database, boxes: [CAREER_BOX, CLIENT_BOX, OLD_BOX] });
@@ -88,6 +92,17 @@ beforeEach(async () => {
     {
       sql: "INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, last_error, rendered_by, updated_at) VALUES (?, 'done', 0, 12, ?, NULL, 'server', ?)",
       params: [MEDIA_SHA, NOW, NOW],
+    },
+  ]);
+  await database.transaction([
+    {
+      sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
+        VALUES (?, 0, ?, ?, 0, ?, 'test', 'v1', ?)`,
+      params: ['source-career-Marta Dias', WINDOW_SHA256, ChunkKind.PersonalNote, ChunkJudgmentStage.Full, NOW],
+    },
+    {
+      sql: 'INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256) VALUES ((SELECT MAX(id) FROM edges_unified), ?, 0, ?)',
+      params: ['source-career-Marta Dias', WINDOW_SHA256],
     },
   ]);
   await database.run({
