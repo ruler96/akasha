@@ -9,44 +9,11 @@ import {
   estimateModelCost,
   estimateTokens,
   estimateTokensPerRun,
-  fetchOpenRouterModels,
   formatTable,
   mostExpensiveListedPrice,
   summarizeProjection,
-  type ListedModel,
 } from './openrouter-cost';
-
-const MODEL_LIST = {
-  data: [
-    { id: 'openai/gpt-5.4-nano', pricing: { prompt: '0.0000002', completion: '0.00000125' }, supported_parameters: ['reasoning'] },
-    { id: 'anthropic/claude-haiku-5.5', pricing: { prompt: '0.0000001', completion: '0.0000005' }, supported_parameters: ['reasoning'] },
-    { id: 'typesafe/jev-router', pricing: { prompt: '-1', completion: '-1' }, supported_parameters: [] },
-  ],
-};
-
-describe('fetchOpenRouterModels', () => {
-  it('reads per-token prices from the public list without sending a key', async () => {
-    let headers: HeadersInit | undefined;
-    const fetcher: typeof fetch = async (_, init) => {
-      headers = init?.headers;
-      return new Response(JSON.stringify(MODEL_LIST), { status: 200 });
-    };
-    const models = await fetchOpenRouterModels({ fetcher });
-    expect(headers).toBeUndefined();
-    expect(models.get('openai/gpt-5.4-nano')).toEqual({ price: { input: 0.0000002, output: 0.00000125 }, supportsReasoning: true });
-  });
-
-  it('marks price -1 as variable instead of a negative number', async () => {
-    const fetcher: typeof fetch = async () => new Response(JSON.stringify(MODEL_LIST), { status: 200 });
-    const models = await fetchOpenRouterModels({ fetcher });
-    expect(models.get('typesafe/jev-router')).toEqual({ price: null, supportsReasoning: false });
-  });
-
-  it('fails when the list does not respond', async () => {
-    const fetcher: typeof fetch = async () => new Response('', { status: 503 });
-    await expect(fetchOpenRouterModels({ fetcher })).rejects.toThrow('503');
-  });
-});
+import type { ListedModel } from './openrouter-port';
 
 describe('confirmModel', () => {
   it('fails when the model is not in the list', () => {

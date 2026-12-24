@@ -1,4 +1,4 @@
-import type { Random, UserLocale } from '@akasha/core';
+import type { Environment, Random, UserLocale } from '@akasha/core';
 import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
@@ -7,14 +7,7 @@ import type { Keychain } from './keychain';
 import type { startCallbackServer } from './callback-server';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
-import {
-  hasSession,
-  openProgramOfEnvironment,
-  originOfEnvironment,
-  openSession,
-  type OpenedSession,
-  type SessionEnvironment,
-} from './session';
+import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
 import { createProcessSessionLog } from './session-log';
 import { createProcessLock } from './session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
@@ -24,14 +17,14 @@ function announce(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-function browserOpenerOf({ environment }: { environment: SessionEnvironment }): (target: { address: string }) => Promise<void> {
+function browserOpenerOf({ environment }: { environment: Environment }): (target: { address: string }) => Promise<void> {
   return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner: runCommand });
 }
 
 type ProcessSessionInputs = {
   clock: () => number;
   random: Random;
-  environment: SessionEnvironment;
+  environment: Environment;
   keychain: Keychain;
 };
 
@@ -103,7 +96,7 @@ export async function whoamiCommand({
   argv: string[];
   clock: () => number;
   random: Random;
-  environment: SessionEnvironment;
+  environment: Environment;
   keychain: Keychain;
 }): Promise<void> {
   const { isVerbose } = parseWhoamiCommandLine({ argv });

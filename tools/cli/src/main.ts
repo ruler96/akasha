@@ -2,11 +2,11 @@ import { systemClock } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
-import { estimateVerifyUsd } from './adapters/import-cost-adapter';
+import { estimateVerifyUsd } from '@akasha/jev-client';
 import { startCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
-import { pauseFor, processEnvironment, repeatEvery } from './adapters/node-adapters';
+import { nodeEnvironmentOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
@@ -28,7 +28,7 @@ import { failureOutputOf } from './command-failure';
 const clock = systemClock.now;
 const random = systemRandom();
 const recordDigest = nodeRecordDigest();
-const environment = processEnvironment();
+const environment = nodeEnvironmentOf();
 const keychain = createKeychain({
   platform: process.platform,
   runner: runCommand,
@@ -75,7 +75,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
   const finished = await runWithProgress({
     locale,
     clock,
-    repeat: repeatEvery,
+    repeat: nodeRepeatOf(),
     label: Command.Import,
     run: async (progress) => {
       const preparation = await readRestorePreparation({ directory, digest: recordDigest });
@@ -102,7 +102,7 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   const manifest = await runWithProgress({
     locale,
     clock,
-    repeat: repeatEvery,
+    repeat: nodeRepeatOf(),
     label: Command.Export,
     run: async (progress) =>
       runExport({ ...(await openProcessSession({ clock, random, environment, keychain, locale })), ...exportArguments, progress }),
@@ -127,7 +127,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   const report = await runWithProgress({
     locale,
     clock,
-    repeat: repeatEvery,
+    repeat: nodeRepeatOf(),
     label: Command.Import,
     run: async (progress) => {
       const preparation = await prepareImport({ path });
@@ -163,7 +163,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
     const { retried } = await runWithProgress({
       locale,
       clock,
-      repeat: repeatEvery,
+      repeat: nodeRepeatOf(),
       label: Command.Extraction,
       run: async (progress) =>
         runExtractionRetryFailed({ ...(await openProcessSession({ clock, random, environment, keychain, locale })), progress }),
@@ -174,7 +174,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
   const report = await runWithProgress({
     locale,
     clock,
-    repeat: repeatEvery,
+    repeat: nodeRepeatOf(),
     label: Command.Extraction,
     run: async (progress) =>
       runExtractionStatus({ ...(await openProcessSession({ clock, random, environment, keychain, locale })), progress }),
@@ -188,7 +188,7 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
   const report = await runWithProgress({
     locale,
     clock,
-    repeat: repeatEvery,
+    repeat: nodeRepeatOf(),
     label: Command.Verify,
     run: async (progress) =>
       runVerify({
@@ -197,7 +197,7 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
         dryRun,
         includeUnrecorded,
         progress,
-        pause: pauseFor,
+        pause: nodePauseOf(),
       }),
   });
   writeReportOf({ lines: verifyReportLines({ report, dryRun, locale }), locale });
@@ -209,7 +209,7 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
   const report = await runWithProgress({
     locale,
     clock,
-    repeat: repeatEvery,
+    repeat: nodeRepeatOf(),
     label: Command.Move,
     run: async (progress) =>
       runMove({

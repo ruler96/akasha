@@ -1,10 +1,10 @@
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, readdir, rm, stat, truncate } from 'node:fs/promises';
-import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type RequestListener, type ServerResponse } from 'node:http';
 import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { PDF_FIRST_PAGE, type MediaPreparation, type MediaTiler, type PageBatch, type PreparationInput } from '@akasha/media-preparer';
+import { PDF_FIRST_PAGE, type MediaPreparation, type MediaTiler, type PageBatch } from '@akasha/media-preparer';
 import {
   BASE_URL,
   FILE_MODE,
@@ -13,7 +13,6 @@ import {
   INPUT_FILE_NAME,
   INPUT_LABEL,
   JSON_CONTENT_TYPE,
-  MISSING_REQUEST_URL_MESSAGE,
   OFFSET_PARAMETER,
   PreparationStatus,
   RENDITIONS_DIRECTORY_NAME,
@@ -21,8 +20,11 @@ import {
   Route,
   START_BODY_MAX_BYTES,
   UPLOAD_MAX_BYTES,
-  TILES_MAX_BAND_COUNT,
 } from '../constants';
+import type { MediaServer } from '../media-server';
+import { isTilesRequest, routeUrlOf, startRequestGuardOf, type StartRequest } from '../media-rules';
+
+const isStartRequest = startRequestGuardOf({ firstPage: PDF_FIRST_PAGE });
 
 class UploadTooLargeError extends Error {}
 
@@ -38,10 +40,6 @@ function uploadLimitOf({ remainingBytes }: { remainingBytes: number }): Transfor
 }
 
 type Rendition = { name: string; mime: string; size: number; path: string };
-
-type StartRequest = { mime: string; size: number; extractText: boolean; fromPage: number };
-
-type TilesRequest = { mime: string; size: number; bandCount: number };
 
 type ActiveWork = { controller: AbortController; settled: Promise<void> };
 
@@ -87,29 +85,11 @@ async function readJson({ request, maxBytes }: { request: IncomingMessage; maxBy
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-function isSizedRequest(value: unknown): value is { mime: string; size: number } {
-  if (typeof value !== 'object' || value === null) return false;
-  const { mime, size } = value as Record<string, unknown>;
-  return typeof mime === 'string' && typeof size === 'number' && Number.isInteger(size) && size >= 0;
-}
-
-function isStartRequest(value: unknown): value is StartRequest {
-  if (!isSizedRequest(value)) return false;
-  const { extractText, fromPage } = value as Record<string, unknown>;
-  return typeof extractText === 'boolean' && typeof fromPage === 'number' && Number.isInteger(fromPage) && fromPage >= PDF_FIRST_PAGE;
-}
-
-function isTilesRequest(value: unknown): value is TilesRequest {
-  if (!isSizedRequest(value)) return false;
-  const { bandCount } = value as Record<string, unknown>;
-  return typeof bandCount === 'number' && Number.isInteger(bandCount) && bandCount > 0 && bandCount <= TILES_MAX_BAND_COUNT;
-}
-
 function describeFailure(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function createMediaService({
+function mediaListenerOf({
   preparer,
   tiler,
   workDirectory,
@@ -299,8 +279,7 @@ export function createMediaService({
   }
 
   async function route({ request, response }: { request: IncomingMessage; response: ServerResponse }): Promise<void> {
-    if (request.url === undefined) throw new Error(MISSING_REQUEST_URL_MESSAGE);
-    const url = new URL(request.url, BASE_URL);
+    const url = routeUrlOf({ url: request.url, baseUrl: BASE_URL });
     const method = request.method;
     if (method === 'PUT' && url.pathname === Route.Input) {
       const offset = Number(url.searchParams.get(OFFSET_PARAMETER));
@@ -322,5 +301,27 @@ export function createMediaService({
       if (response.headersSent) return response.destroy();
       sendStatus({ response, status: HttpStatus.BadRequest });
     });
+  };
+}
+
+export function mediaServerOf({
+  preparer,
+  tiler,
+  workDirectory,
+  uploadMaxBytes = UPLOAD_MAX_BYTES,
+}: {
+  preparer: MediaPreparation;
+  tiler: MediaTiler;
+  workDirectory: string;
+  uploadMaxBytes?: number;
+}): MediaServer {
+  const server = createServer(mediaListenerOf({ preparer, tiler, workDirectory, uploadMaxBytes }));
+  return {
+    listen: ({ port }) => new Promise<void>((resolve) => server.listen(port, resolve)),
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.closeAllConnections();
+        server.close((error) => (error ? reject(error) : resolve()));
+      }),
   };
 }

@@ -4,9 +4,10 @@ import { ChunkKind, VerificationLanguage } from '@akasha/core';
 import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter';
 import { type Budget, loadBudget, recordSpend, requireBalance } from './budget';
 import { type ChunkKindCorpusRow, type ChunkPrediction, chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
-import { JSON_INDENT, OPENROUTER_BASE_URL, OPENROUTER_SAFETY_MARGIN_USD, OPENROUTER_SPEND_CAP_USD } from './constants';
+import { JSON_INDENT, OPENROUTER_SAFETY_MARGIN_USD, OPENROUTER_SPEND_CAP_USD } from './constants';
 import { durationRecordingFetcherOf, loadOpenRouterKey } from './openrouter';
 import { nodeFetcher } from './adapters/node-adapters';
+import { openRouterAdapterOf } from './adapters/openrouter-adapter';
 import {
   CHUNK_KIND_ANSWER_KEY_PATH,
   CHUNK_KIND_CORPUS_PATH,
@@ -70,10 +71,11 @@ function budgetOf(): Budget {
 
 async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; budget: Budget }): Promise<ChunkPrediction[]> {
   const durations: number[] = [];
+  const fetcher = durationRecordingFetcherOf({ fetcher: nodeFetcher(), durations });
   const judge = openRouterChunkKindJudgeOf({
     apiKey: loadOpenRouterKey(),
-    baseUrl: OPENROUTER_BASE_URL,
-    fetcher: durationRecordingFetcherOf({ fetcher: nodeFetcher(), durations }),
+    baseUrl: openRouterAdapterOf({ fetcher }).baseUrl,
+    fetcher,
   });
   return corpus.reduce<Promise<ChunkPrediction[]>>(async (previous, row) => {
     const predictions = await previous;
@@ -91,10 +93,11 @@ async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; b
 
 async function extractCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; budget: Budget }): Promise<ExtractorPrediction[]> {
   const durations: number[] = [];
+  const fetcher = durationRecordingFetcherOf({ fetcher: nodeFetcher(), durations });
   const extractor = openRouterChunkEdgeExtractorOf({
     apiKey: loadOpenRouterKey(),
-    baseUrl: OPENROUTER_BASE_URL,
-    fetcher: durationRecordingFetcherOf({ fetcher: nodeFetcher(), durations }),
+    baseUrl: openRouterAdapterOf({ fetcher }).baseUrl,
+    fetcher,
   });
   return corpus.reduce<Promise<ExtractorPrediction[]>>(async (previous, row) => {
     const predictions = await previous;

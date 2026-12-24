@@ -1,17 +1,20 @@
-import { RUNS_UNTIL_KILLED_MILLISECONDS } from '../tool-limits-constants';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Environment, Pause } from '@akasha/core';
+import type { HttpFetch } from '../http-port';
 
-export function httpFetchOf(): typeof fetch {
+export function httpFetchOf(): HttpFetch {
   return (input, init) => fetch(input, init);
 }
 
-export function pauseFor({ milliseconds }: { milliseconds: number }): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+export function pauseOf(): Pause {
+  return ({ milliseconds, signal }) => delay(milliseconds, undefined, { signal });
 }
 
-export function processEnvironment(): NodeJS.ProcessEnv {
-  return process.env;
-}
-
-export function ignoresTerminationScriptOf(): string {
-  return `process.on('SIGTERM', () => {}); setInterval(() => {}, ${RUNS_UNTIL_KILLED_MILLISECONDS})`;
+export function environmentOf(): Environment {
+  return {
+    valueOf: ({ name }) => {
+      const value = process.env[name];
+      return value === undefined ? null : value;
+    },
+  };
 }

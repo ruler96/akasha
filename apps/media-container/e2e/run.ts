@@ -1,7 +1,7 @@
 import { systemClock } from '@akasha/core';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
 import { PreparationStatus } from '../src/constants';
-import { httpFetchOf, pauseFor, processEnvironment } from './adapters/node-adapters';
+import { environmentOf, httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { execFile } from 'node:child_process';
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -24,9 +24,12 @@ import {
   STRESS_CONTAINER_COUNT,
   STRESS_FIXTURE,
   STRESS_FLAG,
+  NEVER_ABORTED_SIGNAL,
 } from './constants';
 
 const httpFetch = httpFetchOf();
+const environment = environmentOf();
+const pause = pauseOf();
 const execute = promisify(execFile);
 
 type ManifestEntry = { file: string; mime: string; size: number; durationSeconds: number | null };
@@ -72,14 +75,14 @@ async function waitUntil<T>({ read, isReady }: { read: () => Promise<T>; isReady
   while (systemClock.now() < deadline) {
     const value = await read().catch(() => null);
     if (value !== null && isReady(value)) return value;
-    await pauseFor({ milliseconds: POLL_INTERVAL_MILLISECONDS });
+    await pause({ milliseconds: POLL_INTERVAL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
   }
   throw new Error('timed out waiting for the container');
 }
 
 async function buildImage(): Promise<void> {
-  const requestedPlatform = processEnvironment().E2E_PLATFORM;
-  const platform = requestedPlatform === undefined ? nativePlatform() : requestedPlatform;
+  const requestedPlatform = environment.valueOf({ name: 'E2E_PLATFORM' });
+  const platform = requestedPlatform === null ? nativePlatform() : requestedPlatform;
   await execute('docker', ['build', '--build-arg', `PLATFORM=${platform}`, '-t', IMAGE_TAG, '-f', 'Dockerfile', '.'], {
     maxBuffer: 64 * MEBIBYTE,
   });

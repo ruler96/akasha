@@ -125,7 +125,14 @@ const COMPOSITION_ROOTS = [
   'apps/media-container/e2e/tool-limits.ts',
   'apps/media-container/e2e/tool-limits-probe.ts',
 ];
-const ADAPTER_IMPORT_ROOTS = [...COMPOSITION_ROOTS, 'tools/cli/src/main.ts'];
+const ADAPTER_IMPORT_ROOTS = [
+  ...COMPOSITION_ROOTS,
+  'tools/cli/src/main.ts',
+  'tools/benchmark/src/estimate-cost.ts',
+  'tools/benchmark/src/run-openrouter-benchmark.ts',
+  'tools/benchmark/src/run-chunk-kind-benchmark.ts',
+  'tools/benchmark/src/run-jev-benchmark.ts',
+];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/', 'tools/benchmark/src/', 'tools/recall-eval/src/', 'tools/docs-check/src/'];
 const SYSTEM_EXPORT_PATTERN = /^export (?:const|function) (system[A-Z]\w*)\b/gm;
 const SYSTEM_PREFIX = 'system';
@@ -186,7 +193,16 @@ const CORE_ADAPTER_ROLE_DETAIL = 'declares the adapter role in libs/core';
 const ADAPTER_PLACEMENT_DETAIL = 'placed outside apps, tools and the adapter package';
 const ADAPTER_FOLDER_DETAIL = 'named like an adapter outside an adapters folder';
 const ADAPTER_EXPORT_DETAIL = 'exports more than factory functions';
-const PORT_ENFORCED_ADAPTER_ROOTS = ['apps/server/src/adapters/', 'apps/server/scripts/adapters/', 'apps/server/e2e/adapters/'];
+const PORT_ENFORCED_ADAPTER_ROOTS = [
+  'apps/server/src/adapters/',
+  'apps/server/scripts/adapters/',
+  'apps/server/e2e/adapters/',
+  'apps/media-container/src/adapters/',
+  'apps/media-container/e2e/adapters/',
+  'tools/benchmark/src/adapters/',
+  'tools/cli/src/adapters/',
+  'tools/recall-eval/src/adapters/',
+];
 const ADAPTER_PORT_DETAIL = 'exports a function or class that is not a port of the domain';
 const ADAPTER_CORE_NAME_DETAIL = 'named like an adapter inside libs/core';
 const STORE_PACKAGE = '@akasha/store-sqlite';
@@ -643,6 +659,34 @@ export function hostViolationsOf({ file, text }: { file: string; text: string })
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => sourceHostsOf({ node }))
     .map((detail) => ({ file, rule: Rule.Host, detail }));
+}
+
+const VENDOR_HOST_LIST_FILES = ['libs/processors/src/external-processors.ts', 'libs/processors/src/typesafe-url.ts'];
+const VENDOR_HOST_DETAIL = 'registered vendor host outside an adapter';
+
+export function vendorHostViolationsOf({
+  file,
+  text,
+  adapterDirectories,
+}: {
+  file: string;
+  text: string;
+  adapterDirectories: string[];
+}): Violation[] {
+  const isVendorScope = [APP_PREFIX, PRODUCT_LIB_PREFIX, TOOL_PREFIX].some((prefix) => file.startsWith(prefix));
+  const isInAdapterPackage = !file.startsWith(TOOL_PREFIX) && isInAdapterDirectory({ file, adapterDirectories });
+  const isInAdapter = ADAPTERS_FOLDER_PATTERN.test(file) || isInAdapterPackage;
+  if (!isVendorScope || !SOURCE_PATTERN.test(file) || !isProductionSource({ file }) || isInAdapter) return [];
+  if (VENDOR_HOST_LIST_FILES.includes(file)) return [];
+  return descendantsOf({ node: sourceOf({ file, text }) })
+    .flatMap((node) => registeredVendorHostsOf({ node }))
+    .map((host) => ({ file, rule: Rule.Host, detail: `${host}: ${VENDOR_HOST_DETAIL}` }));
+}
+
+function registeredVendorHostsOf({ node }: { node: ts.Node }): string[] {
+  if (!isStaticString(node) || !URL.canParse(node.text)) return [];
+  const { host } = new URL(node.text);
+  return REGISTERED_PROCESSOR_HOSTS.includes(host) ? [host] : [];
 }
 
 function allStringsOf({ value }: { value: unknown }): string[] {
@@ -1547,6 +1591,7 @@ export function checkRepository({ root }: { root: string }): Report {
   const violations = [
     ...sources.flatMap(({ file, text }) => [
       ...hostViolationsOf({ file, text }),
+      ...vendorHostViolationsOf({ file, text, adapterDirectories }),
       ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),
     ]),
     ...manifests.flatMap(({ file, text }) => packageRoleViolationsOf({ file, text })),

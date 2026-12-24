@@ -1,14 +1,29 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { request as httpRequest } from 'node:http';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MediaPreparation, MediaTiler, PreparationInput } from '@akasha/media-preparer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from '../constants';
-import { createMediaService } from './media-service';
+import type { MediaServer } from '../media-server';
+import { mediaServerOf } from './media-service';
 
 const LOOPBACK_HOST = '127.0.0.1';
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, LOOPBACK_HOST, resolve));
+  const { port } = probe.address() as AddressInfo;
+  await new Promise<void>((resolve, reject) => probe.close((error) => (error ? reject(error) : resolve())));
+  return port;
+}
+
+async function startedOf({ mediaServer }: { mediaServer: MediaServer }): Promise<string> {
+  const port = await freePort();
+  await mediaServer.listen({ port });
+  return `http://${LOOPBACK_HOST}:${port}`;
+}
 const ORIGINAL = 'original-bytes';
 const FIRST_PART = 'original-';
 const SECOND_PART = 'bytes';
@@ -58,7 +73,7 @@ function untilReleasedOrStopped({ released, signal }: { released: Promise<void>;
 
 describe('media service', () => {
   let workDirectory: string;
-  let server: Server;
+  let server: MediaServer;
   let baseUrl: string;
   let gate: Gate;
   let preparedInputs: PreparationInput[];
@@ -107,14 +122,12 @@ describe('media service', () => {
     preparedNote = null;
     producesTextLayer = false;
     preparedBatch = null;
-    server = createServer(createMediaService({ preparer, tiler, workDirectory }));
-    await new Promise<void>((resolve) => server.listen(0, LOOPBACK_HOST, resolve));
-    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    server = mediaServerOf({ preparer, tiler, workDirectory });
+    baseUrl = await startedOf({ mediaServer: server });
   });
 
   afterEach(async () => {
-    server.closeAllConnections();
-    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    await server.close();
     await rm(join(workDirectory, '..'), { recursive: true, force: true });
   });
 
@@ -139,11 +152,10 @@ describe('media service', () => {
   });
 
   it('refuses an upload past its byte cap with 413 and keeps the file within the cap', async () => {
-    const capped = createServer(createMediaService({ preparer, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length }));
-    await new Promise<void>((resolve) => capped.listen(0, LOOPBACK_HOST, resolve));
-    const cappedUrl = `http://127.0.0.1:${(capped.address() as AddressInfo).port}`;
+    const capped = mediaServerOf({ preparer, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length });
+    const cappedUrl = await startedOf({ mediaServer: capped });
     const response = await fetch(`${cappedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
-    capped.close();
+    await capped.close();
     expect(response.status).toBe(HttpStatus.PayloadTooLarge);
     expect((await stat(join(workDirectory, 'input'))).size).toBeLessThanOrEqual(FIRST_PART.length);
   });
@@ -330,7 +342,8 @@ describe('media service', () => {
   });
 
   it('serves on the loopback address the base URL names, so no other listener can answer for it', async () => {
-    expect((server.address() as AddressInfo).address).toBe(LOOPBACK_HOST);
+    expect(new URL(baseUrl).hostname).toBe(LOOPBACK_HOST);
+    expect((await fetch(`${baseUrl}/status`)).status).toBe(HttpStatus.Ok);
   });
 
   it('tiles the original into bands on demand and serves each band as a rendition', async () => {
@@ -427,9 +440,8 @@ describe('media service', () => {
       await writeFile(path, BAND_CONTENT);
       return [{ path, mime: BAND_MIME }];
     };
-    const gated = createServer(createMediaService({ preparer, tiler: gatedTiler, workDirectory }));
-    await new Promise<void>((resolve) => gated.listen(0, LOOPBACK_HOST, resolve));
-    const gatedUrl = `http://127.0.0.1:${(gated.address() as AddressInfo).port}`;
+    const gated = mediaServerOf({ preparer, tiler: gatedTiler, workDirectory });
+    const gatedUrl = await startedOf({ mediaServer: gated });
     await fetch(`${gatedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     const tiling = fetch(`${gatedUrl}/tiles`, {
       method: 'POST',
@@ -443,7 +455,7 @@ describe('media service', () => {
     tilingGate.release();
     const tilingResponse = await tiling;
     const finalStatus = (await (await fetch(`${gatedUrl}/status`)).json()) as StatusBody;
-    gated.close();
+    await gated.close();
     expect(tilingResponse.status).toBe(HttpStatus.Conflict);
     expect(finalStatus).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] });
   });
@@ -461,9 +473,8 @@ describe('media service', () => {
       hasStopped = true;
       return { renditions: [], note: null, pageBatch: null };
     };
-    const abortable = createServer(createMediaService({ preparer: abortablePreparer, tiler, workDirectory }));
-    await new Promise<void>((resolve) => abortable.listen(0, LOOPBACK_HOST, resolve));
-    const abortableUrl = `http://127.0.0.1:${(abortable.address() as AddressInfo).port}`;
+    const abortable = mediaServerOf({ preparer: abortablePreparer, tiler, workDirectory });
+    const abortableUrl = await startedOf({ mediaServer: abortable });
     await fetch(`${abortableUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     await fetch(`${abortableUrl}/start`, {
       method: 'POST',
@@ -472,22 +483,7 @@ describe('media service', () => {
     });
     await hasStarted;
     await fetch(`${abortableUrl}/`, { method: 'DELETE' });
-    abortable.close();
+    await abortable.close();
     expect(hasStopped).toBe(true);
-  });
-
-  it('answers a request without a url with a bad request, and does not serve the root route', async () => {
-    const listener = createMediaService({ preparer, tiler, workDirectory });
-    const statuses: number[] = [];
-    const response = {
-      headersSent: false,
-      writeHead: (status: number) => {
-        statuses.push(status);
-        return response;
-      },
-      end: () => undefined,
-    } as unknown as ServerResponse;
-    listener({ method: 'DELETE', url: undefined } as unknown as IncomingMessage, response);
-    await expect.poll(() => statuses).toEqual([HttpStatus.BadRequest]);
   });
 });

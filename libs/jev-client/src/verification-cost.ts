@@ -27,3 +27,9 @@ export function verificationRequestCostUsd({ texts, language }: { texts: string[
     .map((text) => estimateJevCostUsd({ body: verifierBodyOf({ text, language, characterLimit: VERIFIER_CHARACTER_LIMIT }) }))
     .reduce((sum, cost) => sum + cost, 0);
 }
+
+export type VerifiableItem = { verify: boolean; textLength: number };
+
+export function estimateVerifyUsd({ items }: { items: VerifiableItem[] }): number {
+  return verificationCostUsd({ textLengths: items.filter((item) => item.verify).map((item) => item.textLength) });
+}

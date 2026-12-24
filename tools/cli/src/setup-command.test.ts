@@ -8,6 +8,7 @@ import { createFakeKeychain } from './fake-keychain';
 import { createTemporaryLock } from './fake-session-lock';
 import { installPlugin, parseSetupCommandLine, runSetup } from './setup-command';
 import { fakeRandom } from './fake-random';
+import { fakeEnvironmentOf } from './fake-environment';
 
 const MARKETPLACE = 'ruler96/akasha';
 
@@ -105,7 +106,7 @@ describe('setup', () => {
       lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
       clock: systemClock.now,
       fetcher: server.fetcher,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       isInteractive: true,
       openBrowser,
       announce: (line: string) => lines.push(line),

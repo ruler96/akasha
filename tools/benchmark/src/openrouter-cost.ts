@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { CHARACTERS_PER_TOKEN, TOKENS_PER_MILLION, type GoldItem } from '@akasha/core';
 import {
   BATCH_SIZE,
@@ -7,20 +6,14 @@ import {
   ESTIMATED_SUMMARY_CHARACTERS,
   ESTIMATED_SUMMARY_FILLER,
   ITEMS_PER_THOUSAND,
-  OPENROUTER_MODELS_URL,
-  OPENROUTER_VARIABLE_PRICE,
   OpenRouterModel,
-  REASONING_PARAMETER,
   VARIABLE_PRICE_TEXT,
 } from './constants';
 import { toInputItem } from './input';
 import { buildSystemInstruction, buildUserMessage } from './classification.prompt';
 import { PERSONA } from './persona';
 import { required } from './required';
-
-export type PricePerToken = { input: number; output: number };
-
-export type ListedModel = { price: PricePerToken | null; supportsReasoning: boolean };
+import type { ListedModel, PricePerToken } from './openrouter-port';
 
 export type ModelEstimate = {
   model: OpenRouterModel;
@@ -45,33 +38,6 @@ const TABLE_HEADER = [
   'US$ total',
   'US$/1k items',
 ];
-
-const modelListSchema = z.object({
-  data: z.array(
-    z.object({
-      id: z.string(),
-      pricing: z.object({ prompt: z.string(), completion: z.string() }),
-      supported_parameters: z.array(z.string()),
-    }),
-  ),
-});
-
-export async function fetchOpenRouterModels({ fetcher }: { fetcher: typeof fetch }): Promise<Map<string, ListedModel>> {
-  const response = await fetcher(OPENROUTER_MODELS_URL);
-  if (!response.ok) throw new Error(`OpenRouter model list responded ${response.status}`);
-  const list = modelListSchema.parse(await response.json());
-  return new Map(
-    list.data.map((model): [string, ListedModel] => {
-      const input = Number(model.pricing.prompt);
-      const output = Number(model.pricing.completion);
-      const variablePrice = input === OPENROUTER_VARIABLE_PRICE || output === OPENROUTER_VARIABLE_PRICE;
-      return [
-        model.id,
-        { price: variablePrice ? null : { input, output }, supportsReasoning: model.supported_parameters.includes(REASONING_PARAMETER) },
-      ];
-    }),
-  );
-}
 
 export function confirmModel({ models, model }: { models: Map<string, ListedModel>; model: OpenRouterModel }): ListedModel {
   const listed = models.get(model);

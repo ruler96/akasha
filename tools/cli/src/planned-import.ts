@@ -1,4 +1,4 @@
-import type { Random } from '@akasha/core';
+import type { Environment, Random } from '@akasha/core';
 import type { Keychain } from './keychain';
 import { runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
@@ -9,7 +9,7 @@ import type { ImportReport } from './import-command';
 import type { Preparation } from './import-plan';
 import { localPreparerOf } from './local-preparer';
 import { type ProgressReporter } from './progress';
-import { processLockOf, type SessionEnvironment } from './session';
+import { processLockOf } from './session';
 
 export async function runPlannedImport({
   preparation,
@@ -35,7 +35,7 @@ export async function runPlannedImport({
   progress: ProgressReporter;
   locale: string;
   clock: () => number;
-  environment: SessionEnvironment;
+  environment: Environment;
   platform: string;
   keychain: Keychain;
   random: Random;

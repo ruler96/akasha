@@ -2,7 +2,6 @@ import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock } from '@akasha/core';
 import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ignoresTerminationScriptOf } from './adapters/node-adapters';
 import {
   commandRunnerOf,
   createMediaPreparer,
@@ -16,6 +15,7 @@ import {
   FIXTURE_DIRECTORY_IN_CONTAINER,
   FixtureName,
   HOLDS_OUTPUT_AFTER_PARENT_STOPS,
+  IGNORES_TERMINATION_SCRIPT,
   PREPARATION_TIMEOUT_MILLISECONDS,
   PROBE_TIMEOUT_MILLISECONDS,
   ProbeScenario,
@@ -60,7 +60,7 @@ async function renditionMimesOf({ name, mime, extractText }: { name: FixtureName
 
 async function main(): Promise<void> {
   const results = {
-    [ProbeScenario.IgnoresTermination]: await stoppedOutcomeOf({ program: 'node', args: ['-e', ignoresTerminationScriptOf()] }),
+    [ProbeScenario.IgnoresTermination]: await stoppedOutcomeOf({ program: 'node', args: ['-e', IGNORES_TERMINATION_SCRIPT] }),
     [ProbeScenario.HoldsOutput]: await stoppedOutcomeOf({ program: 'sh', args: ['-c', HOLDS_OUTPUT_AFTER_PARENT_STOPS] }),
     [ProbeScenario.OversizedOutput]: await oversizedFailureOf(),
     [ProbeScenario.CorruptVideo]: await renditionMimesOf({ name: FixtureName.CorruptVideo, mime: 'video/mp4', extractText: false }),

@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaType, Sensitivity, systemClock } from '@akasha/core';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
-import { processEnvironment, repeatEvery } from '../src/adapters/node-adapters';
+import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
 import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
 import { MEDIA_DIRECTORY, SEND_BATCHES_PHASE } from '../src/constants';
 import { DEFAULT_LOCALE, OutputTextKey, outputTextOf } from '@akasha/core';
@@ -49,17 +49,18 @@ const serverUrl = requiredVariable('AKASHA_MATRIX_SERVER');
 const toolState = requiredVariable('AKASHA_MATRIX_TOOLS') === ToolState.Present ? ToolState.Present : ToolState.Absent;
 
 function requiredVariable(name: string): string {
-  const value = processEnvironment()[name];
-  if (value === undefined || value.length === 0) throw new Error(`${name} is not set`);
+  const value = nodeEnvironmentOf().valueOf({ name });
+  if (value === null || value.length === 0) throw new Error(`${name} is not set`);
   return value;
 }
 
 function cleanEnvironment(): NodeJS.ProcessEnv {
-  const environment: NodeJS.ProcessEnv = {};
-  CLEAN_ENVIRONMENT_KEYS.forEach((key) => {
-    environment[key] = processEnvironment()[key];
+  const entries = CLEAN_ENVIRONMENT_KEYS.flatMap((key) => {
+    const value = nodeEnvironmentOf().valueOf({ name: key });
+    if (value === null) return [];
+    return [[key, value]];
   });
-  return environment;
+  return Object.fromEntries(entries);
 }
 
 function baseEnvironment(): NodeJS.ProcessEnv {
@@ -250,7 +251,7 @@ function cliScenarios(): Scenario[] {
       name: 'whoami-without-credentials-says-how-to-sign-in',
       group: ScenarioGroup.Cli,
       run: async () => {
-        const outcome = akasha({ args: ['whoami'], environment: { PATH: processEnvironment().PATH } });
+        const outcome = akasha({ args: ['whoami'], environment: cleanEnvironment() });
         return verdict({
           condition: outcome.status !== 0 && outcome.stderr.includes('Not signed in'),
           detail: 'whoami without token',
@@ -870,7 +871,7 @@ function runInterrupted({
   return new Promise((resolve, reject) => {
     const child = spawn('akasha', args, { env: environment });
     let collected = '';
-    const watch = repeatEvery({
+    const watch = nodeRepeatOf()({
       milliseconds: INTERRUPT_POLL_MILLISECONDS,
       run: () => {
         if (isReached(collected)) child.kill('SIGKILL');

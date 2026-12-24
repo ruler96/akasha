@@ -25,6 +25,7 @@ import {
 } from './session';
 import type { SessionLock } from './session-lock';
 import { fakeRandom } from './fake-random';
+import { fakeEnvironmentOf } from './fake-environment';
 
 const HOST = 'akasha.example';
 const NO_PAUSE = async (): Promise<void> => undefined;
@@ -46,7 +47,7 @@ beforeEach(async () => {
 describe('session', () => {
   it('uses AKASHA_TOKEN as is and never touches the keychain', async () => {
     const keychain = createFakeKeychain();
-    const environment = { AKASHA_URL: `${ORIGIN}/mcp`, AKASHA_TOKEN: 'ci-token' };
+    const environment = fakeEnvironmentOf({ values: { AKASHA_URL: `${ORIGIN}/mcp`, AKASHA_TOKEN: 'ci-token' } });
     const { session } = await openSession({
       clock: systemClock.now,
       lock,
@@ -61,13 +62,13 @@ describe('session', () => {
   });
 
   it('never derives a session for a plain http address, so the token is not sent in clear', () => {
-    const environment = { AKASHA_URL: 'http://akasha.example/mcp', AKASHA_TOKEN: 'ci-token' };
+    const environment = fakeEnvironmentOf({ values: { AKASHA_URL: 'http://akasha.example/mcp', AKASHA_TOKEN: 'ci-token' } });
     expect(() => originOfEnvironment({ environment })).toThrow('https');
     expect(() => sessionFromEnvironment({ environment })).toThrow('https');
   });
 
   it.each([ORIGIN, `${ORIGIN}/mcp`, `${ORIGIN}/mcp/`])('derives the MCP address from AKASHA_URL given as %s', async (address) => {
-    const environment = { AKASHA_URL: address, AKASHA_TOKEN: 'ci-token' };
+    const environment = fakeEnvironmentOf({ values: { AKASHA_URL: address, AKASHA_TOKEN: 'ci-token' } });
     const { session } = await openSession({
       clock: systemClock.now,
       lock,
@@ -85,7 +86,7 @@ describe('session', () => {
       openSession({
         clock: systemClock.now,
         lock,
-        environment: {},
+        environment: fakeEnvironmentOf({ values: {} }),
         origin: ORIGIN,
         keychain: createFakeKeychain(),
         fetcher: createFakeAuthServer().fetcher,
@@ -100,7 +101,7 @@ describe('session', () => {
     const { session } = await openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain,
       fetcher: server.fetcher,
@@ -117,7 +118,7 @@ describe('session', () => {
     let now = 0;
     const { session, fetcher } = await openSession({
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: server.fetcher,
@@ -137,7 +138,7 @@ describe('session', () => {
     const { session, fetcher } = await openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: server.fetcher,
@@ -155,7 +156,7 @@ describe('session', () => {
     const { session, fetcher } = await openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: server.fetcher,
@@ -169,7 +170,14 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
-    await openSession({ clock: systemClock.now, lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
+    await openSession({
+      clock: systemClock.now,
+      lock,
+      environment: fakeEnvironmentOf({ values: {} }),
+      origin: ORIGIN,
+      keychain,
+      fetcher: server.fetcher,
+    });
     expect(keychain.events).toEqual(['write:refresh-1']);
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
   });
@@ -180,7 +188,14 @@ describe('session', () => {
     const keychain = createFakeKeychain({ failWrites: true });
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
     await expect(
-      openSession({ clock: systemClock.now, lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher }),
+      openSession({
+        clock: systemClock.now,
+        lock,
+        environment: fakeEnvironmentOf({ values: {} }),
+        origin: ORIGIN,
+        keychain,
+        fetcher: server.fetcher,
+      }),
     ).rejects.toThrow('akasha login');
     expect(server.requests.filter(({ path }) => path === '/mcp')).toEqual([]);
   });
@@ -193,7 +208,7 @@ describe('session', () => {
     const failure = openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: busy,
@@ -206,10 +221,24 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
-    await openSession({ clock: systemClock.now, lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
+    await openSession({
+      clock: systemClock.now,
+      lock,
+      environment: fakeEnvironmentOf({ values: {} }),
+      origin: ORIGIN,
+      keychain,
+      fetcher: server.fetcher,
+    });
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
     await expect(
-      openSession({ clock: systemClock.now, lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher }),
+      openSession({
+        clock: systemClock.now,
+        lock,
+        environment: fakeEnvironmentOf({ values: {} }),
+        origin: ORIGIN,
+        keychain,
+        fetcher: server.fetcher,
+      }),
     ).rejects.toThrow('akasha login');
   });
 
@@ -219,7 +248,7 @@ describe('session', () => {
     const { session, fetcher } = await openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: server.fetcher,
@@ -234,7 +263,16 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
     const sessions = await Promise.all(
-      [1, 2].map(() => openSession({ clock: systemClock.now, lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })),
+      [1, 2].map(() =>
+        openSession({
+          clock: systemClock.now,
+          lock,
+          environment: fakeEnvironmentOf({ values: {} }),
+          origin: ORIGIN,
+          keychain,
+          fetcher: server.fetcher,
+        }),
+      ),
     );
     expect(server.isGrantRevoked()).toBe(false);
     expect(new Set(sessions.map(({ session }) => session.token)).size).toBe(2);
@@ -246,7 +284,16 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
     const opened = await Promise.all(
-      [1, 2].map(() => openSession({ clock: systemClock.now, lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })),
+      [1, 2].map(() =>
+        openSession({
+          clock: systemClock.now,
+          lock,
+          environment: fakeEnvironmentOf({ values: {} }),
+          origin: ORIGIN,
+          keychain,
+          fetcher: server.fetcher,
+        }),
+      ),
     );
     server.revokeAccessTokens();
     const texts = await Promise.all(
@@ -259,7 +306,7 @@ describe('session', () => {
 });
 
 describe('whether a session exists', () => {
-  const ENVIRONMENT_TOKEN = { AKASHA_URL: ORIGIN, AKASHA_TOKEN: 'token' };
+  const ENVIRONMENT_TOKEN = fakeEnvironmentOf({ values: { AKASHA_URL: ORIGIN, AKASHA_TOKEN: 'token' } });
 
   it('is true with a token in the environment, without reading the keychain', async () => {
     const keychain = createFakeKeychain();
@@ -268,11 +315,13 @@ describe('whether a session exists', () => {
   });
 
   it('is true when the keychain holds the refresh token of the origin', async () => {
-    expect(await hasSession({ environment: {}, origin: ORIGIN, keychain: signedInKeychain() })).toBe(true);
+    expect(await hasSession({ environment: fakeEnvironmentOf({ values: {} }), origin: ORIGIN, keychain: signedInKeychain() })).toBe(true);
   });
 
   it('is false with no token in the environment and nothing in the keychain', async () => {
-    expect(await hasSession({ environment: {}, origin: ORIGIN, keychain: createFakeKeychain() })).toBe(false);
+    expect(await hasSession({ environment: fakeEnvironmentOf({ values: {} }), origin: ORIGIN, keychain: createFakeKeychain() })).toBe(
+      false,
+    );
   });
 });
 
@@ -284,7 +333,7 @@ describe('session attempts log and lost responses', () => {
     await openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: server.fetcher,
@@ -303,7 +352,7 @@ describe('session attempts log and lost responses', () => {
     await openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain,
       fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
@@ -319,7 +368,7 @@ describe('session attempts log and lost responses', () => {
     await openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain,
       fetcher: providerFetcherOf({
@@ -338,7 +387,7 @@ describe('session attempts log and lost responses', () => {
     const lost = openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: providerFetcherOf({
@@ -357,7 +406,7 @@ describe('session attempts log and lost responses', () => {
     const lost = openSession({
       clock: systemClock.now,
       lock,
-      environment: {},
+      environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain,
       fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
@@ -385,10 +434,14 @@ function timingOutOnce({ inner, delivered }: { inner: Fetcher; delivered: boolea
 
 describe('test overrides of the environment', () => {
   it('keeps the production keychain service and the system open program unless the environment names others', () => {
-    expect(keychainServiceOfEnvironment({ environment: {} })).toBe('akasha');
-    expect(openProgramOfEnvironment({ environment: {} })).toBe('/usr/bin/open');
-    expect(keychainServiceOfEnvironment({ environment: { AKASHA_KEYCHAIN_SERVICE: '' } })).toBe('akasha');
-    expect(keychainServiceOfEnvironment({ environment: { AKASHA_KEYCHAIN_SERVICE: 'akasha-test' } })).toBe('akasha-test');
-    expect(openProgramOfEnvironment({ environment: { AKASHA_OPEN_PROGRAM: '/usr/bin/true' } })).toBe('/usr/bin/true');
+    expect(keychainServiceOfEnvironment({ environment: fakeEnvironmentOf({ values: {} }) })).toBe('akasha');
+    expect(openProgramOfEnvironment({ environment: fakeEnvironmentOf({ values: {} }) })).toBe('/usr/bin/open');
+    expect(keychainServiceOfEnvironment({ environment: fakeEnvironmentOf({ values: { AKASHA_KEYCHAIN_SERVICE: '' } }) })).toBe('akasha');
+    expect(keychainServiceOfEnvironment({ environment: fakeEnvironmentOf({ values: { AKASHA_KEYCHAIN_SERVICE: 'akasha-test' } }) })).toBe(
+      'akasha-test',
+    );
+    expect(openProgramOfEnvironment({ environment: fakeEnvironmentOf({ values: { AKASHA_OPEN_PROGRAM: '/usr/bin/true' } }) })).toBe(
+      '/usr/bin/true',
+    );
   });
 });

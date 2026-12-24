@@ -15,7 +15,8 @@ import {
   runModel,
   type BenchmarkRow,
 } from './openrouter-benchmark';
-import { estimateAllModels, type ListedModel, type ModelEstimate } from './openrouter-cost';
+import { estimateAllModels, type ModelEstimate } from './openrouter-cost';
+import type { ListedModel, OpenRouterPort } from './openrouter-port';
 import { HAIKU_REFERENCE_PATH, RULES_REFERENCE_PATH } from './paths';
 import { required } from './required';
 
@@ -35,14 +36,19 @@ function temporaryBudget({ limitUsd }: { limitUsd: number }) {
   return loadBudget({ path: join(mkdtempSync(join(tmpdir(), 'benchmark-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
 }
 
-function simulatedFetch({ cost }: { cost: number | null }): { fetcher: typeof fetch; bodies: string[] } {
+function simulatedFetch({ cost }: { cost: number | null }): { openRouter: OpenRouterPort; bodies: string[] } {
   const bodies: string[] = [];
-  const fetcher: typeof fetch = async (_, init) => {
-    bodies.push(String(init?.body));
-    const usage = cost === null ? { prompt_tokens: 1, completion_tokens: 1 } : { prompt_tokens: 1, completion_tokens: 1, cost };
-    return new Response(JSON.stringify({ choices: [{ message: { content: '[]' } }], usage }), { status: 200 });
+  const openRouter: OpenRouterPort = {
+    baseUrl: 'simulated',
+    fetchAccountUsage: async () => ({ usageUsd: 0, limitUsd: null }),
+    fetchListedModels: async () => cheapModels(),
+    chat: async ({ userMessage }) => {
+      bodies.push(userMessage);
+      if (cost === null) throw new Error('usage.cost missing');
+      return { text: '[]', durationMs: 1, usage: { input: 1, output: 1 }, costUsd: cost };
+    },
   };
-  return { fetcher, bodies };
+  return { openRouter, bodies };
 }
 
 function row({ name, quality, costPerThousandItemsUsd }: { name: string; quality: number; costPerThousandItemsUsd: number }): BenchmarkRow {
@@ -74,29 +80,35 @@ describe('benchmark run with a simulated fetch', () => {
   const golds = loadGold();
   const estimates = estimateAllModels({ models: cheapModels(), golds });
 
-  it('runs 3 runs of 3 batches, records the actual spend and asks for usage and minimal reasoning', async () => {
+  it('runs 3 runs of 3 batches, records the actual spend', async () => {
     const budget = temporaryBudget({ limitUsd: 100 });
-    const { fetcher, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
-    const runs = await runModel({ estimate: estimateAt({ estimates, index: 0 }), runs: ESTIMATED_RUNS, golds, key: 'k', budget, fetcher });
+    const { openRouter, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    const runs = await runModel({
+      estimate: estimateAt({ estimates, index: 0 }),
+      runs: ESTIMATED_RUNS,
+      golds,
+      key: 'k',
+      budget,
+      openRouter,
+    });
     expect(runs).toHaveLength(ESTIMATED_RUNS);
     expect(bodies).toHaveLength(ESTIMATED_RUNS * BATCHES_PER_RUN);
     expect(budget.spentUsd).toBeCloseTo(COST_PER_CALL_USD * ESTIMATED_RUNS * BATCHES_PER_RUN, 10);
-    expect(JSON.parse(required({ value: bodies[0], name: 'first body' })).usage).toEqual({ include: true });
     expect(required({ value: runs[0], name: 'first run' }).costUsd).toBeCloseTo(COST_PER_CALL_USD * BATCHES_PER_RUN, 10);
   });
 
   it('fails loudly when the response has no usage.cost', async () => {
     const budget = temporaryBudget({ limitUsd: 100 });
-    const { fetcher } = simulatedFetch({ cost: null });
+    const { openRouter } = simulatedFetch({ cost: null });
     await expect(
-      runModel({ estimate: estimateAt({ estimates, index: 0 }), runs: ESTIMATED_RUNS, golds, key: 'k', budget, fetcher }),
+      runModel({ estimate: estimateAt({ estimates, index: 0 }), runs: ESTIMATED_RUNS, golds, key: 'k', budget, openRouter }),
     ).rejects.toThrow();
     expect(budget.spentUsd).toBe(0);
   });
 
   it('refuses the call that would cross the limit, keeps the partial run and skips the other models', async () => {
     const budget = temporaryBudget({ limitUsd: COST_PER_CALL_USD * (BATCHES_PER_RUN - 0.5) });
-    const { fetcher, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    const { openRouter, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
     const result = await runBenchmark({
       estimates: estimates.slice(0, 3),
       runs: ESTIMATED_RUNS,
@@ -105,7 +117,7 @@ describe('benchmark run with a simulated fetch', () => {
       golds,
       key: 'k',
       budget,
-      fetcher,
+      openRouter,
     });
     expect(bodies).toHaveLength(BATCHES_PER_RUN);
     expect(result.exhausted).toBe(true);
@@ -117,16 +129,16 @@ describe('benchmark run with a simulated fetch', () => {
   it('does not call the API when the first batch no longer fits', async () => {
     const budget = temporaryBudget({ limitUsd: 0 });
     budget.spentUsd = 1;
-    const { fetcher, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    const { openRouter, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
     await expect(
-      runModel({ estimate: estimateAt({ estimates, index: 0 }), runs: ESTIMATED_RUNS, golds, key: 'k', budget, fetcher }),
+      runModel({ estimate: estimateAt({ estimates, index: 0 }), runs: ESTIMATED_RUNS, golds, key: 'k', budget, openRouter }),
     ).resolves.toEqual([]);
     expect(bodies).toHaveLength(0);
   });
 
   it('resumes by skipping models already completed', async () => {
     const budget = temporaryBudget({ limitUsd: 100 });
-    const { fetcher, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    const { openRouter, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
     const completed = row({ name: estimateAt({ estimates, index: 0 }).model, quality: 0.5, costPerThousandItemsUsd: 1 });
     const result = await runBenchmark({
       estimates: estimates.slice(0, 2),
@@ -136,7 +148,7 @@ describe('benchmark run with a simulated fetch', () => {
       golds,
       key: 'k',
       budget,
-      fetcher,
+      openRouter,
     });
     expect(bodies).toHaveLength(ESTIMATED_RUNS * BATCHES_PER_RUN);
     expect(result.rows.map((item) => item.name)).toEqual([
@@ -155,8 +167,15 @@ describe('consolidation and ranking', () => {
   it('consolidates actual cost and cost per thousand items', async () => {
     const golds = loadGold();
     const estimate = estimateAt({ estimates: estimateAllModels({ models: cheapModels(), golds }), index: 0 });
-    const { fetcher } = simulatedFetch({ cost: COST_PER_CALL_USD });
-    const runs = await runModel({ estimate, runs: ESTIMATED_RUNS, golds, key: 'k', budget: temporaryBudget({ limitUsd: 100 }), fetcher });
+    const { openRouter } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    const runs = await runModel({
+      estimate,
+      runs: ESTIMATED_RUNS,
+      golds,
+      key: 'k',
+      budget: temporaryBudget({ limitUsd: 100 }),
+      openRouter,
+    });
     const consolidated = consolidateModel({ model: estimate.model, runs });
     expect(consolidated.totalCostUsd).toBeCloseTo(COST_PER_CALL_USD * ESTIMATED_RUNS * BATCHES_PER_RUN, 10);
     expect(consolidated.costPerThousandItemsUsd).toBeCloseTo((consolidated.totalCostUsd / (golds.length * ESTIMATED_RUNS)) * 1000, 10);

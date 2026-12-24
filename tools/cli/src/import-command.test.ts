@@ -1,4 +1,3 @@
-import { estimateVerifyUsd } from './adapters/import-cost-adapter';
 import { nodeRetryAdapters } from './adapters/node-adapters';
 import { AuthenticationExpiredError, withRateLimitRetry, type ExportedRecord } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
@@ -33,6 +32,7 @@ import {
   statePathOf,
   type ImportReport,
   importReportLines,
+  type VerifyCostEstimator,
 } from './import-command';
 import { DEFAULT_MEDIA_LIMITS } from './media-client';
 import { FloorPolicy } from './import-floor';
@@ -45,6 +45,8 @@ const PERMISSION_MASK = 0o777;
 const FILE_PERMISSIONS = 0o600;
 const VERIFIED_TEXT_LENGTH = 90_000;
 const VERIFIED_COUNT = 40;
+const VERIFY_USD_PER_ITEM = 0.00108;
+const fakeEstimateCostUsd: VerifyCostEstimator = ({ items }) => items.filter((item) => item.verify).length * VERIFY_USD_PER_ITEM;
 const MEDIA_BYTES = Buffer.from('bytes of a scanned receipt');
 const MEDIA_SHA = createHash('sha256').update(MEDIA_BYTES).digest('hex');
 const MEDIA_RECORD: ExportedRecord = {
@@ -113,7 +115,7 @@ async function executeImport({
 }): Promise<ImportReport> {
   const preparation = await prepareImport({ path: planPath });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-  const plan = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun: false, maxVerifyUsd });
+  const plan = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd });
   return runImport({
     lock: PASS_THROUGH_LOCK,
     session: SESSION,
@@ -213,7 +215,7 @@ describe('akasha import --plan', () => {
     await writePlan({ lines: [lineOf({ reference: 'a' }), lineOf({ reference: 'b' })] });
     const preparation = await prepareImport({ path: planPath });
     const { report } = await planImport({
-      estimateCostUsd: estimateVerifyUsd,
+      estimateCostUsd: fakeEstimateCostUsd,
       preparation,
       statePath: statePathOf({ kind: ImportSourceKind.Plan, path: planPath }),
       dryRun: true,
@@ -243,7 +245,7 @@ describe('akasha import --plan', () => {
     expect(await readdir(workspace)).toEqual(['plan.jsonl']);
     const preparation = await prepareImport({ path: planPath });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-    const { report } = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun: true, maxVerifyUsd: 0.05 });
+    const { report } = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: true, maxVerifyUsd: 0.05 });
     expect(report.estimatedVerifyUsd).toBeCloseTo(0.0432, 3);
   });
 
@@ -278,7 +280,7 @@ describe('akasha import --plan', () => {
     });
     const preparation = await prepareImport({ path: planPath });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-    const plan = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });
+    const plan = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });
     const report = await runImport({
       lock: PASS_THROUGH_LOCK,
       session: SESSION,
@@ -367,7 +369,7 @@ describe('akasha import --plan', () => {
         session: SESSION,
         fetcher: server.fetcher,
         preparation,
-        plan: await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null }),
+        plan: await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null }),
         statePath,
         boxes: [],
         floorPolicy: FloorPolicy.Suggested,

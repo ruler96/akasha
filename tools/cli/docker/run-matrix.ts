@@ -4,7 +4,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
-import { pauseFor, postJson } from '../src/adapters/node-adapters';
+import { nodeFetcher, nodePauseOf } from '../src/adapters/node-adapters';
+import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { DEFAULT_LOCALE } from '@akasha/core';
@@ -326,7 +327,7 @@ async function waitUntil({
   const deadline = systemClock.now() + timeoutMilliseconds;
   while (systemClock.now() < deadline) {
     if (condition()) return true;
-    await pauseFor({ milliseconds: POLL_MILLISECONDS });
+    await nodePauseOf()({ milliseconds: POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
   }
   return false;
 }
@@ -505,7 +506,11 @@ async function waitForRealServer({ realServer }: { realServer: RealServer }): Pr
 async function observabilityDumpOf(): Promise<string> {
   const dumps = await Promise.all(
     OBSERVABILITY_QUERIES.map(async (sql) => {
-      const response = await postJson({ url: `${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, body: { sql } });
+      const response = await nodeFetcher()(`${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql }),
+      });
       return `${sql}\n${await response.text()}`;
     }),
   );

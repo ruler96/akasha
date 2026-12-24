@@ -24,3 +24,5 @@ export enum RenditionMime {
   Jpeg = 'image/jpeg',
   Png = 'image/png',
 }
+
+export const NEVER_ABORTED_SIGNAL = new AbortController().signal;

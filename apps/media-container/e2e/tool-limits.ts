@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { MEDIA_MAX_BYTES, systemClock } from '@akasha/core';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
-import { httpFetchOf, pauseFor } from './adapters/node-adapters';
+import { httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,8 +35,10 @@ import {
   UPLOAD_MIME,
   UploadOutcome,
 } from './tool-limits-constants';
+import { NEVER_ABORTED_SIGNAL } from './constants';
 
 const httpFetch = httpFetchOf();
+const pause = pauseOf();
 const execute = promisify(execFile);
 const EXPECTED_MIME_PNG = 'image/png';
 const EXPECTED_MIME_JPEG = 'image/jpeg';
@@ -171,7 +173,7 @@ function checksOf(results: ProbeResults): { name: string; passed: boolean; detai
 async function waitForStatus({ url }: { url: string }): Promise<void> {
   const isReady = await Array.from({ length: STATUS_POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous, _, attempt) => {
     if (await previous) return true;
-    if (attempt > 0) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
+    if (attempt > 0) await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
     return httpFetch(`${url}/status`).then(
       (response) => response.ok,
       () => false,
@@ -213,7 +215,7 @@ async function waitForToolExit(): Promise<number> {
   return Array.from({ length: TOOL_EXIT_WAIT_ATTEMPTS }).reduce<Promise<number>>(async (previous, _, attempt) => {
     const count = await previous;
     if (count === 0) return 0;
-    if (attempt > 0) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
+    if (attempt > 0) await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
     return (await toolProcessesOf()).length;
   }, Promise.resolve(1));
 }
@@ -229,7 +231,7 @@ async function deletedPreparationStopsToolOf({ directory }: { directory: string 
       headers: { 'content-type': 'application/json' },
     });
     if (started.status !== HttpStatus.Accepted) throw new Error(`start answered ${started.status}`);
-    await pauseFor({ milliseconds: DELETE_AFTER_TOOL_STARTS_MILLISECONDS });
+    await pause({ milliseconds: DELETE_AFTER_TOOL_STARTS_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
     const runningBefore = await toolProcessesOf();
     if (runningBefore.length === 0) throw new Error('no ffmpeg was running before the delete');
     await httpFetch(`${url}/`, { method: 'DELETE' });
@@ -252,7 +254,7 @@ async function stoppedPartResumeStatusOf(): Promise<number> {
         resolve();
       });
     });
-    await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
+    await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
     const resumed = await httpFetch(`${url}/input?offset=${STOPPED_FIRST_PART_BYTES}&mime=${UPLOAD_MIME}`, {
       method: 'PUT',
       body: Buffer.alloc(STOPPED_RESUME_BYTES, CORRUPT_FILL_BYTE),
