@@ -127,7 +127,6 @@ export * from './edge-job';
 export * from './edge-job-repository';
 export * from './edge-source-catalog';
 export * from './edge-extraction';
-export * from './edge-extraction-run';
 export * from './edge-extractor-port';
 export * from './edge-resolution';
 export * from './edge-retry';
