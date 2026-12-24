@@ -28,6 +28,7 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
 
 6. **Accept the migration's proposals for an owner in automatic mode.** Only when the owner has set relationship review to `accept_automatically` (ADR 0042); the owner decides the mode, and an owner in `owner_reviews` skips this step, so the migration's proposals stay proposed for the owner.
    Through the owner session, call `brief` and write down `proposedRelationships` and `automaticRelationships`. Call `set_relationship_review` with `{"mode":"accept_automatically"}`, then call `brief` again and write down both counts.
+   It changes only the relationships still `proposed`; rejected and owner-accepted ones are not touched, and merge candidates stay proposed.
    Expected: `proposedRelationships` is 0, and `automaticRelationships` grew by the `proposedRelationships` written down first. Report that difference as the number of migration proposals accepted; they are marked not reviewed by the owner.
    If it fails: a tool error means the accept stopped part way; call `set_relationship_review` with the same mode again, it finishes the job (ADR 0042).
 
