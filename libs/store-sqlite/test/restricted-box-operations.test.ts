@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Domain, MediaType, Sensitivity, type IntakeInsert, EntityRole } from '@akasha/core';
+import { EntityKind, Domain, MediaType, Sensitivity, type IntakeInsert, EntityRole } from '@akasha/core';
 import { createBoxStatement } from '../src/boxes';
 import {
   sqlEntityRepository,
@@ -107,11 +107,13 @@ describe('restricted box operations', () => {
     await sqlUnitOfWork({ database }).commit({
       operations: [
         sqlEntityRepository({ database }).createEntityOperation({
-          request: { name: entityName, aliases: [] },
+          request: { name: entityName, aliases: [], kind: EntityKind.Person },
           domain: Domain.Work,
           sensitivity: Sensitivity.Public,
           boxId,
           originSourceId: SOURCE_ID,
+          at: NOW,
+          mergeCandidates: [],
           role: EntityRole.None,
         }),
         sqlGraphRepository().proposedFactsOperation({
@@ -125,8 +127,10 @@ describe('restricted box operations', () => {
         }),
       ],
     });
-    expect(await database.all({ sql: 'SELECT box_id AS boxId FROM facts WHERE source_id = ?', params: [SOURCE_ID] })).toEqual([{ boxId }]);
-    expect(await database.all({ sql: 'SELECT box_id AS boxId FROM entities WHERE canonical_name = ?', params: [entityName] })).toEqual([
+    expect(await database.all({ sql: 'SELECT box_id AS boxId FROM facts_unified WHERE source_id = ?', params: [SOURCE_ID] })).toEqual([
+      { boxId },
+    ]);
+    expect(await database.all({ sql: 'SELECT box_id AS boxId FROM entity_names WHERE name = ?', params: [entityName] })).toEqual([
       { boxId },
     ]);
   });

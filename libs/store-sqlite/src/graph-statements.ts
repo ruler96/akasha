@@ -1,3 +1,4 @@
+import { entityReferencedSql, recordNameReferencedSql } from './unified-name-sql';
 import {
   CommitmentStatus,
   DATABASE_FALSE,
@@ -8,12 +9,14 @@ import {
   EntityRole,
   EvidenceKind,
   factIndexText,
+  CandidateStatus,
   FactStatus,
   isSymmetricRelation,
   normalizeText,
   SearchKind,
   STORAGE_PREFIX,
   type Domain,
+  type MergeCandidateMatch,
   type EntityReference,
   type EntityRequest,
   type RelationKind,
@@ -32,71 +35,27 @@ import {
 } from '@akasha/core';
 
 export function reviewFactStatement({ factId, status }: { factId: number; status: FactStatus }): SqlStatement {
-  return { sql: 'UPDATE facts SET status = ? WHERE id = ?', params: [status, factId] };
-}
-
-export function mergeEntitiesStatements({ fromEntityId, intoEntityId }: { fromEntityId: number; intoEntityId: number }): SqlStatement[] {
-  const move: SqlParameter[] = [intoEntityId, fromEntityId];
-  return [
-    { sql: 'UPDATE OR IGNORE entity_aliases SET entity_id = ? WHERE entity_id = ?', params: move },
-    { sql: 'DELETE FROM entity_aliases WHERE entity_id = ?', params: [fromEntityId] },
-    { sql: 'UPDATE facts SET subject_entity_id = ? WHERE subject_entity_id = ?', params: move },
-    { sql: 'UPDATE facts SET object_entity_id = ? WHERE object_entity_id = ?', params: move },
-    { sql: 'UPDATE commitments SET owner_entity_id = ? WHERE owner_entity_id = ?', params: move },
-    { sql: 'UPDATE evidence SET entity_id = ? WHERE entity_id = ?', params: move },
-    { sql: 'UPDATE OR IGNORE edges SET from_entity_id = ? WHERE from_entity_id = ?', params: move },
-    { sql: 'UPDATE OR IGNORE edges SET to_entity_id = ? WHERE to_entity_id = ?', params: move },
-    {
-      sql: 'DELETE FROM edge_origins WHERE edge_id IN (SELECT id FROM edges WHERE from_entity_id = ? OR to_entity_id = ? OR (from_entity_id = ? AND to_entity_id = ?))',
-      params: [fromEntityId, fromEntityId, intoEntityId, intoEntityId],
-    },
-    { sql: 'DELETE FROM edges WHERE from_entity_id = ? OR to_entity_id = ?', params: [fromEntityId, fromEntityId] },
-    { sql: 'DELETE FROM edges WHERE from_entity_id = ? AND to_entity_id = ?', params: [intoEntityId, intoEntityId] },
-    {
-      sql: `INSERT OR IGNORE INTO identity_links (entity_a_id, entity_b_id, confirmed_at)
-        SELECT MIN(?, CASE WHEN entity_a_id = ? THEN entity_b_id ELSE entity_a_id END),
-          MAX(?, CASE WHEN entity_a_id = ? THEN entity_b_id ELSE entity_a_id END), confirmed_at
-        FROM identity_links WHERE (entity_a_id = ? OR entity_b_id = ?) AND entity_a_id <> ? AND entity_b_id <> ?`,
-      params: [intoEntityId, fromEntityId, intoEntityId, fromEntityId, fromEntityId, fromEntityId, intoEntityId, intoEntityId],
-    },
-    { sql: 'DELETE FROM identity_links WHERE entity_a_id = ? OR entity_b_id = ?', params: [fromEntityId, fromEntityId] },
-    { sql: 'DELETE FROM entities WHERE id = ?', params: [fromEntityId] },
-  ];
+  return { sql: 'UPDATE facts_unified SET status = ? WHERE id = ?', params: [status, factId] };
 }
 
 export function reviewEdgeStatement({ edgeId, status }: { edgeId: number; status: FactStatus }): SqlStatement {
-  return { sql: 'UPDATE edges SET status = ?, review_origin = ? WHERE id = ?', params: [status, ReviewOrigin.Owner, edgeId] };
+  return { sql: 'UPDATE edges_unified SET status = ?, review_origin = ? WHERE id = ?', params: [status, ReviewOrigin.Owner, edgeId] };
 }
 
 export function acceptAutomaticallyStatement({ limit }: { limit: number }): SqlStatement {
   return {
-    sql: `UPDATE edges SET status = ?, review_origin = ? WHERE id IN (SELECT id FROM edges WHERE status = ? AND label IS NOT ? ORDER BY id LIMIT ?)`,
+    sql: `UPDATE edges_unified SET status = ?, review_origin = ? WHERE id IN (SELECT id FROM edges_unified WHERE status = ? AND label IS NOT ? ORDER BY id LIMIT ?)`,
     params: [FactStatus.Accepted, ReviewOrigin.Automatic, FactStatus.Proposed, EDGE_MERGE_CANDIDATE_LABEL, limit],
-  };
-}
-
-export function linkIdentityStatement({ entityAId, entityBId, at }: { entityAId: number; entityBId: number; at: string }): SqlStatement {
-  return {
-    sql: 'INSERT OR IGNORE INTO identity_links (entity_a_id, entity_b_id, confirmed_at) VALUES (MIN(?, ?), MAX(?, ?), ?)',
-    params: [entityAId, entityBId, entityAId, entityBId, at],
   };
 }
 
 const EVIDENCE_COLUMNS = 'source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id';
 const INDEX_COLUMNS = 'text, kind, reference, source_id, domain, sensitivity, box_id';
-const ENTITY_BY_LOCATOR_SQL = '(SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?)';
-
-function unreferencedEntityCondition({ entityColumn }: { entityColumn: string }): string {
-  return `NOT EXISTS (SELECT 1 FROM facts WHERE subject_entity_id = ${entityColumn} OR object_entity_id = ${entityColumn})
-          AND NOT EXISTS (SELECT 1 FROM commitments WHERE owner_entity_id = ${entityColumn})
-          AND NOT EXISTS (SELECT 1 FROM evidence WHERE entity_id = ${entityColumn})
-          AND NOT EXISTS (SELECT 1 FROM edges WHERE from_entity_id = ${entityColumn} OR to_entity_id = ${entityColumn})
-          AND NOT EXISTS (SELECT 1 FROM identity_links WHERE entity_a_id = ${entityColumn} OR entity_b_id = ${entityColumn})`;
-}
+const ENTITY_BY_LOCATOR_SQL = '(SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ?)';
 
 function entityOperand({ reference }: { reference: EntityReference }): { sql: string; params: SqlParameter[] } {
   if ('entityId' in reference) return { sql: '?', params: [reference.entityId] };
-  return { sql: ENTITY_BY_LOCATOR_SQL, params: [reference.name, reference.boxId] };
+  return { sql: ENTITY_BY_LOCATOR_SQL, params: [normalizeText({ text: reference.name }), reference.boxId] };
 }
 
 export function intakeStatements({
@@ -165,7 +124,7 @@ export function excerptStatements({
 }): SqlStatement[] {
   return excerpts.flatMap(({ quote, spanStart, spanEnd }): SqlStatement[] => [
     {
-      sql: `INSERT INTO evidence (${EVIDENCE_COLUMNS}) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)`,
+      sql: `INSERT INTO evidence_unified (${EVIDENCE_COLUMNS}) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)`,
       params: [sourceId, EvidenceKind.Excerpt, quote, spanStart, spanEnd, domain, sensitivity, boxId],
     },
     {
@@ -204,7 +163,7 @@ function insertFactStatement({
 }): SqlStatement {
   const subject = entityOperand({ reference: entity });
   return {
-    sql: `INSERT INTO facts (subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity, box_id)
+    sql: `INSERT INTO facts_unified (subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity, box_id)
       VALUES (${subject.sql}, ?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
     params: [
       ...subject.params,
@@ -301,7 +260,7 @@ export function correctFactStatements({
       sensitivity,
       boxId,
     }),
-    { sql: 'UPDATE facts SET valid_to = ?, superseded_by = last_insert_rowid() WHERE id = ?', params: [validFrom, oldFactId] },
+    { sql: 'UPDATE facts_unified SET valid_to = ?, superseded_by = last_insert_rowid() WHERE id = ?', params: [validFrom, oldFactId] },
     indexFactStatement({ indexText, sourceId, domain, sensitivity, boxId }),
   ];
 }
@@ -314,51 +273,91 @@ export function staleChunksStatement({ sourceId }: { sourceId: string }): SqlSta
   return { sql: 'DELETE FROM source_chunks WHERE source_id = ?', params: [sourceId] };
 }
 
+const REFERENCING_ROWS: [string, string][] = [
+  ['facts_unified', 'subject_entity_id'],
+  ['facts_unified', 'object_entity_id'],
+  ['commitments_unified', 'owner_entity_id'],
+  ['evidence_unified', 'entity_id'],
+  ['edges_unified', 'from_entity_id'],
+  ['edges_unified', 'to_entity_id'],
+];
+
+function keptNameCondition(): string {
+  return `(${recordNameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}
+    OR (NOT EXISTS (SELECT 1 FROM entity_names other WHERE other.entity_id = entity_names.entity_id AND other.id <> entity_names.id)
+      AND ${entityReferencedSql({ entityColumn: 'entity_names.entity_id' })}))`;
+}
+
+function referencingSourceSqls(): string[] {
+  return REFERENCING_ROWS.map(
+    ([table, column]) => `(SELECT r.source_id FROM ${table} r WHERE r.${column} = entity_names.entity_id LIMIT 1)`,
+  );
+}
+
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
   return [
     { sql: 'DELETE FROM search_index WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM restore_buffer WHERE source_id = ?', params: [sourceId] },
     staleChunksStatement({ sourceId }),
     { sql: 'DELETE FROM edge_chunk_judgments WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM media_split_progress WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM media_jobs WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_media WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_verification WHERE source_id = ?', params: [sourceId] },
-    { sql: 'DELETE FROM facts WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM enrichment_queue WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM merged_edge_archive WHERE source_id = ?', params: [sourceId] },
     {
-      sql: 'DELETE FROM edge_origins WHERE source_id = ? OR edge_id IN (SELECT id FROM edges WHERE source_id = ?)',
+      sql: 'DELETE FROM edge_origins_unified WHERE source_id = ? OR edge_id IN (SELECT id FROM edges_unified WHERE source_id = ?)',
       params: [sourceId, sourceId],
     },
-    { sql: 'DELETE FROM edges WHERE source_id = ?', params: [sourceId] },
-    { sql: 'DELETE FROM commitments WHERE source_id = ?', params: [sourceId] },
-    { sql: 'DELETE FROM evidence WHERE source_id = ?', params: [sourceId] },
-    { sql: 'DELETE FROM enrichment_queue WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM edges_unified WHERE source_id = ?', params: [sourceId] },
+    {
+      sql: 'UPDATE facts_unified SET superseded_by = NULL WHERE superseded_by IN (SELECT id FROM facts_unified WHERE source_id = ?)',
+      params: [sourceId],
+    },
+    { sql: 'DELETE FROM facts_unified WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM commitments_unified WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM evidence_unified WHERE source_id = ?', params: [sourceId] },
+    {
+      sql: `UPDATE OR IGNORE entity_names
+        SET name = (SELECT alias.alias FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ? ORDER BY alias.id LIMIT 1),
+          normalized_name = (SELECT alias.normalized_alias FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ? ORDER BY alias.id LIMIT 1),
+          origin_source_id = (SELECT alias.origin_source_id FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ? ORDER BY alias.id LIMIT 1)
+        WHERE entity_names.origin_source_id = ?
+          AND ${keptNameCondition()}
+          AND EXISTS (SELECT 1 FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ?)`,
+      params: [sourceId, sourceId, sourceId, sourceId, sourceId],
+    },
+    {
+      sql: `UPDATE entity_names
+        SET origin_source_id = COALESCE(${referencingSourceSqls().join(', ')})
+        WHERE entity_names.origin_source_id = ?
+          AND ${keptNameCondition()}`,
+      params: [sourceId],
+    },
+    { sql: 'DELETE FROM entity_aliases_unified WHERE origin_source_id = ?', params: [sourceId] },
+    {
+      sql: `DELETE FROM entity_names WHERE entity_names.origin_source_id = ? AND NOT ${keptNameCondition()}`,
+      params: [sourceId],
+    },
+    {
+      sql: 'DELETE FROM entity_aliases_unified WHERE entity_id NOT IN (SELECT entity_id FROM entity_names)',
+      params: [],
+    },
     { sql: 'DELETE FROM sources WHERE id = ?', params: [sourceId] },
     {
-      sql: `UPDATE OR IGNORE entities
-        SET canonical_name = (
-          SELECT alias FROM entity_aliases WHERE entity_aliases.entity_id = entities.id AND entity_aliases.origin_source_id <> ? ORDER BY rowid LIMIT 1
-        )
-        WHERE entities.origin_source_id = ?
-          AND NOT (${unreferencedEntityCondition({ entityColumn: 'entities.id' })})
-          AND EXISTS (SELECT 1 FROM entity_aliases WHERE entity_aliases.entity_id = entities.id AND entity_aliases.origin_source_id <> ?)`,
-      params: [sourceId, sourceId, sourceId],
-    },
-    { sql: 'DELETE FROM entity_aliases WHERE origin_source_id = ?', params: [sourceId] },
-    {
-      sql: `DELETE FROM entity_aliases
-        WHERE entity_id IN (
-          SELECT id FROM entities
-          WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entities.origin_source_id)
-            AND ${unreferencedEntityCondition({ entityColumn: 'entities.id' })}
-        )`,
+      sql: 'DELETE FROM entities_unified WHERE NOT EXISTS (SELECT 1 FROM entity_names WHERE entity_names.entity_id = entities_unified.id)',
       params: [],
     },
     {
-      sql: `DELETE FROM entities
-        WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entities.origin_source_id)
-          AND ${unreferencedEntityCondition({ entityColumn: 'entities.id' })}`,
+      sql: 'DELETE FROM entity_merge_candidates WHERE entity_a_id NOT IN (SELECT id FROM entities_unified) OR entity_b_id NOT IN (SELECT id FROM entities_unified)',
       params: [],
     },
+    {
+      sql: 'DELETE FROM entity_merge_moves WHERE from_entity_id IN (SELECT from_entity_id FROM entity_redirects WHERE to_entity_id NOT IN (SELECT id FROM entities_unified))',
+      params: [],
+    },
+    { sql: 'DELETE FROM entity_redirects WHERE to_entity_id NOT IN (SELECT id FROM entities_unified)', params: [] },
   ];
 }
 
@@ -414,7 +413,7 @@ export function informedDateStatement({
   boxId: number;
 }): SqlStatement {
   return {
-    sql: `INSERT INTO evidence (${EVIDENCE_COLUMNS}) VALUES (?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?)`,
+    sql: `INSERT INTO evidence_unified (${EVIDENCE_COLUMNS}) VALUES (?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?)`,
     params: [sourceId, EvidenceKind.Date, date.what, date.iso, domain, sensitivity, boxId],
   };
 }
@@ -438,7 +437,7 @@ export function informedCommitmentStatement({
 }): SqlStatement {
   const ownerOperand = entityOperand({ reference: owner });
   return {
-    sql: `INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id)
+    sql: `INSERT INTO commitments_unified (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id)
       VALUES (${ownerOperand.sql}, ?, ?, ?, ?, NULL, ?, ?, ?)`,
     params: [...ownerOperand.params, commitment.what, commitment.due, status, sourceId, domain, sensitivity, boxId],
   };
@@ -450,6 +449,8 @@ export function createEntityStatements({
   sensitivity,
   boxId,
   originSourceId,
+  at,
+  mergeCandidates,
   role,
 }: {
   request: EntityRequest;
@@ -457,18 +458,31 @@ export function createEntityStatements({
   sensitivity: Sensitivity;
   boxId: number;
   originSourceId: string;
+  at: string;
+  mergeCandidates: MergeCandidateMatch[];
   role: EntityRole;
 }): SqlStatement[] {
-  const entity: SqlStatement = {
-    sql: 'INSERT OR IGNORE INTO entities (canonical_name, kind, domain, sensitivity, box_id, origin_source_id, role) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    params: [request.name, EntityKind.Person, domain, sensitivity, boxId, originSourceId, role],
+  const normalizedName = normalizeText({ text: request.name });
+  const person: SqlStatement = {
+    sql: 'INSERT INTO entities_unified (created_at) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM entity_names WHERE normalized_name = ? AND box_id = ?)',
+    params: [at, normalizedName, boxId],
+  };
+  const name: SqlStatement = {
+    sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id, role)
+      VALUES (COALESCE((SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ? ORDER BY entity_id LIMIT 1), last_insert_rowid()), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    params: [normalizedName, boxId, request.name, normalizedName, request.kind, originSourceId, at, domain, sensitivity, boxId, role],
   };
   const aliases = [request.name, ...request.aliases].map((alias): SqlStatement => ({
-    sql: `INSERT OR IGNORE INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
-      SELECT ?, ?, id, ?, ?, ?, ? FROM entities WHERE canonical_name = ? AND box_id = ?`,
-    params: [normalizeText({ text: alias }), alias, domain, sensitivity, boxId, originSourceId, request.name, boxId],
+    sql: `INSERT OR IGNORE INTO entity_aliases_unified (normalized_alias, alias, entity_id, origin_source_id, domain, sensitivity, box_id)
+      SELECT ?, ?, entity_id, ?, ?, ?, ? FROM entity_names WHERE normalized_name = ? AND box_id = ?`,
+    params: [normalizeText({ text: alias }), alias, originSourceId, domain, sensitivity, boxId, normalizedName, boxId],
   }));
-  return [entity, ...aliases];
+  const candidates = mergeCandidates.map((match): SqlStatement => ({
+    sql: `INSERT OR IGNORE INTO entity_merge_candidates (entity_a_id, box_a_id, entity_b_id, box_b_id, reason, status)
+      VALUES (?, ?, (SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ?), ?, ?, ?)`,
+    params: [match.entityId, match.boxId, normalizedName, boxId, boxId, match.reason, CandidateStatus.Pending],
+  }));
+  return [person, name, ...aliases, ...candidates];
 }
 
 export function edgeEndpointsOperand({ from, to, relation }: { from: EntityReference; to: EntityReference; relation: RelationKind }): {
@@ -512,7 +526,7 @@ export function insertEdgeStatement({
 }): SqlStatement {
   const endpoints = edgeEndpointsOperand({ from, to, relation: relationship.relation });
   return {
-    sql: `INSERT OR IGNORE INTO edges (from_entity_id, to_entity_id, relation, label, valid_from, valid_from_origin, valid_to, confidence, origin_model, status, review_origin, evidence, source_id, domain, sensitivity, box_id)
+    sql: `INSERT OR IGNORE INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_from_origin, valid_to, confidence, origin_model, status, review_origin, evidence, source_id, domain, sensitivity, box_id)
       VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
       ...endpoints.params,

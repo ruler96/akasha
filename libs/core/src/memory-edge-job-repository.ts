@@ -94,6 +94,24 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
     },
     queuedKeys: async ({ model }): Promise<EdgeJobKey[]> =>
       jobs.filter((job) => job.model === model).map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 })),
+    rerunCandidates: async ({ identity, limit }) => {
+      const latestDoneBySource = new Map<string, StoredEdgeJob>();
+      jobs.filter((job) => job.state === EdgeJobState.Done).forEach((job) => latestDoneBySource.set(job.sourceId, job));
+      return [...latestDoneBySource.values()]
+        .filter((job) => job.promptVersion !== identity.promptVersion)
+        .filter(
+          (job) =>
+            !jobs.some(
+              (other) =>
+                other.sourceId === job.sourceId &&
+                other.contentSha256 === job.contentSha256 &&
+                other.promptVersion === identity.promptVersion &&
+                other.model === identity.model,
+            ),
+        )
+        .slice(0, limit)
+        .map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 }));
+    },
     resetStaleRunning: async ({ staleBefore, at }) => {
       updateWhere({
         matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < staleBefore,

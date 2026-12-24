@@ -90,6 +90,10 @@ export enum Divergence {
   UnresolvedEndpoint = 'unresolved_endpoint',
 }
 
+export enum ReservationReason {
+  Merged = 'merged',
+}
+
 export enum MergeOrigin {
   IdentityConfirmed = 'identity_confirmed',
   ExactFullName = 'exact_full_name',
@@ -113,4 +117,22 @@ export enum CandidateStatus {
   Pending = 'pending',
   Approved = 'approved',
   Rejected = 'rejected',
+}
+
+export enum MovedTable {
+  Entities = 'entities',
+  EntityNames = 'entity_names',
+  EntityAliases = 'entity_aliases',
+  Evidence = 'evidence',
+  Facts = 'facts',
+  Commitments = 'commitments',
+  Edges = 'edges',
+  EdgeOrigins = 'edge_origins',
+  EntityRedirects = 'entity_redirects',
+}
+
+export enum MoveAction {
+  Repointed = 'repointed',
+  Removed = 'removed',
+  InsertedRow = 'inserted_row',
 }

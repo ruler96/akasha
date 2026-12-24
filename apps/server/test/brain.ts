@@ -6,9 +6,11 @@ import {
   sqlImportRepository,
   sqlMediaJobRepository,
   sqlIntakeRepository,
+  sqlCrossBoxCountRepository,
   sqlEdgeJobRepository,
   sqlEdgeSourceCatalog,
   sqlEntityRepository,
+  sqlUnifiedEntityRepository,
   sqlGraphRepository,
   sqlMediaPreparationRepository,
   sqlSplitRepository,
@@ -36,8 +38,10 @@ function repositoriesOf({ database }: { database: SqlDatabase }) {
     mediaJobRepository: sqlMediaJobRepository({ database }),
     intakeRepository: sqlIntakeRepository({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
+    crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
     edgeSources: sqlEdgeSourceCatalog({ database }),
     entityRepository: sqlEntityRepository({ database }),
+    unifiedEntityRepository: sqlUnifiedEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),
     mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
     splitRepository: sqlSplitRepository({ database }),
@@ -56,7 +60,10 @@ export function withBrain<Result>({
   work: (database: SqlDatabase, storage: DurableObjectStorage, repositories: TestRepositories) => Promise<Result>;
 }): Promise<Result> {
   return runInDurableObject(brainOf({ owner }), (_instance, state) => {
-    const database = createDurableDatabase({ storage: state.storage });
+    const database = createDurableDatabase({
+      storage: state.storage,
+      exposeCause: () => true,
+    });
     return work(database, state.storage, repositoriesOf({ database }));
   });
 }

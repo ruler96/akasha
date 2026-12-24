@@ -11,6 +11,7 @@ import {
   chunkJudgmentByKeyStatement,
   insertChunkJudgmentStatement,
   insertEdgeOriginStatements,
+  retireOlderOriginsStatements,
   winningChunkJudgmentTalliesStatement,
 } from './chunk-judgment-statements';
 import { sqlWriteOperation } from './unit-of-work';
@@ -37,5 +38,6 @@ export function sqlChunkJudgmentRepository({ database }: { database: SqlDatabase
 export function sqlEdgeOriginRepository(): EdgeOriginRepository {
   return {
     originOperation: (request) => sqlWriteOperation({ statements: insertEdgeOriginStatements(request) }),
+    retireOlderOriginsOperation: (request) => sqlWriteOperation({ statements: retireOlderOriginsStatements(request) }),
   };
 }

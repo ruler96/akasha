@@ -1,5 +1,5 @@
 import { AgentRole, type GrantScope } from '@akasha/core';
-import { sqlEntityRepository } from '@akasha/store-sqlite';
+import { sqlUnifiedEntityRepository } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { resolveEntity } from '../src/entities';
 import { withBrain } from './brain';
@@ -18,10 +18,10 @@ describe('resolveEntity reads through the entity repository', () => {
       owner,
       work: async (database) => {
         await seedBrain({ database });
-        const entities = sqlEntityRepository({ database });
+        const unifiedEntities = sqlUnifiedEntityRepository({ database });
         return {
-          alias: await resolveEntity({ entities, grant: OWNER_SCOPE, name: SEEDED_ALIAS, scope: null }),
-          unknown: await resolveEntity({ entities, grant: OWNER_SCOPE, name: UNKNOWN_NAME, scope: null }),
+          alias: await resolveEntity({ unifiedEntities, grant: OWNER_SCOPE, name: SEEDED_ALIAS, scope: null }),
+          unknown: await resolveEntity({ unifiedEntities, grant: OWNER_SCOPE, name: UNKNOWN_NAME, scope: null }),
         };
       },
     });

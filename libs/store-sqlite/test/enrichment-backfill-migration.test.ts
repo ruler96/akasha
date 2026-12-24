@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   ENRICHMENT_BACKFILL_SCHEMA_SQL,
+  UNIFIED_ENTITIES_MIGRATION_SQL,
   EnrichmentStatus,
   Domain,
   DATABASE_TRUE,
@@ -12,8 +13,9 @@ import {
   segmentsOf,
   type SqlDatabase,
 } from '@akasha/core';
-import { informedDateStatement, insertEdgeStatement, intakeStatements } from '../src/graph-statements';
-import { boxIdBySlug, CAREER_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
+import { informedDateStatement, insertEdgeStatement, intakeStatements } from './frozen/graph-statements-before-unified';
+import { boxIdBySlug, CAREER_BOX, seedBoxes } from './box-fixture';
+import { seedLegacyBoxEntity } from './frozen/legacy-seed';
 import { NOW } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
@@ -72,11 +74,13 @@ describe('enrichment backfill migration', () => {
   });
 
   it('queues again every imported source that has no facts and leaves the other queue items alone', async () => {
-    const database = new NodeSqliteDatabase();
+    const database = new NodeSqliteDatabase({
+      migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+    });
     await seedBoxes({ database, boxes: [CAREER_BOX] });
     await seedSource({ database, sourceId: IMPORTED_ID, text: 'Imported note without facts', externalReference: IMPORTED_REFERENCE });
     await seedSource({ database, sourceId: REMEMBERED_ID, text: 'Remembered note', externalReference: null });
-    await seedBoxEntity({ database, box: CAREER_BOX, name: 'Ana', fact: 'leads the product team' });
+    await seedLegacyBoxEntity({ database, box: CAREER_BOX, name: 'Ana', fact: 'leads the product team' });
     await database.run({ sql: 'UPDATE sources SET external_reference = ? WHERE id = ?', params: [FACT_REFERENCE, IMPORTED_WITH_FACT_ID] });
     await database.run({ sql: 'UPDATE enrichment_queue SET status = ?', params: [EnrichmentStatus.Done] });
     await database.run({ sql: ENRICHMENT_BACKFILL_SCHEMA_SQL, params: [] });
@@ -86,14 +90,16 @@ describe('enrichment backfill migration', () => {
   });
 
   it('leaves out imported sources that already have a date, a relationship, or a flag for injection', async () => {
-    const database = new NodeSqliteDatabase();
+    const database = new NodeSqliteDatabase({
+      migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+    });
     await seedBoxes({ database, boxes: [CAREER_BOX] });
     const boxId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
     await seedSource({ database, sourceId: 'source-dated', text: 'Dated note', externalReference: 'notion:dated' });
     await seedSource({ database, sourceId: 'source-flagged', text: 'Flagged note', externalReference: 'notion:flagged' });
     await seedSource({ database, sourceId: 'source-linked', text: 'Linked note', externalReference: 'notion:linked' });
-    await seedBoxEntity({ database, box: CAREER_BOX, name: 'Ana', fact: 'leads the team' });
-    await seedBoxEntity({ database, box: CAREER_BOX, name: 'Bruno', fact: 'joins the team' });
+    await seedLegacyBoxEntity({ database, box: CAREER_BOX, name: 'Ana', fact: 'leads the team' });
+    await seedLegacyBoxEntity({ database, box: CAREER_BOX, name: 'Bruno', fact: 'joins the team' });
     const ana = await database.first<{ id: number }>({ sql: "SELECT id FROM entities WHERE canonical_name = 'Ana'", params: [] });
     const bruno = await database.first<{ id: number }>({ sql: "SELECT id FROM entities WHERE canonical_name = 'Bruno'", params: [] });
     if (ana === null || bruno === null) throw new Error('Entities not seeded');

@@ -1,11 +1,11 @@
 import { describe } from 'vitest';
-import { Domain, EntityKind, Sensitivity } from '@akasha/core';
+import { Domain, EntityKind, MediaType, normalizeText, ReviewOrigin, Sensitivity } from '@akasha/core';
 import { runGraphReadModelContract, type GraphStore } from '../../core/test/contract/graph-read-model-contract';
 import { NOW, seedSources } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { sqlGraphReadModel } from '../src';
-import { linkIdentityStatement } from '../src/graph-statements';
 import { createBoxStatement } from '../src/boxes';
+import { intakeStatements } from '../src/graph-statements';
 
 const CONTRACT_SOURCE_ID = 'contract-source';
 
@@ -21,6 +21,38 @@ async function idOf({
   const row = await database.first<{ id: number }>({ sql, params });
   if (row === null) throw new Error(`Row not found: ${sql}`);
   return row.id;
+}
+
+async function ownerSourceOfBox({ database, boxId }: { database: NodeSqliteDatabase; boxId: number }): Promise<string> {
+  const sourceId = `${CONTRACT_SOURCE_ID}-box-${boxId}`;
+  const existing = await database.first<{ id: string }>({ sql: 'SELECT id FROM sources WHERE id = ?', params: [sourceId] });
+  if (existing !== null) return sourceId;
+  const box = await database.first<{ domain: Domain; sensitivity: Sensitivity }>({
+    sql: 'SELECT domain, sensitivity FROM boxes WHERE id = ?',
+    params: [boxId],
+  });
+  if (box === null) throw new Error(`Box not seeded: ${boxId}`);
+  await database.transaction(
+    intakeStatements({
+      sourceId,
+      mediaType: MediaType.Note,
+      contentHash: sourceId.padEnd(64, '0'),
+      domain: box.domain,
+      sensitivity: box.sensitivity,
+      boxId,
+      at: NOW,
+      excerpts: [],
+      title: sourceId,
+      occurredAt: null,
+      url: null,
+      intakeModel: 'test',
+      injectionSuspected: false,
+      divergences: [],
+      originalDate: null,
+      externalReference: null,
+    }),
+  );
+  return sourceId;
 }
 
 async function createSqlStore(): Promise<GraphStore> {
@@ -47,19 +79,21 @@ async function createSqlStore(): Promise<GraphStore> {
     },
     seedEntity: async ({ name, boxId }) => {
       await database.transaction([
+        { sql: 'INSERT INTO entities_unified (created_at) VALUES (?)', params: [NOW] },
         {
-          sql: `INSERT INTO entities (canonical_name, kind, domain, sensitivity, box_id, origin_source_id)
-            SELECT ?, ?, domain, sensitivity, id, ? FROM boxes WHERE id = ?`,
-          params: [name, EntityKind.Person, CONTRACT_SOURCE_ID, boxId],
+          sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+            SELECT last_insert_rowid(), ?, ?, ?, ?, ?, domain, sensitivity, id FROM boxes WHERE id = ?`,
+          params: [name, normalizeText({ text: name }), EntityKind.Person, CONTRACT_SOURCE_ID, NOW, boxId],
         },
       ]);
-      return idOf({ database, sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?', params: [name, boxId] });
+      return idOf({ database, sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?', params: [name, boxId] });
     },
     seedEdge: async (edge) => {
+      const ownerSourceId = await ownerSourceOfBox({ database, boxId: edge.boxId });
       await database.transaction([
         {
-          sql: `INSERT INTO edges (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id)
-            SELECT ?, ?, ?, NULL, ?, ?, 1, 'contract', ?, '', ?, domain, sensitivity, id FROM boxes WHERE id = ?`,
+          sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id, review_origin)
+            SELECT ?, ?, ?, NULL, ?, ?, 1, 'contract', ?, '', ?, domain, sensitivity, id, ? FROM boxes WHERE id = ?`,
           params: [
             edge.fromEntityId,
             edge.toEntityId,
@@ -67,19 +101,27 @@ async function createSqlStore(): Promise<GraphStore> {
             edge.validFrom,
             edge.validTo,
             edge.status,
-            CONTRACT_SOURCE_ID,
+            ownerSourceId,
+            ReviewOrigin.Owner,
             edge.boxId,
           ],
         },
       ]);
       return idOf({
         database,
-        sql: 'SELECT id FROM edges WHERE from_entity_id = ? AND to_entity_id = ? AND relation = ? AND valid_from = ?',
+        sql: 'SELECT id FROM edges_unified WHERE from_entity_id = ? AND to_entity_id = ? AND relation = ? AND valid_from = ?',
         params: [edge.fromEntityId, edge.toEntityId, edge.relation, edge.validFrom],
       });
     },
-    seedIdentityLink: async ({ entityAId, entityBId }) => {
-      await database.transaction([linkIdentityStatement({ entityAId, entityBId, at: NOW })]);
+    seedNameInBox: async ({ entityId, name, boxId }) => {
+      await database.transaction([
+        {
+          sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+            SELECT ?, ?, ?, n.kind, n.origin_source_id, ?, b.domain, b.sensitivity, b.id FROM entity_names n JOIN boxes b ON b.id = ?
+            WHERE n.entity_id = ? ORDER BY n.id LIMIT 1`,
+          params: [entityId, name, normalizeText({ text: name }), NOW, boxId, entityId],
+        },
+      ]);
     },
     graphReadModel: sqlGraphReadModel({ database }),
   };

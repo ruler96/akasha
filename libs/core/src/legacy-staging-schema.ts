@@ -1,0 +1,8 @@
+export const LEGACY_STAGING_SCHEMA_SQL = `CREATE TABLE legacy_entities (id INTEGER, canonical_name TEXT, kind TEXT, origin_source_id TEXT, domain TEXT, sensitivity TEXT, box_id INTEGER, role TEXT);
+CREATE TABLE legacy_entity_aliases (id INTEGER, normalized_alias TEXT, alias TEXT, entity_id INTEGER, origin_source_id TEXT, domain TEXT, sensitivity TEXT, box_id INTEGER);
+CREATE TABLE legacy_evidence (id INTEGER, source_id TEXT, kind TEXT, quote TEXT, span_start INTEGER, span_end INTEGER, entity_id INTEGER, iso_date TEXT, domain TEXT, sensitivity TEXT, box_id INTEGER);
+CREATE TABLE legacy_facts (id INTEGER, subject_entity_id INTEGER, predicate TEXT, object_text TEXT, object_entity_id INTEGER, valid_from TEXT, valid_to TEXT, superseded_by INTEGER, confidence REAL, origin_model TEXT, status TEXT, source_id TEXT, evidence_id INTEGER, domain TEXT, sensitivity TEXT, box_id INTEGER);
+CREATE TABLE legacy_commitments (id INTEGER, owner_entity_id INTEGER, description TEXT, due_date TEXT, status TEXT, source_id TEXT, evidence_id INTEGER, domain TEXT, sensitivity TEXT, box_id INTEGER);
+CREATE TABLE legacy_edges (id INTEGER, from_entity_id INTEGER, to_entity_id INTEGER, relation TEXT, label TEXT, valid_from TEXT, valid_to TEXT, confidence REAL, origin_model TEXT, status TEXT, evidence TEXT, source_id TEXT, domain TEXT, sensitivity TEXT, box_id INTEGER, review_origin TEXT, valid_from_origin TEXT);
+CREATE TABLE legacy_edge_origins (id INTEGER, edge_id INTEGER, source_id TEXT, window_index INTEGER, window_sha256 TEXT);
+CREATE TABLE legacy_identity_links (entity_a_id INTEGER, entity_b_id INTEGER, confirmed_at TEXT)`;

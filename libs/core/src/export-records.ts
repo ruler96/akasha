@@ -2,15 +2,21 @@ import { z } from 'zod';
 import { AgentRole } from './contract';
 import type { GrantScope } from './boxes';
 
+export enum ExportFormatKind {
+  Format = 'format',
+}
+
 export enum ExportRecordKind {
   Box = 'box',
   Source = 'source',
   Evidence = 'evidence',
   Entity = 'entity',
+  EntityName = 'entity_name',
   Alias = 'alias',
-  IdentityLink = 'identity_link',
   Fact = 'fact',
   Edge = 'edge',
+  EdgeOrigin = 'edge_origin',
+  EdgeChunkJudgment = 'edge_chunk_judgment',
   Commitment = 'commitment',
   SourceMedia = 'source_media',
   MediaJob = 'media_job',
@@ -18,6 +24,11 @@ export enum ExportRecordKind {
   MediaRendition = 'media_rendition',
   Handoff = 'handoff',
   HandoffPickup = 'handoff_pickup',
+  EntityIdReservation = 'entity_id_reservation',
+  EntityRedirect = 'entity_redirect',
+  MergeCandidate = 'merge_candidate',
+  MergedEdgeArchive = 'merged_edge_archive',
+  EntityMergeMove = 'entity_merge_move',
 }
 
 export type ExportRecord = { record: ExportRecordKind } & Record<string, unknown>;

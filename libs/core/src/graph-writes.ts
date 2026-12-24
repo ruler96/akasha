@@ -1,5 +1,5 @@
 import { PREDICATE_SEPARATOR } from './constants';
-import type { FactStatus } from './graph-enums';
+import type { EntityKind, FactStatus } from './graph-enums';
 import type { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import type { Excerpt } from './segments';
 
@@ -22,7 +22,7 @@ export type IntakeInsert = {
   externalReference: string | null;
 };
 
-export type EntityRequest = { name: string; aliases: string[] };
+export type EntityRequest = { name: string; aliases: string[]; kind: EntityKind };
 
 export type EntityLocator = { name: string; boxId: number };
 

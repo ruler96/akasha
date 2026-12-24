@@ -16,6 +16,7 @@ export function unjudgedEdgeOperationsOf({
       sourceId: request.sourceId,
       windowIndex: null,
       windowSha256: null,
+      promptVersion: null,
     }),
   ];
 }
@@ -26,12 +27,14 @@ export function chunkEdgeOperationsOf({
   request,
   windowIndex,
   windowSha256,
+  promptVersion,
 }: {
   graphRepository: GraphRepository;
   edgeOriginRepository: EdgeOriginRepository;
   request: NewEdgeRequest;
   windowIndex: number;
   windowSha256: string;
+  promptVersion: string;
 }): WriteOperation[] {
   return [
     graphRepository.insertEdgeOperation(request),
@@ -40,6 +43,7 @@ export function chunkEdgeOperationsOf({
       sourceId: request.sourceId,
       windowIndex,
       windowSha256,
+      promptVersion,
     }),
   ];
 }

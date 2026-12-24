@@ -1,4 +1,4 @@
-import { directionOf, ReviewOrigin, type EdgeRow, type RelationDirection, type RelationKind } from '@akasha/core';
+import { directionOf, FactStatus, ReviewOrigin, type EdgeRow, type RelationDirection, type RelationKind } from '@akasha/core';
 
 export type RelationshipView = {
   id: number;
@@ -10,8 +10,8 @@ export type RelationshipView = {
   validTo: string | null;
   status: string;
   reviewedByOwner: boolean;
-  confidence: number;
-  evidence: string;
+  confidence: number | null;
+  evidence: string | null;
   sourceId: string;
 };
 
@@ -26,7 +26,7 @@ export function relationshipView({ edge, viewpointEntityId }: { edge: EdgeRow; v
     validFrom: edge.validFrom,
     validTo: edge.validTo,
     status: edge.status,
-    reviewedByOwner: edge.reviewOrigin === ReviewOrigin.Owner,
+    reviewedByOwner: edge.status !== FactStatus.Proposed && edge.reviewOrigin === ReviewOrigin.Owner,
     confidence: edge.confidence,
     evidence: edge.evidence,
     sourceId: edge.sourceId,

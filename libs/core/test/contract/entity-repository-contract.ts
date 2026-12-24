@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, Sensitivity } from '../../src/contract';
-import { EntityRole } from '../../src/graph-enums';
+import { EntityKind, EntityRole } from '../../src/graph-enums';
 import type { GrantScope } from '../../src/boxes';
 import type { EntityRepository } from '../../src/entity-repository';
 import { normalizeText } from '../../src/text';
 import type { UnitOfWork, WriteOperation } from '../../src/unit-of-work';
+
+const NOW = '2026-12-01T00:00:00.000Z';
 
 export type ContractBox = { id: number; slug: string };
 
@@ -33,11 +35,13 @@ function createOperation({
   boxId: number;
 }): WriteOperation {
   return repository.createEntityOperation({
-    request: { name, aliases },
+    request: { name, aliases, kind: EntityKind.Person },
     domain: Domain.Work,
     sensitivity: Sensitivity.Public,
     boxId,
     originSourceId: ORIGIN_SOURCE_ID,
+    at: NOW,
+    mergeCandidates: [],
     role: EntityRole.None,
   });
 }
@@ -124,10 +128,12 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
     const intoEntityId = visibleBefore.find(({ name }) => name === 'Paulo Souza')?.entityId;
     if (fromEntityId === undefined || intoEntityId === undefined) throw new Error('Entities not created');
 
-    await unitOfWork.commit({ operations: [repository.mergeEntitiesOperation({ fromEntityId, intoEntityId })] });
+    await unitOfWork.commit({ operations: [repository.mergeEntitiesOperation({ fromEntityId, intoEntityId, at: NOW })] });
 
     const byAlias = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Paulinho' }) });
     expect(byAlias.map(({ entityId }) => entityId)).toEqual([intoEntityId]);
+    const byLoserName = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Paulo' }) });
+    expect(byLoserName.map(({ entityId }) => entityId)).toEqual([intoEntityId]);
     expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Paulo Souza']);
   });
 

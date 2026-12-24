@@ -74,12 +74,12 @@ describe('accept_facts', () => {
     await importPlan({ token });
     const result = await accept({ token, args: { externalReferencePrefix: 'notion:' } });
     expect(result).toEqual({ sources: 2, facts: 2, relationships: 2, accepted: true });
-    expect(await statusesOf({ table: 'facts' })).toEqual([
+    expect(await statusesOf({ table: 'facts_unified' })).toEqual([
       { reference: 'notion:a', status: 'accepted' },
       { reference: 'notion:b', status: 'accepted' },
       { reference: 'drive:c', status: 'proposed' },
     ]);
-    expect(await statusesOf({ table: 'edges' })).toEqual([
+    expect(await statusesOf({ table: 'edges_unified' })).toEqual([
       { reference: 'notion:a', status: 'accepted' },
       { reference: 'notion:b', status: 'accepted' },
       { reference: 'drive:c', status: 'proposed' },
@@ -92,13 +92,13 @@ describe('accept_facts', () => {
     if (first === undefined) throw new Error('Nothing imported');
     await queryBrain({
       owner: primaryOwner(),
-      sql: "UPDATE facts SET status = 'proposed' WHERE source_id = ?",
+      sql: "UPDATE facts_unified SET status = 'proposed' WHERE source_id = ?",
       params: [SOURCES.rafaelWork.id],
     });
     const result = await accept({ token, args: { sourceIds: [first] } });
     expect(result).toMatchObject({ sources: 1, facts: 1, accepted: true });
     expect(
-      await queryBrain({ owner: primaryOwner(), sql: "SELECT COUNT(*) AS total FROM facts WHERE status = 'proposed'", params: [] }),
+      await queryBrain({ owner: primaryOwner(), sql: "SELECT COUNT(*) AS total FROM facts_unified WHERE status = 'proposed'", params: [] }),
     ).toEqual([{ total: 3 }]);
   });
 
@@ -107,7 +107,7 @@ describe('accept_facts', () => {
     await importPlan({ token });
     const dry = await accept({ token, args: { externalReferencePrefix: 'notion:', dryRun: true } });
     expect(dry).toEqual({ sources: 2, facts: 2, relationships: 2, accepted: false });
-    expect(await statusesOf({ table: 'facts' })).toEqual([
+    expect(await statusesOf({ table: 'facts_unified' })).toEqual([
       { reference: 'notion:a', status: 'proposed' },
       { reference: 'notion:b', status: 'proposed' },
       { reference: 'drive:c', status: 'proposed' },
@@ -171,7 +171,7 @@ describe('submit_enrichment with relationships', () => {
     expect(
       await queryBrain({
         owner: primaryOwner(),
-        sql: 'SELECT relation, status, origin_model AS model, source_id AS sourceId FROM edges',
+        sql: 'SELECT relation, status, origin_model AS model, source_id AS sourceId FROM edges_unified',
         params: [],
       }),
     ).toEqual([{ relation: 'client_of', status: 'proposed', model: 'grok-test', sourceId: SOURCES.rafaelWork.id }]);
@@ -200,6 +200,8 @@ describe('submit_enrichment with relationships', () => {
       },
     });
     expect(toolError(response)).toContain('Relationship endpoint without entity');
-    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM edges', params: [] })).toEqual([{ total: 0 }]);
+    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM edges_unified', params: [] })).toEqual([
+      { total: 0 },
+    ]);
   });
 });

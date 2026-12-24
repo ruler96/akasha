@@ -17,20 +17,30 @@ import {
 const FACT_COLUMNS = `id, subject_entity_id AS subjectEntityId, predicate, object_text AS objectText, valid_from AS validFrom,
   valid_to AS validTo, status, source_id AS sourceId, domain, sensitivity`;
 
-function edgeColumnsOf({ boxScope }: { boxScope: BoxScope }): { sql: string; params: SqlParameter[] } {
-  const fromVisible = boxScopeConditionSql({ boxScope, prefix: 'f.' });
-  const toVisible = boxScopeConditionSql({ boxScope, prefix: 't.' });
+function visibleEndpointNameSql({ entityColumn, boxScope }: { entityColumn: string; boxScope: BoxScope }): {
+  sql: string;
+  params: SqlParameter[];
+} {
+  const visible = boxScopeConditionSql({ boxScope, prefix: 'n.' });
   return {
-    sql: `e.id AS id, e.from_entity_id AS fromEntityId, e.to_entity_id AS toEntityId,
-  CASE WHEN ${fromVisible.sql} THEN f.canonical_name ELSE ? END AS fromName,
-  CASE WHEN ${toVisible.sql} THEN t.canonical_name ELSE ? END AS toName, e.relation AS relation, e.label AS label,
-  e.valid_from AS validFrom, e.valid_to AS validTo, e.status AS status, e.review_origin AS reviewOrigin,
-  e.confidence AS confidence, e.evidence AS evidence, e.source_id AS sourceId`,
-    params: [...fromVisible.params, HIDDEN_OWNER_NAME, ...toVisible.params, HIDDEN_OWNER_NAME],
+    sql: `COALESCE((SELECT n.name FROM entity_names n WHERE n.entity_id = ${entityColumn} AND ${visible.sql} ORDER BY n.id LIMIT 1), ?)`,
+    params: [...visible.params, HIDDEN_OWNER_NAME],
   };
 }
 
-const EDGE_JOINS = 'edges e JOIN entities f ON f.id = e.from_entity_id JOIN entities t ON t.id = e.to_entity_id';
+function edgeColumnsOf({ boxScope }: { boxScope: BoxScope }): { sql: string; params: SqlParameter[] } {
+  const fromName = visibleEndpointNameSql({ entityColumn: 'e.from_entity_id', boxScope });
+  const toName = visibleEndpointNameSql({ entityColumn: 'e.to_entity_id', boxScope });
+  return {
+    sql: `e.id AS id, e.from_entity_id AS fromEntityId, e.to_entity_id AS toEntityId,
+  ${fromName.sql} AS fromName, ${toName.sql} AS toName, e.relation AS relation, e.label AS label,
+  e.valid_from AS validFrom, e.valid_to AS validTo, e.status AS status, e.review_origin AS reviewOrigin,
+  e.confidence AS confidence, e.evidence AS evidence, e.source_id AS sourceId`,
+    params: [...fromName.params, ...toName.params],
+  };
+}
+
+const EDGE_JOINS = 'edges_unified e';
 
 const NEXT_ENTITY_SQL = 'CASE WHEN a.from_entity_id = p.entity_id THEN a.to_entity_id ELSE a.from_entity_id END';
 
@@ -39,12 +49,12 @@ function activeEdgeCondition({ prefix }: { prefix: string }): string {
 }
 
 export function factByIdStatement({ factId }: { factId: number }): SqlStatement {
-  return { sql: `SELECT ${FACT_COLUMNS} FROM facts WHERE id = ?`, params: [factId] };
+  return { sql: `SELECT ${FACT_COLUMNS} FROM facts_unified WHERE id = ?`, params: [factId] };
 }
 
 export function timelineStatement({ entityId, limit }: { entityId: number; limit: number }): SqlStatement {
   return {
-    sql: `SELECT ${FACT_COLUMNS} FROM facts WHERE subject_entity_id = ? ORDER BY valid_from, id LIMIT ?`,
+    sql: `SELECT ${FACT_COLUMNS} FROM facts_unified WHERE subject_entity_id = ? ORDER BY valid_from, id LIMIT ?`,
     params: [entityId, limit],
   };
 }
@@ -59,14 +69,14 @@ export function predicateVersionsStatement({
   limit: number;
 }): SqlStatement {
   return {
-    sql: `SELECT ${FACT_COLUMNS} FROM facts WHERE subject_entity_id = ? AND predicate = ? ORDER BY valid_from, id LIMIT ?`,
+    sql: `SELECT ${FACT_COLUMNS} FROM facts_unified WHERE subject_entity_id = ? AND predicate = ? ORDER BY valid_from, id LIMIT ?`,
     params: [entityId, predicate, limit],
   };
 }
 
 export function truthAtStatement({ entityId, predicate, date }: { entityId: number; predicate: string; date: string }): SqlStatement {
   return {
-    sql: `SELECT ${FACT_COLUMNS} FROM facts
+    sql: `SELECT ${FACT_COLUMNS} FROM facts_unified
       WHERE subject_entity_id = ? AND predicate = ? AND status = '${FactStatus.Accepted}'
         AND valid_from <= ? AND (valid_to IS NULL OR valid_to > ?)
       ORDER BY valid_from DESC, id DESC LIMIT 1`,
@@ -102,7 +112,7 @@ export function pathsStatement({
         SELECT CAST(? AS INTEGER), 0, ',' || CAST(? AS INTEGER) || ',', ','
         UNION ALL
         SELECT ${NEXT_ENTITY_SQL}, p.depth + 1, p.trail || ${NEXT_ENTITY_SQL} || ',', p.edge_trail || a.id || ','
-        FROM walk p JOIN edges a ON a.from_entity_id = p.entity_id OR a.to_entity_id = p.entity_id
+        FROM walk p JOIN edges_unified a ON a.from_entity_id = p.entity_id OR a.to_entity_id = p.entity_id
         WHERE p.depth < ? AND a.box_id = ? AND ${activeEdgeCondition({ prefix: 'a.' })}
           AND instr(p.trail, ',' || ${NEXT_ENTITY_SQL} || ',') = 0${scopeFilter.sql}${visibilityFilter.sql}
       )
@@ -230,7 +240,7 @@ export function edgeByIdStatement({ edgeId, boxScope }: { edgeId: number; boxSco
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   return {
     sql: `SELECT e.id AS id, e.status AS status, e.review_origin AS reviewOrigin, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
-      FROM edges e WHERE e.id = ?${scopeFilter.sql}`,
+      FROM edges_unified e WHERE e.id = ?${scopeFilter.sql}`,
     params: [edgeId, ...scopeFilter.params],
   };
 }
@@ -238,28 +248,26 @@ export function edgeByIdStatement({ edgeId, boxScope }: { edgeId: number; boxSco
 export function proposedEdgeIdsStatement({ limit, boxScope }: { limit: number; boxScope: BoxScope }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   return {
-    sql: `SELECT e.id AS id FROM edges e WHERE e.status = ? AND e.label IS NOT ?${scopeFilter.sql} ORDER BY e.id LIMIT ?`,
+    sql: `SELECT e.id AS id FROM edges_unified e WHERE e.status = ? AND e.label IS NOT ?${scopeFilter.sql} ORDER BY e.id LIMIT ?`,
     params: [FactStatus.Proposed, EDGE_MERGE_CANDIDATE_LABEL, ...scopeFilter.params, limit],
   };
 }
 
 export function identityLinksOfStatement({ entityId, boxScope }: { entityId: number; boxScope: BoxScope }): SqlStatement {
-  const ownScope = rowScopeClauseSql({ boxScope, prefix: 's.' });
-  const otherScope = rowScopeClauseSql({ boxScope, prefix: 'o.' });
+  const visibleScope = rowScopeClauseSql({ boxScope, prefix: 'o.' });
   return {
-    sql: `SELECT o.id AS entityId, o.canonical_name AS name, b.slug AS box
-      FROM entities s JOIN identity_links l ON l.entity_a_id = s.id OR l.entity_b_id = s.id
-        JOIN entities o ON o.id = CASE WHEN l.entity_a_id = s.id THEN l.entity_b_id ELSE l.entity_a_id END
-        JOIN boxes b ON b.id = o.box_id
-      WHERE s.id = ?${ownScope.sql}${otherScope.sql}
-      ORDER BY o.id`,
-    params: [entityId, ...ownScope.params, ...otherScope.params],
+    sql: `SELECT o.entity_id AS entityId, MIN(o.name) AS name, b.slug AS box
+      FROM entity_names o JOIN boxes b ON b.id = o.box_id
+      WHERE o.entity_id = ?${visibleScope.sql}
+      GROUP BY o.box_id
+      ORDER BY o.box_id`,
+    params: [entityId, ...visibleScope.params],
   };
 }
 
 export function mentionsStatement({ entityId, limit }: { entityId: number; limit: number }): SqlStatement {
   return {
-    sql: `SELECT source_id AS sourceId, quote, domain, sensitivity FROM evidence
+    sql: `SELECT source_id AS sourceId, quote, domain, sensitivity FROM evidence_unified
       WHERE entity_id = ? AND kind = '${EvidenceKind.Mention}' ORDER BY id LIMIT ?`,
     params: [entityId, limit],
   };
@@ -267,14 +275,14 @@ export function mentionsStatement({ entityId, limit }: { entityId: number; limit
 
 export function sourcesWithDateStatement({ isoDate }: { isoDate: string }): SqlStatement {
   return {
-    sql: `SELECT DISTINCT source_id AS sourceId FROM evidence WHERE kind = '${EvidenceKind.Date}' AND iso_date = ?`,
+    sql: `SELECT DISTINCT source_id AS sourceId FROM evidence_unified WHERE kind = '${EvidenceKind.Date}' AND iso_date = ?`,
     params: [isoDate],
   };
 }
 
 export function sourceDatesStatement({ sourceId }: { sourceId: string }): SqlStatement {
   return {
-    sql: `SELECT quote, iso_date AS isoDate FROM evidence WHERE source_id = ? AND kind = '${EvidenceKind.Date}' ORDER BY id`,
+    sql: `SELECT quote, iso_date AS isoDate FROM evidence_unified WHERE source_id = ? AND kind = '${EvidenceKind.Date}' ORDER BY id`,
     params: [sourceId],
   };
 }

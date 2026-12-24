@@ -197,14 +197,48 @@ const FACTS = [
   },
 ];
 
+const COMMITMENTS = [
+  { id: 1, owner: 1, description: 'Send the Vento Sul report', days: 4, source: SOURCES.rafaelWork },
+  { id: 2, owner: 3, description: 'Review the lease agreement', days: 2, source: SOURCES.carlaLegal },
+  { id: 3, owner: 4, description: 'Return appointment', days: 6, source: SOURCES.henriqueHealth },
+];
+
+function boxesOf({ entity }: { entity: (typeof ENTITIES)[number] }): { domain: Domain; sensitivity: Sensitivity }[] {
+  const referencingSources = [
+    ...FACTS.filter((fact) => fact.subject === entity.id).map((fact) => fact.source),
+    ...COMMITMENTS.filter((commitment) => commitment.owner === entity.id).map((commitment) => commitment.source),
+  ];
+  const boxes = [entity, ...referencingSources].map(({ domain, sensitivity }) => ({ domain, sensitivity }));
+  return boxes.filter(
+    (box, index) => boxes.findIndex((other) => other.domain === box.domain && other.sensitivity === box.sensitivity) === index,
+  );
+}
+
 function entityStatements(): SqlStatement[] {
   return ENTITIES.flatMap((entity): SqlStatement[] => [
     {
-      sql: 'INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      params: [entity.id, entity.name, entity.kind, entity.domain, entity.sensitivity, defaultBoxIdOf(entity), entity.origin],
+      sql: 'INSERT INTO entities_unified (id, created_at) VALUES (?, ?)',
+      params: [entity.id, SEED_INSTANT],
     },
+    ...boxesOf({ entity }).flatMap((box) =>
+      [...new Set([entity.name, ...entity.aliases])].map((name): SqlStatement => ({
+        sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        params: [
+          entity.id,
+          name,
+          normalizeText({ text: name }),
+          entity.kind,
+          entity.origin,
+          SEED_INSTANT,
+          box.domain,
+          box.sensitivity,
+          defaultBoxIdOf(box),
+        ],
+      })),
+    ),
     ...entity.aliases.map((alias): SqlStatement => ({
-      sql: 'INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      sql: 'INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
       params: [normalizeText({ text: alias }), alias, entity.id, entity.domain, entity.sensitivity, defaultBoxIdOf(entity), entity.origin],
     })),
   ]);
@@ -213,7 +247,7 @@ function entityStatements(): SqlStatement[] {
 function factStatements(): SqlStatement[] {
   return FACTS.flatMap((fact): SqlStatement[] => [
     {
-      sql: `INSERT INTO facts (id, subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, superseded_by, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity, box_id)
+      sql: `INSERT INTO facts_unified (id, subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, superseded_by, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity, box_id)
         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 1, ?, ?, ?, NULL, ?, ?, ?)`,
       params: [
         fact.id,
@@ -249,13 +283,9 @@ function factStatements(): SqlStatement[] {
 function commitmentStatements(): SqlStatement[] {
   const today = todayIsoDate({ clock: systemClock, timeZone: DEFAULT_TIME_ZONE });
   const inDays = (days: number): string => subtractDays({ iso: today, days: -days });
-  const commitments = [
-    { id: 1, owner: 1, description: 'Send the Vento Sul report', dueDate: inDays(4), source: SOURCES.rafaelWork },
-    { id: 2, owner: 3, description: 'Review the lease agreement', dueDate: inDays(2), source: SOURCES.carlaLegal },
-    { id: 3, owner: 4, description: 'Return appointment', dueDate: inDays(6), source: SOURCES.henriqueHealth },
-  ];
+  const commitments = COMMITMENTS.map((commitment) => ({ ...commitment, dueDate: inDays(commitment.days) }));
   return commitments.map((commitment): SqlStatement => ({
-    sql: `INSERT INTO commitments (id, owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id)
+    sql: `INSERT INTO commitments_unified (id, owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id)
       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
     params: [
       commitment.id,

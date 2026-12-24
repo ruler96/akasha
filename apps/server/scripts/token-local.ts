@@ -1,15 +1,18 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { AgentRole, systemClock } from '@akasha/core';
+import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { SoftwareAuthenticator } from '../test/software-authenticator';
 import { assertLocalOrigin, ownerStatements } from './local-origin';
 import { wranglerExecuteArguments } from './invite-command';
+import { readFlagValue } from './flags';
 import { httpFetch } from './adapters/node-adapters';
 import { testRandom } from '../test/system-random';
 
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
+const CONFIRMED_CALLBACK_HOST = '127.0.0.1';
+const LOCAL_BROWSER = { language: PORTUGUESE_LOCALE, timeZone: DEFAULT_TIME_ZONE };
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
 const LOCAL_CLIENT_NAME = 'Local test client';
@@ -39,14 +42,6 @@ function readRole({ args }: { args: string[] }): AgentRole {
   const role = Object.values(AgentRole).find((value) => value === args[0]);
   if (role === undefined) throw new Error(`Invalid role. Use one of: ${Object.values(AgentRole).join(', ')}`);
   return role;
-}
-
-function readFlagValue({ args, flag }: { args: string[]; flag: string }): string | null {
-  const index = args.indexOf(flag);
-  if (index === -1) return null;
-  const value = args[index + 1];
-  if (value === undefined) throw new Error(`${flag} needs a value`);
-  return value;
 }
 
 function readOrigin({ args }: { args: string[] }): string {
@@ -134,7 +129,7 @@ async function requestAuthorizationCode({
   const optionsResponse = await httpFetch(`${origin}${AUTHORIZE_OPTIONS_ROUTE}?${parameters.toString()}`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ role }),
+    body: JSON.stringify({ role, confirmedHost: CONFIRMED_CALLBACK_HOST }),
   });
   const options = await readJsonOrFail<SignInOptions>({ response: optionsResponse });
   const assertion = await authenticator.assert({
@@ -146,7 +141,7 @@ async function requestAuthorizationCode({
   const response = await httpFetch(`${origin}${AUTHORIZE_ROUTE}?${parameters.toString()}`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ role, response: assertion }),
+    body: JSON.stringify({ role, confirmedHost: CONFIRMED_CALLBACK_HOST, browser: LOCAL_BROWSER, response: assertion }),
   });
   const { redirectTo } = await readJsonOrFail<{ redirectTo: string }>({ response });
   const code = new URL(redirectTo).searchParams.get('code');

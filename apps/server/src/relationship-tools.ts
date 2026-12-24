@@ -6,7 +6,7 @@ import { recordRead } from './audit';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { DEFAULT_PATH_DEPTH, MAX_PATH_DEPTH, MAX_RESULTS_LIMIT, NAME_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
-import { ENTITY_NOT_FOUND_MESSAGE, resolveEntity } from './entities';
+import { ENTITY_NOT_FOUND_MESSAGE, resolveReadEntity } from './entities';
 import { errorResult, resultWithSource } from './envelope';
 import { relationshipView } from './relationships';
 import { todayIsoDate } from './time';
@@ -31,7 +31,7 @@ type RelationshipToolsContext = Pick<
   | 'clientId'
   | 'clock'
   | 'database'
-  | 'entityRepository'
+  | 'unifiedEntityRepository'
   | 'graphReadModel'
   | 'ownerIgnoredChunkKinds'
   | 'scope'
@@ -49,7 +49,10 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
     name: string;
   }): Promise<{ boxId: number | null; entity: ResolvedEntity | null } | null> {
     if (boxSlug === undefined) {
-      return { boxId: null, entity: await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: null }) };
+      return {
+        boxId: null,
+        entity: await resolveReadEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name, scope: null }),
+      };
     }
     return entityInBox({ boxSlug, name });
   }
@@ -65,7 +68,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
     if (box === null) return null;
     return {
       boxId: box.id,
-      entity: await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: { boxId: box.id } }),
+      entity: await resolveReadEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name, scope: { boxId: box.id } }),
     };
   }
 

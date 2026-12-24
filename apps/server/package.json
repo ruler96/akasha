@@ -12,6 +12,8 @@
     "delete:owner": "tsx scripts/delete-owner.ts",
     "e2e": "tsx e2e/run.ts",
     "token:local": "tsx scripts/token-local.ts",
+    "cutover:rehearse": "tsx scripts/cutover-rehearse.ts",
+    "restore:bisect": "tsx scripts/restore-bisect.ts",
     "migrate:remote": "wrangler d1 migrations apply DIRECTORY --remote --env production",
     "deploy:production": "pnpm --filter @akasha/media-container build && wrangler deploy --env production"
   },

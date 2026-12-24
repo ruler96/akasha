@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  CURRENT_EXPORT_FORMAT,
   Domain,
   EntityKind,
   ExportRecordKind,
@@ -72,10 +73,7 @@ const SOURCE = {
 const ENTITIES = Array.from({ length: ENTITY_COUNT }, (_, index) => ({
   record: ExportRecordKind.Entity,
   id: index + 1,
-  canonicalName: `Person ${index}`,
-  entityKind: EntityKind.Company,
-  originSourceId: SOURCE_ID,
-  ...SCOPE,
+  createdAt: TIMESTAMP,
 }));
 const MEDIA = { record: ExportRecordKind.SourceMedia, sourceId: SOURCE_ID, sha256: MEDIA_SHA, mime: 'image/png', size: MEDIA_BYTES.length };
 const RECORDS = [BOX, SOURCE, ...ENTITIES, MEDIA];
@@ -91,7 +89,10 @@ afterEach(async () => {
 });
 
 async function writeExport({ records = RECORDS, withMedia }: { records?: unknown[]; withMedia: boolean }): Promise<void> {
-  await writeFile(join(directory, 'records.jsonl'), `${records.map((record) => JSON.stringify(record)).join('\n')}\n`);
+  await writeFile(
+    join(directory, 'records.jsonl'),
+    `${[CURRENT_EXPORT_FORMAT, ...records].map((record) => JSON.stringify(record)).join('\n')}\n`,
+  );
   if (!withMedia) return;
   await mkdir(join(directory, 'media'));
   await writeFile(join(directory, 'media', MEDIA_SHA), MEDIA_BYTES);
@@ -197,6 +198,15 @@ describe('akasha import --from-export', () => {
     expect(report).toMatchObject({ mediaToUpload: 0, mediaMissing: 1, restored: RECORDS.length });
     expect(server.media.size).toBe(0);
     expect(server.restoreBatches.flatMap((batch) => batch.records)).toContainEqual(MEDIA);
+  });
+
+  it('restores a format 1 file, which has no format line, by sending no format', async () => {
+    await writeFile(join(directory, 'records.jsonl'), `${[BOX, SOURCE].map((record) => JSON.stringify(record)).join('\n')}\n`);
+    const server = createFakeImportServer({});
+    const report = await executeRestore({ server });
+    expect(report).toMatchObject({ records: 2, restored: 2 });
+    expect(server.restoreBatches.map((batch) => batch.format)).toEqual([undefined]);
+    expect(server.restoreBatches.flatMap((batch) => batch.records)).toEqual([BOX, SOURCE]);
   });
 
   it('refuses a records file with an unknown field before sending anything', async () => {

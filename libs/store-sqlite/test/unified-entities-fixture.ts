@@ -1,5 +1,6 @@
 import { EntityKind, FactStatus, normalizeText, RelationKind, type SqlDatabase } from '@akasha/core';
-import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
+import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes, type BoxSeed } from './box-fixture';
+import { seedLegacyBoxEntity } from './frozen/legacy-seed';
 
 export type TwoBoxPeople = {
   anaCareerId: number;
@@ -26,7 +27,7 @@ async function seedCompany({
   box: BoxSeed;
   fact: string;
 }): Promise<number> {
-  const entityId = await seedBoxEntity({ database, box, name, fact });
+  const entityId = await seedLegacyBoxEntity({ database, box, name, fact });
   await database.run({ sql: 'UPDATE entities SET kind = ? WHERE id = ?', params: [EntityKind.Company, entityId] });
   return entityId;
 }
@@ -62,17 +63,17 @@ async function seedEdge({
 export async function seedTwoBoxPeople({ database }: { database: SqlDatabase }): Promise<TwoBoxPeople> {
   await seedBoxes({ database, boxes: [CAREER_BOX, CLIENT_BOX] });
 
-  const anaCareerId = await seedBoxEntity({ database, box: CAREER_BOX, name: 'Ana Souza', fact: 'leads the design team' });
-  const anaClientId = await seedBoxEntity({ database, box: CLIENT_BOX, name: 'Ana Souza', fact: 'signed the contract' });
-  const joaoCareerId = await seedBoxEntity({ database, box: CAREER_BOX, name: 'João', fact: 'joined in 2024' });
-  const joaoClientId = await seedBoxEntity({ database, box: CLIENT_BOX, name: 'João', fact: 'reviewed the scope' });
-  const carlosCareerId = await seedBoxEntity({ database, box: CAREER_BOX, name: 'Carlos Lima', fact: 'mentors the team' });
-  const carlosLowerCareerId = await seedBoxEntity({ database, box: CAREER_BOX, name: 'carlos lima', fact: 'a different Carlos' });
-  const carlosClientId = await seedBoxEntity({ database, box: CLIENT_BOX, name: 'Carlos Lima', fact: 'owns the account' });
+  const anaCareerId = await seedLegacyBoxEntity({ database, box: CAREER_BOX, name: 'Ana Souza', fact: 'leads the design team' });
+  const anaClientId = await seedLegacyBoxEntity({ database, box: CLIENT_BOX, name: 'Ana Souza', fact: 'signed the contract' });
+  const joaoCareerId = await seedLegacyBoxEntity({ database, box: CAREER_BOX, name: 'João', fact: 'joined in 2024' });
+  const joaoClientId = await seedLegacyBoxEntity({ database, box: CLIENT_BOX, name: 'João', fact: 'reviewed the scope' });
+  const carlosCareerId = await seedLegacyBoxEntity({ database, box: CAREER_BOX, name: 'Carlos Lima', fact: 'mentors the team' });
+  const carlosLowerCareerId = await seedLegacyBoxEntity({ database, box: CAREER_BOX, name: 'carlos lima', fact: 'a different Carlos' });
+  const carlosClientId = await seedLegacyBoxEntity({ database, box: CLIENT_BOX, name: 'Carlos Lima', fact: 'owns the account' });
   const acmeCareerId = await seedCompany({ database, name: 'Acme Ltda', box: CAREER_BOX, fact: 'is a supplier' });
   const acmeClientId = await seedCompany({ database, name: 'Acme Ltda', box: CLIENT_BOX, fact: 'is the client' });
-  const beatrizClientId = await seedBoxEntity({ database, box: CLIENT_BOX, name: 'Beatriz Souza', fact: 'approves invoices' });
-  const biaCareerId = await seedBoxEntity({ database, box: CAREER_BOX, name: 'Bia Souza', fact: 'works in marketing' });
+  const beatrizClientId = await seedLegacyBoxEntity({ database, box: CLIENT_BOX, name: 'Beatriz Souza', fact: 'approves invoices' });
+  const biaCareerId = await seedLegacyBoxEntity({ database, box: CAREER_BOX, name: 'Bia Souza', fact: 'works in marketing' });
 
   const clientBoxId = await boxIdBySlug({ database, slug: CLIENT_BOX.slug });
   await database.run({

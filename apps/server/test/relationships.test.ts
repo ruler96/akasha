@@ -1,10 +1,24 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, Divergence, Domain, EntityRole, FactStatus, RelationKind, RelationshipReview, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  CandidateReason,
+  Divergence,
+  Domain,
+  EntityRole,
+  FactStatus,
+  RelationKind,
+  RelationshipReview,
+  ReviewOrigin,
+  Sensitivity,
+  Tool,
+  type EdgeRow,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
+import { relationshipView } from '../src/relationships';
 
 type Neighbor = {
   relation: string;
@@ -15,7 +29,7 @@ type Neighbor = {
   validTo: string | null;
   status: string;
 };
-type Neighbors = { entity: { name: string } | null; neighbors: Neighbor[] };
+type Neighbors = { entity: { name: string; boxId: number } | null; neighbors: Neighbor[] };
 type Path = { found: boolean; hops: { relation: string; other: string; direction: string }[] };
 type Timeline = { relationships: Neighbor[] };
 type Identity = { entity: { name: string } | null; sameAs: { name: string; box: string }[] };
@@ -76,7 +90,7 @@ async function rememberIn({
 }
 
 async function edgeIds(): Promise<number[]> {
-  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges ORDER BY id', params: [] });
+  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified ORDER BY id', params: [] });
   return rows.map((row) => Number(row.id));
 }
 
@@ -108,7 +122,7 @@ describe('proposing relationships through remember', () => {
     expect(remembered.divergences).toContain(Divergence.UnresolvedEndpoint);
     const rows = await queryBrain({
       owner: primaryOwner(),
-      sql: 'SELECT relation, label, status, origin_model AS model, evidence, source_id AS sourceId FROM edges ORDER BY id',
+      sql: 'SELECT relation, label, status, origin_model AS model, evidence, source_id AS sourceId FROM edges_unified ORDER BY id',
       params: [],
     });
     expect(rows).toEqual([
@@ -297,7 +311,7 @@ describe('reviewing and reading relationships', () => {
     await acceptAll({ token });
     const owners = await queryBrain({
       owner: primaryOwner(),
-      sql: 'SELECT e.role AS role, b.slug AS box FROM entities e JOIN boxes b ON b.id = e.box_id WHERE e.role = ?',
+      sql: 'SELECT n.role AS role, b.slug AS box FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.role = ?',
       params: [EntityRole.Owner],
     });
     expect(owners).toEqual([{ role: EntityRole.Owner, box: FAMILY.slug }]);
@@ -370,7 +384,7 @@ describe('relationships respect boxes', () => {
     expect((toolContent(named) as Neighbors).neighbors).toHaveLength(1);
   });
 
-  it('an entity of another box is not found by name inside this box and edges never join two boxes', async () => {
+  it('a person is named and linked only inside the box where the mention was written', async () => {
     const token = await ownerToken();
     await seedCareer({ token });
     await call({ token, name: Tool.CreateBox, args: CLIENT });
@@ -382,9 +396,50 @@ describe('relationships respect boxes', () => {
       people: [],
       relationships: [relationship({ from: 'Marta Dias', relation: RelationKind.Knows, to: 'Lais Prado' })],
     });
-    const response = await callTool({ token, name: Tool.Neighbors, args: { box: CAREER.slug, entity: 'Lais Prado' } });
-    expect(toolError(response)).toBe('Entity not found');
-    expect(await queryBrain({ owner: primaryOwner(), sql: "SELECT id FROM edges WHERE relation = 'knows'", params: [] })).toEqual([]);
+    await acceptAll({ token });
+    const neighbors = (await call({ token, name: Tool.Neighbors, args: { box: CAREER.slug, entity: 'Lais Prado' } })) as Neighbors;
+    const careerBoxRows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM boxes WHERE slug = ?', params: [CAREER.slug] });
+    expect(neighbors.entity).toMatchObject({ name: 'Lais Prado', boxId: careerBoxRows[0]?.id });
+    expect(neighbors.neighbors).toEqual([expect.objectContaining({ relation: RelationKind.Knows, other: 'Marta Dias' })]);
+    expect(
+      await queryBrain({
+        owner: primaryOwner(),
+        sql: "SELECT b.slug AS slug FROM edges_unified e JOIN boxes b ON b.id = e.box_id WHERE e.relation = 'knows'",
+        params: [],
+      }),
+    ).toEqual([{ slug: CAREER.slug }]);
+  });
+
+  it('an endpoint that is a single token in another box becomes a new person with a candidate and its edge is written', async () => {
+    const token = await ownerToken();
+    await call({ token, name: Tool.CreateBox, args: CAREER });
+    await call({ token, name: Tool.CreateBox, args: CLIENT });
+    await rememberIn({ token, box: CLIENT, text: 'Anselmo is on the client team', people: ['Anselmo'], relationships: [] });
+    const remembered = await rememberIn({
+      token,
+      box: CAREER,
+      text: 'Marta Dias knows Anselmo',
+      people: ['Marta Dias'],
+      relationships: [relationship({ from: 'Marta Dias', relation: RelationKind.Knows, to: 'Anselmo' })],
+    });
+    expect(remembered.divergences).not.toContain(Divergence.UnresolvedEndpoint);
+    expect(
+      await queryBrain({
+        owner: primaryOwner(),
+        sql: "SELECT COUNT(DISTINCT entity_id) AS total FROM entity_names WHERE name = 'Anselmo'",
+        params: [],
+      }),
+    ).toEqual([{ total: 2 }]);
+    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT reason FROM entity_merge_candidates', params: [] })).toEqual([
+      { reason: CandidateReason.SingleTokenName },
+    ]);
+    expect(
+      await queryBrain({
+        owner: primaryOwner(),
+        sql: "SELECT b.slug AS slug FROM edges_unified e JOIN boxes b ON b.id = e.box_id WHERE e.relation = 'knows'",
+        params: [],
+      }),
+    ).toEqual([{ slug: CAREER.slug }]);
   });
 });
 
@@ -393,10 +448,10 @@ describe('identity across boxes', () => {
     await call({ token, name: Tool.CreateBox, args: CAREER });
     await call({ token, name: Tool.CreateBox, args: CLIENT });
     await rememberIn({ token, box: CAREER, text: 'Marta Dias leads the roadmap review', people: ['Marta Dias'], relationships: [] });
-    await rememberIn({ token, box: CLIENT, text: 'Marta Dias owns the alpha account', people: ['Marta Dias'], relationships: [] });
+    await rememberIn({ token, box: CLIENT, text: 'M. Dias owns the alpha account', people: ['M. Dias'], relationships: [] });
     const rows = await queryBrain({
       owner: primaryOwner(),
-      sql: "SELECT e.id, b.slug FROM entities e JOIN boxes b ON b.id = e.box_id WHERE e.canonical_name = 'Marta Dias' ORDER BY e.id",
+      sql: "SELECT e.entity_id AS id, b.slug FROM entity_names e JOIN boxes b ON b.id = e.box_id WHERE e.name IN ('Marta Dias', 'M. Dias') ORDER BY e.entity_id",
       params: [],
     });
     return { careerId: Number(rows[0]?.id), clientId: Number(rows[1]?.id) };
@@ -420,11 +475,16 @@ describe('identity across boxes', () => {
       }).then((response) => toolContent(response) as Identity);
     expect((await call({ token, name: Tool.IdentityOf, args: { box: CAREER.slug, entity: 'Marta Dias' } })) as Identity).toEqual({
       entity: expect.objectContaining({ name: 'Marta Dias' }),
-      sameAs: [{ name: 'Marta Dias', box: CLIENT.slug }],
+      sameAs: [
+        { name: 'Marta Dias', box: CAREER.slug },
+        { name: 'M. Dias', box: CLIENT.slug },
+      ],
     });
-    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: null })).sameAs).toEqual([]);
-    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: [CAREER.slug] })).sameAs).toEqual([]);
-    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: [CAREER.slug, CLIENT.slug] })).sameAs).toHaveLength(1);
+    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: null })).sameAs).toEqual([{ name: 'Marta Dias', box: CAREER.slug }]);
+    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: [CAREER.slug] })).sameAs).toEqual([
+      { name: 'Marta Dias', box: CAREER.slug },
+    ]);
+    expect((await identityIn({ role: AgentRole.Legal, allowedBoxes: [CAREER.slug, CLIENT.slug] })).sameAs).toHaveLength(2);
   });
 
   it('refuses to link an entity with itself, unknown entities and two entities of one box', async () => {
@@ -433,7 +493,7 @@ describe('identity across boxes', () => {
     await rememberIn({ token, box: CAREER, text: 'Paulo Reis joined the roadmap review', people: ['Paulo Reis'], relationships: [] });
     const [{ id: sameBoxId }] = (await queryBrain({
       owner: primaryOwner(),
-      sql: "SELECT id FROM entities WHERE canonical_name = 'Paulo Reis'",
+      sql: "SELECT entity_id AS id FROM entity_names WHERE name = 'Paulo Reis'",
       params: [],
     })) as [{ id: number }];
     const link = (args: Record<string, unknown>) => callTool({ token, name: Tool.LinkIdentity, args });
@@ -442,7 +502,7 @@ describe('identity across boxes', () => {
     expect(toolError(await link({ entityAId: careerId, entityBId: sameBoxId }))).toBe(
       'Entities in the same box cannot be linked; merge them instead',
     );
-    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT entity_a_id FROM identity_links', params: [] })).toEqual([]);
+    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT from_entity_id FROM entity_redirects', params: [] })).toEqual([]);
     expect(clientId).not.toBe(careerId);
   });
 });
@@ -459,8 +519,15 @@ describe('accepting relationships automatically', () => {
     const args = { box: CAREER.slug, entity: 'Marta Dias' };
     expect(((await call({ token, name: Tool.Neighbors, args })) as Neighbors).neighbors).toEqual([]);
 
+    const proposedBefore = (
+      await queryBrain({ owner: primaryOwner(), sql: "SELECT COUNT(*) AS total FROM edges_unified WHERE status = 'proposed'", params: [] })
+    )
+      .map((row) => Number(row.total))
+      .reduce((total, count) => total + count, 0);
+    expect(proposedBefore).toBeGreaterThan(0);
     expect(await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.AcceptAutomatically } })).toEqual({
       mode: RelationshipReview.AcceptAutomatically,
+      acceptedCount: proposedBefore,
     });
 
     const marta = (await call({ token, name: Tool.Neighbors, args })) as Neighbors;
@@ -476,7 +543,7 @@ describe('accepting relationships automatically', () => {
     await seedCareer({ token });
     await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.AcceptAutomatically } });
     const [friendEdgeId, worksWithEdgeId] = (
-      await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges ORDER BY id', params: [] })
+      await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified ORDER BY id', params: [] })
     ).map((row) => Number(row.id));
 
     await call({ token, name: Tool.ReviewRelationship, args: { edgeId: friendEdgeId, verdict: FactStatus.Accepted } });
@@ -558,5 +625,56 @@ describe('reading relationships without a box, and failing loudly', () => {
     });
 
     expect(toolError(response)).toBe('Entity not found');
+  });
+});
+
+describe('reviewed by the owner', () => {
+  function reviewedByOwnerOf({ status, reviewOrigin }: { status: FactStatus; reviewOrigin: ReviewOrigin }): boolean {
+    const edge: EdgeRow = {
+      id: 1,
+      fromEntityId: 1,
+      toEntityId: 2,
+      fromName: 'Marta Dias',
+      toName: 'Paulo Reis',
+      relation: RelationKind.Friend,
+      label: null,
+      validFrom: '2024-01-01',
+      validTo: null,
+      status,
+      reviewOrigin,
+      confidence: null,
+      evidence: null,
+      sourceId: 'source-career',
+    };
+    return relationshipView({ edge, viewpointEntityId: 1 }).reviewedByOwner;
+  }
+
+  it.each([
+    ['a proposal', FactStatus.Proposed, ReviewOrigin.Owner, false],
+    ['a relationship the owner accepted', FactStatus.Accepted, ReviewOrigin.Owner, true],
+    ['a relationship accepted automatically', FactStatus.Accepted, ReviewOrigin.Automatic, false],
+  ])('%s is reviewed by the owner: %s', (_label, status, reviewOrigin, expected) => {
+    expect(reviewedByOwnerOf({ status, reviewOrigin })).toBe(expected);
+  });
+});
+
+describe('relationship review mode', () => {
+  it('owner_reviews accepts no proposal and says so', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+    expect(await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.OwnerReviews } })).toEqual({
+      mode: RelationshipReview.OwnerReviews,
+      acceptedCount: 0,
+    });
+  });
+
+  it('brief shows the stored mode, owner_reviews by default and accept_automatically after the switch', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+    expect(await call({ token, name: Tool.Brief, args: {} })).toMatchObject({ relationshipReviewMode: RelationshipReview.OwnerReviews });
+    await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.AcceptAutomatically } });
+    expect(await call({ token, name: Tool.Brief, args: {} })).toMatchObject({
+      relationshipReviewMode: RelationshipReview.AcceptAutomatically,
+    });
   });
 });

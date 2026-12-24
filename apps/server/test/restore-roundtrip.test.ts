@@ -2,12 +2,20 @@ import { createHash } from 'node:crypto';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import {
   AgentRole,
+  CURRENT_EXPORT_FORMAT,
   Domain,
+  ChunkJudgmentStage,
+  CandidateReason,
+  CandidateStatus,
+  ChunkKind,
   EnrichmentStatus,
+  EntityKind,
   ExportRecordKind,
   joinExportTextParts,
   MediaType,
   RelationKind,
+  FactStatus,
+  ReviewOrigin,
   registerMediaStatement,
   restoreBatchesOf,
   restoreRecordSchema,
@@ -36,6 +44,8 @@ import { testRandom } from './system-random';
 type Restored = { restored: number; finished: boolean };
 type Row = Record<string, unknown>;
 
+const WINDOW_SHA256 = 'a'.repeat(64);
+const OTHER_WINDOW_SHA256 = 'b'.repeat(64);
 const CLIENT_BOX = {
   slug: 'client-alpha',
   name: 'Client Alpha',
@@ -54,17 +64,24 @@ const RENDITION_MIME = 'image/jpeg';
 const RENDITION_AT = '2026-12-01T00:00:00.000Z';
 const RENDERED_SOURCE_REFERENCE = 'notion:roadmap';
 const BATCH_SIZE = 5;
+const UNSUPPORTED_EXPORT_VERSION = 3;
 const EXPORT_PAGE_LIMIT = 7;
+const MISSING_ENTITY_ID = 987654;
 const FLOOR_TEXT = 'Cotas da sociedade e minuta do aditivo';
 const FLOOR_SOURCE_ID = 'legacy-floor-source';
 const NORMALIZED_FIELDS = [
+  'boxAId',
+  'boxBId',
   'boxId',
+  'edgeId',
   'entityAId',
   'entityBId',
   'entityId',
   'evidenceId',
   'fromEntityId',
+  'handoffId',
   'id',
+  'mergeId',
   'objectEntityId',
   'ownerEntityId',
   'subjectEntityId',
@@ -78,18 +95,29 @@ const REFERENCE_KINDS: Record<string, ExportRecordKind> = {
   objectEntityId: ExportRecordKind.Entity,
   fromEntityId: ExportRecordKind.Entity,
   toEntityId: ExportRecordKind.Entity,
-  ownerEntityId: ExportRecordKind.Entity,
   entityAId: ExportRecordKind.Entity,
   entityBId: ExportRecordKind.Entity,
+  boxAId: ExportRecordKind.Box,
+  boxBId: ExportRecordKind.Box,
+  ownerEntityId: ExportRecordKind.Entity,
   evidenceId: ExportRecordKind.Evidence,
+  mergeId: ExportRecordKind.Entity,
+  edgeId: ExportRecordKind.Edge,
+  handoffId: ExportRecordKind.Handoff,
 };
 const OWN_ID_KINDS = [
   ExportRecordKind.Box,
   ExportRecordKind.Entity,
+  ExportRecordKind.EntityName,
+  ExportRecordKind.Alias,
+  ExportRecordKind.EdgeOrigin,
+  ExportRecordKind.MergedEdgeArchive,
   ExportRecordKind.Evidence,
   ExportRecordKind.Fact,
   ExportRecordKind.Edge,
   ExportRecordKind.Commitment,
+  ExportRecordKind.Handoff,
+  ExportRecordKind.HandoffPickup,
 ];
 
 const PEOPLE = [
@@ -206,6 +234,10 @@ async function tokenOf({ owner }: { owner: TestOwner }): Promise<string> {
   return (await obtainToken({ owner, role: AgentRole.Owner })).access_token;
 }
 
+function withoutIdFields({ value }: { value: unknown }): unknown {
+  return JSON.parse(JSON.stringify(value, (key, nested: unknown) => (/[iI]d$/.test(key) ? undefined : nested)));
+}
+
 async function call({ token, name, args }: { token: string; name: string; args: Record<string, unknown> }): Promise<unknown> {
   const response = await callTool({ token, name, args });
   expect(toolError(response)).toBeNull();
@@ -235,21 +267,21 @@ async function seedExtras({ owner }: { owner: TestOwner }): Promise<void> {
   await withBrain({
     owner,
     work: async (database) => {
-      await database.run({ sql: "UPDATE entities SET kind = 'company' WHERE canonical_name = 'Bruno Lima'", params: [] });
+      await database.run({ sql: "UPDATE entity_names SET kind = 'company' WHERE name = 'Bruno Lima'", params: [] });
       await database.run({
-        sql: `INSERT INTO evidence (source_id, kind, quote, entity_id, domain, sensitivity, box_id)
-          SELECT s.id, 'mention', 'Bruno', e.id, s.domain, s.sensitivity, s.box_id FROM sources s JOIN entities e ON e.box_id = s.box_id
-          WHERE s.external_reference = 'notion:roadmap' AND s.superseded_by IS NULL AND e.canonical_name = 'Bruno Lima'`,
+        sql: `INSERT INTO evidence_unified (source_id, kind, quote, entity_id, domain, sensitivity, box_id)
+          SELECT s.id, 'mention', 'Bruno', e.entity_id, s.domain, s.sensitivity, s.box_id FROM sources s JOIN entity_names e ON e.box_id = s.box_id
+          WHERE s.external_reference = 'notion:roadmap' AND s.superseded_by IS NULL AND e.name = 'Bruno Lima'`,
         params: [],
       });
       await database.run({
-        sql: `UPDATE facts SET object_entity_id = (SELECT id FROM entities WHERE canonical_name = 'Ana Souza' AND box_id = facts.box_id),
-          evidence_id = (SELECT id FROM evidence WHERE source_id = facts.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
+        sql: `UPDATE facts_unified SET object_entity_id = (SELECT entity_id FROM entity_names WHERE name = 'Ana Souza' AND box_id = facts_unified.box_id),
+          evidence_id = (SELECT id FROM evidence_unified WHERE source_id = facts_unified.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
           WHERE predicate = 'works_at'`,
         params: [],
       });
       await database.run({
-        sql: `UPDATE commitments SET evidence_id = (SELECT id FROM evidence WHERE source_id = commitments.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
+        sql: `UPDATE commitments_unified SET evidence_id = (SELECT id FROM evidence_unified WHERE source_id = commitments_unified.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
           WHERE status = 'open'`,
         params: [],
       });
@@ -325,21 +357,97 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
   const imported = (await call({ token, name: Tool.ImportSources, args: { items: ITEMS } })) as { counts: Record<string, number> };
   expect(imported.counts).toMatchObject({ created: 5, superseded: 1, error: 0 });
   await call({ token, name: Tool.ArchiveBox, args: { slug: ARCHIVED_BOX.slug } });
+  await withBrain({
+    owner,
+    work: async (database) => {
+      const clientBox = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [CLIENT_BOX.slug] });
+      const source = await database.first<{ id: string }>({
+        sql: 'SELECT id FROM sources WHERE external_reference = ? AND superseded_by IS NULL',
+        params: [RENDERED_SOURCE_REFERENCE],
+      });
+      await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
+      const clientEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+      if (clientBox === null || source === null || clientEntity === null) throw new Error('client seed rows missing');
+      await database.run({
+        sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
+          VALUES (?, 0, ?, ?, 0, ?, 'test', 'v1', '2020-01-01T00:00:00.000Z')`,
+        params: [source.id, WINDOW_SHA256, ChunkKind.PersonalNote, ChunkJudgmentStage.Full],
+      });
+      await database.run({
+        sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+          VALUES (?, 'Ana Souza', 'ana souza', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)`,
+        params: [clientEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
+      });
+      await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
+      const doraEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+      await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
+      const nunesEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+      if (doraEntity === null || nunesEntity === null) throw new Error('candidate seed entities missing');
+      await database.transaction([
+        {
+          sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (?, 'Dora Nunes', 'dora nunes', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)",
+          params: [doraEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
+        },
+        {
+          sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (?, 'D. Nunes', 'd nunes', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)",
+          params: [nunesEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
+        },
+        {
+          sql: 'INSERT INTO entity_merge_candidates (entity_a_id, box_a_id, entity_b_id, box_b_id, reason, status) VALUES (?, ?, ?, ?, ?, ?)',
+          params: [
+            Math.min(doraEntity.id, nunesEntity.id),
+            clientBox.id,
+            Math.max(doraEntity.id, nunesEntity.id),
+            clientBox.id,
+            CandidateReason.AliasOnly,
+            CandidateStatus.Pending,
+          ],
+        },
+      ]);
+    },
+  });
+  const linked = await withBrain({
+    owner,
+    work: (database) =>
+      database.first<{ entityAId: number; entityBId: number }>({
+        sql: `SELECT work.entity_id AS entityAId, client.entity_id AS entityBId FROM entity_names work JOIN entity_names client ON client.normalized_name = work.normalized_name
+          WHERE work.normalized_name = 'ana souza' AND work.box_id <> client.box_id AND work.entity_id <> client.entity_id ORDER BY work.entity_id LIMIT 1`,
+        params: [],
+      }),
+  });
+  if (linked === null) throw new Error('no pair of entities to link');
+  await withBrain({
+    owner,
+    work: async (database) => {
+      const source = await database.first<{ id: string; box_id: number; domain: string; sensitivity: string }>({
+        sql: "SELECT id, box_id, domain, sensitivity FROM sources WHERE external_reference IS NOT 'tmp:gone' ORDER BY id LIMIT 1",
+        params: [],
+      });
+      if (source === null) throw new Error('link seed source missing');
+      await database.run({
+        sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
+          VALUES (?, ?, ?, NULL, '2026-01-01', NULL, 0.9, 'test', ?, 'quote', ?, ?, ?, ?, ?)`,
+        params: [
+          linked.entityAId,
+          linked.entityBId,
+          RelationKind.Friend,
+          FactStatus.Accepted,
+          source.id,
+          ReviewOrigin.Owner,
+          source.domain,
+          source.sensitivity,
+          source.box_id,
+        ],
+      });
+    },
+  });
+  await call({ token, name: Tool.LinkIdentity, args: { entityAId: linked.entityAId, entityBId: linked.entityBId } });
   const accepted = await idOf({
     owner,
-    sql: "SELECT id FROM facts WHERE predicate = 'role' AND object_text = 'product lead'",
+    sql: "SELECT id FROM facts_unified WHERE predicate = 'role' AND object_text = 'product lead'",
   });
   await call({ token, name: Tool.CorrectFact, args: { factId: accepted, newObject: 'head of product', validFrom: '2020-01-01' } });
   await seedExtras({ owner });
-  const workAna = await idOf({
-    owner,
-    sql: "SELECT id FROM entities WHERE canonical_name = 'Ana Souza' AND box_id = (SELECT id FROM boxes WHERE slug = 'work-personal')",
-  });
-  const vaultAna = await idOf({
-    owner,
-    sql: "SELECT id FROM entities WHERE canonical_name = 'Ana Souza' AND box_id = (SELECT id FROM boxes WHERE slug = 'client-alpha')",
-  });
-  await call({ token, name: Tool.LinkIdentity, args: { entityAId: workAna, entityBId: vaultAna } });
   const [gone] = await rowsOf({ owner, sql: "SELECT id FROM sources WHERE external_reference = 'tmp:gone'" });
   await call({ token, name: Tool.Forget, args: { sourceId: gone?.id } });
   await seedRendition({ owner });
@@ -363,6 +471,54 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
   await call({ token, name: Tool.ResumeHandoff, args: { handoffId: handoff.handoffId, model: 'seed-reader' } });
 }
 
+async function seedJudgedEdges({ owner }: { owner: TestOwner }): Promise<void> {
+  const judgedEdges = [
+    { validFrom: '2026-01-01', windowIndex: 2, windowSha256: WINDOW_SHA256, kind: ChunkKind.Financial },
+    { validFrom: '2026-02-01', windowIndex: 3, windowSha256: OTHER_WINDOW_SHA256, kind: ChunkKind.Code },
+  ];
+  await withBrain({
+    owner,
+    work: async (database) => {
+      const source = await database.first<{ id: string; box_id: number; domain: string; sensitivity: string }>({
+        sql: 'SELECT id, box_id, domain, sensitivity FROM sources WHERE external_reference = ? AND superseded_by IS NULL',
+        params: [RENDERED_SOURCE_REFERENCE],
+      });
+      const entities = await database.all<{ id: number }>({ sql: 'SELECT id FROM entities_unified ORDER BY id LIMIT 2', params: [] });
+      const [fromEntity, toEntity] = entities;
+      if (source === null || fromEntity === undefined || toEntity === undefined) throw new Error('judged edge seed rows missing');
+      await database.transaction(
+        judgedEdges.flatMap((judged) => [
+          {
+            sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
+              VALUES (?, ?, ?, NULL, ?, NULL, 0.9, 'test', ?, 'quote', ?, ?, ?, ?, ?)`,
+            params: [
+              fromEntity.id,
+              toEntity.id,
+              RelationKind.Friend,
+              judged.validFrom,
+              FactStatus.Accepted,
+              source.id,
+              ReviewOrigin.Owner,
+              source.domain,
+              source.sensitivity,
+              source.box_id,
+            ],
+          },
+          {
+            sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
+              VALUES (?, ?, ?, ?, 0, ?, 'test', 'v1', '2020-01-01T00:00:00.000Z')`,
+            params: [source.id, judged.windowIndex, judged.windowSha256, judged.kind, ChunkJudgmentStage.Full],
+          },
+          {
+            sql: 'INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256) VALUES ((SELECT MAX(id) FROM edges_unified), ?, ?, ?)',
+            params: [source.id, judged.windowIndex, judged.windowSha256],
+          },
+        ]),
+      );
+    },
+  });
+}
+
 function restoreRecordsOf({ exported }: { exported: ExportedRecord[] }): RestoreRecord[] {
   return z.array(restoreRecordSchema).parse(exported);
 }
@@ -380,20 +536,46 @@ async function restoreAll({
   return batches.reduce<Promise<Restored[]>>(async (previous, batch, index) => {
     const done = await previous;
     const isLastBatch = index === batches.length - 1;
-    return [...done, (await call({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } })) as Restored];
+    return [
+      ...done,
+      (await call({ token, name: Tool.RestoreRecords, args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch } })) as Restored,
+    ];
   }, Promise.resolve([]));
 }
 
-function ordinalsOf({ records }: { records: ExportedRecord[] }): Map<ExportRecordKind, Map<number, number>> {
-  return new Map(
-    OWN_ID_KINDS.map((kind) => [
-      kind,
-      new Map(records.filter((record) => record.record === kind).map((record, index) => [record.id as number, index])),
-    ]),
-  );
+function idsOf({ records, kind }: { records: ExportedRecord[]; kind: ExportRecordKind }): number[] {
+  return records.flatMap((record) => {
+    if (record.record === kind) return [record.id as number];
+    if (kind === ExportRecordKind.Entity && record.record === ExportRecordKind.EntityIdReservation) return [record.entityId as number];
+    return [];
+  });
 }
 
-function normalize({ records }: { records: ExportedRecord[] }): { records: ExportedRecord[]; fields: string[] } {
+function ordinalsOf({ records }: { records: ExportedRecord[] }): Map<ExportRecordKind, Map<number, number>> {
+  return new Map(OWN_ID_KINDS.map((kind) => [kind, new Map(idsOf({ records, kind }).map((id, index) => [id, index]))]));
+}
+
+const LEDGER_ID_KEYS = [
+  'id',
+  'entity_id',
+  'from_entity_id',
+  'to_entity_id',
+  'box_id',
+  'edge_id',
+  'evidence_id',
+  'subject_entity_id',
+  'object_entity_id',
+  'owner_entity_id',
+];
+function withoutLedgerIds({ record }: { record: ExportedRecord }): ExportedRecord {
+  if (record.record !== ExportRecordKind.EntityMergeMove) return record;
+  const fields: Record<string, unknown> = JSON.parse(record.beforeJson as string);
+  const kept = Object.fromEntries(Object.entries(fields).filter(([key]) => !LEDGER_ID_KEYS.includes(key)));
+  return { ...record, movedRowId: 0, beforeJson: JSON.stringify(kept) };
+}
+
+function normalize({ records: exported }: { records: ExportedRecord[] }): { records: ExportedRecord[]; fields: string[] } {
+  const records = exported.map((record) => withoutLedgerIds({ record }));
   const ordinals = ordinalsOf({ records });
   const changed = new Set<string>();
   const normalized = records.map((record) => {
@@ -411,6 +593,148 @@ function normalize({ records }: { records: ExportedRecord[] }): { records: Expor
 }
 
 describe('restore_records', () => {
+  it('restores judged edge origins so an ignored edge stays ignored and a visible one stays visible', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    await seedJudgedEdges({ owner: source });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+
+    const originKindsOf = (owner: TestOwner): Promise<Row[]> =>
+      rowsOf({
+        owner,
+        sql: 'SELECT kind, injection_signal AS injectionSignal, COUNT(*) AS total FROM edge_origin_kinds GROUP BY kind, injection_signal ORDER BY kind',
+      });
+    const sourceKinds = await originKindsOf(source);
+    expect(sourceKinds.map((row) => row.kind)).toEqual(expect.arrayContaining([ChunkKind.Code, ChunkKind.Financial]));
+    expect(await originKindsOf(target)).toEqual(sourceKinds);
+  });
+
+  it('restores merge redirects and candidates to the same survivor, and never reuses a dead entity id', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+
+    const redirectsOf = (owner: TestOwner): Promise<Row[]> =>
+      rowsOf({
+        owner,
+        sql: `SELECT r.merge_origin AS mergeOrigin, r.review_state AS reviewState,
+          (SELECT GROUP_CONCAT(name) FROM entity_names WHERE entity_id = r.to_entity_id) AS survivorNames
+          FROM entity_redirects r ORDER BY survivorNames`,
+      });
+    const sourceRedirects = await redirectsOf(source);
+    expect(sourceRedirects.length).toBeGreaterThan(0);
+    expect(await redirectsOf(target)).toEqual(sourceRedirects);
+    expect(
+      await rowsOf({
+        owner: target,
+        sql: 'SELECT COUNT(*) AS total FROM entity_redirects r JOIN entities_unified e ON e.id = r.from_entity_id',
+      }),
+    ).toEqual([{ total: 0 }]);
+
+    const freshAndDead = await withBrain({
+      owner: target,
+      work: async (database) => {
+        const dead = await database.all<{ id: number }>({ sql: 'SELECT from_entity_id AS id FROM entity_redirects', params: [] });
+        await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
+        const fresh = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
+        if (fresh === null) throw new Error('fresh entity missing');
+        return { freshId: fresh.id, deadIds: dead.map((row) => row.id) };
+      },
+    });
+    expect(freshAndDead.deadIds).not.toContain(freshAndDead.freshId);
+    expect(freshAndDead.freshId).toBeGreaterThan(Math.max(...freshAndDead.deadIds));
+  });
+
+  it('keeps identity_of after export and restore, and unmerging the restored link gives the names back', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const sourceIdentity = await call({
+      token: sourceToken,
+      name: Tool.IdentityOf,
+      args: { box: CLIENT_BOX.slug, entity: 'Ana Souza' },
+    });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+    const targetIdentity = await call({
+      token: targetToken,
+      name: Tool.IdentityOf,
+      args: { box: CLIENT_BOX.slug, entity: 'Ana Souza' },
+    });
+    expect(withoutIdFields({ value: targetIdentity })).toEqual(withoutIdFields({ value: sourceIdentity }));
+
+    const [redirect] = await rowsOf({
+      owner: target,
+      sql: "SELECT from_entity_id AS fromEntityId FROM entity_redirects WHERE merge_origin = 'owner_approved'",
+    });
+    if (redirect === undefined) throw new Error('restored brain has no owner approved redirect');
+    await withBrain({
+      owner: target,
+      work: (database, _storage, repositories) =>
+        sqlUnitOfWork({ database }).commit({
+          operations: [repositories.unifiedEntityRepository.unmergeOperation({ mergedEntityId: redirect.fromEntityId as number })],
+        }),
+    });
+    expect(
+      await rowsOf({
+        owner: target,
+        sql: "SELECT COUNT(*) AS total FROM entity_redirects WHERE merge_origin = 'owner_approved'",
+      }),
+    ).toEqual([{ total: 0 }]);
+    expect(
+      await rowsOf({
+        owner: target,
+        sql: 'SELECT COUNT(*) AS total FROM entity_names WHERE entity_id = ?',
+        params: [redirect.fromEntityId as number],
+      }),
+    ).not.toEqual([{ total: 0 }]);
+  });
+
+  it('refuses a restore whose merge ledger names an entity that is never restored, and writes nothing', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    const tampered = original.map((record) => {
+      if (record.record !== ExportRecordKind.EntityMergeMove) return record;
+      const fields: Record<string, unknown> = JSON.parse(record.beforeJson as string);
+      return { ...record, beforeJson: JSON.stringify({ ...fields, entity_id: MISSING_ENTITY_ID }) };
+    });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const batches = await restoreBatchesOf({
+      records: restoreRecordsOf({ exported: tampered }),
+      maxRecords: BATCH_SIZE,
+      digest: serverRecordDigest,
+    });
+    const errors = await batches.reduce<Promise<(string | null)[]>>(async (previous, batch, index) => {
+      const done = await previous;
+      const response = await callTool({
+        token: targetToken,
+        name: Tool.RestoreRecords,
+        args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch: index === batches.length - 1 },
+      });
+      return [...done, toolError(response)];
+    }, Promise.resolve([]));
+
+    expect(errors.join('\n')).toContain(`entity ${MISSING_ENTITY_ID}`);
+    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM entities_unified' })).toEqual([{ total: 0 }]);
+  });
+
   it('restores an export into an empty brain so that a second export is identical but for the remapped ids', async () => {
     const source = await createOwner();
     const sourceToken = await tokenOf({ owner: source });
@@ -434,8 +758,24 @@ describe('restore_records', () => {
     expect(after.fields).toEqual(NORMALIZED_FIELDS);
     expect(after.records).toEqual(before.records);
     expect(JSON.stringify(after.records)).toBe(JSON.stringify(before.records));
+    expect(JSON.stringify(before.records)).not.toContain('#undefined');
+    expect(JSON.stringify(after.records)).not.toContain('#undefined');
     expect(rebuilt.map((record) => record.id).join()).not.toBe(original.map((record) => record.id).join());
     expect((await exportPageOf({ token: targetToken })).counts).toEqual((await exportPageOf({ token: sourceToken })).counts);
+  });
+
+  it('restores what the app wrote itself, not only migrated data: import, export, restore into an empty brain gives the same export', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await call({ token: sourceToken, name: Tool.ImportSources, args: { items: ITEMS } });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    expect(original.some((record) => record.record === ExportRecordKind.Fact)).toBe(true);
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+    const rebuilt = await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT });
+    expect(normalize({ records: rebuilt }).records).toEqual(normalize({ records: original }).records);
   });
 
   it('restores a split text with its parts tied to the original and in order', async () => {
@@ -567,17 +907,14 @@ describe('restore_records', () => {
     expect(exportedJobs).toEqual(original.filter((record) => record.record === ExportRecordKind.MediaJob));
   });
 
-  it('keeps what is lost by an import replay: kinds, identity links, superseded history, occurred_at and box state', async () => {
+  it('keeps what is lost by an import replay: kinds, superseded history, occurred_at and box state', async () => {
     const source = await createOwner();
     const sourceToken = await tokenOf({ owner: source });
     await seedBrain({ owner: source, token: sourceToken });
     const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
     const target = await createOwner();
     await restoreAll({ token: await tokenOf({ owner: target }), records: restoreRecordsOf({ exported: original }) });
-    expect(await rowsOf({ owner: target, sql: "SELECT kind FROM entities WHERE canonical_name = 'Bruno Lima'" })).toEqual([
-      { kind: 'company' },
-    ]);
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM identity_links' })).toEqual([{ total: 1 }]);
+    expect(await rowsOf({ owner: target, sql: "SELECT kind FROM entity_names WHERE name = 'Bruno Lima'" })).toEqual([{ kind: 'company' }]);
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources WHERE superseded_by IS NOT NULL' })).toEqual([
       { total: 1 },
     ]);
@@ -629,7 +966,7 @@ describe('restore_records', () => {
     const refused = await callTool({
       token: sourceToken,
       name: Tool.RestoreRecords,
-      args: { records: records.slice(0, 3), isLastBatch: false },
+      args: { records: records.slice(0, 3), format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
     });
     expect(toolError(refused)).toContain('empty brain');
     const target = await createOwner();
@@ -638,7 +975,7 @@ describe('restore_records', () => {
     const again = await callTool({
       token: targetToken,
       name: Tool.RestoreRecords,
-      args: { records: records.slice(0, 3), isLastBatch: false },
+      args: { records: records.slice(0, 3), format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
     });
     expect(toolError(again)).toContain('empty brain');
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual(
@@ -669,9 +1006,53 @@ describe('restore_records', () => {
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
     const facts = records.filter((record) => record.record === ExportRecordKind.Fact);
-    const refused = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: facts, isLastBatch: false } });
+    const refused = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: facts, format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
+    });
     expect(toolError(refused)).toContain('not restored yet');
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM facts' })).toEqual([{ total: 0 }]);
+    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM facts_unified' })).toEqual([{ total: 0 }]);
+  });
+
+  it('refuses a restore whose format is malformed or of another version, and writes nothing', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const records = restoreRecordsOf({ exported: await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT }) });
+    const boxes = records.filter((record) => record.record === ExportRecordKind.Box);
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const malformed = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: boxes, format: { record: 'format' }, isLastBatch: false },
+    });
+    expect(toolError(malformed)).not.toBeNull();
+    const otherVersion = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: boxes, format: { record: 'format', version: UNSUPPORTED_EXPORT_VERSION }, isLastBatch: false },
+    });
+    expect(toolError(otherVersion)).toContain(`Export format ${UNSUPPORTED_EXPORT_VERSION} is not supported`);
+    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([{ total: 0 }]);
+  });
+
+  it('refuses a batch whose format differs from the open restore session', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const records = restoreRecordsOf({ exported: await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT }) });
+    const boxes = records.filter((record) => record.record === ExportRecordKind.Box);
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: boxes, format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
+    });
+    const legacyBatch = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: boxes, isLastBatch: false } });
+    expect(toolError(legacyBatch)).toContain('another export format');
   });
 
   it('refuses to close a restore whose superseding fact never arrived', async () => {
@@ -692,7 +1073,11 @@ describe('restore_records', () => {
       const response = await callTool({
         token: targetToken,
         name: Tool.RestoreRecords,
-        args: { records: batch, isLastBatch: index === batches.length - 1 },
+        args: {
+          records: batch,
+          format: CURRENT_EXPORT_FORMAT,
+          isLastBatch: index === batches.length - 1,
+        },
       });
       return toolError(response);
     }, Promise.resolve(null));
@@ -715,16 +1100,30 @@ describe('restore_records', () => {
       archivedAt: null,
     };
     expect(
-      toolError(await callTool({ token, name: Tool.RestoreRecords, args: { records: [{ ...box, surprise: 1 }], isLastBatch: true } })),
+      toolError(
+        await callTool({
+          token,
+          name: Tool.RestoreRecords,
+          args: { records: [{ ...box, surprise: 1 }], format: CURRENT_EXPORT_FORMAT, isLastBatch: true },
+        }),
+      ),
     ).toContain('surprise');
     expect(
       toolError(
-        await callTool({ token, name: Tool.RestoreRecords, args: { records: [{ ...box, domain: 'nowhere' }], isLastBatch: true } }),
+        await callTool({
+          token,
+          name: Tool.RestoreRecords,
+          args: { records: [{ ...box, domain: 'nowhere' }], format: CURRENT_EXPORT_FORMAT, isLastBatch: true },
+        }),
       ),
     ).not.toBeNull();
     expect(
       toolError(
-        await callTool({ token, name: Tool.RestoreRecords, args: { records: Array.from({ length: 201 }, () => box), isLastBatch: true } }),
+        await callTool({
+          token,
+          name: Tool.RestoreRecords,
+          args: { records: Array.from({ length: 201 }, () => box), format: CURRENT_EXPORT_FORMAT, isLastBatch: true },
+        }),
       ),
     ).not.toBeNull();
     expect(await rowsOf({ owner, sql: "SELECT COUNT(*) AS total FROM boxes WHERE slug = 'extra'" })).toEqual([{ total: 0 }]);
@@ -802,7 +1201,11 @@ function withTamperedText({ record }: { record: RestoreRecord }): RestoreRecord 
 async function sendSequence({ token, batches }: { token: string; batches: RestoreRecord[][] }): Promise<ProtocolResponse[]> {
   return batches.reduce<Promise<ProtocolResponse[]>>(async (previous, batch, index) => {
     const done = await previous;
-    const reply = await callTool({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: index === batches.length - 1 } });
+    const reply = await callTool({
+      token,
+      name: Tool.RestoreRecords,
+      args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch: index === batches.length - 1 },
+    });
     return [...done, reply];
   }, Promise.resolve([]));
 }
@@ -857,7 +1260,7 @@ describe('restore_records of records above one request', () => {
         const reply = await callTool({
           token: targetToken,
           name: Tool.RestoreRecords,
-          args: { records: batch, isLastBatch: index === withGap.length - 1 },
+          args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch: index === withGap.length - 1 },
         });
         return [...done, reply];
       }, Promise.resolve([]));
@@ -887,7 +1290,11 @@ describe('restore_records of records above one request', () => {
       const targetToken = await tokenOf({ owner: target });
       await retried.reduce<Promise<void>>(async (previous, batch, index) => {
         await previous;
-        await call({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: index === retried.length - 1 } });
+        await call({
+          token: targetToken,
+          name: Tool.RestoreRecords,
+          args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch: index === retried.length - 1 },
+        });
       }, Promise.resolve());
 
       const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
@@ -951,4 +1358,89 @@ describe('restore_records of records above one request', () => {
     },
     STRESS_TIMEOUT_MILLISECONDS,
   );
+});
+
+describe('restore_records of a record sent again under the same id', () => {
+  it('refuses the batch that changes it, and nothing of that batch is kept', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    const records = z.array(restoreRecordSchema).parse(exported);
+    const [box] = records.filter((record) => record.record === ExportRecordKind.Box);
+    if (box === undefined) throw new Error('The export has no box to change');
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const [firstBatch] = batches;
+    if (firstBatch === undefined) throw new Error('The export has no batch');
+    const first = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: firstBatch, isLastBatch: false } });
+    expect(toolError(first)).toBeNull();
+
+    const changed = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: [{ ...box, name: `${box.name} (other)` }], isLastBatch: false },
+    });
+    expect(toolError(changed)).toMatch(/same id/);
+  });
+});
+
+describe('restore_records of a source sent again under the same id', () => {
+  it('refuses a source whose string id is sent again with other content', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    const records = z.array(restoreRecordSchema).parse(exported);
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const sourceBatchIndex = batches.findIndex((batch) => batch.some((record) => record.record === ExportRecordKind.Source));
+    const sourceBatch = batches[sourceBatchIndex];
+    if (sourceBatch === undefined || sourceBatchIndex === batches.length - 1)
+      throw new Error('The export has no source before its last batch');
+    await batches.slice(0, sourceBatchIndex + 1).reduce<Promise<void>>(async (previous, batch) => {
+      await previous;
+      const reply = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: false } });
+      expect(toolError(reply)).toBeNull();
+    }, Promise.resolve());
+
+    const resent = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: {
+        records: sourceBatch.map((record) =>
+          record.record === ExportRecordKind.Source ? { ...record, title: `${record.title} (other)` } : record,
+        ),
+        isLastBatch: false,
+      },
+    });
+    expect(toolError(resent)).toMatch(/same id/);
+  });
+});
+
+describe('restore_records whose final commit fails', () => {
+  it('discards the restore and lets the owner start it again from the first batch', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    const records = z.array(restoreRecordSchema).parse(exported);
+    const [original] = records.filter((record) => record.record === ExportRecordKind.Source);
+    if (original === undefined) throw new Error('The export has no source to copy');
+    const copy = { ...original, id: `${original.id}-copy` };
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const sendAll = async (sent: RestoreRecord[][]): Promise<ProtocolResponse[]> => sendSequence({ token: targetToken, batches: sent });
+
+    const failed = await sendAll([...batches, [copy]]);
+    await expect(lastErrorOf({ replies: failed })).resolves.toMatch(/discarded/);
+    const again = await sendAll(batches);
+    expect(await lastErrorOf({ replies: again })).toBeNull();
+  });
 });

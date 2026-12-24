@@ -33,7 +33,7 @@ export type GraphStore = {
   seedBox: (box: GraphSeedBox) => Promise<number>;
   seedEntity: ({ name, boxId }: { name: string; boxId: number }) => Promise<number>;
   seedEdge: (edge: GraphSeedEdge) => Promise<number>;
-  seedIdentityLink: ({ entityAId, entityBId }: { entityAId: number; entityBId: number }) => Promise<void>;
+  seedNameInBox: ({ entityId, name, boxId }: { entityId: number; name: string; boxId: number }) => Promise<void>;
   graphReadModel: GraphReadModel;
 };
 
@@ -321,21 +321,21 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
     expect(owner.map((edge) => edge.id)).toEqual([archived]);
   });
 
-  it('lists the identity links of an entity that the scope can see on both sides, by entity id', async () => {
+  it('shows the names of an entity in the other boxes only to a scope that sees those boxes', async () => {
     const store = await createStore();
     const boxes = await seedBoxes(store);
     const ana = await store.seedEntity({ name: 'Ana', boxId: boxes.career });
-    const anaOther = await store.seedEntity({ name: 'Ana Lima', boxId: boxes.other });
-    const anaClient = await store.seedEntity({ name: 'Ana Client', boxId: boxes.client });
-    await store.seedIdentityLink({ entityAId: ana, entityBId: anaOther });
-    await store.seedIdentityLink({ entityAId: ana, entityBId: anaClient });
+    await store.seedNameInBox({ entityId: ana, name: 'Ana Lima', boxId: boxes.other });
+    await store.seedNameInBox({ entityId: ana, name: 'Ana Client', boxId: boxes.client });
     const mentor = visibleTo({ role: AgentRole.Mentor });
     expect(await store.graphReadModel.identityLinksOf({ entityId: ana, boxScope: OWNER })).toEqual([
-      { entityId: anaOther, name: 'Ana Lima', box: 'other' },
-      { entityId: anaClient, name: 'Ana Client', box: 'client' },
+      { entityId: ana, name: 'Ana', box: 'career' },
+      { entityId: ana, name: 'Ana Client', box: 'client' },
+      { entityId: ana, name: 'Ana Lima', box: 'other' },
     ]);
     expect(await store.graphReadModel.identityLinksOf({ entityId: ana, boxScope: mentor })).toEqual([
-      { entityId: anaOther, name: 'Ana Lima', box: 'other' },
+      { entityId: ana, name: 'Ana', box: 'career' },
+      { entityId: ana, name: 'Ana Lima', box: 'other' },
     ]);
   });
 
