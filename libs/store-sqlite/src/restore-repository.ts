@@ -505,6 +505,9 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
       return rows.map((row) => row.recordJson);
     },
     stagedTextPartCount: async () => totalOf({ statement: stagedTextPartCountStatement() }),
+    discardTextParts: async ({ kind, oldId }) => {
+      await database.transaction([discardTextPartsStatement({ kind, oldId })]);
+    },
     restoreBatch: async ({ records, at, isSessionOpen, completedPartKeys }) => {
       const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at })];
       const discardStatements = completedPartKeys.map((key) => discardTextPartsStatement(key));

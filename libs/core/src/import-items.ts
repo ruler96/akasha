@@ -10,6 +10,7 @@ import {
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { ExportRecordKind, isHighSurrogate, largestFittingEnd, type ExportRecord, type ExportTextPart } from './export-records';
 import { CommitmentStatus, FactStatus } from './graph-enums';
+import { recordSha256Of } from './record-digest';
 import type { RestoreRecord } from './restore-records';
 import { restoreOrdered } from './restore-references';
 
@@ -280,18 +281,21 @@ function longestTextOf({ record }: { record: RestoreRecord }): LongestText | nul
 function textPartsFrom({
   record,
   longest,
+  recordSha256,
   offset,
   byteBudget,
 }: {
   record: RestoreRecord;
   longest: LongestText;
+  recordSha256: string;
   offset: number;
   byteBudget: number;
 }): RestoreRecord[] {
-  const partEndingAt = (end: number): RestoreRecord & { textPart: ExportTextPart } => ({
+  const partEndingAt = (end: number): RestoreRecord & { textPart: ExportTextPart; recordSha256: string } => ({
     ...record,
     [longest.field]: longest.text.slice(offset, end),
     textPart: { field: longest.field, offset, length: longest.text.length },
+    recordSha256,
   });
   const end = largestFittingEnd({
     low: offset,
@@ -303,12 +307,12 @@ function textPartsFrom({
   if (cut <= offset) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);
   const part = partEndingAt(cut);
   if (cut === longest.text.length) return [part];
-  return [part, ...textPartsFrom({ record, longest, offset: cut, byteBudget })];
+  return [part, ...textPartsFrom({ record, longest, recordSha256, offset: cut, byteBudget })];
 }
 
 function restorePartsOf({ record, byteBudget }: { record: RestoreRecord; byteBudget: number }): RestoreRecord[] {
   if (importBatchBytes({ items: [record] }) <= byteBudget) return [record];
   const longest = longestTextOf({ record });
   if (longest === null) throw new Error(RESTORE_TEXT_PART_TOO_LARGE_MESSAGE);
-  return textPartsFrom({ record, longest, offset: 0, byteBudget });
+  return textPartsFrom({ record, longest, recordSha256: recordSha256Of({ record }), offset: 0, byteBudget });
 }

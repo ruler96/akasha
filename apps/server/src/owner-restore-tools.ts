@@ -1,13 +1,16 @@
 import {
+  canonicalJsonOf,
   completesTextPart,
   IMPORT_BATCH_MAX_BYTES,
   importBatchBytes,
   joinExportTextParts,
+  recordSha256Of,
   restoreExternalReferences,
   restoreRecordSchema,
   restoreTextPartSchema,
   RESTORE_BATCH_MAX_RECORDS,
   Tool,
+  type ExportRecord,
   type ExportRecordKind,
   type RestoreRecord,
   type RestoreReference,
@@ -28,7 +31,11 @@ const BATCH_TOO_LARGE_MESSAGE = `The records exceed ${IMPORT_BATCH_MAX_BYTES} by
 const UNRESOLVED_SUPERSESSION_MESSAGE = 'Some facts point to a superseding fact that was not sent; the restore stays open';
 const RESTORE_FAILED_LOG = 'Restore batch failed';
 const TEXT_PARTS_INCOMPLETE_MESSAGE = 'Some text parts of a record are missing; send them before the last batch, the restore stays open';
-const TEXT_PARTS_REJECTED_MESSAGE = 'The text parts of a record do not form a valid record: check their order, overlaps and content';
+const TEXT_PARTS_REJECTED_MESSAGE =
+  'The text parts of a record do not form a valid record: check their order, overlaps and content; the record is discarded, send its parts again';
+const TEXT_PARTS_DISAGREE_MESSAGE =
+  'The text parts of a record disagree: a part differs from the one already sent at its offset, or they carry different digests; the record is discarded, send its parts again';
+const TEXT_PARTS_DIGEST_MESSAGE = 'The text parts of a record do not match its digest; the record is discarded, send its parts again';
 
 function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
@@ -52,19 +59,59 @@ function isWholeRecord(record: RestoreRecord | RestoreTextPart): record is Resto
   return !isTextPart(record);
 }
 
+class TextPartsRefusedError extends Error {
+  readonly key: RestoreTextPartKey;
+
+  constructor({ key, message }: { key: RestoreTextPartKey; message: string }) {
+    super(message);
+    this.key = key;
+  }
+}
+
 type CompletedRecords = { records: RestoreRecord[]; keys: RestoreTextPartKey[]; pieceCount: number };
 
-function joinedRecordsOf({ pieces }: { pieces: RestoreTextPart[] }): RestoreRecord[] | null {
+function partKeysOf({ parts }: { parts: RestoreTextPart[] }): RestoreTextPartKey[] {
+  const keys = parts.map((part) => ({ kind: part.record, oldId: String(part.id) }));
+  return keys.filter((key, index) => keys.findIndex((other) => other.kind === key.kind && other.oldId === key.oldId) === index);
+}
+
+function partsOfKeyOf({ key, parts }: { key: RestoreTextPartKey; parts: RestoreTextPart[] }): RestoreTextPart[] {
+  return parts.filter((part) => part.record === key.kind && String(part.id) === key.oldId);
+}
+
+function isDisagreeingOf({ parts }: { parts: RestoreTextPart[] }): boolean {
+  return parts.some((part) =>
+    parts.some(
+      (other) =>
+        part.recordSha256 !== other.recordSha256 ||
+        (part.textPart.offset === other.textPart.offset && canonicalJsonOf({ value: part }) !== canonicalJsonOf({ value: other })),
+    ),
+  );
+}
+
+function withoutRecordSha256({ part }: { part: RestoreTextPart }): ExportRecord {
+  const { recordSha256, ...fields } = part;
+  return fields;
+}
+
+function joinedRecordsOf({ pieces }: { pieces: ExportRecord[] }): unknown[] | null {
   try {
-    return z.array(restoreRecordSchema).parse(joinExportTextParts({ records: pieces }));
+    return joinExportTextParts({ records: pieces });
   } catch {
     return null;
   }
 }
 
-function partKeysOf({ parts }: { parts: RestoreTextPart[] }): RestoreTextPartKey[] {
-  const keys = parts.map((part) => ({ kind: part.record, oldId: String(part.id) }));
-  return keys.filter((key, index) => keys.findIndex((other) => other.kind === key.kind && other.oldId === key.oldId) === index);
+function wholeRecordOf({ key, pieces }: { key: RestoreTextPartKey; pieces: RestoreTextPart[] }): RestoreRecord {
+  const joined = joinedRecordsOf({ pieces: pieces.map((part) => withoutRecordSha256({ part })) });
+  if (joined === null) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
+  const [raw] = joined;
+  if (raw === undefined) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
+  const digest = recordSha256Of({ record: raw });
+  if (pieces.some((part) => part.recordSha256 !== digest)) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_DIGEST_MESSAGE });
+  const parsed = restoreRecordSchema.safeParse(raw);
+  if (!parsed.success) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
+  return parsed.data;
 }
 
 type OwnerRestoreToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'restoreRepository' | 'scope'>;
@@ -77,17 +124,25 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
     return texts.map((text) => restoreTextPartSchema.parse(JSON.parse(text)));
   }
 
-  async function completedRecordsOf({ parts }: { parts: RestoreTextPart[] }): Promise<CompletedRecords | null> {
+  async function refuseDisagreeingPartsOf({ parts }: { parts: RestoreTextPart[] }): Promise<void> {
+    const checks = await Promise.all(
+      partKeysOf({ parts }).map(async (key) => {
+        const staged = await stagedPartsOf({ key });
+        return { key, isDisagreeing: isDisagreeingOf({ parts: [...staged, ...partsOfKeyOf({ key, parts })] }) };
+      }),
+    );
+    const disagreeing = checks.find(({ isDisagreeing }) => isDisagreeing);
+    if (disagreeing !== undefined) throw new TextPartsRefusedError({ key: disagreeing.key, message: TEXT_PARTS_DISAGREE_MESSAGE });
+  }
+
+  async function completedRecordsOf({ parts }: { parts: RestoreTextPart[] }): Promise<CompletedRecords> {
     const groups = await Promise.all(partKeysOf({ parts }).map(async (key) => ({ key, pieces: await stagedPartsOf({ key }) })));
     const finished = groups.filter(({ pieces }) => {
       const [last] = pieces.slice(-1);
       return last !== undefined && completesTextPart({ record: last });
     });
-    const joinedGroups = finished.map(({ pieces }) => joinedRecordsOf({ pieces }));
-    const validGroups = joinedGroups.filter((group): group is RestoreRecord[] => group !== null);
-    if (validGroups.length !== joinedGroups.length) return null;
     return {
-      records: validGroups.flat(),
+      records: finished.map(({ key, pieces }) => wholeRecordOf({ key, pieces })),
       keys: finished.map(({ key }) => key),
       pieceCount: finished.reduce((total, { pieces }) => total + pieces.length, 0),
     };
@@ -132,9 +187,9 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
         const isOpen = await restoreRepository.isSessionOpen();
         const hasSources = await restoreRepository.hasSources();
         if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
+        await refuseDisagreeingPartsOf({ parts: textParts });
         await restoreRepository.stageTextParts({ parts: textParts });
         const completed = await completedRecordsOf({ parts: textParts });
-        if (completed === null) return errorResult({ message: TEXT_PARTS_REJECTED_MESSAGE });
         const allRecords = [...wholeRecords, ...completed.records];
         const missing = await missingReferences({ references: restoreExternalReferences({ records: allRecords }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
@@ -154,7 +209,11 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
           count: allRecords.length,
         });
         return simpleResult({ content: { restored: allRecords.length, finished: isLastBatch } });
-      } catch {
+      } catch (error) {
+        if (error instanceof TextPartsRefusedError) {
+          await restoreRepository.discardTextParts(error.key);
+          return errorResult({ message: error.message });
+        }
         console.error(RESTORE_FAILED_LOG);
         return errorResult({ message: STORAGE_ERROR_MESSAGE });
       }

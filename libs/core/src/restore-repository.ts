@@ -11,6 +11,7 @@ export type RestoreRepository = {
   stageTextParts({ parts }: { parts: RestoreTextPart[] }): Promise<void>;
   stagedTextPartsOf({ kind, oldId }: RestoreTextPartKey): Promise<string[]>;
   stagedTextPartCount(): Promise<number>;
+  discardTextParts({ kind, oldId }: RestoreTextPartKey): Promise<void>;
   restoreBatch({
     records,
     at,
