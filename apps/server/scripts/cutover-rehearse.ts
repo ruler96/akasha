@@ -1,6 +1,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, openSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, openSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,14 @@ import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { httpFetch, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
+import {
+  ExportInputFile,
+  jsonLinesOf,
+  manifestCountsMatchOf,
+  manifestOf,
+  recordHeadersOf,
+  type ExportManifest,
+} from './cutover-rehearse-input';
 import {
   COPIES_FROM_OTHER_BOX_STATEMENT,
   LEGACY_CROSS_BOX_STATEMENT,
@@ -52,7 +61,7 @@ const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
 const MAIN_REFERENCE = 'origin/main';
 const EXPORT_FLAG = '--export';
-const USAGE_MESSAGE = 'Usage: pnpm cutover:rehearse --export <path to the v1 export json>';
+const USAGE_MESSAGE = 'Usage: pnpm cutover:rehearse --export <path to a v1 export json file or an akasha export directory>';
 const REHEARSAL_PORT = '8787';
 const REHEARSAL_ORIGIN = `http://localhost:${REHEARSAL_PORT}`;
 const MIGRATIONS_DATABASE_NAME = 'DIRECTORY';
@@ -384,10 +393,27 @@ async function runTrunkPhase({
   });
 }
 
+function recordsFileMatchesManifestOf({ manifest, recordsText }: { manifest: ExportManifest; recordsText: string }): boolean {
+  const entry = manifest.files.find((file) => file.path === ExportInputFile.Records);
+  if (entry === undefined) return false;
+  const bytes = Buffer.from(recordsText);
+  return entry.bytes === bytes.byteLength && entry.sha256 === createHash('sha256').update(bytes).digest('hex');
+}
+
+function exportRecordsOf({ exportPath }: { exportPath: string }): LegacyRecord[] {
+  if (!statSync(exportPath).isDirectory()) return z.array(restoreLegacyRecordSchema).parse(JSON.parse(readFileSync(exportPath, 'utf8')));
+  const recordsText = readFileSync(join(exportPath, ExportInputFile.Records), 'utf8');
+  const manifest = manifestOf({ text: readFileSync(join(exportPath, ExportInputFile.Manifest), 'utf8') });
+  if (!recordsFileMatchesManifestOf({ manifest, recordsText })) throw new Error('The export records do not match the manifest');
+  if (!manifestCountsMatchOf({ manifest, headers: recordHeadersOf({ text: recordsText }) }))
+    throw new Error('The export counts do not match the manifest');
+  return z.array(restoreLegacyRecordSchema).parse(jsonLinesOf({ text: recordsText }));
+}
+
 async function main(): Promise<void> {
   const exportPath = readFlagValue({ args: process.argv.slice(2), flag: EXPORT_FLAG });
   if (exportPath === null) throw new Error(USAGE_MESSAGE);
-  const records = z.array(restoreLegacyRecordSchema).parse(JSON.parse(readFileSync(exportPath, 'utf8')));
+  const records = exportRecordsOf({ exportPath });
   const stateDirectory = mkdtempSync(join(tmpdir(), 'akasha-rehearse-'));
   const persistDirectory = join(stateDirectory, 'persist');
   const mainDirectory = join(stateDirectory, 'main');

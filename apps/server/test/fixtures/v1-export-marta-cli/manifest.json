@@ -1,0 +1,17 @@
+{
+  "counts": {
+    "box": 32,
+    "source": 2,
+    "entity": 4,
+    "fact": 2,
+    "edge": 2,
+    "commitment": 1
+  },
+  "files": [
+    {
+      "path": "records.jsonl",
+      "sha256": "f4aac64492ff0d6322fbf6061e3ca6a0a4550e1099dc01d17d6b477432b52731",
+      "bytes": 9604
+    }
+  ]
+}
