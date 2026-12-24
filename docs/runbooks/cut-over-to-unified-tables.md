@@ -42,7 +42,7 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
    - Then archive the test box with `archive_box`, from the owner session, and check that `status` no longer lists it as visible.
    If it fails: a result from any box other than the test box is a leak; go to step 8 at once and tell the owner.
 
-8. **Roll back when any check fails.** A count that differs from step 2 or step 3, a violated relation in step 6, or a leak in step 7 means rollback.
+8. **Roll back when any check fails.** A violated relation in step 6, an ignored-edge count that changed in step 3, or a leak in step 7 means rollback.
    - Restore the bookmark from step 1 with the route of the recovery pull request, then roll back the code with `wrangler rollback <version id> --env production` using the id from step 4, and repeat step 4's live checks.
    Expected: the owner session reads the same counts as step 2 and step 3, and the live checks answer as before.
    If it fails: stop and tell the owner. Restoring data is the owner's decision.
