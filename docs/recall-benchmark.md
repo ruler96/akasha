@@ -24,7 +24,30 @@ This page answers one question: once a person's real archive is migrated into ak
   - **akasha:** an agent with only the akasha MCP tools, on an owner connection that sees every box. It was told to follow the server's memory protocol.
 - **Judge:** a separate agent scored each question 0, 1 or 2 against the gold answer and its must-include points. It saw the two answers under shuffled labels and found out which arm was which only after scoring. It also flagged hallucinations, correct source citations and correct "not found" answers.
 
-## Latest: hybrid search, blind four-way
+## Round 7: questions that cross people
+
+This round asks 50 questions about people, all in pt-BR, over the same archive as round 6 (920 sources). The question kinds are: who belongs to whom, the path between two people, ties to organizations, how a relationship changed over time, and traps where the right answer is "not in memory". Each kind has 10 questions. 27 questions have a restricted box as their primary source.
+
+- **Arms:** four, each answering every question. Raw files with `Read`, `Grep` and `Glob`. ai-memory 3.7.5 with the same texts. akasha before unified entities: `70aec4ae`. akasha now: current `main`, after the cutover to unified entities.
+- **Brains:** both akasha builds ran on local instances restored from the round 6 state. The local brain holds about 160 relationship edges, against thousands in production.
+- **Answers:** every arm answered fresh, in batches of 10, with Claude Sonnet and the same prompt shape. Each batch had all four arms.
+- **Judge:** one blind judge, in batches of 10, scored each answer from 0 to 2 against the gold answer and its must-include points. The answers were shuffled per question, and the arm names were joined back only in aggregation. Aggregates were printed without the answers or names.
+
+| Metric | Raw files + grep | ai-memory | akasha before | akasha now |
+| --- | --- | --- | --- | --- |
+| Score, 50 questions (max 100) | 86 | 88 | 89 | **92** |
+| Hallucinations (50 answers) | 2 | **0** | **0** | **0** |
+| Questions from restricted boxes (mean, max 2) | 1.63 | 1.67 | 1.70 | **1.78** |
+| Tool calls per question | **2.78** | 4.78 | 2.88 | 3.24 |
+| Path between two people (mean, max 2) | 1.30 | 1.90 | 1.70 | **2.00** |
+| Ties to organizations (mean, max 2) | 1.80 | 1.80 | 1.80 | **1.90** |
+
+Caveats:
+- The judge varies by about ±2 points run to run. The gain from the cutover (89 to 92) is just above that, so it is a small improvement, not a proven one. ai-memory and the earlier akasha build sit within that variation.
+- The brain is a worst case for akasha on relationship questions: about 160 edges here, against thousands in production.
+- Each round 7 answer was judged once. The questions were written from the corpus and reviewed before the run; no independent person wrote them.
+
+## Earlier: hybrid search, blind four-way
 
 Round 6 is the first run with hybrid search. Its akasha arm calls `search` with a `question` and the terms it wants, so the vector leg embeds the question the agent actually asked. The arms are the raw files, ai-memory, the previous akasha build (`main`) and the hybrid build. The hybrid answers were produced fresh. The other arms' answers come from earlier fresh runs, so they are not re-run per round. One blind judge scored all answers together under shuffled labels, out of 200 over 100 questions.
 
