@@ -52,4 +52,5 @@ export enum Tool {
   Handoffs = 'handoffs',
   ResumeHandoff = 'resume_handoff',
   CloseHandoff = 'close_handoff',
+  ReadHandoffAttachment = 'read_handoff_attachment',
 }

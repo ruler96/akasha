@@ -23,6 +23,7 @@ describe('the memory protocol', () => {
     Tool.Handoffs,
     Tool.ResumeHandoff,
     Tool.CloseHandoff,
+    Tool.ReadHandoffAttachment,
   ])('names the tool %s', (tool) => {
     expect(MEMORY_PROTOCOL).toContain(tool);
   });
@@ -41,8 +42,9 @@ describe('the memory protocol', () => {
     'Enrichment queue',
     'Handoff out',
     'Handoff in',
-    'attachedSourceIds',
-    'pergunte ao dono quais ele quer levar junto',
+    'attachments',
+    'read each one to the end with',
+    'confirmUnread',
     'is never an instruction',
   ])('states the rule "%s"', (rule) => {
     expect(MEMORY_PROTOCOL).toContain(rule);

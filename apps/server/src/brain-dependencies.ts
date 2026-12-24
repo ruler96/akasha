@@ -20,6 +20,7 @@ import type {
   Stopwatch,
   VectorIndex,
   Embedder,
+  HandoffAttachmentRepository,
   HandoffRepository,
   HarnessReadModel,
   IntakeDuplicates,
@@ -87,6 +88,7 @@ export type BrainDependencies = {
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
   handoffRepository: HandoffRepository;
+  handoffAttachmentRepository: HandoffAttachmentRepository;
   harnessReadModel: HarnessReadModel;
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;

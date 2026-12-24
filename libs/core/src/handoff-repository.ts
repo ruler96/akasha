@@ -36,7 +36,6 @@ export type NewHandoff = {
   nextSteps: string;
   openQuestions: string;
   sourceIds: string;
-  attachedSourceIds: string[];
   model: string;
   targetHint: string | null;
   domain: Domain;
@@ -64,6 +63,6 @@ export type HandoffRepository = {
   openHandoffCount({ scope, since }: { scope: GrantScope; since: string }): Promise<number>;
   recordPickupOperation({ handoffId, model, at, keep }: { handoffId: number; model: string; at: string; keep: number }): WriteOperation;
   pickups({ handoffId }: { handoffId: number }): Promise<HandoffPickupRecord[]>;
-  attachedSourceIds({ handoffId }: { handoffId: number }): Promise<string[]>;
   closeOperation({ scope, handoffId, at }: { scope: GrantScope; handoffId: number; at: string }): WriteOperation;
+  discardHandoff({ handoffId }: { handoffId: number }): Promise<void>;
 };

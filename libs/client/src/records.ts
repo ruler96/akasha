@@ -241,13 +241,6 @@ const handoffPickupSchema = z.looseObject({
   pickedUpAt: z.string(),
 });
 
-const handoffAttachmentSchema = z.looseObject({
-  record: z.literal(ExportRecordKind.HandoffAttachment),
-  id: z.number(),
-  handoffId: z.number(),
-  sourceId: z.string(),
-});
-
 export const exportRecordSchema = z.discriminatedUnion('record', [
   boxSchema,
   sourceSchema,
@@ -266,7 +259,6 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   mediaRenditionSchema,
   handoffSchema,
   handoffPickupSchema,
-  handoffAttachmentSchema,
   entityRedirectSchema,
   mergeCandidateSchema,
   entityIdReservationSchema,

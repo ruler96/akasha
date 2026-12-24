@@ -67,7 +67,6 @@ const RESTORE_ORDER: (ExportRecordKind | LegacyExportRecordKind)[] = [
   ExportRecordKind.MediaRendition,
   ExportRecordKind.Handoff,
   ExportRecordKind.HandoffPickup,
-  ExportRecordKind.HandoffAttachment,
 ];
 
 const MAPPED_KINDS = [
@@ -107,7 +106,6 @@ function referencesOf({ record }: { record: AnyRestoreRecord }): RestoreReferenc
   )
     return [];
   if (record.record === ExportRecordKind.HandoffPickup) return [{ kind: ExportRecordKind.Handoff, oldId: record.handoffId }];
-  if (record.record === ExportRecordKind.HandoffAttachment) return [{ kind: ExportRecordKind.Handoff, oldId: record.handoffId }];
   if (record.record === ExportRecordKind.EdgeChunkJudgment) return [];
   if (record.record === ExportRecordKind.EntityIdReservation) return [];
   if (record.record === ExportRecordKind.EntityRedirect) return entityReferences({ ids: [record.fromEntityId, record.toEntityId] });

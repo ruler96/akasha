@@ -111,23 +111,13 @@ export function recordPickupStatements({
   ];
 }
 
-export function insertHandoffAttachmentsStatement({ handoffId, sourceIds }: { handoffId: number; sourceIds: string[] }): SqlStatement {
-  return {
-    sql: 'INSERT INTO handoff_attachments (handoff_id, source_id) SELECT ?, value FROM json_each(?)',
-    params: [handoffId, JSON.stringify(sourceIds)],
-  };
-}
-
-export function handoffAttachedSourceIdsStatement({ handoffId }: { handoffId: number }): SqlStatement {
-  return {
-    sql: 'SELECT source_id AS sourceId FROM handoff_attachments WHERE handoff_id = ? ORDER BY id',
-    params: [handoffId],
-  };
-}
-
 export function handoffPickupsStatement({ handoffId }: { handoffId: number }): SqlStatement {
   return {
     sql: 'SELECT model, picked_up_at AS pickedUpAt FROM handoff_pickups WHERE handoff_id = ? ORDER BY id',
     params: [handoffId],
   };
+}
+
+export function discardHandoffStatement({ handoffId }: { handoffId: number }): SqlStatement {
+  return { sql: 'DELETE FROM handoffs WHERE id = ?', params: [handoffId] };
 }

@@ -118,7 +118,6 @@ const OWN_ID_KINDS = [
   ExportRecordKind.Commitment,
   ExportRecordKind.Handoff,
   ExportRecordKind.HandoffPickup,
-  ExportRecordKind.HandoffAttachment,
 ];
 
 const PEOPLE = [
@@ -452,19 +451,6 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
   const [gone] = await rowsOf({ owner, sql: "SELECT id FROM sources WHERE external_reference = 'tmp:gone'" });
   await call({ token, name: Tool.Forget, args: { sourceId: gone?.id } });
   await seedRendition({ owner });
-  const attachment = (await call({
-    token,
-    name: Tool.Remember,
-    args: {
-      text: 'Alpha contract draft with the agreed terms',
-      sourceType: 'note',
-      title: 'Alpha contract draft',
-      model: 'seed',
-      box: CLIENT_BOX.slug,
-      domain: Domain.Work,
-      sensitivity: Sensitivity.Secret,
-    },
-  })) as { sourceId: string };
   const handoff = (await call({
     token,
     name: Tool.Handoff,
@@ -476,7 +462,6 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
       nextSteps: ['Sign the contract'],
       openQuestions: [],
       sourceIds: [],
-      attachedSourceIds: [attachment.sourceId],
       model: 'seed',
       box: CLIENT_BOX.slug,
       domain: Domain.Work,
@@ -754,7 +739,6 @@ describe('restore_records', () => {
     });
     const errors = await batches.reduce<Promise<(string | null)[]>>(async (previous, batch, index) => {
       const done = await previous;
-      if (done.some((error) => error !== null)) return done;
       const response = await callTool({
         token: targetToken,
         name: Tool.RestoreRecords,

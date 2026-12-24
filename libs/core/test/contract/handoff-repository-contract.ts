@@ -33,7 +33,6 @@ function handoffOf({ boxId, title, createdAt }: { boxId: number; title: string; 
     nextSteps: '[]',
     openQuestions: '[]',
     sourceIds: '[]',
-    attachedSourceIds: [],
     model: 'model-a',
     targetHint: null,
     domain: Domain.Work,
@@ -95,15 +94,6 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
     }
 
     expect((await repository.pickups({ handoffId })).map(({ model }) => model)).toEqual(['model-b', 'model-c']);
-  });
-
-  it('returns no attachments for a handoff written without any', async () => {
-    const { repository, openBox } = await createFixture();
-    const handoffId = await repository.insertHandoff({
-      handoff: handoffOf({ boxId: openBox.id, title: HANDOFF_TITLE, createdAt: FIRST_AT }),
-    });
-
-    expect(await repository.attachedSourceIds({ handoffId })).toEqual([]);
   });
 
   it('hides the handoffs of a restricted box from a grant without a box list, and shows them to the owner', async () => {

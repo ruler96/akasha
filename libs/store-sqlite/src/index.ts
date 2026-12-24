@@ -15,6 +15,7 @@ export { intakeStatements } from './graph-statements';
 export { sqlBrainInventory } from './brain-inventory';
 export { sqlBoxRepository } from './boxes';
 export { sqlHandoffRepository } from './handoff-repository';
+export { sqlHandoffAttachmentRepository } from './handoff-attachment-repository';
 export { sqlHarnessReadModel } from './harness-read-model';
 export { sqlEdgeJobRepository } from './edge-job-repository';
 export { sqlCrossBoxCountRepository } from './cross-box-count-repository';

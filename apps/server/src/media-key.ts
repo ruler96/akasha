@@ -12,3 +12,8 @@ export function stagingKeyOf({ ownerId, sha256 }: { ownerId: string; sha256: str
 export function ownerObjectsPrefixOf({ ownerId }: { ownerId: string }): string {
   return `owners/${ownerId}/`;
 }
+
+// NB ADR 0023: a handoff attachment lives under its owner's prefix and its handoff's segment, so closing one handoff never removes bytes another handoff uses.
+export function handoffAttachmentKeyOf({ ownerId, handoffId, sha256 }: { ownerId: string; handoffId: number; sha256: string }): string {
+  return `owners/${ownerId}/handoff/${handoffId}/${sha256}`;
+}

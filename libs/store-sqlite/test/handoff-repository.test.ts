@@ -45,7 +45,6 @@ function newHandoffOf({ boxId, title, createdAt }: { boxId: number; title: strin
     nextSteps: JSON.stringify(['Switch the tools']),
     openQuestions: JSON.stringify([]),
     sourceIds: JSON.stringify([]),
-    attachedSourceIds: [],
     model: 'store-test',
     targetHint: null,
     domain: Domain.Work,

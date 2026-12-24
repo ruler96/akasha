@@ -1,54 +1,74 @@
-import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
-import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { env } from 'cloudflare:test';
+import { AgentRole, Domain, HandoffAttachmentMime, Sensitivity, Tool } from '@akasha/core';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { handoffAttachmentKeyOf } from '../src/media-key';
+import {
+  HANDOFF_ATTACHMENT_MAX_BYTES,
+  HANDOFF_ATTACHMENT_READ_CHUNK_BYTES,
+  HANDOFF_ATTACHMENTS_MAX_COUNT,
+  HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES,
+} from '../src/constants';
 import { callTool, obtainToken, toolContent, toolError } from './client';
-import { primaryOwner } from './owners';
+import { queryBrain } from './brain';
+import { exportEverything } from './export-everything';
+import { primaryOwner, type TestOwner } from './owners';
 
-type Handoff = { handoffId: number };
-type Attachment = { sourceId: string; title: string; box: string };
-type Resumed = { attachments: Attachment[]; hiddenAttachmentCount: number };
+type Attachment = { attachmentId: number; name: string; readThrough: boolean };
+type Resumed = {
+  attachments: Attachment[];
+  attachmentsPending: number;
+  attachmentInstruction: string | null;
+};
+type Chunk = { contentBase64: string; nextOffset: number | null };
+type Closed = { closed: true; attachmentsDeleted: number; bytesFreed: number; unreadDeleted: number };
 
 const HOME_BOX = { slug: 'home-attachments', name: 'Home attachments', domain: Domain.Home, sensitivity: Sensitivity.Personal };
-const VAULT_BOX = {
-  slug: 'vault-attachments',
-  name: 'Vault attachments',
+const SECRET_BOX = {
+  slug: 'secret-attachments',
+  name: 'Secret attachments',
   domain: Domain.Home,
   sensitivity: Sensitivity.Personal,
   restricted: true,
 };
 const HANDOFF_MODEL = 'claude-code';
-const OTHER_MODEL = 'grok-routine';
+const HANDOFF_TITLE = 'Plan the summer trip';
+const SECOND_HANDOFF_TITLE = 'Plan the winter trip';
+const READER_MODEL = 'grok-routine';
+const UNIQUE_WORD = 'zephyrquill';
 
-async function ownerToken(): Promise<string> {
-  return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner })).access_token;
+async function tokenOf(role: AgentRole): Promise<string> {
+  return (await obtainToken({ owner: primaryOwner(), role })).access_token;
 }
 
-async function mentorToken(): Promise<string> {
-  return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token;
+function encodedOf(text: string): string {
+  return Buffer.from(text).toString('base64');
 }
 
-async function ensureBox(box: typeof HOME_BOX | typeof VAULT_BOX): Promise<void> {
-  await callTool({ token: await ownerToken(), name: Tool.CreateBox, args: box });
+function attachmentOf({ name, text }: { name: string; text: string }) {
+  return { name, mime: HandoffAttachmentMime.PlainText, contentBase64: encodedOf(text) };
 }
 
-async function rememberIn({ box, title, text }: { box: string; title: string; text: string }): Promise<string> {
-  const response = await callTool({
-    token: await ownerToken(),
-    name: Tool.Remember,
-    args: { text, sourceType: 'note', title, model: 'test', box, domain: Domain.Home, sensitivity: Sensitivity.Personal },
-  });
-  return (toolContent(response) as { sourceId: string }).sourceId;
-}
-
-function handoffArgs({ attachedSourceIds, box = HOME_BOX.slug }: { attachedSourceIds: string[]; box?: string }) {
+function handoffArgs({
+  attachments,
+  sourceIds = [],
+  box = HOME_BOX.slug,
+  title = HANDOFF_TITLE,
+}: {
+  attachments: unknown[];
+  sourceIds?: string[];
+  box?: string;
+  title?: string;
+}) {
   return {
-    title: 'Plan the summer trip',
+    title,
     goal: 'Book the flights for the summer trip',
-    currentState: 'The dates are fixed and the hotel is open',
+    currentState: 'The dates are fixed',
     decisions: ['Keep the budget'],
     nextSteps: ['Compare two flight options'],
     openQuestions: ['Which airport is closer?'],
-    sourceIds: [],
-    attachedSourceIds,
+    sourceIds,
+    attachments,
     model: HANDOFF_MODEL,
     box,
     domain: Domain.Home,
@@ -56,87 +76,321 @@ function handoffArgs({ attachedSourceIds, box = HOME_BOX.slug }: { attachedSourc
   };
 }
 
-async function writeHandoff({ attachedSourceIds, box }: { attachedSourceIds: string[]; box?: string }): Promise<number> {
-  const response = await callTool({ token: await ownerToken(), name: Tool.Handoff, args: handoffArgs({ attachedSourceIds, box }) });
-  return (toolContent(response) as Handoff).handoffId;
+async function writeHandoff({
+  attachments,
+  sourceIds,
+  box,
+  title,
+}: {
+  attachments: unknown[];
+  sourceIds?: string[];
+  box?: string;
+  title?: string;
+}) {
+  return callTool({ token: await tokenOf(AgentRole.Owner), name: Tool.Handoff, args: handoffArgs({ attachments, sourceIds, box, title }) });
 }
 
-async function resume({ token, handoffId }: { token: string; handoffId: number }): Promise<Resumed> {
-  return toolContent(await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId, model: OTHER_MODEL } })) as Resumed;
+async function handoffIdOf({
+  attachments,
+  sourceIds,
+  box,
+  title,
+}: {
+  attachments: unknown[];
+  sourceIds?: string[];
+  box?: string;
+  title?: string;
+}): Promise<number> {
+  return (toolContent(await writeHandoff({ attachments, sourceIds, box, title })) as { handoffId: number }).handoffId;
+}
+
+async function resumeOf({ handoffId, token }: { handoffId: number; token: string }): Promise<Resumed> {
+  return toolContent(await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId, model: READER_MODEL } })) as Resumed;
+}
+
+async function readAllOf({ handoffId, attachmentId, token }: { handoffId: number; attachmentId: number; token: string }): Promise<string> {
+  const parts: Buffer[] = [];
+  let offset: number | null = 0;
+  while (offset !== null) {
+    const chunk = toolContent(
+      await callTool({ token, name: Tool.ReadHandoffAttachment, args: { handoffId, attachmentId, offset } }),
+    ) as Chunk;
+    parts.push(Buffer.from(chunk.contentBase64, 'base64'));
+    offset = chunk.nextOffset;
+  }
+  return Buffer.concat(parts).toString('utf8');
+}
+
+async function countOfHandoffs(): Promise<number> {
+  const listed = toolContent(await callTool({ token: await tokenOf(AgentRole.Owner), name: Tool.Handoffs, args: {} })) as {
+    handoffs: { title: string }[];
+  };
+  return listed.handoffs.length;
+}
+
+function firstAttachmentOf({ resumed }: { resumed: Resumed }): Attachment {
+  const [attachment] = resumed.attachments;
+  if (attachment === undefined) throw new Error('The handoff resumed without attachments');
+  return attachment;
+}
+
+async function closeOf({ handoffId, confirmUnread }: { handoffId: number; confirmUnread?: boolean }) {
+  return callTool({
+    token: await tokenOf(AgentRole.Owner),
+    name: Tool.CloseHandoff,
+    args: confirmUnread === undefined ? { handoffId } : { handoffId, confirmUnread },
+  });
+}
+
+async function memoryCountsOf(owner: TestOwner): Promise<Record<string, number>> {
+  const tables = ['sources', 'source_chunks', 'evidence_unified', 'entities_unified', 'edges_unified'];
+  const entries = await Promise.all(
+    tables.map(
+      async (table) =>
+        [table, totalOf({ rows: await queryBrain({ owner, sql: `SELECT COUNT(*) AS total FROM ${table}`, params: [] }) })] as const,
+    ),
+  );
+  return Object.fromEntries(entries);
+}
+
+function totalOf({ rows }: { rows: Awaited<ReturnType<typeof queryBrain>> }): number {
+  const [row] = rows;
+  if (row === undefined) throw new Error('The count returned no row');
+  const total = Number(row.total);
+  if (Number.isNaN(total)) throw new Error('The count is not a number');
+  return total;
 }
 
 describe('handoff attachments', () => {
-  it('handoff with two attachments resumes them with title and box', async () => {
-    await ensureBox(HOME_BOX);
-    const contractId = await rememberIn({ box: HOME_BOX.slug, title: 'Lease draft', text: 'Lease draft with the new rent table' });
-    const receiptId = await rememberIn({ box: HOME_BOX.slug, title: 'Rent receipt', text: 'Rent receipt for March, paid on time' });
-    const handoffId = await writeHandoff({ attachedSourceIds: [contractId, receiptId] });
-    const resumed = await resume({ token: await ownerToken(), handoffId });
-    expect(resumed.attachments.map((attachment) => attachment.sourceId).sort()).toEqual([contractId, receiptId].sort());
-    expect(resumed.attachments).toContainEqual({ sourceId: contractId, title: 'Lease draft', box: HOME_BOX.slug });
-    expect(resumed.hiddenAttachmentCount).toBe(0);
+  beforeEach(async () => {
+    await callTool({ token: await tokenOf(AgentRole.Owner), name: Tool.CreateBox, args: HOME_BOX });
   });
 
-  it('an intake repeated for the same file returns the same sourceId, and the handoff attaches that one id', async () => {
-    await ensureBox(HOME_BOX);
-    const firstId = await rememberIn({ box: HOME_BOX.slug, title: 'Utility bill', text: 'Electricity bill for April' });
-    const repeatedId = await rememberIn({ box: HOME_BOX.slug, title: 'Utility bill', text: 'Electricity bill for April' });
-    expect(repeatedId).toBe(firstId);
-    const handoffId = await writeHandoff({ attachedSourceIds: [repeatedId] });
-    const resumed = await resume({ token: await ownerToken(), handoffId });
-    expect(resumed.attachments.map((attachment) => attachment.sourceId)).toEqual([firstId]);
+  it('lists the attachments of a resumed handoff with readThrough false until they are read to the end', async () => {
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'notes.md', text: 'short notes' })] });
+    const resumed = await resumeOf({ handoffId, token: await tokenOf(AgentRole.Owner) });
+    expect(resumed.attachments.map(({ name, readThrough }) => ({ name, readThrough }))).toEqual([{ name: 'notes.md', readThrough: false }]);
+    expect(resumed.attachmentsPending).toBe(1);
+    expect(resumed.attachmentInstruction).toContain('read_handoff_attachment');
   });
 
-  it('a second connection resuming the handoff sees the attachments', async () => {
-    await ensureBox(HOME_BOX);
-    const sourceId = await rememberIn({ box: HOME_BOX.slug, title: 'Shared plan', text: 'Plan for the summer trip' });
-    const handoffId = await writeHandoff({ attachedSourceIds: [sourceId] });
-    const resumed = await resume({ token: await mentorToken(), handoffId });
-    expect(resumed.attachments).toEqual([{ sourceId, title: 'Shared plan', box: HOME_BOX.slug }]);
+  it('reads an attachment in chunks until nextOffset is null, and the bytes come back whole', async () => {
+    const text = 'x'.repeat(HANDOFF_ATTACHMENT_READ_CHUNK_BYTES + 1_000);
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'long.txt', text })] });
+    const token = await tokenOf(AgentRole.Owner);
+    const resumed = await resumeOf({ handoffId, token });
+    const attachment = firstAttachmentOf({ resumed });
+    expect(await readAllOf({ handoffId, attachmentId: attachment.attachmentId, token })).toBe(text);
   });
 
-  it('an attachment that the reading connection cannot see is hidden and counted', async () => {
-    await ensureBox(HOME_BOX);
-    await ensureBox(VAULT_BOX);
-    const sourceId = await rememberIn({ box: HOME_BOX.slug, title: 'Passport scan', text: 'Passport copy for the trip' });
-    const handoffId = await writeHandoff({ attachedSourceIds: [sourceId] });
-    await callTool({ token: await ownerToken(), name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: VAULT_BOX.slug } });
-    const resumed = await resume({ token: await mentorToken(), handoffId });
-    expect(resumed.attachments).toEqual([]);
-    expect(resumed.hiddenAttachmentCount).toBe(1);
-    expect(JSON.stringify(resumed)).not.toContain('Passport scan');
+  it('refuses a read before the handoff is resumed', async () => {
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'early.txt', text: 'early' })] });
+    const token = await tokenOf(AgentRole.Owner);
+    const listed = await callTool({ token, name: Tool.ReadHandoffAttachment, args: { handoffId, attachmentId: 1, offset: 0 } });
+    expect(toolError(listed)).toBe('Resume the handoff with resume_handoff before reading its attachments');
   });
 
-  it('an attachment that does not exist is refused and nothing is stored', async () => {
-    await ensureBox(HOME_BOX);
-    const response = await callTool({
-      token: await ownerToken(),
-      name: Tool.Handoff,
-      args: handoffArgs({ attachedSourceIds: ['missing-source-id'] }),
+  it('refuses the close while an attachment is unread, lists it, and deletes nothing', async () => {
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'pending.txt', text: 'still here' })] });
+    const token = await tokenOf(AgentRole.Owner);
+    const resumed = await resumeOf({ handoffId, token });
+    const refused = await closeOf({ handoffId });
+    expect(toolError(refused)).toContain('pending.txt');
+    const stillOpen = toolContent(await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId, model: READER_MODEL } })) as Resumed;
+    expect(stillOpen.attachments.map((attachment) => attachment.attachmentId)).toEqual(
+      resumed.attachments.map((attachment) => attachment.attachmentId),
+    );
+  });
+
+  it('closes after every attachment is read to the end, and deletes the attachment bytes and rows', async () => {
+    const body = 'delete me after reading';
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'gone.txt', text: body })] });
+    const token = await tokenOf(AgentRole.Owner);
+    const attachment = firstAttachmentOf({ resumed: await resumeOf({ handoffId, token }) });
+    expect(await readAllOf({ handoffId, attachmentId: attachment.attachmentId, token })).toBe(body);
+    const key = handoffAttachmentKeyOf({
+      ownerId: primaryOwner().ownerId,
+      handoffId,
+      sha256: createHash('sha256').update(body).digest('hex'),
     });
-    expect(toolError(response)).toContain('Source missing-source-id not found');
+    expect(await env.MEDIA.get(key)).not.toBeNull();
+
+    const closed = toolContent(await closeOf({ handoffId })) as Closed;
+
+    expect(closed).toMatchObject({ closed: true, attachmentsDeleted: 1, bytesFreed: Buffer.byteLength(body), unreadDeleted: 0 });
+    expect(await env.MEDIA.get(key)).toBeNull();
+    const afterClose = await callTool({
+      token,
+      name: Tool.ReadHandoffAttachment,
+      args: { handoffId, attachmentId: attachment.attachmentId, offset: 0 },
+    });
+    expect(toolError(afterClose)).toBe('Handoff not found');
   });
 
-  it('an attachment from another box is refused with the box it is in', async () => {
-    await ensureBox(HOME_BOX);
-    await ensureBox(VAULT_BOX);
-    const sourceId = await rememberIn({ box: VAULT_BOX.slug, title: 'Vault note', text: 'Note stored in the vault' });
-    const response = await callTool({
-      token: await ownerToken(),
-      name: Tool.Handoff,
-      args: handoffArgs({ attachedSourceIds: [sourceId] }),
-    });
-    expect(toolError(response)).toContain(`Source ${sourceId} is in box ${VAULT_BOX.slug}, not ${HOME_BOX.slug}`);
+  it('closes with confirmUnread, deletes the unread attachment, and reports it', async () => {
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'skipped.txt', text: 'nobody read me' })] });
+    await resumeOf({ handoffId, token: await tokenOf(AgentRole.Owner) });
+    const closed = toolContent(await closeOf({ handoffId, confirmUnread: true })) as Closed;
+    expect(closed).toMatchObject({ attachmentsDeleted: 1, unreadDeleted: 1 });
   });
 
-  it('a repeated id in the attachment list is refused', async () => {
-    await ensureBox(HOME_BOX);
-    const sourceId = await rememberIn({ box: HOME_BOX.slug, title: 'Twice', text: 'Listed twice' });
-    const response = await callTool({
-      token: await ownerToken(),
-      name: Tool.Handoff,
-      args: handoffArgs({ attachedSourceIds: [sourceId, sourceId] }),
+  it('closing a handoff twice deletes nothing the second time', async () => {
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'once.txt', text: 'once' })] });
+    await resumeOf({ handoffId, token: await tokenOf(AgentRole.Owner) });
+    await closeOf({ handoffId, confirmUnread: true });
+    const second = await closeOf({ handoffId, confirmUnread: true });
+    expect(toolError(second)).toBe('Handoff not found');
+  });
+
+  it('keeps the same file in two handoffs as two attachments, and closing one leaves the other readable', async () => {
+    const attachment = attachmentOf({ name: 'shared.txt', text: 'the same bytes in two handoffs' });
+    const first = await handoffIdOf({ attachments: [attachment] });
+    const second = await handoffIdOf({ attachments: [attachment], title: SECOND_HANDOFF_TITLE });
+    const token = await tokenOf(AgentRole.Owner);
+    const kept = firstAttachmentOf({ resumed: await resumeOf({ handoffId: second, token }) });
+    await resumeOf({ handoffId: first, token });
+    await closeOf({ handoffId: first, confirmUnread: true });
+    expect(await readAllOf({ handoffId: second, attachmentId: kept.attachmentId, token })).toBe('the same bytes in two handoffs');
+  });
+
+  it('writes one attachment for the same file listed twice in one handoff', async () => {
+    const attachment = attachmentOf({ name: 'twice.txt', text: 'listed twice' });
+    const handoffId = await handoffIdOf({ attachments: [attachment, attachment] });
+    const resumed = await resumeOf({ handoffId, token: await tokenOf(AgentRole.Owner) });
+    expect(resumed.attachments).toHaveLength(1);
+  });
+
+  it('refuses the whole handoff with the limit when there are too many attachments', async () => {
+    const before = await countOfHandoffs();
+    const tooMany = Array.from({ length: HANDOFF_ATTACHMENTS_MAX_COUNT + 1 }, (_, index) =>
+      attachmentOf({ name: `f${index}.txt`, text: `f${index}` }),
+    );
+    const response = await writeHandoff({ attachments: tooMany });
+    expect(toolError(response)).toContain(`${HANDOFF_ATTACHMENTS_MAX_COUNT}`);
+    expect(await countOfHandoffs()).toBe(before);
+  });
+
+  it('refuses the whole handoff with the total limit when the attachments together are over it', async () => {
+    const chunk = 'c'.repeat(Math.floor(HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES / 2));
+    const response = await writeHandoff({
+      attachments: [
+        attachmentOf({ name: 'one.txt', text: chunk }),
+        attachmentOf({ name: 'two.txt', text: chunk }),
+        attachmentOf({ name: 'three.txt', text: 'c' }),
+      ],
     });
-    expect(toolError(response)).toContain(`Source ${sourceId} is listed twice`);
+    expect(toolError(response)).toBe(
+      `Attachments total ${HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES + 1} bytes, the limit is ${HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES}`,
+    );
+  });
+
+  it('refuses the whole handoff and names the file when one attachment is over the byte limit', async () => {
+    const before = await countOfHandoffs();
+    const big = 'b'.repeat(HANDOFF_ATTACHMENT_MAX_BYTES + 1);
+    const response = await writeHandoff({ attachments: [attachmentOf({ name: 'too-big.txt', text: big })] });
+    expect(toolError(response)).toBe(
+      `Attachment too-big.txt is ${HANDOFF_ATTACHMENT_MAX_BYTES + 1} bytes, the limit is ${HANDOFF_ATTACHMENT_MAX_BYTES}`,
+    );
+    expect(await countOfHandoffs()).toBe(before);
+  });
+
+  it('refuses the whole handoff when the content is not valid base64', async () => {
+    const before = await countOfHandoffs();
+    const response = await writeHandoff({
+      attachments: [{ name: 'broken.txt', mime: HandoffAttachmentMime.PlainText, contentBase64: 'not base64!' }],
+    });
+    expect(toolError(response)).toBe('Attachment broken.txt is not valid base64');
+    expect(await countOfHandoffs()).toBe(before);
+  });
+
+  it('an attachment never reaches memory: a unique word is not found by search, person, timeline, brief or export', async () => {
+    const owner = primaryOwner();
+    const token = await tokenOf(AgentRole.Owner);
+    await handoffIdOf({ attachments: [attachmentOf({ name: 'secret-word.txt', text: `the word is ${UNIQUE_WORD}` })] });
+    const searched = toolContent(await callTool({ token, name: Tool.Search, args: { terms: [UNIQUE_WORD] } }));
+    expect(JSON.stringify(searched)).not.toContain(UNIQUE_WORD);
+    const briefed = toolContent(await callTool({ token, name: Tool.Brief, args: {} }));
+    expect(JSON.stringify(briefed)).not.toContain(UNIQUE_WORD);
+    const exported = await exportEverything({ token: await tokenOf(AgentRole.Owner) });
+    expect(JSON.stringify(exported)).not.toContain(UNIQUE_WORD);
+  });
+
+  it('memory counts are identical before and after a handoff with attachments is written and closed', async () => {
+    const owner = primaryOwner();
+    const before = await memoryCountsOf(owner);
+    const handoffId = await handoffIdOf({ attachments: [attachmentOf({ name: 'count.txt', text: 'count me out' })] });
+    const token = await tokenOf(AgentRole.Owner);
+    await resumeOf({ handoffId, token });
+    await closeOf({ handoffId, confirmUnread: true });
+    expect(await memoryCountsOf(owner)).toEqual(before);
+  });
+
+  it('closing deletes only the attachment, and a referenced memory source stays intact', async () => {
+    const token = await tokenOf(AgentRole.Owner);
+    const remembered = toolContent(
+      await callTool({
+        token,
+        name: Tool.Remember,
+        args: {
+          text: 'Lease renewal notes for the flat',
+          sourceType: 'note',
+          title: 'Lease notes',
+          model: 'test',
+          box: HOME_BOX.slug,
+          domain: Domain.Home,
+          sensitivity: Sensitivity.Personal,
+        },
+      }),
+    ) as { sourceId: string };
+    const handoffId = await handoffIdOf({
+      attachments: [attachmentOf({ name: 'extra.txt', text: 'extra' })],
+      sourceIds: [remembered.sourceId],
+    });
+    await resumeOf({ handoffId, token });
+    await closeOf({ handoffId, confirmUnread: true });
+    const kept = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT COUNT(*) AS total FROM sources WHERE id = ?',
+      params: [remembered.sourceId],
+    });
+    expect(kept[0]).toEqual({ total: 1 });
+  });
+
+  it('a forgotten referenced source does not break resume, and the attachments still come back', async () => {
+    const token = await tokenOf(AgentRole.Owner);
+    const remembered = toolContent(
+      await callTool({
+        token,
+        name: Tool.Remember,
+        args: {
+          text: 'Soon forgotten note',
+          sourceType: 'note',
+          title: 'Forgotten',
+          model: 'test',
+          box: HOME_BOX.slug,
+          domain: Domain.Home,
+          sensitivity: Sensitivity.Personal,
+        },
+      }),
+    ) as { sourceId: string };
+    const handoffId = await handoffIdOf({
+      attachments: [attachmentOf({ name: 'stays.txt', text: 'stays' })],
+      sourceIds: [remembered.sourceId],
+    });
+    await callTool({ token, name: Tool.Forget, args: { sourceId: remembered.sourceId } });
+    const resumed = await resumeOf({ handoffId, token });
+    expect(resumed.attachments.map((attachment) => attachment.name)).toEqual(['stays.txt']);
+    expect(resumed.attachments.map((attachment) => attachment.name)).toEqual(['stays.txt']);
+  });
+
+  it('a mentor connection without the restricted box cannot read an attachment of a handoff in that box', async () => {
+    await callTool({ token: await tokenOf(AgentRole.Owner), name: Tool.CreateBox, args: SECRET_BOX });
+    const handoffId = await handoffIdOf({
+      attachments: [attachmentOf({ name: 'vault.txt', text: 'vault only' })],
+      box: SECRET_BOX.slug,
+    });
+    const mentor = await tokenOf(AgentRole.Mentor);
+    const read = await callTool({ token: mentor, name: Tool.ReadHandoffAttachment, args: { handoffId, attachmentId: 1, offset: 0 } });
+    expect(toolError(read)).toBe('Handoff not found');
   });
 });

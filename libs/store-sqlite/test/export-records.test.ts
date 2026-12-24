@@ -201,10 +201,6 @@ beforeEach(async () => {
     sql: 'INSERT INTO handoff_pickups (id, handoff_id, model, picked_up_at) VALUES (1, 1, ?, ?)',
     params: ['grok-routine', '2026-12-02T00:00:00.000Z'],
   });
-  await database.run({
-    sql: 'INSERT INTO handoff_attachments (id, handoff_id, source_id) VALUES (1, 1, ?)',
-    params: ['source-career-Marta Dias'],
-  });
 });
 
 describe('export pages', () => {

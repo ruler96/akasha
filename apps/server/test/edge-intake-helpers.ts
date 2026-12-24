@@ -1,3 +1,4 @@
+import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
 import { CHUNK_EDGE_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import {
   ownerLanguageOf,
@@ -48,6 +49,7 @@ import {
   sqlEmbeddingBackfill,
   sqlGraphReadModel,
   sqlHandoffRepository,
+  sqlHandoffAttachmentRepository,
   sqlHarnessReadModel,
   sqlLexicalIndex,
   sqlRoleReadModel,
@@ -78,6 +80,8 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     boxRepository: sqlBoxRepository({ database }),
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
+    handoffAttachmentRepository: sqlHandoffAttachmentRepository({ database }),
+    handoffAttachmentBlobs: unusedHandoffAttachmentBlobs,
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),

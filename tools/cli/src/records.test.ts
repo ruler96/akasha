@@ -167,12 +167,6 @@ const minimalRecordOf: Record<ExportRecordKind, Record<string, unknown>> = {
     model: 'grok-routine',
     pickedUpAt: TIMESTAMP,
   },
-  [ExportRecordKind.HandoffAttachment]: {
-    record: ExportRecordKind.HandoffAttachment,
-    id: 1,
-    handoffId: 1,
-    sourceId: 'source-1',
-  },
   [ExportRecordKind.EdgeOrigin]: {
     record: ExportRecordKind.EdgeOrigin,
     id: 1,

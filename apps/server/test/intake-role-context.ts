@@ -1,3 +1,4 @@
+import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
 import { CHUNK_EDGE_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import {
   AgentRole,
@@ -28,6 +29,7 @@ import {
   sqlEdgeOriginRepository,
   sqlGraphRepository,
   sqlHandoffRepository,
+  sqlHandoffAttachmentRepository,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
   sqlUnitOfWork,
@@ -92,6 +94,8 @@ export function intakeRoleContextOf({
     edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
     edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
+    handoffAttachmentRepository: sqlHandoffAttachmentRepository({ database }),
+    handoffAttachmentBlobs: unusedHandoffAttachmentBlobs,
     entityRepository: sqlEntityRepository({ database }),
     unifiedEntityRepository: sqlUnifiedEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),

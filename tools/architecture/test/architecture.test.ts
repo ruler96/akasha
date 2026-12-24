@@ -18,6 +18,7 @@ import {
   forbiddenApiViolationsOf,
   hostRegistryViolationsOf,
   hostViolationsOf,
+  handoffAttachmentIsolationViolationsOf,
   importViolationsOf,
   statementImportViolationsOf,
   manifestViolationsOf,
@@ -1610,5 +1611,38 @@ describe('test support rule', () => {
     const text = "import { describePauseContract } from '@akasha/core/test-support';";
     expect(testSupportViolationsOf({ file: 'apps/server/test/pause.contract.test.ts', text })).toEqual([]);
     expect(testSupportViolationsOf({ file: 'tools/cli/test/fixture.ts', text })).toEqual([]);
+  });
+});
+
+describe('handoff attachment isolation', () => {
+  it('flags a memory module that imports the handoff attachment store', () => {
+    const violations = handoffAttachmentIsolationViolationsOf({
+      file: 'apps/server/src/search-results.ts',
+      text: "import { x } from './handoff-attachment-repository';",
+    });
+    expect(violations.map(({ rule }) => rule)).toEqual(['handoff-attachment-isolation']);
+  });
+
+  it('flags a handoff attachment module that imports the indexing path', () => {
+    const violations = handoffAttachmentIsolationViolationsOf({
+      file: 'apps/server/src/handoff-attachments.ts',
+      text: "import { y } from './embedding-backfill';",
+    });
+    expect(violations.map(({ rule }) => rule)).toEqual(['handoff-attachment-isolation']);
+  });
+
+  it('allows the handoff tools to import the handoff attachment modules', () => {
+    expect(
+      handoffAttachmentIsolationViolationsOf({
+        file: 'apps/server/src/handoff-tools.ts',
+        text: "import { z } from './handoff-attachments';",
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a memory module without any handoff attachment import', () => {
+    expect(
+      handoffAttachmentIsolationViolationsOf({ file: 'apps/server/src/search-results.ts', text: "import { z } from './constants';" }),
+    ).toEqual([]);
   });
 });

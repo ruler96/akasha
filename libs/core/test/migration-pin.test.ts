@@ -40,7 +40,7 @@ const MIGRATION_SHA256 = [
   '1f250f53086948ea60d7b75e92205e0ea8978ca980e8e8ca4ce92015d3bd455e',
   '777bac3a2b6da02593f70f61cc540def5d75ef7bb9f1e486d71ac7eb61b057a3',
   '0cc8b5126fb76ca2e8b294ec5f582f474bd410a9c08deac57cefb3bfb8b4c154',
-  'd4f45ac95873580d65ea5bc51d4a5d2d68a3b54924d752a1eb788aa8d7ad4426',
+  '7fb4111f9f7002facccf6fe2c0a73754556e1b4c8521540647d8c113227c7e71',
 ];
 const MIGRATION_COUNT = 38;
 describe('migration pin', () => {
