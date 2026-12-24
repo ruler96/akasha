@@ -831,6 +831,47 @@ describe('exemptions per rule', () => {
 });
 
 describe('adapter files', () => {
+  it('flags a plain value exported from an adapters folder of an enforced root, and allows a factory', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'tools/cli/src/adapters/planted.ts',
+        text: 'export const planted = 1;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/media-container/src/adapters/planted.ts',
+        text: 'export const planted = 1;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/media-container/e2e/adapters/planted.ts',
+        text: 'export function plantedOf() {}',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
+  it('ignores an adapters folder outside the enforced roots and a test file inside one', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted.ts',
+        text: 'export const planted = 1;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterFileViolationsOf({
+        file: 'tools/cli/src/adapters/planted.test.ts',
+        text: 'export const planted = 1;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
   it('flags an adapter file under libs/core', () => {
     expect(
       adapterFileViolationsOf({

@@ -719,6 +719,14 @@ export function adapterPlacementViolationsOf({ file }: { file: string }): Violat
   return [{ file, rule: Rule.AdapterFile, detail: ADAPTER_FOLDER_DETAIL }];
 }
 
+const FACTORY_ONLY_ADAPTER_FOLDERS = [
+  'apps/media-container/e2e/adapters/',
+  'apps/media-container/src/adapters/',
+  'tools/benchmark/src/adapters/',
+  'tools/cli/src/adapters/',
+  'tools/recall-eval/src/adapters/',
+];
+
 export function adapterFileViolationsOf({
   file,
   text,
@@ -731,11 +739,12 @@ export function adapterFileViolationsOf({
   if (file.startsWith(`${CORE_DIRECTORY}/`)) {
     return ADAPTER_FILE_PATTERN.test(file) ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_CORE_NAME_DETAIL }] : [];
   }
-  if (!ADAPTER_FILE_PATTERN.test(file)) return [];
+  const isNamedAdapter = ADAPTER_FILE_PATTERN.test(file);
+  const isInFactoryOnlyFolder = FACTORY_ONLY_ADAPTER_FOLDERS.some((folder) => file.startsWith(folder)) && !TEST_PATTERN.test(file);
+  if (!isNamedAdapter && !isInFactoryOnlyFolder) return [];
   const isPlacedInAllowedPackage = isInAdapterDirectory({ file, adapterDirectories });
-  const placementViolations: Violation[] = isPlacedInAllowedPackage
-    ? []
-    : [{ file, rule: Rule.AdapterFile, detail: ADAPTER_PLACEMENT_DETAIL }];
+  const placementViolations: Violation[] =
+    !isNamedAdapter || isPlacedInAllowedPackage ? [] : [{ file, rule: Rule.AdapterFile, detail: ADAPTER_PLACEMENT_DETAIL }];
   const exportViolations = sourceOf({ file, text })
     .statements.filter((statement) => isExportedValueStatement({ statement }))
     .map(() => ({ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }));
