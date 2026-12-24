@@ -16,7 +16,7 @@ export const MOVED_ROW_KIND: Record<MovedTable, ExportRecordKind> = {
   [MovedTable.EntityRedirects]: ExportRecordKind.Entity,
 };
 
-const JSON_REFERENCE_KINDS: Partial<Record<string, ExportRecordKind>> = {
+export const JSON_REFERENCE_KINDS: Partial<Record<string, ExportRecordKind>> = {
   entity_id: ExportRecordKind.Entity,
   from_entity_id: ExportRecordKind.Entity,
   to_entity_id: ExportRecordKind.Entity,
@@ -26,6 +26,7 @@ const JSON_REFERENCE_KINDS: Partial<Record<string, ExportRecordKind>> = {
   evidence_id: ExportRecordKind.Evidence,
   box_id: ExportRecordKind.Box,
   edge_id: ExportRecordKind.Edge,
+  superseded_by: ExportRecordKind.Fact,
 };
 
 export function jsonReferencesOf({
