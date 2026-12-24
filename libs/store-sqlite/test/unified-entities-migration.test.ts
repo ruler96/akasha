@@ -439,6 +439,9 @@ describe('unified entities migration atomicity', () => {
 describe('legacy origins that cross boxes', () => {
   it('regroups them into the source box and leaves none across boxes after the full chain', async () => {
     const CLIENT_SOURCE_ID = 'source-client-alpha-Ana Souza';
+    const CAREER_SOURCE_ID = 'source-career-Ana Souza';
+    const CAREER_EVIDENCE = 'Ana trabalha na Brisa';
+    const CLIENT_EVIDENCE = 'Bruno mora em Recife';
     const { database } = await migratedLegacyDatabase({
       beforeMigration: async (legacyDatabase) => {
         const careerEdge = await legacyDatabase.first<{ id: number }>({
@@ -450,6 +453,25 @@ describe('legacy origins that cross boxes', () => {
           sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
           params: [careerEdge.id, CLIENT_SOURCE_ID, 'f'.repeat(64)],
         });
+        await legacyDatabase.run({ sql: 'UPDATE edges SET evidence = ? WHERE id = ?', params: [CAREER_EVIDENCE, careerEdge.id] });
+        await legacyDatabase.run({
+          sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
+          params: [careerEdge.id, CAREER_SOURCE_ID, 'a'.repeat(64)],
+        });
+        const clientEdge = await legacyDatabase.first<{ id: number }>({
+          sql: "SELECT e.id AS id FROM edges e JOIN boxes b ON b.id = e.box_id WHERE b.slug = 'client-alpha'",
+          params: [],
+        });
+        if (clientEdge === null) throw new Error('Client edge not seeded');
+        await legacyDatabase.run({
+          sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
+          params: [clientEdge.id, CAREER_SOURCE_ID, 'e'.repeat(64)],
+        });
+        await legacyDatabase.run({ sql: 'UPDATE edges SET evidence = ? WHERE id = ?', params: [CLIENT_EVIDENCE, clientEdge.id] });
+        await legacyDatabase.run({
+          sql: 'INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
+          params: [clientEdge.id, CLIENT_SOURCE_ID, 'b'.repeat(64)],
+        });
       },
     });
     SCHEMA_MIGRATIONS.slice(SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL) + 1).forEach((migration) => database.exec(migration));
@@ -459,6 +481,22 @@ describe('legacy origins that cross boxes', () => {
         WHERE o.source_id = ?`,
       params: [CLIENT_SOURCE_ID],
     });
-    expect(clientOrigins).toEqual([{ slug: 'client-alpha' }]);
+    expect(clientOrigins).toEqual([{ slug: 'client-alpha' }, { slug: 'client-alpha' }]);
+    const careerOrigins = await database.all<{ slug: string }>({
+      sql: `SELECT b.slug AS slug FROM edge_origins_unified o JOIN edges_unified e ON e.id = o.edge_id JOIN boxes b ON b.id = e.box_id
+        WHERE o.source_id = ?`,
+      params: [CAREER_SOURCE_ID],
+    });
+    expect(careerOrigins).toEqual([{ slug: 'career' }, { slug: 'career' }]);
+    const careerEvidenceBoxes = await database.all<{ slug: string }>({
+      sql: 'SELECT b.slug AS slug FROM edges_unified e JOIN boxes b ON b.id = e.box_id WHERE e.evidence = ?',
+      params: [CAREER_EVIDENCE],
+    });
+    expect(careerEvidenceBoxes).toEqual([{ slug: 'career' }]);
+    const clientEvidenceBoxes = await database.all<{ slug: string }>({
+      sql: 'SELECT b.slug AS slug FROM edges_unified e JOIN boxes b ON b.id = e.box_id WHERE e.evidence = ?',
+      params: [CLIENT_EVIDENCE],
+    });
+    expect(clientEvidenceBoxes).toEqual([{ slug: 'client-alpha' }]);
   });
 });

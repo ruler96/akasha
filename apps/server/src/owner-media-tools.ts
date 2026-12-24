@@ -230,6 +230,7 @@ type OwnerMediaToolsContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
+  | 'crossBoxCountRepository'
   | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
@@ -389,6 +390,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         offset: notImportedOffset,
       });
       const notImportedTotal = await context.notImportedRepository.notImportedCount({ scope, since: notImportedSince });
+      const crossBoxCounts = await context.crossBoxCountRepository.counts();
       const edgeExtraction = await edgeExtractionStatusOf({
         edgeJobs: context.edgeJobs,
         isConfigured: context.isEdgeExtractorConfigured,
@@ -416,6 +418,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
           notImportedTotal,
           preparesMedia: context.preparesMedia,
           edgeExtraction,
+          ...crossBoxCounts,
         },
       });
     },

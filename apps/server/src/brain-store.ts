@@ -363,6 +363,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             verificationRepository: this.dependencies.verificationRepository,
             sourceMoveRepository: this.dependencies.sourceMoveRepository,
             mediaJobRepository: this.dependencies.mediaJobRepository,
+            crossBoxCountRepository: this.dependencies.crossBoxCountRepository,
             mediaPreparationRepository: this.dependencies.mediaPreparationRepository,
             splitRepository: this.dependencies.splitRepository,
             exportRepository: this.dependencies.exportRepository,

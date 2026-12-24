@@ -20,6 +20,7 @@ import {
 } from '@akasha/core';
 import {
   sqlAuditLog,
+  sqlCrossBoxCountRepository,
   sqlEdgeJobRepository,
   sqlEdgeSourceCatalog,
   sqlEntityRepository,
@@ -87,6 +88,7 @@ export function intakeRoleContextOf({
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
+    crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
     edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
     edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),

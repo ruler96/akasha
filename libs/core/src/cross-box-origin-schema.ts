@@ -1,9 +1,15 @@
+export function ownBoxTextSql({ column, groupBoxIdSql }: { column: string; groupBoxIdSql: string }): string {
+  return `CASE WHEN (SELECT s.box_id FROM sources s WHERE s.id = e.source_id) = ${groupBoxIdSql} THEN e.${column} END`;
+}
+
 export const CROSS_BOX_ORIGIN_NORMALIZATION_SQL = `CREATE TABLE cross_box_edge_ids AS
 SELECT DISTINCT o.edge_id AS edge_id FROM edge_origins_unified o
 JOIN sources s ON s.id = o.source_id JOIN edges_unified x ON x.id = o.edge_id
 WHERE s.box_id <> x.box_id;
 INSERT OR IGNORE INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_from_origin, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
-SELECT e.from_entity_id, e.to_entity_id, e.relation, e.label, e.valid_from, e.valid_from_origin, e.valid_to, e.confidence, e.origin_model, e.status, e.evidence,
+SELECT e.from_entity_id, e.to_entity_id, e.relation, ${ownBoxTextSql({ column: 'label', groupBoxIdSql: 'p.group_box_id' })}, e.valid_from, e.valid_from_origin,
+  ${ownBoxTextSql({ column: 'valid_to', groupBoxIdSql: 'p.group_box_id' })}, e.confidence, e.origin_model, e.status,
+  ${ownBoxTextSql({ column: 'evidence', groupBoxIdSql: 'p.group_box_id' })},
   (SELECT o.source_id FROM edge_origins_unified o JOIN sources s ON s.id = o.source_id WHERE o.edge_id = e.id AND s.box_id = p.group_box_id ORDER BY o.id LIMIT 1),
   e.review_origin, (SELECT domain FROM boxes WHERE id = p.group_box_id), (SELECT sensitivity FROM boxes WHERE id = p.group_box_id), p.group_box_id
 FROM (SELECT DISTINCT o.edge_id AS edge_id, s.box_id AS group_box_id FROM edge_origins_unified o

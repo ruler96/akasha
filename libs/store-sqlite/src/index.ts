@@ -17,6 +17,7 @@ export { sqlBoxRepository } from './boxes';
 export { sqlHandoffRepository } from './handoff-repository';
 export { sqlHarnessReadModel } from './harness-read-model';
 export { sqlEdgeJobRepository } from './edge-job-repository';
+export { sqlCrossBoxCountRepository } from './cross-box-count-repository';
 export { sqlChunkJudgmentRepository, sqlEdgeOriginRepository } from './chunk-judgment-repository';
 export { sqlEdgeSourceCatalog } from './edge-source-catalog';
 export { sqlRoleReadModel } from './role-read-model';

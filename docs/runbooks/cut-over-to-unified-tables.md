@@ -15,8 +15,8 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
 3. **Record the ignored edges.** Through the owner session, call `edge_extraction_backlog` with `{"limit": 1}`. Write down the `byJudgedKind` count for the `edge` judgment with visibility `ignored`.
    Expected: a number for each judged kind.
    If it fails: a tool error means the connection is not an owner connection; use the owner session.
-   Then, as the operator with `wrangler d1 execute` against the production database, record the origins that cross boxes before the deploy: `SELECT (SELECT COUNT(*) FROM edge_origins e JOIN edges e2 ON e2.id = e.edge_id JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e2.box_id) + (SELECT COUNT(*) FROM edges e3 JOIN sources s3 ON s3.id = e3.source_id WHERE s3.box_id <> e3.box_id) AS total` (the legacy tables are `edge_origins` and `edges`).
-   Expected: a number; it is the legacy data the last migration regroups, and it may be above 0.
+   Then, through the owner session, call `extraction_status` and write down `originsAcrossBoxes` and `edgesOwnedAcrossBoxes`: the origins whose source sits in another box than their edge, and the edges whose owner sits in another box. They are counts only.
+   Expected: numbers; they are the legacy data the last migration regroups, and they may be above 0.
 
 4. **Apply the migrations and deploy.** Follow [Deploy](deploy.md) steps 1 to 6 as written: check the gate, check who you are, note the live version, apply `migrate:remote`, deploy, check the live server. Keep the version id from step 3 of that runbook; it is the code rollback target.
    Expected: the deploy ends with a Current Version ID, and the live checks answer `200` and `401`.
@@ -31,9 +31,8 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
    - `entity` after equals `entity` before minus `redirects`. Every redirect, exact full name or old identity link, removes one entity from the count.
    - `entity_name` after equals `entity` before, one name per legacy entity.
    - `regrouped` is `edge` after plus `archived` minus `edge` before, the rows the last migration added to hold origins from another box. Expected: `regrouped` is between 0 and the cross-box count of step 3, so it is 0 when that count is 0.
-   - No edge is owned by a source from another box after the deploy: run `SELECT COUNT(*) FROM edges_unified e JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e.box_id` and expect 0.
    - No copy from another box carries the original's evidence or label: count the `edges_unified` rows that have another row with the same `from_entity_id`, `to_entity_id`, `relation` and `valid_from` in a different box where `evidence` or `label` is equal, and expect 0.
-   - No origin crosses boxes after the deploy: run the same cross-box query of step 3 against the unified tables, `edge_origins_unified` and `edges_unified`, and expect 0.
+   - No origin crosses boxes after the deploy: call `extraction_status` again through the owner session and expect `originsAcrossBoxes` and `edgesOwnedAcrossBoxes` both 0.
    - `fact` and `commitment` after equal their values before.
    - The ignored-edge count of step 3 is equal before and after. Before the deploy it is computed from the judgments and the owner's ignored kinds; the same count is what `pnpm cutover:rehearse` prints on a local brain.
    Expected: all hold.

@@ -460,6 +460,18 @@ describe('set_user_locale', () => {
   });
 });
 
+describe('extraction_status cross-box counts', () => {
+  it('shows zero origins and edges across boxes for an owner whose brain has none', async () => {
+    const owner = await ownerToken();
+    const extraction = toolContent(await callTool({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} })) as {
+      originsAcrossBoxes: number;
+      edgesOwnedAcrossBoxes: number;
+    };
+    expect(extraction.originsAcrossBoxes).toBe(0);
+    expect(extraction.edgesOwnedAcrossBoxes).toBe(0);
+  });
+});
+
 describe('set_edge_extraction_ceiling', () => {
   it('starts every owner at personal, which status and extraction_status both show', async () => {
     const owner = await ownerToken();

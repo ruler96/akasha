@@ -28,6 +28,7 @@ import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  sqlCrossBoxCountRepository,
   sqlEdgeJobRepository,
   sqlEdgeSourceCatalog,
   sqlMediaJobRepository,
@@ -1135,6 +1136,7 @@ describe('extraction_status preparesMedia', () => {
         mediaJobRepository: sqlMediaJobRepository({ database }),
         mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
         edgeJobs: sqlEdgeJobRepository({ database }),
+        crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
         edgeSources: sqlEdgeSourceCatalog({ database }),
         preparesMedia,
         clock: systemClock,
