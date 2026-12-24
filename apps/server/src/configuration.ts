@@ -37,6 +37,11 @@ export function urlConfigOf({ key, value }: { key: ConfigKey; value: string | un
   return configured;
 }
 
+export function requiredBindingOf<Value>({ name, value }: { name: BindingName; value: Value | undefined }): Value {
+  if (value === undefined) throw new ConfigurationError(`Missing binding: ${name}`);
+  return value;
+}
+
 export function spendCapUsdOf({ key, value }: { key: ConfigKey; value: string | undefined }): number {
   const amount = Number(requiredConfigOf({ key, value }));
   if (Number.isNaN(amount)) throw new ConfigurationError(`Invalid configuration: ${key}`);
@@ -44,12 +49,7 @@ export function spendCapUsdOf({ key, value }: { key: ConfigKey; value: string | 
 }
 
 export enum BindingName {
-  AuthorizeLimiter = 'AUTHORIZE_LIMITER',
   Brain = 'BRAIN',
   Directory = 'DIRECTORY',
-  InviteLimiter = 'INVITE_LIMITER',
-  MediaPreparer = 'MEDIA_PREPARER',
   OauthKv = 'OAUTH_KV',
-  RegisterLimiter = 'REGISTER_LIMITER',
-  TokenLimiter = 'TOKEN_LIMITER',
 }

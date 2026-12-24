@@ -11,6 +11,10 @@ import {
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NOT_SUPPORTED_YET_REASON,
   TEXT_MAX_LENGTH,
+  PDF_MARKDOWN_TITLE_PATTERN,
+  PDF_MARKDOWN_METADATA_PATTERN,
+  PDF_MARKDOWN_CONTENTS_HEADING_PATTERN,
+  PDF_MARKDOWN_PAGE_HEADING_PATTERN,
 } from './constants';
 
 export enum MediaJobStatus {
@@ -209,4 +213,12 @@ export function backoffMillisecondsOf({ attempts }: { attempts: number }): numbe
 
 export enum MediaExtractionAction {
   Extracted = 'media_extracted',
+}
+
+export function pdfBodyTextOf({ markdown }: { markdown: string }): string {
+  return markdown
+    .replace(PDF_MARKDOWN_TITLE_PATTERN, '')
+    .replace(PDF_MARKDOWN_METADATA_PATTERN, '')
+    .replace(PDF_MARKDOWN_CONTENTS_HEADING_PATTERN, '')
+    .replace(PDF_MARKDOWN_PAGE_HEADING_PATTERN, '');
 }

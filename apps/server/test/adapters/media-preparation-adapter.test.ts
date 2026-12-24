@@ -8,10 +8,7 @@ const INSTANCE = { ownerId: 'owner-one', sha256: 'c'.repeat(64) };
 const RENDITION = { name: 'band-01.png', mime: 'image/png', size: 5 };
 
 function portWith({ respond }: { respond: (path: string) => Response }) {
-  const stub = {
-    fetch: async (url: string) => respond(new URL(url).pathname),
-  };
-  return containerPreparationPort({ stubOf: () => stub as unknown as DurableObjectStub });
+  return containerPreparationPort({ requester: { send: async ({ url }) => respond(new URL(url).pathname) } });
 }
 
 describe('the media preparation container port', () => {

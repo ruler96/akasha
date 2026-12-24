@@ -6,9 +6,10 @@ import { SoftwareAuthenticator } from '../test/software-authenticator';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
 import { wranglerExecuteArguments } from './invite-command';
 import { readFlagValue } from './flags';
-import { httpFetch } from './adapters/node-adapters';
+import { httpFetchOf } from './adapters/node-adapters';
 import { testRandom } from '../test/system-random';
 
+const httpFetch = httpFetchOf();
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
 const CONFIRMED_CALLBACK_HOST = '127.0.0.1';

@@ -1,5 +1,7 @@
 import type { RateLimiter } from '@akasha/core';
 import type { BrainStub } from './brain-stub';
+
+export type BrainRouter = ({ ownerId }: { ownerId: string }) => BrainStub;
 import type { RecoveryEvents } from './brain-recovery';
 import type { GrantStore } from './grants';
 import type { ServerStores } from './server-stores';
@@ -16,9 +18,9 @@ export type ServerPorts = {
   stores: ServerStores;
   grants: GrantStore;
   limiters: ServerLimiters;
-  brainOf: ({ ownerId }: { ownerId: string }) => BrainStub;
+  brainOf: BrainRouter;
   recoveryEvents: RecoveryEvents;
   publicOrigin: string;
   trustedRedirectUris: string;
-  operatorToken: string | undefined;
+  operatorToken: string | null;
 };

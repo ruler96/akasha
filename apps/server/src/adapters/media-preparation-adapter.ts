@@ -13,6 +13,7 @@ import {
   TransientPreparationError,
   type MediaPreparationPort,
   type PreparationInstance,
+  type PreparationRequester,
   type PreparationStatus,
   type PreparedRenditionInfo,
 } from '../media-preparation-port';
@@ -51,11 +52,7 @@ function failureOf({ response }: { response: Response }): Error {
   return new Error(message);
 }
 
-export function containerPreparationPort({
-  stubOf,
-}: {
-  stubOf: ({ instance }: { instance: PreparationInstance }) => DurableObjectStub;
-}): MediaPreparationPort {
+export function containerPreparationPort({ requester }: { requester: PreparationRequester }): MediaPreparationPort {
   async function send({
     instance,
     path,
@@ -69,10 +66,11 @@ export function containerPreparationPort({
     body?: BodyInit;
     headers?: HeadersInit;
   }): Promise<Response> {
-    const stub = stubOf({ instance });
-    return stub.fetch(`${MEDIA_PREPARATION_CONTAINER_ORIGIN}${path}`, { method, body, headers }).catch((error: unknown) => {
-      throw new TransientPreparationError(error instanceof Error ? error.message : String(error));
-    });
+    return requester
+      .send({ instance, url: `${MEDIA_PREPARATION_CONTAINER_ORIGIN}${path}`, method, body, headers })
+      .catch((error: unknown) => {
+        throw new TransientPreparationError(error instanceof Error ? error.message : String(error));
+      });
   }
 
   return {

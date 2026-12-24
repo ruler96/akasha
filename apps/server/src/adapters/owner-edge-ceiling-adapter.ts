@@ -1,9 +1,5 @@
-import { Sensitivity, type OwnerEdgeCeiling } from '@akasha/core';
+import { type Sensitivity, type OwnerEdgeCeiling } from '@akasha/core';
 import { OWNER_EDGE_CEILING_KEY, OWNER_EDGE_CEILING_UNKNOWN_MESSAGE } from '../constants';
-
-export async function storeOwnerEdgeCeiling({ storage, ceiling }: { storage: DurableObjectStorage; ceiling: Sensitivity }): Promise<void> {
-  await storage.put(OWNER_EDGE_CEILING_KEY, ceiling);
-}
 
 export function storedOwnerEdgeCeilingOf({ storage }: { storage: DurableObjectStorage }): OwnerEdgeCeiling {
   return {

@@ -42,7 +42,7 @@ describe('operator route', () => {
       timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
       request: operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Plan, confirmation: DISPLAY_NAME } }),
-      ports: { ...serverPortsOf({ env }), operatorToken: undefined },
+      ports: { ...serverPortsOf({ env }), operatorToken: null },
     });
     expect(response.status).toBe(HttpStatus.NotFound);
     expect(await ownerExists({ ownerId: owner.ownerId })).toBe(true);

@@ -30,3 +30,4 @@ export { sqlEmbeddingBackfill } from './sql-embedding-backfill';
 export { sqlIntakeRepository } from './intake-repository';
 export { sqlUnitOfWork, sqlWriteOperation } from './unit-of-work';
 export { sqlGraphReadModel } from './sql-graph-read-model';
+export { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from './brain-schema';

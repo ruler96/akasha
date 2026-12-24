@@ -1,5 +1,6 @@
 import {
   failureKindOfError,
+  typeSafeTransportOf,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   TypeSafeStatusError,
   decisionWithRefusalRetry,
@@ -21,10 +22,11 @@ import {
   type Pause,
   type PaidCallBudget,
   type VerificationAttempt,
+  type Clock,
 } from '@akasha/core';
 
-export function systemFetchOf(): typeof fetch {
-  return fetch;
+export function systemTypeSafeTransportOf({ url, clock }: { url: string; clock: Clock }): JevTransport {
+  return typeSafeTransportOf({ clock, fetcher: fetch, url });
 }
 
 export function typeSafeJevVerifier({

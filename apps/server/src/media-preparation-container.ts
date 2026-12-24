@@ -1,3 +1,4 @@
+import type { Pause } from '@akasha/core';
 import { DurableObject } from 'cloudflare:workers';
 import {
   MEDIA_PREPARATION_CONTAINER_IMAGE_NAME,
@@ -11,8 +12,8 @@ import {
   MEDIA_PREPARATION_PORT_DELAY_MILLISECONDS,
   MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE,
   MEDIA_PREPARATION_STATUS_PATH,
-} from '../constants';
-import { HttpMethod, HttpStatus } from '../enums';
+} from './constants';
+import { HttpMethod, HttpStatus } from './enums';
 
 export function startPreparationContainer({ container }: { container: Container }): void {
   const image = container.images[MEDIA_PREPARATION_CONTAINER_IMAGE_NAME];
@@ -20,11 +21,10 @@ export function startPreparationContainer({ container }: { container: Container 
   container.start({ image, instance: MEDIA_PREPARATION_INSTANCE_SIZE, enableInternet: false });
 }
 
-function wait({ milliseconds }: { milliseconds: number }): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
+export abstract class MediaPreparationContainer extends DurableObject<Cloudflare.Env> {
+  protected abstract readonly pause: Pause;
+  private readonly neverAbortedSignal = new AbortController().signal;
 
-export class MediaPreparationDurableContainer extends DurableObject<Cloudflare.Env> {
   private containerOf(): Container {
     const { container } = this.ctx;
     if (container === undefined) throw new Error(MEDIA_PREPARATION_NO_CONTAINER_MESSAGE);
@@ -39,7 +39,7 @@ export class MediaPreparationDurableContainer extends DurableObject<Cloudflare.E
       .then(() => true)
       .catch(() => false);
     if (reachable) return;
-    await wait({ milliseconds: MEDIA_PREPARATION_PORT_DELAY_MILLISECONDS });
+    await this.pause({ milliseconds: MEDIA_PREPARATION_PORT_DELAY_MILLISECONDS, signal: this.neverAbortedSignal });
     return this.waitForPort({ container, attemptsLeft: attemptsLeft - 1 });
   }
 

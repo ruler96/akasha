@@ -8,6 +8,8 @@ import {
   UnsupportedMediaError,
   VisionTruncatedError,
   imageDimensionsOf,
+  imageTooSmallReasonOf,
+  pdfBodyTextOf,
   type ImageDimensions,
   type ExtractedText,
   type ExtractionInput,
@@ -19,10 +21,6 @@ import {
   type OwnerLanguagePort,
 } from '@akasha/core';
 import {
-  PDF_MARKDOWN_CONTENTS_HEADING_PATTERN,
-  PDF_MARKDOWN_METADATA_PATTERN,
-  PDF_MARKDOWN_PAGE_HEADING_PATTERN,
-  PDF_MARKDOWN_TITLE_PATTERN,
   MEDIA_BASE64_CHUNK_BYTES,
   MEDIA_AI_NOT_CONFIGURED_MESSAGE,
   MEDIA_CONVERSION_FAILED_MESSAGE,
@@ -31,8 +29,6 @@ import {
   MEDIA_QUOTA_EXHAUSTED_PATTERN,
   MEDIA_DATA_URL_PREFIX,
   MEDIA_HTML_MIMES,
-  MEDIA_IMAGE_TOO_SMALL_MESSAGE,
-  MEDIA_VISION_MIN_DIMENSION_PIXELS,
   MEDIA_TRANSIENT_ERROR_PATTERN,
   MEDIA_UNRECOGNIZED_CONTENT_PREFIX,
   MEDIA_UNSUPPORTED_KIND_MESSAGE,
@@ -61,19 +57,12 @@ function parsedAnswerOf<Schema extends z.ZodType>({ answer, schema }: { answer: 
   return parsed.data;
 }
 
-export function classifyAiError({ error }: { error: unknown }): Error {
+function classifyAiError({ error }: { error: unknown }): Error {
   const message = error instanceof Error ? error.message : String(error);
   if (error instanceof DeadlineExceededError) return new TransientExtractionError(message);
   if (MEDIA_QUOTA_EXHAUSTED_PATTERN.test(message)) return new QuotaExhaustedError(message);
   if (MEDIA_TRANSIENT_ERROR_PATTERN.test(message)) return new TransientExtractionError(message);
   return error instanceof Error ? error : new Error(message);
-}
-
-function tooSmallReasonOf({ dimensions }: { dimensions: ImageDimensions | null }): string | null {
-  if (dimensions === null) return null;
-  const isBelowVisionMinimum = Math.min(dimensions.width, dimensions.height) < MEDIA_VISION_MIN_DIMENSION_PIXELS;
-  if (!isBelowVisionMinimum) return null;
-  return `${MEDIA_IMAGE_TOO_SMALL_MESSAGE} (${dimensions.width}x${dimensions.height})`;
 }
 
 function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
@@ -83,14 +72,6 @@ function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
     String.fromCharCode(...view.subarray(index * MEDIA_BASE64_CHUNK_BYTES, (index + 1) * MEDIA_BASE64_CHUNK_BYTES)),
   );
   return btoa(chunks.join(''));
-}
-
-function pdfBodyTextOf({ markdown }: { markdown: string }): string {
-  return markdown
-    .replace(PDF_MARKDOWN_TITLE_PATTERN, '')
-    .replace(PDF_MARKDOWN_METADATA_PATTERN, '')
-    .replace(PDF_MARKDOWN_CONTENTS_HEADING_PATTERN, '')
-    .replace(PDF_MARKDOWN_PAGE_HEADING_PATTERN, '');
 }
 
 function textOutcome({ text }: { text: string }): ExtractedText {
@@ -140,7 +121,7 @@ export function workersAiExtractor({
   async function imageText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
     const unrecognizedKind = unrecognizedKindOf({ bytes: new Uint8Array(input.bytes) });
     if (unrecognizedKind !== null) throw new Error(`${MEDIA_UNRECOGNIZED_CONTENT_PREFIX}${unrecognizedKind}`);
-    const tooSmallReason = tooSmallReasonOf({ dimensions: imageDimensionsOf({ bytes: new Uint8Array(input.bytes) }) });
+    const tooSmallReason = imageTooSmallReasonOf({ dimensions: imageDimensionsOf({ bytes: new Uint8Array(input.bytes) }) });
     if (tooSmallReason !== null) throw new UnsupportedMediaError(tooSmallReason);
     const dataUrl = `${MEDIA_DATA_URL_PREFIX}${input.mime};base64,${base64Of({ bytes: input.bytes })}`;
     const response = parsedAnswerOf({

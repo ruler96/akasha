@@ -114,8 +114,6 @@ export const SOURCE_EMBEDDING_MODEL = '@cf/baai/bge-m3';
 export const SOURCE_EMBEDDING_DIMENSION = 1024;
 export const SOURCE_BACKFILL_RETRY_MILLISECONDS = 60_000;
 export const MEDIA_UNSUPPORTED_KIND_MESSAGE = 'Unsupported media kind';
-export const MEDIA_IMAGE_TOO_SMALL_MESSAGE = 'Image is smaller than the vision model accepts';
-export const MEDIA_VISION_MIN_DIMENSION_PIXELS = 10;
 export const MEDIA_AI_NOT_CONFIGURED_MESSAGE = 'the media reader is not configured';
 export const MEDIA_MALFORMED_ANSWER_MESSAGE = 'The model answer is missing the expected field';
 export const MEDIA_SOURCE_MISSING_REASON = 'Source is missing its text';
@@ -166,10 +164,6 @@ export const MEDIA_EMAIL_HEADER_LABELS: [string, string][] = [
 ];
 export const MEDIA_EMAIL_TEXT_MIME = 'text/plain';
 export const MEDIA_EMAIL_BLOCK_SEPARATOR = '\n\n';
-export const PDF_MARKDOWN_TITLE_PATTERN = /^# .*$/m;
-export const PDF_MARKDOWN_METADATA_PATTERN = /^## Metadata\n[\s\S]*?(?=^## )/m;
-export const PDF_MARKDOWN_CONTENTS_HEADING_PATTERN = /^## Contents$/m;
-export const PDF_MARKDOWN_PAGE_HEADING_PATTERN = /^### Page \d+$/gm;
 export const HTML_SKIPPED_SELECTOR = 'script, style, noscript, template';
 export const HTML_BLOCK_SELECTOR =
   'p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, tr, table, section, article, header, footer, nav, aside, main, blockquote, pre, form, fieldset, figure, figcaption, dl, dt, dd';

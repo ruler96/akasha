@@ -7,10 +7,40 @@ import {
   type MediaBlobWriter,
   type MediaUploadedPart,
 } from '@akasha/core';
-import { mediaKeyOf, stagingKeyOf } from '../media-key';
-import { deleteStoredObjects, storedKeysOf } from './owner-deletion-stores';
+import { OBJECT_DELETE_MAX_KEYS } from '../constants';
+import { mediaKeyOf, ownerObjectsPrefixOf, stagingKeyOf } from '../media-key';
 
 const R2_CHECKSUM_MISMATCH_TEXT = 'SHA-256 checksum you specified did not match';
+
+async function listStoredKeys({
+  bucket,
+  prefix,
+  cursor,
+  collected,
+}: {
+  bucket: R2Bucket;
+  prefix: string;
+  cursor?: string;
+  collected: string[];
+}): Promise<string[]> {
+  const page = await bucket.list({ prefix, cursor });
+  const keys = [...collected, ...page.objects.map((object) => object.key)];
+  if (!page.truncated) return keys;
+  return listStoredKeys({ bucket, prefix, cursor: page.cursor, collected: keys });
+}
+
+function storedKeysOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): Promise<string[]> {
+  return listStoredKeys({ bucket, prefix: ownerObjectsPrefixOf({ ownerId }), collected: [] });
+}
+
+async function deleteStoredObjects({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): Promise<number> {
+  const keys = await storedKeysOf({ bucket, ownerId });
+  const batches = Array.from({ length: Math.ceil(keys.length / OBJECT_DELETE_MAX_KEYS) }, (_, index) =>
+    keys.slice(index * OBJECT_DELETE_MAX_KEYS, (index + 1) * OBJECT_DELETE_MAX_KEYS),
+  );
+  await Promise.all(batches.map((batch) => bucket.delete(batch)));
+  return keys.length;
+}
 
 function isChecksumMismatch({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.message.includes(R2_CHECKSUM_MISMATCH_TEXT);

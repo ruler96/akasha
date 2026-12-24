@@ -1,4 +1,4 @@
-import { JPEG_SIGNATURE, PNG_SIGNATURE } from './constants';
+import { JPEG_SIGNATURE, MEDIA_IMAGE_TOO_SMALL_MESSAGE, MEDIA_VISION_MIN_DIMENSION_PIXELS, PNG_SIGNATURE } from './constants';
 
 export type ImageDimensions = { width: number; height: number };
 
@@ -49,4 +49,11 @@ export function imageDimensionsOf({ bytes }: { bytes: Uint8Array }): ImageDimens
   if (startsWithSignature({ bytes, signature: PNG_SIGNATURE })) return pngDimensionsOf({ bytes });
   if (startsWithSignature({ bytes, signature: JPEG_SIGNATURE })) return jpegDimensionsOf({ bytes });
   return null;
+}
+
+export function imageTooSmallReasonOf({ dimensions }: { dimensions: ImageDimensions | null }): string | null {
+  if (dimensions === null) return null;
+  const isBelowVisionMinimum = Math.min(dimensions.width, dimensions.height) < MEDIA_VISION_MIN_DIMENSION_PIXELS;
+  if (!isBelowVisionMinimum) return null;
+  return `${MEDIA_IMAGE_TOO_SMALL_MESSAGE} (${dimensions.width}x${dimensions.height})`;
 }

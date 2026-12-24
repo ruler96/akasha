@@ -14,13 +14,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/scripts/adapters/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/scripts/token-local.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
@@ -108,13 +101,6 @@
     "file": "apps/server/test/media-extraction.test.ts",
     "rule": "processor",
     "detail": "../src/adapters/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/media-preparation.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/media-preparation-adapter",
     "area": "server",
     "adr": "0030"
   },
