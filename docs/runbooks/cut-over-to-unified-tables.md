@@ -45,10 +45,10 @@ The checks read counts through the owner's MCP tools only (`export_records`, `st
 
 8. **Run the privacy smoke check.** The smoke check is one connection limited to a test box, through the owner session.
    - Ask the owner for approval first: this creates a test box and one synthetic note in production. Use only fictional names.
-   - Create a test box with `create_box` named `cutover-check` (domain `mind`, sensitivity `public`) and remember one synthetic note in it with `remember`, the text `Cutover check: fictional person Ana Teste.`
+   - Create a test box with `create_box` named `cutover-check` (domain `mind`, sensitivity `personal`; a `public` box is raised to `personal` when the note names a person, so use `personal` from the start) and remember one synthetic note in it with `remember`, the text `Cutover check: fictional person Ana Teste.`
    - Create a connection limited to that box with `set_connection_boxes` (mode `selected`, the test box). Through that connection, call `search` for `Ana Teste`.
    Expected: the search finds the test box and only the test box; `export_records` on that connection is refused with the selection message.
-   - Then archive the test box with `archive_box`, from the owner session, and check that `status` no longer lists it as visible.
+   - Then archive the test box with `archive_box`, from the owner session, and check that `list_boxes` through the connection of this step no longer lists it (an archived box is hidden from every role but the owner, ADR 0008; a selected connection does not discover it, ADR 0009). The owner's `list_boxes` still shows it with `archived: true`, and owner `search` still returns its sources by design: that is not a leak.
    If it fails: a result from any box other than the test box is a leak; go to step 9 at once and tell the owner.
 
 9. **Roll back when any check fails.** A violated relation in step 7, an ignored-edge count that changed in step 3, or a leak in step 8 means rollback.
