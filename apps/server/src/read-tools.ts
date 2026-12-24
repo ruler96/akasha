@@ -29,7 +29,7 @@ import { recordRead } from './audit';
 import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, SOURCE_NOT_FOUND_MESSAGE, TERM_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { enrichmentHintsOf } from './enrichment-hints';
-import { ENTITY_NOT_FOUND_MESSAGE, resolveEntity } from './entities';
+import { ENTITY_NOT_FOUND_MESSAGE, resolveReadEntity } from './entities';
 import { searchRetryAfterSeconds } from './search-rate-limit';
 import { relationshipView } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
@@ -191,7 +191,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
       annotations: READ_ANNOTATIONS,
     },
     async ({ entity, limit }) => {
-      const found = await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: entity, scope: null });
+      const found = await resolveReadEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: entity, scope: null });
       const records = found === null ? [] : await roleReadModel.timeline({ scope, entityId: found.entityId, limit });
       await recordRead({
         auditLog: context.auditLog,
@@ -216,7 +216,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
       annotations: READ_ANNOTATIONS,
     },
     async ({ name, limit }) => {
-      const found = await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name, scope: null });
+      const found = await resolveReadEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name, scope: null });
       if (found === null) {
         await recordRead({
           auditLog: context.auditLog,
@@ -279,7 +279,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
       const found =
         entity === undefined
           ? undefined
-          : await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: entity, scope: null });
+          : await resolveReadEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: entity, scope: null });
       const isEntityOutOfScope = entity !== undefined && found === null;
       const records = isEntityOutOfScope
         ? []

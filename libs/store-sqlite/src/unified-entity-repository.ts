@@ -30,6 +30,11 @@ function attachEntityNameStatement({
   };
 }
 
+const VISIBLE_NAMES_SELECT = `SELECT n.entity_id AS entityId, n.box_id AS boxId, b.slug AS boxSlug, n.name AS name, n.normalized_name AS normalizedName,
+  n.kind AS kind, n.domain AS domain, n.sensitivity AS sensitivity, n.created_at AS createdAt,
+  (SELECT COUNT(*) FROM evidence_unified ev WHERE ev.entity_id = n.entity_id AND ev.box_id = n.box_id) AS mentionCount
+  FROM entity_names n JOIN boxes b ON b.id = n.box_id`;
+
 export function sqlUnifiedEntityRepository({ database }: { database: SqlDatabase }): UnifiedEntityNames {
   return {
     visibleNamesByNormalizedName: ({
@@ -41,12 +46,15 @@ export function sqlUnifiedEntityRepository({ database }: { database: SqlDatabase
     }): Promise<UnifiedEntityName[]> => {
       const filter = boxScopeConditionSql({ boxScope: boxScopeOf({ scope: grant }), prefix: 'n.' });
       return database.all<UnifiedEntityName>({
-        sql: `SELECT n.entity_id AS entityId, n.box_id AS boxId, b.slug AS boxSlug, n.name AS name, n.normalized_name AS normalizedName,
-          n.kind AS kind, n.domain AS domain, n.sensitivity AS sensitivity, n.created_at AS createdAt,
-          (SELECT COUNT(*) FROM evidence_unified ev WHERE ev.entity_id = n.entity_id AND ev.box_id = n.box_id) AS mentionCount
-          FROM entity_names n JOIN boxes b ON b.id = n.box_id
-          WHERE n.normalized_name = ? AND ${filter.sql} ORDER BY n.entity_id, n.box_id`,
+        sql: `${VISIBLE_NAMES_SELECT} WHERE n.normalized_name = ? AND ${filter.sql} ORDER BY n.entity_id, n.box_id`,
         params: [normalizedName, ...filter.params],
+      });
+    },
+    visibleNamesOf: ({ grant, entityId }: { grant: GrantScope; entityId: number }): Promise<UnifiedEntityName[]> => {
+      const filter = boxScopeConditionSql({ boxScope: boxScopeOf({ scope: grant }), prefix: 'n.' });
+      return database.all<UnifiedEntityName>({
+        sql: `${VISIBLE_NAMES_SELECT} WHERE n.entity_id = ? AND ${filter.sql} ORDER BY n.entity_id, n.box_id`,
+        params: [entityId, ...filter.params],
       });
     },
     visibleAliasMatchesByNormalizedAlias: ({

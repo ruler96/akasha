@@ -351,7 +351,7 @@ describe('an identity link never shows the other box', () => {
       args: { box: CAREER.slug, entity: 'Marta D.' },
     });
     expect(toolError(response)).toBeNull();
-    expect(JSON.stringify(response)).toContain('Marta D.');
+    expect(JSON.stringify(response)).toMatch(/Marta (D\.|Dias)/);
     expect(leaksOf({ response, markers: ['Carolina Alpha', 'ALPHA_SECRET', CLIENT.slug, CLIENT.name] })).toEqual([]);
   });
 });
@@ -392,7 +392,7 @@ describe('a box B name resolves to box B only', () => {
       args: { name: 'Marta D.', limit: SEARCH_LIMIT },
     });
     expect(toolError(response)).toBeNull();
-    expect(JSON.stringify(response)).toContain('Marta D.');
+    expect(JSON.stringify(response)).toMatch(/Marta (D\.|Dias)/);
     expect(leaksOf({ response, markers: BOX_A_MARKERS })).toEqual([]);
   });
 });

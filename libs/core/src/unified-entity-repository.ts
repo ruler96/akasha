@@ -57,5 +57,10 @@ export type UnifiedEntityRepository = {
 
 export type UnifiedEntityNames = Pick<
   UnifiedEntityRepository,
-  'visibleNamesByNormalizedName' | 'visibleAliasMatchesByNormalizedAlias' | 'attachNameOperation' | 'mergeOperation' | 'unmergeOperation'
+  | 'visibleNamesOf'
+  | 'visibleNamesByNormalizedName'
+  | 'visibleAliasMatchesByNormalizedAlias'
+  | 'attachNameOperation'
+  | 'mergeOperation'
+  | 'unmergeOperation'
 >;
