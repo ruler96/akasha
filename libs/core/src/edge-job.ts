@@ -37,3 +37,8 @@ export function nextEdgeJobStateOf({ state, event }: { state: EdgeJobState; even
   if (next === undefined) throw new Error(`invalid edge job transition: ${state} on ${event}`);
   return next;
 }
+
+export enum EdgeRerunScope {
+  OlderPrompt = 'older-prompt',
+  Failed = 'failed',
+}
