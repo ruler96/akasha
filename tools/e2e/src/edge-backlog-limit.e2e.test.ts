@@ -6,6 +6,7 @@ import {
   ConnectionBoxMode,
   Domain,
   EdgeEligibility,
+  EdgeRejectionReason,
   ImportOutcome,
   judgedKindCountsOf,
   type ChunkKind,
@@ -38,6 +39,20 @@ const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: 
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
+};
+
+const NO_REJECTED: Record<EdgeRejectionReason, number> = {
+  [EdgeRejectionReason.From]: 0,
+  [EdgeRejectionReason.Relation]: 0,
+  [EdgeRejectionReason.Label]: 0,
+  [EdgeRejectionReason.To]: 0,
+  [EdgeRejectionReason.Evidence]: 0,
+  [EdgeRejectionReason.ValidFrom]: 0,
+  [EdgeRejectionReason.Confidence]: 0,
+  [EdgeRejectionReason.Unreadable]: 0,
+  [EdgeRejectionReason.Ungrounded]: 0,
+  [EdgeRejectionReason.Placeholder]: 0,
+  [EdgeRejectionReason.SelfLink]: 0,
 };
 
 const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
@@ -128,6 +143,7 @@ describe('edge extraction backlog at the 500 limit', () => {
         alreadyQueued: 0,
         ineligible: 0,
         ineligibleByReason: NO_INELIGIBLE,
+        rejectedByReason: NO_REJECTED,
         remaining: SEEDED_SOURCE_COUNT - BACKLOG_LIMIT,
         byJudgedKind: NO_JUDGED_KINDS,
       });

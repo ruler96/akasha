@@ -6,6 +6,7 @@ import {
   Domain,
   EdgeEligibility,
   EdgeJobState,
+  EdgeRejectionReason,
   judgedKindCountsOf,
   MediaType,
   Sensitivity,
@@ -29,6 +30,20 @@ const BACKLOG_LIMIT = 50;
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
+};
+
+const NO_REJECTED: Record<EdgeRejectionReason, number> = {
+  [EdgeRejectionReason.From]: 0,
+  [EdgeRejectionReason.Relation]: 0,
+  [EdgeRejectionReason.Label]: 0,
+  [EdgeRejectionReason.To]: 0,
+  [EdgeRejectionReason.Evidence]: 0,
+  [EdgeRejectionReason.ValidFrom]: 0,
+  [EdgeRejectionReason.Confidence]: 0,
+  [EdgeRejectionReason.Unreadable]: 0,
+  [EdgeRejectionReason.Ungrounded]: 0,
+  [EdgeRejectionReason.Placeholder]: 0,
+  [EdgeRejectionReason.SelfLink]: 0,
 };
 const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
 
@@ -99,6 +114,7 @@ describe('owner edge extraction ceiling', () => {
       alreadyQueued: 0,
       ineligible: 2,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 2 },
+      rejectedByReason: NO_REJECTED,
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
@@ -115,6 +131,7 @@ describe('owner edge extraction ceiling', () => {
       alreadyQueued: 0,
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
+      rejectedByReason: NO_REJECTED,
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
