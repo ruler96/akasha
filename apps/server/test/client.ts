@@ -3,6 +3,7 @@ import { env, SELF } from 'cloudflare:test';
 import {
   defaultBoxSlug,
   MediaType,
+  type OAuthProviderPort,
   Tool,
   type AgentRole,
   type Domain,
@@ -10,14 +11,12 @@ import {
   type SearchSource,
   type Sensitivity,
 } from '@akasha/core';
-import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
-import { createAuthorizationOptions } from '../src/adapters/oauth-adapter';
+import { oauthServerOf } from '../src/adapters/oauth-adapter';
+import type { OAuthServer } from '../src/application';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from './software-authenticator';
-import { testRandom } from './system-random';
-import { testTimingSafeComparer } from './timing-safe-comparer';
 
 const BROWSER_LOCALE = { language: 'pt-BR', timeZone: 'America/Sao_Paulo' };
 
@@ -54,16 +53,21 @@ export async function generateVerifierPair(): Promise<VerifierPair> {
   return { verifier, challenge: Buffer.from(digest).toString('base64url') };
 }
 
-export function oauthHelpers(): OAuthHelpers {
-  return getOAuthApi(
-    createAuthorizationOptions({
-      resource: RESOURCE_ADDRESS,
-      origin: ORIGIN_ADDRESS,
-      random: testRandom,
-      timingSafeComparer: testTimingSafeComparer,
-    }),
+function unusedRoute(): Promise<Response> {
+  throw new Error('Route unused by the test port');
+}
+
+export function unusedOAuthServerOf({ resource }: { resource: string }): OAuthServer {
+  return oauthServerOf({
     env,
-  );
+    resource,
+    origin: ORIGIN_ADDRESS,
+    routes: { resource: unusedRoute, media: unusedRoute, defaultRoute: unusedRoute },
+  });
+}
+
+export function oauthPort(): OAuthProviderPort {
+  return unusedOAuthServerOf({ resource: RESOURCE_ADDRESS }).oauth;
 }
 
 function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {

@@ -133,27 +133,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/oauth.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/oauth-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/owner-tools.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/oauth-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/refresh-reuse.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/oauth-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/seed.ts",
     "rule": "processor",
     "detail": "../src/adapters/pause-adapter",

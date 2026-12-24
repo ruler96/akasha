@@ -10,12 +10,10 @@ import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
 import { browserLocaleSchema, registrationResponseSchema } from './passkey-schemas';
 import { createRegistrationOptions, verifyRegistration } from './passkeys';
 import { readJsonBody } from './request-body';
-import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
-import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
-import { BindingName, optionalBindingOf } from './configuration';
+import type { ServerPorts } from './server-ports';
 import type { ServerStores } from './server-stores';
 
 enum InviteStep {
@@ -33,7 +31,7 @@ const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
 const VERIFY_BODY_SCHEMA = z.object({ browser: browserLocaleSchema, response: registrationResponseSchema });
 
-type InviteContext = { request: Request; env: Cloudflare.Env; stores: ServerStores; invite: InviteRecord; clock: Clock; random: Random };
+type InviteContext = { request: Request; ports: ServerPorts; stores: ServerStores; invite: InviteRecord; clock: Clock; random: Random };
 
 function invalidInviteJson(): Response {
   return jsonResponse({ body: INVALID_INVITE_BODY, status: HttpStatus.NotFound });
@@ -111,12 +109,12 @@ function displayNameOf({ invite, requested }: { invite: InviteRecord; requested:
   return RE_ENROLL_USER_NAME;
 }
 
-async function respondWithOptions({ request, env, stores, invite, clock, random }: InviteContext): Promise<Response> {
+async function respondWithOptions({ request, ports, stores, invite, clock, random }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const displayName = displayNameOf({ invite, requested: body.displayName });
   const ownerId = ownerIdOf({ invite, random });
-  const options = await createRegistrationOptions({ publicOrigin: publicOriginOf({ env }), ownerId, displayName });
+  const options = await createRegistrationOptions({ publicOrigin: ports.publicOrigin, ownerId, displayName });
   await saveChallenge({
     store: stores.challenges,
     challenge: options.challenge,
@@ -126,7 +124,7 @@ async function respondWithOptions({ request, env, stores, invite, clock, random 
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
 
-async function respondWithVerification({ request, env, stores, invite, clock, random }: InviteContext): Promise<Response> {
+async function respondWithVerification({ request, ports, stores, invite, clock, random }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: VERIFY_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
@@ -142,7 +140,7 @@ async function respondWithVerification({ request, env, stores, invite, clock, ra
   const isOwnerMismatch = invite.ownerId !== null && invite.ownerId !== record.ownerId;
   if (isOwnerMismatch) return invalidInviteJson();
   const passkey = await verifyRegistration({
-    publicOrigin: publicOriginOf({ env }),
+    publicOrigin: ports.publicOrigin,
     response: body.response,
     expectedChallenge: challenge,
   });
@@ -163,7 +161,7 @@ async function respondWithVerification({ request, env, stores, invite, clock, ra
 
 async function serveStep({
   request,
-  env,
+  ports,
   stores,
   token,
   step,
@@ -171,7 +169,7 @@ async function serveStep({
   random,
 }: {
   request: Request;
-  env: Cloudflare.Env;
+  ports: ServerPorts;
   stores: ServerStores;
   token: string;
   step: InviteStep;
@@ -179,29 +177,27 @@ async function serveStep({
   random: Random;
 }): Promise<Response> {
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
-  if (!isSameOrigin({ request, publicOrigin: publicOriginOf({ env }) }))
+  if (!isSameOrigin({ request, publicOrigin: ports.publicOrigin }))
     return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
-  if (
-    await isRateLimited({ limiter: bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.InviteLimiter }) }), request })
-  ) {
+  if (await isRateLimited({ limiter: ports.limiters.invite, request })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
   const invite = await openInviteOf({ stores, token, clock });
   if (invite === null) return invalidInviteJson();
-  if (step === InviteStep.Options) return respondWithOptions({ request, env, stores, invite, clock, random });
-  return respondWithVerification({ request, env, stores, invite, clock, random });
+  if (step === InviteStep.Options) return respondWithOptions({ request, ports, stores, invite, clock, random });
+  return respondWithVerification({ request, ports, stores, invite, clock, random });
 }
 
 async function servePage({
   request,
-  env,
+  ports,
   stores,
   token,
   clock,
   random,
 }: {
   request: Request;
-  env: Cloudflare.Env;
+  ports: ServerPorts;
   stores: ServerStores;
   token: string;
   clock: Clock;
@@ -211,19 +207,17 @@ async function servePage({
   const invite = await openInviteOf({ stores, token, clock });
   const locale = requestLocaleOf({ request });
   if (invite === null) return invalidInvitePage({ locale, random });
-  return registrationPage({ token, publicOrigin: publicOriginOf({ env }), locale, random });
+  return registrationPage({ token, publicOrigin: ports.publicOrigin, locale, random });
 }
 
 export function handleInvite({
   request,
-  env,
-  stores,
+  ports,
   clock,
   random,
 }: {
   request: Request;
-  env: Cloudflare.Env;
-  stores: ServerStores;
+  ports: ServerPorts;
   clock: Clock;
   random: Random;
 }): Promise<Response> {
@@ -231,6 +225,6 @@ export function handleInvite({
   if (match === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
   const [, token, step] = match;
   if (token === undefined) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
-  if (step === undefined) return servePage({ request, env, stores, token, clock, random });
-  return serveStep({ request, env, stores, token, step: step as InviteStep, clock, random });
+  if (step === undefined) return servePage({ request, ports, stores: ports.stores, token, clock, random });
+  return serveStep({ request, ports, stores: ports.stores, token, step: step as InviteStep, clock, random });
 }

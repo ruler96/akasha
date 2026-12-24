@@ -1,5 +1,5 @@
 import { systemClock } from '@akasha/core';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { serverPortsOf } from '../src/index';
 import { env, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS } from './client';
@@ -42,8 +42,7 @@ describe('operator route', () => {
       timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
       request: operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Plan, confirmation: DISPLAY_NAME } }),
-      env: { ...env, OPERATOR_TOKEN: undefined },
-      stores: serverStoresOf({ env }),
+      ports: { ...serverPortsOf({ env }), operatorToken: undefined },
     });
     expect(response.status).toBe(HttpStatus.NotFound);
     expect(await ownerExists({ ownerId: owner.ownerId })).toBe(true);
@@ -54,13 +53,12 @@ describe('operator route', () => {
     const response = await handleOwnerDeletionOperator({
       timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
-      stores: serverStoresOf({ env }),
       request: new Request(ROUTE_URL, {
         method: HttpMethod.Post,
         headers: { authorization: 'Bearer ', 'content-type': 'application/json' },
         body: JSON.stringify({ ownerId: owner.ownerId, mode: OwnerDeletionMode.Delete, confirmation: DISPLAY_NAME }),
       }),
-      env: { ...env, OPERATOR_TOKEN: '' },
+      ports: { ...serverPortsOf({ env }), operatorToken: '' },
     });
     expect(response.status).toBe(HttpStatus.NotFound);
     expect(await ownerExists({ ownerId: owner.ownerId })).toBe(true);

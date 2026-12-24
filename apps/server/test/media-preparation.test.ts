@@ -39,7 +39,8 @@ import {
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
-import { preparationInstanceNameOf, preparationStubOf } from '../src/brain-routing';
+import { preparationStubOf } from '../src/adapters/durable-object-stubs';
+import { preparationInstanceNameOf } from '../src/brain-routing';
 import type { RoleContext } from '../src/context';
 import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,

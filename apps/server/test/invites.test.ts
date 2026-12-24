@@ -1,5 +1,5 @@
 import { env, SELF } from 'cloudflare:test';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { serverPortsOf } from '../src/index';
 import { AgentRole, RE_ENROLL_USER_NAME, systemClock, Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
@@ -64,8 +64,7 @@ describe('the invite clock', () => {
     const page = (clock: { now: () => number }): Promise<Response> =>
       handleInvite({
         request: new Request(inviteUrl({ token: invite.token, step: '' })),
-        env,
-        stores: serverStoresOf({ env }),
+        ports: serverPortsOf({ env }),
         clock,
         random: testRandom,
       });
@@ -302,14 +301,13 @@ describe('the invite random source', () => {
     const invite = await seedOpenInvite({ ownerId: null });
     const newOwnerId = 'random-owner-id';
     const response = await handleInvite({
-      stores: serverStoresOf({ env }),
+      ports: serverPortsOf({ env }),
       clock: systemClock,
       request: new Request(inviteUrl({ token: invite.token, step: '/options' }), {
         method: 'POST',
         headers: { 'content-type': 'application/json', origin: ORIGIN_ADDRESS, 'cf-connecting-ip': nextClientAddress() },
         body: JSON.stringify({ displayName: TEST_DISPLAY_NAME }),
       }),
-      env,
       random: { uuid: () => newOwnerId, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     });
     expect(response.status).toBe(STATUS_OK);

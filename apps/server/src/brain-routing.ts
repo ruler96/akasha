@@ -8,22 +8,22 @@ import {
   type Sensitivity,
   type UserLocale,
 } from '@akasha/core';
-import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
+import type { OAuthProviderPort } from '@akasha/core';
 import { issuedTokenPartsOf } from './issued-token';
 import { DirectoryUnavailableError } from './directory';
 import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
-import type { BrainGrant, BrainStore } from './brain-store';
-import { publicOriginOf } from './config';
-import { BindingName, requiredBindingOf } from './configuration';
+import type { BrainGrant } from './brain-store';
+import type { BrainStub } from './brain-stub';
 import { propsSchema } from './token-props';
 import type { ServerStores } from './server-stores';
 import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
+import type { ServerPorts } from './server-ports';
 import type { PreparationInstance } from './media-preparation-port';
 
 const DIRECTORY_UNAVAILABLE_MESSAGE = 'The directory cannot be read';
 
 export type OpenBrain = {
-  brain: DurableObjectStub<BrainStore>;
+  brain: BrainStub;
   grant: BrainGrant;
   ownerId: string;
   userLocale: UserLocale;
@@ -39,38 +39,25 @@ export function preparationInstanceNameOf({ ownerId, sha256 }: PreparationInstan
   return `${ownerId}${MEDIA_PREPARATION_INSTANCE_SEPARATOR}${sha256}`;
 }
 
-export function preparationStubOf({
-  namespace,
-  instance,
-}: {
-  namespace: NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-  instance: PreparationInstance;
-}) {
-  return namespace.get(namespace.idFromName(preparationInstanceNameOf(instance)));
-}
-
-export function brainStubOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): DurableObjectStub<BrainStore> {
-  const brain = requiredBindingOf({ env, name: BindingName.Brain });
-  return brain.get(brain.idFromName(ownerId));
-}
-
-// NB ADR 0004: this is the only module that turns an owner id into a Durable Object stub; the id comes only from verified token props and the owner is re-checked in the directory on every call.
+// NB ADR 0004: adapters/durable-object-stubs.ts is the only module that turns an owner id into a Durable Object stub; the id comes only from verified token props and the owner is re-checked in the directory on every call.
 // NB ADR 0009: the grant box set is read from the directory on every call, so a change applies at once; no row means unanswered and behaves as every non-restricted box.
 // NB ADR 0007: the only authority the brain receives over the directory and the grants is an account capability fixed to this owner, and only for the owner role.
 export async function openBrain({
-  env,
+  publicOrigin,
+  brainOf,
   stores,
   props,
   token,
-  helpers,
+  oauth,
   clock,
   random,
 }: {
-  env: Cloudflare.Env;
+  publicOrigin: string;
+  brainOf: ServerPorts['brainOf'];
   stores: ServerStores;
   props: unknown;
   token: string | null;
-  helpers: OAuthHelpers;
+  oauth: OAuthProviderPort;
   clock: Clock;
   random: Random;
 }): Promise<OpenBrain | null> {
@@ -90,16 +77,16 @@ export async function openBrain({
   if (owner.suspendedAt !== null) return null;
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
   if (isSignedInBeforeCutOff) return null;
-  const account = role === AgentRole.Owner ? stores.accountCapabilityOf({ ownerId, helpers, clock }) : null;
+  const account = role === AgentRole.Owner ? stores.accountCapabilityOf({ ownerId, oauth, clock }) : null;
   const connection = stores.connectionCapabilityOf({
     ownerId,
     grantId: issued.grantId,
-    origin: new URL(publicOriginOf({ env })).origin,
+    origin: new URL(publicOrigin).origin,
     clock,
     random,
   });
   return {
-    brain: brainStubOf({ env, ownerId }),
+    brain: brainOf({ ownerId }),
     grant: { role, clientId, allowedBoxes: allowedBoxesOf({ selection }), isSetupNeeded: selection === null },
     ownerId,
     userLocale: owner.userLocale,
@@ -109,19 +96,4 @@ export async function openBrain({
     account,
     connection,
   };
-}
-
-// NB ADR 0004: an approval checks which of its slugs exist and the role reaches in its own owner's brain through this function, never through a stub of its own.
-export function reachableSlugsOf({
-  env,
-  ownerId,
-  role,
-  slugs,
-}: {
-  env: Cloudflare.Env;
-  ownerId: string;
-  role: AgentRole;
-  slugs: string[];
-}): Promise<string[]> {
-  return brainStubOf({ env, ownerId }).reachableSlugs({ role, slugs });
 }

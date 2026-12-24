@@ -1,4 +1,4 @@
-import type { AuthRequest, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
+import type { OAuthAuthRequest, OAuthProviderPort } from '@akasha/core';
 
 const URI_SEPARATOR = ',';
 const LOOPBACK_PROTOCOL = 'http:';
@@ -36,17 +36,17 @@ export function isTrustedRedirectUri({ trustedRedirectUris, redirectUri }: { tru
 // NB ADR 0007: an app whose redirect URI is not trusted is approved only when the person typed its host; the typed host is bound into the sign-in challenge.
 export async function isRedirectConfirmed({
   trustedRedirectUris,
-  helpers,
+  oauth,
   authRequest,
   confirmedHost,
 }: {
   trustedRedirectUris: string;
-  helpers: OAuthHelpers;
-  authRequest: AuthRequest;
+  oauth: OAuthProviderPort;
+  authRequest: OAuthAuthRequest;
   confirmedHost: string | undefined;
 }): Promise<boolean> {
   if (isTrustedRedirectUri({ trustedRedirectUris, redirectUri: authRequest.redirectUri })) return true;
   if (confirmedHost === undefined) return false;
-  const { redirectHost } = await helpers.describeConsent(authRequest);
+  const { redirectHost } = await oauth.describeConsent({ authRequest });
   return normalizedHostOf({ host: confirmedHost }) === normalizedHostOf({ host: redirectHost });
 }

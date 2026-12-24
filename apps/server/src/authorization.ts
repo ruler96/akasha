@@ -1,11 +1,15 @@
-import { AgentRole, outputTextOf, OutputTextKey, roleDescription, userLocaleOf, type Clock, type Random } from '@akasha/core';
 import {
-  AuthorizationError,
-  getOAuthApi,
-  type AuthRequest,
-  type OAuthHelpers,
-  type OAuthProviderOptions,
-} from '@cloudflare/workers-oauth-provider';
+  AgentRole,
+  OAuthPortError,
+  outputTextOf,
+  OutputTextKey,
+  roleDescription,
+  userLocaleOf,
+  type Clock,
+  type OAuthAuthRequest,
+  type OAuthProviderPort,
+  type Random,
+} from '@akasha/core';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
@@ -19,14 +23,11 @@ import { authenticationResponseSchema, browserLocaleSchema } from './passkey-sch
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
 import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmation';
 import { readJsonBody } from './request-body';
-import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
-import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
-import { BindingName, optionalBindingOf } from './configuration';
-import type { ServerStores } from './server-stores';
+import type { ServerPorts } from './server-ports';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
@@ -51,15 +52,14 @@ const LOOPBACK_WARNING = 'This address is an app on this device. Any program on 
 
 type AuthorizationContext = {
   request: Request;
-  env: Cloudflare.Env;
-  stores: ServerStores;
-  helpers: OAuthHelpers;
-  authRequest: AuthRequest;
+  ports: ServerPorts;
+  oauth: OAuthProviderPort;
+  authRequest: OAuthAuthRequest;
   clock: Clock;
   random: Random;
 };
 
-function isValidRequest({ request, resource }: { request: AuthRequest; resource: string }): boolean {
+function isValidRequest({ request, resource }: { request: OAuthAuthRequest; resource: string }): boolean {
   return request.codeChallenge !== undefined && request.codeChallengeMethod === CodeChallengeMethod.S256 && request.resource === resource;
 }
 
@@ -78,7 +78,7 @@ function bindingOf({
   role,
   confirmedHost,
 }: {
-  authRequest: AuthRequest;
+  authRequest: OAuthAuthRequest;
   role: AgentRole;
   confirmedHost: string | undefined;
 }): Promise<string> {
@@ -110,19 +110,19 @@ function hostConfirmationOf({ redirectHost }: { redirectHost: string }): string 
 
 async function signInPage({
   request,
-  env,
-  helpers,
+  ports,
+  oauth,
   authRequest,
   resource,
   random,
-}: Pick<AuthorizationContext, 'request' | 'env' | 'helpers' | 'authRequest' | 'random'> & { resource: string }): Promise<Response> {
+}: Pick<AuthorizationContext, 'request' | 'ports' | 'oauth' | 'authRequest' | 'random'> & { resource: string }): Promise<Response> {
   const locale = requestLocaleOf({ request });
   const title = outputTextOf({ key: OutputTextKey.SignInTitle, locale });
   const textOf = (key: OutputTextKey): string => outputTextOf({ key, locale }).text;
-  const client = await helpers.lookupClient(authRequest.clientId);
+  const client = await oauth.lookupClient({ clientId: authRequest.clientId });
   if (client === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
-  const consent = await helpers.describeConsent(authRequest);
-  const isTrustedHost = isTrustedRedirectUri({ trustedRedirectUris: trustedRedirectUrisOf({ env }), redirectUri: authRequest.redirectUri });
+  const consent = await oauth.describeConsent({ authRequest });
+  const isTrustedHost = isTrustedRedirectUri({ trustedRedirectUris: ports.trustedRedirectUris, redirectUri: authRequest.redirectUri });
   const hostConfirmation = isTrustedHost ? '' : hostConfirmationOf({ redirectHost: consent.redirectHost });
   const submitState = isTrustedHost ? '' : ' disabled';
   const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';
@@ -151,19 +151,19 @@ ${hostConfirmation}
   });
 }
 
-async function respondWithOptions({ request, env, stores, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
+async function respondWithOptions({ request, ports, oauth, authRequest, clock }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const isConfirmed = await isRedirectConfirmed({
-    trustedRedirectUris: trustedRedirectUrisOf({ env }),
-    helpers,
+    trustedRedirectUris: ports.trustedRedirectUris,
+    oauth,
     authRequest,
     confirmedHost: body.confirmedHost,
   });
   if (!isConfirmed) return refusal();
-  const options = await createAuthenticationOptions({ publicOrigin: publicOriginOf({ env }) });
+  const options = await createAuthenticationOptions({ publicOrigin: ports.publicOrigin });
   await saveChallenge({
-    store: stores.challenges,
+    store: ports.stores.challenges,
     challenge: options.challenge,
     details: {
       kind: ChallengeKind.Authentication,
@@ -177,12 +177,12 @@ async function respondWithOptions({ request, env, stores, helpers, authRequest, 
 }
 
 // NB ADR 0007: the sign-in challenge is single use and bound to this exact authorization request, the chosen role and the typed redirect host, so an assertion for one request, role or host cannot complete another.
-async function respondWithSignIn({ request, env, stores, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
+async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: SIGN_IN_BODY_SCHEMA });
   if (body === null) return refusal();
   const isConfirmed = await isRedirectConfirmed({
-    trustedRedirectUris: trustedRedirectUrisOf({ env }),
-    helpers,
+    trustedRedirectUris: ports.trustedRedirectUris,
+    oauth,
     authRequest,
     confirmedHost: body.confirmedHost,
   });
@@ -190,40 +190,40 @@ async function respondWithSignIn({ request, env, stores, helpers, authRequest, c
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return refusal();
   const record = await consumeChallenge({
-    store: stores.challenges,
+    store: ports.stores.challenges,
     challenge,
     kind: ChallengeKind.Authentication,
     binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
     clock,
   });
   if (record === null) return refusal();
-  const passkey = await stores.directory.findPasskey({ credentialId: body.response.id });
+  const passkey = await ports.stores.directory.findPasskey({ credentialId: body.response.id });
   if (passkey === null) return refusal();
   if (passkey.ownerSuspendedAt !== null) return refusal();
   const { userHandle } = body.response.response;
   const isOtherOwnerHandle = userHandle !== undefined && isoBase64URL.toUTF8String(userHandle) !== passkey.ownerId;
   if (isOtherOwnerHandle) return refusal();
   const counter = await verifyAuthentication({
-    publicOrigin: publicOriginOf({ env }),
+    publicOrigin: ports.publicOrigin,
     response: body.response,
     expectedChallenge: challenge,
     passkey,
   });
   if (counter === null) return refusal();
-  const signedInAt = await stores.directory.recordPasskeyUse({
+  const signedInAt = await ports.stores.directory.recordPasskeyUse({
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
     at: instantOf({ clock }),
   });
   if (signedInAt === null) return refusal();
-  await stores.directory.refreshUserLocale({
+  await ports.stores.directory.refreshUserLocale({
     ownerId: passkey.ownerId,
     userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
   });
   const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId, signedInAt };
-  const { redirectTo } = await helpers.completeAuthorization({
-    request: authRequest,
+  const { redirectTo } = await oauth.completeAuthorization({
+    authRequest,
     userId: props.ownerId,
     metadata: { role: props.role },
     scope: [],
@@ -232,12 +232,10 @@ async function respondWithSignIn({ request, env, stores, helpers, authRequest, c
   return jsonResponse({ body: { redirectTo }, status: HttpStatus.Ok });
 }
 
-async function admitRequest({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response | null> {
-  const isCrossOriginPost = request.method === HttpMethod.Post && !isSameOrigin({ request, publicOrigin: publicOriginOf({ env }) });
+async function admitRequest({ request, ports }: { request: Request; ports: ServerPorts }): Promise<Response | null> {
+  const isCrossOriginPost = request.method === HttpMethod.Post && !isSameOrigin({ request, publicOrigin: ports.publicOrigin });
   if (isCrossOriginPost) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
-  if (
-    await isRateLimited({ limiter: bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.AuthorizeLimiter }) }), request })
-  ) {
+  if (await isRateLimited({ limiter: ports.limiters.authorize, request })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
   return null;
@@ -257,30 +255,27 @@ async function respondToRequest(context: AuthorizationContext & { resource: stri
 
 export async function handleAuthorization({
   request,
-  env,
-  stores,
-  options,
+  ports,
+  oauth,
   resource,
   clock,
   random,
 }: {
   request: Request;
-  env: Cloudflare.Env;
-  stores: ServerStores;
-  options: OAuthProviderOptions<Cloudflare.Env>;
+  ports: ServerPorts;
+  oauth: OAuthProviderPort;
   resource: string;
   clock: Clock;
   random: Random;
 }): Promise<Response> {
-  const rejection = await admitRequest({ request, env });
+  const rejection = await admitRequest({ request, ports });
   if (rejection !== null) return rejection;
-  const helpers = getOAuthApi(options, env);
   try {
-    const authRequest = await helpers.parseAuthRequest(parsableRequestOf({ request }));
-    return await respondToRequest({ request, env, stores, helpers, authRequest, resource, clock, random });
+    const authRequest = await oauth.parseAuthRequest({ request: parsableRequestOf({ request }) });
+    return await respondToRequest({ request, ports, oauth, authRequest, resource, clock, random });
   } catch (error) {
-    if (!(error instanceof AuthorizationError)) throw error;
-    if (error.redirectTo !== undefined) return Response.redirect(error.redirectTo, HttpStatus.Redirect);
-    return textResponse({ text: error.description, status: HttpStatus.BadRequest });
+    if (!(error instanceof OAuthPortError)) throw error;
+    if (error.redirectTo !== null) return Response.redirect(error.redirectTo, HttpStatus.Redirect);
+    return textResponse({ text: error.message, status: HttpStatus.BadRequest });
   }
 }

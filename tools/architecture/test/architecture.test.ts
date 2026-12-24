@@ -8,6 +8,7 @@ import {
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
   adapterPackageImportViolationsOf,
+  cloudflareImportViolationsOf,
   infraRoleViolationsOf,
   adapterFileViolationsOf,
   adapterPlacementViolationsOf,
@@ -574,7 +575,7 @@ describe('processor import rule', () => {
 describe('composition root content', () => {
   it('flags a function, an enum, a value or a plain class exported from a root', () => {
     expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export function build() {}' }).length).toBe(1);
-    expect(rootContentViolationsOf({ file: 'apps/server/src/config.ts', text: 'export enum Planted { A = "a" }' }).length).toBe(1);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export enum Planted { A = "a" }' }).length).toBe(1);
     expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export const planted = 1;' }).length).toBe(1);
     expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export class Planted extends Error {}' }).length).toBe(1);
   });
@@ -593,7 +594,6 @@ describe('composition root content', () => {
 
   it('allows a function that takes the binding environment, and only that', () => {
     const reader = 'export function operatorTokenOf({ env }: { env: Cloudflare.Env }): string | undefined { return env.OPERATOR_TOKEN; }';
-    expect(rootContentViolationsOf({ file: 'apps/server/src/config.ts', text: reader })).toEqual([]);
     expect(
       rootContentViolationsOf({
         file: 'apps/server/src/index.ts',
@@ -1250,12 +1250,12 @@ describe('infra role rule', () => {
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('D1Database')]);
   });
 
-  it('flags a node or cloudflare module import in business code of an app', () => {
+  it('flags a node module import in business code of an app', () => {
     const violations = infraRoleViolationsOf({
       file: 'apps/media-container/src/planted.ts',
-      text: "import { createServer } from 'node:http';\nimport { RpcTarget } from 'cloudflare:workers';",
+      text: "import { createServer } from 'node:http';",
     });
-    expect(violations.length).toBe(2);
+    expect(violations.length).toBe(1);
   });
 
   it('allows infrastructure inside an adapters folder, in composition roots and in tests', () => {
@@ -1267,6 +1267,50 @@ describe('infra role rule', () => {
 
   it('ignores libraries, whose adapter role is checked by the import direction rule', () => {
     expect(infraRoleViolationsOf({ file: 'libs/core/src/planted.ts', text: 'const x: D1Database = y;' })).toEqual([]);
+  });
+
+  it('flags the rate limit binding, the durable object stub and the Cloudflare env in any position, destructured included', () => {
+    const text = [
+      'export function limit({ binding }: { binding: RateLimit }): void {}',
+      'export function stub({ brain }: { brain: DurableObjectStub<Brain> }): void {}',
+      'export function env({ env }: { env: Cloudflare.Env }): void {}',
+      'const { MCP_LIMITER } = env;',
+    ].join('\n');
+    const details = infraRoleViolationsOf({ file: 'apps/server/src/planted.ts', text }).map(({ detail }) => detail);
+    expect(details).toEqual([
+      expect.stringContaining('RateLimit'),
+      expect.stringContaining('DurableObjectStub'),
+      expect.stringContaining('Cloudflare'),
+    ]);
+  });
+
+  it('exempts a composition root by symbol, so only the symbol that is not exempt is flagged', () => {
+    const text = [
+      'export function brainDependenciesOf({ env }: { env: Cloudflare.Env }): string { return env.TRUSTED_REDIRECT_URIS; }',
+      'export function plantedLeak({ directory }: { directory: D1Database }): void {}',
+    ].join('\n');
+    const violations = infraRoleViolationsOf({ file: 'apps/server/src/index.ts', text });
+    expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('D1Database')]);
+  });
+});
+
+describe('cloudflare import rule', () => {
+  it('flags a cloudflare package or module import in business code of an app', () => {
+    const violations = cloudflareImportViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';\nimport { RpcTarget } from 'cloudflare:workers';",
+    });
+    expect(violations.map(({ detail }) => detail)).toEqual([
+      expect.stringContaining('@cloudflare/workers-oauth-provider'),
+      expect.stringContaining('cloudflare:workers'),
+    ]);
+  });
+
+  it('allows a cloudflare import inside an adapters folder, in the Durable Object entry and in tests', () => {
+    const text = "import { RpcTarget } from 'cloudflare:workers';";
+    expect(cloudflareImportViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
+    expect(cloudflareImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(cloudflareImportViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
   });
 });
 
@@ -1361,7 +1405,6 @@ describe('vendor names in the server business code', () => {
     expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/typesafe-jev-verifier-adapter.ts', text })).toEqual([]);
     expect(vendorNameViolationsOf({ file: 'apps/server/test/typesafe-jev-verifier-adapter.test.ts', text })).toEqual([]);
     expect(vendorNameViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/config.ts', text })).toEqual([]);
   });
 
   it('allows vendor names in the configuration and the environment declaration', () => {

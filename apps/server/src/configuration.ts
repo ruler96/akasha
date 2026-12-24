@@ -53,25 +53,3 @@ export enum BindingName {
   RegisterLimiter = 'REGISTER_LIMITER',
   TokenLimiter = 'TOKEN_LIMITER',
 }
-
-export function requiredBindingOf<Name extends BindingName>({
-  env,
-  name,
-}: {
-  env: Cloudflare.Env;
-  name: Name;
-}): NonNullable<Cloudflare.Env[Name]> {
-  const binding = env[name];
-  if (binding === undefined) throw new ConfigurationError(`Missing binding: ${name}`);
-  return binding;
-}
-
-export function optionalBindingOf<Name extends BindingName>({
-  env,
-  name,
-}: {
-  env: Cloudflare.Env;
-  name: Name;
-}): Cloudflare.Env[Name] | undefined {
-  return env[name];
-}

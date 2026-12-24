@@ -58,7 +58,15 @@ import {
   openRouterChunkEdgeExtractorOf,
   openRouterChunkKindJudgeOf,
 } from '@akasha/edge-extractor-openrouter';
-import { openRouterBaseUrlOf } from './config';
+import { directoryOf, openRouterBaseUrlOf, operatorTokenOf, publicOriginOf, trustedRedirectUrisOf } from './adapters/environment';
+import { serverStoresOf } from './adapters/server-stores';
+import { kvGrantStore } from './adapters/grant-store';
+import { d1BrainRecoveryEventsOf } from './adapters/d1-brain-recovery-events';
+import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
+import { brainStubInEnvironmentOf, preparationStubOf } from './adapters/durable-object-stubs';
+import { oauthServerOf } from './adapters/oauth-adapter';
+import { serveRequest } from './application';
+import type { ServerPorts } from './server-ports';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
 import { mcpToolServerOf } from './adapters/tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
@@ -74,17 +82,15 @@ import { systemPause } from './adapters/pause-adapter';
 import { verifierKeyOf } from './verifier-key';
 import { typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { ConfigKey, requiredConfigOf, spendCapUsdOf } from './configuration';
+import { RateLimiterUnavailableError } from '@akasha/core';
 import { DirectoryUnavailableError } from './directory';
 import { BrainStore as CoreBrainStore } from './brain-store';
 import type { BrainDependencies } from './brain-dependencies';
 import { createDurableDatabase } from './adapters/durable-sql-database';
-import { preparationStubOf } from './brain-routing';
 import { HttpStatus } from './enums';
 import { MediaPreparationDurableContainer } from './adapters/media-preparation-container';
-import { serveRequest } from './adapters/oauth-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
-import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
 import { workersAiEmbedder } from './adapters/workers-ai-embedder-adapter';
 import { workersAiExtractor } from './adapters/workers-ai-extractor-adapter';
@@ -99,6 +105,25 @@ export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPrepar
   const namespace = env.MEDIA_PREPARER;
   if (namespace === undefined) return null;
   return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
+}
+
+export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
+  return {
+    stores: serverStoresOf({ env }),
+    grants: kvGrantStore({ namespace: env.OAUTH_KV }),
+    limiters: {
+      authorize: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }),
+      invite: bindingLimiterOf({ binding: env.INVITE_LIMITER }),
+      register: bindingLimiterOf({ binding: env.REGISTER_LIMITER }),
+      token: bindingLimiterOf({ binding: env.TOKEN_LIMITER }),
+      mcp: bindingLimiterOf({ binding: env.MCP_LIMITER }),
+    },
+    brainOf: ({ ownerId }) => brainStubInEnvironmentOf({ env, ownerId }),
+    recoveryEvents: d1BrainRecoveryEventsOf({ directory: directoryOf({ env }) }),
+    publicOrigin: publicOriginOf({ env }),
+    trustedRedirectUris: trustedRedirectUrisOf({ env }),
+    operatorToken: operatorTokenOf({ env }),
+  };
 }
 
 export function sqlErrorCauseExposedOf({ env }: { env: Cloudflare.Env }): () => boolean {
@@ -225,10 +250,12 @@ export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
     const response = await serveRequest({
       request,
-      env,
+      ports: serverPortsOf({ env }),
       executionContext,
+      clock: systemClock,
       random: systemRandom(),
       timingSafeComparer: systemTimingSafeComparer(),
+      oauthServerOf: (input) => oauthServerOf({ env, ...input }),
     }).catch((error: unknown) => {
       if (error instanceof DirectoryUnavailableError)
         return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });

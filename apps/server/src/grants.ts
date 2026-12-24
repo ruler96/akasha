@@ -1,5 +1,4 @@
-import { AgentRole } from '@akasha/core';
-import { CimdFetchError, type GrantSummary, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
+import { AgentRole, OAuthErrorKind, OAuthPortError, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
 import { z } from 'zod';
 import { CONNECTIONS_LIMIT } from './constants';
 import type { ConnectionSelectionStore } from './connection-selection';
@@ -8,48 +7,48 @@ export type GrantIdentity = { clientName: string | null; role: AgentRole };
 
 const grantMetadataSchema = z.object({ role: z.enum(AgentRole) });
 
-export function roleOfGrant({ grant }: { grant: GrantSummary }): AgentRole {
+export function roleOfGrant({ grant }: { grant: OAuthGrant }): AgentRole {
   return grantMetadataSchema.parse(grant.metadata).role;
 }
 
-export async function clientNameOf({ helpers, clientId }: { helpers: OAuthHelpers; clientId: string }): Promise<string | null> {
+export async function clientNameOf({ oauth, clientId }: { oauth: OAuthProviderPort; clientId: string }): Promise<string | null> {
   try {
-    const client = await helpers.lookupClient(clientId);
+    const client = await oauth.lookupClient({ clientId });
     if (client === null || client.clientName === undefined) return null;
     return client.clientName;
   } catch (error) {
-    if (error instanceof CimdFetchError) return null;
+    if (error instanceof OAuthPortError && error.kind === OAuthErrorKind.ClientMetadataUnavailable) return null;
     throw error;
   }
 }
 
 export async function grantIdentityOf({
-  helpers,
+  oauth,
   ownerId,
   grantId,
 }: {
-  helpers: OAuthHelpers;
+  oauth: OAuthProviderPort;
   ownerId: string;
   grantId: string;
 }): Promise<GrantIdentity | null> {
-  const { items } = await helpers.listUserGrants(ownerId, { limit: CONNECTIONS_LIMIT });
+  const { items } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT });
   const grant = items.find((item) => item.id === grantId);
   if (grant === undefined) return null;
-  return { clientName: await clientNameOf({ helpers, clientId: grant.clientId }), role: roleOfGrant({ grant }) };
+  return { clientName: await clientNameOf({ oauth, clientId: grant.clientId }), role: roleOfGrant({ grant }) };
 }
 
 export async function revokeGrantWithBoxes({
-  helpers,
+  oauth,
   selections,
   grantId,
   ownerId,
 }: {
-  helpers: OAuthHelpers;
+  oauth: OAuthProviderPort;
   selections: ConnectionSelectionStore;
   grantId: string;
   ownerId: string;
 }): Promise<void> {
-  await helpers.revokeGrant(grantId, ownerId);
+  await oauth.revokeGrant({ grantId, userId: ownerId });
   await selections.deleteSelection({ grantId });
 }
 
