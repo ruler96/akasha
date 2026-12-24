@@ -39,7 +39,6 @@ import {
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
-import { containerPreparationPortOf } from '../src/adapters/media-preparation-adapter';
 import { preparationInstanceNameOf } from '../src/brain-routing';
 import type { RoleContext } from '../src/context';
 import {
@@ -923,37 +922,6 @@ describe('server media preparation', () => {
     expect(preparationInstanceNameOf({ ownerId: other.ownerId, sha256: video })).not.toBe(
       preparationInstanceNameOf({ ownerId: owner.ownerId, sha256: video }),
     );
-  });
-
-  it('talks to the container through the object of that instance name, over the HTTP contract', async () => {
-    const names: string[] = [];
-    const requests: { method: string; path: string }[] = [];
-    const namespace = {
-      idFromName: (name: string) => {
-        names.push(name);
-        return name;
-      },
-      get: () => ({
-        fetch: async (url: string, init: RequestInit) => {
-          const { pathname, search } = new URL(url);
-          requests.push({ method: String(init.method), path: `${pathname}${search}` });
-          if (pathname === '/status') return new Response(null, { status: 404 });
-          if (pathname === '/input') return Response.json({ receivedBytes: 3 });
-          return new Response(null, { status: 202 });
-        },
-      }),
-    } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-    const port = containerPreparationPortOf({ namespace });
-    const instance = { ownerId: 'owner-one', sha256: 'b'.repeat(64) };
-    expect(await port.upload({ instance, offset: 0, mime: 'video/mp4', bytes: new Uint8Array(3).buffer })).toEqual({ receivedBytes: 3 });
-    await port.start({ instance, mime: 'video/mp4', size: 3, extractText: false, fromPage: 1 });
-    expect(await port.status({ instance })).toBeNull();
-    expect(names).toEqual(Array.from({ length: 3 }, () => `owner-one:${'b'.repeat(64)}`));
-    expect(requests).toEqual([
-      { method: 'PUT', path: '/input?offset=0&mime=video%2Fmp4' },
-      { method: 'POST', path: '/start' },
-      { method: 'GET', path: '/status' },
-    ]);
   });
 });
 

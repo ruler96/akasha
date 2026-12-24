@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 const sources = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 const ROUTING_MODULE = '../src/brain-routing.ts';
-const BRAIN_STUB_MODULE = '../src/adapters/durable-object-stubs.ts';
+const BRAIN_STUB_MODULE = '../src/adapters/durable-object-stubs-adapter.ts';
 const ENVIRONMENT_DECLARATION = '../src/env.d.ts';
 const BRAIN_BINDING = /\bBRAIN\b|\bBindingName\.Brain\b/;
 const CONFIGURATION_MODULE = '../src/configuration.ts';

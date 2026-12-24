@@ -66,8 +66,8 @@ import { serverStoresOf } from './composition/server-stores';
 import { kvGrantStore } from './adapters/grant-store';
 import { d1BrainRecoveryEventsOf } from './adapters/d1-brain-recovery-events';
 import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
-import { brainRouterOf } from './adapters/durable-object-stubs';
-import { containerPreparationPortOf } from './adapters/media-preparation-adapter';
+import { brainRouterOf, preparationRequesterOf } from './adapters/durable-object-stubs-adapter';
+import { containerPreparationPort } from './adapters/media-preparation-adapter';
 import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import type { ServerPorts } from './server-ports';
@@ -111,7 +111,7 @@ const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPreparationPort | null {
   const namespace = env.MEDIA_PREPARER;
   if (namespace === undefined) return null;
-  return containerPreparationPortOf({ namespace });
+  return containerPreparationPort({ requester: preparationRequesterOf({ namespace }) });
 }
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
@@ -126,7 +126,7 @@ export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
       token: bindingLimiterOf({ binding: env.TOKEN_LIMITER }),
       mcp: bindingLimiterOf({ binding: env.MCP_LIMITER }),
     },
-    brainOf: brainRouterOf({ namespace: requiredBindingOf({ name: BindingName.Brain, value: env.BRAIN }) }),
+    brainOf: brainRouterOf({ env }),
     recoveryEvents: d1BrainRecoveryEventsOf({ directory: requiredBindingOf({ name: BindingName.Directory, value: env.DIRECTORY }) }),
     publicOrigin: configuration.publicOrigin,
     trustedRedirectUris: configuration.trustedRedirectUris,

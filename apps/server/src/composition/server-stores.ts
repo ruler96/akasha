@@ -7,8 +7,7 @@ import { d1DirectoryStoreOf } from '../adapters/d1-directory-store';
 import { d1OwnerDeletionStoreOf } from '../adapters/d1-owner-deletion-store';
 import { r2MediaBlobStoreOf } from '../adapters/media-blob-store';
 import { brainDeletionStoreOf, kvOauthStateStoreOf } from '../adapters/owner-deletion-stores';
-import { brainRouterOf } from '../adapters/durable-object-stubs';
-import { preparationDestroyerOf } from '../adapters/media-preparation-adapter';
+import { brainRouterOf, preparationDestroyerOf } from '../adapters/durable-object-stubs-adapter';
 import { BindingName, requiredBindingOf } from '../configuration';
 
 export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStores {
@@ -24,7 +23,7 @@ export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStores {
       rows: d1OwnerDeletionStoreOf({ directory }),
       oauthState: kvOauthStateStoreOf({ oauthNamespace: requiredBindingOf({ name: BindingName.OauthKv, value: env.OAUTH_KV }) }),
       brain: brainDeletionStoreOf({
-        brainOf: brainRouterOf({ namespace: requiredBindingOf({ name: BindingName.Brain, value: env.BRAIN }) }),
+        brainOf: brainRouterOf({ env }),
         preparationDestroyer: env.MEDIA_PREPARER === undefined ? null : preparationDestroyerOf({ namespace: env.MEDIA_PREPARER }),
       }),
     }),

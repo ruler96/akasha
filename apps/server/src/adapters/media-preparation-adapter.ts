@@ -8,24 +8,17 @@ import {
   MEDIA_PREPARATION_TILES_PATH,
 } from '../constants';
 import { z } from 'zod';
-import { preparationInstanceNameOf } from '../brain-routing';
 import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationInstanceStatus } from '../enums';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
-  type PreparationDestroyer,
   type PreparationInstance,
+  type PreparationRequester,
   type PreparationStatus,
   type PreparedRenditionInfo,
 } from '../media-preparation-port';
 
 const SERVER_ERROR_FLOOR = 500;
-
-type PreparationNamespace = NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-
-function preparationStubOf({ namespace, instance }: { namespace: PreparationNamespace; instance: PreparationInstance }) {
-  return namespace.get(namespace.idFromName(preparationInstanceNameOf(instance)));
-}
 
 const RENDITION_SCHEMA = z.object({ name: z.string(), mime: z.string(), size: z.number().int().nonnegative() });
 
@@ -59,11 +52,7 @@ function failureOf({ response }: { response: Response }): Error {
   return new Error(message);
 }
 
-export function containerPreparationPort({
-  stubOf,
-}: {
-  stubOf: ({ instance }: { instance: PreparationInstance }) => DurableObjectStub;
-}): MediaPreparationPort {
+export function containerPreparationPort({ requester }: { requester: PreparationRequester }): MediaPreparationPort {
   async function send({
     instance,
     path,
@@ -77,10 +66,11 @@ export function containerPreparationPort({
     body?: BodyInit;
     headers?: HeadersInit;
   }): Promise<Response> {
-    const stub = stubOf({ instance });
-    return stub.fetch(`${MEDIA_PREPARATION_CONTAINER_ORIGIN}${path}`, { method, body, headers }).catch((error: unknown) => {
-      throw new TransientPreparationError(error instanceof Error ? error.message : String(error));
-    });
+    return requester
+      .send({ instance, url: `${MEDIA_PREPARATION_CONTAINER_ORIGIN}${path}`, method, body, headers })
+      .catch((error: unknown) => {
+        throw new TransientPreparationError(error instanceof Error ? error.message : String(error));
+      });
   }
 
   return {
@@ -138,15 +128,5 @@ export function containerPreparationPort({
       const response = await send({ instance, path: MEDIA_PREPARATION_ROOT_PATH, method: HttpMethod.Delete });
       if (!response.ok) throw failureOf({ response });
     },
-  };
-}
-
-export function containerPreparationPortOf({ namespace }: { namespace: PreparationNamespace }): MediaPreparationPort {
-  return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
-}
-
-export function preparationDestroyerOf({ namespace }: { namespace: PreparationNamespace }): PreparationDestroyer {
-  return {
-    destroy: (instance) => preparationStubOf({ namespace, instance }).destroyInstance(),
   };
 }

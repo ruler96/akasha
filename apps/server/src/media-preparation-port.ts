@@ -1,4 +1,4 @@
-import { PreparationInstanceStatus } from './enums';
+import { HttpMethod, PreparationInstanceStatus } from './enums';
 
 export type PreparationInstance = { ownerId: string; sha256: string };
 
@@ -26,3 +26,13 @@ export interface MediaPreparationPort {
   download(input: { instance: PreparationInstance; name: string; size: number }): Promise<ArrayBuffer>;
   cleanup(input: { instance: PreparationInstance }): Promise<void>;
 }
+
+export type PreparationRequester = {
+  send: (request: {
+    instance: PreparationInstance;
+    url: string;
+    method: HttpMethod;
+    body?: BodyInit;
+    headers?: HeadersInit;
+  }) => Promise<Response>;
+};
