@@ -42,7 +42,8 @@ import {
   type ExportManifest,
 } from './cutover-rehearse-input';
 import {
-  COPIES_FROM_OTHER_BOX_STATEMENT,
+  SAME_LABEL_ACROSS_BOXES_STATEMENT,
+  SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT,
   LEGACY_CROSS_BOX_STATEMENT,
   OWNED_ACROSS_BOXES_STATEMENT,
   UNIFIED_CROSS_BOX_STATEMENT,
@@ -134,7 +135,8 @@ type TrunkOutcome = {
   crossBoxAfter: number;
   ignoredAfter: number;
   ownedAcrossBoxesAfter: number;
-  copiesFromOtherBoxAfter: number;
+  sharedEvidenceAfter: number;
+  sameLabelAfter: number;
   windowedWithoutVersion: number | null;
 };
 
@@ -524,7 +526,8 @@ async function runTrunkPhase({
           crossBoxAfter: countOf({ database, statement: UNIFIED_CROSS_BOX_STATEMENT }),
           ignoredAfter: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
           ownedAcrossBoxesAfter: countOf({ database, statement: OWNED_ACROSS_BOXES_STATEMENT }),
-          copiesFromOtherBoxAfter: countOf({ database, statement: COPIES_FROM_OTHER_BOX_STATEMENT }),
+          sharedEvidenceAfter: countOf({ database, statement: SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT }),
+          sameLabelAfter: countOf({ database, statement: SAME_LABEL_ACROSS_BOXES_STATEMENT }),
           windowedWithoutVersion: windowedOriginsWithoutVersionOf({ database }),
         };
       } finally {
@@ -603,7 +606,8 @@ async function main(): Promise<void> {
       ignoredBefore: mainOutcome.ignoredBefore,
       ignoredAfter: trunkOutcome.ignoredAfter,
       ownedAcrossBoxesAfter: trunkOutcome.ownedAcrossBoxesAfter,
-      copiesFromOtherBoxAfter: trunkOutcome.copiesFromOtherBoxAfter,
+      sharedEvidenceAfter: trunkOutcome.sharedEvidenceAfter,
+      sameLabelAfter: trunkOutcome.sameLabelAfter,
       windowedWithoutVersion: trunkOutcome.windowedWithoutVersion,
     };
     console.log(`Local state: ${stateDirectory}`);

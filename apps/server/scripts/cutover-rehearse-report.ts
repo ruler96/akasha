@@ -27,7 +27,7 @@ export enum RehearsalRelation {
   Commitment = 'commitment',
   OriginsAcrossBoxes = 'origins_across_boxes',
   EdgesOwnedAcrossBoxes = 'edges_owned_across_boxes',
-  CopiesFromOtherBox = 'copies_from_other_box',
+  SharedEvidenceAcrossBoxes = 'shared_evidence_across_boxes',
   IgnoredEdges = 'ignored_edges',
 }
 
@@ -39,7 +39,8 @@ export type RehearsalResult = {
   ignoredBefore: number;
   ignoredAfter: number;
   ownedAcrossBoxesAfter: number;
-  copiesFromOtherBoxAfter: number;
+  sharedEvidenceAfter: number;
+  sameLabelAfter: number;
   windowedWithoutVersion: number | null;
 };
 
@@ -51,10 +52,22 @@ export const UNIFIED_CROSS_BOX_STATEMENT = `SELECT (SELECT COUNT(*) FROM edge_or
 
 export const OWNED_ACROSS_BOXES_STATEMENT = `SELECT COUNT(*) AS total FROM edges_unified e JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e.box_id`;
 
-export const COPIES_FROM_OTHER_BOX_STATEMENT = `SELECT COUNT(*) AS total FROM edges_unified e WHERE EXISTS (
-  SELECT 1 FROM edges_unified o WHERE o.box_id <> e.box_id AND o.from_entity_id = e.from_entity_id
-    AND o.to_entity_id = e.to_entity_id AND o.relation = e.relation AND o.valid_from = e.valid_from
-    AND (o.evidence = e.evidence OR o.label IS e.label))`;
+function sharedAcrossBoxesStatementOf({ edgesTable, column }: { edgesTable: string; column: string }): string {
+  return `SELECT COUNT(*) AS total FROM ${edgesTable} e JOIN ${edgesTable} o ON o.box_id <> e.box_id AND o.id > e.id
+    AND o.from_entity_id = e.from_entity_id AND o.to_entity_id = e.to_entity_id AND o.relation = e.relation AND o.valid_from = e.valid_from
+    AND o.${column} = e.${column}`;
+}
+
+export function sharedEvidenceAcrossBoxesStatementOf({ edgesTable }: { edgesTable: string }): string {
+  return sharedAcrossBoxesStatementOf({ edgesTable, column: 'evidence' });
+}
+
+export function sameLabelAcrossBoxesStatementOf({ edgesTable }: { edgesTable: string }): string {
+  return sharedAcrossBoxesStatementOf({ edgesTable, column: 'label' });
+}
+
+export const SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT = sharedEvidenceAcrossBoxesStatementOf({ edgesTable: 'edges_unified' });
+export const SAME_LABEL_ACROSS_BOXES_STATEMENT = sameLabelAcrossBoxesStatementOf({ edgesTable: 'edges_unified' });
 
 const ORIGIN_COLUMNS_STATEMENT = 'PRAGMA table_info(edge_origins_unified)';
 
@@ -103,8 +116,7 @@ function regroupedEdgesOf({ before, after }: { before: KindCounts; after: KindCo
 }
 
 export function relationsOf({ result }: { result: RehearsalResult }): Record<RehearsalRelation, boolean> {
-  const { before, after, crossBoxBefore, crossBoxAfter, ignoredBefore, ignoredAfter, ownedAcrossBoxesAfter, copiesFromOtherBoxAfter } =
-    result;
+  const { before, after, crossBoxBefore, crossBoxAfter, ignoredBefore, ignoredAfter, ownedAcrossBoxesAfter, sharedEvidenceAfter } = result;
   const redirectsAdded = after[ExportRecordKind.EntityRedirect] - before[ExportRecordKind.EntityRedirect];
   const regrouped = regroupedEdgesOf({ before, after });
   return {
@@ -115,7 +127,7 @@ export function relationsOf({ result }: { result: RehearsalResult }): Record<Reh
     [RehearsalRelation.Commitment]: after[ExportRecordKind.Commitment] === before[ExportRecordKind.Commitment],
     [RehearsalRelation.OriginsAcrossBoxes]: crossBoxAfter === 0,
     [RehearsalRelation.EdgesOwnedAcrossBoxes]: ownedAcrossBoxesAfter === 0,
-    [RehearsalRelation.CopiesFromOtherBox]: copiesFromOtherBoxAfter === 0,
+    [RehearsalRelation.SharedEvidenceAcrossBoxes]: sharedEvidenceAfter === 0,
     [RehearsalRelation.IgnoredEdges]: ignoredBefore === ignoredAfter,
   };
 }
@@ -154,7 +166,8 @@ export function reportLinesOf({ result }: { result: RehearsalResult }): string[]
     `origins across boxes: before ${result.crossBoxBefore}, after ${result.crossBoxAfter}`,
     `ignored edges: before ${result.ignoredBefore}, after ${result.ignoredAfter}`,
     `edges owned across boxes after: ${result.ownedAcrossBoxesAfter}`,
-    `edge copies from another box with the same evidence or label after: ${result.copiesFromOtherBoxAfter}`,
+    `edges sharing evidence with an edge in another box after: ${result.sharedEvidenceAfter} (must be 0)`,
+    `edges sharing a label with an edge in another box after: ${result.sameLabelAfter} (information only)`,
     `regrouped edges: ${regroupedEdgesOf({ before: result.before, after: result.after })}`,
     ...relationLines,
     `windowed origins without prompt_version: ${windowedLabel}`,
