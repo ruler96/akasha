@@ -1,4 +1,4 @@
-import type { DueEdgeJob, EdgeJobCount, EdgeJobFailure, EdgeJobKey, EdgeJobRepository, SqlDatabase } from '@akasha/core';
+import type { DueEdgeJob, EdgeJobCount, EdgeJobFailure, EdgeJobKey, EdgeJobRepository, EdgeRejection, SqlDatabase } from '@akasha/core';
 import { sqlWriteOperation } from './unit-of-work';
 import {
   claimEdgeJobStatement,
@@ -10,6 +10,8 @@ import {
   failedEdgeJobsStatement,
   finishEdgeJobStatement,
   queuedEdgeKeysStatement,
+  rejectionCountsStatement,
+  rejectionStatement,
   rerunCandidatesStatement,
   requeueFailedStatement,
   requeueableFailedStatement,
@@ -23,6 +25,8 @@ export function sqlEdgeJobRepository({ database }: { database: SqlDatabase }): E
     enqueueOperation: (job) => sqlWriteOperation({ statements: [enqueueEdgeJobStatement(job)] }),
     deleteForSourceOperation: ({ sourceId }) => sqlWriteOperation({ statements: [deleteEdgeJobsForSourceStatement({ sourceId })] }),
     queuedKeys: ({ model }) => database.all<EdgeJobKey>(queuedEdgeKeysStatement({ model })),
+    rejectionOperation: ({ edgeJobId, rejection }) => sqlWriteOperation({ statements: [rejectionStatement({ edgeJobId, rejection })] }),
+    rejectionCountsByReason: () => database.all<EdgeRejection>(rejectionCountsStatement()),
     rerunCandidates: ({ identity, limit }) => database.all<EdgeJobKey>(rerunCandidatesStatement({ identity, limit })),
     resetStaleRunning: ({ staleBefore, at }) => database.run(staleRunningJobsStatement({ staleBefore, at })),
     requeueJudgedSkipped: ({ at }) => database.run(requeueJudgedSkippedStatement({ at })),

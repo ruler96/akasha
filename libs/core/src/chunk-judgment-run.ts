@@ -1,6 +1,6 @@
 import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind';
 import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgment, type ChunkJudgmentRepository } from './chunk-judgment';
-import { keptEdgesOf, redactedTextOf, textWindowsOf, type ProposedEdge } from './edge-extraction';
+import { redactedTextOf, screenedEdgesOf, textWindowsOf, type ProposedEdge } from './edge-extraction';
 import {
   EdgeExtractionFailureReason,
   isEdgeExtractionFailure,
@@ -23,12 +23,13 @@ type JudgedChunk = { windowIndex: number; edges: ProposedEdge[]; judgment: Chunk
 
 export type ChunkRunOutcome =
   | { status: ChunkRunStatus.Judged; chunks: JudgedChunk[]; newJudgments: ChunkJudgment[]; rejections: EdgeRejection[]; costUsd: number }
-  | { status: ChunkRunStatus.JudgedSkipped; newJudgments: ChunkJudgment[]; costUsd: number }
+  | { status: ChunkRunStatus.JudgedSkipped; newJudgments: ChunkJudgment[]; rejections: EdgeRejection[]; costUsd: number }
   | {
       status: ChunkRunStatus.Failed;
       reason: EdgeExtractionFailureReason;
       invalidPath: string | null;
       newJudgments: ChunkJudgment[];
+      rejections: EdgeRejection[];
       costUsd: number;
     };
 
@@ -126,6 +127,7 @@ export async function judgeSourceChunksOf({
     if (stored !== null) return { judgment: stored, edges: [], rejections: [], costUsd: 0, isNew: false };
     const result = await extractor.extract({ text: chunk.window, language });
     if (isEdgeExtractionFailure(result)) return result;
+    const screened = screenedEdgesOf({ edges: result.edges, window: chunk.window });
     return {
       judgment: {
         ...key,
@@ -134,8 +136,8 @@ export async function judgeSourceChunksOf({
         model: extractionIdentity.model,
         judgedAt,
       },
-      edges: keptEdgesOf({ edges: result.edges, window: chunk.window }),
-      rejections: result.rejections,
+      edges: screened.edges,
+      rejections: [...result.rejections, ...screened.rejections],
       costUsd: result.costUsd,
       isNew: true,
     };
@@ -150,6 +152,7 @@ export async function judgeSourceChunksOf({
       reason: judgeFailure.reason,
       invalidPath: judgeFailure.invalidPath,
       newJudgments: newJudgmentsOf({ steps: judgeSteps }),
+      rejections: [],
       costUsd: costOf({ steps: judgeSteps }),
     };
 
@@ -158,7 +161,12 @@ export async function judgeSourceChunksOf({
     .map(({ chunk }) => chunk);
   const judgeCostUsd = costOf({ steps: judgeSteps });
   if (visibleChunks.length === 0)
-    return { status: ChunkRunStatus.JudgedSkipped, newJudgments: newJudgmentsOf({ steps: judgeSteps }), costUsd: judgeCostUsd };
+    return {
+      status: ChunkRunStatus.JudgedSkipped,
+      newJudgments: newJudgmentsOf({ steps: judgeSteps }),
+      rejections: [],
+      costUsd: judgeCostUsd,
+    };
 
   const extractionSteps = await Promise.all(visibleChunks.map((chunk) => extractChunk({ chunk })));
   const newJudgments = [...newJudgmentsOf({ steps: judgeSteps }), ...newJudgmentsOf({ steps: extractionSteps })];
@@ -170,6 +178,7 @@ export async function judgeSourceChunksOf({
       reason: extractionFailure.reason,
       invalidPath: extractionFailure.invalidPath,
       newJudgments,
+      rejections: mergeRejectionsOf({ rejections: extractionSteps.filter(isStepJudgment).flatMap((step) => step.rejections) }),
       costUsd,
     };
   return {

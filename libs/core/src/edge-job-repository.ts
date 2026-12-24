@@ -1,5 +1,5 @@
 import type { EdgeJobState } from './edge-job';
-import type { ChunkJudgmentIdentity } from './edge-extractor-port';
+import type { ChunkJudgmentIdentity, EdgeRejection } from './edge-extractor-port';
 import type { WriteOperation } from './unit-of-work';
 
 export type DueEdgeJob = { id: number; sourceId: string; contentSha256: string; promptVersion: string; model: string; attempts: number };
@@ -37,6 +37,8 @@ export type EdgeJobRepository = {
     costUsd: number;
     at: string;
   }) => Promise<void>;
+  rejectionOperation: ({ edgeJobId, rejection }: { edgeJobId: number; rejection: EdgeRejection }) => WriteOperation;
+  rejectionCountsByReason: () => Promise<EdgeRejection[]>;
   finish: ({
     id,
     state,

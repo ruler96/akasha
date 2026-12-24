@@ -14,4 +14,3 @@ export const EDGE_VALID_FROM_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export const INVALID_JSON_PATH = 'json';
 export const ROOT_INVALID_PATH = 'response';
 export const MISSING_CHOICE_PATH = 'choices';
-export const UNREADABLE_EDGE_REASON = 'edge';

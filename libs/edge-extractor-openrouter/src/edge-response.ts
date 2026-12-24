@@ -1,11 +1,18 @@
 import { z } from 'zod';
-import { ChunkKind, EdgeConfidence, JUDGED_CHUNK_KINDS, RelationKind, type EdgeRejection, type ProposedEdge } from '@akasha/core';
+import {
+  ChunkKind,
+  EdgeConfidence,
+  EdgeRejectionReason,
+  JUDGED_CHUNK_KINDS,
+  RelationKind,
+  type EdgeRejection,
+  type ProposedEdge,
+} from '@akasha/core';
 import {
   EDGE_VALID_FROM_PATTERN,
   OPENROUTER_CHUNK_SCHEMA_NAME,
   OPENROUTER_EDGE_SCHEMA_NAME,
   OPENROUTER_JUDGE_SCHEMA_NAME,
-  UNREADABLE_EDGE_REASON,
 } from './constants';
 
 const edgeItemSchema = z.object({
@@ -43,9 +50,16 @@ export function acceptedEdgesOf({ rawEdges }: { rawEdges: unknown[] }): { edges:
   const parsedEdges = rawEdges.map((rawEdge) => edgeItemSchema.safeParse(rawEdge));
   const edges = parsedEdges.flatMap((parsedEdge) => (parsedEdge.success ? [parsedEdge.data] : []));
   const rejections = parsedEdges.flatMap((parsedEdge) =>
-    parsedEdge.success ? [] : [{ reason: firstFieldOf({ error: parsedEdge.error, fallback: UNREADABLE_EDGE_REASON }), count: 1 }],
+    parsedEdge.success ? [] : [{ reason: rejectionReasonOf({ error: parsedEdge.error }), count: 1 }],
   );
   return { edges, rejections };
+}
+
+function rejectionReasonOf({ error }: { error: z.ZodError }): EdgeRejectionReason {
+  const field = firstFieldOf({ error, fallback: EdgeRejectionReason.Unreadable });
+  const reason = Object.values(EdgeRejectionReason).find((candidate) => candidate === field);
+  if (reason === undefined) return EdgeRejectionReason.Unreadable;
+  return reason;
 }
 
 export function firstFieldOf({ error, fallback }: { error: z.ZodError; fallback: string }): string {
