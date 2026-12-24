@@ -47,12 +47,12 @@ import {
 
 const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
 const NOW = new Date(NOW_MILLISECONDS).toISOString();
-type EdgeWriterRequest = Parameters<EdgeWriter['operationsOf']>[0];
+type EdgeWriterRequest = Omit<Parameters<EdgeWriter['operationsOf']>[0], 'isComplete'>;
 
 function committingWriterOf({ unitOfWork, writer }: { unitOfWork: UnitOfWork; writer: EdgeWriter }): {
   write: (request: EdgeWriterRequest) => Promise<void>;
 } {
-  return { write: async (request) => unitOfWork.commit({ operations: await writer.operationsOf(request) }) };
+  return { write: async (request) => unitOfWork.commit({ operations: await writer.operationsOf({ ...request, isComplete: true }) }) };
 }
 
 const V2_PROMPT_VERSION = 'v2';

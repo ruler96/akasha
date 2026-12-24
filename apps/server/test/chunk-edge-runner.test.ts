@@ -6,6 +6,7 @@ import {
   DEFAULT_OWNER_EDGE_CEILING,
   defaultBoxSlug,
   Domain,
+  RelationKind,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_SPEND_PROVIDER,
   EDGE_TOTAL_SPEND_LIMIT_USD,
@@ -14,6 +15,7 @@ import {
   EDGE_WINDOW_OVERLAP_CHARACTERS,
   EDGE_MAX_ATTEMPTS,
   EdgeExtractionFailureReason,
+  EdgeConfidence,
   EdgeJobState,
   EdgeRejectionReason,
   Sensitivity,
@@ -83,6 +85,37 @@ function chunkExtractorOf({
 function failingExtractor(): ChunkEdgeExtractor & ChunkKindJudge {
   const failure = async () => ({ reason: EdgeExtractionFailureReason.RateLimited, costUsd: 0, invalidPath: null });
   return { identity: { model: 'fixture-model', promptVersion: 'fixture-v1' }, extract: failure, judge: failure };
+}
+
+const PARTIAL_EDGE = {
+  from: 'Helena',
+  relation: RelationKind.MemberOf,
+  label: 'member_of',
+  to: 'Brisa Tecnologia',
+  evidence: 'a',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
+};
+
+function extractsOnceThenFailsExtractor(): ChunkEdgeExtractor & ChunkKindJudge {
+  let extractionCalls = 0;
+  return {
+    identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
+    judge: async () => ({ kind: ChunkKind.Conversation, costUsd: COST_USD }),
+    extract: async () => {
+      extractionCalls += 1;
+      if (extractionCalls === 1) return { kind: ChunkKind.Conversation, edges: [PARTIAL_EDGE], rejections: [], costUsd: COST_USD };
+      return { reason: EdgeExtractionFailureReason.Unauthorized, costUsd: 0, invalidPath: null };
+    },
+  };
+}
+
+function extractsEveryChunkExtractor(): ChunkEdgeExtractor & ChunkKindJudge {
+  return {
+    identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
+    judge: async () => ({ kind: ChunkKind.Conversation, costUsd: COST_USD }),
+    extract: async () => ({ kind: ChunkKind.Conversation, edges: [PARTIAL_EDGE], rejections: [], costUsd: COST_USD }),
+  };
 }
 
 function recordingWriter(): EdgeWriter & { writes: { sourceId: string; edges: unknown[] }[] } {
@@ -380,6 +413,21 @@ describe('chunk edge runner', () => {
       expect(extractor.calls).toBe(1);
       expect(writer.writes).toEqual([{ sourceId: SOURCE_ID, edges: [] }]);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
+    });
+  });
+
+  it('writes the edges of the chunks extracted before a failure, so the retry writes each chunk once', async () => {
+    await withOwnerBrain(async (database) => {
+      const edgeJobs = await seededJobsOf();
+      const judgments = memoryChunkJudgmentRepository();
+      const writer = recordingWriter();
+      const source = { text: textOfWindowCount({ windowCount: 2 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH };
+      await runWith({ database, edgeJobs, extractor: extractsOnceThenFailsExtractor(), writer, judgments, source });
+      await runWith({ database, edgeJobs, extractor: extractsEveryChunkExtractor(), writer, judgments, source });
+      expect(writer.writes).toEqual([
+        { sourceId: SOURCE_ID, edges: [PARTIAL_EDGE] },
+        { sourceId: SOURCE_ID, edges: [PARTIAL_EDGE] },
+      ]);
     });
   });
 

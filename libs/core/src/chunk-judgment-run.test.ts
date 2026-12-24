@@ -177,6 +177,7 @@ describe('judging the chunks of a source', () => {
       status: ChunkRunStatus.Failed,
       reason: EdgeExtractionFailureReason.RateLimited,
       invalidPath: null,
+      chunks: [],
       newJudgments: [],
       rejections: [],
       costUsd: 0,

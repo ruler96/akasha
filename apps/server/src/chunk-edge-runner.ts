@@ -49,7 +49,17 @@ enum JobStep {
 
 export type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
 
-export type EdgeWriter = { operationsOf: ({ sourceId, chunks }: { sourceId: string; chunks: EdgeChunk[] }) => Promise<WriteOperation[]> };
+export type EdgeWriter = {
+  operationsOf: ({
+    sourceId,
+    chunks,
+    isComplete,
+  }: {
+    sourceId: string;
+    chunks: EdgeChunk[];
+    isComplete: boolean;
+  }) => Promise<WriteOperation[]>;
+};
 
 export type ChunkEdgeSource = { text: string; contentHash: string; sensitivity: Sensitivity };
 
@@ -198,13 +208,14 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     throw error;
   });
   await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: outcome.costUsd - jobReservationUsd });
-  const edgeOperations =
-    outcome.status === ChunkRunStatus.Judged
-      ? await writer.operationsOf({
-          sourceId: job.sourceId,
-          chunks: outcome.chunks.map(({ windowIndex, edges, judgment }) => ({ windowIndex, windowSha256: judgment.windowSha256, edges })),
-        })
-      : [];
+  const isEdgeWriteDue = outcome.status === ChunkRunStatus.Judged || outcome.chunks.length > 0;
+  const edgeOperations = isEdgeWriteDue
+    ? await writer.operationsOf({
+        sourceId: job.sourceId,
+        chunks: outcome.chunks.map(({ windowIndex, edges, judgment }) => ({ windowIndex, windowSha256: judgment.windowSha256, edges })),
+        isComplete: outcome.status === ChunkRunStatus.Judged,
+      })
+    : [];
   await unitOfWork.commit({
     operations: [
       ...edgeOperations,
