@@ -89,6 +89,22 @@ async function ownerWithSources(): Promise<{ owner: TestOwner; token: string }> 
   return { owner, token };
 }
 
+const scheduledAlarms: (Date | number)[] = [];
+
+async function recordAlarmsOf({ owner }: { owner: TestOwner }): Promise<void> {
+  scheduledAlarms.length = 0;
+  await withBrain({
+    owner,
+    work: async (_database, storage) => {
+      const setAlarm = storage.setAlarm.bind(storage);
+      storage.setAlarm = (scheduledTime) => {
+        scheduledAlarms.push(scheduledTime);
+        return setAlarm(scheduledTime);
+      };
+    },
+  });
+}
+
 async function clearEdgeJobs({ owner }: { owner: TestOwner }): Promise<void> {
   await withBrain({ owner, work: (database: SqlDatabase) => database.run({ sql: 'DELETE FROM edge_jobs', params: [] }) });
 }
@@ -115,6 +131,29 @@ describe('edge extraction backlog tool', () => {
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
+  });
+
+  it('wakes the edge runner when edge jobs are pending, even when this call queued none', async () => {
+    const { owner, token } = await ownerWithSources();
+    await clearEdgeJobs({ owner });
+    await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: BACKLOG_LIMIT } });
+    await recordAlarmsOf({ owner });
+    expect(toolContent(await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: BACKLOG_LIMIT } }))).toMatchObject({
+      enqueued: 0,
+    });
+    expect(scheduledAlarms.length).toBeGreaterThan(0);
+  });
+
+  it('does not wake the edge runner when no edge job is pending', async () => {
+    const owner = await createOwner();
+    const { access_token: token } = await obtainToken({ owner, role: AgentRole.Owner });
+    await clearEdgeJobs({ owner });
+    await recordAlarmsOf({ owner });
+    expect(toolContent(await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: BACKLOG_LIMIT } }))).toMatchObject({
+      enqueued: 0,
+      remaining: 0,
+    });
+    expect(scheduledAlarms).toEqual([]);
   });
 
   it('continues where the previous call stopped when the limit cuts the backlog short', async () => {
