@@ -36,7 +36,7 @@ Before you start, export the operator token in your shell only (see [Deploy](dep
      -d "{\"action\":\"restore\",\"ownerId\":\"$OWNER_ID\",\"bookmark\":\"$BOOKMARK\",\"reason\":\"<why>\",\"requestedBy\":\"<your name>\",\"confirmation\":\"$BOOKMARK\"}"
    ```
 
-   Expected: `{"ownerId":"...","kind":"restore","status":"completed","bookmark":"..."}`. `completed` means the brain answered a call after its restart, which proves the restart happened and the brain serves again. It does not by itself prove the data equals the bookmark: check that with step 3.
+   Expected: `{"ownerId":"...","kind":"restore","status":"completed","bookmark":"..."}`. `completed` means the brain answered after the restart; the restart is recognized by the reason text. It does not by itself prove the data equals the bookmark: check that with step 3.
    If it fails: `400` with `confirmation_mismatch` means the confirmation does not equal the bookmark, and nothing was armed. `500` with `"status":"failed"` names the step in `failure`. `store` means the armed row could not be written, so nothing was armed. `arm`, `restart` or `confirm` mean the row is `failed`; check the brain before trying again. `settle` with the message `restore armed, record not updated: check the brain` means the brain IS armed but the row still says `armed`: check the brain state first, then the row, before any other write.
 
 3. **Check the restored state.** `completed` is not the state check. Compare counts: the cutover runbook records the counts before the bookmark, and they must match after the restore. Then ask the owner's MCP server to `search` for a term written after the bookmark and expect no sources, and for a term written before it and expect the source back.
