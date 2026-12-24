@@ -1,8 +1,8 @@
 import type { BrainStore } from '../brain-store';
-import { BindingName, optionalBindingOf } from '../configuration';
+import { BindingName } from '../configuration';
 import type { BrainDeletionStore, OauthStateStore } from '../owner-deletion';
-import { brainStubOf } from '../brain-routing';
-import { preparationStubOf } from '../brain-routing';
+import { optionalBindingOf } from './environment';
+import { brainStubInEnvironmentOf, preparationStubOf } from './durable-object-stubs';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../constants';
 import { ownerObjectsPrefixOf } from '../media-key';
 
@@ -17,16 +17,16 @@ export function brainDeletionStoreOf({ env }: { env: Cloudflare.Env }): BrainDel
 }
 
 async function brainSourceCountOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<number> {
-  return brainStubOf({ env, ownerId }).countSources();
+  return brainStubInEnvironmentOf({ env, ownerId }).countSources();
 }
 
 function brainMediaSha256sOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<string[]> {
-  return brainStubOf({ env, ownerId }).mediaSha256s();
+  return brainStubInEnvironmentOf({ env, ownerId }).mediaSha256s();
 }
 
 // NB ADR 0023: the brain is erased by its own Durable Object, so no other path reads or writes the owner's graph during deletion.
 export async function eraseBrain({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<void> {
-  await brainStubOf({ env, ownerId }).deleteAll();
+  await brainStubInEnvironmentOf({ env, ownerId }).deleteAll();
 }
 
 // NB ADR 0018: a preparation container is named by its owner and original, so destroying the names of this owner's originals stops only this owner's containers.

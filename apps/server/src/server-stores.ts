@@ -1,5 +1,4 @@
-import type { Clock, MediaBlobStore, Random } from '@akasha/core';
-import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
+import type { Clock, MediaBlobStore, OAuthProviderPort, Random } from '@akasha/core';
 import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
 import type { ChallengeStore } from './challenges';
 import type { ConnectionSelectionStore } from './connection-selection';
@@ -12,7 +11,7 @@ export type ServerStores = {
   connectionSelections: ConnectionSelectionStore;
   mediaBlobStoreOf: ({ ownerId }: { ownerId: string }) => MediaBlobStore;
   ownerDeletion: () => OwnerDeletionStores;
-  accountCapabilityOf: ({ ownerId, helpers, clock }: { ownerId: string; helpers: OAuthHelpers; clock: Clock }) => AccountCapabilityPort;
+  accountCapabilityOf: ({ ownerId, oauth, clock }: { ownerId: string; oauth: OAuthProviderPort; clock: Clock }) => AccountCapabilityPort;
   connectionCapabilityOf: ({
     ownerId,
     grantId,

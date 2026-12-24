@@ -1,5 +1,5 @@
 import { HttpHeader } from './enums';
-import type { RateLimiter } from './rate-limiter';
+import type { RateLimiter } from '@akasha/core';
 
 export function isSameOrigin({ request, publicOrigin }: { request: Request; publicOrigin: string }): boolean {
   return request.headers.get(HttpHeader.Origin) === publicOrigin;

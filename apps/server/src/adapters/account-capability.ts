@@ -4,11 +4,12 @@ import {
   type Clock,
   type ConnectionBoxSelection,
   type ConnectionBoxState,
+  type OAuthGrant,
+  type OAuthProviderPort,
   type ChunkKind,
   type RelationshipReview,
   type Sensitivity,
 } from '@akasha/core';
-import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
 import type { ConnectionSelectionStore, GrantSelection } from '../connection-selection';
@@ -22,7 +23,7 @@ type AccountContext = {
   ownerId: string;
   directory: DirectoryStore;
   connectionSelections: ConnectionSelectionStore;
-  helpers: OAuthHelpers;
+  oauth: OAuthProviderPort;
   clock: Clock;
 };
 
@@ -53,23 +54,21 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     this.#context = context;
   }
 
-  async #grants(): Promise<GrantSummary[]> {
-    const { items } = await this.#context.helpers.listUserGrants(this.#context.ownerId, { limit: CONNECTIONS_LIMIT });
+  async #grants(): Promise<OAuthGrant[]> {
+    const { items } = await this.#context.oauth.listUserGrants({ userId: this.#context.ownerId, limit: CONNECTIONS_LIMIT });
     return items;
   }
 
   async #revokeGrantsFrom({ cursor }: { cursor: string | undefined }): Promise<void> {
-    const { helpers, ownerId, connectionSelections } = this.#context;
-    const { items, cursor: nextCursor } = await helpers.listUserGrants(ownerId, { limit: CONNECTIONS_LIMIT, cursor });
-    await Promise.all(
-      items.map((grant) => revokeGrantWithBoxes({ helpers, selections: connectionSelections, grantId: grant.id, ownerId })),
-    );
+    const { oauth, ownerId, connectionSelections } = this.#context;
+    const { items, cursor: nextCursor } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT, cursor });
+    await Promise.all(items.map((grant) => revokeGrantWithBoxes({ oauth, selections: connectionSelections, grantId: grant.id, ownerId })));
     if (nextCursor === undefined) return;
     await this.#revokeGrantsFrom({ cursor: nextCursor });
   }
 
   async listConnections(): Promise<Connection[]> {
-    const { connectionSelections, ownerId, helpers } = this.#context;
+    const { connectionSelections, ownerId, oauth } = this.#context;
     const grants = await this.#grants();
     const selections = await connectionSelections.listSelections({ ownerId });
     return Promise.all(
@@ -77,7 +76,7 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
         const selection = selectionOfGrant({ selections, grantId: grant.id });
         return {
           grantId: grant.id,
-          clientName: await clientNameOf({ helpers, clientId: grant.clientId }),
+          clientName: await clientNameOf({ oauth, clientId: grant.clientId }),
           clientId: grant.clientId,
           redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
           role: roleOfGrant({ grant }),
@@ -89,10 +88,10 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
   }
 
   async revokeConnection({ grantId }: { grantId: string }): Promise<boolean> {
-    const { helpers, connectionSelections, ownerId } = this.#context;
+    const { oauth, connectionSelections, ownerId } = this.#context;
     const grants = await this.#grants();
     if (!grants.some((grant) => grant.id === grantId)) return false;
-    await revokeGrantWithBoxes({ helpers, selections: connectionSelections, grantId, ownerId });
+    await revokeGrantWithBoxes({ oauth, selections: connectionSelections, grantId, ownerId });
     return true;
   }
 

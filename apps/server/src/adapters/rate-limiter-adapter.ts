@@ -1,8 +1,6 @@
+import { RateLimiterUnavailableError, type RateLimiter } from '@akasha/core';
+
 const RATE_LIMITER_UNAVAILABLE_MESSAGE = 'The rate limiter is unavailable';
-
-export type RateLimiter = { limit: (input: { key: string }) => Promise<{ success: boolean }> };
-
-export class RateLimiterUnavailableError extends Error {}
 
 export function bindingLimiterOf({ binding }: { binding: RateLimit | undefined }): RateLimiter {
   return {

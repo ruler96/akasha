@@ -4,15 +4,11 @@ import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { HttpStatus } from '../src/enums';
-import { getOAuthApi } from '@cloudflare/workers-oauth-provider';
-import { createAuthorizationOptions } from '../src/adapters/oauth-adapter';
 import { kvGrantStore } from '../src/adapters/grant-store';
 import { GrantStoreError, GrantStoreFailure, type GrantStore } from '../src/grants';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
-import { callProtocol, obtainToken, ORIGIN_ADDRESS, refreshToken, RESOURCE_ADDRESS, type IssuedToken } from './client';
+import { callProtocol, oauthPort, obtainToken, ORIGIN_ADDRESS, refreshToken, type IssuedToken } from './client';
 import { primaryOwner } from './owners';
-import { testRandom } from './system-random';
-import { testTimingSafeComparer } from './timing-safe-comparer';
 
 type Rotation = { access_token: string; refresh_token: string };
 
@@ -150,13 +146,6 @@ describe('what the guard records', () => {
 
   it('releases the claim when the provider throws, so the same token can be presented again', async () => {
     const before = await spentCount();
-    const options = createAuthorizationOptions({
-      resource: RESOURCE_ADDRESS,
-      origin: ORIGIN_ADDRESS,
-      random: testRandom,
-      timingSafeComparer: testTimingSafeComparer,
-    });
-    const helpers = getOAuthApi(options, env);
     const tokenRequest = (): Request =>
       new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
         method: 'POST',
@@ -166,7 +155,7 @@ describe('what the guard records', () => {
       clock: systemClock,
       request: tokenRequest(),
       stores: serverStoresOf({ env }),
-      helpers,
+      oauth: oauthPort(),
       grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: () => Promise.reject(new Error(PROVIDER_FAILURE)),
     });
@@ -176,7 +165,7 @@ describe('what the guard records', () => {
       clock: systemClock,
       request: tokenRequest(),
       stores: serverStoresOf({ env }),
-      helpers,
+      oauth: oauthPort(),
       grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
     });
@@ -202,19 +191,13 @@ describe('what the guard records', () => {
     await env.DIRECTORY.prepare('INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)')
       .bind('recent-hash', 'recent-grant', 'recent-owner', withinWindow)
       .run();
-    const options = createAuthorizationOptions({
-      resource: RESOURCE_ADDRESS,
-      origin: ORIGIN_ADDRESS,
-      random: testRandom,
-      timingSafeComparer: testTimingSafeComparer,
-    });
     await serveWithRefreshGuard({
       request: new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
         method: 'POST',
         body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
       }),
       stores: serverStoresOf({ env }),
-      helpers: getOAuthApi(options, env),
+      oauth: oauthPort(),
       grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
       clock: { now: () => clockedAt },
@@ -237,13 +220,6 @@ describe('a grant the guard cannot read', () => {
   it.each([GrantStoreFailure.Unavailable, GrantStoreFailure.Malformed])(
     'answers 503 on a replay when the grant store fails with %s, and revokes nothing',
     async (failure) => {
-      const options = createAuthorizationOptions({
-        resource: RESOURCE_ADDRESS,
-        origin: ORIGIN_ADDRESS,
-        random: testRandom,
-        timingSafeComparer: testTimingSafeComparer,
-      });
-      const helpers = getOAuthApi(options, env);
       const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
       const chain = await rotations({ issued, count: 1 });
       const failingGrants: GrantStore = {
@@ -256,7 +232,7 @@ describe('a grant the guard cannot read', () => {
           body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: issued.refresh_token }),
         }),
         stores: serverStoresOf({ env }),
-        helpers,
+        oauth: oauthPort(),
         grants: failingGrants,
         serve: () => Promise.resolve(new Response('ok')),
       });

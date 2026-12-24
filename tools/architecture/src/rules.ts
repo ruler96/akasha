@@ -20,6 +20,7 @@ export enum Rule {
   Processor = 'processor',
   AdapterFile = 'adapter-file',
   InfraRole = 'infra-role',
+  CloudflareImport = 'cloudflare-import',
   AdapterPackageImport = 'adapter-package-import',
   AdapterImportDirection = 'adapter-import-direction',
   Dependency = 'dependency',
@@ -83,6 +84,9 @@ const INFRA_API_NAMES: string[] = [
   'DurableObjectState',
   'DurableObjectStorage',
   'DurableObjectNamespace',
+  'DurableObjectStub',
+  'RateLimit',
+  'Cloudflare',
   'SqlStorage',
   'R2Bucket',
   'R2ObjectBody',
@@ -91,16 +95,23 @@ const INFRA_API_NAMES: string[] = [
   'Fetcher',
   'Queue',
 ];
-const INFRA_MODULE_PREFIXES: string[] = ['node:', 'cloudflare:'];
+const INFRA_MODULE_PREFIXES: string[] = ['node:'];
+const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
+const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
 const INFRA_ENTRY_FILES: string[] = ['apps/server/src/brain-store.ts', 'apps/server/src/env.d.ts', 'apps/media-container/src/main.ts'];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
 const ADAPTER_PACKAGE_DETAIL = 'business code imports an adapter package';
 const ADAPTER_IMPORT_DETAIL = 'business code imports an adapters folder';
 const SRC_ADAPTERS_IMPORT_PATTERN = /\/src\/adapters\//;
 const SRC_ADAPTERS_FOLDER_PATTERN = /\/src\/adapters\/(?:[^/]+\/)*[^/]+$/;
+const COMPOSITION_INFRA_SYMBOLS: { file: string; symbols: string[] }[] = [
+  {
+    file: 'apps/server/src/index.ts',
+    symbols: ['BrainStore', 'default', 'preparationPortOf', 'serverPortsOf', 'sqlErrorCauseExposedOf', 'brainDependenciesOf'],
+  },
+];
 const COMPOSITION_ROOTS = [
   'apps/server/src/index.ts',
-  'apps/server/src/config.ts',
   'apps/server/e2e/worker.ts',
   'apps/server/e2e/run.ts',
   'apps/media-container/e2e/run.ts',
@@ -291,6 +302,31 @@ function isInfraRoleScope({ file }: { file: string }): boolean {
   );
 }
 
+function isInfraScope({ file }: { file: string }): boolean {
+  return (
+    APP_SOURCE_PATTERN.test(file) &&
+    isProductionSource({ file }) &&
+    !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
+    !INFRA_ENTRY_FILES.includes(file)
+  );
+}
+
+function exemptInfraSymbolsOf({ file }: { file: string }): string[] {
+  return COMPOSITION_INFRA_SYMBOLS.filter((entry) => entry.file === file).flatMap((entry) => entry.symbols);
+}
+
+function declaredNameOf({ statement }: { statement: ts.Statement }): string | null {
+  if (ts.isExportAssignment(statement)) return 'default';
+  if (ts.isVariableStatement(statement)) {
+    const [declaration] = statement.declarationList.declarations;
+    if (declaration === undefined || !ts.isIdentifier(declaration.name)) return null;
+    return declaration.name.text;
+  }
+  if (!ts.isFunctionDeclaration(statement) && !ts.isClassDeclaration(statement) && !ts.isTypeAliasDeclaration(statement)) return null;
+  if (statement.name === undefined) return null;
+  return statement.name.text;
+}
+
 function infraUsesOf({ node }: { node: ts.Node }): string[] {
   if (ts.isIdentifier(node)) return INFRA_API_NAMES.includes(node.text) ? [node.text] : [];
   if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) return [];
@@ -299,9 +335,23 @@ function infraUsesOf({ node }: { node: ts.Node }): string[] {
 }
 
 export function infraRoleViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  if (!isInfraRoleScope({ file })) return [];
-  const details = descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => infraUsesOf({ node }));
+  if (!isInfraScope({ file })) return [];
+  const exemptSymbols = exemptInfraSymbolsOf({ file });
+  const details = sourceOf({ file, text })
+    .statements.filter((statement) => {
+      const name = declaredNameOf({ statement });
+      return name === null || !exemptSymbols.includes(name);
+    })
+    .flatMap((statement) => [statement, ...descendantsOf({ node: statement })])
+    .flatMap((node) => infraUsesOf({ node }));
   return [...new Set(details)].map((detail) => ({ file, rule: Rule.InfraRole, detail: `${detail}: ${INFRA_ROLE_DETAIL}` }));
+}
+
+export function cloudflareImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isInfraScope({ file })) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => CLOUDFLARE_MODULE_PREFIXES.some((prefix) => specifier.startsWith(prefix)))
+    .map((specifier) => ({ file, rule: Rule.CloudflareImport, detail: `${specifier}: ${CLOUDFLARE_IMPORT_DETAIL}` }));
 }
 
 export function adapterImportDirectionViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
@@ -1471,6 +1521,7 @@ function typeScriptViolationsOf({
     ...networkViolationsOf({ file, text }),
     ...processorImportViolationsOf({ file, text, adapterDirectories }),
     ...infraRoleViolationsOf({ file, text }),
+    ...cloudflareImportViolationsOf({ file, text }),
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories }),
     ...adapterImportDirectionViolationsOf({ file, text }),
     ...adapterFileViolationsOf({ file, text, adapterDirectories }),

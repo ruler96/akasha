@@ -1,9 +1,8 @@
-import type { ClientRegistrationCallbackOptions, ClientRegistrationCallbackResult } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { CLIENT_NAME_MAX_LENGTH, REDIRECT_URIS_MAX_COUNT, REGISTER_ROUTE, TOKEN_ROUTE } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
-import { BindingName, optionalBindingOf } from './configuration';
-import { bindingLimiterOf, type RateLimiter } from './rate-limiter';
+import type { RateLimiter } from '@akasha/core';
+import type { ServerLimiters } from './server-ports';
 import { isRateLimited } from './request-guards';
 import { textResponse } from './responses';
 
@@ -15,23 +14,21 @@ const registrationMetadataSchema = z.object({
   redirect_uris: z.array(z.unknown()).max(REDIRECT_URIS_MAX_COUNT).optional(),
 });
 
-export function refuseOversizedRegistration({
-  clientMetadata,
-}: Pick<ClientRegistrationCallbackOptions, 'clientMetadata'>): ClientRegistrationCallbackResult | undefined {
-  if (registrationMetadataSchema.safeParse(clientMetadata).success) return undefined;
-  return { description: REGISTRATION_LIMITS_TEXT };
+export function oversizedRegistrationDescriptionOf({ clientMetadata }: { clientMetadata: unknown }): string | null {
+  if (registrationMetadataSchema.safeParse(clientMetadata).success) return null;
+  return REGISTRATION_LIMITS_TEXT;
 }
 
-function limiterFor({ request, env }: { request: Request; env: Cloudflare.Env }): RateLimiter | null {
+function limiterFor({ request, limiters }: { request: Request; limiters: ServerLimiters }): RateLimiter | null {
   if (request.method !== HttpMethod.Post) return null;
   const pathname = new URL(request.url).pathname;
-  if (pathname === REGISTER_ROUTE) return bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.RegisterLimiter }) });
-  if (pathname === TOKEN_ROUTE) return bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.TokenLimiter }) });
+  if (pathname === REGISTER_ROUTE) return limiters.register;
+  if (pathname === TOKEN_ROUTE) return limiters.token;
   return null;
 }
 
-export async function admitRegistration({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response | null> {
-  const limiter = limiterFor({ request, env });
+export async function admitRegistration({ request, limiters }: { request: Request; limiters: ServerLimiters }): Promise<Response | null> {
+  const limiter = limiterFor({ request, limiters });
   if (limiter === null) return null;
   if (!(await isRateLimited({ limiter, request }))) return null;
   return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });

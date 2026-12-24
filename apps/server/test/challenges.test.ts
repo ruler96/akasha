@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { AgentRole, systemClock } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consumeChallenge, saveChallenge, type ChallengeRecord } from '../src/challenges';
-import { directoryOf } from '../src/config';
+import { directoryOf } from '../src/adapters/environment';
 import { d1ChallengeStoreOf } from '../src/adapters/d1-challenge-store';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { ChallengeKind } from '../src/enums';

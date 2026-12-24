@@ -8,7 +8,6 @@ import {
   REFRESH_TOKEN_IDLE_SECONDS,
   SECONDS_PER_DAY,
 } from '../src/constants';
-import { createApplication } from '../src/adapters/oauth-adapter';
 import {
   authorizationCode,
   authorizationUrl,
@@ -26,6 +25,7 @@ import {
   RESOURCE_ADDRESS,
   routeOf,
   submitSignIn,
+  unusedOAuthServerOf,
 } from './client';
 import { primaryOwner } from './owners';
 import { testRandom } from './system-random';
@@ -99,20 +99,14 @@ describe('owner authorization', () => {
 
   it('a token issued for another audience is refused by this server resource', async () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
-    const otherApplication = createApplication({
-      resource: 'https://other.example/mcp',
-      origin: ORIGIN_ADDRESS,
-      random: testRandom,
-      timingSafeComparer: testTimingSafeComparer,
-    });
+    const otherServer = unusedOAuthServerOf({ resource: 'https://other.example/mcp' });
     const executionContext = createExecutionContext();
-    const response = await otherApplication.fetch(
+    const response = await otherServer.serve(
       new Request(RESOURCE_ADDRESS, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token.access_token}`, host: 'localhost:8787' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
       }),
-      env,
       executionContext,
     );
     await waitOnExecutionContext(executionContext);

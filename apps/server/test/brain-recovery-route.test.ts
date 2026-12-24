@@ -4,10 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS, obtainToken } from './client';
 import { BRAIN_RECOVERY_ROUTE, BRAIN_RESTART_REASON } from '../src/constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMethod, HttpStatus } from '../src/enums';
-import { brainStubOf } from '../src/brain-routing';
+import { serverPortsOf } from '../src/index';
 import { handleBrainRecoveryOperator } from '../src/brain-recovery-route';
 import { d1BrainRecoveryEventsOf } from '../src/adapters/d1-brain-recovery-events';
 import type { RecoveryBrain, RecoveryEvents } from '../src/brain-recovery';
+import type { BrainStub } from '../src/brain-stub';
+import type { ServerPorts } from '../src/server-ports';
 import { createOwner, type TestOwner } from './owners';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
@@ -48,6 +50,25 @@ function fakeBrainOf({ calls, behaviour }: { calls: Calls; behaviour: Behaviour 
   };
 }
 
+function fakePortsOf({
+  calls,
+  behaviour,
+  events,
+  operatorToken,
+}: {
+  calls: Calls;
+  behaviour: Behaviour;
+  events: RecoveryEvents;
+  operatorToken: string | undefined;
+}): ServerPorts {
+  return {
+    ...serverPortsOf({ env }),
+    operatorToken,
+    recoveryEvents: events,
+    brainOf: () => fakeBrainOf({ calls, behaviour }) as unknown as BrainStub,
+  };
+}
+
 function recoveryRequest({ body, token = OPERATOR_TOKEN }: { body: unknown; token?: string }): Request {
   return new Request(ROUTE_URL, {
     method: HttpMethod.Post,
@@ -71,11 +92,9 @@ async function callRoute({
 }): Promise<Response> {
   return handleBrainRecoveryOperator({
     request: recoveryRequest({ body, token }),
-    env: { ...env, OPERATOR_TOKEN },
+    ports: fakePortsOf({ calls, behaviour, events, operatorToken: OPERATOR_TOKEN }),
     clock: systemClock,
     timingSafeComparer: testTimingSafeComparer,
-    brain: () => fakeBrainOf({ calls, behaviour }),
-    events,
   });
 }
 
@@ -117,11 +136,14 @@ describe('brain recovery route, authentication', () => {
     const calls = freshCalls();
     const response = await handleBrainRecoveryOperator({
       request: recoveryRequest({ body: bookmarkBody({ owner }) }),
-      env: { ...env, OPERATOR_TOKEN: undefined },
+      ports: fakePortsOf({
+        calls,
+        behaviour: {},
+        events: d1BrainRecoveryEventsOf({ directory: env.DIRECTORY }),
+        operatorToken: undefined,
+      }),
       clock: systemClock,
       timingSafeComparer: testTimingSafeComparer,
-      brain: () => fakeBrainOf({ calls, behaviour: {} }),
-      events: d1BrainRecoveryEventsOf({ directory: env.DIRECTORY }),
     });
     expect(response.status).toBe(HttpStatus.NotFound);
     expect(await rowsOf({ ownerId: owner.ownerId })).toEqual([]);
@@ -356,11 +378,9 @@ describe('brain recovery route, restore', () => {
     const owner = await createOwner();
     const response = await handleBrainRecoveryOperator({
       request: recoveryRequest({ body: bookmarkBody({ owner }) }),
-      env: { ...env, OPERATOR_TOKEN },
+      ports: { ...serverPortsOf({ env }), operatorToken: OPERATOR_TOKEN },
       clock: systemClock,
       timingSafeComparer: testTimingSafeComparer,
-      brain: (ownerId) => brainStubOf({ env, ownerId }),
-      events: d1BrainRecoveryEventsOf({ directory: env.DIRECTORY }),
     });
     const body = (await response.json()) as { bookmark: string };
     expect(response.status).toBe(HttpStatus.Ok);
