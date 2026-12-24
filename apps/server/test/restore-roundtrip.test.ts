@@ -68,11 +68,13 @@ const NORMALIZED_FIELDS = [
   'boxAId',
   'boxBId',
   'boxId',
+  'edgeId',
   'entityAId',
   'entityBId',
   'entityId',
   'evidenceId',
   'fromEntityId',
+  'handoffId',
   'id',
   'mergeId',
   'objectEntityId',
@@ -95,6 +97,8 @@ const REFERENCE_KINDS: Record<string, ExportRecordKind> = {
   ownerEntityId: ExportRecordKind.Entity,
   evidenceId: ExportRecordKind.Evidence,
   mergeId: ExportRecordKind.Entity,
+  edgeId: ExportRecordKind.Edge,
+  handoffId: ExportRecordKind.Handoff,
 };
 const OWN_ID_KINDS = [
   ExportRecordKind.Box,
@@ -107,6 +111,8 @@ const OWN_ID_KINDS = [
   ExportRecordKind.Fact,
   ExportRecordKind.Edge,
   ExportRecordKind.Commitment,
+  ExportRecordKind.Handoff,
+  ExportRecordKind.HandoffPickup,
 ];
 
 const PEOPLE = [
@@ -532,13 +538,16 @@ async function restoreAll({
   }, Promise.resolve([]));
 }
 
+function idsOf({ records, kind }: { records: ExportedRecord[]; kind: ExportRecordKind }): number[] {
+  return records.flatMap((record) => {
+    if (record.record === kind) return [record.id as number];
+    if (kind === ExportRecordKind.Entity && record.record === ExportRecordKind.EntityIdReservation) return [record.entityId as number];
+    return [];
+  });
+}
+
 function ordinalsOf({ records }: { records: ExportedRecord[] }): Map<ExportRecordKind, Map<number, number>> {
-  return new Map(
-    OWN_ID_KINDS.map((kind) => [
-      kind,
-      new Map(records.filter((record) => record.record === kind).map((record, index) => [record.id as number, index])),
-    ]),
-  );
+  return new Map(OWN_ID_KINDS.map((kind) => [kind, new Map(idsOf({ records, kind }).map((id, index) => [id, index]))]));
 }
 
 const LEDGER_ID_KEYS = [
@@ -712,6 +721,8 @@ describe('restore_records', () => {
     expect(after.fields).toEqual(NORMALIZED_FIELDS);
     expect(after.records).toEqual(before.records);
     expect(JSON.stringify(after.records)).toBe(JSON.stringify(before.records));
+    expect(JSON.stringify(before.records)).not.toContain('#undefined');
+    expect(JSON.stringify(after.records)).not.toContain('#undefined');
     expect(rebuilt.map((record) => record.id).join()).not.toBe(original.map((record) => record.id).join());
     expect((await exportPageOf({ token: targetToken })).counts).toEqual((await exportPageOf({ token: sourceToken })).counts);
   });
