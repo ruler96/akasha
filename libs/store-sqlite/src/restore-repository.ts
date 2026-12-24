@@ -674,8 +674,8 @@ function conflictingBufferedStatement({
 }): SqlStatement {
   return {
     sql: `SELECT COUNT(*) AS total FROM restore_buffer
-      WHERE kind = ? AND old_id = ? AND record_json <> ? AND json_extract(record_json, '$.record') = ?`,
-    params: [kind, oldId, json, discriminant],
+      WHERE kind = ? AND old_id = ? AND json_extract(record_json, '$.record') = ? AND record_json <> ?`,
+    params: [kind, oldId, discriminant, json],
   };
 }
 

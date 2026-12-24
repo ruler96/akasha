@@ -30,3 +30,8 @@ CREATE TABLE restore_buffer (
 
 CREATE INDEX restore_buffer_identity ON restore_buffer (kind, old_id);
 `;
+
+export const RESTORE_BUFFER_IDENTITY_SQL = `DROP INDEX restore_buffer_identity;
+
+CREATE UNIQUE INDEX restore_buffer_identity ON restore_buffer (kind, old_id, json_extract(record_json, '$.record'));
+`;

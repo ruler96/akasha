@@ -7,3 +7,7 @@ export function processEnvironment(): NodeJS.ProcessEnv {
 export function waitMilliseconds({ milliseconds }: { milliseconds: number }): Promise<void> {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, milliseconds));
 }
+
+export function monotonicMilliseconds(): number {
+  return performance.now();
+}

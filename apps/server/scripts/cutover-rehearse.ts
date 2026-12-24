@@ -17,12 +17,13 @@ import {
   type ChunkJudgmentTally,
   type SqlDatabase,
   type SqlStatement,
+  importBatchBytes,
 } from '@akasha/core';
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
-import { httpFetch, waitMilliseconds } from './adapters/node-adapters';
+import { httpFetch, monotonicMilliseconds, waitMilliseconds } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
   ExportInputFile,
@@ -245,11 +246,16 @@ async function callTool({ token, name, args }: { token: string; name: Tool; args
 
 async function restoreRecords({ token, records }: { token: string; records: LegacyRecord[] }): Promise<void> {
   const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
-  await batches.reduce<Promise<void>>(async (previous, batch, index) => {
+  const commitMilliseconds = await batches.reduce<Promise<number>>(async (previous, batch, index) => {
     await previous;
+    const startedAt = monotonicMilliseconds();
     const reply = await callTool({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch: index === batches.length - 1 } });
     if (reply.isError) throw new Error(`Restore refused at batch ${index + 1} of ${batches.length}`);
-  }, Promise.resolve());
+    return monotonicMilliseconds() - startedAt;
+  }, Promise.resolve(0));
+  console.log(
+    `Final restore commit: ${records.length} records, ${importBatchBytes({ items: records })} bytes, ${Math.round(commitMilliseconds)} ms`,
+  );
 }
 
 function partialCountsOf({ counts }: { counts: Record<string, number> }): ExportCounts {
