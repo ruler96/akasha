@@ -18,7 +18,7 @@ export { BOXES_SCHEMA_SQL } from './boxes-schema';
 export { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
 export { SOURCES_INDEX_SCHEMA_SQL } from './sources-index-schema';
 export * from './chunk-judgment';
-export { CHUNK_JUDGMENT_SCHEMA_SQL, LEGACY_EDGE_ORIGINS_SQL } from './chunk-judgment-schema';
+export { CHUNK_JUDGMENT_SCHEMA_SQL, EDGE_ORIGIN_PROMPT_VERSION_SQL, LEGACY_EDGE_ORIGINS_SQL } from './chunk-judgment-schema';
 export * from './edge-origin';
 export * from './memory-edge-origin-repository';
 export * from './chunk-judgment-run';

@@ -37,9 +37,13 @@ UPDATE edge_origins_unified SET prompt_version = (
   SELECT j.prompt_version FROM edge_chunk_judgments j
   WHERE j.source_id = edge_origins_unified.source_id AND j.window_index = edge_origins_unified.window_index
     AND j.window_sha256 = edge_origins_unified.window_sha256
-  ORDER BY j.judged_at DESC
+  ORDER BY j.judged_at ASC, j.prompt_version ASC
   LIMIT 1
-) WHERE window_index IS NOT NULL;`;
+) WHERE window_index IS NOT NULL;
+CREATE TABLE edge_origin_version_guard (origin_without_version TEXT NOT NULL);
+INSERT INTO edge_origin_version_guard (origin_without_version)
+  SELECT NULL FROM edge_origins_unified WHERE window_index IS NOT NULL AND prompt_version IS NULL LIMIT 1;
+DROP TABLE edge_origin_version_guard;`;
 
 export const LEGACY_EDGE_ORIGINS_SQL = `INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256)
   SELECT id, source_id, NULL, NULL FROM edges;`;
