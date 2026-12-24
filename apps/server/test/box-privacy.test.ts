@@ -345,3 +345,21 @@ describe('a merged-away name never reveals box A to a box B grant', () => {
     expect(leaksOf({ response, markers: MARKERS })).toEqual([]);
   });
 });
+
+describe('a box B name resolves to box B only', () => {
+  const BOX_A_MARKERS = ['Marta Dias', CLIENT.slug, CLIENT.name, 'ALPHA_SECRET'];
+
+  it('a grant for box B asking for its own name gets that name and no box A fact or edge', async () => {
+    await linkMartasAcrossBoxes();
+    const response = await callToolWithGrant({
+      owner: primaryOwner(),
+      role: AgentRole.Owner,
+      allowedBoxes: [CAREER.slug],
+      name: Tool.Person,
+      args: { name: 'Marta D.', limit: SEARCH_LIMIT },
+    });
+    expect(toolError(response)).toBeNull();
+    expect(JSON.stringify(response)).toContain('Marta D.');
+    expect(leaksOf({ response, markers: BOX_A_MARKERS })).toEqual([]);
+  });
+});
