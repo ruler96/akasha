@@ -298,6 +298,7 @@ function forgetSource({ state, request }: { state: MemoryGraphState; request: Fo
       const survivingAlias = state.aliases.find((alias) => alias.entityId === entity.id && alias.originSourceId !== sourceId);
       if (survivingAlias === undefined) return;
       entity.canonicalName = survivingAlias.alias;
+      entity.originSourceId = survivingAlias.originSourceId;
     });
   state.aliases = state.aliases.filter((alias) => alias.originSourceId !== sourceId);
   const isOrphan = (entity: MemoryGraphEntity): boolean =>
