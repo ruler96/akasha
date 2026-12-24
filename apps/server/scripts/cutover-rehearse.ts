@@ -335,7 +335,9 @@ async function restoreRecords({ token, records }: { token: string; records: Lega
       isLastBatch: index === batches.length - 1,
     });
     if (reply.isError) throw new Error(`Restore refused at batch ${index + 1} of ${batches.length}`);
-    return monotonicMilliseconds() - startedAt;
+    const elapsedMilliseconds = monotonicMilliseconds() - startedAt;
+    console.log(`Restore batch ${index + 1} of ${batches.length} answered in ${Math.round(elapsedMilliseconds)} ms`);
+    return elapsedMilliseconds;
   }, Promise.resolve(0));
   console.log(
     `Final restore commit: ${records.length} records, ${importBatchBytes({ items: records })} bytes, ${Math.round(commitMilliseconds)} ms`,

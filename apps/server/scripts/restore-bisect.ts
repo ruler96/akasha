@@ -35,7 +35,8 @@ enum ScriptFlag {
   Batch = '--batch',
   Ref = '--ref',
   Repeat = '--repeat',
-  Prefix = '--prefix',
+  StartBatch = '--start-batch',
+  KeepServer = '--keep-server',
 }
 
 enum RoundOutcome {
@@ -211,10 +212,12 @@ async function issueOwnerToken({ persistDirectory }: { persistDirectory: string 
 async function outcomeOfRestore({
   token,
   records,
+  timeoutMilliseconds,
   attempt = 1,
 }: {
   token: string;
   records: LegacyRecord[];
+  timeoutMilliseconds: number | undefined;
   attempt?: number;
 }): Promise<RoundOutcome> {
   const body = JSON.stringify({
@@ -227,7 +230,7 @@ async function outcomeOfRestore({
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}` },
     body,
-    signal: abortAfterMilliseconds({ milliseconds: HANG_MILLISECONDS }),
+    signal: timeoutMilliseconds === undefined ? undefined : abortAfterMilliseconds({ milliseconds: timeoutMilliseconds }),
   }).then(
     (response) => response,
     (error: unknown) => (failureNameOf({ error }) === 'TimeoutError' ? RoundOutcome.TimedOut : RoundOutcome.Dropped),
@@ -235,7 +238,7 @@ async function outcomeOfRestore({
   if (!(reply instanceof Response)) return reply;
   if (reply.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     await waitMilliseconds({ milliseconds: retryAfterMillisecondsOf({ response: reply }) });
-    return outcomeOfRestore({ token, records, attempt: attempt + 1 });
+    return outcomeOfRestore({ token, records, timeoutMilliseconds, attempt: attempt + 1 });
   }
   const isRefused = await reply.text().then(
     (text) => reply.status !== TOO_MANY_REQUESTS_STATUS && (!reply.ok || REFUSED_PATTERN.test(text)),
@@ -256,10 +259,10 @@ async function restoredOutcomeOf({
   const prefixOutcome = await prefixBatches.reduce<Promise<RoundOutcome>>(async (pending, batch) => {
     const previous = await pending;
     if (previous !== RoundOutcome.Answered) return previous;
-    return outcomeOfRestore({ token, records: batch });
+    return outcomeOfRestore({ token, records: batch, timeoutMilliseconds: undefined });
   }, Promise.resolve(RoundOutcome.Answered));
   if (prefixOutcome !== RoundOutcome.Answered) return prefixOutcome;
-  return outcomeOfRestore({ token, records });
+  return outcomeOfRestore({ token, records, timeoutMilliseconds: HANG_MILLISECONDS });
 }
 
 function isHangOf({ outcome }: { outcome: RoundOutcome }): boolean {
@@ -279,6 +282,13 @@ function partOffsetOf({ record }: { record: LegacyRecord }): number {
   return part === null ? -1 : part.offset;
 }
 
+function titleBytesOf({ record }: { record: object }): string {
+  if (!('title' in record)) return 'none';
+  const { title } = record;
+  if (typeof title !== 'string') return 'none';
+  return String(byteLengthOf({ value: title }));
+}
+
 function completionLinesOf({ batches, probeIndex }: { batches: LegacyRecord[][]; probeIndex: number }): string[] {
   const probe = batches[probeIndex];
   if (probe === undefined) return [];
@@ -293,7 +303,8 @@ function completionLinesOf({ batches, probeIndex }: { batches: LegacyRecord[][];
     const partsInProbe = probeParts.filter((record) => partKeyOf({ record }) === key).length;
     if (!probe.includes(last)) return `partial: kind=${first.record} parts=${parts.length} partsInProbe=${partsInProbe}`;
     const [joined] = joinExportTextParts({ records: parts as ExportRecord[] });
-    return `completes: kind=${first.record} parts=${parts.length} partsInProbe=${partsInProbe} bytes=${byteLengthOf({ value: joined })}`;
+    if (joined === undefined) return `key ${key}: join produced no record`;
+    return `completes: kind=${first.record} parts=${parts.length} partsInProbe=${partsInProbe} joinedBytes=${byteLengthOf({ value: joined })} titleBytes=${titleBytesOf({ record: joined })}`;
   });
 }
 
@@ -302,11 +313,13 @@ async function outcomeOf({
   stateDirectory,
   records,
   prefixBatches = [],
+  keepServerOnHang = false,
 }: {
   serverDirectory: string;
   stateDirectory: string;
   records: LegacyRecord[];
   prefixBatches?: LegacyRecord[][];
+  keepServerOnHang?: boolean;
 }): Promise<RoundOutcome> {
   const persistDirectory = mkdtempSync(join(stateDirectory, 'persist-'));
   await applyMigrations({ serverDirectory, persistDirectory });
@@ -320,15 +333,34 @@ async function outcomeOf({
       detached: true,
     },
   );
-  try {
-    await waitUntilServing({ attempt: 0 });
-    const token = await issueOwnerToken({ persistDirectory });
-    const outcome = await restoredOutcomeOf({ token, prefixBatches, records });
-    console.log(`probe: ${records.length} records, ${byteLengthOf({ value: records })} bytes -> ${outcome}`);
-    return outcome;
-  } finally {
+  const outcome = await probeServerOf({ server, persistDirectory, records, prefixBatches }).catch(async (error: unknown) => {
     await stopServer({ server });
+    throw error;
+  });
+  if (keepServerOnHang && isHangOf({ outcome })) {
+    console.log(`Server kept running: process group ${server.pid}, port ${REHEARSAL_PORT}, stop it with kill -9 -${server.pid}`);
+    return outcome;
   }
+  await stopServer({ server });
+  return outcome;
+}
+
+async function probeServerOf({
+  server,
+  persistDirectory,
+  records,
+  prefixBatches,
+}: {
+  server: ChildProcess;
+  persistDirectory: string;
+  records: LegacyRecord[];
+  prefixBatches: LegacyRecord[][];
+}): Promise<RoundOutcome> {
+  await waitUntilServing({ attempt: 0 });
+  const token = await issueOwnerToken({ persistDirectory });
+  const outcome = await restoredOutcomeOf({ token, prefixBatches, records });
+  console.log(`probe: ${records.length} records, ${byteLengthOf({ value: records })} bytes -> ${outcome}`);
+  return outcome;
 }
 
 async function repeatedOutcomesOf({ count, probe }: { count: number; probe: () => Promise<RoundOutcome> }): Promise<RoundOutcome[]> {
@@ -382,12 +414,14 @@ function countsOf({ records }: { records: LegacyRecord[] }): string {
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const exportPath = readFlagValue({ args, flag: ScriptFlag.Export });
+  const startBatchFlag = readFlagValue({ args, flag: ScriptFlag.StartBatch });
   const batchFlag = readFlagValue({ args, flag: ScriptFlag.Batch });
-  if (exportPath === null || batchFlag === null) throw new Error(USAGE_MESSAGE);
+  const selectedBatchFlag = startBatchFlag === null ? batchFlag : startBatchFlag;
+  if (exportPath === null || selectedBatchFlag === null) throw new Error(USAGE_MESSAGE);
   const refFlag = readFlagValue({ args, flag: ScriptFlag.Ref });
   const reference = refFlag === null ? DEFAULT_REFERENCE : refFlag;
   const batches = await restoreBatchesOf({ records: exportRecordsOf({ exportPath }), digest: serverRecordDigest });
-  const batch = batches[Number(batchFlag) - 1];
+  const batch = batches[Number(selectedBatchFlag) - 1];
   if (batch === undefined) throw new Error('No such batch in the export');
   const boxes = batch.filter((record) => record.record === ExportRecordKind.Box);
   const candidates = batch.filter((record) => record.record !== ExportRecordKind.Box);
@@ -396,7 +430,7 @@ async function main(): Promise<void> {
   const mainDirectory = join(stateDirectory, 'main');
   const serverDirectory = join(mainDirectory, 'apps', 'server');
   console.log(
-    `Batch ${batchFlag}: ${batch.length} records, ${byteLengthOf({ value: batch })} bytes (${boxes.length} boxes sent with every probe)`,
+    `Batch ${selectedBatchFlag}: ${batch.length} records, ${byteLengthOf({ value: batch })} bytes (${boxes.length} boxes sent with every probe)`,
   );
   await runCommand({ command: 'git', args: ['fetch', 'origin', 'main'], directory: REPOSITORY_DIRECTORY, failure: 'git fetch failed' });
   await runCommand({
@@ -420,11 +454,17 @@ async function main(): Promise<void> {
       );
       return;
     }
-    if (args.includes(ScriptFlag.Prefix)) {
-      const probeIndex = Number(batchFlag) - 1;
-      const outcome = await outcomeOf({ serverDirectory, stateDirectory, records: batch, prefixBatches: batches.slice(0, probeIndex) });
+    if (startBatchFlag !== null) {
+      const probeIndex = Number(selectedBatchFlag) - 1;
+      const outcome = await outcomeOf({
+        serverDirectory,
+        stateDirectory,
+        records: batch,
+        prefixBatches: batches.slice(0, probeIndex),
+        keepServerOnHang: args.includes(ScriptFlag.KeepServer),
+      });
       completionLinesOf({ batches, probeIndex }).forEach((line) => console.log(line));
-      console.log(`prefix of ${probeIndex} batches, probe ${batchFlag}: ${outcome}`);
+      console.log(`start batch ${selectedBatchFlag} (after ${probeIndex} batches): ${outcome}`);
       return;
     }
     const isFailing: Probe = async (subset) =>
