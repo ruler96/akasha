@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createOwner } from './owners';
 import { withBrain } from './brain';
 import {
-  copiesFromOtherBoxStatementOf,
+  sameLabelAcrossBoxesStatementOf,
+  sharedEvidenceAcrossBoxesStatementOf,
   RehearsalRelation,
   countOf,
   ignoredEdgeCountOf,
@@ -46,7 +47,8 @@ const PASSING_RESULT: RehearsalResult = {
   ignoredBefore: 0,
   ignoredAfter: 0,
   ownedAcrossBoxesAfter: 0,
-  copiesFromOtherBoxAfter: 0,
+  sharedEvidenceAfter: 0,
+  sameLabelAfter: 0,
   windowedWithoutVersion: null,
 };
 
@@ -124,9 +126,9 @@ describe('relationsOf', () => {
     expect(relations[RehearsalRelation.EdgesOwnedAcrossBoxes]).toBe(false);
   });
 
-  it('fails when a copy from another box still carries the original evidence or label', () => {
-    const relations = relationsOf({ result: resultOf({ copiesFromOtherBoxAfter: 1 }) });
-    expect(relations[RehearsalRelation.CopiesFromOtherBox]).toBe(false);
+  it('fails when an edge in another box shares evidence with an edge', () => {
+    const relations = relationsOf({ result: resultOf({ sharedEvidenceAfter: 1 }) });
+    expect(relations[RehearsalRelation.SharedEvidenceAcrossBoxes]).toBe(false);
   });
 
   it('fails when the ignored edge count changes across the move', () => {
@@ -195,56 +197,68 @@ const SHARED_EVIDENCE = 'Marta é a mãe do Dhyego';
 const OTHER_EVIDENCE = 'Vamos ao cinema no sábado';
 const FIRST_BOX = 1;
 const SECOND_BOX = 2;
+const FIRST_EDGE_ID = 1;
+const SECOND_EDGE_ID = 2;
+const PAIR_COUNT = 1;
+const NO_PAIR_COUNT = 0;
 
 type EdgeRow = { box: number; label: string | null; evidence: string | null };
+type PairCounts = { sharedEvidence: number; sameLabel: number };
 
-async function copiesCountOf({ rows }: { rows: EdgeRow[] }): Promise<number> {
+function totalOf({ row }: { row: { total: number } | undefined }): number {
+  return row === undefined ? NO_PAIR_COUNT : row.total;
+}
+
+async function pairCountsOf({ rows }: { rows: EdgeRow[] }): Promise<PairCounts> {
   const owner = await createOwner();
   return withBrain({
     owner,
     work: async (_database, storage) => {
       storage.sql.exec(EDGES_SCHEMA);
       rows.forEach((row, index) =>
-        storage.sql.exec(INSERT_EDGE_STATEMENT, index + 1, row.box, KINSHIP_RELATION, VALID_FROM, row.label, row.evidence),
+        storage.sql.exec(INSERT_EDGE_STATEMENT, index + FIRST_EDGE_ID, row.box, KINSHIP_RELATION, VALID_FROM, row.label, row.evidence),
       );
-      const [counted] = storage.sql.exec<{ total: number }>(copiesFromOtherBoxStatementOf({ edgesTable: COPY_CHECK_TABLE })).toArray();
+      const [evidence] = storage.sql
+        .exec<{ total: number }>(sharedEvidenceAcrossBoxesStatementOf({ edgesTable: COPY_CHECK_TABLE }))
+        .toArray();
+      const [label] = storage.sql.exec<{ total: number }>(sameLabelAcrossBoxesStatementOf({ edgesTable: COPY_CHECK_TABLE })).toArray();
       storage.sql.exec(DROP_EDGES_STATEMENT);
-      return counted === undefined ? 0 : counted.total;
+      return { sharedEvidence: totalOf({ row: evidence }), sameLabel: totalOf({ row: label }) };
     },
   });
 }
 
-describe('copies from another box', () => {
-  it('does not count two independent edges that only share a label', async () => {
+describe('text shared across boxes', () => {
+  it('does not fail on two independent edges that share only a label, and counts that pair as information', async () => {
     expect(
-      await copiesCountOf({
+      await pairCountsOf({
         rows: [
           { box: FIRST_BOX, label: SHARED_LABEL, evidence: SHARED_EVIDENCE },
           { box: SECOND_BOX, label: SHARED_LABEL, evidence: OTHER_EVIDENCE },
         ],
       }),
-    ).toBe(0);
+    ).toEqual({ sharedEvidence: NO_PAIR_COUNT, sameLabel: PAIR_COUNT });
   });
 
-  it('does not count two independent edges without label or evidence', async () => {
+  it('counts a pair of edges in different boxes with the same evidence as a leak', async () => {
     expect(
-      await copiesCountOf({
+      await pairCountsOf({
         rows: [
-          { box: FIRST_BOX, label: null, evidence: null },
+          { box: FIRST_BOX, label: SHARED_LABEL, evidence: SHARED_EVIDENCE },
+          { box: SECOND_BOX, label: null, evidence: SHARED_EVIDENCE },
+        ],
+      }),
+    ).toEqual({ sharedEvidence: PAIR_COUNT, sameLabel: NO_PAIR_COUNT });
+  });
+
+  it('does not count a copy without text, as the normalization makes it', async () => {
+    expect(
+      await pairCountsOf({
+        rows: [
+          { box: FIRST_BOX, label: SHARED_LABEL, evidence: SHARED_EVIDENCE },
           { box: SECOND_BOX, label: null, evidence: null },
         ],
       }),
-    ).toBe(0);
-  });
-
-  it('counts both edges when an edge is copied into another box with the same label and evidence', async () => {
-    expect(
-      await copiesCountOf({
-        rows: [
-          { box: FIRST_BOX, label: SHARED_LABEL, evidence: SHARED_EVIDENCE },
-          { box: SECOND_BOX, label: SHARED_LABEL, evidence: SHARED_EVIDENCE },
-        ],
-      }),
-    ).toBe(2);
+    ).toEqual({ sharedEvidence: NO_PAIR_COUNT, sameLabel: NO_PAIR_COUNT });
   });
 });
