@@ -122,9 +122,12 @@ describe('OpenRouter chunk edge extractor', () => {
   it('records the cost of a paid call that came back with no content, as the provider billed it', async () => {
     const outcome = await extractionOf({
       respond: () =>
-        new Response(JSON.stringify({ choices: [{ message: { content: null } }], usage: { cost: OPENROUTER_TEST_COST_USD } }), {
-          status: 200,
-        }),
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: null }, finish_reason: 'stop' }], usage: { cost: OPENROUTER_TEST_COST_USD } }),
+          {
+            status: 200,
+          },
+        ),
     }).outcome;
     expect(outcome).toEqual({
       reason: EdgeExtractionFailureReason.InvalidResponse,

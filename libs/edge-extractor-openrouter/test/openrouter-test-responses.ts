@@ -1,9 +1,19 @@
+import { OpenRouterFinishReason } from '../src/openrouter-enums';
+
 export const OPENROUTER_TEST_BASE_URL = 'https://openrouter.test/api/v1';
 export const OPENROUTER_TEST_API_KEY = 'fake-key-for-tests';
 export const OPENROUTER_TEST_COST_USD = 0.002;
 
-export function completionOf({ content, costUsd }: { content: string; costUsd: number }): Response {
-  return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { cost: costUsd } }), {
+export function completionOf({
+  content,
+  costUsd,
+  finishReason = OpenRouterFinishReason.Stop,
+}: {
+  content: string;
+  costUsd: number;
+  finishReason?: OpenRouterFinishReason;
+}): Response {
+  return new Response(JSON.stringify({ choices: [{ message: { content }, finish_reason: finishReason }], usage: { cost: costUsd } }), {
     status: 200,
     headers: { 'content-type': 'application/json' },
   });

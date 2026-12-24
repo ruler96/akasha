@@ -1,3 +1,8 @@
+export enum OpenRouterFinishReason {
+  Stop = 'stop',
+  Length = 'length',
+}
+
 export enum OpenRouterDataCollection {
   Deny = 'deny',
 }

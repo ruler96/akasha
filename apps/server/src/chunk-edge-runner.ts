@@ -39,6 +39,11 @@ import { sha256Hex } from './sha256-hex';
 const EDGE_SOURCE_MISSING_ERROR = 'source not found';
 const EDGE_DAILY_CAP_REACHED_ERROR = 'daily spend cap reached';
 const EDGE_TOTAL_LIMIT_REACHED_ERROR = 'total spend limit reached';
+const UNKNOWN_COST_LABEL_SUFFIX = ':unknown-cost';
+const NON_RETRYABLE_REASONS: EdgeExtractionFailureReason[] = [
+  EdgeExtractionFailureReason.InvalidResponse,
+  EdgeExtractionFailureReason.Truncated,
+];
 
 enum JobStep {
   Continue = 'Continue',
@@ -93,8 +98,13 @@ type EdgeRunEnvironment = {
   ownerEdgeCeiling: OwnerEdgeCeiling;
 };
 
-function failureLabelOf({ outcome }: { outcome: { reason: EdgeExtractionFailureReason; invalidPath: string | null } }): string {
-  return outcome.invalidPath === null ? outcome.reason : `${outcome.reason}:${outcome.invalidPath}`;
+function failureLabelOf({
+  outcome,
+}: {
+  outcome: { reason: EdgeExtractionFailureReason; invalidPath: string | null; costUsd: number | null };
+}): string {
+  const label = outcome.invalidPath === null ? outcome.reason : `${outcome.reason}:${outcome.invalidPath}`;
+  return outcome.costUsd === null ? `${label}${UNKNOWN_COST_LABEL_SUFFIX}` : label;
 }
 
 function isoOf({ milliseconds }: { milliseconds: number }): string {
@@ -209,7 +219,8 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: -jobReservationUsd });
     throw error;
   });
-  await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: outcome.costUsd - jobReservationUsd });
+  const chargedCostUsd = outcome.costUsd === null ? jobReservationUsd : outcome.costUsd;
+  await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day, costUsd: chargedCostUsd - jobReservationUsd });
   const isEdgeWriteDue = outcome.status === ChunkRunStatus.Judged || outcome.chunks.length > 0;
   const edgeOperations = isEdgeWriteDue
     ? await writer.operationsOf({
@@ -231,7 +242,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
       attempts: job.attempts,
       lastError: null,
-      costUsd: outcome.costUsd,
+      costUsd: chargedCostUsd,
       at,
     });
     return JobStep.Continue;
@@ -242,29 +253,29 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Skip }),
       attempts: job.attempts,
       lastError: null,
-      costUsd: outcome.costUsd,
+      costUsd: chargedCostUsd,
       at,
     });
     return JobStep.Continue;
   }
   if (outcome.reason === EdgeExtractionFailureReason.Unauthorized) {
-    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: failureLabelOf({ outcome }), costUsd: outcome.costUsd, at });
+    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: failureLabelOf({ outcome }), costUsd: chargedCostUsd, at });
     return JobStep.Stop;
   }
   const attempts = job.attempts + 1;
-  const isRetryable = outcome.reason !== EdgeExtractionFailureReason.InvalidResponse && attempts < EDGE_MAX_ATTEMPTS;
+  const isRetryable = !NON_RETRYABLE_REASONS.includes(outcome.reason) && attempts < EDGE_MAX_ATTEMPTS;
   if (!isRetryable) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),
       attempts,
       lastError: failureLabelOf({ outcome }),
-      costUsd: outcome.costUsd,
+      costUsd: chargedCostUsd,
       at,
     });
     return JobStep.Continue;
   }
-  await edgeJobs.defer({ id: job.id, attempts, lastError: failureLabelOf({ outcome }), costUsd: outcome.costUsd, at });
+  await edgeJobs.defer({ id: job.id, attempts, lastError: failureLabelOf({ outcome }), costUsd: chargedCostUsd, at });
   await pause({ milliseconds: edgeRetryDelayMillisecondsOf({ attempts, random }), signal: new AbortController().signal });
   return JobStep.Continue;
 }
