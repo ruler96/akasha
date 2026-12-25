@@ -98,7 +98,7 @@ describe('brainConnectionOf callTool', () => {
 
   it('rejects an untrusted notice without its block', async () => {
     const outcome = await countOutcomeOf({ fetcher: answeringWith(textResult(`${UNTRUSTED_NOTICE}\nno block here`)) });
-    expect(outcome).toMatchObject({ errorName: expect.any(String) });
+    expect(outcome).toMatchObject({ errorName: 'Error', message: 'Server answered without its content block' });
     expect('value' in outcome).toBe(false);
   });
 });
