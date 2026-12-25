@@ -30,6 +30,12 @@
     "count": 1
   },
   {
+    "file": "apps/server/src/adapters/extractor-adapter.ts",
+    "rule": "adapter-prompt-content",
+    "owner": "T",
+    "count": 1
+  },
+  {
     "file": "apps/server/src/adapters/handoff-attachment-blobs.ts",
     "rule": "adapter-dependency",
     "owner": "T",
@@ -60,12 +66,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/client-metadata.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/client.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
@@ -88,12 +88,6 @@
     "rule": "vendor-vocabulary",
     "owner": "T",
     "count": 2
-  },
-  {
-    "file": "apps/server/test/entities.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
   },
   {
     "file": "apps/server/test/env.d.ts",
@@ -126,12 +120,6 @@
     "count": 2
   },
   {
-    "file": "apps/server/test/media-verifier.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/page-locale.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
@@ -144,69 +132,15 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/typesafe-fake.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/verify-sources.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 4
-  },
-  {
     "file": "apps/server/test/worker-test-config.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
-    "count": 4
-  },
-  {
-    "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",
-    "rule": "adapter-dependency",
-    "owner": "P",
-    "count": 1
+    "count": 3
   },
   {
     "file": "tools/cli/src/local-preparer.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/e2e/src/fake-jev-answers.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/e2e/src/jev-stub.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 5
-  },
-  {
-    "file": "tools/e2e/src/jev-transport.e2e.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 8
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "processor",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 5
   }
 ]

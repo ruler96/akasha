@@ -11,14 +11,13 @@ import {
   verifierDivergences,
 } from '@akasha/core';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
-import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from '../client';
 import { queryBrain } from '../brain';
 import { primaryOwner } from '../owners';
 import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
 import { verifierKeyOf } from '../../src/verifier-key';
-import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../typesafe-fake';
+import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../verifier-fake';
 
 type Registration = { sourceId: string; divergences: string[] };
 
@@ -27,7 +26,9 @@ describe('Jev verifier through the worker', () => {
     const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, fetcher: fetch, url: VERIFIER_SYSTEM_ONE_URL }),
+      clock: systemClock,
+      fetcher: fetch,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
       pause: async () => undefined,
     }).verify({
       text: 'Ask for the painting quote.',
