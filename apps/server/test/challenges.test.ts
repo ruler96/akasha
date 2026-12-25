@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { AgentRole, systemClock } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consumeChallenge, saveChallenge, type ChallengeRecord } from '../src/challenges';
@@ -11,7 +11,7 @@ import { countRows } from './invite-client';
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
 const CLOCKED_AT_MILLISECONDS = Date.UTC(2026, 11, 21, 12);
 const OWNER_ID = '0b9c4a8e-7f3d-4c52-9a1e-6d2f8b3c5e71';
-const store = challengeStoreOf({ directory: env.DIRECTORY });
+const store = challengeStoreOf({ directory: testEnvironment.DIRECTORY });
 const DETAILS: ChallengeRecord = { kind: ChallengeKind.Registration, binding: 'binding-one', ownerId: OWNER_ID, displayName: 'Maria' };
 
 describe('webauthn challenges in the directory', () => {
@@ -25,13 +25,13 @@ describe('webauthn challenges in the directory', () => {
     const before = await countRows({ table: 'challenges' });
     await requestSignInOptions({ url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }), role: AgentRole.Owner });
     expect(await countRows({ table: 'challenges' })).toBe(before + 1);
-    const keys = await env.OAUTH_KV.list({ prefix: 'challenge' });
+    const keys = await testEnvironment.OAUTH_KV.list({ prefix: 'challenge' });
     expect(keys.keys).toEqual([]);
   });
 
   it('expire a fixed time after the injected clock reads, not after the wall clock', async () => {
     await saveChallenge({ store, challenge: 'clocked-challenge', details: DETAILS, clock: { now: () => CLOCKED_AT_MILLISECONDS } });
-    const row = await env.DIRECTORY.prepare('SELECT expires_at AS expiresAt FROM challenges WHERE challenge = ?')
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT expires_at AS expiresAt FROM challenges WHERE challenge = ?')
       .bind('clocked-challenge')
       .first<{ expiresAt: string }>();
     expect(row?.expiresAt).toBe(new Date(CLOCKED_AT_MILLISECONDS + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString());
@@ -78,7 +78,7 @@ describe('webauthn challenges in the directory', () => {
       await consumeChallenge({ store, clock: systemClock, challenge: 'old-challenge', kind: DETAILS.kind, binding: DETAILS.binding }),
     ).toBeNull();
     await saveChallenge({ store, clock: systemClock, challenge: 'new-challenge', details: DETAILS });
-    const rows = await env.DIRECTORY.prepare('SELECT challenge FROM challenges').all<{ challenge: string }>();
+    const rows = await testEnvironment.DIRECTORY.prepare('SELECT challenge FROM challenges').all<{ challenge: string }>();
     expect(rows.results.map((row) => row.challenge)).toEqual(['new-challenge']);
     expect(
       await consumeChallenge({ store, clock: systemClock, challenge: 'new-challenge', kind: DETAILS.kind, binding: DETAILS.binding }),

@@ -1,4 +1,4 @@
-import { env, SELF } from 'cloudflare:test';
+import { testEnvironment, testWorker } from './adapters/test-worker';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { directoryStoreOf } from '../src/adapters/d1-directory-store';
@@ -16,7 +16,7 @@ const UNKNOWN_APPROVAL_ID_LENGTH = 43;
 describe('the invite page language', () => {
   it('reads the browser language and serves the Portuguese text with no fallback', async () => {
     const { token } = await seedOpenInvite({ ownerId: null });
-    const response = await SELF.fetch(inviteUrl({ token, step: '' }), { headers: { 'accept-language': PORTUGUESE_ACCEPT_LANGUAGE } });
+    const response = await testWorker.fetch(inviteUrl({ token, step: '' }), { headers: { 'accept-language': PORTUGUESE_ACCEPT_LANGUAGE } });
     const page = await response.text();
     expect(page).toContain('<html lang="pt-BR">');
     expect(page).toContain('<title>Crie sua chave de acesso</title>');
@@ -24,7 +24,7 @@ describe('the invite page language', () => {
 
   it('declares en-US and records the no-text fallback for a language with no catalogue', async () => {
     const { token } = await seedOpenInvite({ ownerId: null });
-    const response = await SELF.fetch(inviteUrl({ token, step: '' }), { headers: { 'accept-language': FRENCH_ACCEPT_LANGUAGE } });
+    const response = await testWorker.fetch(inviteUrl({ token, step: '' }), { headers: { 'accept-language': FRENCH_ACCEPT_LANGUAGE } });
     const page = await response.text();
     expect(page).toContain(`${ENGLISH_LANG} ${FALLBACK_ATTRIBUTE}>`);
     expect(page).toContain('<title>Create your passkey</title>');
@@ -33,7 +33,7 @@ describe('the invite page language', () => {
 
 describe('the invalid invite page language', () => {
   it('serves the Portuguese title and body for an unknown invite', async () => {
-    const response = await SELF.fetch(inviteUrl({ token: 'unknown-invite-token', step: '' }), {
+    const response = await testWorker.fetch(inviteUrl({ token: 'unknown-invite-token', step: '' }), {
       headers: { 'accept-language': PORTUGUESE_ACCEPT_LANGUAGE },
     });
     const page = await response.text();
@@ -58,7 +58,7 @@ describe('the invalid approval page language', () => {
 
 describe('the approval page language', () => {
   it('uses the owner stored locale: a Portuguese owner gets the Portuguese text', async () => {
-    await directoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
+    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).setOwnerLocale({
       ownerId: primaryOwner().ownerId,
       locale: 'pt-BR',
       timeZone: 'America/Sao_Paulo',
@@ -73,7 +73,7 @@ describe('the approval page language', () => {
   });
 
   it('uses the owner stored locale: a French owner gets the no-text fallback', async () => {
-    await directoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
+    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).setOwnerLocale({
       ownerId: primaryOwner().ownerId,
       locale: 'fr-FR',
       timeZone: 'Europe/Paris',
@@ -84,7 +84,7 @@ describe('the approval page language', () => {
   });
 
   it('uses the owner stored locale: an en-US owner gets no fallback', async () => {
-    await directoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
+    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).setOwnerLocale({
       ownerId: primaryOwner().ownerId,
       locale: 'en-US',
       timeZone: 'UTC',
