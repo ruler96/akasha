@@ -1,7 +1,7 @@
-import { systemClock } from '@akasha/core';
 import { failureMessageOf } from './arguments';
 import { issueLocalTokenOf } from './token-local-command';
 import { httpFetchOf, passkeyAuthenticatorFactoryOf, systemRandomOf } from './adapters/node-adapters';
+import { systemClockOf } from './adapters/system-clock-adapter';
 import { serverDatabaseOf } from './adapters/server-tooling';
 import { serverRecordDigest } from '../src/sha256-hex';
 
@@ -19,7 +19,7 @@ issueLocalTokenOf({
     database,
     random,
     digest: serverRecordDigest,
-    clock: systemClock,
+    clock: systemClockOf(),
     authenticators: passkeyAuthenticatorFactoryOf(),
   },
 })

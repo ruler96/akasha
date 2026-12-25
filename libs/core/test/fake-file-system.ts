@@ -112,6 +112,7 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
       requireDirectory({ directories, path });
       return { size: 0, modifiedMilliseconds: clock() };
     },
+    existsOf: async ({ path }) => files.has(path) || directories.has(path),
     writeText: async ({ path, text, mode, disposition }) => storeBytes({ path, bytes: ENCODER.encode(text), mode, disposition }),
     writeBytes: async ({ path, bytes, mode, disposition }) => storeBytes({ path, bytes, mode, disposition }),
     setMode: async ({ path, mode }) => {
