@@ -2,11 +2,9 @@ import { HTTP_BAD_REQUEST, LOOPBACK_HOST, OAuthParameter } from '@akasha/client'
 import { CALLBACK_PATH, HTTP_NOT_FOUND } from './auth-constants';
 import { CommandFailure } from './command-failure';
 import { ListenerLifetime, outputTextOf, OutputTextKey, PortBinding, type LoopbackListener } from '@akasha/core';
+import type { StartCallbackServer } from './types/callback-server.types';
 
 const HTTP_OK = 200;
-
-export type CallbackServer = { redirectUri: string; code: Promise<string>; close: () => void };
-export type StartCallbackServer = (input: { state: string; timeoutMilliseconds: number; locale: string }) => Promise<CallbackServer>;
 
 export function callbackServerStarterOf({ listen }: { listen: LoopbackListener }): StartCallbackServer {
   return async ({ state, timeoutMilliseconds, locale }) => {
