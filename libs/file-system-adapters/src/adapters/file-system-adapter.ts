@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
 import { chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, utimes, writeFile, type FileHandle } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
@@ -72,6 +73,7 @@ export function nodeFileSystemOf(): FileSystem {
       await mkdir(path, mode === null ? { recursive: true } : { recursive: true, mode });
     },
     makeTemporaryDirectory: ({ parent, prefix }) => mkdtemp(join(parent, prefix)),
+    temporaryParent: () => tmpdir(),
     listNames: ({ path }) => readdir(path),
     entriesOf: async ({ path }) =>
       (await readdir(path, { withFileTypes: true })).map((entry) => ({
