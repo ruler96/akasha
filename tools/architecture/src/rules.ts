@@ -1097,8 +1097,16 @@ export function vendorHostViolationsOf({
   if (!isVendorScope || !SOURCE_PATTERN.test(file) || !isProductionSource({ file }) || isInAdapter) return [];
   if (VENDOR_HOST_LIST_FILES.includes(file)) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
+    .filter((node) => !isInDisclosureRegistry({ node }))
     .flatMap((node) => registeredVendorHostsOf({ node }))
     .map((host) => ({ file, rule: Rule.Host, detail: `${host}: ${VENDOR_HOST_DETAIL}` }));
+}
+
+const DISCLOSURE_TYPE_NAME = 'ExternalProcessorDisclosure';
+
+function isInDisclosureRegistry({ node }: { node: ts.Node }): boolean {
+  const declaration = ts.findAncestor(node, ts.isVariableDeclaration);
+  return declaration?.type !== undefined && identifierNamesOf({ node: declaration.type }).includes(DISCLOSURE_TYPE_NAME);
 }
 
 function registeredVendorHostsOf({ node }: { node: ts.Node }): string[] {
@@ -2242,7 +2250,7 @@ const PROSE_PATTERN = /[A-Za-z]+ [A-Za-z]+/;
 
 function isUserTextScope({ file }: { file: string }): boolean {
   if (!file.startsWith(CLI_SOURCE_PREFIX) || TEST_PATTERN.test(file)) return false;
-  if (CLI_TEXT_EXEMPT_FILES.includes(file)) return false;
+  if (CLI_TEXT_EXEMPT_FILES.includes(file) || SRC_ADAPTERS_FOLDER_PATTERN.test(file)) return false;
   return !file.slice(CLI_SOURCE_PREFIX.length).startsWith(FAKE_MODULE_PREFIX);
 }
 

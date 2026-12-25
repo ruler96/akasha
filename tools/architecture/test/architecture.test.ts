@@ -867,6 +867,20 @@ describe('vendor host rule', () => {
     ).toBe(1);
     expect(vendorHostViolationsOf({ file: 'libs/core/src/planted.ts', text: OPENROUTER_TEXT, adapterDirectories: [] }).length).toBe(1);
   });
+  it('allows the vendor host as a value of a disclosure registry entry', () => {
+    const text = [
+      'export const DISCLOSURES: Record<ExternalProcessor, ExternalProcessorDisclosure> = {',
+      "  [ExternalProcessor.OpenRouter]: { where: 'openrouter.ai', hosts: ['https://openrouter.ai/api/v1'] },",
+      '};',
+    ].join('\n');
+    expect(vendorHostViolationsOf({ file: 'libs/processors/src/planted-registry.ts', text, adapterDirectories: [] })).toEqual([]);
+  });
+
+  it('flags the vendor host in a typed record that is not the disclosure registry', () => {
+    const text = ['export const OTHER: Record<string, string> = {', "  url: 'https://openrouter.ai/api/v1',", '};'].join('\n');
+    expect(vendorHostViolationsOf({ file: 'libs/processors/src/planted-other.ts', text, adapterDirectories: [] }).length).toBe(1);
+  });
+
   it('allows the vendor host inside an adapters folder', () => {
     expect(
       vendorHostViolationsOf({ file: 'tools/benchmark/src/adapters/planted-adapter.ts', text: OPENROUTER_TEXT, adapterDirectories: [] }),
@@ -1334,6 +1348,22 @@ describe('user-facing text in the command line', () => {
       userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const t = outputTemplateOf({ key, locale, values }).text;' }),
     ).toEqual([]);
     expect(userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const line = `${status}: ${sourceId}`;' })).toEqual([]);
+  });
+
+  it('allows a machine format in an adapters folder of the command line', () => {
+    expect(
+      userTextViolationsOf({
+        file: 'tools/cli/src/adapters/launchd-plist.ts',
+        text: 'const header = \'<?xml version="1.0" encoding="UTF-8"?>\';',
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags the same machine format outside an adapters folder', () => {
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/launchd-plist.ts', text: 'const header = \'<?xml version="1.0" encoding="UTF-8"?>\';' })
+        .length,
+    ).toBe(1);
   });
 
   it('ignores type literals, test files, test doubles, markdown export content and the launchd plist', () => {
