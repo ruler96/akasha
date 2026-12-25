@@ -24,12 +24,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/scripts/cutover-rehearse-command.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "apps/server/scripts/cutover-rehearse-input.ts",
     "rule": "type-file",
     "owner": "R",
@@ -63,7 +57,7 @@
     "file": "apps/server/scripts/script-ports.ts",
     "rule": "type-file",
     "owner": "R",
-    "count": 6
+    "count": 8
   },
   {
     "file": "apps/server/scripts/token-local-command.ts",
@@ -382,6 +376,60 @@
     "rule": "type-file",
     "owner": "T",
     "count": 1
+  },
+  {
+    "file": "apps/server/test/brain-recovery-route.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/test/challenges.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/test/config.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "T",
+    "count": 2
+  },
+  {
+    "file": "apps/server/test/connection-approval-clock.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/test/isolation.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/test/media-extraction.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/test/owner-deletion.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "T",
+    "count": 5
+  },
+  {
+    "file": "apps/server/test/owner-tools.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/test/refresh-reuse.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "T",
+    "count": 2
   },
   {
     "file": "libs/core/src/audit-log.ts",
@@ -997,6 +1045,12 @@
   },
   {
     "file": "tools/benchmark/src/benchmark-arguments.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/benchmark-arguments.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 1
@@ -1050,6 +1104,12 @@
     "count": 1
   },
   {
+    "file": "tools/benchmark/src/paths.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/benchmark/src/persona.ts",
     "rule": "type-file",
     "owner": "N",
@@ -1069,13 +1129,43 @@
   },
   {
     "file": "tools/benchmark/src/verifier-benchmark.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/verifier-benchmark.ts",
     "rule": "type-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/docker/fake-akasha-server.ts",
+    "rule": "adapter-folder-import",
     "owner": "N",
     "count": 1
   },
   {
     "file": "tools/cli/docker/groups.ts",
     "rule": "type-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/docker/scenarios.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/docker/tcp-forwarder.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/account-commands.ts",
+    "rule": "adapter-folder-import",
     "owner": "N",
     "count": 1
   },
@@ -1176,6 +1266,12 @@
     "count": 1
   },
   {
+    "file": "tools/cli/src/media-client.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/src/media-client.ts",
     "rule": "type-file",
     "owner": "N",
@@ -1194,10 +1290,22 @@
     "count": 2
   },
   {
+    "file": "tools/cli/src/progress.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/src/progress.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 2
+  },
+  {
+    "file": "tools/cli/src/provider-fetch.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/cli/src/rendition-attach.ts",
@@ -1212,6 +1320,18 @@
     "count": 2
   },
   {
+    "file": "tools/cli/src/retry-fetcher.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/session-lock.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/src/session-lock.ts",
     "rule": "type-file",
     "owner": "N",
@@ -1222,6 +1342,12 @@
     "rule": "type-file",
     "owner": "N",
     "count": 2
+  },
+  {
+    "file": "tools/cli/src/session.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/cli/src/session.ts",
@@ -1246,6 +1372,12 @@
     "rule": "type-file",
     "owner": "N",
     "count": 2
+  },
+  {
+    "file": "tools/cli/src/watch-batches.test.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/cli/src/watch-changes.ts",
@@ -1286,6 +1418,12 @@
   {
     "file": "tools/cli/src/watch-plan.ts",
     "rule": "type-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-run.ts",
+    "rule": "adapter-folder-import",
     "owner": "N",
     "count": 1
   },
@@ -1374,10 +1512,22 @@
     "count": 3
   },
   {
+    "file": "tools/recall-eval/src/commands.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/recall-eval/src/fake-mcp.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 2
+  },
+  {
+    "file": "tools/recall-eval/src/gateway.ts",
+    "rule": "adapter-folder-import",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/recall-eval/src/gateway.ts",
