@@ -1,4 +1,3 @@
-import { callTool, ToolRefusedError, type Fetcher } from '@akasha/client';
 import { join } from 'node:path';
 import {
   type AnyRestoreRecord,
@@ -12,7 +11,10 @@ import {
   type FileSystem,
   type RecordDigestPort,
   Tool,
+  ToolRefusedError,
+  type BrainConnection,
   type ExportFormat,
+  type Fetcher,
 } from '@akasha/core';
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
@@ -132,6 +134,7 @@ export async function planRestore({
 export async function runRestore({
   session,
   fetcher,
+  brain,
   preparation,
   state,
   report,
@@ -143,6 +146,7 @@ export async function runRestore({
 }: {
   session: Session;
   fetcher: Fetcher;
+  brain: BrainConnection;
   preparation: RestorePreparation;
   state: ImportState;
   report: RestoreReport;
@@ -164,22 +168,22 @@ export async function runRestore({
       const current = await previous;
       const key = batchKeyOf({ index });
       if (current.state.completed.includes(key)) return current;
-      const answer = await callTool({
-        session,
-        fetcher,
-        name: Tool.RestoreRecords,
-        toolArguments: {
-          records: batch,
-          format: preparation.format,
-          isLastBatch: index === preparation.batches.length - 1,
-          restart: index === 0 && isRestarting,
-        },
-        answer: restoreAnswerSchema,
-      }).catch(async (error: unknown) => {
-        if (!(error instanceof ToolRefusedError)) throw error;
-        await saveState({ lock, path: statePath, state: { ...current.state, restoreRefused: true }, fileSystem });
-        throw new CommandFailure({ key: OutputTextKey.RestoreRefused, values: { reason: error.message }, cause: error });
-      });
+      const answer = await brain
+        .callTool({
+          name: Tool.RestoreRecords,
+          toolArguments: {
+            records: batch,
+            format: preparation.format,
+            isLastBatch: index === preparation.batches.length - 1,
+            restart: index === 0 && isRestarting,
+          },
+          parse: (value) => restoreAnswerSchema.parse(value),
+        })
+        .catch(async (error: unknown) => {
+          if (!(error instanceof ToolRefusedError)) throw error;
+          await saveState({ lock, path: statePath, state: { ...current.state, restoreRefused: true }, fileSystem });
+          throw new CommandFailure({ key: OutputTextKey.RestoreRefused, values: { reason: error.message }, cause: error });
+        });
       const next = { ...current.state, completed: [...current.state.completed, key] };
       await saveState({ lock, path: statePath, state: next, fileSystem });
       progress.update({
