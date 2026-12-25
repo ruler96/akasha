@@ -10,6 +10,7 @@ import {
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
 import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
+import type { BarrelOrigins } from './types/barrel-origins.types';
 
 export enum Rule {
   Import = 'import',
@@ -2657,8 +2658,6 @@ export function ratchetEntriesOf({ violations }: { violations: Violation[] }): R
 
 const ADAPTER_BARREL_IMPORT_DETAIL = 'imports a name of another package adapters folder through its barrel';
 const END_TO_END_FOLDER_PATTERN = /(^|\/)e2e\//;
-
-type BarrelOrigins = Map<string, Map<string, string>>;
 
 function exportedNameOf({ statement }: { statement: ts.Statement }): string | null {
   if (ts.isEnumDeclaration(statement) || ts.isInterfaceDeclaration(statement)) return statement.name.text;
