@@ -1,4 +1,4 @@
-export type LaunchAgentArguments = { label: string; programArguments: string[]; logPath: string };
+import type { LaunchAgentArguments } from './types/watch-launchd.types';
 
 function xmlTextOf({ text }: { text: string }): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

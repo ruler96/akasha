@@ -1,11 +1,11 @@
 import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity, boxScopeOf } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { DEFAULT_PATH_DEPTH, MAX_PATH_DEPTH, MAX_RESULTS_LIMIT, NAME_MAX_LENGTH } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { ENTITY_NOT_FOUND_MESSAGE, resolveReadEntity } from './entities';
 import { errorResult, resultWithSource } from './envelope';
 import { relationshipView } from './relationships';

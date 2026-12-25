@@ -2,6 +2,8 @@ import {
   ChunkKind,
   ExportRecordKind,
   Tool,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
   restoreBatchesOf,
   restoreLegacyRecordSchema,
   type ChunkJudgmentTally,
@@ -14,11 +16,12 @@ import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { bytesSha256Hex, serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
-import { issueOwnerTokens, refreshOwnerTokensInto, type OwnerTokens } from './owner-tokens';
+import { issueOwnerTokens, refreshOwnerTokensInto } from './owner-tokens';
+import { type OwnerTokens } from './types/owner-tokens.types';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFlagValue } from './flags';
-import type { ReadOnlyDatabase, ServerScriptPorts } from './script-ports';
+import { type ReadOnlyDatabase, type ServerScriptPorts } from './types/script-ports.types';
 import { applyMigrations, pauseSignal, runCommand, stopServerOf, waitUntilServing, LOCAL_SERVER_BINARY } from './server-harness';
 import {
   ExportInputFile,
@@ -33,8 +36,8 @@ import {
   sendWithRefreshOf,
   sendWithRetriesOf,
   UnauthorizedRequestError,
-  type ExportManifest,
 } from './cutover-rehearse-input';
+import { type ExportManifest } from './types/cutover-rehearse-input.types';
 import {
   SAME_LABEL_ACROSS_BOXES_STATEMENT,
   SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT,
@@ -48,9 +51,8 @@ import {
   relationsOf,
   reportLinesOf,
   windowedOriginsWithoutVersionOf,
-  type ExportCounts,
-  type RehearsalResult,
 } from './cutover-rehearse-report';
+import { type ExportCounts, type RehearsalResult } from './types/cutover-rehearse-report.types';
 
 export const FAILING_EXIT_CODE = 1;
 
@@ -103,7 +105,6 @@ const EXPORT_PROBE_LIMIT = 1;
 const UNTRUSTED_OPENING = `<${UNTRUSTED_TAG} `;
 const UNTRUSTED_CLOSING = `\n</${UNTRUSTED_TAG}>`;
 const TAG_END = '>\n';
-const TOO_MANY_REQUESTS_STATUS = 429;
 const MAX_RATE_LIMIT_ATTEMPTS = 5;
 const REQUEST_TIMEOUT_SECONDS = 120;
 const BATCH_RETRY_LIMIT = 3;
@@ -117,8 +118,6 @@ const toolReplySchema = z.object({
 });
 
 const exportPageSchema = z.object({ counts: z.record(z.string(), z.number()).nullable() });
-
-const UNAUTHORIZED_STATUS = 401;
 
 type ToolReply = { isError: boolean; text: string };
 
@@ -249,14 +248,14 @@ async function callTool({
   console.log(
     `${name} attempt ${attempt} answered ${response.status} in ${Math.round(ports.stopwatch.monotonicMilliseconds() - startedAt)} ms`,
   );
-  if (response.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
+  if (response.status === HTTP_TOO_MANY_REQUESTS_STATUS_CODE && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     const waitingMilliseconds = retryAfterMillisecondsOf({ response });
     await response.arrayBuffer();
     console.log(`${name} rate limited on attempt ${attempt}; waiting ${waitingMilliseconds} ms before attempt ${attempt + 1}`);
     await ports.pause({ milliseconds: waitingMilliseconds, signal: pauseSignal });
     return callTool({ ports, origin, token, name, args, attempt: attempt + 1 });
   }
-  if (response.status === UNAUTHORIZED_STATUS)
+  if (response.status === HTTP_UNAUTHORIZED_STATUS_CODE)
     throw new UnauthorizedRequestError(`${name} refused with HTTP 401: ${await response.text()}`);
   if (!response.ok) throw new Error(`${name} refused with HTTP ${response.status}: ${await response.text()}`);
   const reply = toolReplySchema.parse(

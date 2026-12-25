@@ -36,7 +36,7 @@ import {
   type UnifiedEntityNames,
   type EntityRequest,
 } from '@akasha/core';
-import type { EdgeWriter, EdgeChunk } from './chunk-edge-runner';
+import { type EdgeWriter, type EdgeChunk } from './types/chunk-edge-runner.types';
 import { chunkEdgeOperationsOf } from './edge-origin-operations';
 import { attachEntityNameOperation, ensureEntities, nameDecisionOf, targetOfName, visibleNamesOf } from './entities';
 import { todayIsoDate } from './time';

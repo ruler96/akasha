@@ -43,6 +43,7 @@ export enum Rule {
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
   TypeFile = 'type-file',
+  LocalTypeFile = 'local-type-file',
   AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
   Locale = 'locale',
@@ -2039,6 +2040,29 @@ function isTypeOwnerFile({ file }: { file: string }): boolean {
   return file.endsWith(TYPES_FILE_SUFFIX) || file.endsWith(PORT_FILE_SUFFIX) || file.endsWith(DECLARATION_FILE_SUFFIX);
 }
 
+const RECORD_TYPE_NAME = 'Record';
+const LOCAL_TYPE_DETAIL = 'data type declared outside a types folder; move it to a types file';
+
+export function localTypeFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (TEST_PATTERN.test(file) || TYPES_FOLDER_PATTERN.test(file) || isTypeOwnerFile({ file })) return [];
+  return sourceOf({ file, text })
+    .statements.filter((statement) => !isExportedStatement({ statement }) && isLocalDataTypeDeclaration({ statement }))
+    .map(() => ({ file, rule: Rule.LocalTypeFile, detail: LOCAL_TYPE_DETAIL }));
+}
+
+function isLocalDataTypeDeclaration({ statement }: { statement: ts.Statement }): boolean {
+  if (ts.isInterfaceDeclaration(statement)) return true;
+  return ts.isTypeAliasDeclaration(statement) && isObjectShapeOf({ node: statement.type });
+}
+
+function isObjectShapeOf({ node }: { node: ts.TypeNode }): boolean {
+  if (ts.isTypeLiteralNode(node)) return true;
+  if (ts.isTypeReferenceNode(node)) return ts.isIdentifier(node.typeName) && node.typeName.text === RECORD_TYPE_NAME;
+  if (ts.isParenthesizedTypeNode(node)) return isObjectShapeOf({ node: node.type });
+  if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node)) return node.types.some((member) => isObjectShapeOf({ node: member }));
+  return false;
+}
+
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file)) return [];
   const source = sourceOf({ file, text });
@@ -2388,6 +2412,7 @@ function typeScriptViolationsOf({
     ...rootContentViolationsOf({ file, text, compositionRoots }),
     ...promptFileViolationsOf({ file, text }),
     ...typeFileViolationsOf({ file, text }),
+    ...localTypeFileViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),
     ...userTextViolationsOf({ file, text }),

@@ -1,5 +1,5 @@
 import type { ChunkVectorCache, SourceVectorCache, BackfillOutcome } from './types/source-vectors.types';
-import type { Clock } from './clock';
+import type { Clock } from './clock-port';
 import {
   EMBEDDING_BATCH_BUDGET_MILLISECONDS,
   EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS,
@@ -20,11 +20,12 @@ import {
 } from './constants';
 import type { BoxScope } from './types/boxes.types';
 import { withProviderBudget } from './deadline';
-import { EmbedOutcomeKind, type Embedder } from './embedder';
-import type { Pause } from './pause';
+import { EmbedOutcomeKind } from './embedder';
+import type { Embedder } from './embedder-port';
+import type { Pause } from './pause-port';
 import { chunkText, decodeQuantizedVector, quantizeVector } from './source-chunks';
 import { nextLocalMidnightMilliseconds } from './locale';
-import type { OwnerTimeZone } from './owner-time-zone';
+import type { OwnerTimeZone } from './owner-time-zone-port';
 import { SpendCapReachedError } from './spend-ledger';
 import type { EmbeddedChunkVector, EmbeddingBackfill, UnembeddedSource } from './embedding-backfill-port';
 import type { IndexedChunk, VectorIndex } from './vector-index-port';

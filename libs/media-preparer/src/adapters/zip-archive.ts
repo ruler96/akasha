@@ -1,5 +1,6 @@
 import { crc32, inflateRawSync } from 'node:zlib';
 import type { ArchiveLimits, ArchiveReading } from '../types/zip-archive.types';
+import type { CentralRecord } from '../types/zip-archive.types';
 
 const LOCAL_HEADER_SIGNATURE = 0x04034b50;
 const CENTRAL_HEADER_SIGNATURE = 0x02014b50;
@@ -28,16 +29,6 @@ export enum ArchiveSkipReason {
 }
 
 export class ArchiveRejectedError extends Error {}
-
-type CentralRecord = {
-  name: string;
-  method: number;
-  crc: number;
-  compressedSize: number;
-  declaredSize: number;
-  externalAttributes: number;
-  localOffset: number;
-};
 
 function endRecordOffsetOf({ bytes }: { bytes: Buffer }): number {
   const signature = Buffer.alloc(4);

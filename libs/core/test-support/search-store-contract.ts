@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AgentRole, Domain, SearchKind, Sensitivity, TermMatch, VECTOR_CHUNK_CURSOR_START, boxScopeOf, type GrantScope } from '../src';
-import type { SearchStore, SeedBox } from './search-store';
+import type { SearchStore, SeedBox } from './types/search-store.types';
 
 const MODEL = 'contract-model';
 const NOW = 1_000;

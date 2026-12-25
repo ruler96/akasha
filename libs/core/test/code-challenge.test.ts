@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ByteEncoding, textOfBytes } from '../src/byte-text';
 import { createCodeChallenge, createState } from '../src/code-challenge';
-import type { Random } from '../src/random';
-import type { RecordDigestPort } from '../src/record-digest';
+import type { Random } from '../src/random-port';
+import type { RecordDigestPort } from '../src/record-digest-port';
 
 const RFC_VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 const RFC_CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
