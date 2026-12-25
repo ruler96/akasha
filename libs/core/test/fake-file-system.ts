@@ -88,6 +88,7 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
     writeText: async ({ path, text, mode, disposition }) => storeBytes({ path, bytes: ENCODER.encode(text), mode, disposition }),
     writeBytes: async ({ path, bytes, mode, disposition }) => storeBytes({ path, bytes, mode, disposition }),
     setMode: async ({ path, mode }) => {
+      if (directories.has(path)) return;
       files.set(path, { ...requireFile({ files, path }), mode });
     },
     setModifiedTime: async ({ path, at }) => {

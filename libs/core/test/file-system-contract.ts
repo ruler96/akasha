@@ -120,6 +120,13 @@ export function describeFileSystemContract({
       });
     });
 
+    it('sets the mode of a directory it created', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const directory = `${root}/owned`;
+      await fileSystem.makeDirectory({ path: directory, mode: null });
+      await expect(fileSystem.setMode({ path: directory, mode: DIRECTORY_MODE })).resolves.toBeUndefined();
+    });
+
     it('creates nested directories and lists their names', async () => {
       const { fileSystem, root } = await createWorkspace();
       const directory = `${root}/a/b`;
