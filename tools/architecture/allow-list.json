@@ -7,13 +7,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/constants.ts",
-    "rule": "host",
-    "detail": "container",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/sha256-hex.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
@@ -59,34 +52,6 @@
     "file": "apps/server/test/client.ts",
     "rule": "processor",
     "detail": "../src/adapters/oauth-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/hybrid-search.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/media-extraction.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/media-preparation.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/media-vision.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/pause-adapter",
     "area": "server",
     "adr": "0030"
   },
@@ -147,14 +112,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/verification-language.ts",
-    "rule": "locale",
-    "detail": "pt-BR",
-    "area": "core",
-    "adr": "0038",
-    "removedBy": "L6"
-  },
-  {
     "file": "libs/core/test/client-harness.test.ts",
     "rule": "import",
     "detail": "node:fs",
@@ -184,32 +141,10 @@
     "removedBy": "L6"
   },
   {
-    "file": "tools/benchmark/src/rules-baseline.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
     "file": "tools/cli/docker/scenarios.ts",
     "rule": "system-default",
     "detail": "systemClock",
     "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/docs-check/src/constants.ts",
-    "rule": "locale",
-    "detail": "en-US",
-    "area": "docs-check",
-    "adr": "0038",
-    "removedBy": "L7"
-  },
-  {
-    "file": "tools/docs-check/src/harness-consistency.test.ts",
-    "rule": "import",
-    "detail": "../../architecture/src/rules",
-    "area": "docs-check",
     "adr": "0030"
   },
   {

@@ -1,7 +1,7 @@
 import { VerificationLocale } from './locale';
 
 export enum VerificationLanguage {
-  Portuguese = 'pt-BR',
+  Portuguese = VerificationLocale.PortugueseBrazil,
   English = 'en',
 }
 

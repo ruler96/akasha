@@ -1,12 +1,7 @@
 import { systemClock } from '@akasha/core';
 import { nodeRetryAdapters } from './adapters/node-adapters';
-import {
-  REQUEST_TIMEOUT_MILLISECONDS,
-  TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
-  providerFetcherOf,
-  callToolText,
-  type Fetcher,
-} from '@akasha/client';
+import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, providerFetcherOf, type Fetcher } from '@akasha/client';
+import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
@@ -124,9 +119,9 @@ describe('session', () => {
       fetcher: server.fetcher,
       clock: () => now,
     });
-    await callToolText({ session, fetcher, name: 'status', toolArguments: {} });
+    await brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} });
     now = ACCESS_LIFETIME_SECONDS * 1000 - MINUTE_MILLISECONDS / 2;
-    await callToolText({ session, fetcher, name: 'status', toolArguments: {} });
+    await brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} });
     const mcpAuthorizations = server.requests.filter(({ path }) => path === '/mcp').map(({ authorization }) => authorization);
     expect(mcpAuthorizations).toEqual(['Bearer access-1', 'Bearer access-2']);
     expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
@@ -144,7 +139,7 @@ describe('session', () => {
       fetcher: server.fetcher,
     });
     server.revokeAccessTokens();
-    const text = await callToolText({ session, fetcher, name: 'status', toolArguments: {} });
+    const text = await brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} });
     expect(text).toContain('untrusted_content');
     const mcpAuthorizations = server.requests.filter(({ path }) => path === '/mcp').map(({ authorization }) => authorization);
     expect(mcpAuthorizations).toEqual(['Bearer access-1', 'Bearer access-2']);
@@ -162,7 +157,9 @@ describe('session', () => {
       fetcher: server.fetcher,
     });
     server.rejectAccessTokens();
-    await expect(callToolText({ session, fetcher, name: 'status', toolArguments: {} })).rejects.toThrow('akasha login');
+    await expect(brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })).rejects.toThrow(
+      'akasha login',
+    );
     expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
   });
 
@@ -254,7 +251,7 @@ describe('session', () => {
       fetcher: server.fetcher,
     });
     server.revokeAccessTokens();
-    await Promise.all([1, 2, 3].map(() => callToolText({ session, fetcher, name: 'status', toolArguments: {} })));
+    await Promise.all([1, 2, 3].map(() => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })));
     expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
   });
 
@@ -305,7 +302,7 @@ describe('session', () => {
       );
       server.revokeAccessTokens();
       const texts = await Promise.all(
-        opened.map(({ session, fetcher }) => callToolText({ session, fetcher, name: 'status', toolArguments: {} })),
+        opened.map(({ session, fetcher }) => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })),
       );
       expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
       expect(server.isGrantRevoked()).toBe(false);
