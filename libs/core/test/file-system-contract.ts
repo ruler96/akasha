@@ -78,6 +78,20 @@ export function describeFileSystemContract({
       expect(lines).toEqual(['first', 'second', '', 'third']);
     });
 
+    it('reports whether a file or a directory exists', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await fileSystem.writeText({
+        path: `${root}/present.txt`,
+        text: TEXT,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Follow,
+      });
+      expect(await fileSystem.existsOf({ path: `${root}/present.txt` })).toBe(true);
+      expect(await fileSystem.existsOf({ path: root })).toBe(true);
+      expect(await fileSystem.existsOf({ path: `${root}/absent.txt` })).toBe(false);
+    });
+
     it('reports a missing file as ENOENT', async () => {
       const { fileSystem, root } = await createWorkspace();
       await expect(fileSystem.readText({ path: `${root}/absent.txt`, symlinkPolicy: SymlinkPolicy.Follow })).rejects.toMatchObject({
