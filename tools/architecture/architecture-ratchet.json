@@ -84,12 +84,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/adapters/d1-directory-store.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 4
-  },
-  {
     "file": "apps/server/src/adapters/extractor-adapter.ts",
     "rule": "adapter-dependency",
     "owner": "T",
@@ -120,40 +114,10 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/adapters/owner-deletion-store.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/timing-safe-comparer-adapter.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/authorization.ts",
     "rule": "local-type-file",
     "owner": "T",
     "count": 1
-  },
-  {
-    "file": "apps/server/src/budget.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/connection-approval.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/edge-entity-writer.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 2
   },
   {
     "file": "apps/server/src/index.ts",
@@ -163,12 +127,6 @@
   },
   {
     "file": "apps/server/src/invites.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/media-multipart.ts",
     "rule": "local-type-file",
     "owner": "T",
     "count": 1
@@ -193,12 +151,6 @@
   },
   {
     "file": "apps/server/src/owner-restore-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/owner-verification-tools.ts",
     "rule": "local-type-file",
     "owner": "T",
     "count": 1

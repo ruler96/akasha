@@ -1,13 +1,5 @@
 import { type OwnerDeletionStore, type OwnerDirectoryCounts } from '../types/owner-deletion.types';
-
-type OwnerDirectoryCountRow = {
-  passkeys: number;
-  invites: number;
-  connection_boxes: number;
-  box_approvals: number;
-  spent_refresh_tokens: number;
-  challenges: number;
-};
+import type { OwnerDirectoryCountRow } from '../types/owner-deletion-store.types';
 
 const SINGLE_CHANGE = 1;
 const COUNT_ROW_MISSING_MESSAGE = 'Owner directory count returned no row';

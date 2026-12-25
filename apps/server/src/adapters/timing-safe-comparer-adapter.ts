@@ -1,6 +1,5 @@
 import type { TimingSafeComparer } from '@akasha/core';
-
-type TimingSafeSubtleCrypto = SubtleCrypto & { timingSafeEqual(left: BufferSource, right: BufferSource): boolean };
+import type { TimingSafeSubtleCrypto } from '../types/timing-safe-comparer.types';
 
 export function systemTimingSafeComparer(): TimingSafeComparer {
   return {
