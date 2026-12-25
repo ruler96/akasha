@@ -1,4 +1,4 @@
-import { SELF } from 'cloudflare:test';
+import { testWorker } from './adapters/test-worker';
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -110,7 +110,7 @@ describe('hardening of the JSON and text answers', () => {
   });
 
   it('a refused sign-in carries the headers too', async () => {
-    const response = await SELF.fetch(`${RESOURCE_ADDRESS.replace('/mcp', '')}/unknown-route`);
+    const response = await testWorker.fetch(`${RESOURCE_ADDRESS.replace('/mcp', '')}/unknown-route`);
     expectHardenedHeaders({ response });
     expect(response.status).toBe(404);
   });
