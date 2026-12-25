@@ -52,6 +52,7 @@ import {
   productionTestImportViolationsOf,
   promptFileViolationsOf,
   typeFileViolationsOf,
+  localTypeFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
@@ -3267,5 +3268,98 @@ describe('prompt content in adapters comes from a port parameter', () => {
     const property = "export function build(options: { question: string }) {\n  return [{ role: 'user', content: options.question }];\n}";
     expect(promptFileViolationsOf({ file: adapterFile, text: destructured })).toEqual([]);
     expect(promptFileViolationsOf({ file: adapterFile, text: property })).toEqual([]);
+  });
+});
+
+describe('local type file rule', () => {
+  const SOURCE = 'libs/core/src/planted.ts';
+  const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number => localTypeFileViolationsOf({ file, text }).length;
+
+  it('counts a local object type alias', () => {
+    expect(countedOf({ text: 'type Planted = { id: string };' })).toBe(1);
+  });
+
+  it('does not count a local alias that is a union of string literals', () => {
+    expect(countedOf({ text: "type Kind = 'plain' | 'rich';" })).toBe(0);
+  });
+
+  it('counts a local interface', () => {
+    expect(countedOf({ text: 'interface Planted { id: string }' })).toBe(1);
+  });
+
+  it('counts a local union that has an object member', () => {
+    expect(countedOf({ text: 'type Planted = { id: string } | null;' })).toBe(1);
+  });
+
+  it('does not count a local union of references only', () => {
+    expect(countedOf({ text: 'type Planted = Alpha | Beta;' })).toBe(0);
+  });
+
+  it('counts a local intersection that has an object member', () => {
+    expect(countedOf({ text: 'type Planted = Base & { id: string };' })).toBe(1);
+  });
+
+  it('does not count a local intersection of references only', () => {
+    expect(countedOf({ text: 'type Planted = Alpha & Beta;' })).toBe(0);
+  });
+
+  it('counts a local Record alias, which is a map shape', () => {
+    expect(countedOf({ text: 'type Planted = Record<string, number>;' })).toBe(1);
+  });
+
+  it('counts a local union with a Record member', () => {
+    expect(countedOf({ text: 'type Planted = Record<Key, string> | null;' })).toBe(1);
+  });
+
+  it('does not count a local alias of a named type', () => {
+    expect(countedOf({ text: 'type Planted = AuditEntry;' })).toBe(0);
+  });
+
+  it('does not count a local alias of a generic instantiation', () => {
+    expect(countedOf({ text: 'type Planted = PreparationOutcome<ArrayBuffer>;' })).toBe(0);
+  });
+
+  it('does not count a local ReturnType alias', () => {
+    expect(countedOf({ text: 'type Planted = ReturnType<typeof make>;' })).toBe(0);
+  });
+
+  it('does not count a local typeof alias', () => {
+    expect(countedOf({ text: 'type Planted = typeof LIMIT;' })).toBe(0);
+  });
+
+  it('does not count a local z.infer alias', () => {
+    expect(countedOf({ text: 'type Planted = z.infer<typeof schema>;' })).toBe(0);
+  });
+
+  it('does not count a local indexed access alias', () => {
+    expect(countedOf({ text: "type Planted = Shape['id'];" })).toBe(0);
+  });
+
+  it('does not count a local mapped type alias', () => {
+    expect(countedOf({ text: 'type Planted = { [Key in Keys]: string };' })).toBe(0);
+  });
+
+  it('does not count a local conditional type alias', () => {
+    expect(countedOf({ text: "type Planted = Input extends string ? 'text' : 'other';" })).toBe(0);
+  });
+
+  it('does not count an exported type, which the type-file rule covers', () => {
+    expect(countedOf({ text: 'export type Planted = { id: string };' })).toBe(0);
+  });
+
+  it('exempts a types folder of a source root', () => {
+    expect(countedOf({ file: 'libs/core/src/types/planted.types.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+
+  it('exempts a port file', () => {
+    expect(countedOf({ file: 'libs/core/src/planted-port.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+
+  it('exempts a declaration file', () => {
+    expect(countedOf({ file: 'libs/core/src/planted.d.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+
+  it('exempts a test file', () => {
+    expect(countedOf({ file: 'libs/core/src/planted.test.ts', text: 'type Planted = { id: string };' })).toBe(0);
   });
 });
