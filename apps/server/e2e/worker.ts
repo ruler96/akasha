@@ -5,13 +5,11 @@ import { DurableBrainStore } from '../src/adapters/durable-brain-store';
 import { BrainCore } from '../src/brain-core';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { markerTextExtractorOf } from './adapters/marker-text-extractor';
+import { routedResponseOf } from './rows-route';
 
 export * from '../src/index';
 
-const ROWS_ROUTE = '/e2e/rows';
 const CLEAN_DECISION: VerificationDecision = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
-
-type RowsRequest = { ownerId: string; sql: string; params: SqlParameter[] };
 
 const cleanVerifier: Verifier = {
   verify: async () => ({ status: VerificationVerdictStatus.Decided, decision: CLEAN_DECISION }),
@@ -47,10 +45,13 @@ export class BrainStore extends DurableBrainStore {
 }
 
 export default {
-  async fetch(request: Request, env: Cloudflare.Env, context: ExecutionContext): Promise<Response> {
-    if (new URL(request.url).pathname !== ROWS_ROUTE) return index.fetch(request, env, context);
-    const { ownerId, sql, params } = await request.json<RowsRequest>();
-    const brain = env.BRAIN.get(env.BRAIN.idFromName(ownerId)) as unknown as BrainStore;
-    return Response.json(await brain.rows({ sql, params }));
+  fetch(request: Request, env: Cloudflare.Env, context: ExecutionContext): Promise<Response> {
+    return routedResponseOf({
+      request,
+      env,
+      context,
+      fallback: ({ request, env, context }) => index.fetch(request, env, context),
+      brainOf: ({ env, ownerId }) => env.BRAIN.get(env.BRAIN.idFromName(ownerId)) as unknown as BrainStore,
+    });
   },
 } satisfies ExportedHandler<Cloudflare.Env>;

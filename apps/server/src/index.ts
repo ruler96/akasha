@@ -81,19 +81,17 @@ import { storedOwnerTimeZoneOf } from './adapters/owner-time-zone-adapter';
 import { storedOwnerRelationshipReviewOf } from './adapters/owner-relationship-review-adapter';
 import { systemPause } from './adapters/pause-adapter';
 import { verifierKeyOf } from './verifier-key';
-import { RateLimiterUnavailableError, ownerLanguageOf } from '@akasha/core';
-import { DirectoryUnavailableError } from './directory';
+import { ownerLanguageOf } from '@akasha/core';
 import { DurableBrainStore } from './adapters/durable-brain-store';
 export { DurableBrainStore } from './adapters/durable-brain-store';
 import { BrainCore } from './brain-core';
 import type { BrainDependencies } from './brain-dependencies';
 import { createDurableDatabase } from './adapters/durable-sql-database';
-import { HttpStatus } from './enums';
 import { DurableMediaPreparationContainer } from './adapters/durable-media-preparation-container';
 import { MediaPreparationCore, type MediaPreparationCoreInput } from './media-preparation-core';
 import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
-import { textResponse, withHardenedHeaders } from './responses';
+import { unavailableResponseOf, withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
@@ -106,8 +104,6 @@ import {
 
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
-
-const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 
 export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPreparationPort | null {
   const namespace = env.MEDIA_PREPARER;
@@ -278,13 +274,7 @@ export default {
       random: systemRandom(),
       timingSafeComparer: systemTimingSafeComparer(),
       oauthServerOf: (input) => oauthServerOf({ env, ...input }),
-    }).catch((error: unknown) => {
-      if (error instanceof DirectoryUnavailableError)
-        return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
-      if (error instanceof RateLimiterUnavailableError)
-        return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
-      throw error;
-    });
+    }).catch((error: unknown) => unavailableResponseOf({ error }));
     return withHardenedHeaders({ response });
   },
 };
