@@ -1,5 +1,12 @@
-import { EdgeConfidence, JUDGED_CHUNK_KINDS, RelationKind, EDGE_VALID_FROM_PATTERN } from '@akasha/core';
-import { OPENROUTER_CHUNK_SCHEMA_NAME, OPENROUTER_EDGE_SCHEMA_NAME, OPENROUTER_JUDGE_SCHEMA_NAME } from './constants';
+import {
+  CHUNK_EDGE_RESPONSE_SCHEMA_NAME,
+  CHUNK_KIND_RESPONSE_SCHEMA_NAME,
+  EDGE_RESPONSE_SCHEMA_NAME,
+  JUDGED_CHUNK_KINDS,
+} from './constants';
+import { RelationKind } from './contract';
+import { EDGE_VALID_FROM_PATTERN } from './edge-response';
+import { EdgeConfidence } from './graph-enums';
 
 const edgeItemJsonSchema = {
   type: 'object',
@@ -17,7 +24,7 @@ const edgeItemJsonSchema = {
 };
 
 export const EDGE_RESPONSE_JSON_SCHEMA = {
-  name: OPENROUTER_EDGE_SCHEMA_NAME,
+  name: EDGE_RESPONSE_SCHEMA_NAME,
   strict: true,
   schema: {
     type: 'object',
@@ -30,7 +37,7 @@ export const EDGE_RESPONSE_JSON_SCHEMA = {
 };
 
 export const CHUNK_EDGE_RESPONSE_JSON_SCHEMA = {
-  name: OPENROUTER_CHUNK_SCHEMA_NAME,
+  name: CHUNK_EDGE_RESPONSE_SCHEMA_NAME,
   strict: true,
   schema: {
     type: 'object',
@@ -44,7 +51,7 @@ export const CHUNK_EDGE_RESPONSE_JSON_SCHEMA = {
 };
 
 export const CHUNK_KIND_RESPONSE_JSON_SCHEMA = {
-  name: OPENROUTER_JUDGE_SCHEMA_NAME,
+  name: CHUNK_KIND_RESPONSE_SCHEMA_NAME,
   strict: true,
   schema: {
     type: 'object',
