@@ -1,4 +1,5 @@
-import { DigestAlgorithm, FileEntryKind, WriteDisposition, type FileEntry, type FileSystem } from '../src/file-system';
+import { DigestAlgorithm, FileEntryKind, WriteDisposition, type FileSystem } from '../src/file-system';
+import type { FileEntry } from '../src/types/file-system.types';
 
 const ROOT_DIRECTORY = '/';
 const TEMPORARY_PARENT = ROOT_DIRECTORY;

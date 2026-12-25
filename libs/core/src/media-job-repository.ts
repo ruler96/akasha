@@ -1,5 +1,6 @@
+import type { HeldMediaJob } from './types/media-job-repository.types';
 import type { MediaJobStatus } from './media-extraction';
-import type { WriteOperation } from './unit-of-work';
+import type { WriteOperation } from './types/unit-of-work.types';
 import type {
   AttentionMediaJob,
   AwaitingAttachment,
@@ -10,9 +11,7 @@ import type {
   MediaJobWithMedia,
   PendingMediaJob,
   UnsupportedMediaJob,
-} from './media-job';
-
-export type HeldMediaJob = { sourceId: string; sha256: string; attempts: number; heldText: string | null; heldDecision: string | null };
+} from './types/media-job.types';
 
 export type MediaJobRepository = {
   registeredMedia({ sha256s }: { sha256s: string[] }): Promise<LinkableMedia[]>;

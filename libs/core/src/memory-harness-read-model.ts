@@ -1,8 +1,10 @@
-import type { BoxRecord, BoxScope } from './boxes';
+import type { MemorySource, MemoryEntity, MemoryHarnessState } from './types/memory-harness-read-model.types';
+import type { BoxScope } from './types/boxes.types';
 import { HIDDEN_OWNER_NAME } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { EnrichmentStatus, FactStatus, ReviewOrigin } from './graph-enums';
-import type { BoxCount, HarnessReadModel, ProposedCounts, RecentFact } from './harness-read-model';
+import type { HarnessReadModel } from './harness-read-model';
+import type { BoxCount, ProposedCounts, RecentFact } from './types/harness-read-model.types';
 import { isRowInBoxScope } from './memory-box-visibility';
 
 type MemoryBox = {
@@ -12,60 +14,6 @@ type MemoryBox = {
   sensitivity: Sensitivity;
   restricted: boolean;
   archived: boolean;
-};
-
-type MemorySource = {
-  id: string;
-  boxId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  injectionSuspected: boolean;
-  supersededBy: string | null;
-};
-
-type MemoryQueueItem = {
-  sourceId: string;
-  status: EnrichmentStatus;
-  boxId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-};
-
-type MemoryEntity = { id: number; canonicalName: string; boxId: number; domain: Domain; sensitivity: Sensitivity };
-
-type MemoryFact = {
-  id: number;
-  subjectEntityId: number;
-  predicate: string;
-  objectText: string;
-  validFrom: string;
-  validTo: string | null;
-  status: FactStatus;
-  sourceId: string;
-  boxId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-};
-
-type MemoryEdge = {
-  id: number;
-  fromEntityId: number;
-  toEntityId: number;
-  relation: string;
-  status: FactStatus;
-  reviewOrigin: ReviewOrigin;
-  boxId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-};
-
-export type MemoryHarnessState = {
-  boxes: BoxRecord[];
-  sources: MemorySource[];
-  queue: MemoryQueueItem[];
-  entities: MemoryEntity[];
-  facts: MemoryFact[];
-  edges: MemoryEdge[];
 };
 
 export function emptyMemoryHarnessState(): MemoryHarnessState {

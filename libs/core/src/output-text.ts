@@ -1,3 +1,4 @@
+import type { OutputText } from './types/output-text.types';
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from './locale';
 
 export enum OutputTextKey {
@@ -171,8 +172,6 @@ export enum OutputTextKey {
 export enum OutputFallbackReason {
   NoTextForLocale = 'no-text-for-locale',
 }
-
-export type OutputText = { text: string; usedLocale: string; reason: OutputFallbackReason | null };
 
 type OutputTexts = Record<OutputTextKey, string>;
 

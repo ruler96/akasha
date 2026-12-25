@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ExportRecordKind, type ExportRecord } from '../src/export-records';
+import { ExportRecordKind } from '../src/export-records';
+import type { ExportRecord } from '../src/types/export-records.types';
 import { RECORD_IDENTITY_FIELDS, restoreIdentityOf } from '../src/restore-identity';
 import { LegacyExportRecordKind } from '../src/restore-records';
 

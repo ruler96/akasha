@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
-import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const TOKEN_ROUTE = '/token';
 const FLOOD_ATTEMPTS = 80;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseEmailOf, type EmailPart } from './email';
+import { parseEmailOf } from './email';
+import type { EmailPart } from './types/email.types';
 
 function bytesOf({ text }: { text: string }): ArrayBuffer {
   return new TextEncoder().encode(text).buffer;

@@ -1,3 +1,4 @@
+import type { PassageSelection } from './types/source-passages.types';
 import {
   SEARCH_PREFIX_MIN_LENGTH,
   SOURCE_MATCH_MAP_MAX_ENTRIES,
@@ -11,10 +12,6 @@ import { contentTerms, escapeRegex, foldText, wholeWordRegex } from './text';
 const LINE_BREAK = '\n';
 const WORD_START_BOUNDARY = '(?<![\\p{L}\\p{N}])';
 const textEncoder = new TextEncoder();
-
-export type SourcePassage = { offset: number; text: string };
-
-export type PassageSelection = { matchCount: number; passages: SourcePassage[]; passagesLeftOut: number; otherMatchOffsets: number[] };
 
 type Match = { offset: number; length: number; term: string };
 
