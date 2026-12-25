@@ -29,13 +29,15 @@ export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; la
 
 export type AccountCapabilityPort = {
   listConnections: () => Promise<Connection[]>;
-  revokeConnection: ({ grantId }: { grantId: string }) => Promise<boolean>;
+  grantIds: () => Promise<string[]>;
+  revokeGrants: ({ grantIds }: { grantIds: string[] }) => Promise<void>;
   setUserLocale: ({ locale, timeZone }: { locale: string; timeZone: string }) => Promise<void>;
   setEdgeExtractionCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
   setRelationshipReview: ({ mode }: { mode: RelationshipReview }) => Promise<void>;
   setIgnoredChunkKinds: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => Promise<void>;
   listPasskeys: () => Promise<PasskeyListing[]>;
-  revokePasskey: ({ credentialIdPrefix }: { credentialIdPrefix: string }) => Promise<PasskeyRevocation>;
+  passkeyCredentialIds: () => Promise<string[]>;
+  deletePasskey: ({ credentialId }: { credentialId: string }) => Promise<boolean>;
 };
 
 export type ConnectionCapabilityPort = {
