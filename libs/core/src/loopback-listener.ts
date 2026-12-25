@@ -1,4 +1,5 @@
-export type LoopbackRequest = { url: URL; headerOf: (name: string) => string | null; text: string };
+import type { LoopbackRequest } from './types/loopback-listener.types';
+
 export type LoopbackReply = { status: number; text: string };
 type LoopbackServer = { port: number; close: () => void };
 

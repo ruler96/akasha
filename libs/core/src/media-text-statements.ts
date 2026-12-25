@@ -1,27 +1,15 @@
-import { AgentRole, type Domain, type Sensitivity } from './contract';
+import type { SourceTextRow, DivergenceWrite, ExtractedTextPlan } from './types/media-text-statements.types';
+import { AgentRole, type Sensitivity } from './contract';
 import { DATABASE_FALSE, DATABASE_TRUE, MEDIA_LABEL_HASH_LENGTH } from './constants';
-import type { AuditEntry } from './audit-log';
+
 import { AuditedTable, Divergence } from './graph-enums';
 import { assessIntake, openBoxFloorHoldReason } from './intake-floor';
 import type { VerificationDecision } from './verifier-port';
 import { MediaExtractionAction } from './media-extraction';
 import { SENSITIVITY_ORDER } from './policy';
-import { segmentsOf, type Excerpt } from './segments';
+import { segmentsOf } from './segments';
+import type { Excerpt } from './types/segments.types';
 import { verifierDivergences } from './verifier';
-
-export type SourceTextRow = {
-  sourceId: string;
-  contentHash: string;
-  text: string;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  boxSlug: string;
-  restricted: number;
-  divergences: string;
-  injectionSuspected: number;
-  isVerificationRequested: number;
-};
 
 type ExtractedAssessment = { isRaised: boolean; floor: Sensitivity; injectionSuspected: boolean };
 
@@ -55,15 +43,6 @@ export function holdReasonOf({ current, extracted }: { current: SourceTextRow; e
   if (!isHeld) return null;
   return openBoxFloorHoldReason({ floor: assessment.floor, boxSlug: current.boxSlug });
 }
-
-type DivergenceWrite = { sourceId: string; divergences: string[]; injectionSuspected: boolean };
-
-export type ExtractedTextPlan = {
-  text: { appended: string; excerpts: Excerpt[] };
-  verification: DivergenceWrite | null;
-  flag: DivergenceWrite | null;
-  audit: AuditEntry | null;
-};
 
 // NB ADR 0015: extracted text joins its source as one labelled block, indexed in the source's own box and never moving it.
 export function indexExtractedTextPlan({

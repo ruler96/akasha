@@ -120,13 +120,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/recall-eval/src/commands.ts",
-    "rule": "forbidden-api",
-    "detail": "process.env",
-    "area": "recall-eval",
-    "adr": "0030"
-  },
-  {
     "file": "libs/media-preparer/src/adapters/media-preparer.ts",
     "rule": "locale",
     "detail": "en",

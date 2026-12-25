@@ -1,3 +1,4 @@
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,12 +12,15 @@ async function folderWith({ files }: { files: Record<string, string> }): Promise
   return folder;
 }
 
+const fileSystem = nodeFileSystemOf();
+
 describe('runWatchCycleOf', () => {
   it('imports the new files into the folder box and remembers their hashes', async () => {
     const folder = await folderWith({ files: { 'receipt.pdf': 'receipt' } });
     const imported: { box: string; files: WatchedFile[] }[] = [];
 
     const result: WatchCycleResult = await runWatchCycleOf({
+      fileSystem,
       watch: { folder, box: 'home' },
       seen: {},
       importFiles: async ({ box, files }) => {
@@ -34,12 +38,13 @@ describe('runWatchCycleOf', () => {
 
   it('imports only the files not yet seen, and reports removed files without deleting anything', async () => {
     const folder = await folderWith({ files: { 'receipt.pdf': 'receipt' } });
-    const first = await runWatchCycleOf({ watch: { folder, box: 'home' }, seen: {}, importFiles: async () => [] });
+    const first = await runWatchCycleOf({ fileSystem, watch: { folder, box: 'home' }, seen: {}, importFiles: async () => [] });
     await rm(join(folder, 'receipt.pdf'));
     await writeFile(join(folder, 'other.txt'), 'other');
     const calls: number[] = [];
 
     const second = await runWatchCycleOf({
+      fileSystem,
       watch: { folder, box: 'home' },
       seen: first.seen,
       importFiles: async ({ files }) => {

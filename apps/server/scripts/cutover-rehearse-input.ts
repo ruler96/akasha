@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ExportManifest } from './types/cutover-rehearse-input.types';
 
 export enum ExportInputFile {
   Records = 'records.jsonl',
@@ -9,12 +10,10 @@ const JSON_LINES_SEPARATOR = '\n';
 
 const recordHeaderSchema = z.object({ record: z.string() });
 
-const manifestSchema = z.object({
+export const manifestSchema = z.object({
   counts: z.record(z.string(), z.number().int().nonnegative()),
   files: z.array(z.object({ path: z.string(), sha256: z.string(), bytes: z.number().int().nonnegative() })),
 });
-
-export type ExportManifest = z.infer<typeof manifestSchema>;
 
 export function manifestOf({ text }: { text: string }): ExportManifest {
   return manifestSchema.parse(JSON.parse(text));

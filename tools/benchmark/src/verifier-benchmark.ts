@@ -1,4 +1,4 @@
-import { VERIFIER_STRATEGY_NAME } from './adapters/constants';
+import { VERIFIER_STRATEGY_NAME } from './constants';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { VerificationDecodeStatus, type GoldItem, type VerificationAnswerCaller, type VerificationLanguage } from '@akasha/core';

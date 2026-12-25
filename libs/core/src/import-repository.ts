@@ -1,19 +1,7 @@
-import type { GrantScope } from './boxes';
-import type { Domain, Sensitivity } from './contract';
-import type { AuditEntry } from './audit-log';
+import type { CurrentSource, ProposedBySource, AcceptSelection } from './types/import-repository.types';
+import type { GrantScope } from './types/boxes.types';
 
-export type CurrentSource = { id: string; contentHash: string };
-
-export type ProposedBySource = {
-  sourceId: string;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  facts: number;
-  relationships: number;
-};
-
-export type AcceptSelection = { sourceIds: string[]; externalReferencePrefix: string | null };
+import type { AuditEntry } from './types/audit-log.types';
 
 export type ImportRepository = {
   currentSourceByReference({ boxId, externalReference }: { boxId: number; externalReference: string }): Promise<CurrentSource | null>;

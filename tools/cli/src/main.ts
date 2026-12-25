@@ -18,9 +18,10 @@ import {
   nodePauseOf,
   nodeRetryAdapters,
 } from './adapters/node-adapters';
-import { providerFetcherOf } from '@akasha/client';
+import { oauthClientOf, providerFetcherOf } from '@akasha/client';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
-import { dispatchCommand, type CommandDependencies } from './command-dispatch';
+import { dispatchCommand } from './command-dispatch';
+import type { CommandDependencies } from './types/command-dispatch.types';
 import { failureOutputOf } from './command-failure';
 import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
@@ -43,6 +44,7 @@ const keychain = createKeychain({
 const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
 const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
 const newProviderFetcher = () => providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() });
+const oauthClient = oauthClientOf();
 
 const dependencies: CommandDependencies = {
   clock,
@@ -55,6 +57,7 @@ const dependencies: CommandDependencies = {
   lock: processLock,
   attempts: processSessionLog,
   newProviderFetcher,
+  oauthClient,
   digest: recordDigest,
   startCallback: startCallbackServer,
   temporaryParent,
@@ -62,6 +65,7 @@ const dependencies: CommandDependencies = {
   estimateCostUsd: verifyCostEstimatorOf(),
   repeat: nodeRepeatOf(),
   pause: nodePauseOf(),
+  runner: runCommand,
 };
 
 dispatchCommand({ argv: process.argv.slice(2), dependencies }).catch(async (error: unknown) => {

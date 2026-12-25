@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEDIA_PREPARATION_PORT_ATTEMPTS, MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE } from '../src/constants';
-import { MediaPreparationCore, type PreparationContainer } from '../src/media-preparation-core';
+import { MediaPreparationCore } from '../src/media-preparation-core';
+import { type PreparationContainer } from '../src/types/media-preparation-core.types';
 
 const FORWARDED_BODY = 'forwarded';
 const FAILED_PROBES_BEFORE_READY = 2;

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, RelationKind, Sensitivity } from '../../src/contract';
-import { boxScopeOf, type GrantScope } from '../../src/boxes';
+import { boxScopeOf } from '../../src/boxes';
+import type { GrantScope } from '../../src/types/boxes.types';
 import { HIDDEN_OWNER_NAME } from '../../src/constants';
 import { FactStatus } from '../../src/graph-enums';
 import type { HarnessReadModel } from '../../src/harness-read-model';
