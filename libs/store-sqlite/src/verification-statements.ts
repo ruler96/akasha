@@ -1,4 +1,4 @@
-import type { SqlStatement } from './sql-database';
+import type { SqlStatement } from '@akasha/core';
 
 export function sourceVerificationRequestedStatement({ sourceId, at }: { sourceId: string; at: string }): SqlStatement {
   return { sql: 'INSERT INTO source_verification (source_id, requested_at) VALUES (?, ?)', params: [sourceId, at] };
@@ -9,10 +9,6 @@ export function sourceVerifiedStatement({ sourceId, at }: { sourceId: string; at
     sql: 'INSERT INTO source_verification (source_id, requested_at, verified_at) VALUES (?, ?, ?) ON CONFLICT (source_id) DO UPDATE SET verified_at = excluded.verified_at',
     params: [sourceId, at, at],
   };
-}
-
-export function verificationRateLimitMessage({ retryAfterSeconds }: { retryAfterSeconds: number }): string {
-  return `Verification rate limit reached; try again in ${retryAfterSeconds} seconds`;
 }
 
 export function divergencesStatement({
