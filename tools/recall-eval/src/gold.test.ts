@@ -59,6 +59,26 @@ describe('gold mapping', () => {
     expect(idToText.get('source-empty')).toBe('');
   });
 
+  it('reads CRLF line endings and a last line without a newline as the same records', async () => {
+    const recordsPath = join(workspace, 'records.jsonl');
+    await writeFile(
+      recordsPath,
+      [
+        sourceRecord({ id: 'source-mortgage', externalReference: 'notes:house/mortgage.md', text: 'body' }),
+        sourceRecord({ id: 'source-trip', externalReference: 'notes:travel/trip.md', text: 'trip' }),
+      ].join('\r\n'),
+    );
+    const { referenceToIds, idToText } = await readSourceTexts({ recordsPath });
+    expect([...referenceToIds.entries()]).toEqual([
+      ['notes:house/mortgage.md', ['source-mortgage']],
+      ['notes:travel/trip.md', ['source-trip']],
+    ]);
+    expect([...idToText.entries()]).toEqual([
+      ['source-mortgage', 'body'],
+      ['source-trip', 'trip'],
+    ]);
+  });
+
   it('maps the gold paths to source ids and lists the paths no source carries', () => {
     const referenceToIds = new Map([['notes:house/mortgage.md', ['source-mortgage']]]);
     expect(buildGold({ questions: QUESTIONS, referenceToIds })).toEqual([
