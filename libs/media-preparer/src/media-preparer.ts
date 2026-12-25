@@ -72,7 +72,6 @@ import {
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
 import { archivePlanOf, ArchiveRejectedError, type ArchiveReader, type ArchiveReading } from '@akasha/core';
-import { readArchive } from './zip-archive';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = {
@@ -677,10 +676,12 @@ export function createMediaPreparation({
   run,
   imageConverter,
   textCeilingBytes,
+  read,
 }: {
   run: CommandRunner;
   imageConverter: ImageConverter;
   textCeilingBytes: number;
+  read: ArchiveReader;
 }): MediaPreparation {
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
@@ -689,7 +690,7 @@ export function createMediaPreparation({
     if (input.mime === MediaMime.Gif) return gifPreparation({ run: scoped, input });
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input, ceilingBytes: textCeilingBytes });
-    if (input.mime === MediaMime.Zip) return archiveRenditions({ input, read: readArchive });
+    if (input.mime === MediaMime.Zip) return archiveRenditions({ input, read });
     if (isConvertibleImage({ input }) || isOversizedImage({ input }))
       return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };
@@ -700,11 +701,13 @@ export function createMediaPreparer({
   run,
   imageConverter,
   textCeilingBytes,
+  read,
 }: {
   run: CommandRunner;
   imageConverter: ImageConverter;
   textCeilingBytes: number;
+  read: ArchiveReader;
 }): MediaPreparer {
-  const preparation = createMediaPreparation({ run, imageConverter, textCeilingBytes });
+  const preparation = createMediaPreparation({ run, imageConverter, textCeilingBytes, read });
   return async (input) => (await preparation(input)).renditions;
 }

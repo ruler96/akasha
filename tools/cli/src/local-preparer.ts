@@ -2,6 +2,7 @@ import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import { type CommandRunner } from '@akasha/core';
 import { createMediaPreparer, imageMagickProgramOf, magickImageConverter, MediaTool, programAliasRunnerOf, sipsImageConverter, type ImageConverter, type MediaPreparer } from '@akasha/media-preparer';
 import { Platform } from './auth-constants';
+import { readArchive } from '@akasha/media-preparer';
 
 function imageConverterOf({ run, platform }: { run: CommandRunner; platform: string }): ImageConverter {
   if (platform === Platform.Macos) return sipsImageConverter({ run });
@@ -11,7 +12,7 @@ function imageConverterOf({ run, platform }: { run: CommandRunner; platform: str
 export async function localPreparerOf({ run, platform }: { run: CommandRunner; platform: string }): Promise<MediaPreparer> {
   const magickProgram = await imageMagickProgramOf({ run });
   const aliasedRun = programAliasRunnerOf({ run, from: MediaTool.Magick, to: magickProgram });
-  return createMediaPreparer({
+  return createMediaPreparer({ read: readArchive,
     run: aliasedRun,
     imageConverter: imageConverterOf({ run: aliasedRun, platform }),
     textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,

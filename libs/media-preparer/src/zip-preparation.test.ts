@@ -8,6 +8,7 @@ import { createMediaPreparation } from './media-preparer';
 import { sipsImageConverter } from './image-converters';
 import { zipOf, STORED } from './zip-fixture';
 import { ArchiveSkipReason } from '@akasha/core';
+import { readArchive } from './zip-archive';
 
 const CHAT = '01/12/2026, 10:00 - Maria: Oi\nisso é um teste\n01/12/2026, 10:01 - João: Certo\n';
 const JPEG_BYTES = Buffer.from('ffd8ffe0', 'hex');
@@ -40,6 +41,7 @@ describe('archive preparation', () => {
       }),
     });
     const preparation = createMediaPreparation({
+      read: readArchive,
       textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: unusedRunner,
       imageConverter: sipsImageConverter({ run: unusedRunner }),
@@ -65,6 +67,7 @@ describe('archive preparation', () => {
       }),
     });
     const preparation = createMediaPreparation({
+      read: readArchive,
       textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: unusedRunner,
       imageConverter: sipsImageConverter({ run: unusedRunner }),
@@ -77,6 +80,7 @@ describe('archive preparation', () => {
   it('fails a zip that is not an archive, naming the reason', async () => {
     const input = await zipInputOf({ bytes: Buffer.concat([ZIP_HEADER, Buffer.from('not a zip at all')]) });
     const preparation = createMediaPreparation({
+      read: readArchive,
       textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: unusedRunner,
       imageConverter: sipsImageConverter({ run: unusedRunner }),
