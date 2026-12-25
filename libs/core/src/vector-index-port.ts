@@ -1,4 +1,4 @@
-import type { BoxScope } from './boxes';
+import type { BoxScope } from './types/boxes.types';
 
 export type IndexedChunk = { chunkId: string; sourceId: string; vector: string };
 

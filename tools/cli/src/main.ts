@@ -20,7 +20,8 @@ import {
 } from './adapters/node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
-import { dispatchCommand, type CommandDependencies } from './command-dispatch';
+import { dispatchCommand } from './command-dispatch';
+import type { CommandDependencies } from './types/command-dispatch.types';
 import { failureOutputOf } from './command-failure';
 import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
@@ -62,6 +63,7 @@ const dependencies: CommandDependencies = {
   estimateCostUsd: verifyCostEstimatorOf(),
   repeat: nodeRepeatOf(),
   pause: nodePauseOf(),
+  runner: runCommand,
 };
 
 dispatchCommand({ argv: process.argv.slice(2), dependencies }).catch(async (error: unknown) => {

@@ -1,3 +1,4 @@
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -26,12 +27,15 @@ async function folderWithReceipt(): Promise<{ folder: string; storePath: string 
   return { folder, storePath: join(await mkdtemp(join(tmpdir(), 'akasha-watch-store-')), 'watch.json') };
 }
 
+const fileSystem = nodeFileSystemOf();
+
 describe('watchCycleOfAll', () => {
   it('saves the imported state and keeps refused items pending when recording fails', async () => {
     const { folder, storePath } = await folderWithReceipt();
     const store = { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] };
 
     const outcome = await watchCycleOfAll({
+      fileSystem,
       locale: DEFAULT_LOCALE,
       store,
       storePath,
@@ -43,7 +47,7 @@ describe('watchCycleOfAll', () => {
 
     expect(outcome.recordFailure).toContain(RECORD_OFFLINE);
     expect(outcome.recordFailure).toContain('retried on the next cycle');
-    const saved = await loadWatchStore({ path: storePath });
+    const saved = await loadWatchStore({ fileSystem, path: storePath });
     expect(Object.keys(saved.seen)).toEqual([folder]);
     expect(saved.pending).toEqual([FONT_ITEM]);
   });
@@ -54,13 +58,21 @@ describe('watchCycleOfAll', () => {
     const recordItems = async (): Promise<void> => {
       throw new Error(RECORD_OFFLINE);
     };
-    const english = await watchCycleOfAll({ locale: DEFAULT_LOCALE, store, storePath, importFiles: async () => [FONT_ITEM], recordItems });
+    const english = await watchCycleOfAll({
+      fileSystem,
+      locale: DEFAULT_LOCALE,
+      store,
+      storePath,
+      importFiles: async () => [FONT_ITEM],
+      recordItems,
+    });
     expect(english.recordFailure).toBe(
       '1 not-imported pending report could not be sent to akasha: record offline. It is kept in watch state and retried on the next cycle.',
     );
     const portuguese = await watchCycleOfAll({
+      fileSystem,
       locale: PORTUGUESE_LOCALE,
-      store: await loadWatchStore({ path: storePath }),
+      store: await loadWatchStore({ fileSystem, path: storePath }),
       storePath,
       importFiles: async () => [],
       recordItems,
@@ -73,6 +85,7 @@ describe('watchCycleOfAll', () => {
   it('retries the pending items on the next cycle and clears them once recorded', async () => {
     const { folder, storePath } = await folderWithReceipt();
     await watchCycleOfAll({
+      fileSystem,
       locale: DEFAULT_LOCALE,
       store: { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] },
       storePath,
@@ -84,8 +97,9 @@ describe('watchCycleOfAll', () => {
     const recorded: NotImportedItem[][] = [];
 
     const outcome = await watchCycleOfAll({
+      fileSystem,
       locale: DEFAULT_LOCALE,
-      store: await loadWatchStore({ path: storePath }),
+      store: await loadWatchStore({ fileSystem, path: storePath }),
       storePath,
       importFiles: async () => [],
       recordItems: async ({ items }) => {
@@ -96,21 +110,22 @@ describe('watchCycleOfAll', () => {
     expect(recorded).toEqual([[FONT_ITEM]]);
     expect(outcome.recordFailure).toBeNull();
     expect(outcome.store.pending).toEqual([]);
-    expect(await loadWatchStore({ path: storePath })).toEqual(outcome.store);
+    expect(await loadWatchStore({ fileSystem, path: storePath })).toEqual(outcome.store);
   });
 });
 
 describe('watchCycleLoopOf', () => {
   it('survives an unreachable server, prints each failed cycle, and imports on the cycle the server is back', async () => {
     const { folder, storePath } = await folderWithReceipt();
-    await saveWatchStore({ path: storePath, store: { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] } });
+    await saveWatchStore({ fileSystem, path: storePath, store: { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] } });
     const failures: string[] = [];
     const importedNames: string[] = [];
     let importCalls = 0;
     const runCycle = async () =>
       watchCycleOfAll({
+        fileSystem,
         locale: DEFAULT_LOCALE,
-        store: await loadWatchStore({ path: storePath }),
+        store: await loadWatchStore({ fileSystem, path: storePath }),
         storePath,
         importFiles: async ({ files }) => {
           importCalls += 1;
