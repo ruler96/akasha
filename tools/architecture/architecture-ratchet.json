@@ -264,18 +264,6 @@
     "count": 2
   },
   {
-    "file": "libs/core/src/bounded-body.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/boxes.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/chunk-judgment-run.ts",
     "rule": "local-type-file",
     "owner": "R",
@@ -288,28 +276,10 @@
     "count": 1
   },
   {
-    "file": "libs/core/src/command-runner.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 3
-  },
-  {
-    "file": "libs/core/src/connection-boxes.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/email.ts",
     "rule": "local-type-file",
     "owner": "R",
     "count": 2
-  },
-  {
-    "file": "libs/core/src/embedder.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
   },
   {
     "file": "libs/core/src/export-records.ts",
@@ -318,20 +288,8 @@
     "count": 5
   },
   {
-    "file": "libs/core/src/fetcher.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/hybrid-sources.ts",
     "rule": "local-type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/image-dimensions.ts",
-    "rule": "type-file",
     "owner": "R",
     "count": 1
   },
@@ -340,24 +298,6 @@
     "rule": "local-type-file",
     "owner": "R",
     "count": 1
-  },
-  {
-    "file": "libs/core/src/locale.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/loopback-listener.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 3
-  },
-  {
-    "file": "libs/core/src/media-extraction.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 2
   },
   {
     "file": "libs/core/src/media-text-statements.ts",
@@ -378,12 +318,6 @@
     "count": 1
   },
   {
-    "file": "libs/core/src/memory-audit-log.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/memory-edge-job-repository.ts",
     "rule": "local-type-file",
     "owner": "R",
@@ -393,23 +327,11 @@
     "file": "libs/core/src/memory-entity-repository.ts",
     "rule": "local-type-file",
     "owner": "R",
-    "count": 3
-  },
-  {
-    "file": "libs/core/src/memory-entity-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
     "count": 1
   },
   {
     "file": "libs/core/src/memory-handoff-repository.ts",
     "rule": "local-type-file",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/memory-handoff-repository.ts",
-    "rule": "type-file",
     "owner": "R",
     "count": 1
   },
@@ -422,24 +344,6 @@
   {
     "file": "libs/core/src/output-text.ts",
     "rule": "local-type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/passkey-authenticator.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/prompts/verification-questions.prompt.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/retry-ports.ts",
-    "rule": "type-file",
     "owner": "R",
     "count": 1
   },
@@ -478,12 +382,6 @@
     "rule": "local-type-file",
     "owner": "R",
     "count": 5
-  },
-  {
-    "file": "libs/core/test-support/search-store.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 3
   },
   {
     "file": "tools/architecture/src/rules.ts",
