@@ -44,20 +44,50 @@ export function mergeRejectionsOf({ rejections }: { rejections: EdgeRejection[] 
 
 export type ChunkJudgmentIdentity = { model: string; promptVersion: string };
 
+export type JsonResponseSchema = { name: string; strict: boolean; schema: Record<string, unknown> };
+
 export type ChunkEdgeExtractor = {
   identity: ChunkJudgmentIdentity;
-  extract: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<ChunkEdgeExtraction | EdgeExtractionFailure>;
+  extract: ({
+    text,
+    language,
+    instructions,
+    responseSchema,
+  }: {
+    text: string;
+    language: VerificationLanguage;
+    instructions: string;
+    responseSchema: JsonResponseSchema;
+  }) => Promise<ChunkEdgeExtraction | EdgeExtractionFailure>;
 };
 
 export type ChunkKindJudgment = { kind: ChunkKind; costUsd: number };
 
 export type ChunkKindJudge = {
   identity: ChunkJudgmentIdentity;
-  judge: ({ text }: { text: string }) => Promise<ChunkKindJudgment | EdgeExtractionFailure>;
+  judge: ({
+    text,
+    instructions,
+    responseSchema,
+  }: {
+    text: string;
+    instructions: string;
+    responseSchema: JsonResponseSchema;
+  }) => Promise<ChunkKindJudgment | EdgeExtractionFailure>;
 };
 
 export type EdgeExtractor = {
-  extract: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<EdgeExtraction | EdgeExtractionFailure>;
+  extract: ({
+    text,
+    language,
+    instructions,
+    responseSchema,
+  }: {
+    text: string;
+    language: VerificationLanguage;
+    instructions: string;
+    responseSchema: JsonResponseSchema;
+  }) => Promise<EdgeExtraction | EdgeExtractionFailure>;
 };
 
 export function isEdgeExtractionFailure<T extends object>(result: T | EdgeExtractionFailure): result is EdgeExtractionFailure {

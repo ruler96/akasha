@@ -1,11 +1,12 @@
 import {
-  boxVisibility,
+  boxScopeOf,
   domainsAllowedFor,
   sensitivitiesAllowedFor,
   type GrantScope,
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { boxVisibilitySql } from './box-scope-sql';
 
 export function placeholders({ values }: { values: SqlParameter[] }): string {
   return values.map(() => '?').join(', ');
@@ -14,7 +15,7 @@ export function placeholders({ values }: { values: SqlParameter[] }): string {
 export function scopeCondition({ scope, prefix }: { scope: GrantScope; prefix: string }): SqlStatement {
   const domains = domainsAllowedFor({ role: scope.role });
   const sensitivities = sensitivitiesAllowedFor({ role: scope.role });
-  const visibility = boxVisibility({ scope, alias: 'visible_box.' });
+  const visibility = boxVisibilitySql({ boxScope: boxScopeOf({ scope }), alias: 'visible_box.' });
   return {
     sql: `${prefix}domain IN (${placeholders({ values: domains })}) AND ${prefix}sensitivity IN (${placeholders({ values: sensitivities })})
       AND ${prefix}box_id IN (SELECT visible_box.id FROM boxes visible_box WHERE ${visibility.sql})`,
