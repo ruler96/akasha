@@ -7,6 +7,7 @@ export type PreparationContainer = {
   setInactivityTimeout(milliseconds: number): Promise<void>;
   destroy(): Promise<void>;
   fetchPort(input: Request | string): Promise<Response>;
+  isReachable(): Promise<boolean>;
 };
 export type MediaPreparationCoreInput = { container: () => PreparationContainer | undefined; pause: Pause };
 export type MediaPreparationContainerPort = Pick<MediaPreparationCore, 'destroyInstance' | 'fetch'>;

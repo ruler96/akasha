@@ -72,18 +72,6 @@
     "count": 1
   },
   {
-    "file": "libs/client/src/adapters/oauth-client.ts",
-    "rule": "type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/client/src/adapters/protocol-client.ts",
-    "rule": "type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/client/src/adapters/request-signal.ts",
     "rule": "type-file",
     "owner": "P",
@@ -111,7 +99,7 @@
     "file": "libs/core/src/brain-connection.ts",
     "rule": "type-file",
     "owner": "R",
-    "count": 2
+    "count": 3
   },
   {
     "file": "libs/core/src/brain-inventory.ts",
@@ -522,6 +510,12 @@
     "count": 1
   },
   {
+    "file": "libs/core/src/protocol-envelope.ts",
+    "rule": "type-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
     "file": "libs/core/src/random.ts",
     "rule": "type-file",
     "owner": "R",
@@ -864,6 +858,12 @@
     "count": 1
   },
   {
+    "file": "tools/cli/src/command-dispatch.ts",
+    "rule": "type-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/src/command-failure.ts",
     "rule": "type-file",
     "owner": "N",
@@ -932,12 +932,6 @@
   {
     "file": "tools/cli/src/keychain.ts",
     "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/local-preparer.ts",
-    "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 2
   },

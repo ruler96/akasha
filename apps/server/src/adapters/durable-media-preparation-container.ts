@@ -4,10 +4,12 @@ import {
   MEDIA_PREPARATION_CONTAINER_IMAGE_NAME,
   MEDIA_PREPARATION_CONTAINER_PORT,
   MEDIA_PREPARATION_IMAGE_MISSING_MESSAGE,
+  MEDIA_PREPARATION_STATUS_PATH,
   MEDIA_PREPARATION_INSTANCE_SIZE,
 } from '../constants';
 import type { MediaPreparationCore } from '../media-preparation-core';
 import type { MediaPreparationContainerPort, MediaPreparationCoreInput, PreparationContainer } from '../types/media-preparation-core.types';
+import { MEDIA_PREPARATION_CONTAINER_ORIGIN } from './media-preparation-adapter';
 
 export function systemPreparationContainerOf({ container }: { container: Container }): PreparationContainer {
   return {
@@ -22,6 +24,12 @@ export function systemPreparationContainerOf({ container }: { container: Contain
     setInactivityTimeout: (milliseconds) => container.setInactivityTimeout(milliseconds),
     destroy: () => container.destroy(),
     fetchPort: (input) => container.getTcpPort(MEDIA_PREPARATION_CONTAINER_PORT).fetch(input),
+    isReachable: () =>
+      container
+        .getTcpPort(MEDIA_PREPARATION_CONTAINER_PORT)
+        .fetch(`${MEDIA_PREPARATION_CONTAINER_ORIGIN}${MEDIA_PREPARATION_STATUS_PATH}`)
+        .then(() => true)
+        .catch(() => false),
   };
 }
 
