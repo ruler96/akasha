@@ -1985,7 +1985,7 @@ describe('vendor names in the server business code', () => {
   it('allows vendor names in the configuration and the environment declaration', () => {
     const text = "JevSystemOneUrl = 'JEV_SYSTEM_ONE_URL', TYPESAFE_API_KEY?: string;";
     expect(vendorNameViolationsOf({ file: 'apps/server/src/configuration.ts', text })).toEqual([]);
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/env.d.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/env.d.ts', text })).toEqual([]);
   });
 });
 

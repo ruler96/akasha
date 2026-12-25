@@ -1,8 +1,8 @@
 declare namespace Cloudflare {
   interface Env {
     DIRECTORY: D1Database;
-    BRAIN: DurableObjectNamespace<import('./brain-store').BrainStore>;
-    MEDIA_PREPARER?: DurableObjectNamespace<import('./media-preparation-container').MediaPreparationContainer>;
+    BRAIN: DurableObjectNamespace<import('../brain-store').BrainStore>;
+    MEDIA_PREPARER?: DurableObjectNamespace<import('../media-preparation-container').MediaPreparationContainer>;
     OAUTH_KV: KVNamespace;
     MEDIA: R2Bucket;
     AI: Ai;
