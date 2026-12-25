@@ -727,17 +727,55 @@ describe('sql now rule', () => {
     ]);
   });
 
-  it('finds the declarations a typed migrations list reaches through identifiers', () => {
-    const schemaText = 'export const SCHEMA_MIGRATIONS: string[] = [MIGRATION_SQL, OTHER_SQL];';
-    const migrationText =
-      "export const MIGRATION_SQL = `CREATE TABLE a (x TEXT) ${SEED};`;\nconst SEED = \"'now'\";\nexport const OTHER_SQL = 'SELECT 1';";
-    const names = migrationNamesOf({
-      sources: [
-        { file: 'libs/store-sqlite/src/schema-migrations.ts', text: schemaText },
-        { file: 'libs/store-sqlite/src/planted-migration.ts', text: migrationText },
-      ],
-    });
-    expect(names.get('libs/store-sqlite/src/planted-migration.ts')).toEqual(new Set(['MIGRATION_SQL', 'OTHER_SQL', 'SEED']));
+  it('finds the declarations a typed migrations list reaches through imports', () => {
+    const sources = [
+      {
+        file: 'libs/store-sqlite/src/schema-migrations.ts',
+        text: "import { BOXES_SQL } from './boxes';\nexport const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [BOXES_SQL];",
+      },
+      { file: 'libs/store-sqlite/src/boxes.ts', text: "import { SEED } from './seed';\nexport const BOXES_SQL = `CREATE ${SEED};`;" },
+      { file: 'libs/store-sqlite/src/seed.ts', text: "export const SEED = \"strftime('%s', 'now')\";" },
+    ];
+    const names = migrationNamesOf({ sources });
+    expect(names.get('libs/store-sqlite/src/boxes.ts')).toEqual(new Set(['BOXES_SQL']));
+    expect(names.get('libs/store-sqlite/src/seed.ts')).toEqual(new Set(['SEED']));
+  });
+
+  it('does not treat an array named like a migrations list as one without the migration type', () => {
+    const sources = [
+      {
+        file: 'libs/store-sqlite/src/planted-untyped.ts',
+        text: "const MIG = \"strftime('%s', 'now')\";\nexport const FOO_MIGRATIONS: string[] = [MIG];",
+      },
+    ];
+    const names = migrationNamesOf({ sources });
+    expect(
+      sqlNowViolationsOf({
+        file: 'libs/store-sqlite/src/planted-untyped.ts',
+        text: sources[0].text,
+        migrationNames: names.get(sources[0].file),
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a same-named clock constant in a module the migrations list does not import', () => {
+    const sources = [
+      {
+        file: 'libs/store-sqlite/src/schema-migrations.ts',
+        text: "import { BOXES_SQL } from './boxes';\nexport const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [BOXES_SQL];",
+      },
+      {
+        file: 'libs/store-sqlite/src/boxes.ts',
+        text: "import { SEED_BOXES } from './seed';\nexport const BOXES_SQL = `CREATE TABLE boxes ${SEED_BOXES};`;",
+      },
+      { file: 'libs/store-sqlite/src/seed.ts', text: "export const SEED_BOXES = \"strftime('%s', 'now')\";" },
+      { file: 'libs/store-sqlite/src/unrelated.ts', text: "export const SEED_BOXES = \"strftime('%s', 'now')\";" },
+    ];
+    const names = migrationNamesOf({ sources });
+    const unrelated = 'libs/store-sqlite/src/unrelated.ts';
+    expect(names.get('libs/store-sqlite/src/seed.ts')).toEqual(new Set(['SEED_BOXES']));
+    expect(names.get(unrelated)).toBeUndefined();
+    expect(sqlNowViolationsOf({ file: unrelated, text: sources[3].text, migrationNames: names.get(unrelated) }).length).toBe(1);
   });
 });
 

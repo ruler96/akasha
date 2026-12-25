@@ -811,9 +811,10 @@ export function systemDefaultViolationsOf({
     .map((detail) => ({ file, rule: Rule.SystemDefault, detail }));
 }
 
-type TopLevelDeclaration = { name: string; file: string; initializer: ts.Expression };
+type TopLevelDeclaration = { name: string; file: string; initializer: ts.Expression; type: ts.TypeNode | undefined };
+type ImportBinding = { file: string; localName: string; targetFile: string; importedName: string };
 
-const MIGRATIONS_NAME_PATTERN = /MIGRATIONS$/;
+const SCHEMA_MIGRATION_TYPE_NAME = 'SchemaMigration';
 
 function topLevelDeclarationsOf({ file, text }: { file: string; text: string }): TopLevelDeclaration[] {
   return sourceOf({ file, text })
@@ -821,7 +822,7 @@ function topLevelDeclarationsOf({ file, text }: { file: string; text: string }):
     .flatMap((statement) => statement.declarationList.declarations)
     .flatMap((declaration) =>
       ts.isIdentifier(declaration.name) && declaration.initializer !== undefined
-        ? [{ name: declaration.name.text, file, initializer: declaration.initializer }]
+        ? [{ name: declaration.name.text, file, initializer: declaration.initializer, type: declaration.type }]
         : [],
     );
 }
@@ -832,23 +833,76 @@ function identifierNamesOf({ node }: { node: ts.Node }): string[] {
     .map((identifier) => identifier.text);
 }
 
-function reachedNamesOf({ declarations, names }: { declarations: TopLevelDeclaration[]; names: string[] }): string[] {
-  const nextNames = declarations
-    .filter(({ name }) => names.includes(name))
-    .flatMap(({ initializer }) => identifierNamesOf({ node: initializer }))
-    .filter((name) => declarations.some((declaration) => declaration.name === name));
-  const allNames = [...new Set([...names, ...nextNames])];
-  return allNames.length === names.length ? names : reachedNamesOf({ declarations, names: allNames });
+function namedImportsOf({ declaration }: { declaration: ts.ImportDeclaration }): ts.ImportSpecifier[] {
+  const bindings = declaration.importClause === undefined ? undefined : declaration.importClause.namedBindings;
+  return bindings !== undefined && ts.isNamedImports(bindings) ? [...bindings.elements] : [];
+}
+
+function importBindingsOf({ file, text }: { file: string; text: string }): ImportBinding[] {
+  return sourceOf({ file, text })
+    .statements.filter(ts.isImportDeclaration)
+    .flatMap((declaration) => {
+      if (!ts.isStringLiteral(declaration.moduleSpecifier)) return [];
+      const targetFile = `${posix.normalize(posix.join(posix.dirname(file), declaration.moduleSpecifier.text))}.ts`;
+      return namedImportsOf({ declaration }).map((element) => ({
+        file,
+        localName: element.name.text,
+        targetFile,
+        importedName: element.propertyName === undefined ? element.name.text : element.propertyName.text,
+      }));
+    });
+}
+
+function declarationKeyOf({ file, name }: { file: string; name: string }): string {
+  return `${file}#${name}`;
+}
+
+function isMigrationListDeclaration({ declaration }: { declaration: TopLevelDeclaration }): boolean {
+  return (
+    declaration.type !== undefined &&
+    ts.isArrayLiteralExpression(declaration.initializer) &&
+    identifierNamesOf({ node: declaration.type }).includes(SCHEMA_MIGRATION_TYPE_NAME)
+  );
+}
+
+function referencedKeysOf({ declaration, imports }: { declaration: TopLevelDeclaration; imports: ImportBinding[] }): string[] {
+  const names = identifierNamesOf({ node: declaration.initializer });
+  const sameModuleKeys = names.map((name) => declarationKeyOf({ file: declaration.file, name }));
+  const importedKeys = imports
+    .filter(({ file, localName }) => file === declaration.file && names.includes(localName))
+    .map(({ targetFile, importedName }) => declarationKeyOf({ file: targetFile, name: importedName }));
+  return [...sameModuleKeys, ...importedKeys];
+}
+
+function reachedKeysOf({
+  keys,
+  declarations,
+  imports,
+  seen = new Set<string>(),
+}: {
+  keys: string[];
+  declarations: TopLevelDeclaration[];
+  imports: ImportBinding[];
+  seen?: Set<string>;
+}): Set<string> {
+  const fresh = [...new Set(keys)].filter((key) => !seen.has(key));
+  if (fresh.length === 0) return seen;
+  fresh.forEach((key) => seen.add(key));
+  const next = declarations
+    .filter((declaration) => fresh.includes(declarationKeyOf(declaration)))
+    .flatMap((declaration) => referencedKeysOf({ declaration, imports }));
+  return reachedKeysOf({ keys: next, declarations, imports, seen });
 }
 
 export function migrationNamesOf({ sources }: { sources: { file: string; text: string }[] }): Map<string, Set<string>> {
   const declarations = sources.flatMap(({ file, text }) => topLevelDeclarationsOf({ file, text }));
-  const rootNames = declarations
-    .filter(({ name, initializer }) => MIGRATIONS_NAME_PATTERN.test(name) && ts.isArrayLiteralExpression(initializer))
-    .map(({ name }) => name);
-  const reachedNames = reachedNamesOf({ declarations, names: rootNames });
+  const imports = sources.flatMap(({ file, text }) => importBindingsOf({ file, text }));
+  const rootKeys = declarations
+    .filter((declaration) => isMigrationListDeclaration({ declaration }))
+    .map((declaration) => declarationKeyOf(declaration));
+  const reachedKeys = reachedKeysOf({ keys: rootKeys, declarations, imports });
   return declarations
-    .filter(({ name }) => reachedNames.includes(name))
+    .filter((declaration) => reachedKeys.has(declarationKeyOf(declaration)))
     .reduce((namesByFile, { name, file }) => {
       const names = namesByFile.get(file);
       if (names === undefined) return namesByFile.set(file, new Set([name]));
