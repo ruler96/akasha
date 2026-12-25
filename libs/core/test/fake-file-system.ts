@@ -5,7 +5,10 @@ const SEPARATOR = '/';
 const EXISTS_CODE = 'EEXIST';
 const MISSING_CODE = 'ENOENT';
 
-type FakeFile = { text: string; mode: number; modifiedMilliseconds: number };
+type FakeFile = { bytes: Uint8Array; mode: number; modifiedMilliseconds: number };
+
+const ENCODER = new TextEncoder();
+const DECODER = new TextDecoder();
 
 function errorWithCodeOf({ code, message }: { code: string; message: string }): NodeJS.ErrnoException {
   return Object.assign(new Error(message), { code });
@@ -49,26 +52,41 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
   const directories = new Set<string>([ROOT_DIRECTORY]);
   let temporaryCount = 0;
 
+  const storeBytes = ({
+    path,
+    bytes,
+    mode,
+    disposition,
+  }: {
+    path: string;
+    bytes: Uint8Array;
+    mode: number;
+    disposition: WriteDisposition;
+  }): void => {
+    requireDirectory({ directories, path: parentOf({ path }) });
+    const existing = files.get(path);
+    if (disposition === WriteDisposition.ExclusiveCreate && existing !== undefined)
+      throw errorWithCodeOf({ code: EXISTS_CODE, message: `EEXIST: file already exists, '${path}'` });
+    const nextBytes =
+      existing !== undefined && disposition === WriteDisposition.Append ? Uint8Array.from([...existing.bytes, ...bytes]) : bytes;
+    files.set(path, {
+      bytes: nextBytes,
+      mode: existing === undefined ? mode : existing.mode,
+      modifiedMilliseconds: clock(),
+    });
+  };
+
   return {
-    readText: async ({ path }) => requireFile({ files, path }).text,
+    readText: async ({ path }) => DECODER.decode(requireFile({ files, path }).bytes),
+    readBytes: async ({ path }) => Uint8Array.from(requireFile({ files, path }).bytes),
     statOf: async ({ path }) => {
       const file = files.get(path);
-      if (file !== undefined) return { size: file.text.length, modifiedMilliseconds: file.modifiedMilliseconds };
+      if (file !== undefined) return { size: file.bytes.length, modifiedMilliseconds: file.modifiedMilliseconds };
       requireDirectory({ directories, path });
       return { size: 0, modifiedMilliseconds: clock() };
     },
-    writeText: async ({ path, text, mode, disposition }) => {
-      requireDirectory({ directories, path: parentOf({ path }) });
-      const existing = files.get(path);
-      if (disposition === WriteDisposition.ExclusiveCreate && existing !== undefined)
-        throw errorWithCodeOf({ code: EXISTS_CODE, message: `EEXIST: file already exists, '${path}'` });
-      const nextText = existing !== undefined && disposition === WriteDisposition.Append ? `${existing.text}${text}` : text;
-      files.set(path, {
-        text: nextText,
-        mode: existing === undefined ? mode : existing.mode,
-        modifiedMilliseconds: clock(),
-      });
-    },
+    writeText: async ({ path, text, mode, disposition }) => storeBytes({ path, bytes: ENCODER.encode(text), mode, disposition }),
+    writeBytes: async ({ path, bytes, mode, disposition }) => storeBytes({ path, bytes, mode, disposition }),
     setMode: async ({ path, mode }) => {
       files.set(path, { ...requireFile({ files, path }), mode });
     },
