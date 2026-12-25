@@ -95,7 +95,7 @@ enum ProtocolMethod {
 const pauseSignal = new AbortController().signal;
 const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
-const MAIN_REFERENCE = 'origin/main';
+const BEFORE_CUTOVER_REFERENCE = '1ab95dbf^1';
 const GIT_COMMAND = 'git';
 const PNPM_COMMAND = 'pnpm';
 const EXPORT_FLAG = '--export';
@@ -605,7 +605,7 @@ export async function rehearseCutoverOf({ args, ports }: { args: string[]; ports
   await runCommand({
     ports,
     command: GIT_COMMAND,
-    args: ['worktree', 'add', '--detach', mainDirectory, MAIN_REFERENCE],
+    args: ['worktree', 'add', '--detach', mainDirectory, BEFORE_CUTOVER_REFERENCE],
     directory: REPOSITORY_DIRECTORY,
     failure: 'Could not create the main worktree',
   });
