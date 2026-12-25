@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
-import { FAKE_VERIFIER_ANSWERS } from './verifier-fake-answers';
+import { FAKE_VERIFIER_ANSWERS } from './fake-verifier-answers';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const VERIFIER_PATH = '/v1/systemone';

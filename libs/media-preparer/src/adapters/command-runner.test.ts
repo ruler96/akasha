@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind, commandRunnerOf } from './command-runner';
 import type { CommandOutcome } from './command-runner';
-import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_OUTPUT_MAX_BYTES } from './constants';
+import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_OUTPUT_MAX_BYTES } from '../constants';
 
 const SHORT_TIMEOUT_MILLISECONDS = 100;
 const COMPLETION_TIMEOUT_MILLISECONDS = 10_000;

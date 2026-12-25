@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
+import { coreSqlViolationsOf, sqlInventoryTableOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   compositionRootsOf,
   adapterDirectoriesOf,
@@ -948,6 +948,29 @@ describe('SQL inventory by storage PR', () => {
     const unassigned = coreSqlViolationsOf({ root: REPOSITORY_ROOT }).filter(({ file }) => storagePrLabelOf({ file }) === 'unassigned');
     expect(unassigned).toEqual([]);
   });
+
+  it('prints the sites of each storage PR and the total', () => {
+    const sqlText = "const sql = 'SELECT 1';";
+    const violations = [
+      ...noSqlInCoreViolationsOf({ file: 'libs/core/src/graph-writes.ts', text: sqlText }),
+      ...noSqlInCoreViolationsOf({ file: 'libs/core/src/graph-writes.ts', text: sqlText }),
+      ...noSqlInCoreViolationsOf({ file: 'libs/core/src/brand-new-statements.ts', text: sqlText }),
+    ];
+    expect(sqlInventoryTableOf({ violations }).split('\n')).toEqual([
+      'storage PR     sites',
+      `${'PR 2'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 3'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 4'.padEnd(12)}${'2'.padStart(6)}`,
+      `${'PR 5'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 6'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 7'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 8'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 9'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 10'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'unassigned'.padEnd(12)}${'1'.padStart(6)}`,
+      `${'total'.padEnd(12)}${'3'.padStart(6)}`,
+    ]);
+  });
 });
 
 describe('exemptions per rule', () => {
@@ -1615,6 +1638,8 @@ function raisedRatchetEntriesOf({
   currentEntries: RatchetEntryFile[];
 }): RatchetEntryFile[] {
   return currentEntries.filter((entry) => {
+    const ruleIsNew = baseEntries.every((candidate) => candidate.rule !== entry.rule);
+    if (ruleIsNew) return false;
     const base = baseEntries.find((candidate) => candidate.rule === entry.rule && candidate.file === entry.file);
     return base === undefined || base.count < entry.count;
   });
@@ -2326,5 +2351,30 @@ describe('adapter dependency on another adapter package', () => {
     expect(
       adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/edge-adapter.ts', text, constantNames: [], adapterDirectories }),
     ).toEqual([]);
+  });
+});
+
+describe('prompt content in adapters comes from a port parameter', () => {
+  const adapterFile = 'apps/server/src/adapters/planted-adapter.ts';
+
+  it('flags a literal system or user message content in an adapter', () => {
+    const systemText = "export function build() {\n  return [{ role: 'system', content: 'literal' }];\n}";
+    const userText = "export function build() {\n  return [{ role: 'user', content: `literal ${1}` }];\n}";
+    expect(promptFileViolationsOf({ file: adapterFile, text: systemText }).length).toBe(1);
+    expect(promptFileViolationsOf({ file: adapterFile, text: userText }).length).toBe(1);
+  });
+
+  it('flags an adapter message whose content is imported from a prompt file, since the adapter must not import prompts', () => {
+    const text =
+      "import { buildPrompt } from './planted.prompt';\nexport function build() {\n  return [{ role: 'system', content: buildPrompt() }];\n}";
+    expect(promptFileViolationsOf({ file: adapterFile, text }).length).toBe(1);
+  });
+
+  it('allows adapter message content that is a parameter or a property of a parameter', () => {
+    const destructured =
+      "export function build({ instructions }: { instructions: string }) {\n  return [{ role: 'system', content: instructions }];\n}";
+    const property = "export function build(options: { question: string }) {\n  return [{ role: 'user', content: options.question }];\n}";
+    expect(promptFileViolationsOf({ file: adapterFile, text: destructured })).toEqual([]);
+    expect(promptFileViolationsOf({ file: adapterFile, text: property })).toEqual([]);
   });
 });
