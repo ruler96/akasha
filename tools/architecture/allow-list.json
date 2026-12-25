@@ -7,13 +7,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/constants.ts",
-    "rule": "host",
-    "detail": "container",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/sha256-hex.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
@@ -160,21 +153,6 @@
     "rule": "system-default",
     "detail": "systemClock",
     "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/docs-check/src/constants.ts",
-    "rule": "locale",
-    "detail": "en-US",
-    "area": "docs-check",
-    "adr": "0038",
-    "removedBy": "L7"
-  },
-  {
-    "file": "tools/docs-check/src/harness-consistency.test.ts",
-    "rule": "import",
-    "detail": "../../architecture/src/rules",
-    "area": "docs-check",
     "adr": "0030"
   },
   {
