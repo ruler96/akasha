@@ -97,7 +97,6 @@ export * from './path-schemas';
 export * from './policy';
 export * from './relations';
 export * from './record-digest';
-export * from './html-text-port';
 export * from './restore-records';
 export * from './restore-references';
 export * from './restore-repository';

@@ -42,7 +42,6 @@ import {
   type DueMediaJob,
   type ExtractedText,
   type HeldMediaJob,
-  type HtmlTextPort,
   type MediaJobRepository,
   type MediaTextExtractor,
   type SourceTextRow,
@@ -52,6 +51,7 @@ import {
   type WriteOperation,
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
+import type { HtmlTextPort } from './html-text-port';
 import type { RoleContext } from './context';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';

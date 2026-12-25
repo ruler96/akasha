@@ -25,7 +25,6 @@ import type {
   HarnessReadModel,
   IntakeDuplicates,
   MediaTextExtractor,
-  HtmlTextPort,
   NotImportedRepository,
   Pause,
   Random,
@@ -53,6 +52,7 @@ import type {
   HandoffAttachmentBlobStore,
   MediaBlobStore,
 } from '@akasha/core';
+import type { HtmlTextPort } from './html-text-port';
 import type { JudgmentPolicyMemory } from './chunk-edge-runner';
 import type { MediaPreparationPort } from './media-preparation-port';
 import type { ToolsServerPorts } from './tools-server';

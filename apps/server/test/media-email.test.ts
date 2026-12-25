@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ExtractionOutcome, type EmailPart, type HtmlTextPort, type ParsedEmail } from '@akasha/core';
+import { ExtractionOutcome, type EmailPart, type ParsedEmail } from '@akasha/core';
+import type { HtmlTextPort } from '../src/html-text-port';
 import { emailExtractionOf } from '../src/media-email';
 
 const HTML_MIME = 'text/html';

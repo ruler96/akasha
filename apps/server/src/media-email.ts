@@ -6,10 +6,10 @@ import {
   type DueMediaJob,
   type EmailPart,
   type ExtractedText,
-  type HtmlTextPort,
   type ParsedEmail,
   type WriteOperation,
 } from '@akasha/core';
+import type { HtmlTextPort } from './html-text-port';
 import { linkAttachmentOperationsOf } from './media-attachments';
 import { MEDIA_EMAIL_BLOCK_SEPARATOR, MEDIA_EMAIL_HEADER_LABELS, MEDIA_EMAIL_TEXT_MIME, MEDIA_HTML_MIMES } from './constants';
 import type { RoleContext } from './context';

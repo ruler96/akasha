@@ -1,4 +1,4 @@
-import type { HtmlTextPort } from '@akasha/core';
+import type { HtmlTextPort } from '../html-text-port';
 
 const HTML_SKIPPED_SELECTOR = 'script, style, noscript, template';
 const HTML_BLOCK_SELECTOR =
