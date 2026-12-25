@@ -17,7 +17,7 @@ import {
   type PasskeyRecord,
   type PasskeySummary,
 } from '../types/directory.types';
-import type { OwnerRow, PasskeyRow, PasskeySummaryRow, InviteRow } from '../types/directory-store.types';
+import type { OwnerRow, PasskeyRow, PasskeySummaryRow, InviteRow } from './types/d1-directory-store.types';
 
 const OWNER_COLUMNS =
   'id, display_name, suspended_at, sessions_valid_after, locale, locale_source, time_zone, time_zone_source, edge_ceiling, relationship_review, ignored_chunk_kinds';

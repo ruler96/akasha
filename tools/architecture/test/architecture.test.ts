@@ -1821,6 +1821,13 @@ describe('adapter folder import rule', () => {
     ).toBe(1);
   });
 
+  it('flags a types file of an adapters folder imported from business code', () => {
+    const text = "import type { OwnerRow } from './adapters/types/d1-directory-store.types';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
   it('flags a module of an adapters folder imported from a library', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
     expect(
@@ -2383,6 +2390,7 @@ describe('adapter placement rule', () => {
 
   it('allows an adapter-named file inside an adapters folder, and its unit test', () => {
     expect(adapterPlacementViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts' })).toEqual([]);
+    expect(adapterPlacementViolationsOf({ file: 'apps/server/src/adapters/types/planted-adapter.types.ts' })).toEqual([]);
     expect(adapterPlacementViolationsOf({ file: 'apps/server/test/adapters/planted-adapter.test.ts' })).toEqual([]);
   });
 
@@ -2864,6 +2872,22 @@ describe('type file rule', () => {
       text: 'export type Planted = { id: string };',
     });
     expect(violations).toEqual([]);
+  });
+
+  it('accepts a types file in the types folder of an adapters folder', () => {
+    const violations = typeFileViolationsOf({
+      file: 'apps/server/src/adapters/types/d1-directory-store.types.ts',
+      text: 'export type OwnerRow = { id: string };',
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a types file loose in an adapters folder', () => {
+    const violations = typeFileViolationsOf({
+      file: 'apps/server/src/adapters/d1-directory-store.types.ts',
+      text: 'export type OwnerRow = { id: string };',
+    });
+    expect(violations.length).toBe(1);
   });
 
   it('flags a types file outside a types folder', () => {
