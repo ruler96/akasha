@@ -22,25 +22,15 @@ import {
   type Clock,
   type Environment,
   type Repeat,
+  NOT_JSON_MESSAGE,
 } from '@akasha/core';
-import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
-import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
-import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
+import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState } from '../src/scenario-groups';
+import type { CheckResult } from '../src/types/scenario-groups.types';
+import { PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
+import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
+import type { Outcome, Scenario, ScenarioContext } from '../src/types/scenario-checks.types';
 import { MEDIA_DIRECTORY } from '../src/constants';
 import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
-
-type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
-
-export type ScenarioContext = {
-  clock: Clock;
-  environment: Environment;
-  repeat: Repeat;
-  serverUrl: string;
-  toolState: ToolState;
-  scenarioName: string;
-};
-
-export type Scenario = { name: string; group: ScenarioGroup; run: (context: ScenarioContext) => Promise<Omit<CheckResult, 'name'>> };
 
 const WORK_ROOT = '/work';
 const COMMAND_TIMEOUT_MILLISECONDS = 120_000;

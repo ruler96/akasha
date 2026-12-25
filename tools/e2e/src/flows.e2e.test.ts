@@ -13,13 +13,16 @@ import {
   type SourcePage,
 } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { approveInBrowser, enrollPasskey, openBrowser, pageTextOf, type SignedInBrowser } from './browser';
+import { approveInBrowser, enrollPasskey, openBrowser, pageTextOf } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { deleteKeychainItems, hasKeychainItem, loginWithCli, newKeychainService, runCli } from './cli';
 import { createInvite } from './invite';
 import { callTool, contentOfCall } from './mcp-client';
-import { connect, refresh, type Connection } from './oauth';
-import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { connect, refresh } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const HINT_KEY = 'connection_setup_needed';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };

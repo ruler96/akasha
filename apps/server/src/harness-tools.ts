@@ -14,13 +14,13 @@ import {
   DEFAULT_LOCALE,
   Tool,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { withinBudget } from './budget';
 import { HANDOFF_NO_CURSOR, TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { resultWithSource } from './envelope';
 import { enrichmentBriefLineOf } from './enrichment-hints';
 import {

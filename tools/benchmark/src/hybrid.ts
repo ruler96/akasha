@@ -1,7 +1,8 @@
 import { SENSITIVITY_RANK, type Sensitivity, type VerificationDecision } from '@akasha/core';
-import type { ClassificationResult } from './classification';
-import type { InputItem } from './input';
+
 import { classifyByRules } from './rules';
+import type { ClassificationResult } from './types/classification.types';
+import type { InputItem } from './types/input.types';
 
 export function neverDowngrade({ rules, verifier }: { rules: Sensitivity; verifier: Sensitivity }): Sensitivity {
   if (SENSITIVITY_RANK[rules] > SENSITIVITY_RANK[verifier]) return rules;

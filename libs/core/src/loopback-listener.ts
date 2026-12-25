@@ -1,6 +1,4 @@
-export type LoopbackRequest = { url: URL; headerOf: (name: string) => string | null; text: string };
 export type LoopbackReply = { status: number; text: string };
-type LoopbackServer = { port: number; close: () => void };
 
 export enum ListenerLifetime {
   UntilClosed = 'until-closed',
@@ -16,9 +14,3 @@ export enum PortBinding {
 }
 
 export type LoopbackPortBinding = { kind: PortBinding.AnyFree } | { kind: PortBinding.Fixed; port: number };
-
-export type LoopbackListener = (input: {
-  lifetime: LoopbackListenerLifetime;
-  binding: LoopbackPortBinding;
-  onRequest: (request: LoopbackRequest) => Promise<LoopbackReply>;
-}) => Promise<LoopbackServer>;

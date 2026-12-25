@@ -1,4 +1,5 @@
-import type { AuditEntry, AuditLog, RecentRead } from './audit-log';
+import type { AuditLog } from './audit-log-port';
+import type { AuditEntry, RecentRead } from './types/audit-log.types';
 import { memoryWriteOperationOf } from './unit-of-work';
 
 export type MemoryAuditLog = AuditLog & { entries: AuditEntry[] };

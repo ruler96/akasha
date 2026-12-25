@@ -1,0 +1,21 @@
+import type {
+  EdgeRow,
+  EdgeAccessRow,
+  PathRow,
+  IdentityLinkRow,
+  PathQuery,
+  NeighborEdgesQuery,
+  EdgesBetweenQuery,
+} from './types/graph-read-model.types';
+import type { BoxScope } from './types/boxes.types';
+import type { ChunkKind } from './chunk-kind';
+
+export type GraphReadModel = {
+  reachedPath: (query: PathQuery) => Promise<PathRow | null>;
+  neighborEdges: (query: NeighborEdgesQuery) => Promise<EdgeRow[]>;
+  edgesBetween: (query: EdgesBetweenQuery) => Promise<EdgeRow[]>;
+  edgesByIds: (query: { edgeIds: number[]; boxScope: BoxScope; ignoredChunkKinds: ChunkKind[] }) => Promise<EdgeRow[]>;
+  edgeAccess: (query: { edgeId: number; boxScope: BoxScope }) => Promise<EdgeAccessRow | null>;
+  identityLinksOf: (query: { entityId: number; boxScope: BoxScope }) => Promise<IdentityLinkRow[]>;
+  proposedEdgeIds: (query: { limit: number; boxScope: BoxScope }) => Promise<number[]>;
+};

@@ -1,7 +1,9 @@
 import { systemClock } from '@akasha/core';
 import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
-import { ScenarioGroup, ToolState, type CheckResult } from './groups';
-import { requiredVariable, scenariosOf, type ScenarioContext } from './scenario-checks';
+import { ScenarioGroup, ToolState } from '../src/scenario-groups';
+import type { CheckResult } from '../src/types/scenario-groups.types';
+import { requiredVariable, scenariosOf } from './scenario-checks';
+import type { ScenarioContext } from '../src/types/scenario-checks.types';
 
 const environment = nodeEnvironmentOf();
 const toolState =

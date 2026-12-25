@@ -1,4 +1,4 @@
-export type RankedId = { id: string; score: number };
+import type { RankedId } from './types/hybrid-search.types';
 
 export function reciprocalRankFusion({ rankings, constant }: { rankings: string[][]; constant: number }): RankedId[] {
   const scores = rankings.reduce<Map<string, number>>((totals, ranking) => {

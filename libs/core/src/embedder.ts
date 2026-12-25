@@ -7,9 +7,3 @@ export enum EmbedOutcomeKind {
 
 export type EmbedOutcome =
   { outcome: EmbedOutcomeKind.Vectors; vectors: number[][] } | { outcome: EmbedOutcomeKind.Failed; kind: ProviderFailureKind };
-
-export type Embedder = {
-  model: string;
-  dimension: number;
-  embed: (input: { texts: string[] }) => Promise<EmbedOutcome>;
-};

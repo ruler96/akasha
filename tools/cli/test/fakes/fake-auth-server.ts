@@ -9,7 +9,6 @@ export const AUTHORIZATION_CODE = 'code-1';
 export const ACCESS_LIFETIME_SECONDS = 900;
 const STATUS_UNAUTHORIZED = 401;
 const STATUS_BAD_REQUEST = 400;
-const REVOKED_ACCESS_TOKEN = 'revoked';
 
 type FakeAuthRequest = { path: string; authorization: string | null; form: Record<string, string> };
 
@@ -60,14 +59,15 @@ export function createFakeAuthServer(): FakeAuthServer {
   let challenge = '';
   let generation = 0;
   let refreshToken = '';
-  let accessToken = REVOKED_ACCESS_TOKEN;
+  const authorizations = new Set<string | null>();
   let isRejectingAccessTokens = false;
   let isRevoked = false;
 
   function issue(): Response {
     generation += 1;
     refreshToken = `refresh-${generation}`;
-    accessToken = `access-${generation}`;
+    const accessToken = `access-${generation}`;
+    authorizations.add(`Bearer ${accessToken}`);
     return Response.json({ access_token: accessToken, refresh_token: refreshToken, expires_in: ACCESS_LIFETIME_SECONDS });
   }
 
@@ -98,7 +98,7 @@ export function createFakeAuthServer(): FakeAuthServer {
       return Response.json({ client_id: CLIENT_IDENTIFIER });
     }
     if (pathname === '/token') return form.grant_type === 'authorization_code' ? exchange({ form }) : refresh({ form });
-    if (isRejectingAccessTokens || headers.get('authorization') !== `Bearer ${accessToken}`)
+    if (isRejectingAccessTokens || !authorizations.has(headers.get('authorization')))
       return new Response('Unauthorized', { status: STATUS_UNAUTHORIZED });
     return Response.json({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: statusText() }] } });
   };
@@ -118,7 +118,7 @@ export function createFakeAuthServer(): FakeAuthServer {
     latestRefreshToken: () => refreshToken,
     isGrantRevoked: () => isRevoked,
     revokeAccessTokens() {
-      accessToken = REVOKED_ACCESS_TOKEN;
+      authorizations.clear();
     },
     rejectAccessTokens() {
       isRejectingAccessTokens = true;

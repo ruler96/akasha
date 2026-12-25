@@ -1,5 +1,5 @@
-import type { FakeSource } from './fake-mcp';
-import type { GoldEntry, Question } from './questions';
+import type { FakeSource } from './types/fake-mcp.types';
+import type { GoldEntry, Question } from './types/questions.types';
 
 export const SOURCES: FakeSource[] = [
   { sourceId: 'source-mortgage', title: 'Mortgage', text: 'Marta signed the mortgage with Banco Norte in March 2025 for the apartment' },
