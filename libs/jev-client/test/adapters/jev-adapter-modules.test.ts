@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Domain, ProviderFailureKind, Sensitivity } from '@akasha/core';
-import { decideByJev, domainQuestionId } from '../src/jev';
-import { failureKindOfError } from '../src/jev-failure';
-import { verificationCostUsd } from '../src/verification-cost';
-import { TypeSafeStatusError } from '../src/typesafe';
+import { decideByJev, domainQuestionId } from '../../src/adapters/jev';
+import { failureKindOfError } from '../../src/adapters/jev-failure';
+import { verificationCostUsd } from '../../src/adapters/verification-cost';
+import { TypeSafeStatusError } from '../../src/adapters/typesafe';
 
 describe('Jev adapter modules', () => {
   it('decides the domains above the threshold', () => {
