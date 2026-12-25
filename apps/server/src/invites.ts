@@ -8,7 +8,6 @@ import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
 import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
 import { browserLocaleSchema, registrationResponseSchema } from './passkey-schemas';
-import { createRegistrationOptions, verifyRegistration } from './passkeys';
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
@@ -114,7 +113,7 @@ async function respondWithOptions({ request, ports, stores, invite, clock, rando
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const displayName = displayNameOf({ invite, requested: body.displayName });
   const ownerId = ownerIdOf({ invite, random });
-  const options = await createRegistrationOptions({ publicOrigin: ports.publicOrigin, ownerId, displayName });
+  const options = await ports.passkeys.registrationOptionsOf({ publicOrigin: ports.publicOrigin, ownerId, displayName });
   await saveChallenge({
     store: stores.challenges,
     challenge: options.challenge,
@@ -139,7 +138,7 @@ async function respondWithVerification({ request, ports, stores, invite, clock, 
   if (record === null || record.ownerId === null || record.displayName === null) return invalidInviteJson();
   const isOwnerMismatch = invite.ownerId !== null && invite.ownerId !== record.ownerId;
   if (isOwnerMismatch) return invalidInviteJson();
-  const passkey = await verifyRegistration({
+  const passkey = await ports.passkeys.verifyRegistration({
     publicOrigin: ports.publicOrigin,
     response: body.response,
     expectedChallenge: challenge,
