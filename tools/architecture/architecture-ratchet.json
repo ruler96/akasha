@@ -396,24 +396,6 @@
     "count": 1
   },
   {
-    "file": "libs/core/src/boxes.ts",
-    "rule": "no-sql-in-core",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/sql-database.ts",
-    "rule": "no-sql-in-core",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/verification-statements.ts",
-    "rule": "no-sql-in-core",
-    "owner": "R",
-    "count": 4
-  },
-  {
     "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",
     "rule": "adapter-dependency",
     "owner": "P",
