@@ -2561,6 +2561,7 @@ export function ratchetEntriesOf({ violations }: { violations: Violation[] }): R
 }
 
 const ADAPTER_BARREL_IMPORT_DETAIL = 'imports a name of another package adapters folder through its barrel';
+const END_TO_END_FOLDER_PATTERN = /(^|\/)e2e\//;
 
 export type BarrelOrigins = Map<string, Map<string, string>>;
 
@@ -2697,7 +2698,7 @@ export function adapterBarrelImportViolationsOf({
   if (!isWorkspaceSource({ file })) return [];
   if (compositionRoots.includes(file) || ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_HELPER_PATTERN.test(file)) return [];
   if (packageEntries.includes(file) && isReExportOnly({ file, text })) return [];
-  if (CONTRACT_TEST_PATTERN.test(file)) return [];
+  if (CONTRACT_TEST_PATTERN.test(file) || END_TO_END_FOLDER_PATTERN.test(file)) return [];
   return sourceOf({ file, text })
     .statements.filter(ts.isImportDeclaration)
     .flatMap((statement) => barrelAdapterNamesOf({ file, statement, origins }))

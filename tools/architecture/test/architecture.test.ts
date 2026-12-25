@@ -3177,6 +3177,18 @@ describe('adapter barrel import', () => {
     ).toEqual([]);
   });
 
+  it('allows an end-to-end test, which wires the real pieces together', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/e2e/src/cli-session.e2e.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
   it('allows the composition root, the same package, and a test helper under test/', () => {
     const text = "import { oauthClientOf } from '@akasha/client';";
     expect(
