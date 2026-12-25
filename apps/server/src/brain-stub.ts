@@ -1,6 +1,6 @@
-import type { BrainStore } from './brain-store';
+import type { BrainPort } from './brain-core';
 
 export type BrainStub = Pick<
-  BrainStore,
+  BrainPort,
   'reachableSlugs' | 'countSources' | 'mediaSha256s' | 'deleteAll' | 'serveMcp' | 'registerMedia' | 'bookmark' | 'armRestore' | 'restart'
 >;

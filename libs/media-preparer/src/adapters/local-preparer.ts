@@ -3,7 +3,7 @@ import { magickImageConverter, sipsImageConverter, type ImageConverter } from '.
 import { programAliasRunnerOf, imageMagickProgramOf } from './imagemagick-program';
 import { createMediaPreparer, type MediaPreparer } from './media-preparer';
 import { MediaTool } from './media-tool';
-import type { CommandRunner } from './command-runner';
+import { type CommandRunner } from '@akasha/core';
 
 function imageConverterOf({ run, prefersSips }: { run: CommandRunner; prefersSips: boolean }): ImageConverter {
   if (prefersSips) return sipsImageConverter({ run });

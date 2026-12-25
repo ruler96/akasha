@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PDF_FIRST_PAGE } from '../constants';
-import type { CommandRunner } from './command-runner';
+import { type CommandRunner } from '@akasha/core';
 import { localPreparerOf } from './local-preparer';
 import type { PreparationInput } from './media-preparer';
 

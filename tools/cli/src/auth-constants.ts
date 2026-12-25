@@ -53,4 +53,3 @@ const WORD_SEPARATOR = ' ';
 export const CLI_CLIENT_NAME = ['akasha', 'CLI'].join(WORD_SEPARATOR);
 export const CLAUDE_PRODUCT_NAME = ['Claude', 'Code'].join(WORD_SEPARATOR);
 export const BEARER_SCHEME = 'Bearer';
-export const HTML_CONTENT_TYPE = 'text/html; charset=utf-8';
