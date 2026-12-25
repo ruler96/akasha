@@ -232,13 +232,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/jev-client/test/jev-stored-values.test.ts",
-    "rule": "import",
-    "detail": "@akasha/processors",
-    "area": "jev-client",
-    "adr": "0030"
-  },
-  {
     "file": "libs/media-preparer/src/command-runner.ts",
     "rule": "forbidden-api",
     "detail": "setTimeout",
