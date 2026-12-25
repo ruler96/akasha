@@ -1,5 +1,7 @@
 import {
   containsTerm,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
   normalizeText,
   Tool,
   TAG_LINE_END,
@@ -15,8 +17,6 @@ export const FAKE_ORIGIN = 'https://akasha.example';
 export const FAKE_CLIENT_IDENTIFIER = 'client-1';
 const FAKE_PAGE_CHARACTERS = 40;
 const ACCESS_LIFETIME_SECONDS = 900;
-const UNAUTHORIZED_STATUS = 401;
-const BAD_REQUEST_STATUS = 400;
 const STALE_ACCESS_TOKEN = 'stale';
 
 function wrapped({ tool, content }: { tool: string; content: string }): string {
@@ -94,7 +94,7 @@ export function createFakeMcp({
   function token({ form }: { form: URLSearchParams }): Response {
     const presented = form.get('refresh_token');
     if (presented !== refreshToken || form.get('client_id') !== FAKE_CLIENT_IDENTIFIER)
-      return Response.json({ error: 'invalid_grant' }, { status: BAD_REQUEST_STATUS });
+      return Response.json({ error: 'invalid_grant' }, { status: HTTP_BAD_REQUEST_STATUS_CODE });
     refreshes.push({ refreshToken: presented });
     generation += 1;
     refreshToken = `refresh-${generation}`;
@@ -105,7 +105,7 @@ export function createFakeMcp({
   const fetcher: Fetcher = async (input, init) => {
     if (String(input).endsWith(TOKEN_ROUTE)) return token({ form: new URLSearchParams(String(init?.body)) });
     const authorization = new Headers(init?.headers).get('authorization');
-    if (authorization !== `Bearer ${accessToken}`) return new Response('unauthorized', { status: UNAUTHORIZED_STATUS });
+    if (authorization !== `Bearer ${accessToken}`) return new Response('unauthorized', { status: HTTP_UNAUTHORIZED_STATUS_CODE });
     const request = JSON.parse(String(init?.body)) as { method: string; params: { name?: string; arguments?: Record<string, unknown> } };
     if (request.method === 'tools/list') return protocolResponse({ result: { tools: [{ name: Tool.Search }, { name: Tool.ReadSource }] } });
     const args = request.params.arguments;

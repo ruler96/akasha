@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { FILE_MODE } from '@akasha/core';
-import { PDF_FIRST_PAGE, type MediaPreparation, type MediaTiler, type PageBatch } from '@akasha/media-preparer';
+import { PDF_FIRST_PAGE, type MediaPreparation, type MediaTiler } from '@akasha/media-preparer';
 import {
   BASE_URL,
   HttpHeader,
@@ -23,8 +23,9 @@ import {
   UPLOAD_MAX_BYTES,
 } from '../constants';
 import type { MediaServer } from '../media-server-port';
-import { isTilesRequest, routeUrlOf, startRequestGuardOf } from '../media-rules';
+import { isTilesRequest, routeUrlOf, startRequestGuardOf } from './media-rules';
 import type { StartRequest } from '../types/media-rules.types';
+import type { Rendition, ServiceState } from '../types/media-service.types';
 
 const isStartRequest = startRequestGuardOf({ firstPage: PDF_FIRST_PAGE });
 
@@ -41,28 +42,12 @@ function uploadLimitOf({ remainingBytes }: { remainingBytes: number }): Transfor
   });
 }
 
-type Rendition = { name: string; mime: string; size: number; path: string };
-
-type ActiveWork = { controller: AbortController; settled: Promise<void> };
-
 function settledOf(work: Promise<unknown>): Promise<void> {
   return work.then(
     () => undefined,
     () => undefined,
   );
 }
-
-type ServiceState = {
-  status: PreparationStatus;
-  reason: string | null;
-  receivedBytes: number;
-  isUploading: boolean;
-  generation: number;
-  renditions: Rendition[];
-  note: string | null;
-  pageBatch: PageBatch | null;
-  work: ActiveWork | null;
-};
 
 function sendJson({ response, status, body }: { response: ServerResponse; status: HttpStatus; body: unknown }): void {
   response.writeHead(status, { [HttpHeader.ContentType]: JSON_CONTENT_TYPE });

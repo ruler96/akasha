@@ -10,6 +10,15 @@ import {
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
 import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
+import type { Violation, Report, AllowEntry, RatchetEntry } from './types/rules.types';
+import type {
+  ManifestEntry,
+  PackageEntryManifest,
+  WranglerDeclarations,
+  ModuleSpecifierDeclaration,
+  ModuleUse,
+  PromptScope,
+} from './types/rules.types';
 
 export enum Rule {
   Import = 'import',
@@ -42,12 +51,14 @@ export enum Rule {
   PromptFile = 'prompt-file',
   TypeFile = 'type-file',
   LocalTypeFile = 'local-type-file',
+  HttpStatusConstant = 'http-status-constant',
   AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
   Locale = 'locale',
   StatementImport = 'statement-import',
   UserText = 'user-text',
   NoSqlInCore = 'no-sql-in-core',
+  DatabaseAccess = 'database-access',
   TestSupport = 'test-support',
   ProductionTestImport = 'production-test-import',
   ContractSuite = 'contract-suite',
@@ -73,16 +84,8 @@ enum LoopbackHost {
   Localhost = 'localhost',
   Ipv4Loopback = '127.0.0.1',
 }
-
-export type Violation = { file: string; rule: Rule; detail: string };
-
-type AllowEntry = { file: string; rule: Rule; detail: string; area: string; adr: string };
-
-type RatchetEntry = { file: string; rule: Rule; owner: RatchetOwner; count: number };
 export const RATCHET_STALE_MESSAGE =
   'a ratchet count is above the real count: run `npm run ratchet` in tools/architecture to regenerate it';
-
-export type Report = { unallowed: Violation[]; staleEntries: AllowEntry[]; ratchetStale: RatchetEntry[] };
 
 export enum RatchetOwner {
   Server = 'T',
@@ -383,8 +386,6 @@ function isAllowedDeepImport({
 const SCRIPT_RUNNER_TARGET_PATTERN = /(?:tsx|esbuild|bun build)\s+(\S+\.ts)(?=\s|$)/g;
 const WRANGLER_MAIN_PATTERN = /^main\s*=\s*"([^"]+)"/m;
 
-type ManifestEntry = { file: string; text: string };
-
 function binTargetsOf({ bin }: { bin: string | Record<string, string> | undefined }): string[] {
   if (bin === undefined) return [];
   if (typeof bin === 'string') return [bin];
@@ -404,8 +405,6 @@ function packageEntriesOf({ file, text }: ManifestEntry): string[] {
   return targets.filter((target) => target.endsWith('.ts')).map((target) => posix.normalize(posix.join(dirname(file), target)));
 }
 
-type PackageEntryManifest = { main?: string; exports?: string | Record<string, string> };
-
 function exportTargetsOf({ exportsField }: { exportsField: PackageEntryManifest['exports'] }): string[] {
   if (exportsField === undefined) return [];
   if (typeof exportsField === 'string') return [exportsField];
@@ -419,11 +418,6 @@ function packageEntryFilesOf({ file, text }: ManifestEntry): string[] {
   );
   return targets.map((target) => posix.normalize(posix.join(dirname(file), target)));
 }
-
-type WranglerDeclarations = {
-  durable_objects?: { bindings: { class_name: string }[] };
-  containers?: { class_name: string }[];
-};
 
 export function durableObjectClassNamesOf({ wranglerConfigs }: { wranglerConfigs: ManifestEntry[] }): string[] {
   return wranglerConfigs.flatMap(({ text }) => {
@@ -463,6 +457,28 @@ function bundlerEntriesOf({ file, text, manifests }: ManifestEntry & { manifests
   });
 }
 
+const ESBUILD_ENTRY_POINTS_PROPERTY = 'entryPoints';
+const PATH_JOIN_FUNCTION = 'join';
+
+function entryPointFileOf({ element, file, packageDir }: { element: ts.Expression; file: string; packageDir: string }): string[] {
+  if (ts.isStringLiteral(element)) return [posix.normalize(posix.join(packageDir, element.text))];
+  if (!ts.isCallExpression(element) || !ts.isIdentifier(element.expression) || element.expression.text !== PATH_JOIN_FUNCTION) return [];
+  const target = element.arguments.at(-1);
+  if (target === undefined || !ts.isStringLiteral(target)) return [];
+  return [posix.normalize(posix.join(dirname(file), target.text))];
+}
+
+function esbuildEntryPointsOf({ file, text, manifests }: ManifestEntry & { manifests: ManifestEntry[] }): string[] {
+  const packageDir = manifestDirectoryOf({ file, manifests });
+  return descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => {
+    if (!ts.isPropertyAssignment(node) || !ts.isIdentifier(node.name) || node.name.text !== ESBUILD_ENTRY_POINTS_PROPERTY) return [];
+    if (!ts.isArrayLiteralExpression(node.initializer)) return [];
+    return node.initializer.elements
+      .flatMap((element) => entryPointFileOf({ element, file, packageDir }))
+      .filter((target) => target.endsWith('.ts'));
+  });
+}
+
 export function compositionRootsOf({
   manifests,
   wranglerConfigs,
@@ -476,6 +492,7 @@ export function compositionRootsOf({
     ...manifests.flatMap(packageEntriesOf),
     ...wranglerConfigs.flatMap(wranglerEntriesOf),
     ...sourceFiles.flatMap((source) => bundlerEntriesOf({ ...source, manifests })),
+    ...sourceFiles.flatMap((source) => esbuildEntryPointsOf({ ...source, manifests })),
   ];
   return [...new Set(roots)].sort();
 }
@@ -874,6 +891,81 @@ export function noSqlInCoreViolationsOf({ file, text }: { file: string; text: st
   return details.map((detail) => ({ file, rule: Rule.NoSqlInCore, detail }));
 }
 
+const DATABASE_TYPE_NAMES: string[] = [
+  ...SQL_DRIVER_TYPE_NAMES,
+  'D1Database',
+  'D1PreparedStatement',
+  'SqlStorage',
+  'DurableObjectStorage',
+  'KVNamespace',
+  'R2Bucket',
+];
+const DATABASE_STORAGE_PARENT_NAME = 'storage';
+const DATABASE_STORAGE_SQL_NAME = 'sql';
+const DATABASE_STORAGE_DETAIL = '.storage.sql';
+const DATABASE_PREPARE_DETAIL = '.prepare(';
+const DATABASE_STATEMENT_PATTERN =
+  /^\s*(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET\s|DELETE\s+FROM\s|CREATE\s|ALTER\s|WITH\s)|\bIN\s*\(\s*SELECT\s/;
+const ADAPTER_SUBFOLDER_PATTERN = /(^|\/)adapters\//;
+
+function isDatabaseAccessExempt({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
+  if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX)) return true;
+  if (ADAPTER_SUBFOLDER_PATTERN.test(file)) return true;
+  return adapterDirectories.some((directory) => directory.startsWith(LIBS_PREFIX) && file.startsWith(`${directory}/`));
+}
+
+function isInTypePosition({ node }: { node: ts.Node }): boolean {
+  return ts.findAncestor(node, ts.isTypeNode) !== undefined;
+}
+
+function databaseStatementDetailsOf({ value }: { value: string }): string[] {
+  const match = DATABASE_STATEMENT_PATTERN.exec(value);
+  return match === null ? [] : [match[0].trim()];
+}
+
+function databaseAccessDetailsOf({ node, isCompositionRoot }: { node: ts.Node; isCompositionRoot: boolean }): string[] {
+  if (ts.isIdentifier(node)) {
+    const namesDatabase = DATABASE_TYPE_NAMES.includes(node.text);
+    return namesDatabase && !(isCompositionRoot && isInTypePosition({ node })) ? [node.text] : [];
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    const isStorageSql =
+      node.name.text === DATABASE_STORAGE_SQL_NAME &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === DATABASE_STORAGE_PARENT_NAME;
+    return isStorageSql ? [DATABASE_STORAGE_DETAIL] : [];
+  }
+  if (ts.isCallExpression(node)) {
+    const callsPrepare = ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === SQL_PREPARE_NAME;
+    return callsPrepare ? [DATABASE_PREPARE_DETAIL] : [];
+  }
+  if (isTextLiteral(node)) return databaseStatementDetailsOf({ value: node.text });
+  return [];
+}
+
+export function databaseAccessViolationsOf({
+  file,
+  text,
+  adapterDirectories,
+  compositionRoots,
+}: {
+  file: string;
+  text: string;
+  adapterDirectories: string[];
+  compositionRoots: string[];
+}): Violation[] {
+  if (isDatabaseAccessExempt({ file, adapterDirectories })) return [];
+  const isCompositionRoot = compositionRoots.includes(file);
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) return;
+    details.push(...databaseAccessDetailsOf({ node, isCompositionRoot }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.DatabaseAccess, detail }));
+}
+
 function sourceOf({ file, text }: { file: string; text: string }): ts.SourceFile {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 }
@@ -1085,8 +1177,6 @@ function isAllowedPackage({ name, allowed }: { name: string; allowed: string[] }
   return name.startsWith(WORKSPACE_SCOPE) || allowed.includes(name);
 }
 
-type ModuleSpecifierDeclaration = { specifier: string; isTypeOnly: boolean };
-
 function moduleSpecifierDeclarationsOf({ file, text }: { file: string; text: string }): ModuleSpecifierDeclaration[] {
   return descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => {
     if (ts.isCallExpression(node)) return dynamicImportOf({ call: node }).map((specifier) => ({ specifier, isTypeOnly: false }));
@@ -1280,8 +1370,6 @@ const ALL_IMPORTED_NAMES = '*';
 const TOP_PACKAGE_SEGMENTS = 2;
 const TS_EXTENSION_PATTERN = /\.ts$/;
 const INDEX_SUFFIX_PATTERN = /\/index$/;
-
-type ModuleUse = { importer: string; module: string; name: string };
 
 function moduleOf({ file }: { file: string }): string {
   return file.replace(TS_EXTENSION_PATTERN, '').replace(INDEX_SUFFIX_PATTERN, '');
@@ -1774,8 +1862,6 @@ function isExportedNode({ node }: { node: ts.Node }): boolean {
   return modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
 }
 
-type PromptScope = { declarations: Map<string, ts.Expression>; imported: Set<string> };
-
 function promptScopeOf({ source }: { source: ts.SourceFile }): PromptScope {
   const declarations = new Map<string, ts.Expression>();
   source.statements.filter(ts.isVariableStatement).forEach((statement) =>
@@ -2059,6 +2145,31 @@ function isObjectShapeOf({ node }: { node: ts.TypeNode }): boolean {
   if (ts.isParenthesizedTypeNode(node)) return isObjectShapeOf({ node: node.type });
   if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node)) return node.types.some((member) => isObjectShapeOf({ node: member }));
   return false;
+}
+
+const RESPONSE_CODE_RANGE_MINIMUM = 100;
+const RESPONSE_CODE_RANGE_MAXIMUM = 599;
+const HTTP_STATUS_NAME_PATTERN = /STATUS|HTTP_/;
+const HTTP_STATUS_CONSTANTS_FILE = 'libs/core/src/constants.ts';
+const HTTP_STATUS_CONSTANT_DETAIL = 'HTTP status code declared as a local constant; use the one defined in libs/core/src/constants.ts';
+
+export function httpStatusConstantViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (file === HTTP_STATUS_CONSTANTS_FILE) return [];
+  return sourceOf({ file, text })
+    .statements.filter((statement) => ts.isVariableStatement(statement) && isHttpStatusConstantDeclaration({ statement }))
+    .map(() => ({ file, rule: Rule.HttpStatusConstant, detail: HTTP_STATUS_CONSTANT_DETAIL }));
+}
+
+function isHttpStatusConstantDeclaration({ statement }: { statement: ts.VariableStatement }): boolean {
+  if (!(statement.declarationList.flags & ts.NodeFlags.Const)) return false;
+  return statement.declarationList.declarations.some((declaration) => isHttpStatusValueOf({ declaration }));
+}
+
+function isHttpStatusValueOf({ declaration }: { declaration: ts.VariableDeclaration }): boolean {
+  const { name, initializer } = declaration;
+  if (!ts.isIdentifier(name) || !initializer || !ts.isNumericLiteral(initializer)) return false;
+  const value = Number(initializer.text);
+  return HTTP_STATUS_NAME_PATTERN.test(name.text) && value >= RESPONSE_CODE_RANGE_MINIMUM && value <= RESPONSE_CODE_RANGE_MAXIMUM;
 }
 
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
@@ -2380,6 +2491,7 @@ function typeScriptViolationsOf({
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
+    ...databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...adapterFolderImportViolationsOf({ file, text, compositionRoots, packageEntries }),
@@ -2405,6 +2517,7 @@ function typeScriptViolationsOf({
     ...promptFileViolationsOf({ file, text }),
     ...typeFileViolationsOf({ file, text }),
     ...localTypeFileViolationsOf({ file, text }),
+    ...httpStatusConstantViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),
     ...userTextViolationsOf({ file, text }),

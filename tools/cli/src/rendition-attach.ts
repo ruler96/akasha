@@ -16,8 +16,7 @@ import type { MediaLimits } from './types/media-client.types';
 import type { ProgressReporter } from './types/progress.types';
 
 import type { AttachWork, RenditionFailure, RenditionOutcome } from './types/rendition-attach.types';
-
-type Attachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
+import type { Attachment } from './types/rendition-attach.types';
 
 const attachResultSchema = z.object({
   externalReference: z.string(),
