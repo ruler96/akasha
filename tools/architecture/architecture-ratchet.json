@@ -60,54 +60,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "adapter-import-direction",
-    "owner": "T",
-    "count": 4
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "adapter-package-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "cloudflare-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "infra-role",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/src/media-preparation-container.ts",
-    "rule": "cloudflare-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/media-preparation-container.ts",
-    "rule": "infra-role",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/media-preparation-container.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 2
-  },
-  {
     "file": "tools/cli/src/local-preparer.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
