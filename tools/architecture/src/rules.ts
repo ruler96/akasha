@@ -73,6 +73,9 @@ export type Violation = { file: string; rule: Rule; detail: string };
 type AllowEntry = { file: string; rule: Rule; detail: string; area: string; adr: string };
 
 type RatchetEntry = { file: string; rule: Rule; owner: RatchetOwner; count: number };
+export const RATCHET_STALE_MESSAGE =
+  'a ratchet count is above the real count: run `npm run ratchet` in tools/architecture to regenerate it';
+
 export type Report = { unallowed: Violation[]; staleEntries: AllowEntry[]; ratchetStale: RatchetEntry[] };
 
 export enum RatchetOwner {

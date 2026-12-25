@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
+  RATCHET_STALE_MESSAGE,
   ratchetEntriesOf,
   compositionRootsOf,
   adapterDirectoriesOf,
@@ -1810,8 +1811,12 @@ describe('the repository', () => {
     expect(unapprovedEntriesOf({ baseEntries, currentEntries, newAdrNumbers })).toEqual([]);
   });
 
+  it('names the regeneration command in the stale ratchet message', () => {
+    expect(RATCHET_STALE_MESSAGE).toContain('npm run ratchet');
+  });
+
   it('keeps every ratchet entry at the count it has now, so a resolved violation leaves the list', () => {
-    expect(violations.ratchetStale).toEqual([]);
+    expect(violations.ratchetStale, RATCHET_STALE_MESSAGE).toEqual([]);
   });
 
   it('tags every ratchet entry with the owner of its path', () => {
