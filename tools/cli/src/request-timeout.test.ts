@@ -2,8 +2,7 @@ import { CLI_CLIENT_NAME } from './auth-constants';
 import {
   BATCH_REQUEST_TIMEOUT_MILLISECONDS,
   REQUEST_TIMEOUT_MILLISECONDS,
-  refreshTokens,
-  registerClient,
+  oauthClientOf,
   callToolText,
   withTimeoutSignal,
   type Fetcher,
@@ -43,8 +42,13 @@ describe('request timeouts', () => {
       fetcher: capturingFetcher({ signals }),
       timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
     });
-    await registerClient({ origin: ORIGIN, redirectUri: 'http://127.0.0.1/callback', clientName: CLI_CLIENT_NAME, fetcher });
-    await refreshTokens({ origin: ORIGIN, clientId: 'client', refreshToken: 'refresh', fetcher });
+    await oauthClientOf().registerClient({
+      origin: ORIGIN,
+      redirectUri: 'http://127.0.0.1/callback',
+      clientName: CLI_CLIENT_NAME,
+      fetcher,
+    });
+    await oauthClientOf().refreshTokens({ origin: ORIGIN, clientId: 'client', refreshToken: 'refresh', fetcher });
     await callToolText({ session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' }, fetcher, name: 'status', toolArguments: {} });
     expect(signals).toHaveLength(3);
     signals.forEach((signal) => {

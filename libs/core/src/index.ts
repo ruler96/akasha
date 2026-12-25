@@ -96,6 +96,7 @@ export * from './record-digest';
 export * from './restore-records';
 export * from './restore-references';
 export * from './restore-repository';
+export * from './oauth-client-port';
 export * from './oauth-provider-port';
 export * from './rate-limiter-port';
 export * from './restore-identity';

@@ -1,5 +1,5 @@
 import { testWorker } from './adapters/test-worker';
-import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
+import { callToolText, type Fetcher, oauthClientOf } from '@akasha/client';
 import { brainConnectionOf } from './adapters/brain-connection';
 import { AgentRole, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -32,21 +32,27 @@ const workerFetcher: Fetcher = (input, init) => {
 };
 
 async function signInThroughTheCli({ role }: { role: AgentRole }) {
-  const clientId = await registerClient({
+  const clientId = await oauthClientOf().registerClient({
     origin: ORIGIN_ADDRESS,
     redirectUri: CALLBACK_ADDRESS,
     clientName: CLI_CLIENT_NAME,
     fetcher: workerFetcher,
   });
   const { verifier, challenge } = await createCodeChallenge({ random: webCryptoRandom, digest: serverRecordDigest });
-  const address = authorizationAddress({ origin: ORIGIN_ADDRESS, clientId, redirectUri: CALLBACK_ADDRESS, state: 'cli-state', challenge });
+  const address = oauthClientOf().authorizationAddress({
+    origin: ORIGIN_ADDRESS,
+    clientId,
+    redirectUri: CALLBACK_ADDRESS,
+    state: 'cli-state',
+    challenge,
+  });
   const response = await signIn({ url: address, owner: primaryOwner(), role });
   const { redirectTo } = await response.json<{ redirectTo: string }>();
   const redirect = new URL(redirectTo);
   expect(redirect.searchParams.get('state')).toBe('cli-state');
   const code = redirect.searchParams.get('code');
   if (code === null) throw new Error('Redirect without code');
-  const tokens = await exchangeAuthorizationCode({
+  const tokens = await oauthClientOf().exchangeAuthorizationCode({
     origin: ORIGIN_ADDRESS,
     clientId,
     redirectUri: CALLBACK_ADDRESS,
