@@ -547,12 +547,6 @@
   },
   {
     "file": "tools/benchmark/src/benchmark-arguments.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/benchmark-arguments.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 1
@@ -606,12 +600,6 @@
     "count": 1
   },
   {
-    "file": "tools/benchmark/src/paths.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/benchmark/src/persona.ts",
     "rule": "type-file",
     "owner": "N",
@@ -628,12 +616,6 @@
     "rule": "type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/verifier-benchmark.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/benchmark/src/verifier-benchmark.ts",
@@ -744,12 +726,6 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/media-client.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/media-client.ts",
     "rule": "type-file",
     "owner": "N",
@@ -768,22 +744,10 @@
     "count": 2
   },
   {
-    "file": "tools/cli/src/progress.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/progress.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/cli/src/provider-fetch.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/cli/src/rendition-attach.ts",
@@ -796,12 +760,6 @@
     "rule": "type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/cli/src/retry-fetcher.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/cli/src/session.ts",
@@ -906,22 +864,10 @@
     "count": 3
   },
   {
-    "file": "tools/recall-eval/src/commands.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/recall-eval/src/fake-mcp.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/recall-eval/src/gateway.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/recall-eval/src/gateway.ts",
