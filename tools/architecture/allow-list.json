@@ -15,13 +15,6 @@
   },
   {
     "file": "apps/server/scripts/token-local.ts",
-    "rule": "forbidden-api",
-    "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/scripts/token-local.ts",
     "rule": "system-default",
     "detail": "systemClock",
     "area": "server",
@@ -225,14 +218,7 @@
     "adr": "0030"
   },
   {
-    "file": "libs/media-preparer/src/command-runner.ts",
-    "rule": "forbidden-api",
-    "detail": "setTimeout",
-    "area": "media-preparer",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/media-preparer/src/media-preparer.ts",
+    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
     "rule": "locale",
     "detail": "en",
     "area": "media-preparer",

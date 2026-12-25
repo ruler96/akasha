@@ -7,7 +7,7 @@ import {
   COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX,
   COMMAND_TIMED_OUT_REASON,
   COMMAND_TIMEOUT_MILLISECONDS,
-} from './constants';
+} from '../constants';
 
 export enum CommandSignal {
   Terminate = 'SIGTERM',
@@ -117,4 +117,8 @@ export function commandRunnerOf({ timeoutMilliseconds }: { timeoutMilliseconds: 
     });
 }
 
-export const runCommand: CommandRunner = commandRunnerOf({ timeoutMilliseconds: COMMAND_TIMEOUT_MILLISECONDS });
+const defaultRunner: CommandRunner = commandRunnerOf({ timeoutMilliseconds: COMMAND_TIMEOUT_MILLISECONDS });
+
+export function runCommand(invocation: Parameters<CommandRunner>[0]): Promise<CommandOutcome> {
+  return defaultRunner(invocation);
+}
