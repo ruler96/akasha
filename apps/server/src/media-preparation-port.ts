@@ -36,3 +36,14 @@ export type PreparationRequester = {
     headers?: HeadersInit;
   }) => Promise<Response>;
 };
+
+export function mediaPreparationPortOf<Namespace>({
+  namespace,
+  bindPort,
+}: {
+  namespace: Namespace | undefined;
+  bindPort: (input: { namespace: Namespace }) => MediaPreparationPort;
+}): MediaPreparationPort | null {
+  if (namespace === undefined) return null;
+  return bindPort({ namespace });
+}

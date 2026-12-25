@@ -71,7 +71,7 @@ import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import type { ServerPorts } from './server-ports';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
-import type { MediaPreparationPort } from './media-preparation-port';
+import { mediaPreparationPortOf, type MediaPreparationPort } from './media-preparation-port';
 import { systemVerifierTransportOf, sourceVerifierOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
 import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter';
@@ -106,9 +106,10 @@ export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
 
 export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPreparationPort | null {
-  const namespace = env.MEDIA_PREPARER;
-  if (namespace === undefined) return null;
-  return containerPreparationPort({ requester: preparationRequesterOf({ namespace }) });
+  return mediaPreparationPortOf({
+    namespace: env.MEDIA_PREPARER,
+    bindPort: ({ namespace }) => containerPreparationPort({ requester: preparationRequesterOf({ namespace }) }),
+  });
 }
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
