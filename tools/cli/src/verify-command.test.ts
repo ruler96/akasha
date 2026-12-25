@@ -2,7 +2,7 @@ import { nodeRetryAdapters } from './adapters/node-adapters';
 import { MILLISECONDS_PER_SECOND, withRateLimitRetry } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
 import { Command, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';
-import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from './fake-verify-server';
+import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from '../test/fakes/fake-verify-server';
 import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 import { DEFAULT_LOCALE } from '@akasha/core';

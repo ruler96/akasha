@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
+  compositionRootsOf,
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
   adapterDependencyViolationsOf,
@@ -24,6 +25,7 @@ import {
   hostViolationsOf,
   vendorHostViolationsOf,
   handoffAttachmentIsolationViolationsOf,
+  deepImportViolationsOf,
   importViolationsOf,
   statementImportViolationsOf,
   manifestViolationsOf,
@@ -70,6 +72,119 @@ type RatchetEntryFile = { file: string; rule: string; owner: string; count: numb
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
 }
+
+describe('deep import adapters only rule', () => {
+  const ADAPTERS_SUBPATH = "import { x } from '@akasha/jev-client/adapters';";
+  const SOURCE_SUBPATH = "import { z } from '@akasha/jev-client/src/z';";
+
+  it('allows the adapters subpath of a package from an adapters folder of a tool', () => {
+    expect(deepImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] })).toEqual([]);
+  });
+
+  it('flags the adapters subpath of a package from tool business code', () => {
+    expect(deepImportViolationsOf({ file: 'tools/cli/src/business.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] }).length).toBe(1);
+  });
+
+  it('flags a deep source import of a package from an app', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: SOURCE_SUBPATH, compositionRoots: [] }).length).toBe(1);
+  });
+
+  it('flags the adapters subpath of a package from app business code', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] }).length).toBe(1);
+  });
+
+  it('allows the adapters subpath of a package from a composition root', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: ADAPTERS_SUBPATH,
+        compositionRoots: ['apps/server/src/index.ts'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows the adapters subpath of a package from the entry point of a tool', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'tools/cli/src/main.ts',
+        text: ADAPTERS_SUBPATH,
+        compositionRoots: ['tools/cli/src/main.ts'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows the adapters subpath of a package from the entry point of an app bundle', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'apps/media-container/src/main.ts',
+        text: ADAPTERS_SUBPATH,
+        compositionRoots: ['apps/media-container/src/main.ts'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags the adapters subpath of a package from a file that is not an entry point', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'tools/cli/src/other.ts',
+        text: ADAPTERS_SUBPATH,
+        compositionRoots: ['tools/cli/src/main.ts'],
+      }).length,
+    ).toBe(1);
+  });
+
+  it('finds the entry points of a package from its scripts, bin and main, and of a wrangler config from its main', () => {
+    const manifests = [
+      {
+        file: 'tools/cli/package.json',
+        text: JSON.stringify({ bin: { akasha: './dist/akasha.js' }, scripts: { akasha: 'tsx src/main.ts' } }),
+      },
+      {
+        file: 'apps/media-container/package.json',
+        text: JSON.stringify({ scripts: { build: 'esbuild src/main.ts --bundle --outfile=dist/server.mjs' } }),
+      },
+      { file: 'apps/server/package.json', text: JSON.stringify({ scripts: { test: 'vitest run --config vitest.live.config.ts' } }) },
+      { file: 'libs/planted/package.json', text: JSON.stringify({ main: 'src/index.ts' }) },
+    ];
+    const wranglerConfigs = [{ file: 'apps/server/e2e/wrangler.toml', text: 'main = "./worker.ts"' }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs })).toEqual([
+      'apps/media-container/src/main.ts',
+      'apps/server/e2e/worker.ts',
+      'libs/planted/src/index.ts',
+      'tools/cli/src/main.ts',
+    ]);
+  });
+
+  it('flags a deep source import of a package from a lib adapter', () => {
+    expect(deepImportViolationsOf({ file: 'libs/client/src/adapters/planted.ts', text: SOURCE_SUBPATH, compositionRoots: [] }).length).toBe(
+      1,
+    );
+  });
+
+  it('allows the test-support subpath of a package from a test file', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'libs/store-sqlite/test/sql-search-store.test.ts',
+        text: "import { describeSearchStoreContract } from '@akasha/core/test-support';",
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags the test-support subpath of a package from business code', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { describeSearchStoreContract } from '@akasha/core/test-support';",
+      }).length,
+    ).toBe(1);
+  });
+
+  it('reports the rule name and the specifier', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: SOURCE_SUBPATH, compositionRoots: [] })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.DeepImportAdaptersOnly, detail: '@akasha/jev-client/src/z' },
+    ]);
+  });
+});
 
 describe('import direction rule', () => {
   it('flags libs/core importing another workspace package', () => {
@@ -1918,7 +2033,7 @@ describe('contract suite rule', () => {
   });
 
   it('skips a fake that is on the explicit exclusion list', () => {
-    const sources = sourcesOf({ 'tools/cli/src/fake-server.ts': 'export function createFakeServer() {}' });
+    const sources = sourcesOf({ 'tools/cli/test/fakes/fake-server.ts': 'export function createFakeServer() {}' });
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
   });
 });
