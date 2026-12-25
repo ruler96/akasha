@@ -1046,6 +1046,30 @@ describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg'
     expect(prepared.note).toBe(`${GIF_MAX_FRAMES} of 30 frames read`);
   });
 
+  it('extracts every frame of a long gif with one ffmpeg process', async () => {
+    const path = join(workspace, 'spawn.gif');
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=3:size=64x64:rate=10', '-y', path]);
+    const programs: string[] = [];
+    const countingRun: CommandRunner = (invocation) => {
+      programs.push(invocation.program);
+      return runCommand(invocation);
+    };
+    const file: StoredFile = {
+      inputPath: path,
+      mime: 'image/gif',
+      size: (await stat(path)).size,
+      label: 'spawn',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
+    await createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run: countingRun,
+      imageConverter: sipsImageConverter({ run: countingRun }),
+    })({ ...file, directory: await directoryOf() });
+    expect(programs.filter((program) => program === MediaTool.Ffmpeg)).toHaveLength(1);
+  });
+
   it('keeps one frame when the animated gif repeats the same frame', async () => {
     const path = join(workspace, 'still.gif');
     execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=64x64:r=1:d=2', '-y', path]);
