@@ -1,5 +1,6 @@
 import { Domain, Sensitivity } from '../../../../libs/core/src';
-import { VERIFIER_SYSTEM_ONE_URL } from '../../../../libs/processors/src/verifier-url';
+
+const FAKE_VERIFIER_URL = 'https://api.typesafe.ai/v1/systemone';
 
 enum FakeQuestionType {
   Noul = 'noul',
@@ -68,6 +69,6 @@ export async function answerFakeVerifier(request: Request): Promise<Response> {
       token_endpoint_auth_method: 'none',
     });
   }
-  if (request.url !== VERIFIER_SYSTEM_ONE_URL) return new Response(null, { status: STATUS_NOT_FOUND });
+  if (request.url !== FAKE_VERIFIER_URL) return new Response(null, { status: STATUS_NOT_FOUND });
   return Response.json({ answers: FAKE_VERIFIER_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } });
 }
