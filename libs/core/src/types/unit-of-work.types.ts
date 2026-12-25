@@ -1,4 +1,3 @@
-
 export type WriteOperation = object;
 
 export type UnitOfWork = {

@@ -1,4 +1,3 @@
-
 export type NotImportedRow = {
   box: string;
   name: string;
