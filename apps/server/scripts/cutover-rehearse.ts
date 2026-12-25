@@ -24,7 +24,8 @@ import { serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { issueOwnerTokens, refreshOwnerTokensInto, type OwnerTokens } from './owner-tokens';
-import { httpFetchOf, deadlineOf, freePortFinderOf, pauseOf, stopwatchOf } from './adapters/node-adapters';
+import { freePortFinderOf } from '@akasha/free-port';
+import { httpFetchOf, deadlineOf, pauseOf, stopwatchOf } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
   ExportInputFile,

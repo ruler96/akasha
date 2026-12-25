@@ -1,31 +1,26 @@
 import { Domain } from '@akasha/core';
 
-export enum EnvVariable {
-  OpenRouterApiKey = 'OPENROUTER_API_KEY',
-  TypeSafeApiKey = 'TYPESAFE_API_KEY',
-}
-
 export enum BenchmarkStrategy {
   Rules = 'rules',
 }
 
-export enum OpenRouterModel {
-  GptNano = 'openai/gpt-5.4-nano',
-  GptMini = 'openai/gpt-5.4-mini',
-  GptNanoCheaper = 'openai/gpt-5-nano',
-  GptMiniCheaper = 'openai/gpt-5-mini',
-  Haiku = 'anthropic/claude-haiku-5.5',
-  GeminiFlashLite = 'google/gemini-2.5-flash-lite',
-  GptLuna = 'openai/gpt-6-luna',
-  GptLunaPrevious = 'openai/gpt-5.6-luna',
-  JevRouter = 'typesafe/jev-router',
-  DeepseekFlash = 'deepseek/deepseek-v4.1-flash',
-  QwenFlash = 'qwen/qwen3.8-flash',
-  QwenMoe = 'qwen/qwen4-35b-a3b',
-  GlmFlash = 'z-ai/glm-5.3-flash',
-  MinimaxFlash = 'minimax/minimax-m3.1-flash',
-  TencentFlash = 'tencent/hy4-flash',
-  XiaomiFlash = 'xiaomi/mimo-v2.6-flash',
+export enum BenchmarkModel {
+  GptNano = 'gpt-nano',
+  GptMini = 'gpt-mini',
+  GptNanoCheaper = 'gpt-nano-cheaper',
+  GptMiniCheaper = 'gpt-mini-cheaper',
+  Haiku = 'haiku',
+  GeminiFlashLite = 'gemini-flash-lite',
+  GptLuna = 'gpt-luna',
+  GptLunaPrevious = 'gpt-luna-previous',
+  VerifierRouter = 'verifier-router',
+  DeepseekFlash = 'deepseek-flash',
+  QwenFlash = 'qwen-flash',
+  QwenMoe = 'qwen-moe',
+  GlmFlash = 'glm-flash',
+  MinimaxFlash = 'minimax-flash',
+  TencentFlash = 'tencent-flash',
+  XiaomiFlash = 'xiaomi-flash',
 }
 
 export enum ModelOrigin {
@@ -35,37 +30,35 @@ export enum ModelOrigin {
   Hybrid = 'hybrid',
 }
 
-export const ORIGIN_BY_OPENROUTER_MODEL: Record<OpenRouterModel, ModelOrigin> = {
-  [OpenRouterModel.GptNano]: ModelOrigin.Western,
-  [OpenRouterModel.GptMini]: ModelOrigin.Western,
-  [OpenRouterModel.GptNanoCheaper]: ModelOrigin.Western,
-  [OpenRouterModel.GptMiniCheaper]: ModelOrigin.Western,
-  [OpenRouterModel.Haiku]: ModelOrigin.Western,
-  [OpenRouterModel.GeminiFlashLite]: ModelOrigin.Western,
-  [OpenRouterModel.GptLuna]: ModelOrigin.Western,
-  [OpenRouterModel.GptLunaPrevious]: ModelOrigin.Western,
-  [OpenRouterModel.JevRouter]: ModelOrigin.Western,
-  [OpenRouterModel.DeepseekFlash]: ModelOrigin.Chinese,
-  [OpenRouterModel.QwenFlash]: ModelOrigin.Chinese,
-  [OpenRouterModel.QwenMoe]: ModelOrigin.Chinese,
-  [OpenRouterModel.GlmFlash]: ModelOrigin.Chinese,
-  [OpenRouterModel.MinimaxFlash]: ModelOrigin.Chinese,
-  [OpenRouterModel.TencentFlash]: ModelOrigin.Chinese,
-  [OpenRouterModel.XiaomiFlash]: ModelOrigin.Chinese,
+export const ORIGIN_BY_MODEL: Record<BenchmarkModel, ModelOrigin> = {
+  [BenchmarkModel.GptNano]: ModelOrigin.Western,
+  [BenchmarkModel.GptMini]: ModelOrigin.Western,
+  [BenchmarkModel.GptNanoCheaper]: ModelOrigin.Western,
+  [BenchmarkModel.GptMiniCheaper]: ModelOrigin.Western,
+  [BenchmarkModel.Haiku]: ModelOrigin.Western,
+  [BenchmarkModel.GeminiFlashLite]: ModelOrigin.Western,
+  [BenchmarkModel.GptLuna]: ModelOrigin.Western,
+  [BenchmarkModel.GptLunaPrevious]: ModelOrigin.Western,
+  [BenchmarkModel.VerifierRouter]: ModelOrigin.Western,
+  [BenchmarkModel.DeepseekFlash]: ModelOrigin.Chinese,
+  [BenchmarkModel.QwenFlash]: ModelOrigin.Chinese,
+  [BenchmarkModel.QwenMoe]: ModelOrigin.Chinese,
+  [BenchmarkModel.GlmFlash]: ModelOrigin.Chinese,
+  [BenchmarkModel.MinimaxFlash]: ModelOrigin.Chinese,
+  [BenchmarkModel.TencentFlash]: ModelOrigin.Chinese,
+  [BenchmarkModel.XiaomiFlash]: ModelOrigin.Chinese,
 };
 
 export enum ReasoningEffort {
   Minimal = 'minimal',
 }
 
-export const OPENROUTER_SPEND_CAP_USD = 2;
-export const OPENROUTER_SAFETY_MARGIN_USD = 0.1;
-export const OPENROUTER_MAX_OUTPUT_TOKENS = 16_000;
-export const OPENROUTER_VARIABLE_PRICE = -1;
+export const MODEL_SPEND_CAP_USD = 2;
+export const MODEL_SAFETY_MARGIN_USD = 0.1;
 export const REASONING_PARAMETER = 'reasoning';
 export const CLASSIFICATION_TEMPERATURE = 0;
-export const TYPESAFE_SPEND_CAP_USD = 0.05;
-export const TYPESAFE_SAFETY_MARGIN_USD = 0;
+export const VERIFIER_SPEND_CAP_USD = 0.05;
+export const VERIFIER_SAFETY_MARGIN_USD = 0;
 
 export const DEFAULT_BENCHMARK_RUNS = 1;
 export const ESTIMATED_RUNS = 3;
@@ -85,15 +78,14 @@ export const SUMMARY_MAXIMUM_WORDS = 15;
 
 export const RULES_REFERENCE_NAME = 'rules (no LLM)';
 export const HAIKU_REFERENCE_NAME = 'claude -p haiku batch';
-export const JEV_STRATEGY_NAME = 'jev hybrid';
 export const VARIABLE_PRICE_TEXT = 'variable';
 export const NO_MEASUREMENT_TEXT = '-';
-export const JEV_COMPARISON_MODELS = [
-  OpenRouterModel.GlmFlash,
-  OpenRouterModel.MinimaxFlash,
-  OpenRouterModel.DeepseekFlash,
-  OpenRouterModel.GptLuna,
-  OpenRouterModel.Haiku,
+export const VERIFIER_COMPARISON_MODELS = [
+  BenchmarkModel.GlmFlash,
+  BenchmarkModel.MinimaxFlash,
+  BenchmarkModel.DeepseekFlash,
+  BenchmarkModel.GptLuna,
+  BenchmarkModel.Haiku,
 ];
 
 export const ENV_KEY_VALUE_SEPARATOR = '=';
