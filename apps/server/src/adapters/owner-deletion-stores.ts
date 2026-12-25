@@ -56,7 +56,7 @@ async function deleteOauthState({ oauthNamespace, ownerId }: { oauthNamespace: K
   return names.length;
 }
 
-export function kvOauthStateStoreOf({ oauthNamespace }: { oauthNamespace: KVNamespace }): OauthStateStore {
+export function oauthStateStoreOf({ oauthNamespace }: { oauthNamespace: KVNamespace }): OauthStateStore {
   return {
     keysOf: ({ ownerId }) => oauthKeysOf({ oauthNamespace, ownerId }),
     deleteAll: ({ ownerId }) => deleteOauthState({ oauthNamespace, ownerId }),

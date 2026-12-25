@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { env, SELF } from 'cloudflare:test';
+import { testEnvironment, testWorker } from './adapters/test-worker';
 import { AgentRole, ExportRecordKind, MEDIA_MAX_BYTES, MediaType, Tool } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE } from '../src/constants';
@@ -51,12 +51,16 @@ function put({
 }): Promise<Response> {
   const authorization: Record<string, string> = token === null ? {} : { authorization: `Bearer ${token}` };
   const length: Record<string, string> = contentLength === null ? {} : { 'content-length': contentLength };
-  return SELF.fetch(mediaUrl({ sha256 }), { method: 'PUT', headers: { ...authorization, ...length, 'content-type': mime }, body: bytes });
+  return testWorker.fetch(mediaUrl({ sha256 }), {
+    method: 'PUT',
+    headers: { ...authorization, ...length, 'content-type': mime },
+    body: bytes,
+  });
 }
 
 function get({ token, sha256 }: { token: string | null; sha256: string }): Promise<Response> {
   const authorization: Record<string, string> = token === null ? {} : { authorization: `Bearer ${token}` };
-  return SELF.fetch(mediaUrl({ sha256 }), { headers: authorization });
+  return testWorker.fetch(mediaUrl({ sha256 }), { headers: authorization });
 }
 
 describe('media in R2', () => {
@@ -66,7 +70,7 @@ describe('media in R2', () => {
     const stored = await put({ token, sha256, bytes: BYTES });
     expect(stored.status).toBe(STATUS.ok);
     expect(await stored.json()).toEqual({ sha256, size: BYTES.length });
-    expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256 }))).not.toBeNull();
+    expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256 }))).not.toBeNull();
     expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT sha256, mime, size FROM media', params: [] })).toEqual([
       { sha256, mime: PNG, size: BYTES.length },
     ]);
@@ -85,7 +89,7 @@ describe('media in R2', () => {
     const wrong = shaOf({ bytes: new TextEncoder().encode('other bytes') });
     const refused = await put({ token, sha256: wrong, bytes: BYTES });
     expect(refused.status).toBe(STATUS.mismatch);
-    expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: wrong }))).toBeNull();
+    expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: wrong }))).toBeNull();
     expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM media', params: [] })).toEqual([{ total: 0 }]);
     expect((await get({ token, sha256: wrong })).status).toBe(STATUS.notFound);
   });
@@ -93,11 +97,11 @@ describe('media in R2', () => {
   it('answers 503 when the object store fails on write, not a digest mismatch', async () => {
     const token = await tokenOf({ owner: primaryOwner() });
     const sha256 = shaOf({ bytes: BYTES });
-    const failingPut = vi.spyOn(env.MEDIA, 'put').mockRejectedValueOnce(new Error('put: connection reset'));
+    const failingPut = vi.spyOn(testEnvironment.MEDIA, 'put').mockRejectedValueOnce(new Error('put: connection reset'));
     const failed = await put({ token, sha256, bytes: BYTES });
     failingPut.mockRestore();
     expect(failed.status).toBe(STATUS.unavailable);
-    expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256 }))).toBeNull();
+    expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256 }))).toBeNull();
   });
 
   it('refuses a body that is not as long as it declares', async () => {
@@ -116,7 +120,7 @@ describe('media in R2', () => {
     expect((await put({ token, sha256, bytes: BYTES, contentLength: String(MEDIA_MAX_BYTES + 1) })).status).toBe(STATUS.tooLarge);
     expect((await put({ token, sha256, bytes: BYTES, contentLength: 'abc' })).status).toBe(STATUS.badRequest);
     expect((await put({ token, sha256, bytes: BYTES, mime: 'not a media type' })).status).toBe(STATUS.badRequest);
-    const streamed = await SELF.fetch(mediaUrl({ sha256 }), {
+    const streamed = await testWorker.fetch(mediaUrl({ sha256 }), {
       method: 'PUT',
       headers: { authorization: `Bearer ${token}`, 'content-type': PNG },
       body: new ReadableStream({
@@ -128,14 +132,14 @@ describe('media in R2', () => {
       duplex: 'half',
     } as RequestInit);
     expect(streamed.status).toBe(STATUS.lengthRequired);
-    expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256 }))).toBeNull();
+    expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256 }))).toBeNull();
   });
 
   it('answers not found to a path that is not a sha256', async () => {
     const token = await tokenOf({ owner: primaryOwner() });
-    expect((await SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/not-a-hash`, { headers: { authorization: `Bearer ${token}` } })).status).toBe(
-      STATUS.notFound,
-    );
+    expect(
+      (await testWorker.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/not-a-hash`, { headers: { authorization: `Bearer ${token}` } })).status,
+    ).toBe(STATUS.notFound);
   });
 
   it('refuses a request without a token and every role that is not the owner', async () => {
@@ -158,7 +162,7 @@ describe('media in R2', () => {
     const second = await createOwner();
     const secondToken = await tokenOf({ owner: second });
     expect((await get({ token: secondToken, sha256 })).status).toBe(STATUS.notFound);
-    expect(await env.MEDIA.head(mediaKeyOf({ ownerId: second.ownerId, sha256 }))).toBeNull();
+    expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: second.ownerId, sha256 }))).toBeNull();
     await put({ token: secondToken, sha256, bytes: BYTES });
     expect(mediaKeyOf({ ownerId: first.ownerId, sha256 })).not.toBe(mediaKeyOf({ ownerId: second.ownerId, sha256 }));
     expect((await get({ token: await tokenOf({ owner: first }), sha256 })).status).toBe(STATUS.ok);
