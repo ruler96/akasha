@@ -1416,6 +1416,8 @@ function raisedRatchetEntriesOf({
   currentEntries: RatchetEntryFile[];
 }): RatchetEntryFile[] {
   return currentEntries.filter((entry) => {
+    const ruleIsNew = baseEntries.every((candidate) => candidate.rule !== entry.rule);
+    if (ruleIsNew) return false;
     const base = baseEntries.find((candidate) => candidate.rule === entry.rule && candidate.file === entry.file);
     return base === undefined || base.count < entry.count;
   });
@@ -2092,5 +2094,30 @@ describe('adapter dependency on another adapter package', () => {
     expect(
       adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/edge-adapter.ts', text, constantNames: [], adapterDirectories }),
     ).toEqual([]);
+  });
+});
+
+describe('prompt content in adapters comes from a port parameter', () => {
+  const adapterFile = 'apps/server/src/adapters/planted-adapter.ts';
+
+  it('flags a literal system or user message content in an adapter', () => {
+    const systemText = "export function build() {\n  return [{ role: 'system', content: 'literal' }];\n}";
+    const userText = "export function build() {\n  return [{ role: 'user', content: `literal ${1}` }];\n}";
+    expect(promptFileViolationsOf({ file: adapterFile, text: systemText }).length).toBe(1);
+    expect(promptFileViolationsOf({ file: adapterFile, text: userText }).length).toBe(1);
+  });
+
+  it('flags an adapter message whose content is imported from a prompt file, since the adapter must not import prompts', () => {
+    const text =
+      "import { buildPrompt } from './planted.prompt';\nexport function build() {\n  return [{ role: 'system', content: buildPrompt() }];\n}";
+    expect(promptFileViolationsOf({ file: adapterFile, text }).length).toBe(1);
+  });
+
+  it('allows adapter message content that is a parameter or a property of a parameter', () => {
+    const destructured =
+      "export function build({ instructions }: { instructions: string }) {\n  return [{ role: 'system', content: instructions }];\n}";
+    const property = "export function build(options: { question: string }) {\n  return [{ role: 'user', content: options.question }];\n}";
+    expect(promptFileViolationsOf({ file: adapterFile, text: destructured })).toEqual([]);
+    expect(promptFileViolationsOf({ file: adapterFile, text: property })).toEqual([]);
   });
 });
