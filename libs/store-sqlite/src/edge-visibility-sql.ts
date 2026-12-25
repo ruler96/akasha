@@ -1,4 +1,5 @@
-import { ChunkKind, DATABASE_TRUE, placeholders, type SqlParameter } from '@akasha/core';
+import { ChunkKind, DATABASE_TRUE, type SqlParameter } from '@akasha/core';
+import { placeholders } from './graph-queries';
 
 export function edgeVisibilitySql({ prefix, ignoredChunkKinds }: { prefix: string; ignoredChunkKinds: ChunkKind[] }): {
   sql: string;

@@ -1,16 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  AgentRole,
-  Domain,
-  HIDDEN_OWNER_NAME,
-  Sensitivity,
-  entityNameStatement,
-  FactStatus,
-  RelationKind,
-  type GrantScope,
-  scopeClause,
-  boxScopeOf,
-} from '@akasha/core';
+import { AgentRole, Domain, HIDDEN_OWNER_NAME, Sensitivity, FactStatus, RelationKind, type GrantScope, boxScopeOf } from '@akasha/core';
+import { scopeClause } from '../src/graph-queries';
+import { sqlEntityRepository } from '../src/entity-repository';
 import {
   entitiesInScopeStatement,
   entityByAliasStatement,
@@ -202,9 +193,9 @@ describe('entities, evidence and sources', () => {
   });
 
   it('reads the canonical name of an entity', async () => {
-    expect(await database.first(entityNameStatement({ entityId: rafaelId, boxId: boxIdOf({ source: WORK_SOURCE }) }))).toEqual({
-      canonicalName: 'Rafael Lima',
-    });
+    expect(await sqlEntityRepository({ database }).canonicalNameIn({ entityId: rafaelId, boxId: boxIdOf({ source: WORK_SOURCE }) })).toBe(
+      'Rafael Lima',
+    );
   });
 
   it('finds mentions and dates of evidence', async () => {

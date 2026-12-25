@@ -17,7 +17,7 @@ import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from '.
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
 import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
-import { MEDIA_DIRECTORY, SEND_BATCHES_PHASE } from '../src/constants';
+import { MEDIA_DIRECTORY } from '../src/constants';
 import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
 
 type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
@@ -253,8 +253,8 @@ function cliScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['whoami'], environment: cleanEnvironment() });
         return verdict({
-          condition: outcome.status !== 0 && outcome.stderr.includes('Not signed in'),
-          detail: 'whoami without token',
+          condition: outcome.status !== 0 && outcome.stderr.includes('AKASHA_TOKEN'),
+          detail: 'whoami without token points at how to sign in (AKASHA_TOKEN outside macOS)',
           outcome,
         });
       },
@@ -612,6 +612,7 @@ function cliScenarios(): Scenario[] {
 
 const MULTIPART_BYTES = 120 * MEGABYTE;
 const PART_ONE_MARKER = '"partNumber": 1';
+const FIRST_COMPLETED_PATTERN = /"completed": \[\s+"/;
 const STATE_FILE_SUFFIX = '.state.json';
 const INTERRUPT_POLL_MILLISECONDS = 50;
 const BATCH_ITEM_COUNT = 120;
@@ -946,17 +947,18 @@ function interruptedScenarios(): Scenario[] {
       run: async () => {
         const directory = workDirectory('interrupt');
         const planPath = text120Plan({ directory, prefix: 'interrupt' });
+        const statePath = `${planPath}${STATE_FILE_SUFFIX}`;
         const { signal } = await runInterrupted({
           args: ['import', '--plan', planPath],
           environment: baseEnvironment(),
-          isReached: (output) => output.includes(SEND_BATCHES_PHASE),
+          isReached: () => existsSync(statePath) && FIRST_COMPLETED_PATTERN.test(readFileSync(statePath, 'utf8')),
         });
         const resumed = akasha({ args: ['import', '--plan', planPath] });
         const again = akasha({ args: ['import', '--plan', planPath] });
         return verdict({
           condition:
             signal === 'SIGKILL' && resumed.status === 0 && resumed.stdout.includes('failed 0') && again.stdout.includes('created 0'),
-          detail: `killed mid-run (${signal}), resume completes, then a rerun creates nothing`,
+          detail: `killed after the first batch was checkpointed (${signal}), resume completes, then a rerun creates nothing`,
           outcome: resumed,
         });
       },
