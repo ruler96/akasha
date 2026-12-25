@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
@@ -6,10 +5,11 @@ import { SoftwareAuthenticator } from '../test/software-authenticator';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
 import { wranglerExecuteArguments } from './invite-command';
 import { readFlagValue } from './flags';
-import { httpFetchOf } from './adapters/node-adapters';
+import { httpFetchOf, packageRunnerOf } from './adapters/node-adapters';
 import { testRandom } from '../test/system-random';
 
 const httpFetch = httpFetchOf();
+const packageRunner = packageRunnerOf();
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
 const CONFIRMED_CALLBACK_HOST = '127.0.0.1';
@@ -20,7 +20,6 @@ const LOCAL_CLIENT_NAME = 'Local test client';
 const LOCAL_STATE = 'local-token';
 const LOCAL_DISPLAY_NAME = 'Local owner';
 const LOCAL_ADDRESS = '127.0.0.1';
-const PACKAGE_RUNNER = 'pnpm';
 const HEX_BYTE_WIDTH = 2;
 const ORIGIN_FLAG = '--origin';
 const PERSIST_TO_FLAG = '--persist-to';
@@ -85,9 +84,7 @@ function createLocalOwner({
     createdAt: new Date(systemClock.now()).toISOString(),
   };
   const statement = isNewOwner ? ownerStatements({ ...passkey, displayName: LOCAL_DISPLAY_NAME }) : passkeyStatementOf(passkey);
-  execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote: false, persistTo }), {
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
+  packageRunner.runSync({ args: wranglerExecuteArguments({ statement, isRemote: false, persistTo }) });
 }
 
 async function registerClient({ origin }: { origin: string }): Promise<string> {

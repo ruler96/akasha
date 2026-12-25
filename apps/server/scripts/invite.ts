@@ -1,16 +1,16 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { systemClock } from '@akasha/core';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { inviteLink, inviteStatement, parseInviteArguments, publicOriginOf, wranglerExecuteArguments } from './invite-command';
 import { testRandom } from '../test/system-random';
+import { packageRunnerOf, textFileReaderOf } from './adapters/node-adapters';
 
 const CONFIGURATION_PATH = 'wrangler.toml';
-const PACKAGE_RUNNER = 'pnpm';
+const packageRunner = packageRunnerOf();
+const textFileReader = textFileReaderOf();
 
 async function main(): Promise<void> {
   const { label, ownerId, isRemote, persistTo } = parseInviteArguments({ args: process.argv.slice(2) });
-  const origin = publicOriginOf({ configuration: readFileSync(CONFIGURATION_PATH, 'utf8'), isRemote });
+  const origin = publicOriginOf({ configuration: textFileReader.readText({ path: CONFIGURATION_PATH }), isRemote });
   const token = generateInviteToken({ random: testRandom });
   const statement = inviteStatement({
     tokenHash: await hashInviteToken({ token }),
@@ -18,7 +18,7 @@ async function main(): Promise<void> {
     ownerId,
     createdAt: new Date(systemClock.now()),
   });
-  execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote, persistTo }), { stdio: ['ignore', 'ignore', 'inherit'] });
+  packageRunner.runSync({ args: wranglerExecuteArguments({ statement, isRemote, persistTo }) });
   console.log(inviteLink({ origin, token }));
 }
 
