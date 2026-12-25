@@ -17,7 +17,6 @@ import type { DirectoryStore } from '../directory';
 import { type AccountCapabilityPort, type Connection, type PasskeyListing, PasskeyRevocation } from '../capabilities';
 
 import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from '../grants';
-import { redirectHostOf } from '../redirect-confirmation';
 import { instantOf } from '../time';
 
 type AccountContext = {
@@ -125,4 +124,9 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     await this.#revokeGrantsFrom({ cursor: undefined });
     return PasskeyRevocation.Revoked;
   }
+}
+
+function redirectHostOf({ redirectUri }: { redirectUri: string | undefined }): string | null {
+  if (redirectUri === undefined) return null;
+  return new URL(redirectUri).hostname;
 }
