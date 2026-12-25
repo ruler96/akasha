@@ -731,7 +731,7 @@ describe('sql now rule', () => {
     const sources = [
       {
         file: 'libs/store-sqlite/src/schema-migrations.ts',
-        text: "import { BOXES_SQL } from './boxes';\nexport const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [BOXES_SQL];",
+        text: "import { BOXES_SQL } from './boxes';\nexport type SchemaMigration = string;\nexport const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [BOXES_SQL];",
       },
       { file: 'libs/store-sqlite/src/boxes.ts', text: "import { SEED } from './seed';\nexport const BOXES_SQL = `CREATE ${SEED};`;" },
       { file: 'libs/store-sqlite/src/seed.ts', text: "export const SEED = \"strftime('%s', 'now')\";" },
@@ -739,6 +739,20 @@ describe('sql now rule', () => {
     const names = migrationNamesOf({ sources });
     expect(names.get('libs/store-sqlite/src/boxes.ts')).toEqual(new Set(['BOXES_SQL']));
     expect(names.get('libs/store-sqlite/src/seed.ts')).toEqual(new Set(['SEED']));
+  });
+
+  it('does not open the exemption for a migration type that the list does not declare or import', () => {
+    const sources = [
+      {
+        file: 'libs/store-sqlite/src/schema-migrations.ts',
+        text: "import { BOXES_SQL } from './boxes';\nexport const SCHEMA_MIGRATIONS: SchemaMigration[] = [BOXES_SQL];",
+      },
+      { file: 'libs/store-sqlite/src/boxes.ts', text: "export const BOXES_SQL = \"strftime('%s', 'now')\";" },
+      { file: 'libs/store-sqlite/src/other.ts', text: 'export type SchemaMigration = string;' },
+    ];
+    const names = migrationNamesOf({ sources });
+    const boxes = 'libs/store-sqlite/src/boxes.ts';
+    expect(sqlNowViolationsOf({ file: boxes, text: sources[1].text, migrationNames: names.get(boxes) }).length).toBe(1);
   });
 
   it('does not treat an array named like a migrations list as one without the migration type', () => {
@@ -762,7 +776,7 @@ describe('sql now rule', () => {
     const sources = [
       {
         file: 'libs/store-sqlite/src/schema-migrations.ts',
-        text: "import { BOXES_SQL } from './boxes';\nexport const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [BOXES_SQL];",
+        text: "import { BOXES_SQL } from './boxes';\nexport type SchemaMigration = string;\nexport const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [BOXES_SQL];",
       },
       {
         file: 'libs/store-sqlite/src/boxes.ts',

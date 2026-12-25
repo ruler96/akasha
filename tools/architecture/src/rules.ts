@@ -856,11 +856,37 @@ function declarationKeyOf({ file, name }: { file: string; name: string }): strin
   return `${file}#${name}`;
 }
 
-function isMigrationListDeclaration({ declaration }: { declaration: TopLevelDeclaration }): boolean {
+function typeAliasKeysOf({ file, text }: { file: string; text: string }): string[] {
+  return sourceOf({ file, text })
+    .statements.filter(ts.isTypeAliasDeclaration)
+    .map((statement) => declarationKeyOf({ file, name: statement.name.text }));
+}
+
+function isSchemaMigrationTypeBound({ file, typeKeys, imports }: { file: string; typeKeys: string[]; imports: ImportBinding[] }): boolean {
+  const isLocal = typeKeys.includes(declarationKeyOf({ file, name: SCHEMA_MIGRATION_TYPE_NAME }));
+  const isImported = imports.some(
+    ({ file: importingFile, localName, targetFile, importedName }) =>
+      importingFile === file &&
+      localName === SCHEMA_MIGRATION_TYPE_NAME &&
+      typeKeys.includes(declarationKeyOf({ file: targetFile, name: importedName })),
+  );
+  return isLocal || isImported;
+}
+
+function isMigrationListDeclaration({
+  declaration,
+  typeKeys,
+  imports,
+}: {
+  declaration: TopLevelDeclaration;
+  typeKeys: string[];
+  imports: ImportBinding[];
+}): boolean {
   return (
     declaration.type !== undefined &&
     ts.isArrayLiteralExpression(declaration.initializer) &&
-    identifierNamesOf({ node: declaration.type }).includes(SCHEMA_MIGRATION_TYPE_NAME)
+    identifierNamesOf({ node: declaration.type }).includes(SCHEMA_MIGRATION_TYPE_NAME) &&
+    isSchemaMigrationTypeBound({ file: declaration.file, typeKeys, imports })
   );
 }
 
@@ -896,8 +922,9 @@ function reachedKeysOf({
 export function migrationNamesOf({ sources }: { sources: { file: string; text: string }[] }): Map<string, Set<string>> {
   const declarations = sources.flatMap(({ file, text }) => topLevelDeclarationsOf({ file, text }));
   const imports = sources.flatMap(({ file, text }) => importBindingsOf({ file, text }));
+  const typeKeys = sources.flatMap(({ file, text }) => typeAliasKeysOf({ file, text }));
   const rootKeys = declarations
-    .filter((declaration) => isMigrationListDeclaration({ declaration }))
+    .filter((declaration) => isMigrationListDeclaration({ declaration, typeKeys, imports }))
     .map((declaration) => declarationKeyOf(declaration));
   const reachedKeys = reachedKeysOf({ keys: rootKeys, declarations, imports });
   return declarations
