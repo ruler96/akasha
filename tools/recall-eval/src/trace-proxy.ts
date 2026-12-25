@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { BAD_REQUEST_STATUS, OK_STATUS, ProxyRoute, SERVER_ERROR_STATUS, TraceHeader } from './constants';
+import { ProxyRoute, TraceHeader } from './constants';
+import { HTTP_BAD_GATEWAY_STATUS_CODE, HTTP_BAD_REQUEST_STATUS_CODE, HTTP_OK_STATUS_CODE } from '@akasha/core';
 import type { FileSystem, LoopbackReply, LoopbackRequest } from '@akasha/core';
 
 import { sourceIdsOfCall } from './tool-results';
@@ -38,12 +39,12 @@ export function createTraceProxy({
   const log = createTraceLog({ fileSystem, path: logPath });
 
   async function handleTools(): Promise<LoopbackReply> {
-    return answer({ status: OK_STATUS, body: JSON.stringify(await gateway.listTools()) });
+    return answer({ status: HTTP_OK_STATUS_CODE, body: JSON.stringify(await gateway.listTools()) });
   }
 
   async function handleCall({ request }: { request: LoopbackRequest }): Promise<LoopbackReply> {
     const call = parseRequest({ text: request.text });
-    if (call === null) return answer({ status: BAD_REQUEST_STATUS, body: JSON.stringify({ error: INVALID_REQUEST_MESSAGE }) });
+    if (call === null) return answer({ status: HTTP_BAD_REQUEST_STATUS_CODE, body: JSON.stringify({ error: INVALID_REQUEST_MESSAGE }) });
     const started = clock();
     const traced = {
       agent: request.headerOf(TraceHeader.Agent),
@@ -61,9 +62,9 @@ export function createTraceProxy({
         sourceIds,
         bytes: Buffer.byteLength(body),
         milliseconds: clock() - started,
-        status: OK_STATUS,
+        status: HTTP_OK_STATUS_CODE,
       });
-      return answer({ status: OK_STATUS, body });
+      return answer({ status: HTTP_OK_STATUS_CODE, body });
     } catch (error) {
       await log.append({
         ...traced,
@@ -71,7 +72,7 @@ export function createTraceProxy({
         sourceIds: [],
         bytes: 0,
         milliseconds: clock() - started,
-        status: SERVER_ERROR_STATUS,
+        status: HTTP_BAD_GATEWAY_STATUS_CODE,
       });
       throw error;
     }
@@ -83,7 +84,7 @@ export function createTraceProxy({
       return await handleCall({ request });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      return answer({ status: SERVER_ERROR_STATUS, body: JSON.stringify({ error: `proxy: ${message}` }) });
+      return answer({ status: HTTP_BAD_GATEWAY_STATUS_CODE, body: JSON.stringify({ error: `proxy: ${message}` }) });
     }
   };
 }

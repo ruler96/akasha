@@ -1,8 +1,7 @@
-import { ListenerLifetime, PortBinding } from '@akasha/core';
+import { ListenerLifetime, PortBinding, HTTP_CREATED_STATUS_CODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { nodeLoopbackListener } from './loopback-listener-adapter';
 
-const HTTP_CREATED = 201;
 const LONG_MILLISECONDS = 60_000;
 const SHORT_MILLISECONDS = 5;
 const UNTIL_CLOSED_OBSERVATION_MILLISECONDS = 50;
@@ -15,7 +14,7 @@ describe('node loopback listener', () => {
       binding: { kind: PortBinding.AnyFree },
       onRequest: async ({ url, headerOf, text }) => {
         received.push({ path: url.pathname, header: headerOf('x-probe'), text });
-        return { status: HTTP_CREATED, text: 'stored' };
+        return { status: HTTP_CREATED_STATUS_CODE, text: 'stored' };
       },
     });
     try {
@@ -24,7 +23,7 @@ describe('node loopback listener', () => {
         headers: { 'x-probe': 'yes' },
         body: 'payload',
       });
-      expect(response.status).toBe(HTTP_CREATED);
+      expect(response.status).toBe(HTTP_CREATED_STATUS_CODE);
       expect(await response.text()).toBe('stored');
       expect(received).toEqual([{ path: '/probe', header: 'yes', text: 'payload' }]);
     } finally {
@@ -36,7 +35,7 @@ describe('node loopback listener', () => {
     const server = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.UntilClosed },
       binding: { kind: PortBinding.AnyFree },
-      onRequest: async () => ({ status: HTTP_CREATED, text: 'still here' }),
+      onRequest: async () => ({ status: HTTP_CREATED_STATUS_CODE, text: 'still here' }),
     });
     try {
       await new Promise((resolve) => setTimeout(resolve, UNTIL_CLOSED_OBSERVATION_MILLISECONDS));
@@ -55,7 +54,7 @@ describe('node loopback listener', () => {
     const server = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds: SHORT_MILLISECONDS, onElapsed: markElapsed },
       binding: { kind: PortBinding.AnyFree },
-      onRequest: async () => ({ status: HTTP_CREATED, text: '' }),
+      onRequest: async () => ({ status: HTTP_CREATED_STATUS_CODE, text: '' }),
     });
     await elapsed;
     server.close();
@@ -65,7 +64,7 @@ describe('node loopback listener', () => {
     const server = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.UntilClosed },
       binding: { kind: PortBinding.AnyFree },
-      onRequest: async () => ({ status: HTTP_CREATED, text: '' }),
+      onRequest: async () => ({ status: HTTP_CREATED_STATUS_CODE, text: '' }),
     });
     try {
       expect(server.port).toBeGreaterThan(0);
@@ -78,14 +77,14 @@ describe('node loopback listener', () => {
     const probe = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.UntilClosed },
       binding: { kind: PortBinding.AnyFree },
-      onRequest: async () => ({ status: HTTP_CREATED, text: '' }),
+      onRequest: async () => ({ status: HTTP_CREATED_STATUS_CODE, text: '' }),
     });
     const fixedPort = probe.port;
     probe.close();
     const server = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.UntilClosed },
       binding: { kind: PortBinding.Fixed, port: fixedPort },
-      onRequest: async () => ({ status: HTTP_CREATED, text: 'fixed' }),
+      onRequest: async () => ({ status: HTTP_CREATED_STATUS_CODE, text: 'fixed' }),
     });
     try {
       expect(server.port).toBe(fixedPort);

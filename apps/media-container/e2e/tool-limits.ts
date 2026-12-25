@@ -28,8 +28,8 @@ import {
   PROBE_BUNDLE_PATH_IN_CONTAINER,
   ProbeScenario,
   SIGKILL_BOUND_MILLISECONDS,
-  STATUS_POLL_ATTEMPTS,
-  STATUS_POLL_MILLISECONDS,
+  POLL_ATTEMPTS,
+  POLL_MILLISECONDS,
   UPLOAD_CONTAINER_NAME,
   UPLOAD_HOST_PORT,
   UPLOAD_MIME,
@@ -171,9 +171,9 @@ function checksOf(results: ProbeResults): { name: string; passed: boolean; detai
 }
 
 async function waitForStatus({ url }: { url: string }): Promise<void> {
-  const isReady = await Array.from({ length: STATUS_POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous, _, attempt) => {
+  const isReady = await Array.from({ length: POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous, _, attempt) => {
     if (await previous) return true;
-    if (attempt > 0) await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
+    if (attempt > 0) await pause({ milliseconds: POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
     return httpFetch(`${url}/status`).then(
       (response) => response.ok,
       () => false,
@@ -215,7 +215,7 @@ async function waitForToolExit(): Promise<number> {
   return Array.from({ length: TOOL_EXIT_WAIT_ATTEMPTS }).reduce<Promise<number>>(async (previous, _, attempt) => {
     const count = await previous;
     if (count === 0) return 0;
-    if (attempt > 0) await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
+    if (attempt > 0) await pause({ milliseconds: POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
     return (await toolProcessesOf()).length;
   }, Promise.resolve(1));
 }
@@ -254,7 +254,7 @@ async function stoppedPartResumeStatusOf(): Promise<number> {
         resolve();
       });
     });
-    await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
+    await pause({ milliseconds: POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
     const resumed = await httpFetch(`${url}/input?offset=${STOPPED_FIRST_PART_BYTES}&mime=${UPLOAD_MIME}`, {
       method: 'PUT',
       body: Buffer.alloc(STOPPED_RESUME_BYTES, CORRUPT_FILL_BYTE),

@@ -6,7 +6,7 @@ import { NotImportedReason, DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/co
 import { describe, expect, it } from 'vitest';
 import { EMPTY_WATCH_STORE, loadWatchStore, saveWatchStore } from './watch-store';
 import { watchCycleLoopOf, watchCycleOfAll } from './watch-run';
-import type { NotImportedItem } from './watch-not-imported';
+import type { NotImportedItem } from './types/watch-not-imported.types';
 
 const RECORD_OFFLINE = 'record offline';
 const SERVER_UNREACHABLE = 'server unreachable';
