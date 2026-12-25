@@ -8,7 +8,7 @@ import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createTemporaryLock } from '../test/fakes/fake-session-lock';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { callbackServerStarterOf } from './callback-server';
-import { nodeLoopbackListener } from './adapters/node-adapters';
+import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 import type { SessionLock } from './session-lock';
