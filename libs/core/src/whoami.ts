@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, type UserLocale } from './locale';
 import { Tool } from './tool';
 import type { BrainConnection } from './brain-connection';
+import type { Whoami } from './types/whoami.types';
 
 const userLocaleSchema = z.object({
   locale: z.string(),
@@ -25,8 +26,6 @@ export const FALLBACK_USER_LOCALE: UserLocale = {
   localeSource: LocaleSource.Fallback,
   timeZoneSource: LocaleSource.Fallback,
 };
-
-export type Whoami = Omit<z.infer<typeof statusSchema>, 'userLocale'> & { userLocale: UserLocale };
 
 export async function fetchWhoami({ brain }: { brain: BrainConnection }): Promise<Whoami> {
   const status = await brain.callTool({ name: Tool.Status, toolArguments: {}, parse: (value) => statusSchema.parse(value) });
