@@ -68,6 +68,7 @@ import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { extractorOf } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
+import { fakeRecordDigest } from './fake-record-digest';
 import { fakePause } from '@akasha/core/test-support';
 import { testRandom } from './system-random';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
@@ -972,6 +973,7 @@ describe('media preparation batches', () => {
             writeMedia: async () => {
               throw new Error('a done preparation writes no media');
             },
+            digest: fakeRecordDigest,
           },
           original: { sourceId, sha256, mime: 'application/pdf', size: bytes.byteLength, attempts: 0 },
           deadline: Number.MAX_SAFE_INTEGER,

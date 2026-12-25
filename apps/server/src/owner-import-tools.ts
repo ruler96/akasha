@@ -23,7 +23,6 @@ import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants'
 import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
-import { sha256Hex } from './sha256-hex';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { instantOf } from './time';
 
@@ -86,6 +85,7 @@ type OwnerImportToolsContext = Pick<
   | 'mediaJobRepository'
   | 'ownerEdgeCeiling'
   | 'random'
+  | 'digest'
   | 'scheduleMediaExtraction'
   | 'scheduleSourceVectors'
   | 'scope'
@@ -101,7 +101,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
     if (box === null) return failed({ reason: message });
     const { externalReference } = item;
     const existing = await context.importRepository.currentSourceByReference({ boxId: box.id, externalReference });
-    const isUnchanged = existing !== null && existing.contentHash === (await sha256Hex({ text: item.text }));
+    const isUnchanged = existing !== null && existing.contentHash === (await context.digest.digestOf({ text: item.text }));
     if (isUnchanged) return { outcome: ImportOutcome.Skipped, sourceId: existing.id, reason: UNCHANGED_REASON, refusedMedia: [] };
     const registered = item.media.length === 0 ? [] : await context.mediaJobRepository.registeredMedia({ sha256s: item.media });
     const registeredHashes = registered.map((row) => row.sha256);

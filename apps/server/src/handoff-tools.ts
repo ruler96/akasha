@@ -69,6 +69,7 @@ type HandoffToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
+  | 'digest'
   | 'handoffAttachmentBlobs'
   | 'handoffAttachmentRepository'
   | 'handoffRepository'
@@ -130,7 +131,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       if (assessment.sensitivity !== box.sensitivity) {
         return errorResult({ message: handoffFitMessage({ sensitivity: assessment.sensitivity, boxSlug: box.slug }) });
       }
-      const decoded = await decodedAttachmentsOf({ inputs: attachmentInputs });
+      const decoded = await decodedAttachmentsOf({ inputs: attachmentInputs, digest: context.digest });
       if (decoded.problem !== null) return errorResult({ message: decoded.problem });
       const readableSources = await readableSourcesOf({ roleReadModel, scope, sourceIds });
       await sweepExpiredAttachmentsOf({

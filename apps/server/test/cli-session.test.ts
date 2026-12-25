@@ -3,7 +3,7 @@ import { type Fetcher, oauthClientOf } from '@akasha/client';
 import { brainConnectionOf } from './adapters/brain-connection';
 import { AgentRole, createCodeChallenge, fetchWhoami, HTTP_BAD_REQUEST_STATUS_CODE, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { fakeRecordDigest } from './fake-record-digest';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
 import type { SessionLock } from '@akasha/core';
@@ -35,7 +35,7 @@ async function signInThroughTheCli({ role }: { role: AgentRole }) {
     clientName: CLI_CLIENT_NAME,
     fetcher: workerFetcher,
   });
-  const { verifier, challenge } = await createCodeChallenge({ random: webCryptoRandom, digest: serverRecordDigest });
+  const { verifier, challenge } = await createCodeChallenge({ random: webCryptoRandom, digest: fakeRecordDigest });
   const address = oauthClientOf().authorizationAddress({
     origin: ORIGIN_ADDRESS,
     clientId,
