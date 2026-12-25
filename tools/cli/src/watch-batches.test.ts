@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { nodePauseOf } from './adapters/node-adapters';
-import { NEVER_ABORTED_SIGNAL } from './constants';
 import { mapInBatchesOf } from './watch-batches';
 
 const BATCH_SIZE = 4;
@@ -19,7 +17,7 @@ describe('mapInBatchesOf', () => {
       run: async (item) => {
         inFlight += 1;
         maxInFlight = Math.max(maxInFlight, inFlight);
-        await nodePauseOf()({ milliseconds: PAUSE_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
+        await new Promise((resolve) => setTimeout(resolve, PAUSE_MILLISECONDS));
         inFlight -= 1;
         return item * 2;
       },

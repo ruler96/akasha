@@ -1,3 +1,4 @@
+import type { Fetcher } from '@akasha/client';
 import {
   outputTemplateOf,
   OutputTextKey,
@@ -56,6 +57,7 @@ export type CommandDependencies = {
   pause: Pause;
   lock: SessionLock;
   attempts: SessionLog;
+  newProviderFetcher: () => Fetcher;
 };
 
 function restoreReportLines({ report, locale }: { report: RestoreReport; locale: string }): string[] {
