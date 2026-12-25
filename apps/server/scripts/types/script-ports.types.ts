@@ -9,7 +9,7 @@ export type ServerDatabase = {
   execute: ({ statement, isRemote, persistTo }: { statement: string; isRemote: boolean; persistTo: string | null }) => void;
 };
 
-export type ServerConfiguration = { readText: () => string };
+export type ServerConfigurationReader = { readText: () => string };
 
 type RehearsalStatement = { all: () => unknown[]; get: () => unknown };
 

@@ -7,7 +7,7 @@ import { HttpStatus } from '../src/enums';
 import { GrantStoreError, GrantStoreFailure } from '../src/grants';
 import { type GrantStore } from '../src/types/grants.types';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
-import { callProtocol, oauthPort, obtainToken, ORIGIN_ADDRESS, refreshToken, type IssuedToken } from './client';
+import { callProtocol, oauthPort, obtainToken, ORIGIN_ADDRESS, refreshToken, type IssuedTokenResponse } from './client';
 import { primaryOwner } from './owners';
 
 type Rotation = { access_token: string; refresh_token: string };
@@ -31,7 +31,7 @@ function generationOf({ chain, index }: { chain: Rotation[]; index: number }): R
   return generation;
 }
 
-async function rotations({ issued, count }: { issued: IssuedToken; count: number }): Promise<Rotation[]> {
+async function rotations({ issued, count }: { issued: IssuedTokenResponse; count: number }): Promise<Rotation[]> {
   return Array.from({ length: count }).reduce<Promise<Rotation[]>>(
     async (previous) => {
       const chain = await previous;

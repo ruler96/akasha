@@ -24,7 +24,7 @@ import {
   refreshToken,
   toolContent,
   toolError,
-  type IssuedToken,
+  type IssuedTokenResponse,
   type ProtocolResponse,
 } from './client';
 import { approvalOptions, approvalRoute, approve, postApproval, submitApproval } from './approval-client';
@@ -45,7 +45,7 @@ const RATE_LIMIT_ATTEMPTS = 60;
 const HINT_KEY = 'connection_setup_needed';
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
 
-async function tokenOf({ role, owner = primaryOwner() }: { role: AgentRole; owner?: TestOwner }): Promise<IssuedToken> {
+async function tokenOf({ role, owner = primaryOwner() }: { role: AgentRole; owner?: TestOwner }): Promise<IssuedTokenResponse> {
   return obtainToken({ owner, role });
 }
 
@@ -452,7 +452,8 @@ describe('listing and revoking connections', () => {
     await requestApproval({ token: pending.access_token, boxes: [CLIENT.slug] });
     const owner = await ownerToken();
     const connections = await content<Connection[]>({ token: owner, name: Tool.ListConnections, args: {} });
-    const of = (issued: IssuedToken): Connection | undefined => connections.find((connection) => connection.clientId === issued.clientId);
+    const of = (issued: IssuedTokenResponse): Connection | undefined =>
+      connections.find((connection) => connection.clientId === issued.clientId);
     expect(of(answered)?.boxes).toEqual({ state: 'selected', boxes: [CAREER.slug] });
     expect(of(pending)?.boxes).toEqual({ state: 'unanswered', boxes: [] });
     expect(of(unanswered)?.boxes).toEqual({ state: 'unanswered', boxes: [] });

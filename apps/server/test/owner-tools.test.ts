@@ -7,7 +7,7 @@ import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
 import {
   callProtocol,
   callTool,
-  type IssuedToken,
+  type IssuedTokenResponse,
   listTools,
   oauthPort,
   obtainToken,
@@ -317,7 +317,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { owner: added } = await enroll({ token, flaws: {} });
     const oauth = oauthPort();
-    const lateSessions: IssuedToken[] = [];
+    const lateSessions: IssuedTokenResponse[] = [];
     const racingOauth: OAuthProviderPort = {
       ...oauth,
       listUserGrants: async (listing) => {
