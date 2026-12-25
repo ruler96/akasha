@@ -17,6 +17,8 @@ export type FinishEdgeJob = {
 
 export type EdgeJobKey = { sourceId: string; contentSha256: string };
 
+export type UngroundedClientJob = EdgeJobKey & { id: number };
+
 export type EdgeJobCount = { state: EdgeJobState; count: number };
 
 export type EdgeJobFailure = { sourceId: string; lastError: string };
@@ -71,6 +73,8 @@ export type EdgeJobRepository = {
     at: string;
   }) => Promise<void>;
   finishOperation: (job: FinishEdgeJob) => WriteOperation;
+  ungroundedClientCandidates: ({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }) => Promise<UngroundedClientJob[]>;
+  deleteJobOperation: ({ id }: { id: number }) => WriteOperation;
   countByState: () => Promise<EdgeJobCount[]>;
   failures: ({ limit }: { limit: number }) => Promise<EdgeJobFailure[]>;
 };

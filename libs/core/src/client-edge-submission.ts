@@ -2,7 +2,8 @@ import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind
 import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgment } from './chunk-judgment';
 import { screenedEdgesOf, type ProposedEdge } from './edge-extraction';
 import { acceptedEdgesOf } from './edge-response';
-import { mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
+import { EdgeRejectionReason, mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
+import { EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES } from './constants';
 
 export enum SubmissionStatus {
   Accepted = 'Accepted',
@@ -14,6 +15,7 @@ export enum SubmissionRefusal {
   UnknownWindow = 'A submitted window does not exist in the source',
   DuplicateWindow = 'A window was submitted more than once',
   IgnoredKindWithEdges = 'A window of an ignored kind takes no edges',
+  AllEdgesUngrounded = 'Every edge of the submission is ungrounded in its window, so nothing is saved',
 }
 
 export type SubmissionWindow = { windowIndex: number; window: string; windowSha256: string };
@@ -110,6 +112,12 @@ export function submittedWindowsOf({
       rejections: [...accepted.rejections, ...grounded.rejections],
     };
   });
+  const rejections = mergeRejectionsOf({ rejections: screened.flatMap(({ rejections }) => rejections) });
+  const keptEdgeCount = screened.reduce((total, { edges }) => total + edges.length, 0);
+  const ungroundedCount = rejections.reduce((total, rejection) => total + rejection.count, 0);
+  const isAllUngrounded = rejections.every(({ reason }) => reason === EdgeRejectionReason.Ungrounded);
+  if (keptEdgeCount === 0 && isAllUngrounded && ungroundedCount > EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES)
+    return { status: SubmissionStatus.Refused, refusal: SubmissionRefusal.AllEdgesUngrounded };
   return {
     status: SubmissionStatus.Accepted,
     isAllIgnored: visible.length === 0,
@@ -118,6 +126,6 @@ export function submittedWindowsOf({
       ...visible.map((pair) => judgmentOf(pair, ChunkJudgmentStage.Full, extractionPromptVersion)),
     ],
     chunks: screened.map(({ windowIndex, windowSha256, edges }) => ({ windowIndex, windowSha256, edges })),
-    rejections: mergeRejectionsOf({ rejections: screened.flatMap(({ rejections }) => rejections) }),
+    rejections,
   };
 }

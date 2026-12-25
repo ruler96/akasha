@@ -41,4 +41,5 @@ export function nextEdgeJobStateOf({ state, event }: { state: EdgeJobState; even
 export enum EdgeRerunScope {
   OlderPrompt = 'older-prompt',
   Failed = 'failed',
+  UngroundedClient = 'ungrounded-client',
 }

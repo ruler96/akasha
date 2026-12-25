@@ -205,6 +205,7 @@ export const WEBP_SIGNATURE: string = 'WEBP';
 export const WEBP_FORM_OFFSET = 8;
 export const EDGE_WINDOW_MAX_CHARACTERS = 30_000;
 export const EDGE_WINDOW_OVERLAP_CHARACTERS = 200;
+export const EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES = 5;
 export const EDGE_SPLIT_MAX_DEPTH = 2;
 export const EDGE_SPLIT_SEPARATORS: string[] = ['\n', ' '];
 export const EDGE_ENTITY_SIMILARITY_THRESHOLD = 0.8;

@@ -26,6 +26,9 @@ export async function rerunEdgeExtractionOf({
   if (scope === EdgeRerunScope.Failed) {
     return rerunFailedOf({ edgeJobs, chunkJudgments, unitOfWork, identity, at, limit });
   }
+  if (scope === EdgeRerunScope.UngroundedClient) {
+    return rerunUngroundedClientOf({ edgeJobs, chunkJudgments, unitOfWork, identity, at, limit });
+  }
   const candidates = await edgeJobs.rerunCandidates({ identity, limit });
   const operations = candidates.map(({ sourceId, contentSha256 }) =>
     edgeJobs.enqueueOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
@@ -60,6 +63,38 @@ async function rerunFailedOf({
     ...candidates.map(({ sourceId, contentSha256 }) =>
       edgeJobs.requeueFailedJobOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
     ),
+  ];
+  await unitOfWork.commit({ operations });
+  return { queued: candidates.length, chunksCleared: judgmentKeys.length };
+}
+
+async function rerunUngroundedClientOf({
+  edgeJobs,
+  chunkJudgments,
+  unitOfWork,
+  identity,
+  at,
+  limit,
+}: {
+  edgeJobs: EdgeJobRepository;
+  chunkJudgments: ChunkJudgmentRepository;
+  unitOfWork: UnitOfWork;
+  identity: ChunkJudgmentIdentity;
+  at: string;
+  limit: number;
+}): Promise<{ queued: number; chunksCleared: number }> {
+  const candidates = await edgeJobs.ungroundedClientCandidates({ identity, limit });
+  const judgmentKeys = (
+    await Promise.all(
+      candidates.map(({ sourceId }) => chunkJudgments.unoriginedFullKeys({ sourceId, promptVersion: identity.promptVersion })),
+    )
+  ).flat();
+  const operations = [
+    ...judgmentKeys.map((key) => chunkJudgments.deleteOperation(key)),
+    ...candidates.flatMap(({ id, sourceId, contentSha256 }) => [
+      edgeJobs.deleteJobOperation({ id }),
+      edgeJobs.enqueueOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
+    ]),
   ];
   await unitOfWork.commit({ operations });
   return { queued: candidates.length, chunksCleared: judgmentKeys.length };

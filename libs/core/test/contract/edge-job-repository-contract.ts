@@ -273,4 +273,32 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     expect(await repository.leasedJob({ id: leased.id })).toBeNull();
     expect(await repository.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
   });
+
+  it('lists the finished jobs with no cost and only ungrounded rejections, and requeues them once deleted', async () => {
+    const { repository, unitOfWork } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
+    const leased = await repository.leaseDue({ limit: 2, leaseId: LEASE_ID, at: AT });
+    const ungroundedJob = leased.find((job) => job.sourceId === FIRST_SOURCE);
+    if (ungroundedJob === undefined) throw new Error(NO_JOB_MESSAGE);
+    await unitOfWork.commit({
+      operations: [
+        repository.rejectionOperation({ edgeJobId: ungroundedJob.id, rejection: { reason: EdgeRejectionReason.Ungrounded, count: 6 } }),
+        ...leased.map((job) =>
+          repository.finishOperation({ id: job.id, state: EdgeJobState.Done, attempts: 0, lastError: null, costUsd: 0, at: LATER }),
+        ),
+      ],
+    });
+    const identity = { model: MODEL, promptVersion: PROMPT_VERSION };
+    expect(await repository.ungroundedClientCandidates({ identity, limit: 10 })).toEqual([
+      { id: ungroundedJob.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT },
+    ]);
+    await unitOfWork.commit({
+      operations: [
+        repository.deleteJobOperation({ id: ungroundedJob.id }),
+        repository.enqueueOperation(jobOf({ sourceId: FIRST_SOURCE, at: LATER })),
+      ],
+    });
+    expect(await repository.ungroundedClientCandidates({ identity, limit: 10 })).toEqual([]);
+    expect((await repository.dueJobs({ limit: 10 })).map((job) => job.sourceId)).toEqual([FIRST_SOURCE]);
+  });
 }

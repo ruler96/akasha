@@ -5,6 +5,7 @@ import { EdgeConfidence } from './graph-enums';
 import { RelationKind } from './contract';
 import { EdgeRejectionReason } from './edge-extractor-port';
 import { SubmissionRefusal, SubmissionStatus, submittedWindowsOf } from './client-edge-submission';
+import { EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES } from './constants';
 
 const SOURCE_ID = 'source-client';
 const MODEL = 'client-model';
@@ -170,5 +171,26 @@ describe('client edge submission', () => {
     });
     expect(outcome).toMatchObject({ status: SubmissionStatus.Accepted, isAllIgnored: true, chunks: [], rejections: [] });
     expect(outcome).toHaveProperty('judgments', [expect.objectContaining({ stage: ChunkJudgmentStage.Sample })]);
+  });
+
+  it('refuses a submission whose edges are all ungrounded when there are more than the minimum', () => {
+    const edges = Array.from({ length: EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES + 1 }, () => UNGROUNDED_EDGE);
+    const outcome = submissionOf({
+      windows: [windowOf({ windowIndex: 0, window: SPOUSE_WINDOW })],
+      submitted: [{ index: 0, kind: ChunkKind.PersonalNote, edges }],
+    });
+    expect(outcome).toEqual({ status: SubmissionStatus.Refused, refusal: SubmissionRefusal.AllEdgesUngrounded });
+  });
+
+  it('accepts an all-ungrounded submission of up to the minimum, and counts its edges as rejected', () => {
+    const edges = Array.from({ length: EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES }, () => UNGROUNDED_EDGE);
+    const outcome = submissionOf({
+      windows: [windowOf({ windowIndex: 0, window: SPOUSE_WINDOW })],
+      submitted: [{ index: 0, kind: ChunkKind.PersonalNote, edges }],
+    });
+    expect(outcome).toMatchObject({
+      status: SubmissionStatus.Accepted,
+      rejections: [{ reason: EdgeRejectionReason.Ungrounded, count: EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES }],
+    });
   });
 });
