@@ -98,6 +98,7 @@ export * from './restore-repository';
 export * from './oauth-provider-port';
 export * from './keychain-port';
 export * from './code-challenge';
+export * from './session-lock-port';
 export * from './rate-limiter-port';
 export * from './restore-identity';
 export { DOMAIN_KEYWORDS } from './rule-keywords';

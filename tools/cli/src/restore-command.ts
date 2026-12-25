@@ -26,7 +26,7 @@ import type { MediaLimits } from './media-client';
 import { uploadFiles } from './media-upload';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 
 export type RestorePreparation = {
   format: ExportFormat | undefined;

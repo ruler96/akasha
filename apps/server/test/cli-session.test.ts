@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
-import type { SessionLock } from '../../../tools/cli/src/session-lock';
+import type { SessionLock } from '@akasha/core';
 import { fetchWhoami } from '../../../tools/cli/src/whoami-command';
 import { CALLBACK_ADDRESS, nextClientAddress, ORIGIN_ADDRESS, refreshToken, signIn } from './client';
 import { primaryOwner } from './owners';

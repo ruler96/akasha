@@ -11,7 +11,7 @@ import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './auth
 import type { StartCallbackServer } from './callback-server';
 import { Command } from './constants';
 import { createCodeChallenge, createState, type Keychain } from '@akasha/core';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, outputTemplateOf, type Random, type RecordDigestPort } from '@akasha/core';
 

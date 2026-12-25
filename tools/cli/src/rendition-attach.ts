@@ -9,7 +9,7 @@ import { ATTACH_PHASE, RENDITION_PHASE } from './constants';
 import { uploadFiles } from './media-upload';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 
 export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
 

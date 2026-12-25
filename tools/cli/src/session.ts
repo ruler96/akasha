@@ -18,7 +18,8 @@ import type { Keychain, StoredCredentials } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
-import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
+import { createProcessLock } from './session-lock';
+import type { LockAcquisition, SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
 

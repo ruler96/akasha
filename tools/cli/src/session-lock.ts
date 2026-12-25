@@ -14,11 +14,7 @@ import { nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
 import { NEVER_ABORTED_SIGNAL } from './constants';
 import { CommandFailure } from './command-failure';
 import type { HomeDirectory } from '@akasha/core';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
-
-export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
-
-export type SessionLock = { run: <Result>(work: (acquisition: LockAcquisition) => Promise<Result>) => Promise<Result> };
+import { SymlinkPolicy, WriteDisposition, type FileSystem, type LockAcquisition, type SessionLock } from '@akasha/core';
 
 type LockOptions = {
   path: string;
