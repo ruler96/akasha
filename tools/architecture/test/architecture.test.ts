@@ -2599,7 +2599,7 @@ describe('prompt file rule', () => {
 
   it('allows a prompt XML tag inside a prompt file', () => {
     const violations = promptFileViolationsOf({
-      file: 'apps/server/src/planted.prompt.ts',
+      file: 'apps/server/src/prompts/planted.prompt.ts',
       text: 'export const text = `<role>You help.</role>`;',
     });
     expect(violations).toEqual([]);
@@ -2639,7 +2639,7 @@ describe('prompt file rule', () => {
 
   it('flags a prompt file importing a module that is not constants or types', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "import { PERSONA } from './persona';\nexport const text = 'x';",
     });
     expect(violations.length).toBe(1);
@@ -2647,20 +2647,40 @@ describe('prompt file rule', () => {
 
   it('allows a prompt file importing constants, core and types', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "import { LIMIT } from './constants';\nimport { Domain } from '@akasha/core';\nimport type { Item } from './input';\nexport const text = `${LIMIT} ${Domain.Work}`;",
     });
     expect(violations).toEqual([]);
   });
 
+  it('flags a prompt file outside a prompts folder', () => {
+    const violations = promptFileViolationsOf({ file: 'apps/server/src/planted.prompt.ts', text: "export const text = 'Hello.';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a source file inside a prompts folder that is not a prompt file', () => {
+    const violations = promptFileViolationsOf({ file: 'libs/core/src/prompts/planted.ts', text: "export const text = 'Hello.';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt file inside a prompts folder', () => {
+    const violations = promptFileViolationsOf({ file: 'libs/core/src/prompts/planted.prompt.ts', text: "export const text = 'Hello.';" });
+    expect(violations).toEqual([]);
+  });
+
+  it('allows a test file inside a prompts folder', () => {
+    const violations = promptFileViolationsOf({ file: 'libs/core/src/prompts/planted.test.ts', text: "export const text = 'Hello.';" });
+    expect(violations).toEqual([]);
+  });
+
   it('flags a prompt file exporting a value that is not text', () => {
-    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: 'export const limit = 5;' });
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/prompts/planted.prompt.ts', text: 'export const limit = 5;' });
     expect(violations.length).toBe(1);
   });
 
   it('allows a prompt file exporting text, objects of text and functions', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "export const first = 'x';\nexport const second = { label: 'y' };\nexport function third({ name }: { name: string }): string { return `${name}`; }",
     });
     expect(violations).toEqual([]);
@@ -2685,18 +2705,21 @@ describe('prompt file rule, bypass forms', () => {
   });
 
   it('flags a prompt file that re-exports from a module that is not constants or types', () => {
-    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: "export * from './persona';" });
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
+      text: "export * from './persona';",
+    });
     expect(violations.length).toBe(1);
   });
 
   it('flags a prompt file with a default export', () => {
-    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: "export default 'text';" });
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/prompts/planted.prompt.ts', text: "export default 'text';" });
     expect(violations.length).toBe(1);
   });
 
   it('flags a prompt file that loads a module dynamically', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "export function load() { return import('./persona'); }",
     });
     expect(violations.length).toBe(1);
@@ -2704,7 +2727,7 @@ describe('prompt file rule, bypass forms', () => {
 
   it('flags an exported prompt whose template calls a function', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: 'export const stamp = `${Date.now()}`;',
     });
     expect(violations.length).toBe(1);
@@ -2712,7 +2735,7 @@ describe('prompt file rule, bypass forms', () => {
 
   it('allows a prompt file importing a module whose name ends in constants', () => {
     const violations = promptFileViolationsOf({
-      file: 'apps/server/src/planted.prompt.ts',
+      file: 'apps/server/src/prompts/planted.prompt.ts',
       text: "import { LIMIT } from './harness-constants';\nexport const text = `${LIMIT}`;",
     });
     expect(violations).toEqual([]);
@@ -2730,7 +2753,7 @@ describe('prompt file rule, folded text and scoped identifiers', () => {
 
   it('flags an exported prompt that takes its text from an identifier bound to process.env', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: 'const environment = process.env;\nexport const text = environment;',
     });
     expect(violations.length).toBe(1);
@@ -2738,7 +2761,7 @@ describe('prompt file rule, folded text and scoped identifiers', () => {
 
   it('allows an exported prompt that takes its text from a local text identifier', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "const greeting = 'hi';\nexport const text = greeting;",
     });
     expect(violations).toEqual([]);
@@ -2746,7 +2769,7 @@ describe('prompt file rule, folded text and scoped identifiers', () => {
 
   it('flags an exported template that interpolates an identifier bound to process.env', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: 'const environment = process.env;\nexport const text = `${environment}`;',
     });
     expect(violations.length).toBe(1);

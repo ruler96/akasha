@@ -27,6 +27,7 @@ export type Connection = {
 };
 
 export type ConnectionRecord = { grant: OAuthGrant; clientName: string | null };
+export type GrantIdPage = { grantIds: string[]; nextCursor: string | undefined };
 
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
@@ -34,7 +35,7 @@ export type AccountCapabilityPort = {
   connectionRecords: () => Promise<ConnectionRecord[]>;
   grantSelections: () => Promise<GrantSelection[]>;
   grantIds: () => Promise<string[]>;
-  allGrantIds: () => Promise<string[]>;
+  grantIdPage: ({ cursor }: { cursor: string | undefined }) => Promise<GrantIdPage>;
   revokeGrants: ({ grantIds }: { grantIds: string[] }) => Promise<void>;
   setUserLocale: ({ locale, timeZone }: { locale: string; timeZone: string }) => Promise<void>;
   setEdgeExtractionCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
