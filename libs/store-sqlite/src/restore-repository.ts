@@ -12,7 +12,6 @@ import {
   MILLISECONDS_PER_DAY,
   MovedTable,
   PREDICATE_SEPARATOR_CHARACTER,
-  registerMediaStatement,
   RESTORE_SESSION_LIFETIME_DAYS,
   MOVED_ROW_KIND,
   jsonReferencesOf,
@@ -20,7 +19,6 @@ import {
   restoreLegacyRecordSchema,
   restoreRecordSchema,
   SearchKind,
-  sourceMediaStatements,
   type RestoreRecord,
   type RestoreReference,
   type RestoreRepository,
@@ -31,6 +29,7 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { registerMediaStatement, sourceMediaStatements } from './import-statements';
 import { legacyCommitStatements } from './legacy-restore-statements';
 
 type Total = { total: number };

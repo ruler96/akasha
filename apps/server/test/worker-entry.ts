@@ -20,7 +20,7 @@ export function armSourceEmbedder({ embedder }: { embedder: Embedder }): void {
   armedSourceEmbedder = embedder;
 }
 
-export function armJevVerifier({ verifier }: { verifier: Verifier | null }): void {
+export function armVerifier({ verifier }: { verifier: Verifier | null }): void {
   armedJevVerifier = verifier;
 }
 
