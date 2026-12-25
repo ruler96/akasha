@@ -1,5 +1,6 @@
 import type { WriteOperation } from './unit-of-work';
-import { ChunkKind, isChunkKindIgnored, JUDGED_CHUNK_KINDS } from './chunk-kind';
+import { ChunkKind, isChunkKindIgnored } from './chunk-kind';
+import { JUDGED_CHUNK_KINDS } from './constants';
 
 export enum ChunkJudgmentStage {
   Sample = 'sample',

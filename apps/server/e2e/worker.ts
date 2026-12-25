@@ -13,6 +13,7 @@ const CLEAN_DECISION: VerificationDecision = { domains: [], sensitivity: Sensiti
 const cleanVerifier: Verifier = {
   verify: async () => ({ status: VerificationVerdictStatus.Decided, decision: CLEAN_DECISION }),
   estimateCostUsd: () => 0,
+  costOfUsage: () => 0,
 };
 
 export class BrainStore extends CoreBrainStore {

@@ -1,7 +1,7 @@
 import { AgentRole, HIDDEN_OWNER_NAME, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, sourcesOf, toolContent, toolError } from './client';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 

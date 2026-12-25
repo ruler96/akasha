@@ -1,5 +1,8 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
-import { startCallbackServer } from './callback-server';
+import { callbackServerStarterOf } from './callback-server';
+import { nodeLoopbackListener } from './adapters/node-adapters';
+
+const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';
@@ -8,6 +11,7 @@ import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createTemporaryLock } from '../test/fakes/fake-session-lock';
 import { installPlugin, parseSetupCommandLine, runSetup } from './setup-command';
 import { fakeRandom } from '../test/fakes/fake-random';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
 const MARKETPLACE = 'ruler96/akasha';
@@ -112,6 +116,8 @@ describe('setup', () => {
       announce: (line: string) => lines.push(line),
       locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
+      random: fakeRandom,
+      digest: SHA256_RECORD_DIGEST,
     };
     await runSetup(options);
     await runSetup(options);

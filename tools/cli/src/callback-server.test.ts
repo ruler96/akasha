@@ -1,6 +1,9 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { startCallbackServer, type CallbackServer } from './callback-server';
+import { callbackServerStarterOf, type CallbackServer } from './callback-server';
+import { nodeLoopbackListener } from './adapters/node-adapters';
+
+const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 
 const STATE = 'expected-state';
 const LONG_TIMEOUT_MILLISECONDS = 60_000;

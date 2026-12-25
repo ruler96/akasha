@@ -2,10 +2,10 @@ import { AgentRole, CandidateReason, Domain, Sensitivity, Tool } from '@akasha/c
 import { STORAGE_ERROR_MESSAGE } from '../src/constants';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { defaultBoxIdOf } from './default-boxes';
 import { primaryOwner } from './owners';
-import { RENDEZVOUS_MARKER } from './typesafe-fake';
+import { RENDEZVOUS_MARKER } from './adapters/verifier-fake';
 import { armSqlErrorCause } from './worker-entry';
 
 type Row = Record<string, unknown>;

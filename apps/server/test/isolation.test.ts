@@ -5,7 +5,7 @@ import { openBrain } from '../src/brain-routing';
 import { serverPortsOf } from '../src/index';
 import { testEnvironment } from './adapters/test-worker';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthPort, sourcesOf, toolContent, toolError } from './client';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { createOwner, primaryOwner, removeOwnerRow, suspendOwner, type TestOwner } from './owners';
 import { SOURCES, seedBrain } from './seed';
 import { testRandom } from './system-random';
