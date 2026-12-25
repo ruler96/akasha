@@ -16,6 +16,7 @@ type RowsRequest = { ownerId: string; sql: string; params: SqlParameter[] };
 const cleanVerifier: Verifier = {
   verify: async () => ({ status: VerificationVerdictStatus.Decided, decision: CLEAN_DECISION }),
   estimateCostUsd: () => 0,
+  costOfUsage: () => 0,
 };
 
 export class BrainStore extends DurableBrainStore {

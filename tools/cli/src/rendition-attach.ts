@@ -1,8 +1,4 @@
-import { callTool, type Fetcher } from '@akasha/client';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { AttachmentOutcome, Tool } from '@akasha/core';
+import { AttachmentOutcome, Tool, type BrainConnection, type Fetcher, type FileSystem } from '@akasha/core';
 import { z } from 'zod';
 import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
 import { MediaToolFailedError, PDF_FIRST_PAGE, type MediaPreparer } from '@akasha/media-preparer';
@@ -78,6 +74,8 @@ async function renditionsOfOriginal({
   preparer,
   progress,
   lock,
+  fileSystem,
+  temporaryParent,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -88,8 +86,10 @@ async function renditionsOfOriginal({
   limits?: MediaLimits;
   preparer: MediaPreparer;
   progress: ProgressReporter;
+  fileSystem: FileSystem;
+  temporaryParent: string;
 }): Promise<{ state: ImportState; failure: RenditionFailure | null }> {
-  const directory = await mkdtemp(join(tmpdir(), RENDITION_DIRECTORY_PREFIX));
+  const directory = await fileSystem.makeTemporaryDirectory({ parent: temporaryParent, prefix: RENDITION_DIRECTORY_PREFIX });
   try {
     const produced = await preparer({
       inputPath: filePathOf({ file }),
@@ -100,17 +100,17 @@ async function renditionsOfOriginal({
       extractText: false,
       fromPage: PDF_FIRST_PAGE,
     });
-    const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ path, mime })));
-    const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits, progress, lock });
+    const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ fileSystem, path, mime })));
+    const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits, progress, lock, fileSystem });
     const records: RenditionRecord[] = described.map(({ sha256, mime }) => ({ sha256, mime }));
     const next = withRenditions({ state: uploaded, sha256: file.sha256, renditions: records });
-    await saveState({ lock, path: statePath, state: next });
+    await saveState({ lock, path: statePath, state: next, fileSystem });
     return { state: next, failure: null };
   } catch (error) {
     if (error instanceof MediaToolFailedError) return { state, failure: { sha256: file.sha256, reason: error.message } };
     throw error;
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await fileSystem.removeTree({ path: directory });
   }
 }
 
@@ -133,21 +133,11 @@ function attachmentsOf({ works, state }: { works: AttachWork[]; state: ImportSta
   });
 }
 
-async function attachResultsOf({
-  session,
-  fetcher,
-  attachments,
-}: {
-  session: Session;
-  fetcher: Fetcher;
-  attachments: Attachment[];
-}): Promise<AttachResult[]> {
-  const { results } = await callTool({
-    session,
-    fetcher,
+async function attachResultsOf({ brain, attachments }: { brain: BrainConnection; attachments: Attachment[] }): Promise<AttachResult[]> {
+  const { results } = await brain.callTool({
     name: Tool.AttachMedia,
     toolArguments: { attachments },
-    answer: attachAnswerSchema,
+    parse: (value) => attachAnswerSchema.parse(value),
   });
   return results;
 }
@@ -155,6 +145,7 @@ async function attachResultsOf({
 export async function attachRenditions({
   session,
   fetcher,
+  brain,
   works,
   state,
   statePath,
@@ -162,9 +153,12 @@ export async function attachRenditions({
   preparer,
   progress,
   lock,
+  fileSystem,
+  temporaryParent,
 }: {
   session: Session;
   fetcher: Fetcher;
+  brain: BrainConnection;
   works: AttachWork[];
   state: ImportState;
   statePath: string;
@@ -172,6 +166,8 @@ export async function attachRenditions({
   limits?: MediaLimits;
   preparer: MediaPreparer;
   progress: ProgressReporter;
+  fileSystem: FileSystem;
+  temporaryParent: string;
 }): Promise<RenditionOutcome> {
   const originals = uniqueOriginalsOf({ works, state });
   const prepared = await originals.reduce<Promise<{ state: ImportState; failures: RenditionFailure[] }>>(
@@ -187,6 +183,8 @@ export async function attachRenditions({
         preparer,
         progress,
         lock,
+        fileSystem,
+        temporaryParent,
       });
       progress.update({ phase: RENDITION_PHASE, unit: ProgressUnit.Files, done: index + 1, total: originals.length, alreadyDone: 0 });
       return { state: next, failures: failure === null ? current.failures : [...current.failures, failure] };
@@ -197,7 +195,7 @@ export async function attachRenditions({
   const calls = chunksOf({ items: attachments, size: ATTACH_ATTACHMENTS_MAX_COUNT });
   const results = await calls.reduce<Promise<AttachResult[]>>(async (previous, batch, index) => {
     const current = await previous;
-    const batchResults = await attachResultsOf({ session, fetcher, attachments: batch });
+    const batchResults = await attachResultsOf({ brain, attachments: batch });
     progress.update({ phase: ATTACH_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: calls.length, alreadyDone: 0 });
     return [...current, ...batchResults];
   }, Promise.resolve([]));
@@ -208,7 +206,7 @@ export async function attachRenditions({
     (work) => isRendered({ state: prepared.state, work }) && !failedReferences.includes(work.externalReference),
   );
   const next = withAttached({ state: prepared.state, completionKeys: finished.map((work) => work.completionKey) });
-  await saveState({ lock, path: statePath, state: next });
+  await saveState({ lock, path: statePath, state: next, fileSystem });
   return {
     state: next,
     attached: finished.length,

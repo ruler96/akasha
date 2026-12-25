@@ -33,7 +33,7 @@ import {
   VerificationLanguage,
 } from '@akasha/core';
 import { sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
 import { sha256Hex } from '../src/sha256-hex';

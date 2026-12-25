@@ -9,6 +9,18 @@ export enum WriteDisposition {
   Append = 'append',
 }
 
+export enum FileEntryKind {
+  File = 'file',
+  Directory = 'directory',
+  Other = 'other',
+}
+
+export enum DigestAlgorithm {
+  Sha256 = 'sha256',
+}
+
+export type FileEntry = { name: string; kind: FileEntryKind };
+
 type FileStatus = { size: number; modifiedMilliseconds: number };
 
 export type FileSystem = {
@@ -57,6 +69,8 @@ export type FileSystem = {
   makeDirectory: ({ path, mode }: { path: string; mode: number | null }) => Promise<void>;
   makeTemporaryDirectory: ({ parent, prefix }: { parent: string; prefix: string }) => Promise<string>;
   listNames: ({ path }: { path: string }) => Promise<string[]>;
+  entriesOf: ({ path }: { path: string }) => Promise<FileEntry[]>;
+  digestOf: ({ path, algorithm }: { path: string; algorithm: DigestAlgorithm }) => Promise<string>;
   remove: ({ path }: { path: string }) => Promise<void>;
   removeTree: ({ path }: { path: string }) => Promise<void>;
   rename: ({ from, to }: { from: string; to: string }) => Promise<void>;

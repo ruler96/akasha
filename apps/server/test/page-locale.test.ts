@@ -1,7 +1,7 @@
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { directoryStoreOf } from '../src/adapters/d1-directory-store';
+import { directoryStoreOf } from './adapters/directory-store';
 import { approvalRoute } from './approval-client';
 import { callTool, fetchFromNewAddress, obtainToken, toolContent, ORIGIN_ADDRESS } from './client';
 import { inviteUrl, seedOpenInvite } from './invite-client';

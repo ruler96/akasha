@@ -1,4 +1,5 @@
 import { MILLISECONDS_PER_SECOND } from '@akasha/client';
+import { systemClock } from '@akasha/core';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -7,6 +8,8 @@ import { TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
 import { uploadMedia, type MediaLimits } from './media-client';
 import type { Session } from './session';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const THROTTLED_BYTES_PER_SECOND = 200 * 1000;
 const INJECTED_BASE_MILLISECONDS = 5 * MILLISECONDS_PER_SECOND;
@@ -70,7 +73,11 @@ describe('media upload over a throttled link', () => {
     async () => {
       const { port } = server.address() as AddressInfo;
       const session: Session = { serverUrl: `http://127.0.0.1:${port}/mcp`, token: TOKEN };
-      const file = describeMemoryFile({ bytes: Buffer.alloc(FILE_BYTES, 1), mime: 'application/octet-stream' });
+      const file = await describeMemoryFile({
+        bytes: Buffer.alloc(FILE_BYTES, 1),
+        mime: 'application/octet-stream',
+        digest: SHA256_RECORD_DIGEST,
+      });
       const startedMilliseconds = Date.now();
       await uploadMedia({
         session,
@@ -79,6 +86,7 @@ describe('media upload over a throttled link', () => {
         limits,
         resume: null,
         checkpoint: async () => undefined,
+        fileSystem: createFakeFileSystem({ clock: systemClock.now }),
       });
       const elapsedMilliseconds = Date.now() - startedMilliseconds;
       expect(elapsedMilliseconds).toBeGreaterThan(INJECTED_BASE_MILLISECONDS);

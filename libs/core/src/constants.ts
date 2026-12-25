@@ -1,3 +1,7 @@
+export const FILE_MODE = 0o600;
+
+export const DIRECTORY_MODE = 0o700;
+
 import { NotImportedReason } from './not-imported-reason';
 
 export enum ChunkKind {
@@ -39,6 +43,10 @@ export const NOT_IMPORTED_LIFETIME_DAYS = 30;
 export const RETRY_AFTER_HEADER = 'retry-after';
 export const VERIFIER_RETRY_BASE_DELAY_MILLISECONDS = 1_000;
 export const VERIFIER_RETRY_AFTER_MAX_MILLISECONDS = 10_000;
+export const VERIFICATION_DOMAIN_THRESHOLD = 0.5;
+export const VERIFICATION_INJECTION_THRESHOLD = 0.5;
+export const VERIFICATION_COMMITMENT_THRESHOLD = 0.3;
+export const VERIFICATION_SENSITIVITY_FLOOR_THRESHOLD = 0.5;
 export const TOKENS_PER_MILLION = 1_000_000;
 export const CHARACTERS_PER_TOKEN = 3.5;
 export const AUTHORIZATION_HEADER = 'Authorization';
@@ -57,6 +65,7 @@ export const SERVER_ERROR_STATUS_MINIMUM = 500;
 export const HTTP_REQUEST_TIMEOUT_STATUS_CODE = 408;
 export const HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE = 413;
 export const HTTP_TOO_MANY_REQUESTS_STATUS_CODE = 429;
+export const HTTP_UNAUTHORIZED_STATUS_CODE = 401;
 export const IMPORT_BATCH_MAX_ITEMS = 50;
 export const IMPORT_BATCH_MAX_BYTES = 768 * 1024;
 export const TEXT_MAX_LENGTH = 200_000;

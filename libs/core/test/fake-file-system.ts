@@ -1,4 +1,4 @@
-import { WriteDisposition, type FileSystem } from '../src/file-system';
+import { DigestAlgorithm, FileEntryKind, WriteDisposition, type FileEntry, type FileSystem } from '../src/file-system';
 
 const ROOT_DIRECTORY = '/';
 const SEPARATOR = '/';
@@ -9,6 +9,9 @@ type FakeFile = { bytes: Uint8Array; mode: number; modifiedMilliseconds: number 
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
+const SUBTLE_DIGEST_NAMES: Record<DigestAlgorithm, string> = { [DigestAlgorithm.Sha256]: 'SHA-256' };
+const HEX_RADIX = 16;
+const HEX_WIDTH = 2;
 
 function errorWithCodeOf({ code, message }: { code: string; message: string }): NodeJS.ErrnoException {
   return Object.assign(new Error(message), { code });
@@ -41,6 +44,15 @@ function requireFile({ files, path }: { files: Map<string, FakeFile>; path: stri
   return file;
 }
 
+function kindOfEntry({ entry, files }: { entry: string; files: Map<string, FakeFile> }): FileEntryKind {
+  if (files.has(entry)) return FileEntryKind.File;
+  return FileEntryKind.Directory;
+}
+
+function hexOf({ buffer }: { buffer: ArrayBuffer }): string {
+  return [...new Uint8Array(buffer)].map((byte) => byte.toString(HEX_RADIX).padStart(HEX_WIDTH, '0')).join('');
+}
+
 function addDirectoryWithParents({ directories, path }: { directories: Set<string>; path: string }): void {
   if (directories.has(path)) return;
   addDirectoryWithParents({ directories, path: parentOf({ path }) });
@@ -51,6 +63,9 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
   const files = new Map<string, FakeFile>();
   const directories = new Set<string>([ROOT_DIRECTORY]);
   let temporaryCount = 0;
+
+  const childrenOf = ({ path }: { path: string }): string[] =>
+    [...files.keys(), ...directories].filter((entry) => entry !== path && parentOf({ path: entry }) === path);
 
   const storeBytes = ({
     path,
@@ -107,10 +122,14 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
     },
     listNames: async ({ path }) => {
       requireDirectory({ directories, path });
-      return [...files.keys(), ...directories]
-        .filter((entry) => entry !== path && parentOf({ path: entry }) === path)
-        .map((entry) => baseNameOf({ path: entry }));
+      return childrenOf({ path }).map((entry) => baseNameOf({ path: entry }));
     },
+    entriesOf: async ({ path }): Promise<FileEntry[]> => {
+      requireDirectory({ directories, path });
+      return childrenOf({ path }).map((entry) => ({ name: baseNameOf({ path: entry }), kind: kindOfEntry({ entry, files }) }));
+    },
+    digestOf: async ({ path, algorithm }) =>
+      hexOf({ buffer: await crypto.subtle.digest(SUBTLE_DIGEST_NAMES[algorithm], Uint8Array.from(requireFile({ files, path }).bytes)) }),
     remove: async ({ path }) => {
       files.delete(path);
     },
