@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createFakeKeychain } from './fake-keychain';
-import { createFakeSecurityCli } from './fake-security-cli';
+import { createFakeKeychain } from '../test/fakes/fake-keychain';
+import { createFakeSecurityCli } from '../test/fakes/fake-security-cli';
 import { createMacosKeychain, type Keychain, type StoredCredentials } from './keychain';
 
 const HOST = 'api.example.test';

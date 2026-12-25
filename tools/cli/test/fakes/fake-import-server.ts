@@ -10,8 +10,8 @@ import {
   Tool,
   refusedMediaOf,
 } from '@akasha/core';
-import { nodePauseOf } from './adapters/node-adapters';
-import { NEVER_ABORTED_SIGNAL } from './constants';
+import { nodePauseOf } from '../../src/adapters/node-adapters';
+import { NEVER_ABORTED_SIGNAL } from '../../src/constants';
 
 type FakeImportCall = { name: string; itemCount: number };
 
