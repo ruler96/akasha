@@ -1,9 +1,9 @@
 import { DATABASE_TRUE, Tool, type BoxRecord } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { resultWithSource } from './envelope';
 
 export function boxView({ box }: { box: BoxRecord }) {
