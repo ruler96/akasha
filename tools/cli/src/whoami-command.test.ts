@@ -1,12 +1,12 @@
 import { LocaleSource, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
-import { createFakeKeychain } from './fake-keychain';
-import { createTemporaryLock } from './fake-session-lock';
+import { CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from '../test/fakes/fake-auth-server';
+import { createFakeKeychain } from '../test/fakes/fake-keychain';
+import { createTemporaryLock } from '../test/fakes/fake-session-lock';
 import { openSession } from './session';
 import { fetchWhoami, parseWhoamiCommandLine, whoamiLines, whoamiOf } from './whoami-command';
-import { fakeRandom } from './fake-random';
-import { fakeEnvironmentOf } from './fake-environment';
+import { fakeRandom } from '../test/fakes/fake-random';
+import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
 describe('whoami', () => {
   it('calls the status tool through the session and summarises role, scope and counts', async () => {

@@ -1,6 +1,6 @@
 import { Domain, MediaType, Sensitivity } from '@akasha/core';
 import { intakeStatements } from '../src/graph-statements';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { createBoxStatement } from '../src/boxes';
 
 const NOW = '2026-12-20T10:00:00.000Z';

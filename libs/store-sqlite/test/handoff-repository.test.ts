@@ -12,7 +12,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { createBoxStatement } from '../src/boxes';
 import { sqlAuditLog, sqlHandoffRepository, sqlUnitOfWork } from '../src';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const NOW = '2026-12-20T10:00:00.000Z';
 const LATER = '2026-12-20T11:00:00.000Z';

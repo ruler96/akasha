@@ -19,7 +19,7 @@ import {
 import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
 import { CAREER_BOX, boxIdBySlug, seedBoxes } from './search-fixtures';
 import { NOW, scopeOf } from './search-fixtures';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const SYNTHETIC_MODEL = 'synthetic-scale';
 const DIMENSIONS = 1024;

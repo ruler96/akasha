@@ -1,7 +1,7 @@
 import { AgentRole, type GrantScope } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlRoleReadModel } from '../src';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const UNKNOWN_ID = 'source-missing';
 const OWNER_SCOPE: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };

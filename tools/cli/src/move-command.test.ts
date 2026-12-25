@@ -1,7 +1,7 @@
 import { DEFAULT_LOCALE, MOVE_SOURCES_MAX_COUNT, PORTUGUESE_LOCALE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { Command } from './constants';
-import { createFakeMoveServer } from './fake-move-server';
+import { createFakeMoveServer } from '../test/fakes/fake-move-server';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { SILENT_PROGRESS } from './progress';
 

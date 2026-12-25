@@ -15,16 +15,15 @@ import {
   ReviewState,
   ExportRecordKind,
   FactStatus,
-  registerMediaStatement,
   RelationKind,
-  sourceMediaStatements,
   type ExportRecord,
 } from '@akasha/core';
+import { registerMediaStatement, sourceMediaStatements } from '../src/import-statements';
 import { insertEdgeStatement } from '../src/graph-statements';
 import { sqlExportRepository } from '../src/export-repository';
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const OWNER = scopeOf({ role: AgentRole.Owner });
 const LARGE_BUDGET = 10_000_000;

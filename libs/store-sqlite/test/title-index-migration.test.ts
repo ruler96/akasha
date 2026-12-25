@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { SCHEMA_MIGRATIONS, SearchKind, TITLE_INDEX_SCHEMA_SQL } from '@akasha/core';
+import { SearchKind } from '@akasha/core';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
+import { TITLE_INDEX_SCHEMA_SQL } from '../src/title-index-schema';
 import { CAREER_BOX } from './box-fixture';
 import { legacySourceStatements } from './frozen/legacy-seed';
 

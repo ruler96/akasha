@@ -1,0 +1,68 @@
+import {
+  HTTP_SERVER_ERROR,
+  HTTP_TOO_MANY_REQUESTS,
+  HttpMethod,
+  RATE_LIMIT_BASE_DELAY_MILLISECONDS,
+  RATE_LIMIT_MAX_DELAY_MILLISECONDS,
+  RATE_LIMIT_MAX_RETRIES,
+  SERVER_ERROR_MAX_RETRIES,
+} from '../constants';
+import {
+  RETRY_AFTER_HEADER,
+  retryAfterMillisecondsOf,
+  type Fetcher,
+  type Pause,
+  type RetryAdapters,
+  type TimedRequestInit,
+} from '@akasha/core';
+
+type RetryOptions = RetryAdapters & { fetcher: Fetcher };
+
+function delayOf({
+  response,
+  retries,
+  jitter,
+  clock,
+}: {
+  response: Response;
+  retries: number;
+  jitter: () => number;
+  clock: () => number;
+}): number {
+  const advertised = retryAfterMillisecondsOf({ header: response.headers.get(RETRY_AFTER_HEADER), nowMilliseconds: clock() });
+  if (advertised !== null) return Math.min(advertised, RATE_LIMIT_MAX_DELAY_MILLISECONDS);
+  const backoff = Math.min(RATE_LIMIT_BASE_DELAY_MILLISECONDS * 2 ** retries, RATE_LIMIT_MAX_DELAY_MILLISECONDS);
+  return Math.round((backoff * (1 + jitter())) / 2);
+}
+
+function isRetriable({ response, init, retries }: { response: Response; init: TimedRequestInit | undefined; retries: number }): boolean {
+  if (response.status === HTTP_TOO_MANY_REQUESTS) return retries < RATE_LIMIT_MAX_RETRIES;
+  const isIdempotentWrite = init !== undefined && init.method === HttpMethod.Put;
+  return isIdempotentWrite && response.status >= HTTP_SERVER_ERROR && retries < SERVER_ERROR_MAX_RETRIES;
+}
+
+export function withRateLimitRetry({ fetcher, pause, jitter, clock }: RetryOptions): Fetcher {
+  let sharedPause: Promise<unknown> = Promise.resolve();
+  async function attempt({
+    input,
+    init,
+    retries,
+  }: {
+    input: Parameters<Fetcher>[0];
+    init: TimedRequestInit | undefined;
+    retries: number;
+  }): Promise<Response> {
+    await sharedPause;
+    const response = await fetcher(input, init);
+    if (!isRetriable({ response, init, retries })) return response;
+    await response.arrayBuffer();
+    const waiting = new AbortController();
+    sharedPause = Promise.all([
+      sharedPause,
+      pause({ milliseconds: delayOf({ response, retries, jitter, clock }), signal: waiting.signal }),
+    ]);
+    await sharedPause;
+    return attempt({ input, init, retries: retries + 1 });
+  }
+  return (input, init) => attempt({ input, init, retries: 0 });
+}

@@ -13,8 +13,6 @@ const REMOTE_FLAG = '--remote';
 const PERSIST_TO_FLAG = '--persist-to';
 const VALUE_FLAGS = [LABEL_FLAG, OWNER_FLAG, PERSIST_TO_FLAG];
 const CONTROL_CHARACTERS = /\p{Cc}/u;
-const DIRECTORY_BINDING = 'DIRECTORY';
-const PRODUCTION_ENVIRONMENT = 'production';
 const LOCAL_ORIGIN_PATTERN = /^\[vars\][^[]*?PUBLIC_ORIGIN\s*=\s*"([^"]+)"/m;
 const PRODUCTION_ORIGIN_PATTERN = /^\[env\.production\.vars\][^[]*?PUBLIC_ORIGIN\s*=\s*"([^"]+)"/m;
 const ORIGIN_CAPTURE_INDEX = 1;
@@ -49,24 +47,10 @@ export function inviteStatement({ tokenHash, label, ownerId, createdAt }: Invite
   return `INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (${values.join(', ')})`;
 }
 
-export function wranglerExecuteArguments({
-  statement,
-  isRemote,
-  persistTo = null,
-}: {
-  statement: string;
-  isRemote: boolean;
-  persistTo?: string | null;
-}): string[] {
-  const target = isRemote ? ['--remote', '--env', PRODUCTION_ENVIRONMENT] : ['--local'];
-  const persistence = persistTo === null ? [] : [PERSIST_TO_FLAG, persistTo];
-  return ['exec', 'wrangler', 'd1', 'execute', DIRECTORY_BINDING, ...target, ...persistence, '--command', statement];
-}
-
 export function publicOriginOf({ configuration, isRemote }: { configuration: string; isRemote: boolean }): string {
   const pattern = isRemote ? PRODUCTION_ORIGIN_PATTERN : LOCAL_ORIGIN_PATTERN;
   const origin = pattern.exec(configuration)?.[ORIGIN_CAPTURE_INDEX];
-  if (origin === undefined) throw new Error('PUBLIC_ORIGIN not found in wrangler.toml');
+  if (origin === undefined) throw new Error('PUBLIC_ORIGIN not found in the server configuration');
   return origin;
 }
 

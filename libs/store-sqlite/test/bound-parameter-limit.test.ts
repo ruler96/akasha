@@ -1,13 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  AgentRole,
-  boxScopeOf,
-  DATABASE_MAX_BOUND_PARAMETERS,
-  ExportRecordKind,
-  registeredMediaStatement,
-  SearchKind,
-  TermMatch,
-} from '@akasha/core';
+import { AgentRole, boxScopeOf, DATABASE_MAX_BOUND_PARAMETERS, ExportRecordKind, SearchKind, TermMatch } from '@akasha/core';
+import { registeredMediaStatement } from '../src/import-statements';
 import {
   sqlBoxRepository,
   sqlGraphReadModel,
@@ -18,7 +11,7 @@ import {
   sqlSourceMoveRepository,
   sqlVerificationRepository,
 } from '../src';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { CAREER_BOX, CLIENT_BOX, scopeOf, seedBoxes, seedSource } from './search-fixtures';
 
 const OVER_LIMIT_COUNT = DATABASE_MAX_BOUND_PARAMETERS + 1;
