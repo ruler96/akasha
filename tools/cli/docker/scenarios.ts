@@ -15,9 +15,9 @@ import { join } from 'node:path';
 import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaType, Sensitivity, systemClock } from '@akasha/core';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
-import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
+import { nodeEnvironmentOf, nodePauseOf, nodeRepeatOf } from '../src/adapters/node-adapters';
 import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
-import { MEDIA_DIRECTORY } from '../src/constants';
+import { MEDIA_DIRECTORY, NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
 
 type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
@@ -1159,6 +1159,12 @@ const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
 const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
 const REAL_TOKEN_REJECTED = 'token was rejected';
+const REAL_TIFF_BASE64 =
+  'SUkqABAAAAD//////////w8AAAEDAAEAAAACAAAAAQEDAAEAAAACAAAAAgEDAAEAAAAQAAAAAwEDAAEAAAABAAAABgEDAAEAAAABAAAACgEDAAEAAAABAAAAEQEEAAEAAAAIAAAAEgEDAAEAAAABAAAAFQEDAAEAAAABAAAAFgEDAAEAAAACAAAAFwEEAAEAAAAIAAAAHAEDAAEAAAABAAAAKQEDAAIAAAAAAAEAPgEFAAIAAAD6AAAAPwEFAAYAAADKAAAAAAAAAIXrUQAAAIAAw/WoAAAAAALNzEwAAAAAAc3MTAAAAIAAzcxMAAAAAAKPwvUAAAAAEDcaoAAAAAACK4cKAAAAIAA=';
+const REAL_TIFF_MIME = 'image/tiff';
+const REAL_RENDER_ATTEMPTS = 60;
+const REAL_RENDER_POLL_MILLISECONDS = 2_000;
+const REAL_RENDERED_COUNT_PATTERN = new RegExp(`\\b${MediaJobStatus.Rendered} [1-9]`);
 const REAL_LOCALE = PORTUGUESE_LOCALE;
 const PLACEHOLDER_SEPARATOR = /\{(\w+)\}/;
 const REGEX_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
@@ -1201,6 +1207,21 @@ function printedPatternOf({ key, values = {} }: { key: OutputTextKey; values?: P
     })
     .join('');
   return new RegExp(source);
+}
+
+async function renderedTiffOf({
+  environment,
+  attemptsLeft,
+}: {
+  environment: NodeJS.ProcessEnv;
+  attemptsLeft: number;
+}): Promise<{ rendered: boolean; lastSeen: string }> {
+  const outcome = akasha({ args: ['extraction'], environment });
+  const lastSeen = tailOf({ text: outcome.stdout });
+  if (REAL_RENDERED_COUNT_PATTERN.test(outcome.stdout)) return { rendered: true, lastSeen };
+  if (attemptsLeft === 0) return { rendered: false, lastSeen };
+  await nodePauseOf()({ milliseconds: REAL_RENDER_POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
+  return renderedTiffOf({ environment, attemptsLeft: attemptsLeft - 1 });
 }
 
 function realScenarios(): Scenario[] {
@@ -1355,6 +1376,29 @@ function realScenarios(): Scenario[] {
           outcome.status === 0 &&
           printedPatternOf({ key: OutputTextKey.ImportAttachments, values: { attached: 1, attachable: 1 } }).test(outcome.stdout);
         return verdict({ condition: isPassing, detail: `TIFF with tools state ${toolState}`, outcome });
+      },
+    },
+    {
+      name: 'real-tiff-job-reaches-rendered',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-tiff-render');
+        writeFileSync(join(directory, 'photo.tiff'), Buffer.from(REAL_TIFF_BASE64, 'base64'));
+        const planPath = writePlan({
+          directory,
+          lines: [
+            realLine({ reference: 'photo:render', body: { text: 'render', mediaPaths: [{ path: 'photo.tiff', mime: REAL_TIFF_MIME }] } }),
+          ],
+        });
+        const imported = akasha({ args: ['import', '--plan', planPath], environment: owner() });
+        const { rendered, lastSeen } = await renderedTiffOf({ environment: owner(), attemptsLeft: REAL_RENDER_ATTEMPTS });
+        return verdict({
+          condition: imported.status === 0 && rendered,
+          detail: rendered
+            ? 'the TIFF job reached rendered through the media container'
+            : `the TIFF job never reached rendered; last seen: ${lastSeen}`,
+          outcome: imported,
+        });
       },
     },
     {

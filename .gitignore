@@ -16,5 +16,6 @@ coverage/
 .playwright-mcp/
 dist/
 tools/cli/docker/.build/
+apps/server/wrangler.matrix.toml
 tools/benchmark/results/chunk-kind-predictions.json
 tools/benchmark/results/chunk-kind-extractor-predictions.json
