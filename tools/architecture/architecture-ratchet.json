@@ -1170,48 +1170,6 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/callback-server.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/command-dispatch.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/command-failure.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/export-client.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/export-command.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/export-directory.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/export-files.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/extraction-command.ts",
     "rule": "type-file",
     "owner": "N",
@@ -1221,25 +1179,7 @@
     "file": "tools/cli/src/import-boxes.ts",
     "rule": "type-file",
     "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/cli/src/import-command.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 6
-  },
-  {
-    "file": "tools/cli/src/import-floor.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/cli/src/import-plan.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/cli/src/import-state.ts",
@@ -1248,34 +1188,10 @@
     "count": 2
   },
   {
-    "file": "tools/cli/src/login-command.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/media-client.test.ts",
     "rule": "adapter-folder-import",
     "owner": "N",
     "count": 1
-  },
-  {
-    "file": "tools/cli/src/media-client.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/cli/src/media-file.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/move-command.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
   },
   {
     "file": "tools/cli/src/progress.test.ts",
@@ -1284,28 +1200,10 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/progress.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/cli/src/provider-fetch.test.ts",
     "rule": "adapter-folder-import",
     "owner": "N",
     "count": 1
-  },
-  {
-    "file": "tools/cli/src/rendition-attach.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 4
-  },
-  {
-    "file": "tools/cli/src/restore-command.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
   },
   {
     "file": "tools/cli/src/retry-fetcher.test.ts",
@@ -1320,97 +1218,19 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/session.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/setup-command.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/spawn-outcome.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/verify-command.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/cli/src/watch-batches.test.ts",
     "rule": "adapter-folder-import",
     "owner": "N",
     "count": 1
   },
   {
-    "file": "tools/cli/src/watch-changes.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/cli/src/watch-command.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/watch-cycle.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/watch-install.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/watch-launchd.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/watch-not-imported.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/watch-plan.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/watch-run.ts",
     "rule": "adapter-folder-import",
     "owner": "N",
     "count": 1
   },
   {
-    "file": "tools/cli/src/watch-run.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/watch-store.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/whoami-command.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 1

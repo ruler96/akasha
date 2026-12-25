@@ -1,10 +1,13 @@
 import type { FileSystem, MediaTransferPort } from '@akasha/core';
 import { UPLOAD_MEDIA_PHASE } from './constants';
 import { saveState, withMultipart, multipartOf, type ImportState } from './import-state';
-import { DEFAULT_MEDIA_LIMITS, uploadMedia, type MediaLimits, type MultipartProgress } from './media-client';
-import type { MediaFile } from './media-file';
-import { ProgressUnit, type ProgressReporter } from './progress';
+import { DEFAULT_MEDIA_LIMITS, uploadMedia } from './media-client';
+
+import { ProgressUnit } from './progress';
 import type { SessionLock } from '@akasha/core';
+import type { MediaLimits, MultipartProgress } from './types/media-client.types';
+import type { MediaFile } from './types/media-file.types';
+import type { ProgressReporter } from './types/progress.types';
 
 export function uploadFiles({
   media,

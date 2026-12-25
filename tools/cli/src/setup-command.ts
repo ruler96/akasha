@@ -1,4 +1,3 @@
-import type { StartCallbackServer } from './callback-server';
 import { oauthClientOf, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import {
@@ -30,11 +29,11 @@ import {
   type Random,
   type RecordDigestPort,
 } from '@akasha/core';
+import type { StartCallbackServer } from './types/callback-server.types';
+import type { SetupArguments } from './types/setup-command.types';
 
 const SUCCESS_STATUS = 0;
 const MARKETPLACE_LINE = new RegExp(`^\\W*${MARKETPLACE_NAME}\\s*$`, 'm');
-
-export type SetupArguments = { marketplace: string; url: string };
 
 export function parseSetupCommandLine({ argv }: { argv: string[] }): SetupArguments {
   const [command, ...rest] = argv;

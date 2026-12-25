@@ -13,6 +13,7 @@ import {
 } from './constants';
 import { launchAgentPlistOf } from './watch-launchd';
 import { CommandFailure } from './command-failure';
+import type { LaunchctlResult, RunLaunchctl } from './types/watch-install.types';
 
 const PLIST_EXTENSION = '.plist';
 
@@ -20,9 +21,6 @@ enum LaunchctlVerb {
   Bootout = 'bootout',
   Bootstrap = 'bootstrap',
 }
-
-export type LaunchctlResult = { succeeded: boolean; stderr: string };
-export type RunLaunchctl = (args: string[]) => LaunchctlResult;
 
 export function runLaunchctl(args: string[]): LaunchctlResult {
   const result = spawnSync(LAUNCHCTL_COMMAND, args, { encoding: 'utf8' });

@@ -1,0 +1,12 @@
+import type { MediaFile } from './media-file.types';
+import type { ImportState } from '../import-state';
+
+export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
+export type RenditionFailure = { sha256: string; reason: string };
+export type AttachFailure = { externalReference: string; reason: string };
+export type RenditionOutcome = {
+  state: ImportState;
+  attached: number;
+  renditionFailures: RenditionFailure[];
+  attachFailures: AttachFailure[];
+};

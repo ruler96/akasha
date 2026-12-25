@@ -1,7 +1,8 @@
 import { MediaJobStatus, outputTemplateOf, OutputTextKey, outputTextOf, Tool, type BrainConnection } from '@akasha/core';
 import { z } from 'zod';
 import { EXTRACTION_PAGE_PHASE, EXTRACTION_RETRY_PHASE } from './constants';
-import { ProgressUnit, type ProgressReporter } from './progress';
+import { ProgressUnit } from './progress';
+import type { ProgressReporter } from './types/progress.types';
 
 const holdSchema = z.object({ currentBox: z.string(), floor: z.string(), suggestedBox: z.string().nullable() });
 

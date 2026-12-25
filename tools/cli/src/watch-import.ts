@@ -4,11 +4,13 @@ import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort
 import type { HomeDirectory, SessionLock } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
 import { FloorPolicy } from './import-floor';
-import { prepareImport, planImport, statePathOf, ImportSourceKind, type VerifyCostEstimator } from './import-command';
+import { prepareImport, planImport, statePathOf, ImportSourceKind } from './import-command';
 import { runPlannedImport } from './planned-import';
 import { SILENT_PROGRESS } from './progress';
-import type { IdentifiedFile } from './watch-changes';
+
 import { watchPlanLinesOf } from './watch-plan';
+import type { VerifyCostEstimator } from './types/import-command.types';
+import type { IdentifiedFile } from './types/watch-changes.types';
 
 const PLAN_LINE_SEPARATOR = '\n';
 

@@ -1,19 +1,5 @@
-import {
-  outputTemplateOf,
-  OutputTextKey,
-  type BrainConnector,
-  type Environment,
-  type FileSystem,
-  type HomeDirectory,
-  type Pause,
-  type Random,
-  type RecordDigestPort,
-  type Keychain,
-  type Repeat,
-  type SessionLock,
-  type SessionLog,
-} from '@akasha/core';
-import type { StartCallbackServer } from './callback-server';
+import { outputTemplateOf, OutputTextKey } from '@akasha/core';
+
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG, VERSION_FLAG } from './constants';
 import { runWithProgress } from './progress';
@@ -22,41 +8,17 @@ import { runPlannedImport } from './planned-import';
 import { environmentLockOf } from './session';
 import { parseCommandLine, runExport } from './export-command';
 import { watchCommand } from './watch-run';
-import {
-  ImportSourceKind,
-  importReportLines,
-  parseImportCommandLine,
-  planImport,
-  prepareImport,
-  statePathOf,
-  type VerifyCostEstimator,
-} from './import-command';
+import { ImportSourceKind, importReportLines, parseImportCommandLine, planImport, prepareImport, statePathOf } from './import-command';
 import { extractionReportLines, extractionRetryLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
-import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
+import { planRestore, readRestorePreparation, runRestore } from './restore-command';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
 import { isHelpRequest, usageOfCommand } from './usage';
 import packageDescriptor from '../package.json';
 import { dryRunPrefixOf, writeReportOf } from './report-output';
 
-export type CommandDependencies = {
-  clock: () => number;
-  random: Random;
-  environment: Environment;
-  keychain: Keychain;
-  fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
-  connectBrain: BrainConnector;
-  digest: RecordDigestPort;
-  startCallback: StartCallbackServer;
-  temporaryParent: string;
-  platform: string;
-  estimateCostUsd: VerifyCostEstimator;
-  repeat: Repeat;
-  pause: Pause;
-  lock: SessionLock;
-  attempts: SessionLog;
-};
+import type { RestoreReport } from './types/restore-command.types';
+import type { CommandDependencies } from './types/command-dispatch.types';
 
 function restoreReportLines({ report, locale }: { report: RestoreReport; locale: string }): string[] {
   const prefix = dryRunPrefixOf({ dryRun: report.dryRun, locale });

@@ -3,7 +3,7 @@ import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem, RecordDigestPort } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
-import type { VerifyCostEstimator } from './import-command';
+
 import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -17,14 +17,18 @@ import type { SessionLock } from '@akasha/core';
 import { nodePauseOf } from './adapters/node-adapters';
 import { installLaunchAgentOf, runLaunchctl } from './watch-install';
 import { importReportLines } from './import-command';
-import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf, type NotImportedItem } from './watch-not-imported';
+import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf } from './watch-not-imported';
 import { importWatchedFilesOf } from './watch-import';
 import { runWatchCycleOf } from './watch-cycle';
 import { saveWatchStore, type WatchStore } from './watch-store';
-import { isIdentifiedFile, type WatchedFile } from './watch-changes';
+import { isIdentifiedFile } from './watch-changes';
 import { outputTemplateOf, OutputTextKey } from '@akasha/core';
 import { writeReportOf } from './report-output';
 import { CommandFailure, errorTextOf } from './command-failure';
+import type { VerifyCostEstimator } from './types/import-command.types';
+import type { NotImportedItem } from './types/watch-not-imported.types';
+import type { WatchedFile } from './types/watch-changes.types';
+import type { WatchCycleOutcome } from './types/watch-run.types';
 
 export function addWatchFolderOf({ store, folder, box }: { store: WatchStore; folder: string; box: string }): WatchStore {
   const existing = store.folders.find((watched) => watched.folder === folder);
@@ -47,7 +51,6 @@ export function watchStatusLinesOf({ store, locale }: { store: WatchStore; local
 
 type ImportFiles = (args: { box: string; files: WatchedFile[] }) => Promise<NotImportedItem[]>;
 type RecordItems = (args: { items: NotImportedItem[] }) => Promise<void>;
-export type WatchCycleOutcome = { store: WatchStore; recordFailure: string | null };
 
 export async function watchCycleOfAll({
   store,

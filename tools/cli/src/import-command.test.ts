@@ -38,9 +38,7 @@ import {
   prepareImport,
   runImport,
   statePathOf,
-  type ImportReport,
   importReportLines,
-  type VerifyCostEstimator,
 } from './import-command';
 import { DEFAULT_MEDIA_LIMITS } from './media-client';
 import { FloorPolicy } from './import-floor';
@@ -49,6 +47,7 @@ import type { MediaPreparer } from '@akasha/media-preparer';
 import { SILENT_PROGRESS } from './progress';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
+import type { ImportReport, VerifyCostEstimator } from './types/import-command.types';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const FILE_PERMISSIONS = 0o600;

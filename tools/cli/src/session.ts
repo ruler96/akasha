@@ -6,7 +6,6 @@ import {
   type AttemptFacts,
   type Environment,
   type IssuedTokens,
-  type Random,
   type SessionLog,
   TokenRequestRefusedError,
 } from '@akasha/core';
@@ -22,15 +21,11 @@ import {
 } from '@akasha/client';
 import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import type { Keychain, StoredCredentials } from '@akasha/core';
-import type { FileSystem } from '@akasha/core';
-import type { HomeDirectory } from '@akasha/core';
+
 import type { LockAcquisition, SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
-
-export type Session = { serverUrl: string; token: string };
-
-export type OpenedSession = { session: Session; fetcher: Fetcher };
+import type { Session, OpenedSession } from './types/session.types';
 
 function requiredVariable({ environment, variable }: { environment: Environment; variable: EnvironmentVariable }): string {
   const value = environment.valueOf({ name: variable });

@@ -3,8 +3,9 @@ import { z } from 'zod';
 import { STATE_INDENT, STATE_SEPARATOR } from './constants';
 import { isMissingFile } from '@akasha/core';
 import { boxMoveSchema } from './import-floor';
-import { multipartProgressSchema, type MultipartProgress } from './media-client';
+import { multipartProgressSchema } from './media-client';
 import type { SessionLock } from '@akasha/core';
+import type { MultipartProgress } from './types/media-client.types';
 
 export type ImportState = z.infer<typeof stateSchema>;
 

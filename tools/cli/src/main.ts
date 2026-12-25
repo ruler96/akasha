@@ -12,10 +12,11 @@ import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallbac
 import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG } from './constants';
 import { nodeEnvironmentOf, nodeHomeDirectoryOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
-import { dispatchCommand, type CommandDependencies } from './command-dispatch';
+import { dispatchCommand } from './command-dispatch';
 import { failureOutputOf } from './command-failure';
 import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
+import type { CommandDependencies } from './types/command-dispatch.types';
 
 const connectBrain: BrainConnector = brainConnectionOf;
 const clock = systemClock.now;

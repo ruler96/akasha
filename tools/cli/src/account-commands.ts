@@ -6,14 +6,16 @@ import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory, RecordDigestPort } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
-import type { StartCallbackServer } from './callback-server';
+
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
-import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
+import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession } from './session';
 import { reportingFailures } from './session-log';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
 import { FALLBACK_USER_LOCALE, fetchWhoami, type SessionLock } from '@akasha/core';
+import type { StartCallbackServer } from './types/callback-server.types';
+import type { OpenedSession } from './types/session.types';
 
 function announce(line: string): void {
   process.stdout.write(`${line}\n`);
