@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EdgeConfidence, EdgeRejectionReason, RelationKind } from '@akasha/core';
+import { RelationKind } from './contract';
+import { EdgeRejectionReason } from './edge-extractor-port';
+import { EdgeConfidence } from './graph-enums';
 import { acceptedEdgesOf, chunkEdgeResponseSchema } from './edge-response';
 
 const EDGE = {

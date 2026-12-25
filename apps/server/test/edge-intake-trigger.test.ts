@@ -12,8 +12,9 @@ import {
   VerificationLanguage,
   defaultBoxSlug,
   type SqlDatabase,
+  CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
-import { CHUNK_EDGE_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { describe, expect, it } from 'vitest';
 import { IntakeStatus } from '../src/source-intake';
 import { rememberIn } from './edge-intake-helpers';

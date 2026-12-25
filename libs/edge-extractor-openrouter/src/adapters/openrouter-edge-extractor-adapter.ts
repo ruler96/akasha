@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import {
+  CHUNK_EDGE_PROMPT_VERSION,
+  CHUNK_KIND_JUDGE_PROMPT_VERSION,
   EdgeExtractionFailureReason,
+  acceptedEdgesOf,
+  chunkEdgeResponseSchema,
+  chunkKindResponseSchema,
+  edgeResponseSchema,
+  firstFieldOf,
   type ChunkEdgeExtraction,
   type ChunkEdgeExtractor,
   type ChunkKindJudge,
@@ -22,23 +29,8 @@ import {
   OPENROUTER_UNAUTHORIZED_STATUSES,
   ROOT_INVALID_PATH,
 } from '../constants';
-import {
-  CHUNK_EDGE_PROMPT_VERSION,
-  CHUNK_KIND_JUDGE_PROMPT_VERSION,
-  chunkEdgePromptOf,
-  chunkKindPromptOf,
-  edgePromptOf,
-} from '../edge-extraction.prompt';
-import {
-  CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
-  CHUNK_KIND_RESPONSE_JSON_SCHEMA,
-  EDGE_RESPONSE_JSON_SCHEMA,
-  acceptedEdgesOf,
-  chunkEdgeResponseSchema,
-  chunkKindResponseSchema,
-  edgeResponseSchema,
-  firstFieldOf,
-} from '../edge-response';
+import { CHUNK_EDGE_RESPONSE_JSON_SCHEMA, CHUNK_KIND_RESPONSE_JSON_SCHEMA, EDGE_RESPONSE_JSON_SCHEMA } from '../edge-response';
+import { chunkEdgePromptOf, chunkKindPromptOf, edgePromptOf } from '../edge-extraction.prompt';
 import {
   OpenRouterDataCollection,
   OpenRouterFinishReason,

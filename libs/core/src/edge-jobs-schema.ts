@@ -28,6 +28,8 @@ ${EDGE_JOBS_INDEXES_SQL}`;
 
 const EDGE_JOBS_COLUMNS = `id, source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at`;
 
+export const EDGE_JOBS_LEASE_SCHEMA_SQL = 'ALTER TABLE edge_jobs ADD COLUMN lease_id TEXT;';
+
 export const EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL = `${edgeJobsTableSql({ tableName: 'edge_jobs_with_judged_skipped', states: Object.values(EdgeJobState) })};
 INSERT INTO edge_jobs_with_judged_skipped (${EDGE_JOBS_COLUMNS}) SELECT ${EDGE_JOBS_COLUMNS} FROM edge_jobs;
 DROP TABLE edge_jobs;

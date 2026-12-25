@@ -93,6 +93,15 @@ Adapter package `libs/edge-extractor-openrouter`: the only code that calls the n
 | Crash or redeploy | the `running` job is reclaimed after `EDGE_JOB_STALE_MILLISECONDS` |
 | No text, or ineligible | not queued, or `done` with no edges and the reason recorded |
 
+### Client extraction (free)
+
+The owner's own MCP client can do the extraction with its own model, at no server cost:
+
+- `edge_jobs_claim` `{limit}` (1 to 10) leases the oldest pending jobs. A lease sets the job `running` with a lease id, so the runner does not pick it up. The reply gives each job its windows as untrusted text, the owner's ignored kinds and the instructions (the server's chunk edge prompt, plus the submit contract).
+- `edge_jobs_submit` `{jobId, leaseId, model, windows: [{index, kind, edges}]}` sends one answer per window, all at once. The edges pass the same parser and grounding as the OpenRouter answers, and the ones that fail count as rejected. The judgments, the edges (origin model = `model`), the rejections and the `done` state are written in one commit. A window of an ignored kind takes no edges, and a job whose windows are all ignored ends `judged_skipped`, as in the runner.
+- Refused, with nothing saved: a job that is not leased, a lease that is not the job's, a lease past `EDGE_JOB_STALE_MILLISECONDS` (the job goes back to `pending`), a source that changed or is no longer eligible, and a submission missing, repeating or inventing a window.
+- The lease lasts as long as the stale window, so a client that vanishes is reclaimed by the runner's stale reset like a crashed run.
+
 ## Open questions → answers
 
 | Question | Options | Owner's answer | Date |

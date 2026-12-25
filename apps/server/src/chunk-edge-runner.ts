@@ -34,9 +34,9 @@ import {
   type SpendLedger,
 } from '@akasha/core';
 
+import { EDGE_SOURCE_MISSING_ERROR } from './constants';
 import { sha256Hex } from './sha256-hex';
 
-const EDGE_SOURCE_MISSING_ERROR = 'source not found';
 const EDGE_DAILY_CAP_REACHED_ERROR = 'daily spend cap reached';
 const EDGE_TOTAL_LIMIT_REACHED_ERROR = 'total spend limit reached';
 const UNKNOWN_COST_LABEL_SUFFIX = ':unknown-cost';
@@ -124,6 +124,25 @@ async function isQueuedUnder({
   return keys.some((key) => key.sourceId === job.sourceId && key.contentSha256 === contentSha256);
 }
 
+export async function isJobTextCurrentOf({
+  edgeJobs,
+  job,
+  source,
+}: {
+  edgeJobs: EdgeJobRepository;
+  job: DueEdgeJob;
+  source: ChunkEdgeSource;
+}): Promise<boolean> {
+  const currentContentSha256 = await sha256Hex({ text: source.text });
+  const isCurrentText = job.contentSha256 === currentContentSha256 || job.contentSha256 === source.contentHash;
+  if (!isCurrentText) return false;
+  const isSupersededLegacy =
+    job.contentSha256 === source.contentHash &&
+    currentContentSha256 !== source.contentHash &&
+    (await isQueuedUnder({ edgeJobs, job, contentSha256: currentContentSha256 }));
+  return !isSupersededLegacy;
+}
+
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
   const {
     language,
@@ -163,14 +182,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     });
     return JobStep.Continue;
   }
-  const currentContentSha256 = await sha256Hex({ text: source.text });
-  const isCurrentText = job.contentSha256 === currentContentSha256 || job.contentSha256 === source.contentHash;
-  const isSupersededLegacy =
-    isCurrentText &&
-    job.contentSha256 === source.contentHash &&
-    currentContentSha256 !== source.contentHash &&
-    (await isQueuedUnder({ edgeJobs, job, contentSha256: currentContentSha256 }));
-  if (!isCurrentText || isSupersededLegacy) {
+  if (!(await isJobTextCurrentOf({ edgeJobs, job, source }))) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),

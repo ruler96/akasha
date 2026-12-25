@@ -38,7 +38,7 @@ export function deleteEdgeJobsForSourceStatement({ sourceId }: { sourceId: strin
 
 export function staleRunningJobsStatement({ staleBefore, at }: { staleBefore: string; at: string }): SqlStatement {
   return {
-    sql: 'UPDATE edge_jobs SET state = ?, updated_at = ? WHERE state = ? AND updated_at < ?',
+    sql: 'UPDATE edge_jobs SET state = ?, updated_at = ?, lease_id = NULL WHERE state = ? AND updated_at < ?',
     params: [EdgeJobState.Pending, at, EdgeJobState.Running, staleBefore],
   };
 }
@@ -151,7 +151,7 @@ export function finishEdgeJobStatement({
   at: string;
 }): SqlStatement {
   return {
-    sql: 'UPDATE edge_jobs SET state = ?, attempts = ?, last_error = ?, cost_usd = cost_usd + ?, updated_at = ? WHERE id = ?',
+    sql: 'UPDATE edge_jobs SET state = ?, attempts = ?, last_error = ?, cost_usd = cost_usd + ?, updated_at = ?, lease_id = NULL WHERE id = ?',
     params: [state, attempts, lastError, costUsd, at, id],
   };
 }
@@ -183,5 +183,29 @@ export function queuedEdgeKeysStatement({ model }: { model: string }): SqlStatem
   return {
     sql: 'SELECT source_id AS sourceId, content_sha256 AS contentSha256 FROM edge_jobs WHERE model = ?',
     params: [model],
+  };
+}
+
+export function leaseDueEdgeJobsStatement({ limit, leaseId, at }: { limit: number; leaseId: string; at: string }): SqlStatement {
+  return {
+    sql: `UPDATE edge_jobs SET state = ?, lease_id = ?, updated_at = ?
+      WHERE id IN (SELECT id FROM edge_jobs WHERE state = ? ORDER BY id LIMIT ?)
+      RETURNING id, source_id AS sourceId, content_sha256 AS contentSha256, prompt_version AS promptVersion, model, attempts`,
+    params: [EdgeJobState.Running, leaseId, at, EdgeJobState.Pending, limit],
+  };
+}
+
+export function leasedEdgeJobStatement({ id }: { id: number }): SqlStatement {
+  return {
+    sql: `SELECT id, source_id AS sourceId, content_sha256 AS contentSha256, prompt_version AS promptVersion, model, attempts,
+      lease_id AS leaseId, updated_at AS leasedAt FROM edge_jobs WHERE id = ? AND state = ? AND lease_id IS NOT NULL`,
+    params: [id, EdgeJobState.Running],
+  };
+}
+
+export function releaseEdgeJobLeaseStatement({ id, at }: { id: number; at: string }): SqlStatement {
+  return {
+    sql: 'UPDATE edge_jobs SET state = ?, lease_id = NULL, updated_at = ? WHERE id = ? AND state = ?',
+    params: [EdgeJobState.Pending, at, id, EdgeJobState.Running],
   };
 }

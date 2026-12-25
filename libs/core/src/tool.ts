@@ -46,6 +46,8 @@ export enum Tool {
   ExtractionRetryFailed = 'extraction_retry_failed',
   EdgeExtractionBacklog = 'edge_extraction_backlog',
   EdgeExtractionRerun = 'edge_extraction_rerun',
+  EdgeJobsClaim = 'edge_jobs_claim',
+  EdgeJobsSubmit = 'edge_jobs_submit',
   RecordNotImported = 'record_not_imported',
   MoveSources = 'move_sources',
   Handoff = 'handoff',

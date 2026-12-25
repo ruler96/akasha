@@ -1,5 +1,5 @@
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { CHUNK_EDGE_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import {
   ownerLanguageOf,
   constantOwnerEdgeCeilingOf,
@@ -20,6 +20,7 @@ import {
   Tool,
   VerificationLanguage,
   type SqlDatabase,
+  CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { ConnectionCapability } from '../src/adapters/connection-capability';
@@ -132,6 +133,11 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     storeOwnerRelationshipReview: async () => undefined,
     ownerIgnoredChunkKinds: constantOwnerIgnoredChunkKindsOf({ ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS }),
     chunkJudgments: memoryChunkJudgmentRepository(),
+    edgeSourceReader: { readSource: () => Promise.reject(new Error('not read in this test')) },
+    edgeWriterFor: () => ({ operationsOf: () => Promise.reject(new Error('not written in this test')) }),
+    clientEdgePromptOf: () => {
+      throw new Error('not built in this test');
+    },
     storeOwnerIgnoredChunkKinds: async () => undefined,
   };
 }

@@ -4,6 +4,17 @@ import type { WriteOperation } from './unit-of-work';
 
 export type DueEdgeJob = { id: number; sourceId: string; contentSha256: string; promptVersion: string; model: string; attempts: number };
 
+export type LeasedEdgeJob = DueEdgeJob & { leaseId: string; leasedAt: string };
+
+export type FinishEdgeJob = {
+  id: number;
+  state: EdgeJobState;
+  attempts: number;
+  lastError: string | null;
+  costUsd: number;
+  at: string;
+};
+
 export type EdgeJobKey = { sourceId: string; contentSha256: string };
 
 export type EdgeJobCount = { state: EdgeJobState; count: number };
@@ -25,6 +36,9 @@ export type EdgeJobRepository = {
   requeueFailed: ({ at, skippedReasonPrefix }: { at: string; skippedReasonPrefix: string }) => Promise<void>;
   countRequeueableFailed: ({ skippedReasonPrefix }: { skippedReasonPrefix: string }) => Promise<number>;
   dueJobs: ({ limit }: { limit: number }) => Promise<DueEdgeJob[]>;
+  leaseDue: ({ limit, leaseId, at }: { limit: number; leaseId: string; at: string }) => Promise<LeasedEdgeJob[]>;
+  leasedJob: ({ id }: { id: number }) => Promise<LeasedEdgeJob | null>;
+  releaseLease: ({ id, at }: { id: number; at: string }) => Promise<void>;
   claim: ({ id, at, promptVersion, model }: { id: number; at: string; promptVersion: string; model: string }) => Promise<void>;
   defer: ({
     id,
@@ -56,6 +70,7 @@ export type EdgeJobRepository = {
     costUsd: number;
     at: string;
   }) => Promise<void>;
+  finishOperation: (job: FinishEdgeJob) => WriteOperation;
   countByState: () => Promise<EdgeJobCount[]>;
   failures: ({ limit }: { limit: number }) => Promise<EdgeJobFailure[]>;
 };

@@ -195,6 +195,8 @@ export const OAUTH_TOKEN_KEY_PREFIX = 'token';
 export const OBJECT_DELETE_MAX_KEYS = 1000;
 export const EDGE_BACKLOG_MAX_LIMIT = 500;
 export const EDGE_BACKLOG_PAGE_SIZE = 200;
+export const EDGE_SOURCE_MISSING_ERROR = 'source not found';
+export const EDGE_CLIENT_CLAIM_MAX_LIMIT = 10;
 
 export const MEDIA_TEXT_WINDOW_BYTES = 8 * 1024 * 1024;
 export const MEDIA_TEXT_SPLIT_PARTS_PER_SLICE = 8;
