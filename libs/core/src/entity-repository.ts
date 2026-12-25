@@ -23,6 +23,7 @@ export type MergeEntitiesRequest = { fromEntityId: number; intoEntityId: number;
 
 export type EntityRepository = {
   entityScope({ entityId }: { entityId: number }): Promise<EntityScopeRecord | null>;
+  canonicalNameIn({ entityId, boxId }: { entityId: number; boxId: number }): Promise<string | null>;
   aliasCandidates({ grant, normalizedAlias }: { grant: GrantScope; normalizedAlias: string }): Promise<EntityCandidate[]>;
   visibleEntities({ grant }: { grant: GrantScope }): Promise<EntityCandidate[]>;
   ownerEntity({ boxId }: { boxId: number }): Promise<EntityCandidate | null>;

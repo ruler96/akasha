@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
+  compositionRootsOf,
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
   adapterDependencyViolationsOf,
@@ -13,6 +14,7 @@ import {
   cloudflareImportViolationsOf,
   infraRoleViolationsOf,
   adapterFileViolationsOf,
+  helperImportViolationsOf,
   adapterPlacementViolationsOf,
   adapterPortViolationsOf,
   castViolationsOf,
@@ -24,6 +26,7 @@ import {
   hostViolationsOf,
   vendorHostViolationsOf,
   handoffAttachmentIsolationViolationsOf,
+  deepImportViolationsOf,
   importViolationsOf,
   statementImportViolationsOf,
   manifestViolationsOf,
@@ -70,6 +73,138 @@ type RatchetEntryFile = { file: string; rule: string; owner: string; count: numb
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
 }
+
+describe('deep import adapters only rule', () => {
+  const ADAPTERS_SUBPATH = "import { x } from '@akasha/jev-client/adapters';";
+  const SOURCE_SUBPATH = "import { z } from '@akasha/jev-client/src/z';";
+
+  it('allows the adapters subpath of a package from an adapters folder of a tool', () => {
+    expect(deepImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] })).toEqual([]);
+  });
+
+  it('flags the adapters subpath of a package from tool business code', () => {
+    expect(deepImportViolationsOf({ file: 'tools/cli/src/business.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] }).length).toBe(1);
+  });
+
+  it('flags a deep source import of a package from an app', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: SOURCE_SUBPATH, compositionRoots: [] }).length).toBe(1);
+  });
+
+  it('flags the adapters subpath of a package from app business code', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] }).length).toBe(1);
+  });
+
+  it('allows the adapters subpath of a package from a composition root', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: ADAPTERS_SUBPATH,
+        compositionRoots: ['apps/server/src/index.ts'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows the adapters subpath of a package from the entry point of a tool', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'tools/cli/src/main.ts',
+        text: ADAPTERS_SUBPATH,
+        compositionRoots: ['tools/cli/src/main.ts'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows the adapters subpath of a package from the entry point of an app bundle', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'apps/media-container/src/main.ts',
+        text: ADAPTERS_SUBPATH,
+        compositionRoots: ['apps/media-container/src/main.ts'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags the adapters subpath of a package from a file that is not an entry point', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'tools/cli/src/other.ts',
+        text: ADAPTERS_SUBPATH,
+        compositionRoots: ['tools/cli/src/main.ts'],
+      }).length,
+    ).toBe(1);
+  });
+
+  it('finds a bundler entry point that a source file passes to esbuild, relative to its package', () => {
+    const manifests = [{ file: 'apps/media-container/package.json', text: JSON.stringify({ scripts: { build: 'esbuild src/main.ts' } }) }];
+    const sourceFiles = [
+      {
+        file: 'apps/media-container/e2e/tool-limits.ts',
+        text: "await execute('pnpm', ['exec', 'esbuild', 'e2e/tool-limits-probe.ts', '--bundle', '--outfile=dist/probe.mjs']);",
+      },
+    ];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([
+      'apps/media-container/e2e/tool-limits-probe.ts',
+      'apps/media-container/src/main.ts',
+    ]);
+  });
+
+  it('ignores a .ts path passed to a command that is not a bundler', () => {
+    const sourceFiles = [{ file: 'apps/media-container/e2e/tool-limits.ts', text: "await execute('git', ['show', 'e2e/planted.ts']);" }];
+    expect(compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles })).toEqual([]);
+  });
+
+  it('finds the entry points of a package from its scripts, bin and main, and of a wrangler config from its main', () => {
+    const manifests = [
+      {
+        file: 'tools/cli/package.json',
+        text: JSON.stringify({ bin: { akasha: './dist/akasha.js' }, scripts: { akasha: 'tsx src/main.ts' } }),
+      },
+      {
+        file: 'apps/media-container/package.json',
+        text: JSON.stringify({ scripts: { build: 'esbuild src/main.ts --bundle --outfile=dist/server.mjs' } }),
+      },
+      { file: 'apps/server/package.json', text: JSON.stringify({ scripts: { test: 'vitest run --config vitest.live.config.ts' } }) },
+      { file: 'libs/planted/package.json', text: JSON.stringify({ main: 'src/index.ts' }) },
+    ];
+    const wranglerConfigs = [{ file: 'apps/server/e2e/wrangler.toml', text: 'main = "./worker.ts"' }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs, sourceFiles: [] })).toEqual([
+      'apps/media-container/src/main.ts',
+      'apps/server/e2e/worker.ts',
+      'libs/planted/src/index.ts',
+      'tools/cli/src/main.ts',
+    ]);
+  });
+
+  it('flags a deep source import of a package from a lib adapter', () => {
+    expect(deepImportViolationsOf({ file: 'libs/client/src/adapters/planted.ts', text: SOURCE_SUBPATH, compositionRoots: [] }).length).toBe(
+      1,
+    );
+  });
+
+  it('allows the test-support subpath of a package from a test file', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'libs/store-sqlite/test/sql-search-store.test.ts',
+        text: "import { describeSearchStoreContract } from '@akasha/core/test-support';",
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags the test-support subpath of a package from business code', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { describeSearchStoreContract } from '@akasha/core/test-support';",
+      }).length,
+    ).toBe(1);
+  });
+
+  it('reports the rule name and the specifier', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: SOURCE_SUBPATH, compositionRoots: [] })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.DeepImportAdaptersOnly, detail: '@akasha/jev-client/src/z' },
+    ]);
+  });
+});
 
 describe('import direction rule', () => {
   it('flags libs/core importing another workspace package', () => {
@@ -958,6 +1093,38 @@ describe('adapter files', () => {
     ).toEqual([]);
   });
 
+  it('allows an adapter file exporting a template that interpolates only imported constants', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted-adapter.ts',
+        text: "import { LIMIT } from './constants';\nexport const label = `${LIMIT} items`;",
+        adapterDirectories: ADAPTER_DIRECTORIES,
+        constantNames: ['LIMIT'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows an adapter file exporting a template that interpolates a local constant', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted-adapter.ts',
+        text: 'const LIMIT = 3;\nexport const label = `${LIMIT} items`;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter file exporting a template that calls a function', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted-adapter.ts',
+        text: "import { makeLabel } from './labels';\nexport const label = `${makeLabel()} items`;",
+        adapterDirectories: ADAPTER_DIRECTORIES,
+        constantNames: ['LIMIT'],
+      }).length,
+    ).toBe(1);
+  });
+
   it('flags an adapter file that exports a runtime value, not only constants', () => {
     expect(
       adapterFileViolationsOf({
@@ -994,6 +1161,38 @@ describe('adapter files', () => {
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text, adapterDirectories: ADAPTER_DIRECTORIES })).toEqual(
       [],
     );
+  });
+});
+
+describe('adapter helpers shared only among siblings', () => {
+  const HELPER_FILE = 'apps/server/src/adapters/whatever.ts';
+  const HELPER_TEXT = 'export function computeTotal() {\n  return 1;\n}';
+
+  it('flags a helper of an adapters file that business code imports', () => {
+    const sources = [
+      { file: HELPER_FILE, text: HELPER_TEXT },
+      { file: 'apps/server/src/business.ts', text: "import { computeTotal } from './adapters/whatever';" },
+    ];
+    expect(helperImportViolationsOf({ sources, domainPortNames: [] }).length).toBe(1);
+  });
+
+  it('allows a helper that only a sibling adapters file imports', () => {
+    const sources = [
+      { file: HELPER_FILE, text: HELPER_TEXT },
+      { file: 'apps/server/src/adapters/caller.ts', text: "import { computeTotal } from './whatever';" },
+    ];
+    expect(helperImportViolationsOf({ sources, domainPortNames: [] })).toEqual([]);
+  });
+
+  it('exempts a sibling-only helper from the export rule', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted.ts',
+        text: 'export const rate = () => 0.2;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+        siblingHelperNames: ['rate'],
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -1371,7 +1570,7 @@ function adrNumberOf(fileName: string): string {
 }
 
 function entryKeyOf({ entry }: { entry: AllowEntry }): string {
-  return JSON.stringify([entry.file, entry.rule, entry.detail]);
+  return JSON.stringify([entry.file, entry.rule, entry.detail, entry.adr]);
 }
 
 function renamedPathsOf({ baseCommit }: { baseCommit: string }): Map<string, string> {
@@ -1452,6 +1651,41 @@ describe('the allow-list ratchet over the merge base', () => {
     expect(unapprovedEntriesOf({ baseEntries: [baseEntry], currentEntries: [baseEntry, taggedEntry], newAdrNumbers: ['0099'] })).toEqual(
       [],
     );
+  });
+
+  it('passes an entry that only followed a file rename, with the same rule, detail and ADR', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const renamedEntry: AllowEntry = { ...baseEntry, file: 'libs/renamed.ts' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [renamedEntry], newAdrNumbers: [] })).toEqual([]);
+  });
+
+  it('flags a new entry next to an entry that followed a rename', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const renamedEntry: AllowEntry = { ...baseEntry, file: 'libs/renamed.ts' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [renamedEntry, addedEntry], newAdrNumbers: [] })).toEqual([addedEntry]);
+  });
+
+  it('flags the same detail on a file that was not renamed', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const sameDetailEntry: AllowEntry = { ...baseEntry, file: 'libs/c.ts' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [sameDetailEntry], newAdrNumbers: [] })).toEqual([sameDetailEntry]);
+  });
+
+  it('flags a renamed entry whose detail changed', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const changedEntry: AllowEntry = { ...baseEntry, file: 'libs/renamed.ts', detail: 'other' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [changedEntry], newAdrNumbers: [] })).toEqual([changedEntry]);
+  });
+
+  it('flags a renamed entry whose ADR changed to one that is not new', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const changedEntry: AllowEntry = { ...baseEntry, file: 'libs/renamed.ts', adr: '0031' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [changedEntry], newAdrNumbers: [] })).toEqual([changedEntry]);
   });
 });
 
