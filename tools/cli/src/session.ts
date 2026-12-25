@@ -8,11 +8,7 @@ import {
   SessionLostResponseError,
   type Environment,
   type SessionTransport,
-  type FileSystem,
-  type HomeDirectory,
   type Keychain,
-  type LockAcquisition,
-  type Random,
   type SessionLock,
   type SessionLog,
   type StoredCredentials,
@@ -21,10 +17,7 @@ import { MCP_ROUTE, EnvironmentVariable, HTTP_UNAUTHORIZED, TIMEOUT_ERROR_NAME, 
 import { BEARER_SCHEME, DEFAULT_URL, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
-
-export type Session = { serverUrl: string; token: string };
-
-export type OpenedSession = { session: Session; fetcher: Fetcher };
+import type { Session, OpenedSession } from './types/session.types';
 
 function requiredVariable({ environment, variable }: { environment: Environment; variable: EnvironmentVariable }): string {
   const value = environment.valueOf({ name: variable });

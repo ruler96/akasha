@@ -44,10 +44,6 @@ export enum ExtractionOutcome {
   NoText = 'no_text',
 }
 
-export type ExtractedText = { outcome: ExtractionOutcome.Text; text: string } | { outcome: ExtractionOutcome.NoText };
-
-export type ExtractionInput = { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string };
-
 export class TransientExtractionError extends Error {}
 
 export class VisionTruncatedError extends Error {}

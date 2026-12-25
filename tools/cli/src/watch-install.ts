@@ -21,6 +21,7 @@ import {
 } from './constants';
 import { launchAgentPlistOf } from './watch-launchd';
 import { CommandFailure } from './command-failure';
+import type { RunLaunchctl, LaunchctlResult } from './types/watch-install.types';
 
 const PLIST_EXTENSION = '.plist';
 
@@ -28,9 +29,6 @@ enum LaunchctlVerb {
   Bootout = 'bootout',
   Bootstrap = 'bootstrap',
 }
-
-export type LaunchctlResult = { succeeded: boolean; stderr: string };
-export type RunLaunchctl = (args: string[]) => Promise<LaunchctlResult>;
 
 export function launchctlOf({ run }: { run: CommandRunner }): RunLaunchctl {
   return async (args) => {

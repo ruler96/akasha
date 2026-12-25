@@ -1,4 +1,4 @@
-import type { PasskeyCeremony, PasskeyAssertion } from './passkey-authenticator';
+import type { PasskeyCeremony, PasskeyAssertion } from './types/passkey-authenticator.types';
 
 export type PasskeyAuthenticator = {
   credentialIdText: string;

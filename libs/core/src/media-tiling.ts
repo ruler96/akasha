@@ -1,5 +1,6 @@
 import { MEDIA_VISION_TILE_MIN_SHARED_LINES, MEDIA_VISION_TILE_SEAM_SEARCH_LINES } from './constants';
-import { ExtractionOutcome, VisionTruncatedError, type ExtractedText, type ExtractionInput } from './media-extraction';
+import { ExtractionOutcome, VisionTruncatedError } from './media-extraction';
+import type { ExtractedText, ExtractionInput } from './types/media-extraction.types';
 import type { MediaTextExtractor } from './media-extraction-port';
 import type { MediaTiler } from './types/media-extraction.types';
 

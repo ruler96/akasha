@@ -1,5 +1,5 @@
 import type { LoopbackRequest } from './types/loopback-listener.types';
-import type { LoopbackListenerLifetime, LoopbackPortBinding, LoopbackReply } from './loopback-listener';
+import type { LoopbackListenerLifetime, LoopbackPortBinding, LoopbackReply } from './types/loopback-listener.types';
 
 type LoopbackServer = { port: number; close: () => void };
 
