@@ -186,60 +186,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/brain-recovery-route.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/challenges.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/config.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/connection-approval-clock.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/isolation.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/media-extraction.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/owner-deletion.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 5
-  },
-  {
-    "file": "apps/server/test/owner-tools.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/refresh-reuse.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 2
-  },
-  {
     "file": "libs/core/src/chunk-judgment-run.ts",
     "rule": "local-type-file",
     "owner": "R",
