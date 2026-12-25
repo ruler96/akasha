@@ -1708,8 +1708,7 @@ function textPartValueOf({ part }: { part: ts.ObjectLiteralExpression }): ts.Exp
 
 function isParameterContentOf({ content, parameterNames }: { content: ts.Expression; parameterNames: Set<string> }): boolean {
   const expression = unwrappedOf({ node: content });
-  if (!ts.isArrayLiteralExpression(expression))
-    return isParameterContent({ content: expression, parameterNames });
+  if (!ts.isArrayLiteralExpression(expression)) return isParameterContent({ content: expression, parameterNames });
   if (!expression.elements.every((element) => ts.isObjectLiteralExpression(element))) return false;
   const textValues = expression.elements
     .filter(ts.isObjectLiteralExpression)

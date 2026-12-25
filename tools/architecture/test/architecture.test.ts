@@ -2380,7 +2380,6 @@ describe('prompt content in adapters comes from a port parameter', () => {
     expect(promptFileViolationsOf({ file: adapterFile, text: imageOnly }).length).toBe(1);
   });
 
-
   it('flags a literal system or user message content in an adapter', () => {
     const systemText = "export function build() {\n  return [{ role: 'system', content: 'literal' }];\n}";
     const userText = "export function build() {\n  return [{ role: 'user', content: `literal ${1}` }];\n}";
