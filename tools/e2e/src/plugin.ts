@@ -1,9 +1,8 @@
+import type { ValidationResult } from './types/plugin.types';
 import { spawnSync } from 'node:child_process';
 
 const CLAUDE_PROGRAM = 'claude';
 const CONFIGURATION_VARIABLE = 'CLAUDE_CONFIG_DIR';
-
-export type ValidationResult = { status: number; output: string };
 
 export function isClaudeAvailable(): boolean {
   return spawnSync(CLAUDE_PROGRAM, ['--version'], { stdio: 'ignore' }).status === 0;

@@ -8,8 +8,8 @@ import {
   chunkEdgePromptOf,
   chunkKindPromptOf,
 } from '@akasha/core';
-import { type Budget, loadBudget, recordSpend, requireBalance } from './budget';
-import { type ChunkKindCorpusRow, type ChunkPrediction, chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
+import { loadBudget, recordSpend, requireBalance } from './budget';
+import { chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
 import { JSON_INDENT, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD } from './constants';
 import { environmentOf } from './adapters/env';
 import { durationRecordingFetcherOf, nodeFetcher } from './adapters/node-adapters';
@@ -21,6 +21,8 @@ import {
   CHUNK_KIND_PREDICTIONS_PATH,
   MODEL_SPEND_PATH,
 } from './paths';
+import type { Budget } from './types/budget.types';
+import type { ChunkKindCorpusRow, ChunkPrediction } from './types/chunk-kind-summary.types';
 
 enum RunMode {
   Judge = 'judge',

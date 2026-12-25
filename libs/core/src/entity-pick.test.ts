@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Domain, Sensitivity } from './contract';
-import { pickEntity, type EntityCandidate } from './entity-pick';
+import { pickEntity } from './entity-pick';
+import type { EntityCandidate } from './types/entity-pick.types';
 
 function candidate({
   entityId,

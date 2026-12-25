@@ -1,6 +1,6 @@
 import { RECALL_CUTOFFS, PERCENT_MULTIPLIER, LINE_SEPARATOR, RestrictionGroup } from './constants';
-import type { EvalReport, StrategyReport } from './search-eval';
-import type { Metrics } from './metrics';
+import type { EvalReport, StrategyReport } from './types/search-eval.types';
+import type { Metrics } from './types/metrics.types';
 
 const PERCENT_DIGITS = 1;
 const TABLE_HEADER = `| recorte | perguntas | ${RECALL_CUTOFFS.map((cutoff) => `recall@${cutoff}`).join(' | ')} | MRR |`;

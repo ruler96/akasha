@@ -1,18 +1,7 @@
 import { containsTerm, contentTerms, normalizeText, tokenize } from '@akasha/core';
 import { SEARCH_LIMIT, STEM_LENGTH } from './constants';
-import type { SearchRunner } from './search-runner';
-
-export type QuestionIndexCheck = {
-  id: string;
-  terms: number;
-  termSourcePairs: number;
-  inTextMatched: number;
-  inTextMissed: number;
-  inTextCapped: number;
-  absentFromText: number;
-  absentMatched: number;
-  absentInflected: number;
-};
+import type { SearchRunner } from './types/search-runner.types';
+import type { QuestionIndexCheck } from './types/index-check.types';
 
 function hasInflection({ normalizedText, term }: { normalizedText: string; term: string }): boolean {
   if (term.length < STEM_LENGTH) return false;

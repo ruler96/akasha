@@ -1,4 +1,4 @@
-import type { BoxScope } from './boxes';
+import type { BoxScope } from './types/boxes.types';
 import type { SearchKind, TermMatch } from './graph-enums';
 
 export type SearchRow = {

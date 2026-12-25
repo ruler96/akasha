@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { AUTHORIZATION_HEADER, BEARER_PREFIX } from '@akasha/core';
-import { BenchmarkModel, CLASSIFICATION_TEMPERATURE, REASONING_PARAMETER } from '../constants';
-import { MODEL_GATEWAY_API_KEY_VARIABLE, MODEL_GATEWAY_IDS } from './constants';
+import {
+  BenchmarkModel,
+  CLASSIFICATION_TEMPERATURE,
+  MODEL_GATEWAY_API_KEY_VARIABLE,
+  MODEL_GATEWAY_IDS,
+  REASONING_PARAMETER,
+} from '../constants';
 import type { AccountUsage, ListedModel, ModelGatewayPort, ModelGatewayResponse } from '../model-gateway-port';
 import type { ChunkEdgeExtractorPort, ChunkKindJudgePort } from '../chunk-kind-port';
 import type { Environment } from '@akasha/core';
