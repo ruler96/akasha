@@ -4,13 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type CommandRunner } from '@akasha/core';
 import { commandRunnerOf, zipArchiveReaderOf } from '@akasha/media-preparer/adapters';
-import {
-  createMediaPreparer,
-  invoke,
-  magickImageConverter,
-  MediaTool,
-  PDF_FIRST_PAGE,
-} from '@akasha/media-preparer';
+import { createMediaPreparer, invoke, magickImageConverter, MediaTool, PDF_FIRST_PAGE } from '@akasha/media-preparer';
 import {
   FIXTURE_DIRECTORY_IN_CONTAINER,
   FixtureName,

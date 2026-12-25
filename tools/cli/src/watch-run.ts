@@ -209,7 +209,18 @@ async function watchCycleCommandOf({
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
-    importFiles: importFilesOf({ planDirectory, estimateCostUsd, locale, clock, environment, platform, keychain, runner, readArchive, random }),
+    importFiles: importFilesOf({
+      planDirectory,
+      estimateCostUsd,
+      locale,
+      clock,
+      environment,
+      platform,
+      keychain,
+      runner,
+      readArchive,
+      random,
+    }),
     recordItems: recordItemsOf({ locale, clock, environment, keychain, random }),
     locale,
   });
@@ -252,7 +263,8 @@ export async function watchCommand({
   if (parsed.action === WatchAction.Status) return statusWatchCommand({ storePath, clock, random, environment, keychain });
   if (parsed.action === WatchAction.Add)
     return addWatchFolderCommand({ storePath, folder: parsed.folder, box: parsed.box, clock, random, environment, keychain });
-  const runCycle = () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, runner, readArchive, random });
+  const runCycle = () =>
+    watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, runner, readArchive, random });
   if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
   return runLoopCommand({ runCycle, clock, random, environment, keychain });
 }

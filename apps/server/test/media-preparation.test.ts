@@ -5,7 +5,6 @@ import {
   AgentRole,
   Domain,
   ExtractionOutcome,
-  linkMediaStatements,
   MEDIA_DOCUMENT_MAX_BYTES,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_PDF_TEXT_CEILING_BYTES,
@@ -24,7 +23,7 @@ import {
   type WriteOperation,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { env, runInDurableObject } from 'cloudflare:test';
+import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -225,7 +224,7 @@ function containersOfEachOriginal({ renditions }: { renditions: Rendition[] }) {
 }
 
 function brainOf({ owner }: { owner: TestOwner }) {
-  return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
+  return testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId));
 }
 
 function textExtractor(): MediaTextExtractor {
@@ -260,7 +259,7 @@ function runSlice({
   port: MediaPreparationPort | null;
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) =>
+  return runInTestObject(brainOf({ owner }), (instance) =>
     instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: async () => null, port }),
   );
 }
@@ -285,7 +284,7 @@ async function setupOwner(): Promise<{ owner: TestOwner; token: string }> {
 
 async function storeMedia({ owner, mime, bytes }: { owner: TestOwner; mime: string; bytes: Uint8Array }): Promise<string> {
   const sha256 = shaOf({ bytes });
-  await env.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256 }), bytes, { httpMetadata: { contentType: mime } });
+  await testEnvironment.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256 }), bytes, { httpMetadata: { contentType: mime } });
   await brainOf({ owner }).registerMedia({ sha256, mime, size: bytes.byteLength });
   return sha256;
 }
@@ -342,7 +341,7 @@ async function importLinked({
     owner,
     work: async (database, storage, { mediaJobRepository }) => {
       const registered = await mediaJobRepository.registeredMedia({ sha256s: media });
-      await database.transaction(linkMediaStatements({ sourceId, media: registered, at }));
+      await sqlUnitOfWork({ database }).commit({ operations: [mediaJobRepository.linkOperation({ sourceId, media: registered, at })] });
       await storage.put(MEDIA_OWNER_ID_KEY, owner.ownerId);
     },
   });
@@ -438,7 +437,7 @@ describe('server media preparation', () => {
       renderedBy: MediaRenderer.Server,
     });
     expect(await renditionsOf({ owner, sha256: video })).toEqual([frame, speech].sort());
-    expect((await env.MEDIA.get(mediaKeyOf({ ownerId: owner.ownerId, sha256: frame })))?.size).toBe(FRAME.bytes.byteLength);
+    expect((await testEnvironment.MEDIA.get(mediaKeyOf({ ownerId: owner.ownerId, sha256: frame })))?.size).toBe(FRAME.bytes.byteLength);
     expect(await jobsOf({ owner, sourceId })).toEqual(
       [
         { sha256: video, status: MediaJobStatus.Rendered },

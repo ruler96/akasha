@@ -16,7 +16,13 @@ function announce(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-function browserOpenerOf({ environment, runner }: { environment: Environment; runner: CommandRunner }): (target: { address: string }) => Promise<void> {
+function browserOpenerOf({
+  environment,
+  runner,
+}: {
+  environment: Environment;
+  runner: CommandRunner;
+}): (target: { address: string }) => Promise<void> {
   return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner });
 }
 

@@ -251,10 +251,12 @@ async function main(): Promise<void> {
       runner: runCommand,
       readArchive,
     });
-  if (command === Command.Login) return loginCommand({ argv, clock, random, environment, keychain, runner: runCommand, startCallback: startCallbackServer });
+  if (command === Command.Login)
+    return loginCommand({ argv, clock, random, environment, keychain, runner: runCommand, startCallback: startCallbackServer });
   if (command === Command.Logout) return logoutCommand({ clock, random, environment, keychain });
   if (command === Command.Whoami) return whoamiCommand({ argv, clock, random, environment, keychain });
-  if (command === Command.Setup) return setupCommand({ argv, clock, random, environment, keychain, runner: runCommand, startCallback: startCallbackServer });
+  if (command === Command.Setup)
+    return setupCommand({ argv, clock, random, environment, keychain, runner: runCommand, startCallback: startCallbackServer });
   return exportCommand({ argv });
 }
 

@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -45,7 +45,7 @@ async function rotations({ issued, count }: { issued: IssuedToken; count: number
 }
 
 async function spentCount(): Promise<number> {
-  const row = await env.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM spent_refresh_tokens').first<{ total: number }>();
+  const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM spent_refresh_tokens').first<{ total: number }>();
   return row === null ? 0 : row.total;
 }
 
@@ -154,9 +154,9 @@ describe('what the guard records', () => {
     const failing = serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      stores: serverStoresOf({ env }),
+      stores: serverStoresOf({ env: testEnvironment }),
       oauth: oauthPort(),
-      grants: grantStoreOf({ namespace: env.OAUTH_KV }),
+      grants: grantStoreOf({ namespace: testEnvironment.OAUTH_KV }),
       serve: () => Promise.reject(new Error(PROVIDER_FAILURE)),
     });
     await expect(failing).rejects.toThrow(PROVIDER_FAILURE);
@@ -164,9 +164,9 @@ describe('what the guard records', () => {
     const retried = await serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      stores: serverStoresOf({ env }),
+      stores: serverStoresOf({ env: testEnvironment }),
       oauth: oauthPort(),
-      grants: grantStoreOf({ namespace: env.OAUTH_KV }),
+      grants: grantStoreOf({ namespace: testEnvironment.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
     });
     expect(retried.status).toBe(200);
@@ -174,12 +174,16 @@ describe('what the guard records', () => {
 
   it('prunes the tokens spent longer ago than a refresh token lives', async () => {
     const longAgo = new Date(Date.now() - (REFRESH_TOKEN_IDLE_SECONDS + 1) * MILLISECONDS_PER_SECOND).toISOString();
-    await env.DIRECTORY.prepare('INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)')
+    await testEnvironment.DIRECTORY.prepare(
+      'INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)',
+    )
       .bind('old-hash', 'old-grant', 'old-owner', longAgo)
       .run();
     const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     await rotate({ clientId: issued.clientId, refresh: issued.refresh_token });
-    const old = await env.DIRECTORY.prepare("SELECT COUNT(*) AS total FROM spent_refresh_tokens WHERE token_hash = 'old-hash'").first<{
+    const old = await testEnvironment.DIRECTORY.prepare(
+      "SELECT COUNT(*) AS total FROM spent_refresh_tokens WHERE token_hash = 'old-hash'",
+    ).first<{
       total: number;
     }>();
     expect(old?.total).toBe(0);
@@ -188,7 +192,9 @@ describe('what the guard records', () => {
   it('keeps a spent token that is inside the idle window of the injected clock', async () => {
     const clockedAt = Date.UTC(2026, 0, 1);
     const withinWindow = new Date(clockedAt - (REFRESH_TOKEN_IDLE_SECONDS - 60) * MILLISECONDS_PER_SECOND).toISOString();
-    await env.DIRECTORY.prepare('INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)')
+    await testEnvironment.DIRECTORY.prepare(
+      'INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)',
+    )
       .bind('recent-hash', 'recent-grant', 'recent-owner', withinWindow)
       .run();
     await serveWithRefreshGuard({
@@ -196,13 +202,15 @@ describe('what the guard records', () => {
         method: 'POST',
         body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
       }),
-      stores: serverStoresOf({ env }),
+      stores: serverStoresOf({ env: testEnvironment }),
       oauth: oauthPort(),
-      grants: grantStoreOf({ namespace: env.OAUTH_KV }),
+      grants: grantStoreOf({ namespace: testEnvironment.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
       clock: { now: () => clockedAt },
     });
-    const kept = await env.DIRECTORY.prepare("SELECT COUNT(*) AS total FROM spent_refresh_tokens WHERE token_hash = 'recent-hash'").first<{
+    const kept = await testEnvironment.DIRECTORY.prepare(
+      "SELECT COUNT(*) AS total FROM spent_refresh_tokens WHERE token_hash = 'recent-hash'",
+    ).first<{
       total: number;
     }>();
     expect(kept?.total).toBe(1);
@@ -231,7 +239,7 @@ describe('a grant the guard cannot read', () => {
           method: 'POST',
           body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: issued.refresh_token }),
         }),
-        stores: serverStoresOf({ env }),
+        stores: serverStoresOf({ env: testEnvironment }),
         oauth: oauthPort(),
         grants: failingGrants,
         serve: () => Promise.resolve(new Response('ok')),

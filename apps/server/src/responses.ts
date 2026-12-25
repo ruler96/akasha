@@ -1,8 +1,8 @@
 import type { OutputText, Random } from '@akasha/core';
-import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { NONCE_BYTES } from './constants';
 import { ContentType, HttpHeader, HttpStatus } from './enums';
 import { PAGE_STYLE } from './page-style';
+import { base64UrlOf } from './base64-url';
 
 const NO_STORE = 'no-store';
 const NO_SNIFF = 'nosniff';
@@ -46,7 +46,7 @@ export function pageResponse({
   status: HttpStatus;
   random: Random;
 }): Response {
-  const nonce = isoBase64URL.fromBuffer(random.bytes({ length: NONCE_BYTES }));
+  const nonce = base64UrlOf({ bytes: random.bytes({ length: NONCE_BYTES }) });
   const fallbackAttribute = title.reason === null ? '' : ` data-text-fallback="${title.reason}"`;
   const html = `<!doctype html>
 <html lang="${escapeHtml({ text: title.usedLocale })}"${fallbackAttribute}>
