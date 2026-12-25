@@ -14,7 +14,7 @@ import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from '../client';
-import { queryBrain } from '../brain';
+import { queryBrain } from './brain';
 import { primaryOwner } from '../owners';
 import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
 import { verifierKeyOf } from '../../src/verifier-key';

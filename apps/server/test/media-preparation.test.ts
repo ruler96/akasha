@@ -36,7 +36,7 @@ import {
   sqlNotImportedRepository,
   sqlUnitOfWork,
 } from '@akasha/store-sqlite';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { preparationInstanceNameOf } from '../src/brain-routing';

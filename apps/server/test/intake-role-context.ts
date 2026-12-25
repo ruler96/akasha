@@ -44,7 +44,7 @@ import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import type { RoleContext } from '../src/context';
 import type { ConnectionCapability } from '../src/adapters/connection-capability';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
-import type { TestRepositories } from './brain';
+import type { TestRepositories } from './adapters/brain';
 import { TEST_USER_LOCALE } from './owners';
 
 export const INTAKE_MODEL = 'test-model';

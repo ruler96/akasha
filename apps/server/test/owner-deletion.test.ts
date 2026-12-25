@@ -11,7 +11,7 @@ import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import { d1OwnerDeletionStoreOf } from '../src/adapters/d1-owner-deletion-store';
 import { kvOauthStateStoreOf } from '../src/adapters/owner-deletion-stores';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
 import { seedBrain } from './seed';
 

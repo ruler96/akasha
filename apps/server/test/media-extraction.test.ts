@@ -61,7 +61,7 @@ import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork } from '@akas
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, listTools, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';

@@ -18,7 +18,7 @@ import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { describe, expect, it } from 'vitest';
 import { IntakeStatus } from '../src/source-intake';
 import { rememberIn } from './edge-intake-helpers';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 

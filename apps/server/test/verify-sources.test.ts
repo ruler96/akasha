@@ -11,7 +11,7 @@ import {
 } from '@akasha/core';
 import { estimateJevCostUsd, buildJevBody } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';

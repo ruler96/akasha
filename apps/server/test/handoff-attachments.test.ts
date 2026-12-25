@@ -11,7 +11,7 @@ import {
   HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES,
 } from '../src/constants';
 import { callTool, obtainToken, toolContent, toolError } from './client';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { exportEverything } from './export-everything';
 import { primaryOwner, type TestOwner } from './owners';
 

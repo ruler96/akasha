@@ -13,7 +13,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { callTool, listTools, obtainToken, toolContent, toolError } from './client';
 import { callToolWithGrant } from './grant-client';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { mediaKeyOf } from '../src/media-key';
 import { env } from 'cloudflare:test';

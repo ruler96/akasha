@@ -19,8 +19,8 @@ import {
   sqlSourceMoveRepository,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
-import { createDurableDatabase } from '../src/adapters/durable-sql-database';
-import type { TestOwner } from './owners';
+import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
+import type { TestOwner } from '../owners';
 
 type Row = Record<string, unknown>;
 

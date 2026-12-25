@@ -1,7 +1,7 @@
 import { AgentRole, Domain, FactStatus, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 
