@@ -2,7 +2,7 @@ import type { OwnerLanguage } from './types/verification-language.types';
 import { VerificationLocale } from './locale';
 
 export enum VerificationLanguage {
-  Portuguese = 'pt-BR',
+  Portuguese = VerificationLocale.PortugueseBrazil,
   English = 'en',
 }
 
