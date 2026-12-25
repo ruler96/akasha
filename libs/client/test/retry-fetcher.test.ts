@@ -73,4 +73,48 @@ describe('rate limit retry', () => {
 
     expect(response.status).toBe(HTTP_TOO_MANY_REQUESTS);
   });
+  it('keeps retrying a run of rate limited answers until the server accepts the batch', async () => {
+    const waits: number[] = [];
+    const pause: Pause = async ({ milliseconds }) => {
+      waits.push(milliseconds);
+    };
+    const fetcher = withRateLimitRetry({
+      fetcher: responsesOf([
+        { status: HTTP_TOO_MANY_REQUESTS, headers: { [RETRY_AFTER_HEADER]: '1' } },
+        { status: HTTP_TOO_MANY_REQUESTS, headers: { [RETRY_AFTER_HEADER]: '1' } },
+        { status: HTTP_TOO_MANY_REQUESTS, headers: { [RETRY_AFTER_HEADER]: '1' } },
+        { status: HTTP_OK },
+      ]),
+      pause,
+      jitter: () => 0,
+      clock: () => 0,
+    });
+
+    const response = await fetcher(URL_ADDRESS);
+
+    expect(response.status).toBe(HTTP_OK);
+    expect(waits).toEqual([SECOND_MILLISECONDS, SECOND_MILLISECONDS, SECOND_MILLISECONDS]);
+  });
+
+  it('waits out two rate limits with the advertised delay and then finishes', async () => {
+    const waits: number[] = [];
+    const pause: Pause = async ({ milliseconds }) => {
+      waits.push(milliseconds);
+    };
+    const fetcher = withRateLimitRetry({
+      fetcher: responsesOf([
+        { status: HTTP_TOO_MANY_REQUESTS, headers: { [RETRY_AFTER_HEADER]: RETRY_AFTER_SECONDS } },
+        { status: HTTP_TOO_MANY_REQUESTS, headers: { [RETRY_AFTER_HEADER]: RETRY_AFTER_SECONDS } },
+        { status: HTTP_OK },
+      ]),
+      pause,
+      jitter: () => 0,
+      clock: () => 0,
+    });
+
+    const response = await fetcher(URL_ADDRESS);
+
+    expect(response.status).toBe(HTTP_OK);
+    expect(waits).toEqual([Number(RETRY_AFTER_SECONDS) * SECOND_MILLISECONDS, Number(RETRY_AFTER_SECONDS) * SECOND_MILLISECONDS]);
+  });
 });
