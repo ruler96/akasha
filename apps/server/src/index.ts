@@ -89,6 +89,7 @@ import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
 import { textResponse, withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
+import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
 import {
   OWNER_EDGE_CEILING_KEY,
@@ -122,6 +123,7 @@ export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
     },
     brainOf: brainRouterOf({ env }),
     recoveryEvents: brainRecoveryEventsOf({ directory: serverEnvironmentOf({ env }).directoryBinding() }),
+    passkeys: systemPasskeyLibraryOf(),
     publicOrigin: configuration.publicOrigin,
     trustedRedirectUris: configuration.trustedRedirectUris,
     operatorToken: configuration.operatorToken,

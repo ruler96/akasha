@@ -3,27 +3,20 @@ import {
   generateRegistrationOptions,
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
-  type PublicKeyCredentialCreationOptionsJSON,
-  type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/server';
-import type { z } from 'zod';
-import { RELYING_PARTY_NAME } from './constants';
-import type { NewPasskey, PasskeyRecord } from './directory';
-import type { authenticationResponseSchema, registrationResponseSchema } from './passkey-schemas';
+import { RELYING_PARTY_NAME } from '../constants';
+import type { NewPasskey, PasskeyRecord } from '../directory';
+import type { PasskeyLibrary, PasskeyOptions, RegistrationResponse, AuthenticationResponse } from '../passkey-port';
 
 const USER_VERIFICATION = 'required';
 const RESIDENT_KEY = 'required';
 const NO_ATTESTATION = 'none';
 
-export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
-
-export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
-
 function relyingPartyIdOf({ publicOrigin }: { publicOrigin: string }): string {
   return new URL(publicOrigin).hostname;
 }
 
-export function createRegistrationOptions({
+function registrationOptionsOf({
   publicOrigin,
   ownerId,
   displayName,
@@ -31,7 +24,7 @@ export function createRegistrationOptions({
   publicOrigin: string;
   ownerId: string;
   displayName: string;
-}): Promise<PublicKeyCredentialCreationOptionsJSON> {
+}): Promise<PasskeyOptions> {
   return generateRegistrationOptions({
     rpName: RELYING_PARTY_NAME,
     rpID: relyingPartyIdOf({ publicOrigin }),
@@ -43,11 +36,11 @@ export function createRegistrationOptions({
   });
 }
 
-export function createAuthenticationOptions({ publicOrigin }: { publicOrigin: string }): Promise<PublicKeyCredentialRequestOptionsJSON> {
+function authenticationOptionsOf({ publicOrigin }: { publicOrigin: string }): Promise<PasskeyOptions> {
   return generateAuthenticationOptions({ rpID: relyingPartyIdOf({ publicOrigin }), userVerification: USER_VERIFICATION });
 }
 
-export async function verifyRegistration({
+async function verifyRegistration({
   publicOrigin,
   response,
   expectedChallenge,
@@ -77,7 +70,7 @@ export async function verifyRegistration({
   }
 }
 
-export async function verifyAuthentication({
+async function verifyAuthentication({
   publicOrigin,
   response,
   expectedChallenge,
@@ -102,4 +95,13 @@ export async function verifyAuthentication({
   } catch {
     return null;
   }
+}
+
+export function systemPasskeyLibraryOf(): PasskeyLibrary {
+  return {
+    registrationOptionsOf,
+    authenticationOptionsOf,
+    verifyRegistration,
+    verifyAuthentication,
+  };
 }
