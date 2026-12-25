@@ -18,9 +18,9 @@ import {
   SECURE_PROTOCOL,
   TOKEN_ROUTE,
   HTTP_UNAUTHORIZED,
-} from './constants';
+} from '../constants';
 import { jsonOf, timedInit } from './provider-fetch';
-import { type Fetcher } from './protocol-client';
+import type { Fetcher } from '@akasha/core';
 import { z } from 'zod';
 
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };

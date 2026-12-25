@@ -1,7 +1,6 @@
 import {
   FactStatus,
   jsonInSql,
-  scopeClause,
   type AcceptSelection,
   type CurrentSource,
   type GrantScope,
@@ -10,6 +9,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { scopeClause } from './graph-queries';
 import { auditStatement } from './audit-statements';
 
 const PROPOSAL_TABLES = ['facts_unified', 'edges_unified'];

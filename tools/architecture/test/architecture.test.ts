@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
+  ratchetEntriesOf,
   compositionRootsOf,
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
@@ -2119,6 +2120,8 @@ describe('adapter placement rule', () => {
   });
 });
 
+const LEDGER_WRANGLER_FIXTURE = ['[[durable_objects.bindings]]', 'name = "LEDGER"', 'class_name = "LedgerShell"'].join('\n');
+
 describe('infra role rule', () => {
   it('flags an infrastructure type in business code of an app', () => {
     const violations = infraRoleViolationsOf({
@@ -2211,25 +2214,27 @@ describe('infra role rule', () => {
     ).toEqual([]);
   });
 
-  it('lets a composition root declare a Durable Object class that wrangler binds', () => {
-    const text = 'export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
+  it('lets a composition root declare a Durable Object class that its fixture wrangler binds', () => {
+    const wranglerConfigs = [{ file: 'apps/server/wrangler.toml', text: LEDGER_WRANGLER_FIXTURE }];
+    const text = 'export class LedgerShell extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
     expect(
       infraRoleViolationsOf({
         file: 'apps/server/src/index.ts',
         text,
         compositionRoots: TEST_COMPOSITION_ROOTS,
-        durableObjectClassNames: ['BrainStore'],
+        durableObjectClassNames: durableObjectClassNamesOf({ wranglerConfigs }),
       }),
     ).toEqual([]);
   });
 
-  it('flags a Durable Object class in a composition root that wrangler does not bind', () => {
-    const text = 'export class PlantedStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
+  it('flags a Durable Object class named like a bound one but not bound by the fixture wrangler', () => {
+    const wranglerConfigs = [{ file: 'apps/server/wrangler.toml', text: LEDGER_WRANGLER_FIXTURE }];
+    const text = 'export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
     const violations = infraRoleViolationsOf({
       file: 'apps/server/src/index.ts',
       text,
       compositionRoots: TEST_COMPOSITION_ROOTS,
-      durableObjectClassNames: ['BrainStore'],
+      durableObjectClassNames: durableObjectClassNamesOf({ wranglerConfigs }),
     });
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('DurableObjectState')]);
   });
@@ -2872,5 +2877,21 @@ describe('adapter dependency on another adapter package', () => {
     expect(
       adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/edge-adapter.ts', text, constantNames: [], adapterDirectories }),
     ).toEqual([]);
+  });
+});
+
+describe('the ratchet regeneration', () => {
+  it('counts the violations of each rule in each file, owned by path, sorted by file then rule', () => {
+    const violations = [
+      { file: 'libs/b.ts', rule: Rule.Import, detail: 'x' },
+      { file: 'apps/server/src/a.ts', rule: Rule.Processor, detail: 'y' },
+      { file: 'libs/b.ts', rule: Rule.Import, detail: 'z' },
+      { file: 'libs/b.ts', rule: Rule.Cast, detail: 'w' },
+    ];
+    expect(ratchetEntriesOf({ violations })).toEqual([
+      { file: 'apps/server/src/a.ts', rule: Rule.Processor, owner: 'T', count: 1 },
+      { file: 'libs/b.ts', rule: Rule.Cast, owner: 'P', count: 1 },
+      { file: 'libs/b.ts', rule: Rule.Import, owner: 'P', count: 2 },
+    ]);
   });
 });
