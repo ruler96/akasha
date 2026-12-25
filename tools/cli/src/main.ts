@@ -81,9 +81,9 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
     repeat: nodeRepeatOf(),
     label: Command.Import,
     run: async (progress) => {
-      const preparation = await readRestorePreparation({ directory, digest: recordDigest });
+      const preparation = await readRestorePreparation({ directory, digest: recordDigest, fileSystem });
       const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
-      const planned = await planRestore({ preparation, statePath, dryRun });
+      const planned = await planRestore({ preparation, statePath, dryRun, fileSystem });
       if (dryRun) return planned.report;
       return runRestore({
         ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
@@ -92,6 +92,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
         report: planned.report,
         statePath,
         progress,
+        fileSystem,
         lock: processLockOf({ environment: environment, clock, random, fileSystem, homeDirectory }),
       });
     },
@@ -112,6 +113,7 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
         ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
         ...exportArguments,
         progress,
+        fileSystem,
       }),
   });
   writeReportOf({
@@ -137,10 +139,10 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
     repeat: nodeRepeatOf(),
     label: Command.Import,
     run: async (progress) => {
-      const preparation = await prepareImport({ path });
+      const preparation = await prepareImport({ path, fileSystem });
       const statePath = statePathOf({ kind, path });
-      const plan = await planImport({ estimateCostUsd: verifyCostEstimatorOf(), preparation, statePath, dryRun, maxVerifyUsd });
-      const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
+      const plan = await planImport({ estimateCostUsd: verifyCostEstimatorOf(), preparation, statePath, dryRun, maxVerifyUsd, fileSystem });
+      const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath, fileSystem });
       return dryRun
         ? plan.report
         : runPlannedImport({

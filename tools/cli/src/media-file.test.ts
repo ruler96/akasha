@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SymlinkPolicy, systemClock, WriteDisposition, type FileSystem } from '@akasha/core';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   DIGEST_ENCODING,
   HASH_ALGORITHM,
@@ -12,24 +10,31 @@ import {
   filePathOf,
   readRange,
 } from './media-file';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 
 const CONTENT = 'abcdef';
+const DIRECTORY = '/media-file';
+const FILE_MODE_FOR_TEST = 0o600;
+const PATH = `${DIRECTORY}/clip.bin`;
 
-let directory: string;
+let fileSystem: FileSystem;
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'media-file-'));
-});
-
-afterEach(async () => {
-  await rm(directory, { recursive: true, force: true });
+  fileSystem = createFakeFileSystem({ clock: systemClock.now });
+  await fileSystem.makeDirectory({ path: DIRECTORY, mode: null });
+  await fileSystem.writeText({
+    path: PATH,
+    text: CONTENT,
+    mode: FILE_MODE_FOR_TEST,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
 });
 
 describe('describeMediaFile', () => {
   it('hashes the file on disk and keeps its size, mime and path', async () => {
-    const path = join(directory, 'clip.bin');
-    await writeFile(path, CONTENT);
-    const file = await describeMediaFile({ path, mime: 'application/octet-stream' });
+    const path = PATH;
+    const file = await describeMediaFile({ fileSystem, path, mime: 'application/octet-stream' });
     expect(file).toEqual({
       sha256: createHash(HASH_ALGORITHM).update(CONTENT).digest(DIGEST_ENCODING),
       mime: 'application/octet-stream',
@@ -48,9 +53,7 @@ describe('filePathOf', () => {
 
 describe('readRange', () => {
   it('reads the requested slice of a file on disk', async () => {
-    const path = join(directory, 'clip.bin');
-    await writeFile(path, CONTENT);
-    const file = await describeMediaFile({ path, mime: 'application/octet-stream' });
-    expect((await readRange({ file, start: 2, length: 3 })).toString()).toBe('cde');
+    const file = await describeMediaFile({ fileSystem, path: PATH, mime: 'application/octet-stream' });
+    expect((await readRange({ fileSystem, file, start: 2, length: 3 })).toString()).toBe('cde');
   });
 });

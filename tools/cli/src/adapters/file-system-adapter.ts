@@ -17,12 +17,16 @@ export function nodeFileSystemOf(): FileSystem {
   return {
     readText: ({ path, symlinkPolicy }) =>
       readFile(path, { encoding: 'utf8', flag: constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }) }),
+    readBytes: async ({ path, symlinkPolicy }) =>
+      new Uint8Array(await readFile(path, { flag: constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }) })),
     statOf: async ({ path }) => {
       const { size, mtimeMs } = await stat(path);
       return { size, modifiedMilliseconds: mtimeMs };
     },
     writeText: ({ path, text, mode, disposition, symlinkPolicy }) =>
       writeFile(path, text, { mode, flag: DISPOSITION_FLAGS[disposition] | noFollowFlagOf({ symlinkPolicy }) }),
+    writeBytes: ({ path, bytes, mode, disposition, symlinkPolicy }) =>
+      writeFile(path, bytes, { mode, flag: DISPOSITION_FLAGS[disposition] | noFollowFlagOf({ symlinkPolicy }) }),
     setMode: ({ path, mode }) => chmod(path, mode),
     setModifiedTime: ({ path, at }) => utimes(path, at, at),
     makeDirectory: async ({ path, mode }) => {

@@ -59,6 +59,7 @@ export async function runPlannedImport({
     floorPolicy,
     preparer,
     progress,
+    fileSystem,
     lock: processLockOf({ environment, clock, random, fileSystem, homeDirectory }),
   });
 }
