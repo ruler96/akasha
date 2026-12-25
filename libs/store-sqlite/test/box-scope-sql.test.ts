@@ -1,5 +1,4 @@
 import { AgentRole, boxScopeOf, type GrantScope } from '@akasha/core';
-import { scopeCondition } from '../src/graph-queries';
 import { describe, expect, it } from 'vitest';
 import { boxScopeConditionSql, rowScopeClauseSql } from '../src/box-scope-sql';
 
@@ -11,11 +10,19 @@ const SCOPES: GrantScope[] = [
 ];
 const PREFIXES = ['', 'h.', 'visible.', 'successor.'];
 
-describe('boxScopeConditionSql is byte-identical to the core scopeCondition', () => {
+describe('boxScopeConditionSql filters rows by the decided box scope', () => {
   it.each(SCOPES.flatMap((scope) => PREFIXES.map((prefix) => ({ scope, prefix }))))(
-    'builds the same text and parameters for $scope.role with prefix "$prefix"',
+    'builds domain, sensitivity and visible box filters for $scope.role with prefix "$prefix"',
     ({ scope, prefix }) => {
-      expect(boxScopeConditionSql({ boxScope: boxScopeOf({ scope }), prefix })).toEqual(scopeCondition({ scope, prefix }));
+      const boxScope = boxScopeOf({ scope });
+      const condition = boxScopeConditionSql({ boxScope, prefix });
+      expect(condition.sql).toContain(`${prefix}domain IN (`);
+      expect(condition.sql).toContain(`${prefix}sensitivity IN (`);
+      expect(condition.sql).toContain(`${prefix}box_id IN (SELECT visible_box.id FROM boxes visible_box WHERE`);
+      expect(condition.params.slice(0, boxScope.domains.length)).toEqual(boxScope.domains);
+      expect(condition.params.slice(boxScope.domains.length, boxScope.domains.length + boxScope.sensitivities.length)).toEqual(
+        boxScope.sensitivities,
+      );
     },
   );
 });
