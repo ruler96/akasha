@@ -2,7 +2,7 @@ import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind
 import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgment, type ChunkJudgmentRepository } from './chunk-judgment';
 import { redactedTextOf, screenedEdgesOf, splitWindowOf, textWindowsOf, type ProposedEdge } from './edge-extraction';
 import { EDGE_SPLIT_MAX_DEPTH } from './constants';
-import { chunkEdgePromptOf, chunkKindPromptOf } from './edge-extraction.prompt';
+import { chunkEdgePromptOf, chunkKindPromptOf } from './prompts/edge-extraction.prompt';
 import { CHUNK_EDGE_RESPONSE_JSON_SCHEMA, CHUNK_KIND_RESPONSE_JSON_SCHEMA } from './edge-response-json-schemas';
 import {
   EdgeExtractionFailureReason,

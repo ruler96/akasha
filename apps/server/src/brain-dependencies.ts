@@ -49,14 +49,17 @@ import type {
   GraphRepository,
   EdgeOriginRepository,
   IntakeRepository,
+  HandoffAttachmentBlobStore,
+  MediaBlobStore,
 } from '@akasha/core';
 import type { JudgmentPolicyMemory } from './chunk-edge-runner';
 import type { MediaPreparationPort } from './media-preparation-port';
+import type { ToolsServerPorts } from './tools-server';
 
 type ChunkEdgeModels = { extractor: ChunkEdgeExtractor; judge: ChunkKindJudge };
 export type OptionalChunkEdgeModels = ChunkEdgeModels | null;
 
-export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
+export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort };
 
 export type BrainDependencies = {
   clock: Clock;
@@ -108,6 +111,9 @@ export type BrainDependencies = {
   judgmentPolicyMemory: JudgmentPolicyMemory;
   spendLedger: SpendLedger;
   ownerTimeZone: OwnerTimeZone;
+  mediaBlobStoreOf: ({ ownerId }: { ownerId: string }) => MediaBlobStore;
+  handoffAttachmentBlobStoreOf: ({ ownerId }: { ownerId: string }) => HandoffAttachmentBlobStore;
+  mcpRequestHandlerOf: (input: { register: (ports: ToolsServerPorts) => void; route: string }) => (request: Request) => Promise<Response>;
   ownerEdgeCeiling: OwnerEdgeCeiling;
   storeOwnerEdgeCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
   ownerRelationshipReview: OwnerRelationshipReview;

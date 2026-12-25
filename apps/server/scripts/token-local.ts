@@ -1,7 +1,7 @@
-import { systemClock } from '@akasha/core';
 import { failureMessageOf } from './arguments';
 import { issueLocalTokenOf } from './token-local-command';
-import { httpFetchOf, systemRandomOf } from './adapters/node-adapters';
+import { httpFetchOf, passkeyAuthenticatorFactoryOf, systemRandomOf } from './adapters/node-adapters';
+import { systemClockOf } from './adapters/system-clock-adapter';
 import { serverDatabaseOf } from './adapters/server-tooling';
 import { serverRecordDigest } from '../src/sha256-hex';
 
@@ -12,7 +12,17 @@ const httpFetch = httpFetchOf();
 const database = serverDatabaseOf();
 const random = systemRandomOf();
 
-issueLocalTokenOf({ args: process.argv.slice(2), ports: { httpFetch, database, random, digest: serverRecordDigest, clock: systemClock } })
+issueLocalTokenOf({
+  args: process.argv.slice(2),
+  ports: {
+    httpFetch,
+    database,
+    random,
+    digest: serverRecordDigest,
+    clock: systemClockOf(),
+    authenticators: passkeyAuthenticatorFactoryOf(),
+  },
+})
   .then((issued) => console.log(JSON.stringify(issued, null, JSON_INDENT)))
   .catch((error: unknown) => {
     console.error(failureMessageOf({ error, fallback: TOKEN_FAILED_MESSAGE }));
