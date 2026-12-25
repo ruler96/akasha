@@ -11,6 +11,7 @@ import type {
   SessionLock,
   SessionLog,
 } from '@akasha/core';
+import type { Fetcher } from '@akasha/client';
 import type { StartCallbackServer } from '../callback-server';
 import type { VerifyCostEstimator } from '../import-command';
 
@@ -31,4 +32,5 @@ export type CommandDependencies = {
   pause: Pause;
   lock: SessionLock;
   attempts: SessionLog;
+  newProviderFetcher: () => Fetcher;
 };

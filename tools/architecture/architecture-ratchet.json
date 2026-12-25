@@ -936,12 +936,6 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/account-commands.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/callback-server.ts",
     "rule": "type-file",
     "owner": "N",
@@ -1080,12 +1074,6 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/session.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/session.ts",
     "rule": "type-file",
     "owner": "N",
@@ -1108,12 +1096,6 @@
     "rule": "type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/cli/src/watch-batches.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/cli/src/watch-changes.ts",
@@ -1154,12 +1136,6 @@
   {
     "file": "tools/cli/src/watch-plan.ts",
     "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/watch-run.ts",
-    "rule": "adapter-folder-import",
     "owner": "N",
     "count": 1
   },
