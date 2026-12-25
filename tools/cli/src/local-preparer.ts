@@ -6,6 +6,7 @@ import {
   MediaTool,
   programAliasRunnerOf,
   sipsImageConverter,
+  type ArchiveReader,
   type CommandRunner,
   type ImageConverter,
   type MediaPreparer,
@@ -17,12 +18,21 @@ function imageConverterOf({ run, platform }: { run: CommandRunner; platform: str
   return magickImageConverter({ run });
 }
 
-export async function localPreparerOf({ run, platform }: { run: CommandRunner; platform: string }): Promise<MediaPreparer> {
+export async function localPreparerOf({
+  run,
+  platform,
+  read,
+}: {
+  run: CommandRunner;
+  platform: string;
+  read: ArchiveReader;
+}): Promise<MediaPreparer> {
   const magickProgram = await imageMagickProgramOf({ run });
   const aliasedRun = programAliasRunnerOf({ run, from: MediaTool.Magick, to: magickProgram });
   return createMediaPreparer({
     run: aliasedRun,
     imageConverter: imageConverterOf({ run: aliasedRun, platform }),
     textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+    read,
   });
 }

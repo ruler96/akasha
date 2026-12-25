@@ -7,7 +7,7 @@ import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX, MediaMime } from '../constants';
 import { createMediaPreparation } from './media-preparer';
 import { sipsImageConverter } from './image-converters';
 import { zipOf, STORED } from './zip-fixture';
-import { ArchiveSkipReason } from './zip-archive';
+import { ArchiveSkipReason, readArchive } from './zip-archive';
 
 const CHAT = '01/12/2026, 10:00 - Maria: Oi\nisso é um teste\n01/12/2026, 10:01 - João: Certo\n';
 const JPEG_BYTES = Buffer.from('ffd8ffe0', 'hex');
@@ -41,6 +41,7 @@ describe('archive preparation', () => {
     });
     const preparation = createMediaPreparation({
       textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      read: readArchive,
       run: unusedRunner,
       imageConverter: sipsImageConverter({ run: unusedRunner }),
     });
@@ -66,6 +67,7 @@ describe('archive preparation', () => {
     });
     const preparation = createMediaPreparation({
       textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      read: readArchive,
       run: unusedRunner,
       imageConverter: sipsImageConverter({ run: unusedRunner }),
     });
@@ -78,6 +80,7 @@ describe('archive preparation', () => {
     const input = await zipInputOf({ bytes: Buffer.concat([ZIP_HEADER, Buffer.from('not a zip at all')]) });
     const preparation = createMediaPreparation({
       textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      read: readArchive,
       run: unusedRunner,
       imageConverter: sipsImageConverter({ run: unusedRunner }),
     });

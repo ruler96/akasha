@@ -60,7 +60,7 @@ import {
 } from '../constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
-import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
+import { ArchiveRejectedError, ArchiveSkipReason, type ArchiveReader, type ArchiveReading, type ArchiveSkip } from './zip-archive';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = {
@@ -600,9 +600,9 @@ export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
   };
 }
 
-function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Buffer }): ArchiveReading {
+function archiveReadingOf({ input, bytes, read }: { input: PreparationInput; bytes: Buffer; read: ArchiveReader }): ArchiveReading {
   try {
-    return readArchive({ bytes, limits: { maxEntries: ARCHIVE_MAX_ENTRIES, maxUncompressedBytes: ARCHIVE_MAX_UNCOMPRESSED_BYTES } });
+    return read({ bytes, limits: { maxEntries: ARCHIVE_MAX_ENTRIES, maxUncompressedBytes: ARCHIVE_MAX_UNCOMPRESSED_BYTES } });
   } catch (error: unknown) {
     if (!(error instanceof ArchiveRejectedError)) throw error;
     throw new MediaToolFailedError({
@@ -624,8 +624,8 @@ function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
   return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.map(({ name, reason }) => `${name} (${reason})`).join('; ')}`;
 }
 
-async function archiveRenditions({ input }: { input: PreparationInput }): Promise<PreparedMedia> {
-  const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
+async function archiveRenditions({ input, read }: { input: PreparationInput; read: ArchiveReader }): Promise<PreparedMedia> {
+  const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath), read });
   const planned = reading.entries.map((entry, index) => ({ entry, index, mime: mediaMimeOf({ name: entry.name }) }));
   const unsupported = planned
     .filter(({ mime }) => mime === null)
@@ -659,10 +659,12 @@ export function createMediaPreparation({
   run,
   imageConverter,
   textCeilingBytes,
+  read,
 }: {
   run: CommandRunner;
   imageConverter: ImageConverter;
   textCeilingBytes: number;
+  read: ArchiveReader;
 }): MediaPreparation {
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
@@ -673,7 +675,7 @@ export function createMediaPreparation({
     if (kind === PreparationKind.SpeechSource)
       return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (kind === PreparationKind.Pdf) return pdfRenditions({ run: scoped, input, ceilingBytes: textCeilingBytes });
-    if (kind === PreparationKind.Archive) return archiveRenditions({ input });
+    if (kind === PreparationKind.Archive) return archiveRenditions({ input, read });
     if (kind === PreparationKind.Image) return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };
   };
@@ -683,11 +685,13 @@ export function createMediaPreparer({
   run,
   imageConverter,
   textCeilingBytes,
+  read,
 }: {
   run: CommandRunner;
   imageConverter: ImageConverter;
   textCeilingBytes: number;
+  read: ArchiveReader;
 }): MediaPreparer {
-  const preparation = createMediaPreparation({ run, imageConverter, textCeilingBytes });
+  const preparation = createMediaPreparation({ run, imageConverter, textCeilingBytes, read });
   return async (input) => (await preparation(input)).renditions;
 }

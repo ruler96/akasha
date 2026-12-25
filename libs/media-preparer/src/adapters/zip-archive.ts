@@ -36,6 +36,8 @@ export type ArchiveSkip = { name: string; reason: string };
 
 export type ArchiveReading = { entries: ArchiveEntry[]; skipped: ArchiveSkip[] };
 
+export type ArchiveReader = (invocation: { bytes: Buffer; limits: ArchiveLimits }) => ArchiveReading;
+
 type CentralRecord = {
   name: string;
   method: number;
