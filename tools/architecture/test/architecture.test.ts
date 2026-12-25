@@ -178,6 +178,32 @@ describe('deep import adapters only rule', () => {
     expect(compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles })).toEqual([]);
   });
 
+  it('finds the entry points of an esbuild build call, a joined path relative to its source directory', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts'), join(DOCKER_DIRECTORY, 'tcp-forwarder.ts')], bundle: true });",
+      },
+    ];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([
+      'tools/cli/docker/scenarios.ts',
+      'tools/cli/docker/tcp-forwarder.ts',
+    ]);
+  });
+
+  it('finds a string entry point of an esbuild build call relative to its package', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "build({ entryPoints: ['src/worker.ts'], bundle: true });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual(['apps/planted/src/worker.ts']);
+  });
+
+  it('ignores a property named entryPoints that is not an array of entries', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "configure({ entryPoints: planted, label: 'src/worker.ts' });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([]);
+  });
+
   it('finds the entry points of a package from its scripts, bin and main, and of a wrangler config from its main', () => {
     const manifests = [
       {
@@ -1774,6 +1800,20 @@ describe('port shadow rule', () => {
 });
 
 describe('adapter folder import rule', () => {
+  it('allows an adapters folder module imported from an esbuild entry point, but not from another file of the same folder', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts')], bundle: true });",
+      },
+    ];
+    const compositionRoots = compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles });
+    const text = "import { nodeEnvironmentOf } from '../src/adapters/node-adapters';";
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/scenarios.ts', text, compositionRoots })).toEqual([]);
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/groups.ts', text, compositionRoots }).length).toBe(1);
+  });
+
   it('flags a module of an adapters folder imported from business code, whatever its name', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
     expect(
