@@ -94,6 +94,7 @@ import { unavailableResponseOf, withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
+import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   OWNER_EDGE_CEILING_KEY,
   OWNER_IGNORED_CHUNK_KINDS_KEY,
@@ -213,6 +214,7 @@ export function brainDependenciesOf({
         ai: env.AI,
         pause: systemPause,
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
+        visionPrompt: MEDIA_VISION_PROMPT,
       }),
       port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),
     },

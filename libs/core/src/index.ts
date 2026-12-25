@@ -129,6 +129,7 @@ export * from './edge-response';
 export * from './edge-response-json-schemas';
 export * from './edge-extraction.prompt';
 export * from './client-edge-extraction.prompt';
+export * from './media-vision.prompt';
 export * from './client-edge-submission';
 export * from './edge-extractor-port';
 export * from './edge-resolution';

@@ -36,12 +36,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/adapters/extractor-adapter.ts",
-    "rule": "adapter-prompt-content",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/adapters/handoff-attachment-blobs.ts",
     "rule": "adapter-dependency",
     "owner": "T",

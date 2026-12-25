@@ -1639,6 +1639,7 @@ const USER_MESSAGE_ROLE = 'user';
 const PROMPT_JOIN_METHOD = 'join';
 const REQUIRE_FUNCTION = 'require';
 const ROLE_PROPERTY = 'role';
+const TEXT_PART_PROPERTY = 'text';
 const CONTENT_PROPERTY = 'content';
 const PROMPT_XML_DETAIL = 'prompt XML tag outside a prompt file';
 const SYSTEM_CONTENT_DETAIL = 'system message content is not from a prompt file';
@@ -1813,6 +1814,24 @@ function isParameterContent({ content, parameterNames }: { content: ts.Expressio
   return rootName !== null && parameterNames.has(rootName);
 }
 
+function textPartValueOf({ part }: { part: ts.ObjectLiteralExpression }): ts.Expression | null {
+  const textProperty = part.properties.find(
+    (property): property is ts.PropertyAssignment => ts.isPropertyAssignment(property) && keyOf({ property }) === TEXT_PART_PROPERTY,
+  );
+  return textProperty === undefined ? null : unwrappedOf({ node: textProperty.initializer });
+}
+
+function isParameterContentOf({ content, parameterNames }: { content: ts.Expression; parameterNames: Set<string> }): boolean {
+  const expression = unwrappedOf({ node: content });
+  if (!ts.isArrayLiteralExpression(expression)) return isParameterContent({ content: expression, parameterNames });
+  if (!expression.elements.every((element) => ts.isObjectLiteralExpression(element))) return false;
+  const textValues = expression.elements
+    .filter(ts.isObjectLiteralExpression)
+    .map((part) => textPartValueOf({ part }))
+    .filter((value): value is ts.Expression => value !== null);
+  return textValues.length > 0 && textValues.every((value) => isParameterContent({ content: value, parameterNames }));
+}
+
 function contentOfMessage({ node }: { node: ts.ObjectLiteralExpression }): ts.Expression | null {
   const content = node.properties.find(
     (property): property is ts.PropertyAssignment | ts.ShorthandPropertyAssignment =>
@@ -1861,7 +1880,7 @@ function adapterContentViolationsOf({
     .filter((node) => hasMessageRole({ node, role: SYSTEM_MESSAGE_ROLE }) || hasMessageRole({ node, role: USER_MESSAGE_ROLE }))
     .filter((node) => {
       const content = contentOfMessage({ node });
-      return content === null || !isParameterContent({ content, parameterNames });
+      return content === null || !isParameterContentOf({ content, parameterNames });
     })
     .map(() => ({ file, rule: Rule.AdapterPromptContent, detail: ADAPTER_CONTENT_DETAIL }));
 }

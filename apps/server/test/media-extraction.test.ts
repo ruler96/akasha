@@ -1,4 +1,5 @@
 import { unavailablePreparationOf } from './adapters/unavailable-preparation';
+import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   backoffMillisecondsOf,
   KeyRejectedVerificationError,
@@ -488,7 +489,10 @@ describe('media text extraction', () => {
         return {};
       },
     } as unknown as Ai;
-    await runSlice({ owner, extractor: extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }) });
+    await runSlice({
+      owner,
+      extractor: extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }),
+    });
     expect(requests).toEqual([]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,
@@ -1701,7 +1705,7 @@ describe('provider error classification', () => {
     const failure = Promise.reject(error);
     failure.catch(() => undefined);
     const ai = { toMarkdown: () => failure } as unknown as Ai;
-    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
     return extractor
       .extract({ bytes: new ArrayBuffer(0), mime: PDF_MIME, kind: MediaKind.Document, name: 'a.pdf' })
       .catch((caught: unknown) => caught);
