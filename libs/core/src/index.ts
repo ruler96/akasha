@@ -28,7 +28,6 @@ export * from './owner-ignored-chunk-kinds';
 export * from './export-records';
 export * from './graph-enums';
 export { foldedNameSql } from './name-fold-sql';
-export * from './graph-queries';
 export * from './graph-read-model';
 export * from './audit-log';
 export * from './entity-repository';

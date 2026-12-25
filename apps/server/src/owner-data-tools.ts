@@ -1,12 +1,4 @@
-import {
-  AuditedTable,
-  entityNameStatement,
-  factIndexText,
-  FactStatus,
-  descendantSourcesStatement,
-  invalidateChunkCache,
-  Tool,
-} from '@akasha/core';
+import { AuditedTable, factIndexText, FactStatus, descendantSourcesStatement, invalidateChunkCache, Tool } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -20,11 +12,20 @@ const FACT_CORRECTED_DETAIL = 'fact corrected';
 
 type OwnerDataToolsContext = Pick<
   RoleContext,
-  'auditLog' | 'clock' | 'database' | 'edgeJobs' | 'graphRepository' | 'roleReadModel' | 'scope' | 'unitOfWork' | 'vectorCache'
+  | 'auditLog'
+  | 'clock'
+  | 'database'
+  | 'edgeJobs'
+  | 'entityRepository'
+  | 'graphRepository'
+  | 'roleReadModel'
+  | 'scope'
+  | 'unitOfWork'
+  | 'vectorCache'
 >;
 
 export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: OwnerDataToolsContext }): void {
-  const { database, scope, vectorCache, roleReadModel, auditLog, edgeJobs, graphRepository, unitOfWork } = context;
+  const { database, scope, vectorCache, roleReadModel, auditLog, edgeJobs, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -81,8 +82,8 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
         throw new Error('Only accepted, current facts can be corrected');
       }
       if (validFrom <= fact.validFrom) throw new Error('The correction must start after the old fact');
-      const subject = await database.first<{ canonicalName: string }>(entityNameStatement({ entityId: fact.entityId, boxId: fact.boxId }));
-      if (subject === null) throw new Error(`Entity does not exist: ${fact.entityId}`);
+      const subjectName = await entityRepository.canonicalNameIn({ entityId: fact.entityId, boxId: fact.boxId });
+      if (subjectName === null) throw new Error(`Entity does not exist: ${fact.entityId}`);
       await unitOfWork.commit({
         operations: [
           graphRepository.correctFactOperation({
@@ -95,7 +96,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
             domain: fact.domain,
             sensitivity: fact.sensitivity,
             boxId: fact.boxId,
-            indexText: factIndexText({ subjectName: subject.canonicalName, predicate: fact.predicate, object: newObject }),
+            indexText: factIndexText({ subjectName, predicate: fact.predicate, object: newObject }),
             originModel: OWNER_CORRECTION_ORIGIN,
             status: FactStatus.Accepted,
           }),
