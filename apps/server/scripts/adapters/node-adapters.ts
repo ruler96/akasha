@@ -1,4 +1,4 @@
-import type { FileRunner, TextDigest } from '../script-ports';
+import type { FileRunner } from '../script-ports';
 import { systemRandom } from '../../src/adapters/random-adapter';
 import type { Deadline, Environment, Pause, Random, Stopwatch } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
@@ -50,8 +50,4 @@ export function fileRunnerOf(): FileRunner {
 
 export function systemRandomOf(): Random {
   return systemRandom();
-}
-
-export function textDigestOf(): TextDigest {
-  return { sha256: async ({ text }) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))) };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { systemClock, AgentRole } from '@akasha/core';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { issueLocalTokenOf, type LocalTokenPorts } from '../scripts/token-local-command';
+import { sha256Hex } from '../src/sha256-hex';
 import { testRandom } from './system-random';
 
 const ORIGIN = 'http://localhost:8787';
@@ -35,9 +36,7 @@ function portsWithStatements(statements: { statement: string; isRemote: boolean;
       },
     },
     random: testRandom,
-    digest: {
-      sha256: async ({ text }) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))),
-    },
+    digest: { digestOf: sha256Hex },
     clock: systemClock,
   };
 }

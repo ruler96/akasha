@@ -1,11 +1,11 @@
-import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, type Clock, type Random } from '@akasha/core';
+import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, type Clock, type RecordDigestPort, type Random } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
 import { base64UrlOf } from '../src/base64-url';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { SoftwareAuthenticator } from '../test/software-authenticator';
 import { readFlagValue } from './flags';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
-import type { ServerDatabase, TextDigest } from './script-ports';
+import type { ServerDatabase } from './script-ports';
 
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
@@ -28,7 +28,7 @@ export type LocalTokenPorts = {
   httpFetch: Fetcher;
   database: ServerDatabase;
   random: Random;
-  digest: TextDigest;
+  digest: RecordDigestPort;
   clock: Clock;
 };
 
@@ -63,9 +63,15 @@ async function readJsonOrFail<Body>({ response }: { response: Response }): Promi
   return (await response.json()) as Body;
 }
 
+function bytesOfHexOf({ hex }: { hex: string }): Uint8Array {
+  return Uint8Array.from({ length: hex.length / HEX_BYTE_WIDTH }, (_, index) =>
+    Number.parseInt(hex.slice(index * HEX_BYTE_WIDTH, (index + 1) * HEX_BYTE_WIDTH), HEX_RADIX),
+  );
+}
+
 async function generateVerifierPair({ ports }: { ports: LocalTokenPorts }): Promise<VerifierPair> {
   const verifier = base64UrlOf({ bytes: ports.random.bytes({ length: VERIFIER_BYTES }) });
-  const challenge = base64UrlOf({ bytes: await ports.digest.sha256({ text: verifier }) });
+  const challenge = base64UrlOf({ bytes: bytesOfHexOf({ hex: await ports.digest.digestOf({ text: verifier }) }) });
   return { verifier, challenge };
 }
 
