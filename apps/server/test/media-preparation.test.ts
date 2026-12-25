@@ -1,5 +1,5 @@
 import { unavailablePreparationOf } from './adapters/unavailable-preparation';
-import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { MEDIA_VISION_PROMPT, type RecordDigestPort } from '@akasha/core';
 import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
@@ -68,8 +68,7 @@ import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { extractorOf } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
-import { fakeRecordDigest } from './fake-record-digest';
-import { fakePause } from '@akasha/core/test-support';
+import { describeRecordDigestContract, fakePause } from '@akasha/core/test-support';
 import { testRandom } from './system-random';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
@@ -112,6 +111,13 @@ type FakeContainer = {
 function shaOf({ bytes }: { bytes: Uint8Array }): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
+
+const localRecordDigest: RecordDigestPort = {
+  digestOf: async ({ text }) => shaOf({ bytes: new TextEncoder().encode(text) }),
+  digestOfBytes: async ({ bytes }) => shaOf({ bytes }),
+};
+
+describeRecordDigestContract({ name: 'media-preparation test digest', createDigest: () => localRecordDigest });
 
 function doneStatus({
   renditions,
@@ -973,7 +979,7 @@ describe('media preparation batches', () => {
             writeMedia: async () => {
               throw new Error('a done preparation writes no media');
             },
-            digest: fakeRecordDigest,
+            digest: localRecordDigest,
           },
           original: { sourceId, sha256, mime: 'application/pdf', size: bytes.byteLength, attempts: 0 },
           deadline: Number.MAX_SAFE_INTEGER,
