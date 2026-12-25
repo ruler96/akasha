@@ -6,10 +6,10 @@ import {
   MediaTool,
   programAliasRunnerOf,
   sipsImageConverter,
-  type CommandRunner,
   type ImageConverter,
   type MediaPreparer,
 } from '@akasha/media-preparer';
+import { type CommandRunner } from '@akasha/core';
 import { Platform } from './auth-constants';
 
 function imageConverterOf({ run, platform }: { run: CommandRunner; platform: string }): ImageConverter {
