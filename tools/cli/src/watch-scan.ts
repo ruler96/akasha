@@ -1,6 +1,13 @@
-import { DEFAULT_LOCALE, DigestAlgorithm, FileEntryKind, identifiedMimeOf, SymlinkPolicy, type FileSystem } from '@akasha/core';
-import { mediaMimeOf } from '@akasha/media-preparer';
-import { join } from 'node:path';
+import {
+  DEFAULT_LOCALE,
+  DigestAlgorithm,
+  FileEntryKind,
+  identifiedMimeOf,
+  mediaMimeOf,
+  SymlinkPolicy,
+  type FileSystem,
+} from '@akasha/core';
+import { extname, join } from 'node:path';
 import {
   WATCH_APPLE_DOUBLE_PREFIX,
   WATCH_HIDDEN_FOLDER_PREFIX,
@@ -41,7 +48,7 @@ async function sha256Of({
 }
 
 async function mimeOf({ fileSystem, path }: { fileSystem: FileSystem; path: string }): Promise<string | null> {
-  const byName = mediaMimeOf({ name: path });
+  const byName = mediaMimeOf({ extension: extname(path) });
   if (byName !== null) return byName;
   const head = await fileSystem.readRange({ path, offset: 0, length: WATCH_SNIFF_BYTES, symlinkPolicy: SymlinkPolicy.Follow });
   return identifiedMimeOf({ bytes: head });

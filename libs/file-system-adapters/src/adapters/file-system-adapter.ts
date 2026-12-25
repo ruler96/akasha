@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
 import {
+  access,
   chmod,
   mkdir,
   mkdtemp,
@@ -78,6 +79,11 @@ export function nodeFileSystemOf(): FileSystem {
       return { size, modifiedMilliseconds: mtimeMs };
     },
     realPathOf: ({ path }) => realpath(path),
+    existsOf: ({ path }) =>
+      access(path).then(
+        () => true,
+        () => false,
+      ),
     writeText: ({ path, text, mode, disposition, symlinkPolicy }) =>
       writeFile(path, text, { mode, flag: DISPOSITION_FLAGS[disposition] | noFollowFlagOf({ symlinkPolicy }) }),
     writeBytes: ({ path, bytes, mode, disposition, symlinkPolicy }) =>
