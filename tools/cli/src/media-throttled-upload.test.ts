@@ -7,10 +7,12 @@ import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fak
 import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
-import { uploadMedia, type MediaLimits } from './media-client';
-import type { Session } from './session';
+import { uploadMedia } from './media-client';
+
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
+import type { MediaLimits } from './types/media-client.types';
+import type { Session } from './types/session.types';
 
 const THROTTLED_BYTES_PER_SECOND = 200 * 1000;
 const MINIMUM_THROTTLED_MILLISECONDS = 5 * MILLISECONDS_PER_SECOND;

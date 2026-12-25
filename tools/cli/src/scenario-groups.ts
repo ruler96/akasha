@@ -1,5 +1,3 @@
-export type CheckResult = { name: string; pass: boolean; detail: string };
-
 export enum ScenarioGroup {
   Cli = 'cli',
   MediaAbsent = 'media-absent',

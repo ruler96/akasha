@@ -3,8 +3,9 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { runWatchCycleOf, type WatchCycleResult } from './watch-cycle';
-import type { WatchedFile } from './watch-changes';
+import { runWatchCycleOf } from './watch-cycle';
+import type { WatchCycleResult } from './types/watch-cycle.types';
+import type { WatchedFile } from './types/watch-changes.types';
 
 async function folderWith({ files }: { files: Record<string, string> }): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), 'akasha-cycle-'));

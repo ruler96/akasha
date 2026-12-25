@@ -1,4 +1,4 @@
-import type { CommandOutcome } from './command-runner';
+import type { CommandOutcome } from './types/command-runner.types';
 
 export type CommandRunner = (invocation: {
   program: string;

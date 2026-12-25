@@ -1,7 +1,7 @@
-import type { Domain, Sensitivity } from '../src/contract';
-import type { EmbeddingBackfill } from '../src/embedding-backfill-port';
-import type { LexicalIndex } from '../src/lexical-index-port';
-import type { VectorIndex } from '../src/vector-index-port';
+import type { Domain, Sensitivity } from '../../src/contract';
+import type { EmbeddingBackfill } from '../../src/embedding-backfill-port';
+import type { LexicalIndex } from '../../src/lexical-index-port';
+import type { VectorIndex } from '../../src/vector-index-port';
 
 export type SeedBox = { slug: string; domain: Domain; sensitivity: Sensitivity; restricted: boolean };
 

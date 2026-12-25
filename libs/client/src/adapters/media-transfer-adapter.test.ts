@@ -1,4 +1,12 @@
-import { AuthenticationExpiredError, MediaUploadGoneError, type Fetcher } from '@akasha/core';
+import {
+  AuthenticationExpiredError,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_SERVER_ERROR_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  HTTP_UNPROCESSABLE_STATUS_CODE,
+  MediaUploadGoneError,
+  type Fetcher,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from '../constants';
 import { brainConnectionOf } from './brain-connection-adapter';
@@ -8,10 +16,6 @@ const SHA256 = 'a'.repeat(64);
 const UPLOAD_ID = 'upload 1';
 const ONE_MEGABYTE_BYTES = 1000 * 1000;
 const ONE_MEGABYTE_TRANSFER_MILLISECONDS = 8000;
-const HTTP_UNAUTHORIZED = 401;
-const HTTP_NOT_FOUND = 404;
-const HTTP_UNPROCESSABLE = 422;
-const HTTP_SERVER_ERROR = 500;
 const MEDIA_ADDRESS = `https://akasha.example/mcp/media/${SHA256}`;
 const BEARER_AUTHORIZATION = 'Bearer session-token';
 
@@ -65,14 +69,14 @@ describe('mediaTransferOf putSingle', () => {
   });
 
   it('refuses an unauthorized answer with the authentication error', async () => {
-    const { fetcher } = recordingFetcher({ answer: () => new Response('no', { status: HTTP_UNAUTHORIZED }) });
+    const { fetcher } = recordingFetcher({ answer: () => new Response('no', { status: HTTP_UNAUTHORIZED_STATUS_CODE }) });
     await expect(mediaOf({ fetcher }).putSingle({ sha256: SHA256, mime: 'text/plain', bytes: new Uint8Array(1) })).rejects.toBeInstanceOf(
       AuthenticationExpiredError,
     );
   });
 
   it('names the status and the server message of any other failure', async () => {
-    const { fetcher } = recordingFetcher({ answer: () => new Response('too big', { status: HTTP_SERVER_ERROR }) });
+    const { fetcher } = recordingFetcher({ answer: () => new Response('too big', { status: HTTP_SERVER_ERROR_STATUS_CODE }) });
     await expect(mediaOf({ fetcher }).putSingle({ sha256: SHA256, mime: 'text/plain', bytes: new Uint8Array(1) })).rejects.toThrow(
       'Server answered 500: too big',
     );
@@ -122,29 +126,35 @@ describe('mediaTransferOf multipart upload', () => {
     expect(JSON.parse(String(sent[0]?.init?.body))).toEqual({ parts });
   });
 
-  it.each([HTTP_NOT_FOUND, HTTP_UNPROCESSABLE])('reports the upload gone when a part is answered %i', async (status) => {
-    const { fetcher } = recordingFetcher({ answer: () => new Response('gone', { status }) });
-    await expect(
-      mediaOf({ fetcher }).putPart({ sha256: SHA256, uploadId: UPLOAD_ID, partNumber: 1, bytes: new Uint8Array(1) }),
-    ).rejects.toBeInstanceOf(MediaUploadGoneError);
-  });
+  it.each([HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE])(
+    'reports the upload gone when a part is answered %i',
+    async (status) => {
+      const { fetcher } = recordingFetcher({ answer: () => new Response('gone', { status }) });
+      await expect(
+        mediaOf({ fetcher }).putPart({ sha256: SHA256, uploadId: UPLOAD_ID, partNumber: 1, bytes: new Uint8Array(1) }),
+      ).rejects.toBeInstanceOf(MediaUploadGoneError);
+    },
+  );
 
-  it.each([HTTP_NOT_FOUND, HTTP_UNPROCESSABLE])('reports the upload gone when the completion is answered %i', async (status) => {
-    const { fetcher } = recordingFetcher({ answer: () => new Response('gone', { status }) });
-    await expect(mediaOf({ fetcher }).completeUpload({ sha256: SHA256, uploadId: UPLOAD_ID, parts: [] })).rejects.toBeInstanceOf(
-      MediaUploadGoneError,
-    );
-  });
+  it.each([HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE])(
+    'reports the upload gone when the completion is answered %i',
+    async (status) => {
+      const { fetcher } = recordingFetcher({ answer: () => new Response('gone', { status }) });
+      await expect(mediaOf({ fetcher }).completeUpload({ sha256: SHA256, uploadId: UPLOAD_ID, parts: [] })).rejects.toBeInstanceOf(
+        MediaUploadGoneError,
+      );
+    },
+  );
 
   it('refuses an unauthorized part with the authentication error, not as a gone upload', async () => {
-    const { fetcher } = recordingFetcher({ answer: () => new Response('no', { status: HTTP_UNAUTHORIZED }) });
+    const { fetcher } = recordingFetcher({ answer: () => new Response('no', { status: HTTP_UNAUTHORIZED_STATUS_CODE }) });
     await expect(
       mediaOf({ fetcher }).putPart({ sha256: SHA256, uploadId: UPLOAD_ID, partNumber: 1, bytes: new Uint8Array(1) }),
     ).rejects.toBeInstanceOf(AuthenticationExpiredError);
   });
 
   it('does not report a server failure on a part as a gone upload', async () => {
-    const { fetcher } = recordingFetcher({ answer: () => new Response('boom', { status: HTTP_SERVER_ERROR }) });
+    const { fetcher } = recordingFetcher({ answer: () => new Response('boom', { status: HTTP_SERVER_ERROR_STATUS_CODE }) });
     await expect(
       mediaOf({ fetcher }).putPart({ sha256: SHA256, uploadId: UPLOAD_ID, partNumber: 1, bytes: new Uint8Array(1) }),
     ).rejects.toThrow('Server answered 500: boom');
@@ -167,7 +177,7 @@ describe('mediaTransferOf openMedia', () => {
   });
 
   it('refuses a missing media with the server answer', async () => {
-    const { fetcher } = recordingFetcher({ answer: () => new Response('missing', { status: HTTP_NOT_FOUND }) });
+    const { fetcher } = recordingFetcher({ answer: () => new Response('missing', { status: HTTP_NOT_FOUND_STATUS_CODE }) });
     await expect(mediaOf({ fetcher }).openMedia({ sha256: SHA256, size: 1 })).rejects.toThrow('Server answered 404: missing');
   });
 });

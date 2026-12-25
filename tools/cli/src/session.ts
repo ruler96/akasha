@@ -1,6 +1,7 @@
 import type { OAuthClientPort } from '@akasha/core';
 import {
   DISCARDING_SESSION_LOG,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
   NotSignedInError,
   openAuthorizedSession,
   RequestTimedOutError,
@@ -8,23 +9,16 @@ import {
   SessionLostResponseError,
   type Environment,
   type SessionTransport,
-  type FileSystem,
-  type HomeDirectory,
   type Keychain,
-  type LockAcquisition,
-  type Random,
   type SessionLock,
   type SessionLog,
   type StoredCredentials,
 } from '@akasha/core';
-import { MCP_ROUTE, EnvironmentVariable, HTTP_UNAUTHORIZED, TIMEOUT_ERROR_NAME, type Fetcher } from '@akasha/client';
+import { MCP_ROUTE, EnvironmentVariable, TIMEOUT_ERROR_NAME, type Fetcher } from '@akasha/client';
 import { BEARER_SCHEME, DEFAULT_URL, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
-
-export type Session = { serverUrl: string; token: string };
-
-export type OpenedSession = { session: Session; fetcher: Fetcher };
+import type { Session, OpenedSession } from './types/session.types';
 
 function requiredVariable({ environment, variable }: { environment: Environment; variable: EnvironmentVariable }): string {
   const value = environment.valueOf({ name: variable });
@@ -153,7 +147,7 @@ export async function authorizedSession({
 
   const authorizedFetcher: Fetcher = async (input, init) => {
     const response = await send({ input, init, token: await withFailuresOf(authorization.freshAccessToken()) });
-    if (response.status !== HTTP_UNAUTHORIZED) return response;
+    if (response.status !== HTTP_UNAUTHORIZED_STATUS_CODE) return response;
     return send({ input, init, token: await withFailuresOf(authorization.renewedAccessToken()) });
   };
 
