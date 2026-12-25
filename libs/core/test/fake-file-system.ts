@@ -94,6 +94,7 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
   return {
     readText: async ({ path }) => DECODER.decode(requireFile({ files, path }).bytes),
     readBytes: async ({ path }) => Uint8Array.from(requireFile({ files, path }).bytes),
+    readRange: async ({ path, offset, length }) => Uint8Array.from(requireFile({ files, path }).bytes.subarray(offset, offset + length)),
     statOf: async ({ path }) => {
       const file = files.get(path);
       if (file !== undefined) return { size: file.bytes.length, modifiedMilliseconds: file.modifiedMilliseconds };
