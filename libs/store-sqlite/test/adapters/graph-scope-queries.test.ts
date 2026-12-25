@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AgentRole, FactStatus, type GrantScope } from '@akasha/core';
-import { scopeClause } from '../src/graph-queries';
+import { scopeClause } from '../../src/adapters/graph-queries';
 import { HEALTH_SOURCE, LEGAL_SOURCE, scopeOf, seedCommitment, seedEntity, seedFact, seedSources, WORK_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 

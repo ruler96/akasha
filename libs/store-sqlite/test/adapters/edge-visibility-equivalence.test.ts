@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ChunkJudgmentStage, ChunkKind, DEFAULT_IGNORED_CHUNK_KINDS, FactStatus, RelationKind, type ChunkJudgment } from '@akasha/core';
-import { placeholders } from '../src/graph-queries';
+import { placeholders } from '../../src/adapters/graph-queries';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlUnitOfWork } from '../../src';

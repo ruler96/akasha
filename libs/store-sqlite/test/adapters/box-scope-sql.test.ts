@@ -1,5 +1,5 @@
 import { AgentRole, boxScopeOf, type GrantScope } from '@akasha/core';
-import { scopeCondition } from '../src/graph-queries';
+import { scopeCondition } from '../../src/adapters/graph-queries';
 import { describe, expect, it } from 'vitest';
 import { boxScopeConditionSql, rowScopeClauseSql } from '../../src/adapters/box-scope-sql';
 
