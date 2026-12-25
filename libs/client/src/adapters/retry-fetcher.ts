@@ -7,16 +7,8 @@ import {
   RATE_LIMIT_MAX_RETRIES,
   SERVER_ERROR_MAX_RETRIES,
 } from '../constants';
-import {
-  RETRY_AFTER_HEADER,
-  retryAfterMillisecondsOf,
-  type Fetcher,
-  type Pause,
-  type RetryAdapters,
-  type TimedRequestInit,
-} from '@akasha/core';
-
-type RetryOptions = RetryAdapters & { fetcher: Fetcher };
+import { RETRY_AFTER_HEADER, retryAfterMillisecondsOf, type Fetcher, type TimedRequestInit } from '@akasha/core';
+import type { RetryOptions } from '../types/retry-fetcher.types';
 
 function delayOf({
   response,
