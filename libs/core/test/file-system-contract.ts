@@ -113,6 +113,24 @@ export function describeFileSystemContract({
       );
     });
 
+    it('reads a range of bytes from an offset, clipped at the end of the file', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/image.bin`;
+      await fileSystem.writeBytes({
+        path,
+        bytes: BINARY_BYTES,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Refuse,
+      });
+      expect(await fileSystem.readRange({ path, offset: 1, length: 2, symlinkPolicy: SymlinkPolicy.Follow })).toEqual(
+        Uint8Array.from([255, 10]),
+      );
+      expect(await fileSystem.readRange({ path, offset: 2, length: 100, symlinkPolicy: SymlinkPolicy.Follow })).toEqual(
+        Uint8Array.from([10, 128]),
+      );
+    });
+
     it('reports a missing file read as bytes as ENOENT', async () => {
       const { fileSystem, root } = await createWorkspace();
       await expect(fileSystem.readBytes({ path: `${root}/absent.bin`, symlinkPolicy: SymlinkPolicy.Follow })).rejects.toMatchObject({
