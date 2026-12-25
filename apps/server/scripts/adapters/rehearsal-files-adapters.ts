@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const TEMPORARY_DIRECTORY_PREFIX = 'akasha-rehearse-';
 const READ_ONLY_MESSAGE = 'The rehearsal reads the local brain only';
 
 export function rehearsalFilesOf(): RehearsalFiles {
@@ -13,7 +12,7 @@ export function rehearsalFilesOf(): RehearsalFiles {
     namesIn: ({ directory }) => readdirSync(directory),
     textOf: ({ path }) => readFileSync(path, 'utf8'),
     isDirectory: ({ path }) => statSync(path).isDirectory(),
-    makeTemporaryDirectory: () => mkdtempSync(join(tmpdir(), TEMPORARY_DIRECTORY_PREFIX)),
+    makeTemporaryDirectory: ({ parent, prefix }) => mkdtempSync(join(parent === null ? tmpdir() : parent, prefix)),
     openReadOnlyDatabase: ({ path }) => readOnlyDatabaseOf({ database: new DatabaseSync(path, { readOnly: true }) }),
   };
 }
