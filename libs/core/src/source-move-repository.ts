@@ -1,27 +1,14 @@
-import type { GrantScope } from './boxes';
-import type { NewEdgeReview } from './owner-relationship-review';
-import type { Domain, Sensitivity } from './contract';
-import type { AuditEntry } from './audit-log';
+import type { ChainSource, MovableSource, MoveTarget, MoveSource } from './types/source-move-repository.types';
+import type { GrantScope } from './types/boxes.types';
+import type { NewEdgeReview } from './types/owner-relationship-review.types';
+
+import type { AuditEntry } from './types/audit-log.types';
 
 export enum MoveOutcome {
   Moved = 'moved',
   Unchanged = 'unchanged',
   Error = 'error',
 }
-
-export type ChainSource = {
-  sourceId: string;
-  boxId: number;
-  contentHash: string;
-  externalReference: string | null;
-  supersededBy: string | null;
-};
-
-export type MovableSource = { sourceId: string; boxId: number };
-
-export type MoveTarget = { boxId: number; domain: Domain; sensitivity: Sensitivity };
-
-export type MoveSource = { sourceId: string; fromBoxId: number };
 
 export type SourceMoveRepository = {
   movableSources({

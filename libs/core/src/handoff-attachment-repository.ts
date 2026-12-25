@@ -1,12 +1,11 @@
-import type { GrantScope } from './boxes';
-import type { HandoffAttachmentMime } from './handoff-attachment-store';
-import type { WriteOperation } from './unit-of-work';
+import type {
+  NewHandoffAttachment,
+  HandoffAttachmentRecord,
+  HandoffAttachmentReadRecord,
+} from './types/handoff-attachment-repository.types';
+import type { GrantScope } from './types/boxes.types';
 
-export type NewHandoffAttachment = { sha256: string; name: string; mime: HandoffAttachmentMime; bytes: number };
-
-export type HandoffAttachmentRecord = NewHandoffAttachment & { id: number; handoffId: number; createdAt: string };
-
-export type HandoffAttachmentReadRecord = { pickupId: number; attachmentId: number; bytesRead: number; done: boolean };
+import type { WriteOperation } from './types/unit-of-work.types';
 
 export type HandoffAttachmentRepository = {
   insertAttachmentsOperation({

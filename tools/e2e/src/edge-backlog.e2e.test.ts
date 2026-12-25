@@ -18,12 +18,15 @@ import {
   type EdgeIneligibility,
 } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
-import { connect, type Connection } from './oauth';
-import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { connect } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { AiMode, migrateDatabase, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const SEEDED_SOURCE_COUNT = 250;
 const SEED_PARAGRAPH_REPEATS = 120;

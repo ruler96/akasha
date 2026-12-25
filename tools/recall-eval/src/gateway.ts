@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MCP_ACCEPT_HEADER } from '@akasha/client';
-import { assertAnswered, protocolBodyOf, type Fetcher } from '@akasha/client';
+import type { Fetcher } from '@akasha/client';
+import type { ProtocolAnswerReader } from '@akasha/core';
 import { HTTP_UNAUTHORIZED } from '@akasha/client';
 import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
 import { JSON_CONTENT_TYPE } from './constants';
@@ -23,7 +24,17 @@ function replyOf({ body }: { body: unknown }): ToolReply {
   return { body, text: first === undefined ? null : first.text, isError: parsed.data.result.isError === true };
 }
 
-export function createGateway({ origin, tokenSource, fetcher }: { origin: string; tokenSource: TokenSource; fetcher: Fetcher }): Gateway {
+export function createGateway({
+  origin,
+  tokenSource,
+  fetcher,
+  readAnswer,
+}: {
+  origin: string;
+  tokenSource: TokenSource;
+  fetcher: Fetcher;
+  readAnswer: ProtocolAnswerReader;
+}): Gateway {
   let requestIdentifier = 0;
 
   async function send({ method, params, token }: { method: string; params: unknown; token: string }): Promise<Response> {
@@ -39,8 +50,7 @@ export function createGateway({ origin, tokenSource, fetcher }: { origin: string
   async function request({ method, params }: { method: string; params: unknown }): Promise<unknown> {
     const first = await send({ method, params, token: await tokenSource.token() });
     const response = first.status === HTTP_UNAUTHORIZED ? await send({ method, params, token: await tokenSource.renew() }) : first;
-    assertAnswered({ response });
-    return protocolBodyOf({ response });
+    return readAnswer({ response });
   }
 
   return {

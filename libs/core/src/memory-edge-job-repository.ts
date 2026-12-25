@@ -1,17 +1,18 @@
 import { EdgeJobState } from './edge-job';
 import { EdgeRejectionReason, mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
+import type { EdgeJobRepository } from './edge-job-repository';
 import type {
   DueEdgeJob,
   EdgeJobCount,
   EdgeJobFailure,
   EdgeJobKey,
-  EdgeJobRepository,
   FinishEdgeJob,
   LeasedEdgeJob,
   NewEdgeJob,
   UngroundedClientJob,
-} from './edge-job-repository';
-import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
+} from './types/edge-job-repository.types';
+import { memoryWriteOperationOf } from './unit-of-work';
+import type { WriteOperation } from './types/unit-of-work.types';
 
 type StoredEdgeJob = {
   id: number;

@@ -1,7 +1,8 @@
-import { EnvironmentVariable, recordsOfKind, type Fetcher, type ExportedRecord } from '@akasha/client';
+import { EnvironmentVariable, recordsOfKind, type Fetcher, type ExportedRecord, oauthClientOf } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
+  AuthenticationExpiredError,
   CURRENT_EXPORT_FORMAT,
   ExportRecordKind,
   MediaPreparationStatus,
@@ -10,6 +11,7 @@ import {
   OutputTextKey,
   SymlinkPolicy,
   systemClock,
+  ToolRefusedError,
   WriteDisposition,
   type FileSystem,
   DIRECTORY_MODE,
@@ -24,6 +26,7 @@ import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 import { sessionFromEnvironment } from './session';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { createFakeBrainConnection } from '@akasha/core/test-support';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 type WriteTextRequest = Parameters<FileSystem['writeText']>[0];
@@ -130,9 +133,9 @@ async function filesUnder({ directory }: { directory: string }): Promise<string[
 }
 
 async function exportBrain({ force = false }: { force?: boolean } = {}): Promise<Manifest> {
+  const server = createFakeServer({});
   return runExport({
-    session: SESSION,
-    fetcher: createFakeServer({}).fetcher,
+    brain: server.brain,
     directory: target,
     fileSystem,
     digest: SHA256_RECORD_DIGEST,
@@ -146,15 +149,16 @@ async function exportBrain({ force = false }: { force?: boolean } = {}): Promise
 async function runUntilRequest({ requestNumber, resume }: { requestNumber: number; resume: boolean }): Promise<void> {
   const server = createFakeServer({});
   let requestCount = 0;
-  const failsOnRequest: Fetcher = async (input, init) => {
-    requestCount += 1;
-    if (requestCount === requestNumber) throw new Error('connection reset');
-    return server.fetcher(input, init);
-  };
+  const failsOnRequest = createFakeBrainConnection({
+    answerTextOf: async (request) => {
+      requestCount += 1;
+      if (requestCount === requestNumber) throw new Error('connection reset');
+      return server.brain.callToolText(request);
+    },
+  });
   await expect(
     runExport({
-      session: SESSION,
-      fetcher: failsOnRequest,
+      brain: failsOnRequest,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -251,9 +255,9 @@ describe('akasha export', () => {
     };
     const rendition: ExportedRecord = { record: ExportRecordKind.MediaRendition, originalSha256, renditionSha256: 'b'.repeat(64) };
     const records = [...FAKE_RECORDS, preparation, rendition];
+    const server = createFakeServer({ records });
     const manifest = await runExport({
-      session: SESSION,
-      fetcher: createFakeServer({ records }).fetcher,
+      brain: server.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -267,11 +271,10 @@ describe('akasha export', () => {
     expect(manifest.counts).toMatchObject({ [ExportRecordKind.MediaPreparation]: 1, [ExportRecordKind.MediaRendition]: 1 });
   });
 
-  it('pages through the server with the bearer token and the cursor it was given', async () => {
+  it('pages through the server with the cursor it was given', async () => {
     const server = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -280,8 +283,7 @@ describe('akasha export', () => {
       resume: false,
       progress: SILENT_PROGRESS,
     });
-    expect(server.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
-    server.requests.forEach((request) => expect(request.authorization).toBe(`Bearer ${TOKEN}`));
+    expect(server.brain.calls.map((call) => call.arguments.cursor)).toEqual([undefined, '4', '8', '12']);
   });
 
   it('asks the port for 600 on every file and 700 on every directory', async () => {
@@ -316,8 +318,7 @@ describe('akasha export', () => {
     const server = createFakeServer({ announced: [...FAKE_RECORDS, ...FAKE_RECORDS] });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: server.fetcher,
+        brain: server.brain,
         directory: target,
         fileSystem,
         digest: SHA256_RECORD_DIGEST,
@@ -335,8 +336,7 @@ describe('akasha export', () => {
     expect(await listNamesOf({ path: workspace })).toEqual([PARTIAL_NAME]);
     const resumed = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: resumed.fetcher,
+      brain: resumed.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -345,7 +345,7 @@ describe('akasha export', () => {
       resume: true,
       progress: SILENT_PROGRESS,
     });
-    expect(resumed.requests.map((request) => request.cursor)).toEqual(['4', '8', '12']);
+    expect(resumed.brain.calls.map((call) => call.arguments.cursor)).toEqual(['4', '8', '12']);
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
     expect(await listNamesOf({ path: workspace })).toEqual(['export']);
   });
@@ -354,8 +354,7 @@ describe('akasha export', () => {
     await runUntilRequest({ requestNumber: 2, resume: false });
     const fresh = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: fresh.fetcher,
+      brain: fresh.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -364,7 +363,7 @@ describe('akasha export', () => {
       resume: false,
       progress: SILENT_PROGRESS,
     });
-    expect(fresh.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
+    expect(fresh.brain.calls.map((call) => call.arguments.cursor)).toEqual([undefined, '4', '8', '12']);
     expect(await listNamesOf({ path: workspace })).toEqual(['export']);
   });
 
@@ -374,8 +373,7 @@ describe('akasha export', () => {
     await runUntilRequest({ requestNumber: 2, resume: true });
     const resumed = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: resumed.fetcher,
+      brain: resumed.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -391,8 +389,7 @@ describe('akasha export', () => {
     await runUntilRequest({ requestNumber: 4, resume: false });
     const resumed = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: resumed.fetcher,
+      brain: resumed.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -401,16 +398,16 @@ describe('akasha export', () => {
       resume: true,
       progress: SILENT_PROGRESS,
     });
-    expect(resumed.requests.map((request) => request.cursor)).toEqual(['12']);
+    expect(resumed.brain.calls.map((call) => call.arguments.cursor)).toEqual(['12']);
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
   });
 
   it('refuses a partial file it cannot read without echoing its content', async () => {
     await runUntilRequest({ requestNumber: 2, resume: false });
     await appendTextOf({ path: join(workspace, PARTIAL_NAME), text: '{"records":[{"sha256":"secret-note-text"}]}\n' });
+    const server = createFakeServer({});
     const error = await runExport({
-      session: SESSION,
-      fetcher: createFakeServer({}).fetcher,
+      brain: server.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -430,8 +427,7 @@ describe('akasha export', () => {
     );
     const server = createFakeServer({ records });
     await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -452,9 +448,9 @@ describe('akasha export', () => {
 
   it('reports the records so far over the announced total while it pages', async () => {
     const updates: ProgressState[] = [];
+    const server = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: createFakeServer({}).fetcher,
+      brain: server.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -470,9 +466,9 @@ describe('akasha export', () => {
     const FIRST_PAGE_RECORDS = 4;
     await runUntilRequest({ requestNumber: 2, resume: false });
     const updates: ProgressState[] = [];
+    const server = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: createFakeServer({}).fetcher,
+      brain: server.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -492,8 +488,7 @@ describe('akasha export', () => {
     const server = createFakeServer({ records, announced });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: server.fetcher,
+        brain: server.brain,
         directory: target,
         fileSystem,
         digest: SHA256_RECORD_DIGEST,
@@ -503,7 +498,7 @@ describe('akasha export', () => {
         progress: SILENT_PROGRESS,
       }),
     ).rejects.toThrow('more records of a kind than the server announced');
-    expect(server.requests).toHaveLength(1);
+    expect(server.brain.calls).toHaveLength(1);
     expect(await listNamesOf({ path: workspace })).toEqual([]);
   });
 
@@ -512,8 +507,7 @@ describe('akasha export', () => {
     const server = createFakeServer({ records });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: server.fetcher,
+        brain: server.brain,
         directory: target,
         fileSystem,
         digest: SHA256_RECORD_DIGEST,
@@ -537,8 +531,7 @@ describe('akasha export', () => {
     const server = createFakeServer({ records: [...FAKE_RECORDS, media] });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: server.fetcher,
+        brain: server.brain,
         directory: target,
         fileSystem,
         digest: SHA256_RECORD_DIGEST,
@@ -552,14 +545,14 @@ describe('akasha export', () => {
   });
 
   it('fails with the server message when the tool answers an error', async () => {
-    const fetcher = async () =>
-      new Response(JSON.stringify({ result: { isError: true, content: [{ type: 'text', text: 'Invalid export cursor' }] } }), {
-        headers: { 'content-type': 'application/json' },
-      });
+    const refusing = createFakeBrainConnection({
+      answerTextOf: async () => {
+        throw new ToolRefusedError('Invalid export cursor');
+      },
+    });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher,
+        brain: refusing,
         directory: target,
         fileSystem,
         digest: SHA256_RECORD_DIGEST,
@@ -572,11 +565,14 @@ describe('akasha export', () => {
   });
 
   it('fails on a rejected token without echoing the body', async () => {
-    const fetcher = async () => new Response('secret detail', { status: 401 });
+    const rejecting = createFakeBrainConnection({
+      answerTextOf: async () => {
+        throw new AuthenticationExpiredError();
+      },
+    });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher,
+        brain: rejecting,
         directory: target,
         fileSystem,
         digest: SHA256_RECORD_DIGEST,
@@ -609,19 +605,24 @@ describe('command line and session', () => {
 
   it('takes the server address and token from the environment and refuses a missing one', () => {
     const environment = fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL, [EnvironmentVariable.Token]: TOKEN } });
-    expect(sessionFromEnvironment({ environment })).toEqual(SESSION);
-    expect(() => sessionFromEnvironment({ environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL } }) })).toThrow(
-      'AKASHA_TOKEN is not set',
-    );
-    expect(() => sessionFromEnvironment({ environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Token]: TOKEN } }) })).toThrow(
-      'AKASHA_URL is not set',
-    );
+    expect(sessionFromEnvironment({ environment, oauthClient: oauthClientOf() })).toEqual(SESSION);
+    expect(() =>
+      sessionFromEnvironment({
+        environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL } }),
+        oauthClient: oauthClientOf(),
+      }),
+    ).toThrow('AKASHA_TOKEN is not set');
+    expect(() =>
+      sessionFromEnvironment({
+        environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Token]: TOKEN } }),
+        oauthClient: oauthClientOf(),
+      }),
+    ).toThrow('AKASHA_URL is not set');
   });
 });
 
 const SPLIT_SOURCE_TEXT = 'Contrato com "cláusulas" e quebras de linha\n'.repeat(40);
 const MAX_ACCEPTED_PAGE_LIMIT = 4;
-const OUTPUT_TOO_LARGE_STATUS = 500;
 
 describe('akasha export reads split sources back and adapts an oversized page', () => {
   it('joins a source split across pages back whole, and counts it once', async () => {
@@ -638,9 +639,9 @@ describe('akasha export reads split sources back and adapts an oversized page', 
         ? [splitBy({ text: SPLIT_SOURCE_TEXT.slice(0, cut), offset: 0 }), splitBy({ text: SPLIT_SOURCE_TEXT.slice(cut), offset: cut })]
         : [record],
     );
+    const server = createFakeServer({ records, announced: FAKE_RECORDS });
     await runExport({
-      session: SESSION,
-      fetcher: createFakeServer({ records, announced: FAKE_RECORDS }).fetcher,
+      brain: server.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -661,16 +662,16 @@ describe('akasha export reads split sources back and adapts an oversized page', 
   it('halves the page limit when the server answers that the output is too large, and finishes the export', async () => {
     const server = createFakeServer({});
     const requestedLimits: number[] = [];
-    const fetcher: Fetcher = async (input, init) => {
-      const body = JSON.parse(String(init?.body)) as { params: { arguments: { limit: number } } };
-      const limit = body.params.arguments.limit;
-      requestedLimits.push(limit);
-      if (limit > MAX_ACCEPTED_PAGE_LIMIT) return new Response(OUTPUT_TOO_LARGE_TEXT, { status: OUTPUT_TOO_LARGE_STATUS });
-      return server.fetcher(input, init);
-    };
+    const brain = createFakeBrainConnection({
+      answerTextOf: async (request) => {
+        const limit = Number(request.toolArguments.limit);
+        requestedLimits.push(limit);
+        if (limit > MAX_ACCEPTED_PAGE_LIMIT) throw new Error(OUTPUT_TOO_LARGE_TEXT);
+        return server.brain.callToolText(request);
+      },
+    });
     const manifest = await runExport({
-      session: SESSION,
-      fetcher,
+      brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,
@@ -702,15 +703,16 @@ describe('akasha export reads split sources back and adapts an oversized page', 
     ];
     const server = createFakeServer({ records, announced: FAKE_RECORDS });
     let requestCount = 0;
-    const failsOnSecondPage: Fetcher = async (input, init) => {
-      requestCount += 1;
-      if (requestCount === 2) throw new Error('connection reset');
-      return server.fetcher(input, init);
-    };
+    const failsOnSecondPage = createFakeBrainConnection({
+      answerTextOf: async (request) => {
+        requestCount += 1;
+        if (requestCount === 2) throw new Error('connection reset');
+        return server.brain.callToolText(request);
+      },
+    });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: failsOnSecondPage,
+        brain: failsOnSecondPage,
         directory: target,
         fileSystem,
         digest: SHA256_RECORD_DIGEST,
@@ -721,8 +723,7 @@ describe('akasha export reads split sources back and adapts an oversized page', 
       }),
     ).rejects.toThrow('connection reset');
     await runExport({
-      session: SESSION,
-      fetcher: createFakeServer({ records, announced: FAKE_RECORDS }).fetcher,
+      brain: server.brain,
       directory: target,
       fileSystem,
       digest: SHA256_RECORD_DIGEST,

@@ -10,10 +10,7 @@ import {
 } from '@akasha/core';
 import { boxVisibilitySql } from './box-scope-sql';
 import { firstRowOf } from './first-row';
-
-type SourceRow = { groupKey: string; sourceId: string; boxSlug: string };
-type RecordRow = { groupKey: string; boxSlug: string };
-type TotalRow = { total: number };
+import type { SourceRow, RecordRow, TotalRow } from './types/intake-duplicates.types';
 
 const SOURCE_BOX_JOIN = 'FROM sources s JOIN boxes b ON b.id = s.box_id';
 const NOT_IMPORTED_BOX_JOIN = 'FROM not_imported n JOIN boxes b ON b.id = n.box_id';

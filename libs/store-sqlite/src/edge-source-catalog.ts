@@ -2,14 +2,12 @@ import {
   DATABASE_TRUE,
   EvidenceKind,
   type EdgeBacklogCursor,
-  type EdgeBacklogSource,
   type EdgeSourceCatalog,
   type EdgeSourcePlacement,
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
-
-type BacklogSourceRow = Omit<EdgeBacklogSource, 'injectionSuspected'> & { injectionSuspected: number };
+import type { BacklogSourceRow } from './types/edge-source-catalog.types';
 
 const BACKLOG_SELECT = `SELECT s.id AS sourceId, s.ingested_at AS ingestedAt, s.content_hash AS contentHash, s.sensitivity AS sensitivity, s.injection_suspected AS injectionSuspected, q.text AS text
       FROM sources s JOIN enrichment_queue q ON q.source_id = s.id`;

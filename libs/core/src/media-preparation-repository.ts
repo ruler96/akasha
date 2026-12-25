@@ -1,7 +1,7 @@
-import type { LinkableMedia } from './media-job';
+import type { LinkableMedia } from './types/media-job.types';
 import type { MediaPreparationStatus } from './media-preparation';
-import type { InProgressPreparation, MediaPreparationRow, PageBatchProgress } from './media-preparation-statements';
-import type { WriteOperation } from './unit-of-work';
+import type { InProgressPreparation, MediaPreparationRow, PageBatchProgress } from './types/media-preparation-statements.types';
+import type { WriteOperation } from './types/unit-of-work.types';
 
 export type MediaPreparationRepository = {
   preparationOf({ sha256 }: { sha256: string }): Promise<MediaPreparationRow | null>;

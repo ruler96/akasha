@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 import type { ExportRecordKind } from '@akasha/core';
 import { ExportFileName, TEMPORARY_DIRECTORY_PREFIX } from './constants';
 import type { ExportFile } from './export-files';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort } from '@akasha/core';

@@ -1,11 +1,9 @@
-import { DEFAULT_LOCALE, MOVE_SOURCES_MAX_COUNT, PORTUGUESE_LOCALE } from '@akasha/core';
+import { DEFAULT_LOCALE, MOVE_SOURCES_MAX_COUNT, PORTUGUESE_LOCALE, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { Command } from './constants';
 import { createFakeMoveServer } from '../test/fakes/fake-move-server';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { SILENT_PROGRESS } from './progress';
-
-const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'token' };
 
 describe('move command line', () => {
   it('takes a target box and repeated source ids and references', () => {
@@ -27,15 +25,17 @@ describe('runMove', () => {
   it('sends the selection and sums the outcomes, listing failures', async () => {
     const server = createFakeMoveServer();
     const report = await runMove({
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       toBox: 'work-vault',
       sourceIds: ['a'],
       externalReferences: ['notion:1', 'already-there', 'missing'],
       progress: SILENT_PROGRESS,
     });
-    expect(server.requests).toEqual([
-      { toBox: 'work-vault', sourceIds: ['a'], externalReferences: ['notion:1', 'already-there', 'missing'] },
+    expect(server.brain.calls).toEqual([
+      {
+        tool: Tool.MoveSources,
+        arguments: { toBox: 'work-vault', sourceIds: ['a'], externalReferences: ['notion:1', 'already-there', 'missing'] },
+      },
     ]);
     expect(report).toEqual({ moved: 2, unchanged: 1, failures: [{ requested: 'missing', reason: 'Source not found' }] });
     expect(moveReportLines({ report, locale: DEFAULT_LOCALE })).toEqual([
@@ -48,15 +48,14 @@ describe('runMove', () => {
     const server = createFakeMoveServer();
     const sourceIds = Array.from({ length: MOVE_SOURCES_MAX_COUNT + 5 }, (_, index) => `source-${index}`);
     const report = await runMove({
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       toBox: 'work-vault',
       sourceIds,
       externalReferences: [],
       progress: SILENT_PROGRESS,
     });
-    expect(server.requests.map((request) => request.sourceIds.length)).toEqual([MOVE_SOURCES_MAX_COUNT, 5]);
-    expect(server.requests.every((request) => request.externalReferences.length === 0)).toBe(true);
+    expect(server.brain.calls.map((call) => (call.arguments.sourceIds as string[]).length)).toEqual([MOVE_SOURCES_MAX_COUNT, 5]);
+    expect(server.brain.calls.every((call) => call.arguments.externalReferences === undefined)).toBe(true);
     expect(report.moved).toBe(MOVE_SOURCES_MAX_COUNT + 5);
   });
 });

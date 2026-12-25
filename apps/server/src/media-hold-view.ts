@@ -11,8 +11,7 @@ import {
 } from '@akasha/core';
 import { MEDIA_HOLD_MISSING_MESSAGE } from './constants';
 import { fittingBoxOf } from './source-intake';
-
-export type MediaHold = { currentBox: string; floor: Sensitivity; suggestedBox: string | null };
+import type { MediaHold } from './types/media-hold-view.types';
 
 export async function mediaHoldOf({
   intakeRepository,

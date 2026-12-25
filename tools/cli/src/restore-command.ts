@@ -1,4 +1,3 @@
-import { callTool, ToolRefusedError, type Fetcher } from '@akasha/client';
 import { join } from 'node:path';
 import {
   type AnyRestoreRecord,
@@ -12,19 +11,22 @@ import {
   type FileSystem,
   type RecordDigestPort,
   Tool,
+  ToolRefusedError,
+  type BrainConnection,
   type ExportFormat,
+  type Fetcher,
 } from '@akasha/core';
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { CommandFailure } from './command-failure';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
 import { loadState, saveState, type ImportState } from './import-state';
 import { filePathOf, MediaLocationKind, type MediaFile } from './media-file';
 import type { MediaLimits } from './media-client';
 import { uploadFiles } from './media-upload';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 
 export type RestorePreparation = {
   format: ExportFormat | undefined;
@@ -130,8 +132,7 @@ export async function planRestore({
 }
 
 export async function runRestore({
-  session,
-  fetcher,
+  brain,
   preparation,
   state,
   report,
@@ -141,8 +142,7 @@ export async function runRestore({
   lock,
   fileSystem,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   preparation: RestorePreparation;
   state: ImportState;
   report: RestoreReport;
@@ -153,7 +153,7 @@ export async function runRestore({
   fileSystem: FileSystem;
 }): Promise<RestoreReport> {
   const pendingFiles = preparation.files.filter((file) => !state.uploadedMedia.includes(file.sha256));
-  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits, progress, lock, fileSystem });
+  const uploaded = await uploadFiles({ media: brain.media, files: pendingFiles, state, statePath, limits, progress, lock, fileSystem });
   const isRestarting = uploaded.restoreRefused;
   const restarted: ImportState = isRestarting
     ? { ...uploaded, completed: uploaded.completed.filter((key) => !key.startsWith(RESTORE_BATCH_KEY_PREFIX)), restoreRefused: false }
@@ -164,22 +164,22 @@ export async function runRestore({
       const current = await previous;
       const key = batchKeyOf({ index });
       if (current.state.completed.includes(key)) return current;
-      const answer = await callTool({
-        session,
-        fetcher,
-        name: Tool.RestoreRecords,
-        toolArguments: {
-          records: batch,
-          format: preparation.format,
-          isLastBatch: index === preparation.batches.length - 1,
-          restart: index === 0 && isRestarting,
-        },
-        answer: restoreAnswerSchema,
-      }).catch(async (error: unknown) => {
-        if (!(error instanceof ToolRefusedError)) throw error;
-        await saveState({ lock, path: statePath, state: { ...current.state, restoreRefused: true }, fileSystem });
-        throw new CommandFailure({ key: OutputTextKey.RestoreRefused, values: { reason: error.message }, cause: error });
-      });
+      const answer = await brain
+        .callTool({
+          name: Tool.RestoreRecords,
+          toolArguments: {
+            records: batch,
+            format: preparation.format,
+            isLastBatch: index === preparation.batches.length - 1,
+            restart: index === 0 && isRestarting,
+          },
+          parse: (value) => restoreAnswerSchema.parse(value),
+        })
+        .catch(async (error: unknown) => {
+          if (!(error instanceof ToolRefusedError)) throw error;
+          await saveState({ lock, path: statePath, state: { ...current.state, restoreRefused: true }, fileSystem });
+          throw new CommandFailure({ key: OutputTextKey.RestoreRefused, values: { reason: error.message }, cause: error });
+        });
       const next = { ...current.state, completed: [...current.state.completed, key] };
       await saveState({ lock, path: statePath, state: next, fileSystem });
       progress.update({

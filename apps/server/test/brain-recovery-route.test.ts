@@ -7,9 +7,21 @@ import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMetho
 import { serverPortsOf } from '../src/index';
 import { handleBrainRecoveryOperator } from '../src/brain-recovery-route';
 import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
-import type { RecoveryBrain, RecoveryEvents } from '../src/brain-recovery';
-import type { BrainStub } from '../src/brain-stub';
-import type { ServerPorts } from '../src/server-ports';
+import { type RecoveryBrain, type RecoveryEvents } from '../src/types/brain-recovery.types';
+import { type BrainStub } from '../src/types/brain-stub.types';
+import { type ServerPorts } from '../src/types/server-ports.types';
+import type { PasskeyLibrary } from '../src/passkey-port';
+
+function unusedPasskeyCall(): Promise<never> {
+  return Promise.reject(new Error('the brain recovery route does not use passkeys'));
+}
+
+const unusedPasskeyLibrary: PasskeyLibrary = {
+  registrationOptionsOf: unusedPasskeyCall,
+  authenticationOptionsOf: unusedPasskeyCall,
+  verifyRegistration: unusedPasskeyCall,
+  verifyAuthentication: unusedPasskeyCall,
+};
 import { createOwner, type TestOwner } from './owners';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
@@ -65,6 +77,7 @@ function fakePortsOf({
     ...serverPortsOf({ env: testEnvironment }),
     operatorToken,
     recoveryEvents: events,
+    passkeys: unusedPasskeyLibrary,
     brainOf: () => fakeBrainOf({ calls, behaviour }) as unknown as BrainStub,
   };
 }
