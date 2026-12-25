@@ -2,6 +2,7 @@ import { DIRECTORY_MODE, EnvironmentVariable, FILE_MODE, recordsOfKind, type Exp
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
+  AuthenticationExpiredError,
   CURRENT_EXPORT_FORMAT,
   ExportRecordKind,
   MediaPreparationStatus,
@@ -23,7 +24,7 @@ import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 import { sessionFromEnvironment } from './session';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
-import { createFakeBrainConnection } from '../../../libs/core/test/fake-brain-connection';
+import { createFakeBrainConnection } from '@akasha/core/test-support';
 
 type WriteTextRequest = Parameters<FileSystem['writeText']>[0];
 type ModeRequest = Parameters<FileSystem['setMode']>[0];
@@ -283,7 +284,7 @@ describe('akasha export', () => {
       resume: false,
       progress: SILENT_PROGRESS,
     });
-    expect(server.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
+    expect(server.brain.calls.map((call) => call.arguments.cursor)).toEqual([undefined, '4', '8', '12']);
   });
 
   it('asks the port for 600 on every file and 700 on every directory', async () => {
@@ -347,7 +348,7 @@ describe('akasha export', () => {
       resume: true,
       progress: SILENT_PROGRESS,
     });
-    expect(resumed.requests.map((request) => request.cursor)).toEqual(['4', '8', '12']);
+    expect(resumed.brain.calls.map((call) => call.arguments.cursor)).toEqual(['4', '8', '12']);
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
     expect(await listNamesOf({ path: workspace })).toEqual(['export']);
   });
@@ -366,7 +367,7 @@ describe('akasha export', () => {
       resume: false,
       progress: SILENT_PROGRESS,
     });
-    expect(fresh.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
+    expect(fresh.brain.calls.map((call) => call.arguments.cursor)).toEqual([undefined, '4', '8', '12']);
     expect(await listNamesOf({ path: workspace })).toEqual(['export']);
   });
 
@@ -403,7 +404,7 @@ describe('akasha export', () => {
       resume: true,
       progress: SILENT_PROGRESS,
     });
-    expect(resumed.requests.map((request) => request.cursor)).toEqual(['12']);
+    expect(resumed.brain.calls.map((call) => call.arguments.cursor)).toEqual(['12']);
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
   });
 
@@ -508,7 +509,7 @@ describe('akasha export', () => {
         progress: SILENT_PROGRESS,
       }),
     ).rejects.toThrow('more records of a kind than the server announced');
-    expect(server.requests).toHaveLength(1);
+    expect(server.brain.calls).toHaveLength(1);
     expect(await listNamesOf({ path: workspace })).toEqual([]);
   });
 
@@ -575,6 +576,27 @@ describe('akasha export', () => {
         progress: SILENT_PROGRESS,
       }),
     ).rejects.toThrow('Invalid export cursor');
+  });
+
+  it('fails on a rejected token without echoing the body', async () => {
+    const rejecting = createFakeBrainConnection({
+      answerTextOf: async () => {
+        throw new AuthenticationExpiredError();
+      },
+    });
+    await expect(
+      runExport({
+        session: SESSION,
+        fetcher: async () => new Response('secret detail', { status: 401 }),
+        brain: rejecting,
+        directory: target,
+        fileSystem,
+        force: false,
+        withMedia: false,
+        resume: false,
+        progress: SILENT_PROGRESS,
+      }),
+    ).rejects.toThrow('Server answered 401');
   });
 });
 

@@ -1,7 +1,7 @@
 import { type Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, Tool, type BrainConnection } from '@akasha/core';
-import { createFakeBrainConnection } from '../../../../libs/core/test/fake-brain-connection';
+import { createFakeBrainConnection } from '@akasha/core/test-support';
 
 export const ORIGIN = 'https://akasha.example';
 export const CLIENT_IDENTIFIER = 'client-1';

@@ -298,11 +298,18 @@ describe('akasha import --plan', () => {
     expect(report.estimatedVerifyUsd).toBeCloseTo(0.0432, 3);
   });
 
+  it('tells the user to rerun when the server answers 401', async () => {
+    await writePlan({ lines: [lineOf({ reference: 'a' })] });
+    await expect(executeImport({ server: createFakeImportServer({ expireAfterBatches: 0 }) })).rejects.toThrow(
+      'run the same command again',
+    );
+  });
+
   it('resumes from the state file after the token expires, with the file private', async () => {
     const lines = Array.from({ length: IMPORT_BATCH_MAX_ITEMS + 5 }, (_, index) => lineOf({ reference: `ref-${index}` }));
     await writePlan({ lines });
     const expiring = createFakeImportServer({ expireAfterBatches: 1 });
-    await expect(executeImport({ server: expiring })).rejects.toThrow('The token has expired');
+    await expect(executeImport({ server: expiring })).rejects.toThrow('run the same command again');
     expect(importCalls({ server: expiring })).toEqual([IMPORT_BATCH_MAX_ITEMS, 5]);
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
     expect(modeRequests).toContainEqual({ path: `${statePath}.tmp`, mode: FILE_PERMISSIONS });

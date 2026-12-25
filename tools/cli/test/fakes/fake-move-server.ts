@@ -1,6 +1,6 @@
 import { type Fetcher } from '@akasha/client';
 import { MoveOutcome, type BrainConnection } from '@akasha/core';
-import { createFakeBrainConnection } from '../../../../libs/core/test/fake-brain-connection';
+import { createFakeBrainConnection } from '@akasha/core/test-support';
 import { answeredResponseOf, toolRequestOf, type ToolRequest } from './tool-envelope';
 
 type FakeMoveRequest = { toBox: string; sourceIds: string[]; externalReferences: string[] };

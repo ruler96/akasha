@@ -17,9 +17,8 @@ import {
   RelationKind,
   Sensitivity,
   Tool,
-  type BrainConnection,
 } from '@akasha/core';
-import { createFakeBrainConnection } from '../../../../libs/core/test/fake-brain-connection';
+import { createFakeBrainConnection } from '@akasha/core/test-support';
 import { toolRequestOf, type ToolRequest } from './tool-envelope';
 
 export const TOKEN = 'test-token';
@@ -204,11 +203,7 @@ export function countsOf({ records }: { records: ExportedRecord[] }): Record<Exp
   ) as Record<ExportRecordKind, number>;
 }
 
-export type FakeServer = {
-  fetcher: Fetcher;
-  brain: BrainConnection;
-  requests: { cursor: string | null }[];
-};
+export type FakeServer = { fetcher: Fetcher; brain: ReturnType<typeof createFakeBrainConnection> };
 
 export function createFakeServer({
   records = FAKE_RECORDS,
@@ -219,10 +214,8 @@ export function createFakeServer({
   announced?: ExportedRecord[];
   media?: Record<string, string>;
 }): FakeServer {
-  const requests: FakeServer['requests'] = [];
   async function answerTextOf({ toolArguments }: ToolRequest): Promise<string> {
     const cursor = typeof toolArguments.cursor === 'string' ? toolArguments.cursor : null;
-    requests.push({ cursor });
     const start = cursor === null ? 0 : Number(cursor);
     const end = start + FAKE_PAGE_SIZE;
     return JSON.stringify({
@@ -246,5 +239,5 @@ export function createFakeServer({
       headers: { 'content-type': 'text/event-stream' },
     });
   };
-  return { fetcher, brain: createFakeBrainConnection({ answerTextOf }), requests };
+  return { fetcher, brain: createFakeBrainConnection({ answerTextOf }) };
 }

@@ -215,7 +215,7 @@ describe('akasha import --from-export', () => {
   it('resumes from the state file after the token expires, with the file private', async () => {
     await writeExport({ withMedia: true });
     const expiring = createFakeImportServer({ expireAfterBatches: 1 });
-    await expect(executeRestore({ server: expiring })).rejects.toThrow('The token has expired');
+    await expect(executeRestore({ server: expiring })).rejects.toThrow('run the same command again');
     const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
     expect(statePath.endsWith(EXPORT_STATE_FILE)).toBe(true);
     expect(modeRequests).toContainEqual({ path: `${statePath}.tmp`, mode: FILE_PERMISSIONS });

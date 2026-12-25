@@ -1,6 +1,7 @@
 import { type Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import {
+  AuthenticationExpiredError,
   AttachmentOutcome,
   ToolRefusedError,
   type BrainConnection,
@@ -14,7 +15,7 @@ import {
 } from '@akasha/core';
 import { nodePauseOf } from '../../src/adapters/node-adapters';
 import { NEVER_ABORTED_SIGNAL } from '../../src/constants';
-import { createFakeBrainConnection } from '../../../../libs/core/test/fake-brain-connection';
+import { createFakeBrainConnection } from '@akasha/core/test-support';
 import { answeredResponseOf, toolRequestOf, type ToolRequest } from './tool-envelope';
 
 type FakeImportCall = { name: string; itemCount: number };
@@ -57,7 +58,6 @@ const UPLOAD_PATH = /\/media\/([0-9a-f]{64})\/uploads(?:\/([^/]+)(?:\/(complete|
 const SERVER_ERROR = 500;
 const RESTORE_DISCARDED_MESSAGE =
   'restore session discarded after a refused batch; to start again, send restart: true on the first batch of the new attempt';
-const EXPIRED_MESSAGE = 'The token has expired';
 const EXPIRING_TOOLS: string[] = [Tool.ImportSources, Tool.RestoreRecords];
 const BAD_REQUEST = 400;
 const MEDIA_MIME_PATTERN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;
@@ -236,7 +236,7 @@ export function createFakeImportServer({
   async function answerTextOf(request: ToolRequest): Promise<string> {
     recordCall(request);
     await pauseOf();
-    if (isExpired({ name: request.name })) throw new Error(EXPIRED_MESSAGE);
+    if (isExpired({ name: request.name })) throw new AuthenticationExpiredError();
     return toolAnswerOf(request);
   }
 
