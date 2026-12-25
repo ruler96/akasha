@@ -1,6 +1,6 @@
-import { Domain, Sensitivity } from './contract';
+import { Domain, Sensitivity } from '@akasha/core';
 import { sqlList } from './boxes-schema';
-import { CandidateReason, CandidateStatus, EntityKind, MergeOrigin, ReviewState } from './graph-enums';
+import { CandidateReason, CandidateStatus, EntityKind, MergeOrigin, ReviewState } from '@akasha/core';
 
 const DOMAIN_COLUMN = `domain TEXT NOT NULL CHECK (domain IN (${sqlList({ values: Object.values(Domain) })}))`;
 const SENSITIVITY_COLUMN = `sensitivity TEXT NOT NULL CHECK (sensitivity IN (${sqlList({ values: Object.values(Sensitivity) })}))`;

@@ -1,4 +1,4 @@
-import { SCHEMA_MIGRATIONS } from '@akasha/core';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 
 const SCHEMA_VERSION_TABLE = 'CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL) STRICT';
 const SCHEMA_VERSION_ROW = 'INSERT INTO schema_version (version) SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM schema_version)';

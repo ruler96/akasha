@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
-import { DATABASE_MAX_BOUND_PARAMETERS, SCHEMA_MIGRATIONS, type SqlDatabase, type SqlStatement } from '../src';
+import { DATABASE_MAX_BOUND_PARAMETERS, type SqlDatabase, type SqlStatement } from '@akasha/core';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 
 function assertBoundParameterLimit(statement: SqlStatement): void {
   if (statement.params.length <= DATABASE_MAX_BOUND_PARAMETERS) return;

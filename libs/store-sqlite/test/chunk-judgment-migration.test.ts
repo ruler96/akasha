@@ -1,21 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import {
-  CHUNK_JUDGMENT_SCHEMA_SQL,
-  ChunkKind,
-  Domain,
-  FactStatus,
-  LEGACY_EDGE_ORIGINS_SQL,
-  MediaType,
-  RelationKind,
-  SCHEMA_MIGRATIONS,
-  segmentsOf,
-  UNIFIED_ENTITIES_MIGRATION_SQL,
-} from '@akasha/core';
+import { ChunkKind, Domain, FactStatus, MediaType, RelationKind, segmentsOf } from '@akasha/core';
+import { CHUNK_JUDGMENT_SCHEMA_SQL, LEGACY_EDGE_ORIGINS_SQL } from '../src/chunk-judgment-schema';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
+import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
 import { insertEdgeStatement, intakeStatements } from './frozen/graph-statements-before-unified';
 import { boxIdBySlug, CAREER_BOX, seedBoxes } from './box-fixture';
 import { seedLegacyBoxEntity } from './frozen/legacy-seed';
 import { NOW } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const SOURCE_ID = 'source-legacy';
 
