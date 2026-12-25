@@ -28,7 +28,7 @@ import { uploadFiles } from './media-upload';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressReporter } from './progress';
 import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 
 export enum ImportSourceKind {

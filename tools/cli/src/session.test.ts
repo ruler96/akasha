@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
 import { nodeRetryAdapters } from './adapters/node-adapters';
 import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, providerFetcherOf, type Fetcher } from '@akasha/client';
 import { brainConnectionOf } from '../test/adapters/brain-connection';
@@ -7,8 +7,8 @@ import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGI
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createFakeSessionLog } from '../test/fakes/fake-session-log';
 import { SESSION_LOCK_TIMEOUT_MILLISECONDS, HTTP_OK } from './auth-constants';
-import { KeychainWriteOutcome, LockState } from './session-log';
-import { createTemporaryLock } from '../test/fakes/fake-session-lock';
+import { createSerialLock } from '../test/fakes/fake-session-lock';
+import { createTemporaryLock } from '../test/adapters/temporary-lock';
 import {
   hasEnvironmentToken,
   hasSession,
@@ -18,7 +18,7 @@ import {
   originOfEnvironment,
   sessionFromEnvironment,
 } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 import { fakeRandom } from '../test/fakes/fake-random';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
@@ -36,7 +36,7 @@ function signedInKeychain() {
 let lock: SessionLock;
 
 beforeEach(async () => {
-  lock = await createTemporaryLock({ clock: systemClock.now, random: fakeRandom });
+  lock = createSerialLock();
 });
 
 describe('session', () => {
@@ -255,50 +255,59 @@ describe('session', () => {
     expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
   });
 
-  it('lets two processes open a session at once without either one reusing the rotated refresh token', async () => {
-    const server = createFakeAuthServer();
-    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
-    const keychain = signedInKeychain();
-    const sessions = await Promise.all(
-      [1, 2].map(() =>
-        openSession({
-          clock: systemClock.now,
-          lock,
-          environment: fakeEnvironmentOf({ values: {} }),
-          origin: ORIGIN,
-          keychain,
-          fetcher: server.fetcher,
-        }),
-      ),
-    );
-    expect(server.isGrantRevoked()).toBe(false);
-    expect(new Set(sessions.map(({ session }) => session.token)).size).toBe(2);
-    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
-  });
+  describe.each([
+    { name: 'the file lock', createLock: () => createTemporaryLock({ clock: systemClock.now, random: fakeRandom }) },
+    { name: 'a serialized lock', createLock: async () => createSerialLock() },
+  ])('two processes on $name', ({ createLock }) => {
+    beforeEach(async () => {
+      lock = await createLock();
+    });
 
-  it('keeps the grant alive when two processes refresh after their access tokens expire', async () => {
-    const server = createFakeAuthServer();
-    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
-    const keychain = signedInKeychain();
-    const opened = await Promise.all(
-      [1, 2].map(() =>
-        openSession({
-          clock: systemClock.now,
-          lock,
-          environment: fakeEnvironmentOf({ values: {} }),
-          origin: ORIGIN,
-          keychain,
-          fetcher: server.fetcher,
-        }),
-      ),
-    );
-    server.revokeAccessTokens();
-    const texts = await Promise.all(
-      opened.map(({ session, fetcher }) => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })),
-    );
-    expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
-    expect(server.isGrantRevoked()).toBe(false);
-    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+    it('lets two processes open a session at once without either one reusing the rotated refresh token', async () => {
+      const server = createFakeAuthServer();
+      server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+      const keychain = signedInKeychain();
+      const sessions = await Promise.all(
+        [1, 2].map(() =>
+          openSession({
+            clock: systemClock.now,
+            lock,
+            environment: fakeEnvironmentOf({ values: {} }),
+            origin: ORIGIN,
+            keychain,
+            fetcher: server.fetcher,
+          }),
+        ),
+      );
+      expect(server.isGrantRevoked()).toBe(false);
+      expect(new Set(sessions.map(({ session }) => session.token)).size).toBe(2);
+      expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+    });
+
+    it('keeps the grant alive when two processes refresh after their access tokens expire', async () => {
+      const server = createFakeAuthServer();
+      server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+      const keychain = signedInKeychain();
+      const opened = await Promise.all(
+        [1, 2].map(() =>
+          openSession({
+            clock: systemClock.now,
+            lock,
+            environment: fakeEnvironmentOf({ values: {} }),
+            origin: ORIGIN,
+            keychain,
+            fetcher: server.fetcher,
+          }),
+        ),
+      );
+      server.revokeAccessTokens();
+      const texts = await Promise.all(
+        opened.map(({ session, fetcher }) => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })),
+      );
+      expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
+      expect(server.isGrantRevoked()).toBe(false);
+      expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+    });
   });
 });
 
