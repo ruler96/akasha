@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Domain, Sensitivity, VerificationDecodeStatus, VerificationLanguage, systemClock } from '@akasha/core';
 import { typeSafeAnswerCallerOf } from './typesafe-verifier-adapter';
 import { domainQuestionId } from './jev';
-import { JevQuestion, JevQuestionType } from '../constants';
+import { JevQuestion, JevQuestionType } from './jev-questions';
 
 const ANSWERS_RESPONSE = JSON.stringify({
   model: 'jev-1.14.0',
