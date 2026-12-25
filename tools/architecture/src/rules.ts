@@ -461,17 +461,52 @@ export function compositionRootsOf({
   return [...new Set(roots)].sort();
 }
 
+const TYPES_SUBPATH = 'types';
+
+export function typesSpecifiersOf({ manifests }: { manifests: ManifestEntry[] }): string[] {
+  return manifests.flatMap(({ file, text }) => {
+    const { name, exports: exportsField } = JSON.parse(text) as { name: string; exports?: Record<string, string> };
+    if (exportsField === undefined) return [];
+    const target = exportsField[`./${TYPES_SUBPATH}`];
+    if (target === undefined) return [];
+    const targetFile = posix.normalize(posix.join(dirname(file), target));
+    if (!TYPES_FOLDER_PATTERN.test(targetFile) || !targetFile.endsWith(TYPES_FILE_SUFFIX)) return [];
+    return [`${name}/${TYPES_SUBPATH}`];
+  });
+}
+
+function isTypeOnlyTypesImport({
+  file,
+  text,
+  specifier,
+  typesSpecifiers,
+}: {
+  file: string;
+  text: string;
+  specifier: string;
+  typesSpecifiers: string[];
+}): boolean {
+  return typesSpecifiers.includes(specifier) && !valueModuleSpecifiersOf({ file, text }).includes(specifier);
+}
+
 export function deepImportViolationsOf({
   file,
   text,
   compositionRoots,
+  typesSpecifiers = [],
 }: {
   file: string;
   text: string;
   compositionRoots: string[];
+  typesSpecifiers?: string[];
 }): Violation[] {
   return moduleSpecifiersOf({ file, text })
-    .filter((specifier) => isDeepWorkspaceImport({ specifier }) && !isAllowedDeepImport({ file, specifier, compositionRoots }))
+    .filter(
+      (specifier) =>
+        isDeepWorkspaceImport({ specifier }) &&
+        !isAllowedDeepImport({ file, specifier, compositionRoots }) &&
+        !isTypeOnlyTypesImport({ file, text, specifier, typesSpecifiers }),
+    )
     .map((specifier) => ({ file, rule: Rule.DeepImportAdaptersOnly, detail: specifier }));
 }
 
@@ -1030,13 +1065,26 @@ function isAllowedPackage({ name, allowed }: { name: string; allowed: string[] }
   return name.startsWith(WORKSPACE_SCOPE) || allowed.includes(name);
 }
 
-function moduleSpecifiersOf({ file, text }: { file: string; text: string }): string[] {
+type ModuleSpecifierDeclaration = { specifier: string; isTypeOnly: boolean };
+
+function moduleSpecifierDeclarationsOf({ file, text }: { file: string; text: string }): ModuleSpecifierDeclaration[] {
   return descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => {
-    if (ts.isCallExpression(node)) return dynamicImportOf({ call: node });
+    if (ts.isCallExpression(node)) return dynamicImportOf({ call: node }).map((specifier) => ({ specifier, isTypeOnly: false }));
     if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return [];
     if (node.moduleSpecifier === undefined || !ts.isStringLiteral(node.moduleSpecifier)) return [];
-    return [node.moduleSpecifier.text];
+    const isTypeOnly = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly === true : node.isTypeOnly;
+    return [{ specifier: node.moduleSpecifier.text, isTypeOnly }];
   });
+}
+
+function moduleSpecifiersOf({ file, text }: { file: string; text: string }): string[] {
+  return moduleSpecifierDeclarationsOf({ file, text }).map(({ specifier }) => specifier);
+}
+
+function valueModuleSpecifiersOf({ file, text }: { file: string; text: string }): string[] {
+  return moduleSpecifierDeclarationsOf({ file, text })
+    .filter(({ isTypeOnly }) => !isTypeOnly)
+    .map(({ specifier }) => specifier);
 }
 
 function dynamicImportOf({ call }: { call: ts.CallExpression }): string[] {
@@ -2155,6 +2203,7 @@ export function checkRepository({ root }: { root: string }): Report {
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
   });
   const adapterDirectories = adapterDirectoriesOf({ manifests });
+  const typesSpecifiers = typesSpecifiersOf({ manifests });
   const siblingHelpers = siblingHelperNamesOf({ sources, domainPortNames });
   const violations = [
     ...helperImportViolationsOf({ sources, domainPortNames }),
@@ -2187,6 +2236,7 @@ export function checkRepository({ root }: { root: string }): Report {
           siblingHelpers,
           compositionRoots,
           durableObjectClassNames,
+          typesSpecifiers,
         }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
@@ -2222,6 +2272,7 @@ function typeScriptViolationsOf({
   siblingHelpers,
   compositionRoots,
   durableObjectClassNames,
+  typesSpecifiers,
 }: {
   file: string;
   text: string;
@@ -2235,11 +2286,12 @@ function typeScriptViolationsOf({
   siblingHelpers: Map<string, string[]>;
   durableObjectClassNames: string[];
   compositionRoots: string[];
+  typesSpecifiers: string[];
 }): Violation[] {
   const siblingHelperNames = helperNamesForFile({ file, siblingHelpers });
   return [
     ...importViolationsOf({ file, text, packageDirs }),
-    ...deepImportViolationsOf({ file, text, compositionRoots }),
+    ...deepImportViolationsOf({ file, text, compositionRoots, typesSpecifiers }),
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
