@@ -65,6 +65,7 @@ describe('withSpendCap', () => {
           return verdict;
         },
         estimateCostUsd: () => 0,
+        costOfUsage: () => 0,
       },
     };
   }

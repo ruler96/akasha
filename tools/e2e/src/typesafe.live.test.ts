@@ -1,9 +1,4 @@
-import {
-  systemClock,
-  VerificationLanguage,
-  VerificationVerdictStatus,
-  ProviderFailureKind,
-} from '@akasha/core';
+import { systemClock, VerificationLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { sourceVerifierOf } from '../../../apps/server/src/adapters/source-verifier-adapter';

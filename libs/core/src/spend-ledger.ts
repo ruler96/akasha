@@ -60,6 +60,7 @@ export function withSpendCap({ verifier, spend }: { verifier: Verifier; spend: S
       return verifier.verify({ text, language });
     },
     estimateCostUsd: verifier.estimateCostUsd,
+    costOfUsage: verifier.costOfUsage,
   };
 }
 

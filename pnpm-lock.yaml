@@ -324,9 +324,6 @@ importers:
       '@akasha/free-port':
         specifier: workspace:*
         version: link:../../libs/free-port
-      '@akasha/jev-client':
-        specifier: workspace:*
-        version: link:../../libs/jev-client
       '@akasha/processors':
         specifier: workspace:*
         version: link:../../libs/processors

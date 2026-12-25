@@ -1835,7 +1835,7 @@ const CONTRACT_SUITE_EXCLUSIONS: { file: string; reason: string }[] = [
   { file: 'tools/cli/test/fakes/fake-server.ts', reason: 'HTTP test double for command-level tests' },
   { file: 'tools/cli/test/fakes/fake-verify-server.ts', reason: 'HTTP test double for command-level verify tests' },
   { file: 'tools/recall-eval/src/fake-mcp.ts', reason: 'MCP test server for recall evaluation' },
-  { file: 'tools/e2e/src/fake-jev-answers.ts', reason: 'JEV answers fixture for the end-to-end run' },
+  { file: 'tools/e2e/src/verifier-fake-answers.ts', reason: 'Verifier answers fixture for the end-to-end run' },
   {
     file: 'tools/cli/test/fakes/fake-media-preparer.ts',
     reason: 'MediaPreparer fake with no contract suite yet; the real preparer needs ffmpeg',

@@ -2,7 +2,7 @@ import { JEV_ERROR_EXCERPT_MAX_LENGTH } from '../constants';
 import { decisionWithRefusalRetry, runJev, type JevTransport } from './jev-client';
 import { buildJevBody, decideByJev } from './jev';
 import { failureKindOfError } from './jev-failure';
-import { TypeSafeStatusError } from './typesafe';
+import { jevCostUsd, TypeSafeStatusError } from './typesafe';
 import { estimateVerifyUsd, verificationRequestCostUsd, type VerifiableItem } from './verification-cost';
 import { z } from 'zod';
 import {
@@ -51,6 +51,7 @@ export function typeSafeVerifierOf({
         maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
       }),
     estimateCostUsd: ({ texts, language }) => verificationRequestCostUsd({ texts, questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
+    costOfUsage: ({ inputTokens }) => jevCostUsd({ inputTokens }),
   };
 }
 

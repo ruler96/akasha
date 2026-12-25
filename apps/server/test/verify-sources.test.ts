@@ -15,7 +15,7 @@ import { queryBrain, withBrain } from './brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
-import { RENDEZVOUS_MARKER } from './typesafe-fake';
+import { RENDEZVOUS_MARKER } from './verifier-fake';
 
 const FIFTY_SECONDS_MILLISECONDS = 50_000;
 
@@ -232,10 +232,7 @@ describe('verify_sources', () => {
     expect(toolError(await callTool({ token, name: Tool.ImportSources, args: { items: [item] } }))).toBeNull();
     const result = await verify({ token, args: { maxSources: 1, dryRun: true, includeUnrecorded: true } });
     const stored = 'First line\nSecond line';
-    expect(result.estimatedUsd).toBeCloseTo(
-      estimateCostUsd({ texts: [stored], language: VerificationLanguage.Portuguese }),
-      10,
-    );
+    expect(result.estimatedUsd).toBeCloseTo(estimateCostUsd({ texts: [stored], language: VerificationLanguage.Portuguese }), 10);
   });
 
   it('answers that a verification is already running to a concurrent call', async () => {
