@@ -1,23 +1,21 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { promisify } from 'node:util';
-import { freePortFinderOf } from '@akasha/free-port';
+import { resolve, join } from 'node:path';
 import {
+  MediaType,
   AgentRole,
   ImportOutcome,
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NO_READABLE_TEXT_REASON,
   MediaJobStatus,
-  MediaType,
   systemClock,
   Tool,
   type SearchOutcome,
 } from '@akasha/core';
-import { httpFetchOf, pauseOf } from './adapters/node-adapters';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { createReadStream } from 'node:fs';
+import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { freePortFinderOf } from '@akasha/free-port';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
 import {
   ANIMATED_GIF_FIXTURE,
@@ -46,7 +44,6 @@ import {
   JPEG_MIME,
   JSON_TYPE,
   KEEP_FLAG,
-  KIBIBYTE,
   MANIFEST_FILE_NAME,
   MARKER_TERM,
   MEBIBYTE,
@@ -66,7 +63,6 @@ import {
   PART_SEARCH_LIMIT,
   PNG_MIME,
   REPOSITORY_DIRECTORY,
-  SAMPLE_INTERVAL_MILLISECONDS,
   SCANNED_IN_ZIP_FIXTURE,
   SCANNED_LONG_FIXTURE,
   SCANNED_LONG_PAGE_COUNT,
@@ -78,7 +74,6 @@ import {
   STATE_PREFIX,
   STATUS_POLL_ATTEMPTS,
   STATUS_POLL_MILLISECONDS,
-  STAT_UNITS,
   TEXT_LAYER_FIXTURE,
   TEXT_LAYER_MIN_PARTS,
   TOTALITY_FLAG,
@@ -87,16 +82,17 @@ import {
   type TotalityEntry,
   VOICE_NOTE_FIXTURE,
   VOICE_NOTE_SPEECH_CHUNK_COUNT,
-  WORKERD_COMMAND,
 } from './run-constants';
-
-const httpFetch = httpFetchOf();
-
-const pause = pauseOf();
-
-const pauseSignal = new AbortController().signal;
-
-const execute = promisify(execFile);
+import {
+  containerMebibytes,
+  execute,
+  httpFetch,
+  pause,
+  pauseSignal,
+  runningContainers,
+  startSampler,
+  workerMebibytes,
+} from './run-processes';
 
 const [PORT, INSPECTOR_PORT] = await freePortFinderOf().freePorts({ count: 2 });
 
@@ -125,68 +121,6 @@ async function readPart({ path, from, length }: { path: string; from: number; le
   await handle.read(buffer, 0, length, from);
   await handle.close();
   return buffer;
-}
-
-async function processRows(): Promise<{ pid: number; parent: number; rss: number; command: string }[]> {
-  const { stdout } = await execute('ps', ['-A', '-o', 'pid=,ppid=,rss=,comm=']);
-  return stdout
-    .split('\n')
-    .map((line) => line.trim().split(/\s+/))
-    .filter((columns) => columns.length >= 4)
-    .map(([pid, parent, rss, ...command]) => ({ pid: Number(pid), parent: Number(parent), rss: Number(rss), command: command.join(' ') }));
-}
-
-function descendantsOf({ rows, rootPid }: { rows: Awaited<ReturnType<typeof processRows>>; rootPid: number }): number[] {
-  const expand = (known: number[]): number[] => {
-    const next = [...new Set([...known, ...rows.filter((row) => known.includes(row.parent)).map((row) => row.pid)])];
-    return next.length === known.length ? known : expand(next);
-  };
-  return expand([rootPid]);
-}
-
-async function workerMebibytes({ rootPid }: { rootPid: number }): Promise<number> {
-  const rows = await processRows();
-  const family = descendantsOf({ rows, rootPid });
-  const kibibytes = rows.filter((row) => family.includes(row.pid) && row.command.includes(WORKERD_COMMAND)).map((row) => row.rss);
-  return Math.max(0, ...kibibytes) / KIBIBYTE;
-}
-
-async function runningContainers(): Promise<string[]> {
-  const { stdout } = await execute('docker', ['ps', '--format', '{{.ID}}']);
-  return stdout.split('\n').filter((identifier) => identifier !== '');
-}
-
-async function containerMebibytes({ identifiers }: { identifiers: string[] }): Promise<number> {
-  if (identifiers.length === 0) return 0;
-  const { stdout } = await execute('docker', ['stats', '--no-stream', '--format', '{{.MemUsage}}', ...identifiers]);
-  const usages = stdout
-    .split('\n')
-    .filter((line) => line !== '')
-    .map((line) => {
-      const match = /^([\d.]+)([A-Za-z]+)/.exec(line);
-      if (match === null) throw new Error(`Unreadable memory usage: ${line}`);
-      const [, amount, unit] = match;
-      if (amount === undefined || unit === undefined || STAT_UNITS[unit] === undefined) throw new Error(`Unreadable memory usage: ${line}`);
-      return Number(amount) * STAT_UNITS[unit];
-    });
-  return Math.max(0, ...usages);
-}
-
-function startSampler({ sample }: { sample: () => Promise<number> }): { stop: () => Promise<number> } {
-  const state = { peak: 0, running: true };
-  const loop = (async () => {
-    while (state.running) {
-      state.peak = Math.max(state.peak, await sample().catch(() => 0));
-      await pause({ milliseconds: SAMPLE_INTERVAL_MILLISECONDS, signal: pauseSignal });
-    }
-  })();
-  return {
-    stop: async () => {
-      state.running = false;
-      await loop;
-      return state.peak;
-    },
-  };
 }
 
 async function waitForServer(): Promise<void> {
