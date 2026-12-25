@@ -1,5 +1,13 @@
-import { containsTerm, normalizeText, Tool } from '@akasha/core';
-import { TAG_LINE_END, TOKEN_ROUTE, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from '@akasha/client';
+import {
+  containsTerm,
+  normalizeText,
+  Tool,
+  TAG_LINE_END,
+  UNTRUSTED_CLOSING_TAG,
+  UNTRUSTED_NOTICE,
+  UNTRUSTED_OPENING_TAG,
+} from '@akasha/core';
+import { TOKEN_ROUTE } from '@akasha/client';
 import type { Fetcher } from '@akasha/client';
 
 export const FAKE_ORIGIN = 'https://akasha.example';
