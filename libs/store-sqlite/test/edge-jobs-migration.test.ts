@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { EDGE_JOBS_SCHEMA_SQL, EdgeJobState, SCHEMA_MIGRATIONS } from '@akasha/core';
+import { EdgeJobState } from '@akasha/core';
+import { EDGE_JOBS_SCHEMA_SQL } from '../src/edge-jobs-schema';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
 
 const CONTENT_HASH = 'c'.repeat(64);

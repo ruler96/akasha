@@ -2,7 +2,7 @@ import { DATABASE_FALSE, Domain, HandoffAttachmentMime, Sensitivity, type NewHan
 import { describe, expect, it } from 'vitest';
 import { createBoxStatement } from '../src/boxes';
 import { sqlHandoffAttachmentRepository, sqlHandoffRepository, sqlUnitOfWork } from '../src';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const NOW = '2026-12-20T10:00:00.000Z';
 const BOX = 'work-attachments';

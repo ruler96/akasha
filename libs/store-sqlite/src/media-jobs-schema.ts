@@ -1,4 +1,4 @@
-import { MediaJobStatus } from './media-extraction';
+import { MediaJobStatus } from '@akasha/core';
 
 const STATUS_LIST = Object.values(MediaJobStatus)
   .map((status) => `'${status}'`)

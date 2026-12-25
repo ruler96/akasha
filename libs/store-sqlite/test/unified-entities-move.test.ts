@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Domain, SCHEMA_MIGRATIONS, Sensitivity, UNIFIED_ENTITIES_MIGRATION_SQL, newEdgeReviewOf, RelationshipReview } from '@akasha/core';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { Domain, Sensitivity, newEdgeReviewOf, RelationshipReview } from '@akasha/core';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
+import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlSourceMoveRepository } from '../src';
 import { boxIdBySlug } from './box-fixture';
 import { seedTwoBoxPeople } from './unified-entities-fixture';

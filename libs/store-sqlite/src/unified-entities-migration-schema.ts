@@ -1,5 +1,5 @@
-import { Domain, RelationKind, Sensitivity } from './contract';
-import { EXACT_NAME_MIN_TOKENS, SINGLE_TOKEN_COUNT } from './constants';
+import { Domain, RelationKind, Sensitivity } from '@akasha/core';
+import { EXACT_NAME_MIN_TOKENS, SINGLE_TOKEN_COUNT } from '@akasha/core';
 import { sqlList } from './boxes-schema';
 import { edgeOriginKindsViewSql } from './chunk-judgment-schema';
 import {
@@ -16,8 +16,8 @@ import {
   ReviewOrigin,
   ReviewState,
   ValidFromOrigin,
-} from './graph-enums';
-import { foldedNameSql } from './name-fold-sql';
+} from '@akasha/core';
+import { foldedNameSql } from '@akasha/core';
 
 export type LegacyTableNames = {
   entities: string;

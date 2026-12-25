@@ -16,7 +16,7 @@ import {
 import { intakeStatements } from '../src/graph-statements';
 import { CAREER_BOX, CLIENT_BOX, OLD_BOX, boxIdBySlug, seedBoxes, type BoxSeed } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlRoleReadModel } from '../src';
 
 const TEXT = 'First line of the source\nSecond line with details\nThird line closes it';

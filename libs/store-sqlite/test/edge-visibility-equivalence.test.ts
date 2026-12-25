@@ -9,7 +9,7 @@ import {
   type ChunkJudgment,
 } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlUnitOfWork } from '../src';
 import { edgeVisibilitySql } from '../src/edge-visibility-sql';
 import { insertEdgeStatement } from '../src/graph-statements';

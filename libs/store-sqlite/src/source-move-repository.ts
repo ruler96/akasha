@@ -1,7 +1,6 @@
 import {
   auditStatement,
   jsonInSql,
-  ownBoxTextSql,
   scopeClause,
   type ChainSource,
   type GrantScope,
@@ -14,6 +13,7 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { ownBoxTextSql } from '../src/cross-box-origin-schema';
 import { nameReferencedSql, sourceReferencedSql } from './unified-name-sql';
 
 const MOVED_ROW_TABLES = ['enrichment_queue', 'source_chunks'];

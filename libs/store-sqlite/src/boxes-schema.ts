@@ -1,6 +1,6 @@
-import { defaultBoxSlug } from './boxes';
-import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
-import { EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, CommitmentStatus } from './graph-enums';
+import { defaultBoxSlug } from '@akasha/core';
+import { Domain, MediaType, RelationKind, Sensitivity } from '@akasha/core';
+import { EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, CommitmentStatus } from '@akasha/core';
 
 export function sqlList({ values }: { values: string[] }): string {
   return values.map((value) => `'${value}'`).join(', ');

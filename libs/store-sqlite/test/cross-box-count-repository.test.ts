@@ -1,7 +1,7 @@
 import { NOW } from './graph-fixture';
 import { Domain, EntityKind, EntityRole, FactStatus, RelationKind, Sensitivity } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
 import { createEntityStatements } from '../src/graph-statements';
 import { createBoxStatement } from '../src/boxes';

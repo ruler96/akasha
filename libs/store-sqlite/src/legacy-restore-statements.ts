@@ -3,18 +3,17 @@ import {
   EntityRole,
   ExportRecordKind,
   FACT_INDEX_SEPARATOR,
-  LEGACY_STAGING_SCHEMA_SQL,
-  LEGACY_STAGING_TABLE_NAMES,
   LegacyExportRecordKind,
   type LegacyRestoreRecord,
-  type LegacyTableNames,
   PREDICATE_SEPARATOR_CHARACTER,
   ReviewOrigin,
   SearchKind,
   type SqlParameter,
   type SqlStatement,
-  unifiedEntitiesMigrationSql,
 } from '@akasha/core';
+import { LEGACY_STAGING_SCHEMA_SQL } from '../src/legacy-staging-schema';
+import { LEGACY_STAGING_TABLE_NAMES } from '../src/restore-legacy-tables';
+import { type LegacyTableNames, unifiedEntitiesMigrationSql } from '../src/unified-entities-migration-schema';
 
 type Scope = { domain: string; sensitivity: string; boxId: number };
 

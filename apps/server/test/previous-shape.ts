@@ -1,4 +1,4 @@
-import { GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL } from '@akasha/core';
+import { GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL } from '@akasha/store-sqlite';
 
 const VERSION_BEFORE_BOXES = 2;
 const PREVIOUS_SHAPE_TABLES = [
