@@ -18,10 +18,10 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
-import { systemPause } from '../src/adapters/pause-adapter';
 import { todayIsoDate } from '../src/time';
 import { defaultBoxIdOf } from './default-boxes';
 import { HASHING_EMBEDDER } from './hashing-embedder';
+import { systemPauseOf } from './adapters/system-pause';
 
 const SEED_INSTANT = '2026-12-01T00:00:00.000Z';
 const SEED_MODEL = 'seed';
@@ -363,7 +363,7 @@ export async function embedEverySource({ database, embedder }: { database: SqlDa
     clock: systemClock,
     embeddings: sqlEmbeddingBackfill({ database }),
     embedder,
-    pause: systemPause,
+    pause: systemPauseOf(),
   });
   if (embeddedCount > 0) await embedEverySource({ database, embedder });
 }

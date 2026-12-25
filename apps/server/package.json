@@ -23,6 +23,7 @@
     "@akasha/jev-client": "workspace:*",
     "@akasha/processors": "workspace:*",
     "@akasha/store-sqlite": "workspace:*",
+    "@akasha/timing": "workspace:*",
     "@cloudflare/workers-oauth-provider": "1.4.2",
     "@modelcontextprotocol/server": "2.4.0",
     "@simplewebauthn/server": "14.2.1",

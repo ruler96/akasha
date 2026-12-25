@@ -77,10 +77,10 @@ import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from '
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { instantOf } from '../src/time';
-import { systemPause } from '../src/adapters/pause-adapter';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { testRandom } from './system-random';
+import { systemPauseOf } from './adapters/system-pause';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -488,7 +488,7 @@ describe('media text extraction', () => {
         return {};
       },
     } as unknown as Ai;
-    await runSlice({ owner, extractor: extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }) });
+    await runSlice({ owner, extractor: extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }) });
     expect(requests).toEqual([]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,
@@ -1688,7 +1688,7 @@ describe('provider error classification', () => {
     const failure = Promise.reject(error);
     failure.catch(() => undefined);
     const ai = { toMarkdown: () => failure } as unknown as Ai;
-    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE });
     return extractor
       .extract({ bytes: new ArrayBuffer(0), mime: PDF_MIME, kind: MediaKind.Document, name: 'a.pdf' })
       .catch((caught: unknown) => caught);

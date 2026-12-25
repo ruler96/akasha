@@ -21,6 +21,7 @@ import {
   type RelationshipReview,
   type Sensitivity,
   CHUNK_EDGE_PROMPT_VERSION,
+  verifierKeyOf,
 } from '@akasha/core';
 import {
   sqlAuditLog,
@@ -76,8 +77,6 @@ import { storedJudgmentPolicyMemoryOf } from './adapters/judgment-policy-memory-
 import { storedOwnerIgnoredChunkKindsOf } from './adapters/owner-ignored-chunk-kinds-adapter';
 import { storedOwnerTimeZoneOf } from './adapters/owner-time-zone-adapter';
 import { storedOwnerRelationshipReviewOf } from './adapters/owner-relationship-review-adapter';
-import { systemPause } from './adapters/pause-adapter';
-import { verifierKeyOf } from './verifier-key';
 import { RateLimiterUnavailableError, ownerLanguageOf } from '@akasha/core';
 import { DirectoryUnavailableError } from './directory';
 import { BrainStore as CoreBrainStore } from './brain-store';
@@ -96,6 +95,7 @@ import {
   OWNER_RELATIONSHIP_REVIEW_KEY,
   SQL_ERROR_CAUSE_ENABLED_VALUE,
 } from './constants';
+import { systemPauseOf } from '@akasha/timing/adapters';
 
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
@@ -156,7 +156,7 @@ export function brainDependenciesOf({
           clock: systemClock,
           url: environment.verifierSystemUrl(),
         }),
-      pause: systemPause,
+      pause: systemPauseOf(),
       recordPaidCall: paidCallRecorderOf({ ledger, provider: verifierSpendProviderOf(), clock: systemClock, ownerTimeZone }),
     }),
     spend: {
@@ -178,7 +178,7 @@ export function brainDependenciesOf({
     clock: systemClock,
     exposeSqlErrorCause,
     random: systemRandom(),
-    pause: systemPause,
+    pause: systemPauseOf(),
     sourceVerifier,
     sourceEmbedder: withEmbeddingSpendCap({ embedder: embedderOf({ ai: env.AI }), spend: embeddingSpend }),
     embeddingSpend,
@@ -216,7 +216,7 @@ export function brainDependenciesOf({
     mediaAlarm: {
       extractor: extractorOf({
         ai: env.AI,
-        pause: systemPause,
+        pause: systemPauseOf(),
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
       }),
       port: preparationPortOf({ env }),
@@ -247,7 +247,7 @@ export class BrainStore extends CoreBrainStore {
 }
 
 export class MediaPreparationDurableContainer extends CoreMediaPreparationContainer {
-  protected readonly pause = systemPause;
+  protected readonly pause = systemPauseOf();
 }
 
 export default {

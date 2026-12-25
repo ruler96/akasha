@@ -1,0 +1,22 @@
+{
+  "name": "@akasha/timing",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./adapters": "./src/adapters/pause-adapter.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@akasha/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vitest": "5.0.5"
+  },
+  "akasha": {
+    "role": "adapter"
+  }
+}

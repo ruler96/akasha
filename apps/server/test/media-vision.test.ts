@@ -18,7 +18,7 @@ import {
 } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { extractorOf } from '../src/index';
-import { systemPause } from '../src/adapters/pause-adapter';
+import { systemPauseOf } from './adapters/system-pause';
 
 type VisionRequest = { chat_template_kwargs?: { enable_thinking?: boolean }; max_completion_tokens?: number };
 
@@ -81,7 +81,7 @@ describe('workers ai vision extraction', () => {
     });
     const text = new TextEncoder().encode('plain words, not a picture');
     await expect(
-      extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInputOf({ bytes: text })),
+      extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInputOf({ bytes: text })),
     ).rejects.toThrow('unrecognized content: text');
     expect(requests).toEqual([]);
   });
@@ -92,7 +92,7 @@ describe('workers ai vision extraction', () => {
     });
     const binary = new Uint8Array([0x00, 0xfe, 0xc3, 0x28, 0x81, 0x00]);
     await expect(
-      extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInputOf({ bytes: binary })),
+      extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInputOf({ bytes: binary })),
     ).rejects.toThrow('unrecognized content: binary');
     expect(requests).toEqual([]);
   });
@@ -103,7 +103,7 @@ describe('workers ai vision extraction', () => {
     });
     const onePixelPng = Uint8Array.from(atob(ONE_PIXEL_PNG_BASE64), (character) => character.charCodeAt(0));
     await expect(
-      extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract({
+      extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract({
         ...imageInputOf({ bytes: onePixelPng }),
         mime: 'image/png',
       }),
@@ -115,7 +115,7 @@ describe('workers ai vision extraction', () => {
     const { ai, requests } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
-    await extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput());
+    await extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput());
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       model: MEDIA_VISION_MODEL,
@@ -128,7 +128,7 @@ describe('workers ai vision extraction', () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
-    expect(await extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).toEqual({
+    expect(await extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).toEqual({
       outcome: ExtractionOutcome.Text,
       text: 'Item 1',
     });
@@ -138,7 +138,7 @@ describe('workers ai vision extraction', () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: '', finish_reason: VisionFinishReason.Stop } }),
     });
-    expect(await extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).toEqual({
+    expect(await extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).toEqual({
       outcome: ExtractionOutcome.NoText,
     });
   });
@@ -147,34 +147,34 @@ describe('workers ai vision extraction', () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: null, finish_reason: VisionFinishReason.Stop } }),
     });
-    expect(await extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).toEqual({
+    expect(await extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).toEqual({
       outcome: ExtractionOutcome.NoText,
     });
   });
 
   it('reports a cut answer as truncated when reasoning used the whole budget and the answer is empty', async () => {
     const { ai } = visionAiReturning({ response: TRUNCATED_BY_REASONING });
-    await expect(extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).rejects.toBeInstanceOf(
-      VisionTruncatedError,
-    );
+    await expect(
+      extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput()),
+    ).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 
   it('reports a cut answer as truncated when the answer is cut at the limit with a null content', async () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: null, finish_reason: VisionFinishReason.Length } }),
     });
-    await expect(extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).rejects.toBeInstanceOf(
-      VisionTruncatedError,
-    );
+    await expect(
+      extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput()),
+    ).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 
   it('reports a cut answer as truncated even with text, so no partial transcript is kept', async () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Length } }),
     });
-    await expect(extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).rejects.toBeInstanceOf(
-      VisionTruncatedError,
-    );
+    await expect(
+      extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput()),
+    ).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 });
 
@@ -197,7 +197,7 @@ describe('workers ai provider calls are bounded', () => {
     vi.useFakeTimers();
     expect(
       await abandonedAt({
-        work: extractorOf({ ai: hangingAi(), pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput()),
+        work: extractorOf({ ai: hangingAi(), pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput()),
       }),
     ).toBe('abandoned');
     vi.useRealTimers();
@@ -205,7 +205,7 @@ describe('workers ai provider calls are bounded', () => {
 
   it('classifies a vision call abandoned at its budget as transient, so the job retries', async () => {
     vi.useFakeTimers();
-    const outcome = extractorOf({ ai: hangingAi(), pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput());
+    const outcome = extractorOf({ ai: hangingAi(), pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput());
     const rejection = outcome.then(
       () => undefined,
       (error: unknown) => error,
@@ -220,7 +220,7 @@ describe('workers ai provider calls are bounded', () => {
     const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
     expect(
       await abandonedAt({
-        work: extractorOf({ ai: hangingAi(), pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(audio),
+        work: extractorOf({ ai: hangingAi(), pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(audio),
       }),
     ).toBe('abandoned');
     vi.useRealTimers();
@@ -236,7 +236,7 @@ describe('workers ai provider calls are bounded', () => {
     };
     expect(
       await abandonedAt({
-        work: extractorOf({ ai: hangingAi(), pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(pdf),
+        work: extractorOf({ ai: hangingAi(), pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(pdf),
       }),
     ).toBe('abandoned');
     vi.useRealTimers();
@@ -246,7 +246,7 @@ describe('workers ai provider calls are bounded', () => {
 describe('workers ai answers are total', () => {
   it('names the missing AI binding instead of failing on an undefined call', async () => {
     await expect(
-      extractorOf({ ai: undefined, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput()),
+      extractorOf({ ai: undefined, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput()),
     ).rejects.toThrow(MEDIA_AI_NOT_CONFIGURED_MESSAGE);
   });
 
@@ -261,12 +261,12 @@ describe('workers ai answers are total', () => {
     const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
     await extractorOf({
       ai,
-      pause: systemPause,
+      pause: systemPauseOf(),
       ownerLanguage: { current: async () => ownerLanguageOf({ locale: 'pt-BR' }) },
     }).extract(audio);
     await extractorOf({
       ai,
-      pause: systemPause,
+      pause: systemPauseOf(),
       ownerLanguage: { current: async () => ownerLanguageOf({ locale: 'en-US' }) },
     }).extract(audio);
     expect(requests.map((body) => body.language)).toEqual([TranscriptionLanguage.Portuguese, TranscriptionLanguage.English]);
@@ -275,21 +275,21 @@ describe('workers ai answers are total', () => {
   it('treats a transcription without text as a malformed answer', async () => {
     const ai = { run: async () => ({}) } as unknown as Ai;
     const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
-    await expect(extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(audio)).rejects.toThrow(
+    await expect(extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(audio)).rejects.toThrow(
       MEDIA_MALFORMED_ANSWER_MESSAGE,
     );
   });
 
   it('treats a vision choice without a message as a malformed answer', async () => {
     const ai = { run: async () => ({ choices: [{ finish_reason: 'stop' }] }) } as unknown as Ai;
-    await expect(extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).rejects.toThrow(
+    await expect(extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).rejects.toThrow(
       MEDIA_MALFORMED_ANSWER_MESSAGE,
     );
   });
 
   it('treats a vision answer whose content is not text as a malformed answer', async () => {
     const ai = { run: async () => ({ choices: [{ finish_reason: 'stop', message: { content: 42 } }] }) } as unknown as Ai;
-    await expect(extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).rejects.toThrow(
+    await expect(extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(imageInput())).rejects.toThrow(
       MEDIA_MALFORMED_ANSWER_MESSAGE,
     );
   });
@@ -302,7 +302,7 @@ describe('workers ai answers are total', () => {
       kind: MediaKind.Document,
       name: 'sha',
     };
-    await expect(extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract(pdf)).rejects.toThrow(
+    await expect(extractorOf({ ai, pause: systemPauseOf(), ownerLanguage: TEST_OWNER_LANGUAGE }).extract(pdf)).rejects.toThrow(
       MEDIA_MALFORMED_ANSWER_MESSAGE,
     );
   });
