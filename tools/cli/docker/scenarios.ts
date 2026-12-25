@@ -1164,7 +1164,8 @@ const REAL_TIFF_BASE64 =
 const REAL_TIFF_MIME = 'image/tiff';
 const REAL_RENDER_ATTEMPTS = 60;
 const REAL_RENDER_POLL_MILLISECONDS = 2_000;
-const REAL_RENDERED_COUNT_PATTERN = new RegExp(`\\b${MediaJobStatus.Rendered} [1-9]`);
+const REAL_RENDERED_COUNT_PATTERN = new RegExp(`\\b${MediaJobStatus.Rendered} (\\d+)`, 'g');
+const REAL_RENDERED_JOBS_ADDED = 1;
 const REAL_LOCALE = PORTUGUESE_LOCALE;
 const PLACEHOLDER_SEPARATOR = /\{(\w+)\}/;
 const REGEX_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
@@ -1209,19 +1210,25 @@ function printedPatternOf({ key, values = {} }: { key: OutputTextKey; values?: P
   return new RegExp(source);
 }
 
+function renderedCountOf({ stdout }: { stdout: string }): number {
+  return [...stdout.matchAll(REAL_RENDERED_COUNT_PATTERN)].map((match) => Number(match[1])).reduce((total, count) => total + count, 0);
+}
+
 async function renderedTiffOf({
   environment,
+  renderedBefore,
   attemptsLeft,
 }: {
   environment: NodeJS.ProcessEnv;
+  renderedBefore: number;
   attemptsLeft: number;
 }): Promise<{ rendered: boolean; lastSeen: string }> {
   const outcome = akasha({ args: ['extraction'], environment });
   const lastSeen = tailOf({ text: outcome.stdout });
-  if (REAL_RENDERED_COUNT_PATTERN.test(outcome.stdout)) return { rendered: true, lastSeen };
+  if (renderedCountOf({ stdout: outcome.stdout }) === renderedBefore + REAL_RENDERED_JOBS_ADDED) return { rendered: true, lastSeen };
   if (attemptsLeft === 0) return { rendered: false, lastSeen };
   await nodePauseOf()({ milliseconds: REAL_RENDER_POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
-  return renderedTiffOf({ environment, attemptsLeft: attemptsLeft - 1 });
+  return renderedTiffOf({ environment, renderedBefore, attemptsLeft: attemptsLeft - 1 });
 }
 
 function realScenarios(): Scenario[] {
@@ -1390,8 +1397,9 @@ function realScenarios(): Scenario[] {
             realLine({ reference: 'photo:render', body: { text: 'render', mediaPaths: [{ path: 'photo.tiff', mime: REAL_TIFF_MIME }] } }),
           ],
         });
+        const renderedBefore = renderedCountOf({ stdout: akasha({ args: ['extraction'], environment: owner() }).stdout });
         const imported = akasha({ args: ['import', '--plan', planPath], environment: owner() });
-        const { rendered, lastSeen } = await renderedTiffOf({ environment: owner(), attemptsLeft: REAL_RENDER_ATTEMPTS });
+        const { rendered, lastSeen } = await renderedTiffOf({ environment: owner(), renderedBefore, attemptsLeft: REAL_RENDER_ATTEMPTS });
         return verdict({
           condition: imported.status === 0 && rendered,
           detail: rendered
