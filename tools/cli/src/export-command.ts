@@ -38,8 +38,6 @@ function assertCountsMatch({ received, announced }: { received: number; announce
 }
 
 export async function runExport({
-  session,
-  fetcher,
   brain,
   directory,
   force,
@@ -49,8 +47,6 @@ export async function runExport({
   fileSystem,
   digest,
 }: {
-  session: Session;
-  fetcher: Fetcher;
   brain: BrainConnection;
   directory: string;
   force: boolean;
@@ -90,7 +86,7 @@ export async function runExport({
       fileSystem,
       digest,
     });
-    if (withMedia) await downloadExportMedia({ session, fetcher, directory, records, progress, fileSystem });
+    if (withMedia) await downloadExportMedia({ media: brain.media, directory, records, progress, fileSystem });
     return manifest;
   } finally {
     await removePartialExport({ path: partialPath, fileSystem });

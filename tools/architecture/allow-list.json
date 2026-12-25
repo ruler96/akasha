@@ -7,13 +7,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/constants.ts",
-    "rule": "host",
-    "detail": "container",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/sha256-hex.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
@@ -154,13 +147,6 @@
     "area": "processors",
     "adr": "0038",
     "removedBy": "L6"
-  },
-  {
-    "file": "tools/benchmark/src/rules-baseline.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
   },
   {
     "file": "tools/cli/docker/scenarios.ts",
