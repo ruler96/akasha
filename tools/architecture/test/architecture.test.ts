@@ -2119,7 +2119,6 @@ describe('adapter placement rule', () => {
   });
 });
 
-const LEDGER_CLASS_NAME = 'LedgerShell';
 const LEDGER_WRANGLER_FIXTURE = ['[[durable_objects.bindings]]', 'name = "LEDGER"', 'class_name = "LedgerShell"'].join('\n');
 
 describe('infra role rule', () => {
@@ -2215,24 +2214,26 @@ describe('infra role rule', () => {
   });
 
   it('lets a composition root declare a Durable Object class that its fixture wrangler binds', () => {
+    const wranglerConfigs = [{ file: 'apps/server/wrangler.toml', text: LEDGER_WRANGLER_FIXTURE }];
     const text = 'export class LedgerShell extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
     expect(
       infraRoleViolationsOf({
         file: 'apps/server/src/index.ts',
         text,
         compositionRoots: TEST_COMPOSITION_ROOTS,
-        durableObjectClassNames: [LEDGER_CLASS_NAME],
+        durableObjectClassNames: durableObjectClassNamesOf({ wranglerConfigs }),
       }),
     ).toEqual([]);
   });
 
   it('flags a Durable Object class named like a bound one but not bound by the fixture wrangler', () => {
+    const wranglerConfigs = [{ file: 'apps/server/wrangler.toml', text: LEDGER_WRANGLER_FIXTURE }];
     const text = 'export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
     const violations = infraRoleViolationsOf({
       file: 'apps/server/src/index.ts',
       text,
       compositionRoots: TEST_COMPOSITION_ROOTS,
-      durableObjectClassNames: [LEDGER_CLASS_NAME],
+      durableObjectClassNames: durableObjectClassNamesOf({ wranglerConfigs }),
     });
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('DurableObjectState')]);
   });
