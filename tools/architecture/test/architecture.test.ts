@@ -2724,6 +2724,14 @@ describe('prompt file rule', () => {
 });
 
 describe('type file rule', () => {
+  it('accepts a types file in the types folder of a test-support source root', () => {
+    const violations = typeFileViolationsOf({
+      file: 'libs/core/test-support/types/planted.types.ts',
+      text: 'export type Planted = { id: string };',
+    });
+    expect(violations).toEqual([]);
+  });
+
   it('flags a types file outside a types folder', () => {
     const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.types.ts', text: 'export type Planted = { id: string };' });
     expect(violations.length).toBe(1);

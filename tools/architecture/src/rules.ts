@@ -1943,7 +1943,7 @@ function adapterContentViolationsOf({
     .map(() => ({ file, rule: Rule.AdapterPromptContent, detail: ADAPTER_CONTENT_DETAIL }));
 }
 
-const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e)\/types\//;
+const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e|test-support)\/types\//;
 const TYPES_FILE_SUFFIX = '.types.ts';
 const PORT_FILE_SUFFIX = '-port.ts';
 const DECLARATION_FILE_SUFFIX = '.d.ts';
