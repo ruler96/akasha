@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
+import { coreSqlViolationsOf, sqlInventoryTableOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   compositionRootsOf,
   adapterDirectoriesOf,
@@ -927,6 +927,29 @@ describe('SQL inventory by storage PR', () => {
   it('gives every SQL-bearing core module a storage PR', () => {
     const unassigned = coreSqlViolationsOf({ root: REPOSITORY_ROOT }).filter(({ file }) => storagePrLabelOf({ file }) === 'unassigned');
     expect(unassigned).toEqual([]);
+  });
+
+  it('prints the sites of each storage PR and the total', () => {
+    const sqlText = "const sql = 'SELECT 1';";
+    const violations = [
+      ...noSqlInCoreViolationsOf({ file: 'libs/core/src/graph-writes.ts', text: sqlText }),
+      ...noSqlInCoreViolationsOf({ file: 'libs/core/src/graph-writes.ts', text: sqlText }),
+      ...noSqlInCoreViolationsOf({ file: 'libs/core/src/brand-new-statements.ts', text: sqlText }),
+    ];
+    expect(sqlInventoryTableOf({ violations }).split('\n')).toEqual([
+      'storage PR     sites',
+      `${'PR 2'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 3'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 4'.padEnd(12)}${'2'.padStart(6)}`,
+      `${'PR 5'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 6'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 7'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 8'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 9'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 10'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'unassigned'.padEnd(12)}${'1'.padStart(6)}`,
+      `${'total'.padEnd(12)}${'3'.padStart(6)}`,
+    ]);
   });
 });
 
