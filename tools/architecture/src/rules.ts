@@ -951,7 +951,7 @@ export function hostViolationsOf({ file, text }: { file: string; text: string })
     .map((detail) => ({ file, rule: Rule.Host, detail }));
 }
 
-const VENDOR_HOST_LIST_FILES = ['libs/processors/src/external-processors.ts', 'libs/processors/src/verifier-url.ts'];
+const VENDOR_HOST_LIST_FILES = ['libs/processors/src/external-processors.ts'];
 const VENDOR_HOST_DETAIL = 'registered vendor host outside an adapter';
 
 export function vendorHostViolationsOf({
