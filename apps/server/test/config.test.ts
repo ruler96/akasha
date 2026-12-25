@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { serverEnvironmentOf } from '../src/adapters/environment';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { storesOf } from './stores';
 import { isExtensionOriginOf } from '../src/configuration';
 
 const COMPLETE_ENV = {
@@ -87,7 +87,7 @@ describe('configuration', () => {
   });
 
   it('fails the server assembly when env.DIRECTORY is missing in the deployment', () => {
-    expect(() => serverStoresOf({ env: { OAUTH_KV: {}, BRAIN: {} } as unknown as Cloudflare.Env })).toThrow('Missing binding: DIRECTORY');
+    expect(() => storesOf({ env: { OAUTH_KV: {}, BRAIN: {} } as unknown as Cloudflare.Env })).toThrow('Missing binding: DIRECTORY');
   });
 });
 

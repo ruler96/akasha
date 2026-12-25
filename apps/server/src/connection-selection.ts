@@ -34,17 +34,6 @@ export function generateApprovalId({ random }: { random: Random }): string {
   return base64UrlOf({ bytes: random.bytes({ length: APPROVAL_ID_BYTES }) });
 }
 
-export enum SelectionOutcome {
-  Stored = 'stored',
-  ApprovalRequired = 'approval_required',
-  BoxNotFound = 'box_not_found',
-}
-
-export type SelectionResult =
-  | { outcome: SelectionOutcome.Stored }
-  | { outcome: SelectionOutcome.BoxNotFound }
-  | { outcome: SelectionOutcome.ApprovalRequired; approvalUrl: string; boxesNeedingApproval: string[] };
-
 export function selectionOfGrant({
   selections,
   grantId,

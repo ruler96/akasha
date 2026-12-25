@@ -1,30 +1,21 @@
 import {
-  connectionBoxStateOf,
   instantOf,
-  redirectHostOf,
-  type AgentRole,
   type ChunkKind,
   type Clock,
-  type ConnectionBoxSelection,
-  type ConnectionBoxState,
-  type OAuthGrant,
-  type OAuthProviderPort,
+  type Connection,
+  type GrantAdministration,
   type RelationshipReview,
   type Sensitivity,
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
-import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
-import { boxesOfSelection, selectionOfGrant, type ConnectionSelectionStore } from '../connection-selection';
+import { CREDENTIAL_ID_PREFIX_LENGTH } from '../constants';
 import type { DirectoryStore } from '../directory';
-import { type AccountCapabilityPort, type Connection, type PasskeyListing, PasskeyRevocation } from '../capabilities';
-
-import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from '../grants';
+import { type AccountCapabilityPort, type PasskeyListing, PasskeyRevocation } from '../capabilities';
 
 type AccountContext = {
   ownerId: string;
   directory: DirectoryStore;
-  connectionSelections: ConnectionSelectionStore;
-  oauth: OAuthProviderPort;
+  grants: GrantAdministration;
   clock: Clock;
 };
 
@@ -39,45 +30,12 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     this.#context = context;
   }
 
-  async #grants(): Promise<OAuthGrant[]> {
-    const { items } = await this.#context.oauth.listUserGrants({ userId: this.#context.ownerId, limit: CONNECTIONS_LIMIT });
-    return items;
+  listConnections(): Promise<Connection[]> {
+    return this.#context.grants.connectionsOf({ ownerId: this.#context.ownerId });
   }
 
-  async #revokeGrantsFrom({ cursor }: { cursor: string | undefined }): Promise<void> {
-    const { oauth, ownerId, connectionSelections } = this.#context;
-    const { items, cursor: nextCursor } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT, cursor });
-    await Promise.all(items.map((grant) => revokeGrantWithBoxes({ oauth, selections: connectionSelections, grantId: grant.id, ownerId })));
-    if (nextCursor === undefined) return;
-    await this.#revokeGrantsFrom({ cursor: nextCursor });
-  }
-
-  async listConnections(): Promise<Connection[]> {
-    const { connectionSelections, ownerId, oauth } = this.#context;
-    const grants = await this.#grants();
-    const selections = await connectionSelections.listSelections({ ownerId });
-    return Promise.all(
-      grants.map(async (grant) => {
-        const selection = selectionOfGrant({ selections, grantId: grant.id });
-        return {
-          grantId: grant.id,
-          clientName: await clientNameOf({ oauth, clientId: grant.clientId }),
-          clientId: grant.clientId,
-          redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
-          role: roleOfGrant({ grant }),
-          createdAt: new Date(grant.createdAt * MILLISECONDS_PER_SECOND).toISOString(),
-          boxes: { state: connectionBoxStateOf({ selection }), boxes: boxesOfSelection({ selection }) },
-        };
-      }),
-    );
-  }
-
-  async revokeConnection({ grantId }: { grantId: string }): Promise<boolean> {
-    const { oauth, connectionSelections, ownerId } = this.#context;
-    const grants = await this.#grants();
-    if (!grants.some((grant) => grant.id === grantId)) return false;
-    await revokeGrantWithBoxes({ oauth, selections: connectionSelections, grantId, ownerId });
-    return true;
+  revokeConnection({ grantId }: { grantId: string }): Promise<boolean> {
+    return this.#context.grants.revokeConnection({ ownerId: this.#context.ownerId, grantId });
   }
 
   async setUserLocale({ locale, timeZone }: { locale: string; timeZone: string }): Promise<void> {
@@ -115,14 +73,14 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     const [match] = matches;
     if (match === undefined || matches.length > 1) return PasskeyRevocation.NotFound;
     if (passkeys.length === SOLE_PASSKEY_COUNT) return PasskeyRevocation.LastPasskey;
-    await this.#revokeGrantsFrom({ cursor: undefined });
+    await this.#context.grants.revokeAllConnections({ ownerId });
     const isDeleted = await directory.deletePasskey({
       ownerId,
       credentialId: match.credentialId,
       at: instantOf({ clock: this.#context.clock }),
     });
     if (!isDeleted) return PasskeyRevocation.LastPasskey;
-    await this.#revokeGrantsFrom({ cursor: undefined });
+    await this.#context.grants.revokeAllConnections({ ownerId });
     return PasskeyRevocation.Revoked;
   }
 }

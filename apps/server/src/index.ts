@@ -62,6 +62,7 @@ import { mediaBlobStoreOf } from './adapters/media-blob-store';
 import { mcpRequestHandlerOf } from './adapters/mcp/handler';
 import { chunkEdgeModelsOf, clientEdgePromptFactoryOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 import { serverStoresOf } from './adapters/server-stores';
+import { capabilityUseCases } from './capability-use-cases';
 import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
 import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
@@ -118,7 +119,7 @@ export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPrepar
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
   const configuration = serverEnvironmentOf({ env }).configuration();
   return {
-    stores: serverStoresOf({ env }),
+    stores: serverStoresOf({ env, useCases: capabilityUseCases }),
     grants: grantStoreOf({ namespace: env.OAUTH_KV }),
     limiters: {
       authorize: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }),

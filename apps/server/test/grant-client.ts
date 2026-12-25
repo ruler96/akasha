@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { storesOf } from './stores';
 import {
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
@@ -32,7 +32,7 @@ export async function callToolWithGrant({
     headers: PROTOCOL_HEADERS,
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
   });
-  const connection = serverStoresOf({ env }).connectionCapabilityOf({
+  const connection = storesOf({ env }).connectionCapabilityOf({
     ownerId: owner.ownerId,
     grantId: crypto.randomUUID(),
     origin: new URL(env.PUBLIC_ORIGIN).origin,

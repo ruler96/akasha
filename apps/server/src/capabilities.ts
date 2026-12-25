@@ -2,28 +2,18 @@ import type {
   AgentRole,
   BoxRecord,
   ChunkKind,
+  Connection,
   ConnectionBoxSelection,
-  ConnectionBoxState,
   RelationshipReview,
+  SelectionResult,
   Sensitivity,
 } from '@akasha/core';
-import type { SelectionResult } from './connection-selection';
 
 export enum PasskeyRevocation {
   Revoked = 'revoked',
   NotFound = 'not_found',
   LastPasskey = 'last_passkey',
 }
-
-export type Connection = {
-  grantId: string;
-  clientName: string | null;
-  clientId: string;
-  redirectHost: string | null;
-  role: AgentRole;
-  createdAt: string;
-  boxes: { state: ConnectionBoxState; boxes: string[] };
-};
 
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 

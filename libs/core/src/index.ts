@@ -104,6 +104,8 @@ export * from './hybrid-sources';
 export * from './search-sources';
 export * from './source-chunks';
 export * from './clock';
+export * from './connection-selecting';
+export * from './grant-administration';
 export * from './redirect-host';
 export * from './output-text';
 export * from './random';

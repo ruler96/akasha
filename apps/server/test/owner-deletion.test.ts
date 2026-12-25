@@ -5,7 +5,7 @@ import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OB
 import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '../src/enums';
 import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
 import { mediaBlobStoreOf } from '../src/adapters/media-blob-store';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { storesOf } from './stores';
 import type { ServerStores } from '../src/server-stores';
 import { d1OwnerDeletionStoreOf } from '../src/adapters/d1-owner-deletion-store';
 import { kvOauthStateStoreOf } from '../src/adapters/owner-deletion-stores';
@@ -14,7 +14,7 @@ import { queryBrain, withBrain } from './brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
 import { seedBrain } from './seed';
 
-const stores = serverStoresOf({ env });
+const stores = storesOf({ env });
 
 const SHA256 = 'a'.repeat(64);
 const SHA256_STAGED = 'b'.repeat(64);
@@ -210,7 +210,7 @@ describe('owner deletion plan', () => {
     } as unknown as Cloudflare.Env;
     await expect(
       deleteOwner({
-        stores: serverStoresOf({ env: interruptedEnv }),
+        stores: storesOf({ env: interruptedEnv }),
         ownerId: owner.ownerId,
         confirmation: OWNER_DISPLAY_NAME,
         clock: systemClock,
@@ -309,7 +309,7 @@ describe('owner deletion stores', () => {
   it('erases the brain database of the owner, including its scheduled alarm', async () => {
     const owner = await suspendedStockOwner();
     await withBrain({ owner, work: (_database, storage) => storage.setAlarm(Date.now() + ALARM_DELAY_MILLISECONDS) });
-    await serverStoresOf({ env }).ownerDeletion().brain.erase({ ownerId: owner.ownerId });
+    await storesOf({ env }).ownerDeletion().brain.erase({ ownerId: owner.ownerId });
     expect(await sourceCountOf({ owner })).toBe(NOTHING_LEFT);
     expect(await withBrain({ owner, work: (_database, storage) => storage.getAlarm() })).toBeNull();
   });
@@ -369,7 +369,7 @@ describe('owner deletion stores', () => {
         },
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-    await serverStoresOf({ env: { ...env, MEDIA_PREPARER: namespace } })
+    await storesOf({ env: { ...env, MEDIA_PREPARER: namespace } })
       .ownerDeletion()
       .brain.destroyPreparations({
         ownerId: 'owner-one',
@@ -391,7 +391,7 @@ describe('owner deletion stores', () => {
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
     await expect(
-      serverStoresOf({ env: { ...env, MEDIA_PREPARER: namespace } })
+      storesOf({ env: { ...env, MEDIA_PREPARER: namespace } })
         .ownerDeletion()
         .brain.destroyPreparations({
           ownerId: 'owner-one',
@@ -403,7 +403,7 @@ describe('owner deletion stores', () => {
 
   it('does nothing when the deployment has no preparation container', async () => {
     await expect(
-      serverStoresOf({ env: { ...env, MEDIA_PREPARER: undefined } })
+      storesOf({ env: { ...env, MEDIA_PREPARER: undefined } })
         .ownerDeletion()
         .brain.destroyPreparations({ ownerId: 'owner-one', sha256s: [SHA256] }),
     ).resolves.toBeUndefined();

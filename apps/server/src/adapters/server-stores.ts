@@ -1,4 +1,4 @@
-import type { ServerStores } from '../server-stores';
+import type { CapabilityUseCases, ServerStores } from '../server-stores';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
 import { d1ChallengeStoreOf } from './d1-challenge-store';
@@ -10,7 +10,7 @@ import { brainDeletionStoreOf, kvOauthStateStoreOf } from './owner-deletion-stor
 import { brainRouterOf, preparationDestroyerOf } from './object-stubs-adapter';
 import { serverEnvironmentOf } from './environment';
 
-export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStores {
+export function serverStoresOf({ env, useCases }: { env: Cloudflare.Env; useCases: CapabilityUseCases }): ServerStores {
   const environment = serverEnvironmentOf({ env });
   const directory = environment.directoryBinding();
   const directoryStore = d1DirectoryStoreOf({ directory });
@@ -29,8 +29,18 @@ export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStores {
       }),
     }),
     accountCapabilityOf: ({ ownerId, oauth, clock }) =>
-      new AccountCapability({ ownerId, directory: directoryStore, connectionSelections, oauth, clock }),
+      new AccountCapability({
+        ownerId,
+        directory: directoryStore,
+        grants: useCases.grantAdministrationOf({ oauth, selections: connectionSelections }),
+        clock,
+      }),
     connectionCapabilityOf: ({ ownerId, grantId, origin, clock, random }) =>
-      new ConnectionCapability({ ownerId, grantId, connectionSelections, origin, clock, random }),
+      new ConnectionCapability({
+        ownerId,
+        grantId,
+        connectionSelections,
+        selecting: useCases.connectionSelectingOf({ selections: connectionSelections, origin, clock, random }),
+      }),
   };
 }

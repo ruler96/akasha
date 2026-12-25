@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { storesOf } from './stores';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
@@ -154,7 +154,7 @@ describe('what the guard records', () => {
     const failing = serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      stores: serverStoresOf({ env }),
+      stores: storesOf({ env }),
       oauth: oauthPort(),
       grants: grantStoreOf({ namespace: env.OAUTH_KV }),
       serve: () => Promise.reject(new Error(PROVIDER_FAILURE)),
@@ -164,7 +164,7 @@ describe('what the guard records', () => {
     const retried = await serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      stores: serverStoresOf({ env }),
+      stores: storesOf({ env }),
       oauth: oauthPort(),
       grants: grantStoreOf({ namespace: env.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
@@ -196,7 +196,7 @@ describe('what the guard records', () => {
         method: 'POST',
         body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
       }),
-      stores: serverStoresOf({ env }),
+      stores: storesOf({ env }),
       oauth: oauthPort(),
       grants: grantStoreOf({ namespace: env.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
@@ -231,7 +231,7 @@ describe('a grant the guard cannot read', () => {
           method: 'POST',
           body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: issued.refresh_token }),
         }),
-        stores: serverStoresOf({ env }),
+        stores: storesOf({ env }),
         oauth: oauthPort(),
         grants: failingGrants,
         serve: () => Promise.resolve(new Response('ok')),

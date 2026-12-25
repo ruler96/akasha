@@ -3,6 +3,7 @@ import {
   ConnectionBoxMode,
   allBoxesOptionOf,
   connectionBoxStateOf,
+  SelectionOutcome,
   Tool,
   type BoxRecord,
   type ConnectionBoxSelection,
@@ -15,7 +16,7 @@ import { boxView } from './box-tools';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { CONNECTION_BOXES_MAX_COUNT } from './constants';
 import type { RoleContext } from './context';
-import { isDiscoverableBox, isSelectedOwner, SelectionOutcome } from './connection-selection';
+import { isDiscoverableBox, isSelectedOwner } from './connection-selection';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 
 const BOXES_WITH_ALL_MESSAGE = 'Mode all takes no boxes';
