@@ -15,13 +15,13 @@ import {
 import { JEV_REFUSED_STATUS_CODE } from '@akasha/jev-client';
 import { jevCostUsd } from '@akasha/jev-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
-import { DIRECTORY_PREFIX } from './constants';
-import { createInvite } from './invite';
-import { contentOfCall } from './mcp-client';
-import { connect, type Connection } from './oauth';
-import { startVerifierStub, type VerifierStub } from './verifier-stub';
-import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { enrollPasskey, openBrowser, type SignedInBrowser } from '../browser';
+import { DIRECTORY_PREFIX } from '../constants';
+import { createInvite } from '../invite';
+import { contentOfCall } from '../mcp-client';
+import { connect, type Connection } from '../oauth';
+import { startVerifierStub, type VerifierStub } from '../verifier-stub';
+import { migrateDatabase, AiMode, startServer, type RunningServer } from '../server';
 
 const STUB_KEY = 'e2e-stub-key';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };

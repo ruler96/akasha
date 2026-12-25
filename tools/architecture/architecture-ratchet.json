@@ -504,12 +504,6 @@
     "count": 3
   },
   {
-    "file": "tools/e2e/src/jev-transport.e2e.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 5
-  },
-  {
     "file": "tools/e2e/src/openrouter-stub.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
