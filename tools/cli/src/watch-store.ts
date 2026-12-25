@@ -1,7 +1,7 @@
 import { FILE_MODE, NotImportedReason, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import { z } from 'zod';
 import { LEGACY_SEEN_MODIFIED_AT, LEGACY_SEEN_SIZE, STATE_INDENT } from './constants';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
 
 const TEMPORARY_SUFFIX = '.tmp';
 

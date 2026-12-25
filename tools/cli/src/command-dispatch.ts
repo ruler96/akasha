@@ -9,16 +9,18 @@ import {
   type Pause,
   type Random,
   type RecordDigestPort,
+  type Keychain,
   type Repeat,
+  type SessionLock,
+  type SessionLog,
 } from '@akasha/core';
-import type { Keychain } from './keychain';
 import type { StartCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG, VERSION_FLAG } from './constants';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
-import { processLockOf } from './session';
+import { environmentLockOf } from './session';
 import { parseCommandLine, runExport } from './export-command';
 import { watchCommand } from './watch-run';
 import {
@@ -54,6 +56,8 @@ export type CommandDependencies = {
   repeat: Repeat;
   pause: Pause;
   runner: CommandRunner;
+  lock: SessionLock;
+  attempts: SessionLog;
 };
 
 function restoreReportLines({ report, locale }: { report: RestoreReport; locale: string }): string[] {
@@ -122,13 +126,7 @@ async function restoreCommand({
         statePath,
         progress,
         fileSystem: dependencies.fileSystem,
-        lock: processLockOf({
-          environment: dependencies.environment,
-          clock: dependencies.clock,
-          random: dependencies.random,
-          fileSystem: dependencies.fileSystem,
-          homeDirectory: dependencies.homeDirectory,
-        }),
+        lock: environmentLockOf({ environment: dependencies.environment, processLock: dependencies.lock }),
       });
     },
   });

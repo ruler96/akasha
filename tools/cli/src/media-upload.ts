@@ -4,7 +4,7 @@ import { saveState, withMultipart, multipartOf, type ImportState } from './impor
 import { DEFAULT_MEDIA_LIMITS, uploadMedia, type MediaLimits, type MultipartProgress } from './media-client';
 import type { MediaFile } from './media-file';
 import { ProgressUnit, type ProgressReporter } from './progress';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 
 export function uploadFiles({
   media,
