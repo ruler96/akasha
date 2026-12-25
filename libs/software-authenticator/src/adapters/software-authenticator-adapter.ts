@@ -1,11 +1,8 @@
-import { PasskeyCredentialType, type PasskeyAssertion, type PasskeyAuthenticator, type PasskeyCeremony } from '@akasha/core';
-import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
+import { PasskeyCredentialType, type PasskeyAssertion, type PasskeyAuthenticator } from '@akasha/core';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { encodeCbor } from './cbor-adapter';
 import type { CborValue } from '../types/cbor.types';
-
-export type PasskeyRequestOptions = PublicKeyCredentialRequestOptionsJSON;
-export type PasskeyCreationOptions = PublicKeyCredentialCreationOptionsJSON;
+import type { AuthenticatorFlaws, CeremonyInput } from '../types/software-authenticator.types';
 
 export function userIdTextOf({ userId }: { userId: string }): string {
   return isoBase64URL.toUTF8String(userId);
@@ -34,16 +31,6 @@ const CREATE_TYPE = 'webauthn.create';
 const GET_TYPE = 'webauthn.get';
 const SIGNING_ALGORITHM = { name: 'ECDSA', hash: 'SHA-256' };
 const KEY_ALGORITHM = { name: 'ECDSA', namedCurve: 'P-256' };
-
-export type AuthenticatorFlaws = {
-  origin?: string;
-  relyingPartyId?: string;
-  userVerified?: boolean;
-  counter?: number;
-  challenge?: string;
-};
-
-export type CeremonyInput = PasskeyCeremony & { flaws?: AuthenticatorFlaws };
 
 type ResolvedCeremony = { challenge: string; relyingPartyId: string; origin: string; userVerified: boolean };
 

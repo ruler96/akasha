@@ -984,12 +984,6 @@
     "count": 3
   },
   {
-    "file": "libs/software-authenticator/src/adapters/software-authenticator-adapter.ts",
-    "rule": "type-file",
-    "owner": "P",
-    "count": 4
-  },
-  {
     "file": "tools/architecture/src/rules.ts",
     "rule": "type-file",
     "owner": "N",
