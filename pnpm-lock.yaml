@@ -57,6 +57,9 @@ importers:
       '@akasha/processors':
         specifier: workspace:*
         version: link:../../libs/processors
+      '@akasha/software-authenticator':
+        specifier: workspace:*
+        version: link:../../libs/software-authenticator
       '@akasha/store-sqlite':
         specifier: workspace:*
         version: link:../../libs/store-sqlite
@@ -233,6 +236,19 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  libs/software-authenticator:
+    dependencies:
+      '@akasha/core':
+        specifier: workspace:*
+        version: link:../core
+      '@simplewebauthn/server':
+        specifier: 14.2.1
+        version: 14.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+
   libs/store-sqlite:
     dependencies:
       '@akasha/core':
@@ -334,6 +350,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
       '@akasha/processors':
         specifier: workspace:*
         version: link:../../libs/processors
