@@ -1,7 +1,7 @@
 import { Domain, Sensitivity } from '@akasha/core';
-import { SUMMARY_MAXIMUM_WORDS } from './constants';
-import type { InputItem } from './input';
-import type { RecurringPerson } from './persona';
+import { SUMMARY_MAXIMUM_WORDS } from '../constants';
+import type { InputItem } from '../input';
+import type { RecurringPerson } from '../persona';
 
 const DOMAIN_VALUES = Object.values(Domain).join(', ');
 const SENSITIVITY_VALUES = Object.values(Sensitivity).join(', ');
