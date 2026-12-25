@@ -45,7 +45,6 @@ export const PERCENT_MULTIPLIER = 100;
 export const SERVER_ERROR_STATUS = 502;
 export const BAD_REQUEST_STATUS = 400;
 export const OK_STATUS = 200;
-export const LOOPBACK_ADDRESS = '127.0.0.1';
 export const JSON_CONTENT_TYPE = 'application/json';
 export const COMPACT_HEADER_SEPARATOR = ' · ';
 export const COMPACT_FOOTER_PREFIX = '-- ';
