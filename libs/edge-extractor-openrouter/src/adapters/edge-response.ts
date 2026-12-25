@@ -1,5 +1,5 @@
 import { EdgeConfidence, JUDGED_CHUNK_KINDS, RelationKind, EDGE_VALID_FROM_PATTERN } from '@akasha/core';
-import { OPENROUTER_CHUNK_SCHEMA_NAME, OPENROUTER_EDGE_SCHEMA_NAME, OPENROUTER_JUDGE_SCHEMA_NAME } from './constants';
+import { OPENROUTER_CHUNK_SCHEMA_NAME, OPENROUTER_EDGE_SCHEMA_NAME, OPENROUTER_JUDGE_SCHEMA_NAME } from '../constants';
 
 const edgeItemJsonSchema = {
   type: 'object',

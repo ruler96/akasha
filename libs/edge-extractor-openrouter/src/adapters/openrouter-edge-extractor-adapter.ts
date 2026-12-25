@@ -29,13 +29,13 @@ import {
   OPENROUTER_UNAUTHORIZED_STATUSES,
   ROOT_INVALID_PATH,
 } from '../constants';
-import { CHUNK_EDGE_RESPONSE_JSON_SCHEMA, CHUNK_KIND_RESPONSE_JSON_SCHEMA, EDGE_RESPONSE_JSON_SCHEMA } from '../edge-response';
+import { CHUNK_EDGE_RESPONSE_JSON_SCHEMA, CHUNK_KIND_RESPONSE_JSON_SCHEMA, EDGE_RESPONSE_JSON_SCHEMA } from './edge-response';
 import {
   OpenRouterDataCollection,
   OpenRouterFinishReason,
   OpenRouterReasoningEffort,
   OpenRouterResponseFormatType,
-} from '../openrouter-enums';
+} from './openrouter-enums';
 
 const billingSchema = z.object({ usage: z.object({ cost: z.number() }) });
 

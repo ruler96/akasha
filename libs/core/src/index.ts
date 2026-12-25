@@ -121,6 +121,7 @@ export * from './cross-box-count-repository';
 export * from './edge-source-catalog';
 export * from './edge-extraction';
 export * from './edge-extraction.prompt';
+export * from './client-edge-extraction.prompt';
 export * from './edge-response';
 export * from './client-edge-submission';
 export * from './edge-extractor-port';

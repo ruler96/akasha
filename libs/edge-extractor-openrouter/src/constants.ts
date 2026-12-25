@@ -13,4 +13,3 @@ export const OPENROUTER_JUDGE_SCHEMA_NAME = 'chunk_kind';
 export const INVALID_JSON_PATH = 'json';
 export const ROOT_INVALID_PATH = 'response';
 export const MISSING_CHOICE_PATH = 'choices';
-export const CLIENT_NO_IGNORED_KINDS_TEXT = 'nenhum';

@@ -1,10 +1,5 @@
-import {
-  OPENROUTER_EDGE_MODEL,
-  clientEdgeExtractionPromptOf,
-  openRouterChunkEdgeExtractorOf,
-  openRouterChunkKindJudgeOf,
-} from '@akasha/edge-extractor-openrouter';
-import { CHUNK_EDGE_PROMPT_VERSION, type ChunkJudgmentIdentity } from '@akasha/core';
+import { OPENROUTER_EDGE_MODEL, openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter';
+import { CHUNK_EDGE_PROMPT_VERSION, JUDGED_CHUNK_KINDS, clientEdgeExtractionPromptOf, type ChunkJudgmentIdentity } from '@akasha/core';
 import type { ClientEdgePromptOf } from '../edge-client-claim';
 import type { OptionalChunkEdgeModels } from '../brain-dependencies';
 import { serverEnvironmentOf } from './environment';
@@ -14,7 +9,7 @@ export function edgeExtractionIdentityOf(): ChunkJudgmentIdentity {
 }
 
 export function clientEdgePromptFactoryOf(): ClientEdgePromptOf {
-  return clientEdgeExtractionPromptOf;
+  return ({ ignoredKinds }) => clientEdgeExtractionPromptOf({ chunkKinds: JUDGED_CHUNK_KINDS, ignoredKinds });
 }
 
 export function chunkEdgeModelsOf({ env }: { env: Cloudflare.Env }): OptionalChunkEdgeModels {
