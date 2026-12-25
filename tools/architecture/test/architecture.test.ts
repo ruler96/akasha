@@ -52,6 +52,7 @@ import {
   productionTestImportViolationsOf,
   promptFileViolationsOf,
   typeFileViolationsOf,
+  httpStatusConstantViolationsOf,
   localTypeFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
@@ -3268,6 +3269,48 @@ describe('prompt content in adapters comes from a port parameter', () => {
     const property = "export function build(options: { question: string }) {\n  return [{ role: 'user', content: options.question }];\n}";
     expect(promptFileViolationsOf({ file: adapterFile, text: destructured })).toEqual([]);
     expect(promptFileViolationsOf({ file: adapterFile, text: property })).toEqual([]);
+  });
+});
+
+describe('http status constant rule', () => {
+  const SOURCE = 'apps/server/src/planted.ts';
+  const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number =>
+    httpStatusConstantViolationsOf({ file, text }).length;
+
+  it('counts a local constant named with STATUS whose value is an HTTP status code', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_MILLISECONDS = 500;' })).toBe(1);
+  });
+
+  it('counts a local constant named with HTTP_ whose value is an HTTP status code', () => {
+    expect(countedOf({ text: 'const HTTP_CREATED_CODE = 201;' })).toBe(1);
+  });
+
+  it('counts an exported status constant', () => {
+    expect(countedOf({ text: 'export const MAX_STATUS_POLLS = 200;' })).toBe(1);
+  });
+
+  it('counts a status constant in a test file', () => {
+    expect(countedOf({ file: 'apps/server/test/planted.test.ts', text: 'const MAX_STATUS_POLLS = 200;' })).toBe(1);
+  });
+
+  it('does not count a constant whose value is outside the HTTP status range', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_ATTEMPTS = 1800;' })).toBe(0);
+  });
+
+  it('does not count a constant whose name has neither STATUS nor HTTP_', () => {
+    expect(countedOf({ text: 'const POLL_ATTEMPTS = 120;' })).toBe(0);
+  });
+
+  it('does not count a let binding', () => {
+    expect(countedOf({ text: 'let STATUS_POLL_ATTEMPTS = 120;' })).toBe(0);
+  });
+
+  it('does not count a constant that is computed rather than a literal', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_ATTEMPTS = BASE_ATTEMPTS * 2;' })).toBe(0);
+  });
+
+  it('does not count the constants file of libs/core, where the status codes are defined', () => {
+    expect(countedOf({ file: 'libs/core/src/constants.ts', text: 'export const HTTP_OK_STATUS_CODE = 200;' })).toBe(0);
   });
 });
 
