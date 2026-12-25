@@ -132,3 +132,7 @@ export function sidecarArgumentsOf({ faults }: { faults: Faults }): string[] {
     '/fake/fake-akasha-server.mjs',
   ];
 }
+
+export function selectedImagesOf({ images, onlyLabel }: { images: MatrixImage[]; onlyLabel: string | undefined }): MatrixImage[] {
+  return images.filter((image) => onlyLabel === undefined || image.label === onlyLabel);
+}

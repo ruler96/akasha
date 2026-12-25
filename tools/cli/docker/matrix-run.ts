@@ -10,13 +10,13 @@ import {
   stopSidecar,
   waitForRealServer,
 } from './matrix-environment';
-import { failuresOf, tableOf } from './matrix-plan';
+import { failuresOf, selectedImagesOf, tableOf } from './matrix-plan';
 import type { GroupResult } from './matrix-types';
 
 const FAILURE_EXIT_CODE = 1;
 
 async function runMatrix({ onlyLabel }: { onlyLabel: string | undefined }): Promise<void> {
-  const selected = MATRIX.filter((image) => onlyLabel === undefined || image.label === onlyLabel);
+  const selected = selectedImagesOf({ images: MATRIX, onlyLabel });
   await bundleInputs();
   dockerStatus({ args: ['network', 'rm', NETWORK_NAME] });
   run({ program: 'docker', args: ['network', 'create', '--internal', NETWORK_NAME] });

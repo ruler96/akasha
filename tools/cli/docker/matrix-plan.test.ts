@@ -8,6 +8,7 @@ import {
   parseChecks,
   platformArgumentsOf,
   reportLabelOf,
+  selectedImagesOf,
   sidecarArgumentsOf,
   slugOf,
   tableOf,
@@ -56,6 +57,14 @@ describe('matrix image planning', () => {
     const args = sidecarArgumentsOf({ faults: { ...NO_FAULTS, rateLimitedCalls: 2 } });
     expect(args).toContain('FAKE_AKASHA_RATE_LIMITED_CALLS=2');
     expect(args.slice(-2)).toEqual(['node', '/fake/fake-akasha-server.mjs']);
+  });
+});
+
+describe('matrix selection', () => {
+  it('keeps every image without a label, and only the named one with it', () => {
+    const images = [imageOf({ label: 'node-24-slim' }), imageOf({ label: 'node-22-alpine' })];
+    expect(selectedImagesOf({ images, onlyLabel: undefined })).toEqual(images);
+    expect(selectedImagesOf({ images, onlyLabel: 'node-22-alpine' })).toEqual([images[1]]);
   });
 });
 
