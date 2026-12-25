@@ -2,15 +2,20 @@
   "name": "@akasha/free-port",
   "private": true,
   "type": "module",
-  "main": "./src/free-port.ts",
-  "types": "./src/free-port.ts",
+  "main": "./src/adapters/free-port-adapter.ts",
+  "types": "./src/adapters/free-port-adapter.ts",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
-    "@types/node": "24.19.2"
+    "@types/node": "24.19.2",
+    "vitest": "5.0.5"
   },
   "akasha": {
     "role": "adapter"
+  },
+  "dependencies": {
+    "@akasha/core": "workspace:*"
   }
 }

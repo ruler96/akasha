@@ -161,9 +161,9 @@ const ADAPTER_IMPORT_ROOTS = [
   ...COMPOSITION_ROOTS,
   'tools/cli/src/main.ts',
   'tools/benchmark/src/estimate-cost.ts',
-  'tools/benchmark/src/run-openrouter-benchmark.ts',
+  'tools/benchmark/src/run-model-benchmark.ts',
   'tools/benchmark/src/run-chunk-kind-benchmark.ts',
-  'tools/benchmark/src/run-jev-benchmark.ts',
+  'tools/benchmark/src/run-verifier-benchmark.ts',
 ];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/', 'tools/benchmark/src/', 'tools/recall-eval/src/', 'tools/docs-check/src/'];
 const SYSTEM_EXPORT_PATTERN = /^export (?:const|function) (system[A-Z]\w*)\b/gm;
@@ -1573,16 +1573,19 @@ const EXPORTED_TYPE_NAME_PATTERN = /^export (?:type|interface) (\w+)/gm;
 const NO_CONTRACT_SUITE_DETAIL = 'no contract suite';
 const CONTRACT_SUITE_EXCLUSIONS: { file: string; reason: string }[] = [
   { file: 'tools/cli/docker/fake-akasha-server.ts', reason: 'HTTP test double for the docker end-to-end run' },
-  { file: 'tools/cli/src/fake-auth-server.ts', reason: 'HTTP test double for command-level sign-in tests' },
-  { file: 'tools/cli/src/fake-import-server.ts', reason: 'HTTP test double for command-level import tests' },
-  { file: 'tools/cli/src/fake-move-server.ts', reason: 'HTTP test double for command-level move tests' },
-  { file: 'tools/cli/src/fake-not-imported-server.ts', reason: 'HTTP test double for command-level record tests' },
-  { file: 'tools/cli/src/fake-server.ts', reason: 'HTTP test double for command-level tests' },
-  { file: 'tools/cli/src/fake-verify-server.ts', reason: 'HTTP test double for command-level verify tests' },
+  { file: 'tools/cli/test/fakes/fake-auth-server.ts', reason: 'HTTP test double for command-level sign-in tests' },
+  { file: 'tools/cli/test/fakes/fake-import-server.ts', reason: 'HTTP test double for command-level import tests' },
+  { file: 'tools/cli/test/fakes/fake-move-server.ts', reason: 'HTTP test double for command-level move tests' },
+  { file: 'tools/cli/test/fakes/fake-not-imported-server.ts', reason: 'HTTP test double for command-level record tests' },
+  { file: 'tools/cli/test/fakes/fake-server.ts', reason: 'HTTP test double for command-level tests' },
+  { file: 'tools/cli/test/fakes/fake-verify-server.ts', reason: 'HTTP test double for command-level verify tests' },
   { file: 'tools/recall-eval/src/fake-mcp.ts', reason: 'MCP test server for recall evaluation' },
   { file: 'tools/e2e/src/fake-jev-answers.ts', reason: 'JEV answers fixture for the end-to-end run' },
-  { file: 'tools/cli/src/fake-media-preparer.ts', reason: 'MediaPreparer fake with no contract suite yet; the real preparer needs ffmpeg' },
-  { file: 'tools/cli/src/fake-session-lock.ts', reason: 'SessionLock fake with no contract suite yet' },
+  {
+    file: 'tools/cli/test/fakes/fake-media-preparer.ts',
+    reason: 'MediaPreparer fake with no contract suite yet; the real preparer needs ffmpeg',
+  },
+  { file: 'tools/cli/test/fakes/fake-session-lock.ts', reason: 'SessionLock fake with no contract suite yet' },
 ];
 
 function exportedTypeNamesOf({ text }: { text: string }): string[] {

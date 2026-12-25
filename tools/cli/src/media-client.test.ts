@@ -9,7 +9,7 @@ import { ExportRecordKind, MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HTTP_OK, MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
-import { createFakeServer, SERVER_URL, TOKEN } from './fake-server';
+import { createFakeServer, SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
 import { downloadExportMedia } from './media-download';
 import { uploadMedia } from './media-client';

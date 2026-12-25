@@ -1,13 +1,13 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { originOfAddress } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
-import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
-import { createFakeKeychain } from './fake-keychain';
-import { createTemporaryLock } from './fake-session-lock';
+import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from '../test/fakes/fake-auth-server';
+import { createFakeKeychain } from '../test/fakes/fake-keychain';
+import { createTemporaryLock } from '../test/fakes/fake-session-lock';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { startCallbackServer } from './callback-server';
 import type { SessionLock } from './session-lock';
-import { fakeRandom } from './fake-random';
+import { fakeRandom } from '../test/fakes/fake-random';
 
 const HOST = 'akasha.example';
 const SHORT_TIMEOUT_MILLISECONDS = 100;

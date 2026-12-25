@@ -2,8 +2,8 @@ import type { Random } from '@akasha/core';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SESSION_LOCK_FILE } from './auth-constants';
-import { createFileLock, type SessionLock } from './session-lock';
+import { SESSION_LOCK_FILE } from '../../src/auth-constants';
+import { createFileLock, type SessionLock } from '../../src/session-lock';
 
 export const PASS_THROUGH_LOCK: SessionLock = {
   run: async (work) => work({ waitedMilliseconds: 0, isTakenOver: false }),
