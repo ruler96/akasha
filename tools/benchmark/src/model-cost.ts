@@ -10,7 +10,7 @@ import {
   VARIABLE_PRICE_TEXT,
 } from './constants';
 import { toInputItem } from './input';
-import { buildSystemInstruction, buildUserMessage } from './classification.prompt';
+import { buildSystemInstruction, buildUserMessage } from './prompts/classification.prompt';
 import { PERSONA } from './persona';
 import { required } from './required';
 import type { ListedModel, PricePerToken } from './model-gateway-port';

@@ -1696,6 +1696,8 @@ export function rootContentViolationsOf({
 }
 
 const PROMPT_FILE_SUFFIX = '.prompt.ts';
+const PROMPTS_FOLDER_PATTERN = /(^|\/)src\/prompts\//;
+const PROMPT_LOCATION_DETAIL = 'prompt files live only in src/prompts';
 const PROMPT_MODULE_SUFFIX = '.prompt';
 const PROMPT_XML_TAG_PATTERN = /<(role|task|rules|examples|output)>/;
 const PROMPT_IMPORT_MODULE_PATTERN = /^@akasha\/core$|(^|[\/-])(constants|contract|tool)$/;
@@ -1956,6 +1958,8 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
   const nodes = descendantsOf({ node: source });
   const promptNames = promptNamesOf({ source });
   const scope = promptScopeOf({ source });
+  const isMisplacedPrompt = isPromptFile({ file }) !== PROMPTS_FOLDER_PATTERN.test(file);
+  const locationViolations = isMisplacedPrompt ? [{ file, rule: Rule.PromptFile, detail: PROMPT_LOCATION_DETAIL }] : [];
   const xmlViolations = isPromptFile({ file })
     ? []
     : nodes
@@ -1976,7 +1980,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
           return content === null || !isPromptContent({ content, promptNames });
         })
         .map(() => ({ file, rule: Rule.PromptFile, detail: SYSTEM_CONTENT_DETAIL }));
-  if (!isPromptFile({ file })) return [...xmlViolations, ...systemViolations];
+  if (!isPromptFile({ file })) return [...locationViolations, ...xmlViolations, ...systemViolations];
   const importViolations = source.statements
     .filter(ts.isImportDeclaration)
     .filter((declaration) => !isPromptImportValid({ declaration }))
@@ -1987,7 +1991,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
   const loadViolations = nodes
     .filter((node) => isDynamicLoad({ node }))
     .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_IMPORT_DETAIL }));
-  return [...systemViolations, ...importViolations, ...statementViolations, ...loadViolations];
+  return [...locationViolations, ...systemViolations, ...importViolations, ...statementViolations, ...loadViolations];
 }
 
 function isPromptFile({ file }: { file: string }): boolean {
