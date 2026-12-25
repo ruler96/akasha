@@ -1,5 +1,5 @@
 import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
-import { nodeFileSystemOf } from '@akasha/file-system-adapters';
+import type { FileSystem } from '@akasha/core';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { withRateLimitRetry } from '@akasha/client';
@@ -26,7 +26,6 @@ export const USAGE = [
 
 const EVAL_JSON_FILE = 'eval.json';
 const EVAL_MARKDOWN_FILE = 'eval.md';
-const fileSystem = nodeFileSystemOf();
 
 function required({ value }: { value: string | undefined }): string {
   if (value === undefined) throw new Error(USAGE);
@@ -37,17 +36,17 @@ export function errorMessageOf({ error }: { error: unknown }): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function questionsOf({ paths }: { paths: string[] }): Promise<Question[]> {
+function questionsOf({ fileSystem, paths }: { fileSystem: FileSystem; paths: string[] }): Promise<Question[]> {
   return Promise.all(paths.map((path) => readJsonLines({ fileSystem, path, schema: questionSchema }))).then((sets) => sets.flat());
 }
 
-async function goldCommand({ argv }: { argv: string[] }): Promise<string> {
+async function goldCommand({ argv, fileSystem }: { argv: string[]; fileSystem: FileSystem }): Promise<string> {
   const { values } = parseArgs({
     args: argv,
     options: { questions: { type: 'string', multiple: true }, records: { type: 'string' }, out: { type: 'string' } },
     strict: true,
   });
-  const questions = await questionsOf({ paths: values.questions === undefined ? [] : values.questions });
+  const questions = await questionsOf({ fileSystem, paths: values.questions === undefined ? [] : values.questions });
   const { referenceToIds } = await readSourceTexts({ fileSystem, recordsPath: resolve(required({ value: values.records })) });
   const gold = buildGold({ questions, referenceToIds });
   await writePrivateFile({ fileSystem, path: resolve(required({ value: values.out })), content: jsonLinesOf({ items: gold }) });
@@ -56,7 +55,7 @@ async function goldCommand({ argv }: { argv: string[] }): Promise<string> {
   return `questions ${gold.length}, gold sources mapped ${mapped}, unmapped ${unmapped}, questions without gold ${gold.filter((entry) => entry.goldSourceIds.length === 0).length}`;
 }
 
-async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
+async function searchCommand({ argv, fileSystem }: { argv: string[]; fileSystem: FileSystem }): Promise<string> {
   const { values } = parseArgs({
     args: argv,
     options: {
@@ -67,7 +66,7 @@ async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
     },
     strict: true,
   });
-  const questions = await questionsOf({ paths: values.questions === undefined ? [] : values.questions });
+  const questions = await questionsOf({ fileSystem, paths: values.questions === undefined ? [] : values.questions });
   const gold = await readJsonLines({ fileSystem, path: resolve(required({ value: values.gold })), schema: goldSchema });
   const gateway = openGateway({
     environment: process.env,
@@ -83,7 +82,7 @@ async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
   return `evaluated ${report.evaluated} questions, wrote ${EVAL_JSON_FILE} and ${EVAL_MARKDOWN_FILE} to ${directory}`;
 }
 
-async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string> {
+async function traceProxyCommand({ argv, fileSystem }: { argv: string[]; fileSystem: FileSystem }): Promise<string> {
   const { values } = parseArgs({
     args: argv,
     options: { port: { type: 'string' }, log: { type: 'string' }, session: { type: 'string' } },
@@ -113,7 +112,7 @@ async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string> 
   return `trace proxy listening on 127.0.0.1:${port}`;
 }
 
-async function classifyCommand({ argv }: { argv: string[] }): Promise<string> {
+async function classifyCommand({ argv, fileSystem }: { argv: string[]; fileSystem: FileSystem }): Promise<string> {
   const { values } = parseArgs({
     args: argv,
     options: {
@@ -148,11 +147,11 @@ async function classifyCommand({ argv }: { argv: string[] }): Promise<string> {
   return prettyJsonOf({ value: summarizeClassification({ classified }) });
 }
 
-export async function runCommand({ argv }: { argv: string[] }): Promise<string> {
+export async function runCommand({ argv, fileSystem }: { argv: string[]; fileSystem: FileSystem }): Promise<string> {
   const [command, ...rest] = argv;
-  if (command === Command.Gold) return goldCommand({ argv: rest });
-  if (command === Command.Search) return searchCommand({ argv: rest });
-  if (command === Command.TraceProxy) return traceProxyCommand({ argv: rest });
-  if (command === Command.Classify) return classifyCommand({ argv: rest });
+  if (command === Command.Gold) return goldCommand({ argv: rest, fileSystem });
+  if (command === Command.Search) return searchCommand({ argv: rest, fileSystem });
+  if (command === Command.TraceProxy) return traceProxyCommand({ argv: rest, fileSystem });
+  if (command === Command.Classify) return classifyCommand({ argv: rest, fileSystem });
   throw new Error(USAGE);
 }

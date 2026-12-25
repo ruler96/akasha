@@ -1,8 +1,9 @@
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { errorMessageOf, runCommand } from './commands';
 
 const FAILURE_EXIT_CODE = 1;
 
-runCommand({ argv: process.argv.slice(2) })
+runCommand({ argv: process.argv.slice(2), fileSystem: nodeFileSystemOf() })
   .then((output) => {
     process.stdout.write(`${output}\n`);
   })
