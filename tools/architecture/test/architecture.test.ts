@@ -2168,6 +2168,12 @@ describe('infra role rule', () => {
     const violations = infraRoleViolationsOf({ file: 'apps/server/src/index.ts', text });
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('D1Database')]);
   });
+
+  it('exempts the media preparation Durable Object shell in the server entry point', () => {
+    const text =
+      'export class MediaPreparationDurableContainer extends DurableMediaPreparationContainer { constructor(state: DurableObjectState) { super(state); } }';
+    expect(infraRoleViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+  });
 });
 
 describe('cloudflare import rule', () => {
