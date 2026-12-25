@@ -1,3 +1,4 @@
+import { serverRecordDigest } from '../src/index';
 import { describe, expect, it } from 'vitest';
 import {
   type ChunkEdgeExtractor,
@@ -36,7 +37,6 @@ import { sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
-import { serverRecordDigest } from '../src/adapters/record-digest';
 
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 

@@ -63,8 +63,6 @@ export async function runPlannedImport({
   const localPreparer = await localPreparerOf({ run: runCommand, prefersSips: platform === Platform.Macos });
   const preparer = await preparerOf({ brain, prepareLocally, localPreparer });
   return runImport({
-    session,
-    fetcher,
     brain,
     preparation,
     plan,

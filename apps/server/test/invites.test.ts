@@ -1,6 +1,5 @@
-import { serverRecordDigest } from '../src/adapters/record-digest';
 import { testEnvironment, testWorker } from './adapters/test-worker';
-import { serverPortsOf } from '../src/index';
+import { serverPortsOf, serverRecordDigest } from '../src/index';
 import { AgentRole, RE_ENROLL_USER_NAME, systemClock, Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';

@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../src/adapters/record-digest';
+import { serverRecordDigest } from '../src/index';
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';

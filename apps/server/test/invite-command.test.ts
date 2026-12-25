@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../src/adapters/record-digest';
+import { serverRecordDigest } from '../src/index';
 import { describe, expect, it } from 'vitest';
 import { INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
 import { INVITE_TOKEN_PATTERN, generateInviteToken, hashInviteToken } from '../src/invite-token';

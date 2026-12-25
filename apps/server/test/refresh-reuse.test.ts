@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../src/adapters/record-digest';
+import { serverRecordDigest } from '../src/index';
 import { testEnvironment } from './adapters/test-worker';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, systemClock } from '@akasha/core';

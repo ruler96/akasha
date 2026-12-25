@@ -35,7 +35,7 @@ import {
 } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { HANDOFF_ATTACHMENT_READ_INSTRUCTION } from './handoff-attachments.prompt';
+import { HANDOFF_ATTACHMENT_READ_INSTRUCTION } from './prompts/handoff-attachments.prompt';
 import {
   attachmentChunkOf,
   base64Of,

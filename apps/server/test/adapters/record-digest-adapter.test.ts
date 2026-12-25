@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
 import { serverRecordDigest } from '../../src/adapters/record-digest';
+import { describe, expect, it } from 'vitest';
 
 const ALL_BYTE_VALUES = Array.from({ length: 256 }, (_, code) => String.fromCharCode(code)).join('');
 const REPEATED_CHARACTER = 'a';

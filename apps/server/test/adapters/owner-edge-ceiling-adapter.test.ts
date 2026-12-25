@@ -1,3 +1,4 @@
+import { serverRecordDigest } from '../../src/index';
 import {
   AgentRole,
   constantOwnerTimeZoneOf,
@@ -17,7 +18,6 @@ import { sqlChunkJudgmentRepository, sqlSpendLedger, sqlUnitOfWork } from '@akas
 import { describe, expect, it } from 'vitest';
 import { OWNER_EDGE_CEILING_KEY, OWNER_EDGE_CEILING_UNKNOWN_MESSAGE } from '../../src/constants';
 import { runChunkEdgeSlice } from '../../src/chunk-edge-runner';
-import { serverRecordDigest } from '../../src/adapters/record-digest';
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from '../chunk-judgment-fakes';
 import { edgeSourceReaderOf } from '../../src/edge-source-reader';
 import { storedOwnerEdgeCeilingOf } from '../../src/adapters/owner-edge-ceiling-adapter';

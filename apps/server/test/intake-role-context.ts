@@ -1,6 +1,5 @@
-import { serverRecordDigest } from '../src/adapters/record-digest';
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { edgeExtractionIdentityOf } from '../src/index';
+import { edgeExtractionIdentityOf, serverRecordDigest } from '../src/index';
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,

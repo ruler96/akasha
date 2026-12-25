@@ -1,11 +1,10 @@
-import { serverRecordDigest } from '../src/adapters/record-digest';
 import { testEnvironment } from './adapters/test-worker';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS, obtainToken } from './client';
 import { BRAIN_RECOVERY_ROUTE, BRAIN_RESTART_REASON } from '../src/constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMethod, HttpStatus } from '../src/enums';
-import { serverPortsOf } from '../src/index';
+import { serverPortsOf, serverRecordDigest } from '../src/index';
 import { handleBrainRecoveryOperator } from '../src/brain-recovery-route';
 import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
 import type { RecoveryBrain, RecoveryEvents } from '../src/brain-recovery';

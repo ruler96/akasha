@@ -1,3 +1,4 @@
+import { serverRecordDigest } from '../src/index';
 import {
   AgentRole,
   ChunkJudgmentStage,
@@ -16,7 +17,6 @@ import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlSpendLedger, sq
 import { describe, expect, it } from 'vitest';
 import { OWNER_IGNORED_CHUNK_KINDS_KEY } from '../src/constants';
 import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
-import { serverRecordDigest } from '../src/adapters/record-digest';
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from './chunk-judgment-fakes';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
 import { queryBrain, withBrain } from './adapters/brain';

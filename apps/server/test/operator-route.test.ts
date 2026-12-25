@@ -1,6 +1,5 @@
-import { serverRecordDigest } from '../src/adapters/record-digest';
 import { systemClock } from '@akasha/core';
-import { serverPortsOf } from '../src/index';
+import { serverPortsOf, serverRecordDigest } from '../src/index';
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS } from './client';
