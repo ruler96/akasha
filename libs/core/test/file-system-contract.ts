@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '../src/file-system';
+import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '../src/file-system';
 
 const FILE_MODE = 0o600;
 const DIRECTORY_MODE = 0o700;
@@ -10,6 +10,8 @@ const TEMPORARY_PREFIX = 'staging-';
 const MISSING_FILE_CODE = 'ENOENT';
 const EXISTS_CODE = 'EEXIST';
 const BINARY_BYTES = Uint8Array.from([0, 255, 10, 128]);
+const HEAD_LENGTH = 3;
+const TEXT_SHA256 = 'b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41';
 
 export type FileSystemWorkspace = { fileSystem: FileSystem; root: string };
 
@@ -152,6 +154,32 @@ export function describeFileSystemContract({
       const temporary = await fileSystem.makeTemporaryDirectory({ parent: root, prefix: TEMPORARY_PREFIX });
       expect(temporary.startsWith(`${root}/${TEMPORARY_PREFIX}`)).toBe(true);
       expect(await fileSystem.listNames({ path: root })).toContain(temporary.slice(root.length + 1));
+    });
+
+    it('lists entries with their kind', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await fileSystem.makeDirectory({ path: `${root}/kinds/nested`, mode: null });
+      await writeOf({ fileSystem, path: `${root}/kinds/note.txt`, text: TEXT, disposition: WriteDisposition.Truncate });
+      expect(await fileSystem.entriesOf({ path: `${root}/kinds` })).toEqual(
+        expect.arrayContaining([
+          { name: 'note.txt', kind: FileEntryKind.File },
+          { name: 'nested', kind: FileEntryKind.Directory },
+        ]),
+      );
+    });
+
+    it('reads only the head of a file', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/head.txt`;
+      await writeOf({ fileSystem, path, text: TEXT, disposition: WriteDisposition.Truncate });
+      expect(await fileSystem.readHead({ path, bytes: HEAD_LENGTH })).toEqual(new TextEncoder().encode(TEXT.slice(0, HEAD_LENGTH)));
+    });
+
+    it('digests a file with sha256 without reading it whole into the caller', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/digest.txt`;
+      await writeOf({ fileSystem, path, text: TEXT, disposition: WriteDisposition.Truncate });
+      expect(await fileSystem.digestOf({ path, algorithm: DigestAlgorithm.Sha256 })).toBe(TEXT_SHA256);
     });
   });
 }

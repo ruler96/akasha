@@ -1,4 +1,5 @@
 import { systemClock } from '@akasha/core';
+import { realpathSync } from 'node:fs';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
@@ -7,7 +8,7 @@ import { startCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { nodeEnvironmentOf, nodeHomeDirectoryOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
-import { nodeFileSystemOf } from './adapters/file-system-adapter';
+import { nodeFileSystemOf } from './adapters/node-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
@@ -29,6 +30,12 @@ import { failureOutputOf } from './command-failure';
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
+
+function invokedScriptPathOf(): string | undefined {
+  const invokedPath = process.argv[1];
+  if (invokedPath === undefined) return undefined;
+  return realpathSync(invokedPath);
+}
 const homeDirectory = nodeHomeDirectoryOf();
 const recordDigest = nodeRecordDigest();
 const environment = nodeEnvironmentOf();
@@ -259,6 +266,14 @@ async function main(): Promise<void> {
       keychain,
       fileSystem,
       homeDirectory,
+      runCommand,
+      watchProcess: {
+        writeStdout: (text) => process.stdout.write(text),
+        writeStderr: (text) => process.stderr.write(text),
+        invokedScriptPath: invokedScriptPathOf(),
+        userId: process.getuid?.(),
+        executablePath: process.execPath,
+      },
     });
   if (command === Command.Login)
     return loginCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory, startCallback: startCallbackServer });

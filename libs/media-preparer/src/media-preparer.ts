@@ -2,8 +2,18 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import { MEDIA_AUDIO_MAX_BYTES, SPEECH_CONVERTED_MIMES, MEDIA_IMAGE_MAX_BYTES, MEDIA_VISION_TILE_OVERLAP_RATIO } from '@akasha/core';
-import { type CommandRunner, scopedRunOf } from './command-runner';
+import {
+  MEDIA_AUDIO_MAX_BYTES,
+  SPEECH_CONVERTED_MIMES,
+  MEDIA_IMAGE_MAX_BYTES,
+  gifFrameIndicesOf,
+  keyframeTimesOf,
+  tileBandsOf,
+  type BandBounds,
+} from '@akasha/core';
+import { type CommandRunner } from '@akasha/core';
+import { scopedRunOf } from './command-runner';
+import { MediaMime, ARCHIVE_MEDIA_MIMES, ARCHIVE_NOT_INDEXED_NOTE_PREFIX } from '@akasha/core';
 import {
   AUDIO_MIME_PREFIX,
   STREAM_PROBE_ENTRY,
@@ -19,9 +29,6 @@ import {
   IMAGE_SIZE_PATTERN,
   IMAGE_STEPS,
   JPEG_NAME,
-  KEYFRAME_END_MARGIN_SECONDS,
-  KEYFRAME_INTERVAL_SECONDS,
-  KEYFRAME_MAX_COUNT,
   KEYFRAME_MAX_WIDTH,
   KEYFRAME_NAME_DIGITS,
   GIF_FRAME_COUNT_PROBE_ENTRY,
@@ -30,7 +37,6 @@ import {
   KEYFRAME_NAME_PREFIX,
   KEYFRAME_QUALITY,
   LOCAL_PROTOCOL_FLAGS,
-  MediaMime,
   PDF_PAGE_NAME_PREFIX,
   NO_AUDIO_OR_VIDEO_STREAM_REASON,
   NO_AUDIO_STREAM_REASON,
@@ -59,15 +65,13 @@ import {
   type ImageStep,
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
-  ARCHIVE_MEDIA_MIMES,
   ARCHIVE_ENTRY_NAME_PREFIX,
-  ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
 } from './constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
-import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
+import { archivePlanOf, ArchiveRejectedError, type ArchiveReader, type ArchiveReading } from '@akasha/core';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = {
@@ -94,8 +98,6 @@ export type MediaPreparer = (input: PreparationInput) => Promise<PreparedRenditi
 export type TilingInput = Omit<PreparationInput, 'extractText' | 'fromPage'> & { bandCount: number };
 
 export type MediaTiler = (input: TilingInput) => Promise<PreparedRendition[]>;
-
-export type BandBounds = { top: number; bottom: number };
 
 const IMAGE_FIT_TOOL = 'image conversion';
 
@@ -199,15 +201,6 @@ async function speechChunks({ run, input }: { run: CommandRunner; input: Prepara
   return outputsOf({ directory: input.directory, prefix: SPEECH_NAME_PREFIX, mime: MediaMime.Mp3 });
 }
 
-export function keyframeTimesOf({ durationSeconds }: { durationSeconds: number }): number[] {
-  const wantedCount = Math.ceil(durationSeconds / KEYFRAME_INTERVAL_SECONDS);
-  const times =
-    wantedCount <= KEYFRAME_MAX_COUNT
-      ? Array.from({ length: wantedCount }, (_, index) => index * KEYFRAME_INTERVAL_SECONDS)
-      : Array.from({ length: KEYFRAME_MAX_COUNT }, (_, index) => (index * durationSeconds) / KEYFRAME_MAX_COUNT);
-  return times.filter((seconds, index) => index === 0 || seconds < durationSeconds - KEYFRAME_END_MARGIN_SECONDS);
-}
-
 async function keyframeAt({
   run,
   input,
@@ -256,11 +249,6 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
   const renditions = await outputsOf({ directory: input.directory, prefix: KEYFRAME_NAME_PREFIX, mime: MediaMime.Jpeg });
   if (renditions.length === 0) throw failures[0];
   return renditions;
-}
-
-export function gifFrameIndicesOf({ frameCount, maxFrames }: { frameCount: number; maxFrames: number }): number[] {
-  if (frameCount <= maxFrames) return Array.from({ length: frameCount }, (_, index) => index);
-  return Array.from({ length: maxFrames }, (_, index) => Math.floor((index * frameCount) / maxFrames));
 }
 
 async function gifFrameCountOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
@@ -595,15 +583,6 @@ async function jpegOf({
   return [{ path: outputPath, mime: MediaMime.Jpeg }];
 }
 
-export function tileBandsOf({ height, bandCount }: { height: number; bandCount: number }): BandBounds[] {
-  const stride = height / bandCount;
-  const halfOverlap = Math.round((stride * MEDIA_VISION_TILE_OVERLAP_RATIO) / 2);
-  return Array.from({ length: bandCount }, (_, index) => ({
-    top: Math.max(0, Math.round(index * stride) - halfOverlap),
-    bottom: Math.min(height, Math.round((index + 1) * stride) + halfOverlap),
-  }));
-}
-
 async function imageSizeOf({ run, input }: { run: CommandRunner; input: TilingInput }): Promise<{ width: number; height: number }> {
   const probe = await invoke({
     run,
@@ -650,9 +629,9 @@ export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
   };
 }
 
-function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Buffer }): ArchiveReading {
+function archiveReadingOf({ input, bytes, read }: { input: PreparationInput; bytes: Buffer; read: ArchiveReader }): ArchiveReading {
   try {
-    return readArchive({ bytes, limits: { maxEntries: ARCHIVE_MAX_ENTRIES, maxUncompressedBytes: ARCHIVE_MAX_UNCOMPRESSED_BYTES } });
+    return read({ bytes, limits: { maxEntries: ARCHIVE_MAX_ENTRIES, maxUncompressedBytes: ARCHIVE_MAX_UNCOMPRESSED_BYTES } });
   } catch (error: unknown) {
     if (!(error instanceof ArchiveRejectedError)) throw error;
     throw new MediaToolFailedError({
@@ -663,30 +642,18 @@ function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Bu
   }
 }
 
-export function mediaMimeOf({ name }: { name: string }): string | null {
+export function mediaMimeOf({ name }: { name: string }): MediaMime | null {
   const extension = extname(name).toLowerCase();
   const mime = ARCHIVE_MEDIA_MIMES[extension];
   return mime === undefined ? null : mime;
 }
 
-function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
-  if (skipped.length === 0) return null;
-  return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.map(({ name, reason }) => `${name} (${reason})`).join('; ')}`;
-}
-
-async function archiveRenditions({ input }: { input: PreparationInput }): Promise<PreparedMedia> {
-  const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
-  const planned = reading.entries.map((entry, index) => ({ entry, index, mime: mediaMimeOf({ name: entry.name }) }));
-  const unsupported = planned
-    .filter(({ mime }) => mime === null)
-    .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));
+async function archiveRenditions({ input, read }: { input: PreparationInput; read: ArchiveReader }): Promise<PreparedMedia> {
+  const plan = archivePlanOf({ reading: archiveReadingOf({ input, bytes: await readFile(input.inputPath), read }), mimeOf: mediaMimeOf });
   const renditions = await Promise.all(
-    planned.flatMap(({ entry, index, mime }) => {
-      if (mime === null) return [];
-      return [writeEntryOf({ directory: input.directory, entry, index, mime })];
-    }),
+    plan.planned.map(({ entry, index, mime }) => writeEntryOf({ directory: input.directory, entry, index, mime })),
   );
-  return { renditions, note: archiveNoteOf({ skipped: [...reading.skipped, ...unsupported] }), pageBatch: null };
+  return { renditions, note: plan.note, pageBatch: null };
 }
 
 async function writeEntryOf({
@@ -709,10 +676,12 @@ export function createMediaPreparation({
   run,
   imageConverter,
   textCeilingBytes,
+  read,
 }: {
   run: CommandRunner;
   imageConverter: ImageConverter;
   textCeilingBytes: number;
+  read: ArchiveReader;
 }): MediaPreparation {
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
@@ -721,7 +690,7 @@ export function createMediaPreparation({
     if (input.mime === MediaMime.Gif) return gifPreparation({ run: scoped, input });
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input, ceilingBytes: textCeilingBytes });
-    if (input.mime === MediaMime.Zip) return archiveRenditions({ input });
+    if (input.mime === MediaMime.Zip) return archiveRenditions({ input, read });
     if (isConvertibleImage({ input }) || isOversizedImage({ input }))
       return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };
@@ -732,11 +701,13 @@ export function createMediaPreparer({
   run,
   imageConverter,
   textCeilingBytes,
+  read,
 }: {
   run: CommandRunner;
   imageConverter: ImageConverter;
   textCeilingBytes: number;
+  read: ArchiveReader;
 }): MediaPreparer {
-  const preparation = createMediaPreparation({ run, imageConverter, textCeilingBytes });
+  const preparation = createMediaPreparation({ run, imageConverter, textCeilingBytes, read });
   return async (input) => (await preparation(input)).renditions;
 }

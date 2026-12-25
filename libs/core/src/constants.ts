@@ -255,3 +255,8 @@ export const PDF_MARKDOWN_TITLE_PATTERN = /^# .*$/m;
 export const PDF_MARKDOWN_METADATA_PATTERN = /^## Metadata\n[\s\S]*?(?=^## )/m;
 export const PDF_MARKDOWN_CONTENTS_HEADING_PATTERN = /^## Contents$/m;
 export const PDF_MARKDOWN_PAGE_HEADING_PATTERN = /^### Page \d+$/gm;
+
+export const KEYFRAME_INTERVAL_SECONDS = 30;
+export const KEYFRAME_END_MARGIN_SECONDS = 1;
+export const KEYFRAME_MAX_COUNT = 40;
+export const ARCHIVE_NOT_INDEXED_NOTE_PREFIX = 'archive entries not indexed:';

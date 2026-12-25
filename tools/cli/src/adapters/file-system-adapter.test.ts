@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
-import { nodeFileSystemOf } from './file-system-adapter';
+import { nodeFileSystemOf } from './node-adapters';
 import { SymlinkPolicy, WriteDisposition } from '@akasha/core';
 
 const PERMISSION_MASK = 0o777;

@@ -1,4 +1,12 @@
 import { crc32, inflateRawSync } from 'node:zlib';
+import {
+  ArchiveRejectedError,
+  ArchiveSkipReason,
+  type ArchiveEntry,
+  type ArchiveLimits,
+  type ArchiveReading,
+  type ArchiveSkip,
+} from '@akasha/core';
 
 const LOCAL_HEADER_SIGNATURE = 0x04034b50;
 const CENTRAL_HEADER_SIGNATURE = 0x02014b50;
@@ -17,24 +25,6 @@ const PARENT_SEGMENT = '..';
 const SEPARATOR = '/';
 const BACKSLASH = '\\';
 const WINDOWS_DRIVE_PATTERN = /^[A-Za-z]:/u;
-
-export enum ArchiveSkipReason {
-  UnsafePath = 'unsafe_path',
-  Symlink = 'symlink',
-  UnsupportedMethod = 'unsupported_method',
-  CorruptEntry = 'corrupt_entry',
-  UnsupportedType = 'unsupported_type',
-}
-
-export class ArchiveRejectedError extends Error {}
-
-export type ArchiveLimits = { maxEntries: number; maxUncompressedBytes: number };
-
-type ArchiveEntry = { name: string; bytes: Buffer };
-
-export type ArchiveSkip = { name: string; reason: string };
-
-export type ArchiveReading = { entries: ArchiveEntry[]; skipped: ArchiveSkip[] };
 
 type CentralRecord = {
   name: string;

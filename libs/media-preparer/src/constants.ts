@@ -1,25 +1,4 @@
-import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
-
-export enum MediaMime {
-  Mp3 = 'audio/mpeg',
-  Png = 'image/png',
-  Gif = 'image/gif',
-  Jpeg = 'image/jpeg',
-  Pdf = 'application/pdf',
-  Heic = 'image/heic',
-  Heif = 'image/heif',
-  Tiff = 'image/tiff',
-  Webp = 'image/webp',
-  Wav = 'audio/wav',
-  Mp4Audio = 'audio/mp4',
-  Text = 'text/plain',
-  Zip = 'application/zip',
-  Ogg = 'audio/ogg',
-  Aac = 'audio/aac',
-  Opus = 'audio/opus',
-  Quicktime = 'video/quicktime',
-  Mp4Video = 'video/mp4',
-}
+import { MEDIA_PDF_TEXT_CEILING_BYTES, MediaMime } from '@akasha/core';
 
 export type ImageStep = { maxWidth: number; quality: number };
 
@@ -57,26 +36,6 @@ export const ARCHIVE_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
 export const ARCHIVE_READER_TOOL = 'zip';
 export const ARCHIVE_REJECTED_REASON_PREFIX = 'the archive was rejected:';
 export const ARCHIVE_ENTRY_NAME_PREFIX = 'archive-entry';
-export const ARCHIVE_MEDIA_MIMES: Partial<Record<string, string>> = {
-  '.txt': MediaMime.Text,
-  '.jpg': MediaMime.Jpeg,
-  '.jpeg': MediaMime.Jpeg,
-  '.png': MediaMime.Png,
-  '.webp': MediaMime.Webp,
-  '.heic': MediaMime.Heic,
-  '.heif': MediaMime.Heif,
-  '.tif': MediaMime.Tiff,
-  '.tiff': MediaMime.Tiff,
-  '.pdf': MediaMime.Pdf,
-  '.mp3': MediaMime.Mp3,
-  '.wav': MediaMime.Wav,
-  '.m4a': MediaMime.Mp4Audio,
-  '.opus': MediaMime.Opus,
-  '.ogg': MediaMime.Ogg,
-  '.mp4': MediaMime.Mp4Video,
-  '.mov': MediaMime.Quicktime,
-};
-export const ARCHIVE_NOT_INDEXED_NOTE_PREFIX = 'archive entries not indexed:';
 export const PDF_BATCH_PAGES = 100;
 export const PDF_RENDERED_PAGE_NUMBER_PATTERN = /-(\d+)\.png$/u;
 export const PDF_FIRST_PAGE = 1;
@@ -92,9 +51,6 @@ export const VIDEO_STREAM_SELECTOR = 'v';
 export const PDF_PAGE_NAME_PREFIX = 'page';
 export const PDF_SCANNED_PAGE_NAME_PREFIX = 'scanned-page';
 export const JPEG_NAME = 'converted.jpg';
-export const KEYFRAME_INTERVAL_SECONDS = 30;
-export const KEYFRAME_END_MARGIN_SECONDS = 1;
-export const KEYFRAME_MAX_COUNT = 40;
 export const KEYFRAME_MAX_WIDTH = 1280;
 export const KEYFRAME_NAME_PREFIX = 'frame';
 export const KEYFRAME_NAME_DIGITS = 3;

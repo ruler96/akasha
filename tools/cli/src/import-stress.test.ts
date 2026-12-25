@@ -9,7 +9,7 @@ import { runInNewContext } from 'node:vm';
 import { setFlagsFromString } from 'node:v8';
 import { IMPORT_BATCH_MAX_ITEMS, MEDIA_PART_MAX_BYTES, Tool } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MediaMime } from '@akasha/media-preparer';
+import { MediaMime } from '@akasha/core';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { createFakeMediaPreparer } from '../test/fakes/fake-media-preparer';
 import {
