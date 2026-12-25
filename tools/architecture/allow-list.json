@@ -91,34 +91,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/media-sniff.test.ts",
-    "rule": "import",
-    "detail": "node:fs",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/src/media-sniff.test.ts",
-    "rule": "import",
-    "detail": "node:os",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/src/media-sniff.test.ts",
-    "rule": "import",
-    "detail": "node:path",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/src/media-sniff.test.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/verification-language.ts",
     "rule": "locale",
     "detail": "pt-BR",
