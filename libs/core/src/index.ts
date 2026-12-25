@@ -134,7 +134,7 @@ export { Tool } from './tool';
 export * from './verifier';
 export * from './media-sniff';
 export * from './image-dimensions';
-export * from './media-split-statements';
+export * from './media-split';
 export * from './text-parts';
 export * from './bounded-body';
 export * from './provider-failure';

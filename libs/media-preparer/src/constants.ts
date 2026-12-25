@@ -23,8 +23,6 @@ export enum MediaMime {
 
 export type ImageStep = { maxWidth: number; quality: number };
 
-export const CONVERTIBLE_IMAGE_MIMES: string[] = [MediaMime.Heic, MediaMime.Heif, MediaMime.Tiff];
-export const IMAGE_MIME_PREFIX = 'image/';
 export const IMAGE_STEPS: ImageStep[] = [
   { maxWidth: 6000, quality: 90 },
   { maxWidth: 4096, quality: 85 },
@@ -44,7 +42,6 @@ export const SPEECH_BITRATE = '32k';
 export const SPEECH_CHANNELS = 1;
 export const SPEECH_CHUNK_NAME_PATTERN = 'speech-%03d.mp3';
 export const VIDEO_MIME_PREFIX = 'video/';
-export const AUDIO_MIME_PREFIX = 'audio/';
 export const PDF_RENDER_DPI = 150;
 export const PDF_TEXT_FILE_NAME = 'text.txt';
 export const PDF_TEXT_ENCODING = 'UTF-8';

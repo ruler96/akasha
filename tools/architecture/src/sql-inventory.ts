@@ -12,7 +12,7 @@ const STORAGE_PR_FILES: { pr: number; files: string[] }[] = [
   { pr: 3, files: ['not-imported-statements.ts', 'source-page.ts', 'verification-statements.ts'] },
   { pr: 4, files: ['graph-queries.ts', 'graph-writes.ts'] },
   { pr: 5, files: ['move-statements.ts', 'restore-statements.ts', 'export-records.ts'] },
-  { pr: 6, files: ['media-job-statements.ts', 'media-preparation-statements.ts', 'media-split-statements.ts', 'media-text-statements.ts'] },
+  { pr: 6, files: ['media-job-statements.ts', 'media-preparation-statements.ts', 'media-text-statements.ts'] },
   { pr: 7, files: ['search-sources.ts', 'search-passages.ts', 'hybrid-sources.ts', 'source-vectors.ts'] },
   { pr: 8, files: ['role-queries.ts'] },
   { pr: 10, files: ['sql-database.ts'] },
