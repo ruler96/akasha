@@ -21,7 +21,7 @@ import { withBrain } from './adapters/brain';
 import { createOwner, primaryOwner } from './owners';
 import { callTool, obtainToken, toolContent } from './client';
 import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlLexicalIndex, sqlUnitOfWork, sqlVectorIndex } from '@akasha/store-sqlite';
-import { systemPause } from '../src/adapters/pause-adapter';
+import { fakePause, pendingPause } from '@akasha/core/test-support';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { defaultBoxIdOf } from './default-boxes';
 import { embedEverySource } from './seed';
@@ -74,12 +74,12 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
             clock: systemClock,
             embeddings: sqlEmbeddingBackfill({ database }),
             embedder: CONSTANT_EMBEDDER,
-            pause: systemPause,
+            pause: fakePause,
           });
         }, Promise.resolve());
         return hybridSearchSources({
           clock: systemClock,
-          pause: systemPause,
+          pause: pendingPause,
           lexicalIndex: sqlLexicalIndex({ database }),
           vectorIndex: sqlVectorIndex({ database }),
           stopwatch: FAKE_STOPWATCH,

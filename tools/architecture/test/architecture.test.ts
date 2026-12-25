@@ -711,6 +711,12 @@ describe('outbound host rule', () => {
     expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([]);
   });
 
+  it('allows an unregistered host inside an adapters folder, where the wire endpoint lives', () => {
+    expect(hostViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts', text: "const origin = 'http://container';" })).toEqual(
+      [],
+    );
+  });
+
   it('flags an unregistered host in a wrangler configuration variable', () => {
     const text = 'JEV_SYSTEM_ONE_URL = "https://api.unregistered.example/v1"\n';
     expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text }).length).toBe(1);
@@ -2724,6 +2730,14 @@ describe('prompt file rule', () => {
 });
 
 describe('type file rule', () => {
+  it('accepts a types file in the types folder of a test-support source root', () => {
+    const violations = typeFileViolationsOf({
+      file: 'libs/core/test-support/types/planted.types.ts',
+      text: 'export type Planted = { id: string };',
+    });
+    expect(violations).toEqual([]);
+  });
+
   it('flags a types file outside a types folder', () => {
     const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.types.ts', text: 'export type Planted = { id: string };' });
     expect(violations.length).toBe(1);

@@ -1,8 +1,17 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
-import { MEDIA_IMAGE_MAX_BYTES, PreparationKind, gifFrameIndicesOf, keyframeTimesOf, preparationKindOf, tileBandsOf } from '@akasha/core';
+import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
+import {
+  MEDIA_IMAGE_MAX_BYTES,
+  MediaMime,
+  PreparationKind,
+  gifFrameIndicesOf,
+  keyframeTimesOf,
+  mediaMimeOf,
+  preparationKindOf,
+  tileBandsOf,
+} from '@akasha/core';
 import { scopedRunOf } from './command-runner';
 import { type CommandRunner } from '@akasha/core';
 import {
@@ -25,7 +34,6 @@ import {
   KEYFRAME_NAME_PREFIX,
   KEYFRAME_QUALITY,
   LOCAL_PROTOCOL_FLAGS,
-  MediaMime,
   PDF_PAGE_NAME_PREFIX,
   NO_AUDIO_OR_VIDEO_STREAM_REASON,
   NO_AUDIO_STREAM_REASON,
@@ -52,20 +60,19 @@ import {
   SPEECH_SAMPLE_RATE,
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
-  ARCHIVE_MEDIA_MIMES,
   ARCHIVE_ENTRY_NAME_PREFIX,
   ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
 } from '../constants';
-import type { ImageStep } from '../types/constants.types';
 import type { ImageConverter } from '../image-converters-port';
 import { assertDeclaredMedia } from './media-signature';
 import { ArchiveRejectedError, ArchiveSkipReason, readArchive } from './zip-archive';
 import type { ArchiveReading, ArchiveSkip } from '../types/zip-archive.types';
-import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
-import type { PreparationInput, PreparedRendition, PreparedMedia, TilingInput } from '../types/media-preparer.types';
+import type { PreparationInput, PreparedMedia, PreparedRendition, TilingInput } from '../types/media-preparer.types';
+import type { ImageStep } from '../types/constants.types';
 import type { MediaPreparation, MediaPreparer, MediaTiler } from '../media-preparer-port';
+import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 const IMAGE_FIT_TOOL = 'image conversion';
 
@@ -592,12 +599,6 @@ function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Bu
   }
 }
 
-export function mediaMimeOf({ name }: { name: string }): string | null {
-  const extension = extname(name).toLowerCase();
-  const mime = ARCHIVE_MEDIA_MIMES[extension];
-  return mime === undefined ? null : mime;
-}
-
 function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
   if (skipped.length === 0) return null;
   return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.map(({ name, reason }) => `${name} (${reason})`).join('; ')}`;
@@ -605,7 +606,7 @@ function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
 
 async function archiveRenditions({ input }: { input: PreparationInput }): Promise<PreparedMedia> {
   const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
-  const planned = reading.entries.map((entry, index) => ({ entry, index, mime: mediaMimeOf({ name: entry.name }) }));
+  const planned = reading.entries.map((entry, index) => ({ entry, index, mime: mediaMimeOf({ extension: extname(entry.name) }) }));
   const unsupported = planned
     .filter(({ mime }) => mime === null)
     .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));

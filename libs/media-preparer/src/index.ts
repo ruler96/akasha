@@ -4,6 +4,7 @@ export * from './types/constants.types';
 export * from './adapters/image-converters';
 export * from './image-converters-port';
 export * from './adapters/imagemagick-program';
+export * from './adapters/local-preparer';
 export * from './adapters/media-preparer';
 export * from './media-preparer-port';
 export * from './types/media-preparer.types';

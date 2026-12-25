@@ -1,11 +1,8 @@
 export * from './constants';
 export type { Fetcher, TimedRequestInit } from '@akasha/core';
 export type { RetryAdapters } from '@akasha/core';
-export * from './adapters/protocol-client';
-export * from './types/protocol-client.types';
 export { AuthenticationExpiredError } from '@akasha/core';
 export * from './adapters/oauth-client';
-export * from './types/oauth-client.types';
 export * from './adapters/retry-fetcher';
 export * from './adapters/request-signal';
 export * from './request-signal-port';
