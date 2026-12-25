@@ -9,7 +9,7 @@
     "file": "apps/media-container/e2e/tool-limits.ts",
     "rule": "local-type-file",
     "owner": "N",
-    "count": 1
+    "count": 2
   },
   {
     "file": "apps/media-container/src/adapters/media-service.ts",
@@ -783,7 +783,7 @@
     "file": "libs/core/src/email.ts",
     "rule": "local-type-file",
     "owner": "R",
-    "count": 1
+    "count": 2
   },
   {
     "file": "libs/core/src/embedder.ts",
@@ -1026,6 +1026,12 @@
     "count": 1
   },
   {
+    "file": "libs/core/src/output-text.ts",
+    "rule": "local-type-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
     "file": "libs/core/src/owner-edge-ceiling.ts",
     "rule": "type-file",
     "owner": "R",
@@ -1179,7 +1185,7 @@
     "file": "libs/core/src/verification-answers.ts",
     "rule": "local-type-file",
     "owner": "R",
-    "count": 2
+    "count": 3
   },
   {
     "file": "libs/core/src/verification-answers.ts",
@@ -1503,7 +1509,7 @@
     "file": "tools/cli/src/export-client.ts",
     "rule": "local-type-file",
     "owner": "N",
-    "count": 1
+    "count": 2
   },
   {
     "file": "tools/cli/src/export-client.ts",

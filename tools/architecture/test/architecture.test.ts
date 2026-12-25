@@ -3303,6 +3303,22 @@ describe('local type file rule', () => {
     expect(countedOf({ text: 'type Planted = Alpha & Beta;' })).toBe(0);
   });
 
+  it('counts a local Record alias, which is a map shape', () => {
+    expect(countedOf({ text: 'type Planted = Record<string, number>;' })).toBe(1);
+  });
+
+  it('counts a local union with a Record member', () => {
+    expect(countedOf({ text: 'type Planted = Record<Key, string> | null;' })).toBe(1);
+  });
+
+  it('does not count a local alias of a named type', () => {
+    expect(countedOf({ text: 'type Planted = AuditEntry;' })).toBe(0);
+  });
+
+  it('does not count a local alias of a generic instantiation', () => {
+    expect(countedOf({ text: 'type Planted = PreparationOutcome<ArrayBuffer>;' })).toBe(0);
+  });
+
   it('does not count a local ReturnType alias', () => {
     expect(countedOf({ text: 'type Planted = ReturnType<typeof make>;' })).toBe(0);
   });

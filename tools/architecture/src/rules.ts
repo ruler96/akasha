@@ -2038,6 +2038,7 @@ function isTypeOwnerFile({ file }: { file: string }): boolean {
   return file.endsWith(TYPES_FILE_SUFFIX) || file.endsWith(PORT_FILE_SUFFIX) || file.endsWith(DECLARATION_FILE_SUFFIX);
 }
 
+const RECORD_TYPE_NAME = 'Record';
 const LOCAL_TYPE_DETAIL = 'data type declared outside a types folder; move it to a types file';
 
 export function localTypeFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
@@ -2054,6 +2055,7 @@ function isLocalDataTypeDeclaration({ statement }: { statement: ts.Statement }):
 
 function isObjectShapeOf({ node }: { node: ts.TypeNode }): boolean {
   if (ts.isTypeLiteralNode(node)) return true;
+  if (ts.isTypeReferenceNode(node)) return ts.isIdentifier(node.typeName) && node.typeName.text === RECORD_TYPE_NAME;
   if (ts.isParenthesizedTypeNode(node)) return isObjectShapeOf({ node: node.type });
   if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node)) return node.types.some((member) => isObjectShapeOf({ node: member }));
   return false;
