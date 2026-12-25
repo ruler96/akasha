@@ -4,10 +4,11 @@ import type {
   ChunkKind,
   ConnectionBoxSelection,
   ConnectionBoxState,
+  OAuthGrant,
   RelationshipReview,
   Sensitivity,
 } from '@akasha/core';
-import type { SelectionResult } from './connection-selection';
+import type { GrantSelection, SelectionResult } from './connection-selection';
 
 export enum PasskeyRevocation {
   Revoked = 'revoked',
@@ -25,10 +26,13 @@ export type Connection = {
   boxes: { state: ConnectionBoxState; boxes: string[] };
 };
 
+export type ConnectionRecord = { grant: OAuthGrant; clientName: string | null };
+
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
 export type AccountCapabilityPort = {
-  listConnections: () => Promise<Connection[]>;
+  connectionRecords: () => Promise<ConnectionRecord[]>;
+  grantSelections: () => Promise<GrantSelection[]>;
   grantIds: () => Promise<string[]>;
   revokeGrants: ({ grantIds }: { grantIds: string[] }) => Promise<void>;
   setUserLocale: ({ locale, timeZone }: { locale: string; timeZone: string }) => Promise<void>;

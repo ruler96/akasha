@@ -15,7 +15,7 @@
     "file": "apps/server/src/adapters/account-capability.ts",
     "rule": "adapter-dependency",
     "owner": "T",
-    "count": 4
+    "count": 2
   },
   {
     "file": "apps/server/src/adapters/connection-capability.ts",

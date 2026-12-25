@@ -1,9 +1,6 @@
 import {
-  connectionBoxStateOf,
-  type AgentRole,
   type Clock,
   type ConnectionBoxSelection,
-  type ConnectionBoxState,
   type OAuthGrant,
   type OAuthProviderPort,
   type ChunkKind,
@@ -11,13 +8,12 @@ import {
   type Sensitivity,
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
-import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
-import { boxesOfSelection, selectionOfGrant, type ConnectionSelectionStore } from '../connection-selection';
+import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH } from '../constants';
+import type { ConnectionSelectionStore, GrantSelection } from '../connection-selection';
 import type { DirectoryStore } from '../directory';
-import { type AccountCapabilityPort, type Connection, type PasskeyListing } from '../capabilities';
+import { type AccountCapabilityPort, type ConnectionRecord, type PasskeyListing } from '../capabilities';
 
-import { clientNameOf, roleOfGrant } from '../grants';
-import { redirectHostOf } from '../redirect-confirmation';
+import { clientNameOf } from '../grants';
 import { instantOf } from '../time';
 
 type AccountContext = {
@@ -64,24 +60,14 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     );
   }
 
-  async listConnections(): Promise<Connection[]> {
-    const { connectionSelections, ownerId, oauth } = this.#context;
+  async connectionRecords(): Promise<ConnectionRecord[]> {
+    const { oauth } = this.#context;
     const grants = await this.#grants();
-    const selections = await connectionSelections.listSelections({ ownerId });
-    return Promise.all(
-      grants.map(async (grant) => {
-        const selection = selectionOfGrant({ selections, grantId: grant.id });
-        return {
-          grantId: grant.id,
-          clientName: await clientNameOf({ oauth, clientId: grant.clientId }),
-          clientId: grant.clientId,
-          redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
-          role: roleOfGrant({ grant }),
-          createdAt: new Date(grant.createdAt * MILLISECONDS_PER_SECOND).toISOString(),
-          boxes: { state: connectionBoxStateOf({ selection }), boxes: boxesOfSelection({ selection }) },
-        };
-      }),
-    );
+    return Promise.all(grants.map(async (grant) => ({ grant, clientName: await clientNameOf({ oauth, clientId: grant.clientId }) })));
+  }
+
+  async grantSelections(): Promise<GrantSelection[]> {
+    return this.#context.connectionSelections.listSelections({ ownerId: this.#context.ownerId });
   }
 
   async setUserLocale({ locale, timeZone }: { locale: string; timeZone: string }): Promise<void> {

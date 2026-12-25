@@ -12,6 +12,7 @@ import {
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapabilityPort } from './capabilities';
+import { listConnectionsOf } from './account-connections';
 import { revokeConnectionOf, revokePasskeyOf } from './account-revocation';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH, RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE } from './constants';
@@ -107,7 +108,7 @@ export function registerOwnerTools({
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
-    async () => resultWithSource({ tool: Tool.ListConnections, content: await account.listConnections() }),
+    async () => resultWithSource({ tool: Tool.ListConnections, content: await listConnectionsOf({ account }) }),
   );
 
   server.registerTool(
