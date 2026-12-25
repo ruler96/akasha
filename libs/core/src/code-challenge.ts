@@ -1,5 +1,5 @@
 import type { Random } from './random-port';
-import type { RecordDigestPort } from './record-digest';
+import type { RecordDigestPort } from './record-digest-port';
 import { CODE_VERIFIER_BYTES, OAUTH_STATE_BYTES } from './constants';
 import { ByteEncoding, bytesOfHex, textOfBytes } from './byte-text';
 import type { CodeChallenge } from './types/code-challenge.types';
