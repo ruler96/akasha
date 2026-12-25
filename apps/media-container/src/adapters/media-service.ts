@@ -22,7 +22,7 @@ import {
   UPLOAD_MAX_BYTES,
 } from '../constants';
 import type { MediaServer } from '../media-server-port';
-import { isTilesRequest, routeUrlOf, startRequestGuardOf } from '../media-rules';
+import { isTilesRequest, routeUrlOf, startRequestGuardOf } from './media-rules';
 import type { StartRequest } from '../types/media-rules.types';
 
 const isStartRequest = startRequestGuardOf({ firstPage: PDF_FIRST_PAGE });
