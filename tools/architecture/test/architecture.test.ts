@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
+import { builtinModules } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import ts from 'typescript-ast';
 import { coreSqlViolationsOf, sqlInventoryTableOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   RATCHET_STALE_MESSAGE,
@@ -11,9 +13,11 @@ import {
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
   adapterDependencyViolationsOf,
+  NODE_IO_BUILT_IN_NAMES,
   constantNamesOf,
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
+  infraImportViolationsOf,
   infraRoleViolationsOf,
   durableObjectClassNamesOf,
   durableObjectNeutralityViolationsOf,
@@ -69,6 +73,7 @@ const MAIN_BRANCH = 'main';
 const MERGE_HEAD_REF = 'MERGE_HEAD';
 const ALLOW_LIST_RELATIVE_PATH = 'tools/architecture/allow-list.json';
 const RATCHET_RELATIVE_PATH = 'tools/architecture/architecture-ratchet.json';
+const RULES_RELATIVE_PATH = 'tools/architecture/src/rules.ts';
 const RATCHET_PATH = join(REPOSITORY_ROOT, RATCHET_RELATIVE_PATH);
 const ADR_RELATIVE_DIRECTORY = 'docs/adr';
 
@@ -78,6 +83,111 @@ type RatchetEntryFile = { file: string; rule: string; owner: string; count: numb
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
 }
+
+describe('infra import rule', () => {
+  it('flags a node, cloudflare or agent-sdk import in business code of an app, a lib or a tool', () => {
+    expect(
+      infraImportViolationsOf({
+        file: 'libs/client/src/planted.ts',
+        text: "import { readFileSync } from 'node:fs';",
+      }).length,
+    ).toBe(1);
+    expect(
+      infraImportViolationsOf({
+        file: 'tools/cli/src/planted.ts',
+        text: "import { env } from 'cloudflare:workers';",
+      }).length,
+    ).toBe(1);
+    expect(infraImportViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { readFileSync } from 'node:fs';" }).length).toBe(1);
+    expect(
+      infraImportViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: "import { createHash } from '@simplewebauthn/server';",
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags an I/O Node built-in with or without the node: prefix', () => {
+    const specifiers = [
+      'fs',
+      'fs/promises',
+      'child_process',
+      'os',
+      'readline',
+      'crypto',
+      'http',
+      'net',
+      'process',
+      'node:fs',
+      'node:fs/promises',
+    ];
+    expect(
+      specifiers.map(
+        (specifier) => infraImportViolationsOf({ file: 'tools/cli/src/planted.ts', text: `import { x } from '${specifier}';` }).length,
+      ),
+    ).toEqual(specifiers.map(() => 1));
+  });
+
+  it('allows pure Node built-ins with or without the node: prefix', () => {
+    const specifiers = [
+      'path',
+      'node:path',
+      'url',
+      'node:url',
+      'util',
+      'events',
+      'buffer',
+      'querystring',
+      'string_decoder',
+      'punycode',
+      'constants',
+      'sys',
+    ];
+    expect(
+      specifiers.flatMap((specifier) =>
+        infraImportViolationsOf({ file: 'tools/cli/src/planted.ts', text: `import { x } from '${specifier}';` }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('classifies every Node built-in as either I/O or pure', () => {
+    const pureNames = ['buffer', 'constants', 'events', 'path', 'punycode', 'querystring', 'string_decoder', 'sys', 'url', 'util'];
+    const unclassifiedNames = builtinModules.filter(
+      (name) =>
+        !name.startsWith('_') &&
+        !name.includes('/') &&
+        !name.startsWith('node:') &&
+        !NODE_IO_BUILT_IN_NAMES.includes(name) &&
+        !pureNames.includes(name),
+    );
+    expect(unclassifiedNames).toEqual([]);
+  });
+
+  it('does not flag a package whose name only starts like a Node built-in', () => {
+    expect(infraImportViolationsOf({ file: 'tools/cli/src/planted.ts', text: "import { x } from 'osmosis';" })).toEqual([]);
+  });
+
+  it('allows infrastructure imports inside adapters folders only', () => {
+    const text = "import { readFileSync } from 'node:fs';";
+    expect(infraImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'libs/jev-client/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('allows infrastructure imports in test roots only', () => {
+    const text = "import { spawn } from 'node:child_process';";
+    expect(infraImportViolationsOf({ file: 'tools/e2e/src/planted.ts', text })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'apps/server/e2e/planted.ts', text })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'tools/cli/docker/planted.ts', text })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text }).length).toBe(1);
+    expect(infraImportViolationsOf({ file: 'libs/client/src/planted.test.ts', text })).toEqual([]);
+  });
+});
+
+describe('no SQL in core detector', () => {
+  it('flags a SQL statement in a core source file', () => {
+    expect(noSqlInCoreViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const q = 'SELECT id FROM boxes';" }).length).toBe(1);
+  });
+});
 
 const TEST_COMPOSITION_ROOTS = [
   'apps/server/src/index.ts',
@@ -1908,8 +2018,13 @@ describe('the repository', () => {
     const baseHasRatchet = gitOf({ args: ['ls-tree', '--name-only', baseCommit, RATCHET_RELATIVE_PATH] }).trim() !== '';
     if (!baseHasRatchet) return;
     const baseEntries = JSON.parse(gitOf({ args: ['show', `${baseCommit}:${RATCHET_RELATIVE_PATH}`] })) as RatchetEntryFile[];
+    const baseRuleNames = ruleNamesOf({ sourceText: gitOf({ args: ['show', `${baseCommit}:${RULES_RELATIVE_PATH}`] }) });
     expect(
-      raisedRatchetEntriesOf({ baseEntries: baseEntries.map((entry) => movedRatchetEntryOf({ entry, renamedPaths })), currentEntries }),
+      raisedRatchetEntriesOf({
+        baseEntries: baseEntries.map((entry) => movedRatchetEntryOf({ entry, renamedPaths })),
+        currentEntries,
+        baseRuleNames,
+      }),
     ).toEqual([]);
   });
 
@@ -2015,17 +2130,76 @@ function movedRatchetEntryOf({ entry, renamedPaths }: { entry: RatchetEntryFile;
 function raisedRatchetEntriesOf({
   baseEntries,
   currentEntries,
+  baseRuleNames,
 }: {
   baseEntries: RatchetEntryFile[];
   currentEntries: RatchetEntryFile[];
+  baseRuleNames: string[];
 }): RatchetEntryFile[] {
   return currentEntries.filter((entry) => {
-    const ruleIsNew = baseEntries.every((candidate) => candidate.rule !== entry.rule);
-    if (ruleIsNew) return false;
+    if (!baseRuleNames.includes(entry.rule)) return false;
     const base = baseEntries.find((candidate) => candidate.rule === entry.rule && candidate.file === entry.file);
     return base === undefined || base.count < entry.count;
   });
 }
+
+function ruleNamesOf({ sourceText }: { sourceText: string }): string[] {
+  const sourceFile = ts.createSourceFile('rules.ts', sourceText, ts.ScriptTarget.Latest, true);
+  return sourceFile.statements
+    .filter(ts.isEnumDeclaration)
+    .filter((declaration) => declaration.name.text === 'Rule')
+    .flatMap((declaration) =>
+      declaration.members.flatMap((member) =>
+        member.initializer !== undefined && ts.isStringLiteral(member.initializer) ? [member.initializer.text] : [],
+      ),
+    );
+}
+
+describe('the ratchet over the merge base, by the rule enum', () => {
+  const existingEntry: RatchetEntryFile = { file: 'libs/a.ts', rule: 'import', owner: 'P', count: 1 };
+  const newRuleEntry: RatchetEntryFile = { file: 'libs/b.ts', rule: 'infra-import', owner: 'P', count: 1 };
+  const baseRuleNames = ['import'];
+
+  it('lets a rule that is absent from the base enum enter with its violations', () => {
+    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [existingEntry, newRuleEntry], baseRuleNames })).toEqual(
+      [],
+    );
+  });
+
+  it('flags a count that goes up for a rule the base enum has', () => {
+    const grownEntry = { ...existingEntry, count: 2 };
+    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [grownEntry], baseRuleNames })).toEqual([grownEntry]);
+  });
+
+  it('flags a new file for a rule the base enum has', () => {
+    const newFileEntry: RatchetEntryFile = { ...existingEntry, file: 'libs/c.ts' };
+    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [existingEntry, newFileEntry], baseRuleNames })).toEqual([
+      newFileEntry,
+    ]);
+  });
+
+  it('flags a rule the base enum has even when the base ratchet has no entry for it', () => {
+    expect(raisedRatchetEntriesOf({ baseEntries: [], currentEntries: [existingEntry], baseRuleNames })).toEqual([existingEntry]);
+  });
+
+  it('flags a rule added to the base enum and growing in this change', () => {
+    const baseNewRule = { ...newRuleEntry };
+    const grownNewRule = { ...newRuleEntry, count: 2 };
+    expect(
+      raisedRatchetEntriesOf({
+        baseEntries: [baseNewRule],
+        currentEntries: [grownNewRule],
+        baseRuleNames: ['infra-import'],
+      }),
+    ).toEqual([grownNewRule]);
+  });
+
+  it('reads the rule names of the base enum', () => {
+    const sourceText =
+      "export enum Rule {\n  Import = 'import',\n  InfraImport = 'infra-import',\n}\nexport enum Other {\n  Ignored = 'ignored',\n}";
+    expect(ruleNamesOf({ sourceText })).toEqual(['import', 'infra-import']);
+  });
+});
 
 describe('the architecture ratchet owners', () => {
   it('tags the server app, the gate, libs and core by path', () => {
