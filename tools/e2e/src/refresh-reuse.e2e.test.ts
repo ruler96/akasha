@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';
@@ -10,7 +10,6 @@ import { connect, presentRefreshToken, refresh, type Connection } from './oauth'
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const INVALID_GRANT = 'invalid_grant';
-const STATUS_BAD_REQUEST = 400;
 
 let directory: string;
 let server: RunningServer;
@@ -41,8 +40,8 @@ describe('replaying a spent refresh token on the real server', () => {
     const first = await refresh({ connection: owner });
     const newest = await refresh({ connection: first });
     const replay = await presentRefreshToken({ connection: first, refreshToken: first.refreshToken });
-    expect(replay).toEqual({ status: STATUS_BAD_REQUEST, error: INVALID_GRANT });
+    expect(replay).toEqual({ status: HTTP_BAD_REQUEST_STATUS_CODE, error: INVALID_GRANT });
     const afterRevocation = await presentRefreshToken({ connection: newest, refreshToken: newest.refreshToken });
-    expect(afterRevocation).toEqual({ status: STATUS_BAD_REQUEST, error: INVALID_GRANT });
+    expect(afterRevocation).toEqual({ status: HTTP_BAD_REQUEST_STATUS_CODE, error: INVALID_GRANT });
   });
 });

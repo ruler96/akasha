@@ -1,9 +1,16 @@
-import { HTTP_BAD_REQUEST, LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
-import { CALLBACK_PATH, HTTP_NOT_FOUND } from './auth-constants';
+import { LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
+import { CALLBACK_PATH } from './auth-constants';
 import { CommandFailure } from './command-failure';
-import { ListenerLifetime, outputTextOf, OutputTextKey, PortBinding, type LoopbackListener } from '@akasha/core';
-
-const HTTP_OK = 200;
+import {
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_OK_STATUS_CODE,
+  ListenerLifetime,
+  outputTextOf,
+  OutputTextKey,
+  PortBinding,
+  type LoopbackListener,
+} from '@akasha/core';
 
 export type CallbackServer = { redirectUri: string; code: Promise<string>; close: () => void };
 export type StartCallbackServer = (input: { state: string; timeoutMilliseconds: number; locale: string }) => Promise<CallbackServer>;
@@ -23,19 +30,19 @@ export function callbackServerStarterOf({ listen }: { listen: LoopbackListener }
       },
       binding: { kind: PortBinding.AnyFree },
       onRequest: async ({ url }) => {
-        if (url.pathname !== CALLBACK_PATH) return { status: HTTP_NOT_FOUND, text: textOf(OutputTextKey.CallbackNotFound) };
+        if (url.pathname !== CALLBACK_PATH) return { status: HTTP_NOT_FOUND_STATUS_CODE, text: textOf(OutputTextKey.CallbackNotFound) };
         if (url.searchParams.get(OAuthParameter.State) !== state) {
-          return { status: HTTP_BAD_REQUEST, text: textOf(OutputTextKey.CallbackInvalidState) };
+          return { status: HTTP_BAD_REQUEST_STATUS_CODE, text: textOf(OutputTextKey.CallbackInvalidState) };
         }
         const refusal = url.searchParams.get(OAuthParameter.Error);
         if (refusal !== null) {
           settle.reject(new CommandFailure({ key: OutputTextKey.SignInRefused, values: { reason: refusal } }));
-          return { status: HTTP_BAD_REQUEST, text: textOf(OutputTextKey.CallbackRefused) };
+          return { status: HTTP_BAD_REQUEST_STATUS_CODE, text: textOf(OutputTextKey.CallbackRefused) };
         }
         const authorizationCode = url.searchParams.get(OAuthParameter.Code);
-        if (authorizationCode === null) return { status: HTTP_BAD_REQUEST, text: textOf(OutputTextKey.CallbackMissingCode) };
+        if (authorizationCode === null) return { status: HTTP_BAD_REQUEST_STATUS_CODE, text: textOf(OutputTextKey.CallbackMissingCode) };
         settle.resolve(authorizationCode);
-        return { status: HTTP_OK, text: textOf(OutputTextKey.CallbackDonePage) };
+        return { status: HTTP_OK_STATUS_CODE, text: textOf(OutputTextKey.CallbackDonePage) };
       },
     });
     return {

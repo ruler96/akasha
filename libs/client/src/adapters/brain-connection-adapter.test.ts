@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { brainConnectionOf } from './brain-connection-adapter';
 import {
+  HTTP_SERVER_ERROR_STATUS_CODE,
   SERVER_DETAIL_MAX_CHARACTERS,
   TAG_LINE_END,
   ToolRefusedError,
@@ -115,7 +116,6 @@ describe('brainConnectionOf unauthorized answers', () => {
   });
 });
 
-const SERVER_ERROR = 500;
 const PREFIX = 'Server answered 500: ';
 const OWNER_ID = 'b592fc06-ec88-4094-9b33-d1849f182912';
 const ACCESS_TOKEN = `${OWNER_ID}:fAl-NmXIgFaYmdCs:Fzfwr8ZMswsHwj-tasKh4BFP5TV2cVoT`;
@@ -131,7 +131,7 @@ async function failureOf({ fetcher }: { fetcher: Fetcher }): Promise<string> {
 }
 
 function serverErrorWith({ body }: { body: string }): Fetcher {
-  return responding(new Response(body, { status: SERVER_ERROR }));
+  return responding(new Response(body, { status: HTTP_SERVER_ERROR_STATUS_CODE }));
 }
 
 describe('brainConnectionOf server errors', () => {

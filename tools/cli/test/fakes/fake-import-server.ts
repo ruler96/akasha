@@ -3,6 +3,9 @@ import { createHash } from 'node:crypto';
 import {
   AuthenticationExpiredError,
   AttachmentOutcome,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_SERVER_ERROR_STATUS_CODE,
   ToolRefusedError,
   IMPORT_DUPLICATE_REASON,
   ImportOutcome,
@@ -50,14 +53,11 @@ export type FakePendingJob = { sourceId: string; sha256: string; mime: string; r
 const UNAUTHORIZED = 401;
 const UNPROCESSABLE = 422;
 const TOO_MANY_REQUESTS = 429;
-const NOT_FOUND = 404;
 const MEDIA_PATH = /\/media\/([0-9a-f]{64})$/;
 const UPLOAD_PATH = /\/media\/([0-9a-f]{64})\/uploads(?:\/([^/]+)(?:\/(complete|\d+))?)?$/;
-const SERVER_ERROR = 500;
 const RESTORE_DISCARDED_MESSAGE =
   'restore session discarded after a refused batch; to start again, send restart: true on the first batch of the new attempt';
 const EXPIRING_TOOLS: string[] = [Tool.ImportSources, Tool.RestoreRecords];
-const BAD_REQUEST = 400;
 const MEDIA_MIME_PATTERN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;
 export const REJECTED_MARKER = 'REJECT-ME';
 export const FLOOR_MARKER = 'FLOOR-ME';
@@ -242,12 +242,12 @@ export function createFakeImportServer({
       const [, sha256, uploadSegment, tail] = uploadMatch;
       if (uploadSegment === undefined) {
         if (!MEDIA_MIME_PATTERN.test(String(headers.get('content-type'))))
-          return new Response('invalid media type', { status: BAD_REQUEST });
+          return new Response('invalid media type', { status: HTTP_BAD_REQUEST_STATUS_CODE });
         uploads.set(`upload-${uploads.size + 1}`, { mime: String(headers.get('content-type')), parts: new Map() });
         return Response.json({ uploadId: `upload-${uploads.size}` });
       }
       const upload = uploads.get(decodeURIComponent(uploadSegment));
-      if (upload === undefined) return new Response('missing', { status: NOT_FOUND });
+      if (upload === undefined) return new Response('missing', { status: HTTP_NOT_FOUND_STATUS_CODE });
       if (tail === 'complete') {
         const bytes = Buffer.concat([...upload.parts.entries()].sort(([first], [second]) => first - second).map(([, part]) => part));
         if (createHash('sha256').update(bytes).digest('hex') !== sha256) return new Response('mismatch', { status: UNPROCESSABLE });
@@ -258,7 +258,7 @@ export function createFakeImportServer({
       partUploads.push(partNumber);
       if (pendingFailure === partNumber) {
         pendingFailure = null;
-        return new Response('boom', { status: SERVER_ERROR });
+        return new Response('boom', { status: HTTP_SERVER_ERROR_STATUS_CODE });
       }
       upload.parts.set(partNumber, Buffer.from(init?.body as Uint8Array));
       return Response.json({ partNumber, etag: `etag-${partNumber}` });
@@ -266,7 +266,8 @@ export function createFakeImportServer({
     const mediaMatch = MEDIA_PATH.exec(String(input));
     if (mediaMatch !== null && mediaMatch[1] !== undefined) {
       const sha256 = mediaMatch[1];
-      if (!MEDIA_MIME_PATTERN.test(String(headers.get('content-type')))) return new Response('invalid media type', { status: BAD_REQUEST });
+      if (!MEDIA_MIME_PATTERN.test(String(headers.get('content-type'))))
+        return new Response('invalid media type', { status: HTTP_BAD_REQUEST_STATUS_CODE });
       const bytes = Buffer.from(init?.body as Uint8Array);
       const digest = createHash('sha256').update(bytes).digest('hex');
       if (digest !== sha256) return new Response('mismatch', { status: UNPROCESSABLE });

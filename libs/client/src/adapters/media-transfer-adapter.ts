@@ -1,8 +1,7 @@
-import { MediaUploadGoneError, type BrainSession, type Fetcher, type MediaTransferPort } from '@akasha/core';
+import { HTTP_NOT_FOUND_STATUS_CODE, MediaUploadGoneError, type BrainSession, type Fetcher, type MediaTransferPort } from '@akasha/core';
 import { z } from 'zod';
 import {
   BEARER_SCHEME,
-  HTTP_NOT_FOUND,
   HTTP_UNPROCESSABLE,
   JSON_CONTENT_TYPE,
   MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
@@ -16,7 +15,7 @@ import { jsonOf, timedInit } from './provider-fetch';
 
 const partSchema = z.object({ partNumber: z.number().int(), etag: z.string() });
 const createdUploadSchema = z.object({ uploadId: z.string() });
-const UPLOAD_GONE_STATUSES: number[] = [HTTP_NOT_FOUND, HTTP_UNPROCESSABLE];
+const UPLOAD_GONE_STATUSES: number[] = [HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE];
 
 function mediaAddressOf({ session, sha256 }: { session: BrainSession; sha256: string }): string {
   return `${session.serverUrl.replace(/\/$/, '')}/${MEDIA_ROUTE_SEGMENT}/${sha256}`;

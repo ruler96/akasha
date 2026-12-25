@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
-import { ProviderFailureKind } from '@akasha/core';
+import { HTTP_BAD_REQUEST_STATUS_CODE, ProviderFailureKind } from '@akasha/core';
 import { failureKindOfError, failureKindOfStatus } from '../../src/adapters/jev-failure';
 import { JevResponseOversizedError, TypeSafeStatusError } from '../../src/adapters/typesafe';
 
-const BAD_REQUEST = 400;
 const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
 const REQUEST_TIMEOUT = 408;
@@ -20,7 +19,7 @@ describe('failureKindOfStatus', () => {
   it('maps each status to its failure kind', () => {
     expect(failureKindOfStatus({ status: UNAUTHORIZED })).toBe(ProviderFailureKind.Unauthorized);
     expect(failureKindOfStatus({ status: FORBIDDEN })).toBe(ProviderFailureKind.Unauthorized);
-    expect(failureKindOfStatus({ status: BAD_REQUEST })).toBe(ProviderFailureKind.Rejected);
+    expect(failureKindOfStatus({ status: HTTP_BAD_REQUEST_STATUS_CODE })).toBe(ProviderFailureKind.Rejected);
     expect(failureKindOfStatus({ status: REQUEST_TIMEOUT })).toBe(ProviderFailureKind.Timeout);
     expect(failureKindOfStatus({ status: PAYLOAD_TOO_LARGE })).toBe(ProviderFailureKind.Oversized);
     expect(failureKindOfStatus({ status: TOO_MANY_REQUESTS })).toBe(ProviderFailureKind.RateLimited);

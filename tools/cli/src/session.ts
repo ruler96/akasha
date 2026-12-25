@@ -1,15 +1,21 @@
-import { type Environment, type IssuedTokens, type Random, TokenRequestRefusedError } from '@akasha/core';
+import {
+  type Environment,
+  HTTP_OK_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  type IssuedTokens,
+  type Random,
+  TokenRequestRefusedError,
+} from '@akasha/core';
 import {
   MCP_ROUTE,
   MILLISECONDS_PER_SECOND,
   REFRESH_MARGIN_MILLISECONDS,
   TIMEOUT_ERROR_NAME,
   EnvironmentVariable,
-  HTTP_UNAUTHORIZED,
   oauthClientOf,
   type Fetcher,
 } from '@akasha/client';
-import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
+import { BEARER_SCHEME, DEFAULT_URL, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import type { Keychain, StoredCredentials } from './keychain';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
@@ -159,7 +165,7 @@ export async function authorizedSession({
       const stored = await keychain.read({ host });
       if (stored === null) throw new CommandFailure({ key: OutputTextKey.NotSignedIn, values: {} });
       const tokens = await refreshAfterLostResponse({ stored, fetcher });
-      facts.answer = HTTP_OK;
+      facts.answer = HTTP_OK_STATUS_CODE;
       const rotated = { ...stored, refreshToken: tokens.refreshToken };
       facts.keychainWrite = KeychainWriteOutcome.Failed;
       await keychain.write({ host, credentials: rotated }).catch((error: unknown) => {
@@ -212,7 +218,7 @@ export async function authorizedSession({
 
   const authorizedFetcher: Fetcher = async (input, init) => {
     const response = await send({ input, init, token: await validAccessToken() });
-    if (response.status !== HTTP_UNAUTHORIZED) return response;
+    if (response.status !== HTTP_UNAUTHORIZED_STATUS_CODE) return response;
     return send({ input, init, token: await refreshOnce() });
   };
 
