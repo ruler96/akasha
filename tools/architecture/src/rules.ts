@@ -270,7 +270,10 @@ function packageDirOf({ file }: { file: string }): string {
 }
 
 function isInAdapterDirectory({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
-  return !file.startsWith(`${CORE_DIRECTORY}/`) && adapterDirectories.some((directory) => file.startsWith(`${directory}/`));
+  return (
+    !file.startsWith(`${CORE_DIRECTORY}/`) &&
+    (adapterDirectories.some((directory) => file.startsWith(`${directory}/`)) || ADAPTERS_IN_PATH_PATTERN.test(file))
+  );
 }
 
 function isAdapterFile({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {

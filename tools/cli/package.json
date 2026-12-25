@@ -29,8 +29,5 @@
   "version": "0.1.0",
   "bin": {
     "akasha": "./dist/akasha.js"
-  },
-  "akasha": {
-    "role": "adapter"
   }
 }
