@@ -12,7 +12,7 @@ describe('mediaPreparationPortOf', () => {
   });
 
   it('binds an available port to the bound preparer', () => {
-    expect(mediaPreparationPortOf({ namespace: {} as Cloudflare.Env['MEDIA_PREPARER'] }).isAvailable).toBe(true);
+    expect(mediaPreparationPortOf({ namespace: {} as DurableObjectNamespace }).isAvailable).toBe(true);
   });
 
   it('keeps the unavailable port unavailable on its own', () => {
