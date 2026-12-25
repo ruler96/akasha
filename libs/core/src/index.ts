@@ -78,6 +78,7 @@ export * from './media-preparation';
 export * from './media-preparation-statements';
 export * from './media-text-statements';
 export * from './media-tiling';
+export * from './media-rendition-rules';
 export * from './memory-protocol.prompt';
 export * from './connection-box.prompt';
 export * from './path-schemas';
