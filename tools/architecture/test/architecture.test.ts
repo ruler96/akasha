@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
+  ratchetEntriesOf,
   compositionRootsOf,
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
@@ -2876,5 +2877,21 @@ describe('adapter dependency on another adapter package', () => {
     expect(
       adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/edge-adapter.ts', text, constantNames: [], adapterDirectories }),
     ).toEqual([]);
+  });
+});
+
+describe('the ratchet regeneration', () => {
+  it('counts the violations of each rule in each file, owned by path, sorted by file then rule', () => {
+    const violations = [
+      { file: 'libs/b.ts', rule: Rule.Import, detail: 'x' },
+      { file: 'apps/server/src/a.ts', rule: Rule.Processor, detail: 'y' },
+      { file: 'libs/b.ts', rule: Rule.Import, detail: 'z' },
+      { file: 'libs/b.ts', rule: Rule.Cast, detail: 'w' },
+    ];
+    expect(ratchetEntriesOf({ violations })).toEqual([
+      { file: 'apps/server/src/a.ts', rule: Rule.Processor, owner: 'T', count: 1 },
+      { file: 'libs/b.ts', rule: Rule.Cast, owner: 'P', count: 1 },
+      { file: 'libs/b.ts', rule: Rule.Import, owner: 'P', count: 2 },
+    ]);
   });
 });
