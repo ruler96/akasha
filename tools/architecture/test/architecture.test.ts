@@ -13,6 +13,8 @@ import {
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
   infraRoleViolationsOf,
+  durableObjectClassNamesOf,
+  durableObjectNeutralityViolationsOf,
   adapterFileViolationsOf,
   helperImportViolationsOf,
   adapterPlacementViolationsOf,
@@ -2122,6 +2124,8 @@ describe('infra role rule', () => {
     const violations = infraRoleViolationsOf({
       file: 'apps/server/src/planted.ts',
       text: 'export function open({ directory }: { directory: D1Database }): void {}',
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+      durableObjectClassNames: [],
     });
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('D1Database')]);
   });
@@ -2130,19 +2134,49 @@ describe('infra role rule', () => {
     const violations = infraRoleViolationsOf({
       file: 'apps/media-container/src/planted.ts',
       text: "import { createServer } from 'node:http';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+      durableObjectClassNames: [],
     });
     expect(violations.length).toBe(1);
   });
 
   it('allows infrastructure inside an adapters folder and in tests, and flags it in the Durable Object file', () => {
     const text = "import { RpcTarget } from 'cloudflare:workers';\nexport type Store = { directory: D1Database };";
-    expect(infraRoleViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
-    expect(infraRoleViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBeGreaterThan(0);
-    expect(infraRoleViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/src/adapters/planted.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }),
+    ).toEqual([]);
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/src/brain-store.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/test/planted.test.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }),
+    ).toEqual([]);
   });
 
   it('ignores libraries, whose adapter role is checked by the import direction rule', () => {
-    expect(infraRoleViolationsOf({ file: 'libs/core/src/planted.ts', text: 'const x: D1Database = y;' })).toEqual([]);
+    expect(
+      infraRoleViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: 'const x: D1Database = y;',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }),
+    ).toEqual([]);
   });
 
   it('flags the rate limit binding, the durable object stub and the Cloudflare env in any position, destructured included', () => {
@@ -2152,7 +2186,12 @@ describe('infra role rule', () => {
       'export function env({ env }: { env: Cloudflare.Env }): void {}',
       'const { MCP_LIMITER } = env;',
     ].join('\n');
-    const details = infraRoleViolationsOf({ file: 'apps/server/src/planted.ts', text }).map(({ detail }) => detail);
+    const details = infraRoleViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text,
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+      durableObjectClassNames: [],
+    }).map(({ detail }) => detail);
     expect(details).toEqual([
       expect.stringContaining('RateLimit'),
       expect.stringContaining('DurableObjectStub'),
@@ -2160,19 +2199,93 @@ describe('infra role rule', () => {
     ]);
   });
 
-  it('exempts a composition root by symbol, so only the symbol that is not exempt is flagged', () => {
-    const text = [
-      'export function brainDependenciesOf({ env }: { env: Cloudflare.Env }): string { return env.TRUSTED_REDIRECT_URIS; }',
-      'export function plantedLeak({ directory }: { directory: D1Database }): void {}',
-    ].join('\n');
-    const violations = infraRoleViolationsOf({ file: 'apps/server/src/index.ts', text });
-    expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('D1Database')]);
+  it('lets a composition root use infrastructure types as wiring', () => {
+    const text = 'export function serverPortsOf({ env }: { env: Cloudflare.Env }): string { return env.OAUTH_KV; }';
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }),
+    ).toEqual([]);
   });
 
-  it('exempts the media preparation Durable Object shell in the server entry point', () => {
+  it('lets a composition root declare a Durable Object class that wrangler binds', () => {
+    const text = 'export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: ['BrainStore'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags a Durable Object class in a composition root that wrangler does not bind', () => {
+    const text = 'export class PlantedStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
+    const violations = infraRoleViolationsOf({
+      file: 'apps/server/src/index.ts',
+      text,
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+      durableObjectClassNames: ['BrainStore'],
+    });
+    expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('DurableObjectState')]);
+  });
+});
+
+describe('durable object shells', () => {
+  it('reads the Durable Object and container class names that wrangler declares', () => {
+    const wranglerConfigs = [
+      {
+        file: 'apps/server/wrangler.toml',
+        text: [
+          '[[durable_objects.bindings]]',
+          'name = "BRAIN"',
+          'class_name = "BrainStore"',
+          '[[containers]]',
+          'class_name = "MediaPreparationDurableContainer"',
+        ].join('\n'),
+      },
+    ];
+    expect(durableObjectClassNamesOf({ wranglerConfigs })).toEqual(['BrainStore', 'MediaPreparationDurableContainer']);
+  });
+
+  it('flags a branch in a declared Durable Object class', () => {
     const text =
-      'export class MediaPreparationDurableContainer extends DurableMediaPreparationContainer { constructor(state: DurableObjectState) { super(state); } }';
-    expect(infraRoleViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+      'export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { if (state) super(state); } }';
+    const violations = durableObjectNeutralityViolationsOf({
+      file: 'apps/server/src/index.ts',
+      text,
+      durableObjectClassNames: ['BrainStore'],
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.map(({ rule }) => rule)).toEqual([Rule.CompositionNeutrality]);
+  });
+
+  it('flags a method of a declared Durable Object class with more than five statements', () => {
+    const body = Array.from({ length: 6 }, (_, index) => `const value${index} = ${index};`).join(' ');
+    const text = `export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { ${body} super(state); } }`;
+    const violations = durableObjectNeutralityViolationsOf({
+      file: 'apps/server/src/index.ts',
+      text,
+      durableObjectClassNames: ['BrainStore'],
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('ignores a branch in a declared class outside the composition roots', () => {
+    const text = 'export class BrainStore { constructor(state: DurableObjectState) { if (state) super(state); } }';
+    expect(
+      durableObjectNeutralityViolationsOf({
+        file: 'apps/server/test/worker-entry.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: ['BrainStore'],
+      }),
+    ).toEqual([]);
   });
 });
 
