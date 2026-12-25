@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HTTP_TOO_MANY_REQUESTS, HTTP_OK, RATE_LIMIT_MAX_RETRIES } from '../src/constants';
 import { RETRY_AFTER_HEADER, type Pause } from '@akasha/core';
-import { withRateLimitRetry } from '../src/retry-fetcher';
-import type { Fetcher } from '../src/protocol-client';
+import { withRateLimitRetry } from '../src/adapters/retry-fetcher';
+import type { Fetcher } from '@akasha/core';
 
 const RETRY_AFTER_SECONDS = '2';
 const SECOND_MILLISECONDS = 1000;

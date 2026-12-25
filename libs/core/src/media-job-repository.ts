@@ -10,7 +10,7 @@ import type {
   MediaJobWithMedia,
   PendingMediaJob,
   UnsupportedMediaJob,
-} from './media-job-statements';
+} from './media-job';
 
 export type HeldMediaJob = { sourceId: string; sha256: string; attempts: number; heldText: string | null; heldDecision: string | null };
 
