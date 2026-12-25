@@ -97,6 +97,7 @@ export * from './restore-references';
 export * from './restore-repository';
 export * from './oauth-provider-port';
 export * from './keychain-port';
+export * from './byte-text';
 export * from './code-challenge';
 export * from './session-lock-port';
 export * from './whoami';

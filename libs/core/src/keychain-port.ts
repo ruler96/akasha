@@ -2,7 +2,7 @@ export type StoredCredentials = { url: string; clientId: string; refreshToken: s
 
 export type Keychain = {
   isAvailable: boolean;
-  read: (target: { host: string }) => Promise<StoredCredentials | null>;
-  write: (target: { host: string; credentials: StoredCredentials }) => Promise<void>;
-  remove: (target: { host: string }) => Promise<void>;
+  read({ host }: { host: string }): Promise<StoredCredentials | null>;
+  write({ host, credentials }: { host: string; credentials: StoredCredentials }): Promise<void>;
+  remove({ host }: { host: string }): Promise<void>;
 };
