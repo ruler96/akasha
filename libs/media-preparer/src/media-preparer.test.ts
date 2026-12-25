@@ -9,8 +9,6 @@ import { GIF_MAX_FRAMES } from './constants';
 import type { CommandOutcome, CommandRunner } from './command-runner';
 import {
   IMAGE_STEPS,
-  KEYFRAME_INTERVAL_SECONDS,
-  KEYFRAME_MAX_COUNT,
   LOCAL_PROTOCOL_FLAGS,
   MediaMime,
   PDF_BATCH_PAGES,
@@ -27,7 +25,8 @@ import {
 } from './constants';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
 const MIDDLE_CHANNEL_MIN = 150;
-import { createMediaPreparation, createMediaPreparer, keyframeTimesOf, type MediaPreparer } from './media-preparer';
+import { KEYFRAME_INTERVAL_SECONDS, KEYFRAME_MAX_COUNT, keyframeTimesOf } from '@akasha/core';
+import { createMediaPreparation, createMediaPreparer, type MediaPreparer } from './media-preparer';
 import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
 
 const SUCCESS_STATUS = 0;

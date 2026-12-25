@@ -1,9 +1,9 @@
-import { SELF } from 'cloudflare:test';
+import { testWorker } from './adapters/test-worker';
 import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
-import { createFakeKeychain } from '../../../tools/cli/src/fake-keychain';
+import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
 import type { SessionLock } from '../../../tools/cli/src/session-lock';
 import { fetchWhoami } from '../../../tools/cli/src/whoami-command';
@@ -21,7 +21,7 @@ const workerFetcher: Fetcher = (input, init) => {
   const headers = new Headers(init?.headers);
   headers.set('cf-connecting-ip', nextClientAddress());
   headers.set('host', HOST);
-  return SELF.fetch(String(input), { ...init, headers });
+  return testWorker.fetch(String(input), { ...init, headers });
 };
 
 async function signInThroughTheCli({ role }: { role: AgentRole }) {

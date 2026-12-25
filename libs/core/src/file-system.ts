@@ -1,0 +1,63 @@
+export enum SymlinkPolicy {
+  Follow = 'follow',
+  Refuse = 'refuse',
+}
+
+export enum WriteDisposition {
+  Truncate = 'truncate',
+  ExclusiveCreate = 'exclusive-create',
+  Append = 'append',
+}
+
+type FileStatus = { size: number; modifiedMilliseconds: number };
+
+export type FileSystem = {
+  readText: ({ path, symlinkPolicy }: { path: string; symlinkPolicy: SymlinkPolicy }) => Promise<string>;
+  readBytes: ({ path, symlinkPolicy }: { path: string; symlinkPolicy: SymlinkPolicy }) => Promise<Uint8Array>;
+  readRange: ({
+    path,
+    offset,
+    length,
+    symlinkPolicy,
+  }: {
+    path: string;
+    offset: number;
+    length: number;
+    symlinkPolicy: SymlinkPolicy;
+  }) => Promise<Uint8Array>;
+  statOf: ({ path }: { path: string }) => Promise<FileStatus>;
+  writeText: ({
+    path,
+    text,
+    mode,
+    disposition,
+    symlinkPolicy,
+  }: {
+    path: string;
+    text: string;
+    mode: number;
+    disposition: WriteDisposition;
+    symlinkPolicy: SymlinkPolicy;
+  }) => Promise<void>;
+  writeBytes: ({
+    path,
+    bytes,
+    mode,
+    disposition,
+    symlinkPolicy,
+  }: {
+    path: string;
+    bytes: Uint8Array;
+    mode: number;
+    disposition: WriteDisposition;
+    symlinkPolicy: SymlinkPolicy;
+  }) => Promise<void>;
+  setMode: ({ path, mode }: { path: string; mode: number }) => Promise<void>;
+  setModifiedTime: ({ path, at }: { path: string; at: Date }) => Promise<void>;
+  makeDirectory: ({ path, mode }: { path: string; mode: number | null }) => Promise<void>;
+  makeTemporaryDirectory: ({ parent, prefix }: { parent: string; prefix: string }) => Promise<string>;
+  listNames: ({ path }: { path: string }) => Promise<string[]>;
+  remove: ({ path }: { path: string }) => Promise<void>;
+  removeTree: ({ path }: { path: string }) => Promise<void>;
+  rename: ({ from, to }: { from: string; to: string }) => Promise<void>;
+};

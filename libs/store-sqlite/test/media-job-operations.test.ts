@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MediaJobStatus, mediaJobStatusOf, registerMediaStatement, type WriteOperation } from '@akasha/core';
+import { MediaJobStatus, mediaJobStatusOf, type WriteOperation } from '@akasha/core';
+import { registerMediaStatement } from '../src/import-statements';
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
 import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';

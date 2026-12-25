@@ -1,6 +1,6 @@
 import type { GrantScope } from './boxes';
 import type { Domain, Sensitivity } from './contract';
-import type { auditStatement } from './role-queries';
+import type { AuditEntry } from './audit-log';
 
 export type NotImportedRow = {
   box: string;
@@ -26,7 +26,7 @@ type NotImportedRecord = {
   at: string;
 };
 
-type NotImportedEntry = { record: NotImportedRecord; audit: Parameters<typeof auditStatement>[0] };
+type NotImportedEntry = { record: NotImportedRecord; audit: AuditEntry };
 
 export type NotImportedRepository = {
   recordNotImported({ entries, purgeSince }: { entries: NotImportedEntry[]; purgeSince: string }): Promise<void>;

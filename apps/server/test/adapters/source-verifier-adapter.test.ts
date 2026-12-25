@@ -1,6 +1,5 @@
 import { JEV_CALL_ESTIMATED_COST_USD, jevCostUsd } from '@akasha/jev-client';
 import { JEV_ERROR_EXCERPT_MAX_LENGTH, typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
-import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import {
   constantOwnerTimeZoneOf,
   withSpendCap,
@@ -11,12 +10,13 @@ import {
   VerificationVerdictStatus,
   ProviderFailureKind,
   systemClock,
+  VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledger';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
-import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../typesafe-fake';
+import { FAKE_VERIFIER_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../typesafe-fake';
 
 const STATUS_OK = 200;
 const SPEND_CAP_USD = 5;
@@ -33,7 +33,7 @@ function fetcherAnswering({ status, body }: { status: number; body: unknown }): 
   return vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 }
 
-const ANSWERED = { answers: FAKE_JEV_ANSWERS, usage: { input_tokens: 1, output_tokens: 1 } };
+const ANSWERED = { answers: FAKE_VERIFIER_ANSWERS, usage: { input_tokens: 1, output_tokens: 1 } };
 
 function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: typeof fetch }): Verifier {
   return withSpendCap({

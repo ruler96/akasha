@@ -1,6 +1,4 @@
 import {
-  auditStatement,
-  scopeCondition,
   type Domain,
   type GrantScope,
   type NotImportedRepository,
@@ -9,6 +7,8 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { scopeCondition } from './graph-queries';
+import { auditStatement } from './audit-statements';
 
 function recordNotImportedStatement({
   boxId,

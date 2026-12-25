@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { env, runInDurableObject, SELF } from 'cloudflare:test';
+import { testEnvironment, runInTestObject, testWorker } from './adapters/test-worker';
 import {
   AgentRole,
   CURRENT_EXPORT_FORMAT,
@@ -16,13 +16,11 @@ import {
   RelationKind,
   FactStatus,
   ReviewOrigin,
-  registerMediaStatement,
   restoreBatchesOf,
   restoreRecordSchema,
   SearchKind,
   segmentsOf,
   Sensitivity,
-  sourceMediaStatements,
   Tool,
   type MediaTextExtractor,
   type RestoreRecord,
@@ -245,7 +243,7 @@ async function call({ token, name, args }: { token: string; name: string; args: 
 }
 
 async function uploadMedia({ token }: { token: string }): Promise<void> {
-  const response = await SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
+  const response = await testWorker.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
     method: 'PUT',
     headers: { authorization: `Bearer ${token}`, 'content-type': MEDIA_MIME, 'content-length': String(BYTES.length) },
     body: BYTES,
@@ -330,8 +328,11 @@ async function seedRendition({ owner }: { owner: TestOwner }): Promise<void> {
     owner,
     work: async (database) => {
       await database.transaction([
-        registerMediaStatement({ sha256: RENDITION_SHA, mime: RENDITION_MIME, size: RENDITION_BYTES.byteLength, at: RENDITION_AT }),
-        ...sourceMediaStatements({ sourceId, sha256s: [RENDITION_SHA] }),
+        {
+          sql: 'INSERT OR IGNORE INTO media (sha256, mime, size, uploaded_at) VALUES (?, ?, ?, ?)',
+          params: [RENDITION_SHA, RENDITION_MIME, RENDITION_BYTES.byteLength, RENDITION_AT],
+        },
+        { sql: 'INSERT INTO source_media (source_id, sha256) VALUES (?, ?)', params: [sourceId, RENDITION_SHA] },
         {
           sql: 'INSERT OR IGNORE INTO media_renditions (original_sha256, rendition_sha256) VALUES (?, ?)',
           params: [MEDIA_SHA, RENDITION_SHA],
@@ -906,7 +907,7 @@ describe('restore_records', () => {
         throw new Error('extraction must not run');
       },
     };
-    await runInDurableObject(env.BRAIN.get(env.BRAIN.idFromName(target.ownerId)), (instance) =>
+    await runInTestObject(testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(target.ownerId)), (instance) =>
       instance.runMediaExtractionSlice({
         random: testRandom,
         clock: systemClock,

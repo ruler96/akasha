@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from './command-runner';
 import type { CommandOutcome, CommandRunner } from './command-runner';
 import { MediaMime } from './constants';
-import { createMediaTiler, tileBandsOf } from './media-preparer';
+import { tileBandsOf } from '@akasha/core';
+import { createMediaTiler } from './media-preparer';
 
 const WIDTH = 2000;
 const HEIGHT = 1000;
