@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import ts from 'typescript-ast';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   compositionRootsOf,
@@ -71,6 +72,7 @@ const MAIN_BRANCH = 'main';
 const MERGE_HEAD_REF = 'MERGE_HEAD';
 const ALLOW_LIST_RELATIVE_PATH = 'tools/architecture/allow-list.json';
 const RATCHET_RELATIVE_PATH = 'tools/architecture/architecture-ratchet.json';
+const RULES_RELATIVE_PATH = 'tools/architecture/src/rules.ts';
 const RATCHET_PATH = join(REPOSITORY_ROOT, RATCHET_RELATIVE_PATH);
 const ADR_RELATIVE_DIRECTORY = 'docs/adr';
 
@@ -180,7 +182,7 @@ describe('infra import rule', () => {
   });
 });
 
-describe('no SQL in core is wired into the report', () => {
+describe('no SQL in core detector', () => {
   it('flags a SQL statement in a core source file', () => {
     expect(noSqlInCoreViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const q = 'SELECT id FROM boxes';" }).length).toBe(1);
   });
@@ -1935,8 +1937,13 @@ describe('the repository', () => {
     const baseHasRatchet = gitOf({ args: ['ls-tree', '--name-only', baseCommit, RATCHET_RELATIVE_PATH] }).trim() !== '';
     if (!baseHasRatchet) return;
     const baseEntries = JSON.parse(gitOf({ args: ['show', `${baseCommit}:${RATCHET_RELATIVE_PATH}`] })) as RatchetEntryFile[];
+    const baseRuleNames = ruleNamesOf({ sourceText: gitOf({ args: ['show', `${baseCommit}:${RULES_RELATIVE_PATH}`] }) });
     expect(
-      raisedRatchetEntriesOf({ baseEntries: baseEntries.map((entry) => movedRatchetEntryOf({ entry, renamedPaths })), currentEntries }),
+      raisedRatchetEntriesOf({
+        baseEntries: baseEntries.map((entry) => movedRatchetEntryOf({ entry, renamedPaths })),
+        currentEntries,
+        baseRuleNames,
+      }),
     ).toEqual([]);
   });
 
@@ -2029,29 +2036,74 @@ function movedRatchetEntryOf({ entry, renamedPaths }: { entry: RatchetEntryFile;
 function raisedRatchetEntriesOf({
   baseEntries,
   currentEntries,
+  baseRuleNames,
 }: {
   baseEntries: RatchetEntryFile[];
   currentEntries: RatchetEntryFile[];
+  baseRuleNames: string[];
 }): RatchetEntryFile[] {
-  const baseRules = new Set(baseEntries.map((entry) => entry.rule));
   return currentEntries.filter((entry) => {
+    if (!baseRuleNames.includes(entry.rule)) return false;
     const base = baseEntries.find((candidate) => candidate.rule === entry.rule && candidate.file === entry.file);
-    if (base !== undefined) return base.count < entry.count;
-    return baseRules.has(entry.rule);
+    return base === undefined || base.count < entry.count;
   });
 }
 
-describe('the ratchet over the merge base, for a rule that enters in this change', () => {
+function ruleNamesOf({ sourceText }: { sourceText: string }): string[] {
+  const sourceFile = ts.createSourceFile('rules.ts', sourceText, ts.ScriptTarget.Latest, true);
+  return sourceFile.statements
+    .filter(ts.isEnumDeclaration)
+    .filter((declaration) => declaration.name.text === 'Rule')
+    .flatMap((declaration) =>
+      declaration.members.flatMap((member) =>
+        member.initializer !== undefined && ts.isStringLiteral(member.initializer) ? [member.initializer.text] : [],
+      ),
+    );
+}
+
+describe('the ratchet over the merge base, by the rule enum', () => {
   const existingEntry: RatchetEntryFile = { file: 'libs/a.ts', rule: 'import', owner: 'P', count: 1 };
   const newRuleEntry: RatchetEntryFile = { file: 'libs/b.ts', rule: 'infra-import', owner: 'P', count: 1 };
+  const baseRuleNames = ['import'];
 
-  it('lets a rule that is new to the ratchet enter with its violations', () => {
-    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [existingEntry, newRuleEntry] })).toEqual([]);
+  it('lets a rule that is absent from the base enum enter with its violations', () => {
+    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [existingEntry, newRuleEntry], baseRuleNames })).toEqual(
+      [],
+    );
   });
 
-  it('flags a new file for a rule the base already ratchets', () => {
+  it('flags a count that goes up for a rule the base enum has', () => {
+    const grownEntry = { ...existingEntry, count: 2 };
+    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [grownEntry], baseRuleNames })).toEqual([grownEntry]);
+  });
+
+  it('flags a new file for a rule the base enum has', () => {
     const newFileEntry: RatchetEntryFile = { ...existingEntry, file: 'libs/c.ts' };
-    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [existingEntry, newFileEntry] })).toEqual([newFileEntry]);
+    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [existingEntry, newFileEntry], baseRuleNames })).toEqual([
+      newFileEntry,
+    ]);
+  });
+
+  it('flags a rule the base enum has even when the base ratchet has no entry for it', () => {
+    expect(raisedRatchetEntriesOf({ baseEntries: [], currentEntries: [existingEntry], baseRuleNames })).toEqual([existingEntry]);
+  });
+
+  it('flags a rule added to the base enum and growing in this change', () => {
+    const baseNewRule = { ...newRuleEntry };
+    const grownNewRule = { ...newRuleEntry, count: 2 };
+    expect(
+      raisedRatchetEntriesOf({
+        baseEntries: [baseNewRule],
+        currentEntries: [grownNewRule],
+        baseRuleNames: ['infra-import'],
+      }),
+    ).toEqual([grownNewRule]);
+  });
+
+  it('reads the rule names of the base enum', () => {
+    const sourceText =
+      "export enum Rule {\n  Import = 'import',\n  InfraImport = 'infra-import',\n}\nexport enum Other {\n  Ignored = 'ignored',\n}";
+    expect(ruleNamesOf({ sourceText })).toEqual(['import', 'infra-import']);
   });
 });
 
