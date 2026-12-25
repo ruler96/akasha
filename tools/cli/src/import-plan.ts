@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { dirname, extname, resolve } from 'node:path';
 import {
   DEFAULT_LOCALE,
   importItemSchema,
@@ -12,7 +12,7 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { MediaMime } from '@akasha/media-preparer';
-import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR } from './constants';
+import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, JsonFileExtension } from './constants';
 import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-file';
 import { CommandFailure, errorTextOf } from './command-failure';
 
@@ -57,7 +57,22 @@ async function textOf({ line, directory }: { line: PlanLine; directory: string }
   if (path === undefined) throw new CommandFailure({ key: OutputTextKey.ImportPlanTextOrPath, values: {} });
   const fromFile = await readUtf8File({ path: resolve(directory, path) });
   if (fromFile.length === 0) throw new CommandFailure({ key: OutputTextKey.FileEmpty, values: { path } });
+  if (isJsonPath({ path }) || isJsonDocument({ text: fromFile }))
+    throw new CommandFailure({ key: OutputTextKey.ImportPlanJsonPath, values: { path } });
   return fromFile;
+}
+
+function isJsonPath({ path }: { path: string }): boolean {
+  return Object.values(JsonFileExtension).some((extension) => extension === extname(path));
+}
+
+function isJsonDocument({ text }: { text: string }): boolean {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === 'object' && parsed !== null;
+  } catch {
+    return false;
+  }
 }
 
 function isOversizedText({ text }: { text: string }): boolean {

@@ -20,6 +20,7 @@ import { withBrain } from './brain';
 import { createOwner, type TestOwner } from './owners';
 import { EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES } from '@akasha/core';
 
+const ACCENTED_TEXT = 'Helena é sócia da Brisa Tecnologia, São Paulo "2024" 😀 ação.';
 const ELIGIBLE_TEXT = 'Helena é sócia da Brisa Tecnologia desde 2024';
 const CLIENT_MODEL = 'client-model-test';
 const PAST_INSTANT = '2000-01-01T00:00:00.000Z';
@@ -274,5 +275,17 @@ describe('client edge extraction tools', () => {
       { state: EdgeJobState.Pending },
     ]);
     expect(await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edge_job_rejections' })).toBe(0);
+  });
+
+  it('returns a window with accents, cedilla, emoji and quotes exactly as stored, and grounds evidence copied with accents', async () => {
+    const { owner, token } = await ownerWithPendingNote({ text: ACCENTED_TEXT });
+    const job = await claimOne({ token });
+    const response = await callTool({ token, name: Tool.EdgeJobsWindow, args: { jobId: job.jobId, leaseId: job.leaseId, index: 0 } });
+    expect(response.result?.content[0]).toEqual({ type: 'text', text: JSON.stringify({ index: 0, text: ACCENTED_TEXT }, null, 2) });
+    expect(await readWindowOf({ token, job, index: 0 })).toEqual({ index: 0, text: ACCENTED_TEXT });
+    const edges = [{ ...SPOUSE_EDGE, evidence: 'Helena é sócia da Brisa Tecnologia, São Paulo "2024" 😀' }];
+    const submitted = toolContent(await callTool({ token, name: Tool.EdgeJobsSubmit, args: submitArgs({ job, edges }) }));
+    expect(submitted).toEqual(expect.objectContaining({ savedEdgeCount: 1, rejections: [] }));
+    expect(await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edges_unified' })).toBe(1);
   });
 });

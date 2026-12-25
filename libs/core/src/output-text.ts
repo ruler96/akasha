@@ -85,6 +85,7 @@ export enum OutputTextKey {
   ImportCostAboveCap = 'importCostAboveCap',
   ImportPlanTextAndPath = 'importPlanTextAndPath',
   ImportPlanTextOrPath = 'importPlanTextOrPath',
+  ImportPlanJsonPath = 'importPlanJsonPath',
   ImportPlanLine = 'importPlanLine',
   ImportPlanProblems = 'importPlanProblems',
   FileEmpty = 'fileEmpty',
@@ -268,6 +269,8 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.ImportCostAboveCap]: 'Estimated verification cost US${cost} is above --max-verify-usd {cap}; nothing was sent',
   [OutputTextKey.ImportPlanTextAndPath]: 'give either text or path, not both',
   [OutputTextKey.ImportPlanTextOrPath]: 'give text or path',
+  [OutputTextKey.ImportPlanJsonPath]:
+    '{path} is a JSON file: its escapes would be stored as text. Decode it and send the string in the text field, not in path',
   [OutputTextKey.ImportPlanLine]: 'Plan line {lineNumber}: {reason}',
   [OutputTextKey.ImportPlanProblems]: '{lines}',
   [OutputTextKey.FileEmpty]: '{path} is empty',
@@ -449,6 +452,8 @@ const PORTUGUESE_TEXTS: OutputTexts = {
   [OutputTextKey.ImportCostAboveCap]: 'O custo estimado de verificação US${cost} está acima de --max-verify-usd {cap}; nada foi enviado',
   [OutputTextKey.ImportPlanTextAndPath]: 'informe text ou path, não os dois',
   [OutputTextKey.ImportPlanTextOrPath]: 'informe text ou path',
+  [OutputTextKey.ImportPlanJsonPath]:
+    '{path} é um arquivo JSON: os escapes ficariam salvos como texto. Decodifique e envie a string no campo text, não em path',
   [OutputTextKey.ImportPlanLine]: 'Linha {lineNumber} do plano: {reason}',
   [OutputTextKey.ImportPlanProblems]: '{lines}',
   [OutputTextKey.FileEmpty]: '{path} está vazio',

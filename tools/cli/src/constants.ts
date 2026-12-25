@@ -1,5 +1,10 @@
 import { OutputTextKey } from '@akasha/core';
 
+export enum JsonFileExtension {
+  Json = '.json',
+  JsonLines = '.jsonl',
+}
+
 export enum Command {
   Export = 'export',
   Import = 'import',
