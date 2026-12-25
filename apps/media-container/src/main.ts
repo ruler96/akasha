@@ -1,10 +1,14 @@
 import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
-import { readArchive, createMediaPreparation, createMediaTiler, magickImageConverter, runCommand } from '@akasha/media-preparer';
+import { COMMAND_TIMEOUT_MILLISECONDS, createMediaPreparation, createMediaTiler, magickImageConverter } from '@akasha/media-preparer';
+import { commandRunnerOf, zipArchiveReaderOf } from '@akasha/media-preparer/adapters';
+
+const runCommand = commandRunnerOf({ timeoutMilliseconds: COMMAND_TIMEOUT_MILLISECONDS });
+
 import { CONTAINER_PORT, WORK_DIRECTORY } from './constants';
 import { mediaServerOf } from './adapters/media-service';
 
 const preparer = createMediaPreparation({
-  read: readArchive,
+  read: zipArchiveReaderOf(),
   run: runCommand,
   imageConverter: magickImageConverter({ run: runCommand }),
   textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,

@@ -1,4 +1,4 @@
-import type { Environment, Random } from '@akasha/core';
+import type { ArchiveReader, CommandRunner, Environment, Random } from '@akasha/core';
 import type { Keychain } from './keychain';
 import type { VerifyCostEstimator } from './import-command';
 import { realpathSync } from 'node:fs';
@@ -127,6 +127,8 @@ function importFilesOf({
   environment,
   platform,
   keychain,
+  runner,
+  readArchive,
   random,
 }: {
   planDirectory: string;
@@ -136,6 +138,8 @@ function importFilesOf({
   environment: Environment;
   platform: string;
   keychain: Keychain;
+  runner: CommandRunner;
+  readArchive: ArchiveReader;
   random: Random;
 }): ImportFiles {
   return async ({ box, files }) => {
@@ -152,6 +156,8 @@ function importFilesOf({
       environment,
       platform,
       keychain,
+      runner,
+      readArchive,
       random,
     });
     writeReportOf({ lines: importReportLines({ report, locale }), locale });
@@ -184,6 +190,8 @@ async function watchCycleCommandOf({
   environment,
   platform,
   keychain,
+  runner,
+  readArchive,
   random,
 }: {
   storePath: string;
@@ -193,13 +201,15 @@ async function watchCycleCommandOf({
   environment: Environment;
   platform: string;
   keychain: Keychain;
+  runner: CommandRunner;
+  readArchive: ArchiveReader;
   random: Random;
 }): Promise<WatchCycleOutcome> {
   const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain });
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
-    importFiles: importFilesOf({ planDirectory, estimateCostUsd, locale, clock, environment, platform, keychain, random }),
+    importFiles: importFilesOf({ planDirectory, estimateCostUsd, locale, clock, environment, platform, keychain, runner, readArchive, random }),
     recordItems: recordItemsOf({ locale, clock, environment, keychain, random }),
     locale,
   });
@@ -221,6 +231,8 @@ export async function watchCommand({
   environment,
   platform,
   keychain,
+  runner,
+  readArchive,
   random,
 }: {
   argv: string[];
@@ -229,6 +241,8 @@ export async function watchCommand({
   environment: Environment;
   platform: string;
   keychain: Keychain;
+  runner: CommandRunner;
+  readArchive: ArchiveReader;
   random: Random;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
@@ -238,7 +252,7 @@ export async function watchCommand({
   if (parsed.action === WatchAction.Status) return statusWatchCommand({ storePath, clock, random, environment, keychain });
   if (parsed.action === WatchAction.Add)
     return addWatchFolderCommand({ storePath, folder: parsed.folder, box: parsed.box, clock, random, environment, keychain });
-  const runCycle = () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, random });
+  const runCycle = () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, runner, readArchive, random });
   if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
   return runLoopCommand({ runCycle, clock, random, environment, keychain });
 }

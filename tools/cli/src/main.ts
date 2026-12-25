@@ -1,7 +1,9 @@
 import { systemClock } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
-import { runCommand } from '@akasha/media-preparer';
+import { COMMAND_TIMEOUT_MILLISECONDS } from '@akasha/media-preparer';
+import { commandRunnerOf, zipArchiveReaderOf } from '@akasha/media-preparer/adapters';
+
 import { verifyCostEstimatorOf } from './adapters/verifier-cost-adapter';
 import { startCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
@@ -25,6 +27,8 @@ import { outputTemplateOf, OutputTextKey } from '@akasha/core';
 import { dryRunPrefixOf, writeReportOf } from './report-output';
 import { failureOutputOf } from './command-failure';
 
+const runCommand = commandRunnerOf({ timeoutMilliseconds: COMMAND_TIMEOUT_MILLISECONDS });
+const readArchive = zipArchiveReaderOf();
 const clock = systemClock.now;
 const random = systemRandom();
 const recordDigest = nodeRecordDigest();
@@ -150,6 +154,8 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
             platform: process.platform,
             random,
             keychain,
+            runner: runCommand,
+            readArchive,
           });
     },
   });
@@ -242,11 +248,13 @@ async function main(): Promise<void> {
       platform: process.platform,
       random,
       keychain,
+      runner: runCommand,
+      readArchive,
     });
-  if (command === Command.Login) return loginCommand({ argv, clock, random, environment, keychain, startCallback: startCallbackServer });
+  if (command === Command.Login) return loginCommand({ argv, clock, random, environment, keychain, runner: runCommand, startCallback: startCallbackServer });
   if (command === Command.Logout) return logoutCommand({ clock, random, environment, keychain });
   if (command === Command.Whoami) return whoamiCommand({ argv, clock, random, environment, keychain });
-  if (command === Command.Setup) return setupCommand({ argv, clock, random, environment, keychain, startCallback: startCallbackServer });
+  if (command === Command.Setup) return setupCommand({ argv, clock, random, environment, keychain, runner: runCommand, startCallback: startCallbackServer });
   return exportCommand({ argv });
 }
 

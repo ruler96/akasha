@@ -5,7 +5,8 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import { CommandOutcomeKind } from '@akasha/core';
-import { runCommand } from './command-runner';
+import { commandRunnerOf, zipArchiveReaderOf } from './adapters/media-adapters';
+import { COMMAND_TIMEOUT_MILLISECONDS } from './constants';
 import { GIF_MAX_FRAMES } from './constants';
 import { type CommandOutcome, type CommandRunner } from '@akasha/core';
 import { MediaMime } from '@akasha/core';
@@ -25,11 +26,13 @@ import {
   VIDEO_STREAM_SELECTOR,
 } from './constants';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
+const runCommand = commandRunnerOf({ timeoutMilliseconds: COMMAND_TIMEOUT_MILLISECONDS });
+const readArchive = zipArchiveReaderOf();
+
 const MIDDLE_CHANNEL_MIN = 150;
 import { KEYFRAME_INTERVAL_SECONDS, KEYFRAME_MAX_COUNT, keyframeTimesOf } from '@akasha/core';
 import { createMediaPreparation, createMediaPreparer, type MediaPreparer } from './media-preparer';
 import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
-import { readArchive } from './zip-archive';
 
 const SUCCESS_STATUS = 0;
 const FAILED_STATUS = 1;

@@ -1,4 +1,4 @@
-import type { Environment, Random } from '@akasha/core';
+import type { ArchiveReader, CommandRunner, Environment, Random } from '@akasha/core';
 import type { Keychain } from './keychain';
 import { writeFile } from 'node:fs/promises';
 import { FloorPolicy } from './import-floor';
@@ -20,6 +20,8 @@ export async function importWatchedFilesOf({
   environment,
   platform,
   keychain,
+  runner,
+  readArchive,
   random,
 }: {
   box: string;
@@ -31,6 +33,8 @@ export async function importWatchedFilesOf({
   environment: Environment;
   platform: string;
   keychain: Keychain;
+  runner: CommandRunner;
+  readArchive: ArchiveReader;
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
@@ -51,6 +55,8 @@ export async function importWatchedFilesOf({
     environment,
     platform,
     keychain,
+    runner,
+    readArchive,
     random,
   });
 }

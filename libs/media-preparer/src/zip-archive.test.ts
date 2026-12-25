@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ArchiveRejectedError, ArchiveSkipReason } from '@akasha/core';
-import { readArchive } from './zip-archive';
+import { zipArchiveReaderOf } from './adapters/media-adapters';
 import { STORED, zipOf } from './zip-fixture';
+
+const readArchive = zipArchiveReaderOf();
 
 const UNSUPPORTED_METHOD = 12;
 const SYMLINK_MODE = 0o120777;

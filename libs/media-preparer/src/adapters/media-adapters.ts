@@ -1,12 +1,86 @@
-import { crc32, inflateRawSync } from 'node:zlib';
+import { spawn } from 'node:child_process';
+import { inflateRawSync, crc32 } from 'node:zlib';
 import {
   ArchiveRejectedError,
   ArchiveSkipReason,
+  CommandOutcomeKind,
   type ArchiveEntry,
   type ArchiveLimits,
+  type ArchiveReader,
   type ArchiveReading,
   type ArchiveSkip,
+  type CommandOutcome,
+  type CommandResult,
+  type CommandRunner,
+  type CommandStop,
 } from '@akasha/core';
+import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_KILL_GRACE_MILLISECONDS, COMMAND_OUTPUT_MAX_BYTES } from '../constants';
+
+enum CommandSignal {
+  Terminate = 'SIGTERM',
+  Kill = 'SIGKILL',
+}
+
+export function commandRunnerOf({ timeoutMilliseconds }: { timeoutMilliseconds: number }): CommandRunner {
+  return ({ program, args, input, signal }) =>
+    new Promise((resolve, reject) => {
+      const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+      const chunks: Buffer[] = [];
+      let outputBytes = 0;
+      let errorTail = Buffer.alloc(0);
+      let stoppedBy: CommandOutcome | null = null;
+      let killTimer: NodeJS.Timeout | null = null;
+      const abort = () => stopWith({ outcome: { kind: CommandOutcomeKind.Aborted } });
+      const stopWith = ({ outcome }: { outcome: CommandStop }) => {
+        if (stoppedBy !== null) return;
+        stoppedBy = outcome;
+        child.kill(CommandSignal.Terminate);
+        killTimer = setTimeout(() => {
+          child.kill(CommandSignal.Kill);
+          child.stdout.destroy();
+          child.stderr.destroy();
+          resolve(outcome);
+        }, COMMAND_KILL_GRACE_MILLISECONDS);
+      };
+      const timeoutTimer = setTimeout(() => stopWith({ outcome: { kind: CommandOutcomeKind.TimedOut } }), timeoutMilliseconds);
+      const clearTimers = () => {
+        clearTimeout(timeoutTimer);
+        if (killTimer !== null) clearTimeout(killTimer);
+        if (signal !== undefined) signal.removeEventListener('abort', abort);
+      };
+      if (signal !== undefined) signal.addEventListener('abort', abort, { once: true });
+      if (signal?.aborted === true) abort();
+      child.stdout.on('data', (chunk: Buffer) => {
+        outputBytes += chunk.length;
+        if (outputBytes > COMMAND_OUTPUT_MAX_BYTES) return stopWith({ outcome: { kind: CommandOutcomeKind.OutputTooLarge } });
+        chunks.push(chunk);
+      });
+      child.stderr.on('data', (chunk: Buffer) => {
+        errorTail = Buffer.concat([errorTail, chunk]).subarray(-COMMAND_ERROR_OUTPUT_MAX_BYTES);
+      });
+      child.on('error', (error) => {
+        clearTimers();
+        reject(error);
+      });
+      child.on('close', (status, signal) => {
+        clearTimers();
+        if (stoppedBy !== null) return resolve(stoppedBy);
+        if (signal !== null) return resolve({ kind: CommandOutcomeKind.Killed, signal });
+        resolve({
+          kind: CommandOutcomeKind.Completed,
+          status: status === null ? 1 : status,
+          output: Buffer.concat(chunks).toString('utf8'),
+          errorOutput: errorTail.toString('utf8'),
+        });
+      });
+      child.stdin.on('error', (error) => {
+        if (stoppedBy !== null) return;
+        clearTimers();
+        reject(error);
+      });
+      child.stdin.end(input === null ? undefined : input);
+    });
+}
 
 const LOCAL_HEADER_SIGNATURE = 0x04034b50;
 const CENTRAL_HEADER_SIGNATURE = 0x02014b50;
@@ -115,7 +189,7 @@ function isDirectory({ record }: { record: CentralRecord }): boolean {
   return record.name.endsWith(DIRECTORY_SUFFIX);
 }
 
-export function readArchive({ bytes, limits }: { bytes: Buffer; limits: ArchiveLimits }): ArchiveReading {
+function readArchive({ bytes, limits }: { bytes: Buffer; limits: ArchiveLimits }): ArchiveReading {
   const records = centralRecordsOf({ bytes, limits });
   const declaredTotal = records.reduce((total, record) => total + record.declaredSize, 0);
   if (declaredTotal > limits.maxUncompressedBytes) {
@@ -134,4 +208,8 @@ export function readArchive({ bytes, limits }: { bytes: Buffer; limits: ArchiveL
       },
       { entries: [], skipped: [] },
     );
+}
+
+export function zipArchiveReaderOf(): ArchiveReader {
+  return readArchive;
 }

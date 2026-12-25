@@ -8,7 +8,9 @@ import { createMediaPreparation } from './media-preparer';
 import { sipsImageConverter } from './image-converters';
 import { zipOf, STORED } from './zip-fixture';
 import { ArchiveSkipReason } from '@akasha/core';
-import { readArchive } from './zip-archive';
+import { zipArchiveReaderOf } from './adapters/media-adapters';
+
+const readArchive = zipArchiveReaderOf();
 
 const CHAT = '01/12/2026, 10:00 - Maria: Oi\nisso é um teste\n01/12/2026, 10:01 - João: Certo\n';
 const JPEG_BYTES = Buffer.from('ffd8ffe0', 'hex');

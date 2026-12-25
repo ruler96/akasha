@@ -232,13 +232,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/media-preparer/src/command-runner.ts",
-    "rule": "forbidden-api",
-    "detail": "setTimeout",
-    "area": "media-preparer",
-    "adr": "0030"
-  },
-  {
     "file": "libs/media-preparer/src/media-preparer.ts",
     "rule": "locale",
     "detail": "en",

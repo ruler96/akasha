@@ -1,7 +1,6 @@
-import type { Environment, Random, UserLocale } from '@akasha/core';
+import type { CommandRunner, Environment, Random, UserLocale } from '@akasha/core';
 import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
 import { providerFetcherOf } from '@akasha/client';
-import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import type { Keychain } from './keychain';
 import type { startCallbackServer } from './callback-server';
@@ -17,8 +16,8 @@ function announce(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-function browserOpenerOf({ environment }: { environment: Environment }): (target: { address: string }) => Promise<void> {
-  return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner: runCommand });
+function browserOpenerOf({ environment, runner }: { environment: Environment; runner: CommandRunner }): (target: { address: string }) => Promise<void> {
+  return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner });
 }
 
 type ProcessSessionInputs = {
@@ -62,9 +61,11 @@ export async function loginCommand({
   random,
   environment,
   keychain,
+  runner,
   startCallback,
 }: ProcessSessionInputs & {
   argv: string[];
+  runner: CommandRunner;
   startCallback: typeof startCallbackServer;
 }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
@@ -75,7 +76,7 @@ export async function loginCommand({
     lock: createProcessLock({ clock, random }),
     keychain,
     fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
-    openBrowser: browserOpenerOf({ environment }),
+    openBrowser: browserOpenerOf({ environment, runner }),
     announce,
     locale,
   });
@@ -113,22 +114,24 @@ export async function setupCommand({
   random,
   environment,
   keychain,
+  runner,
   startCallback,
 }: ProcessSessionInputs & {
   argv: string[];
+  runner: CommandRunner;
   startCallback: typeof startCallbackServer;
 }): Promise<void> {
   const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain });
   return runSetup({
     arguments: parseSetupCommandLine({ argv }),
-    runner: runCommand,
+    runner,
     keychain,
     lock: createProcessLock({ clock, random }),
     clock,
     fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     environment,
     isInteractive: process.stdin.isTTY,
-    openBrowser: browserOpenerOf({ environment }),
+    openBrowser: browserOpenerOf({ environment, runner }),
     announce,
     locale,
     startCallback,
