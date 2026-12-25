@@ -1,10 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import {
-  MODEL_BENCHMARK_FILE_NAME,
-  MODEL_SPEND_FILE_NAME,
-  VERIFIER_BENCHMARK_FILE_NAME,
-  VERIFIER_SPEND_FILE_NAME,
-} from './adapters/constants';
+import { MODEL_BENCHMARK_FILE_NAME, MODEL_SPEND_FILE_NAME, VERIFIER_BENCHMARK_FILE_NAME, VERIFIER_SPEND_FILE_NAME } from './constants';
 
 export const FIXTURES_PATH = fileURLToPath(new URL('../fixtures', import.meta.url));
 const RESULTS_PATH = fileURLToPath(new URL('../results', import.meta.url));
