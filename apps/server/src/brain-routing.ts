@@ -12,7 +12,7 @@ import type { OAuthProviderPort } from '@akasha/core';
 import { issuedTokenPartsOf } from './issued-token';
 import { DirectoryUnavailableError } from './directory';
 import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
-import type { BrainGrant } from './brain-store';
+import type { BrainGrant } from './brain-core';
 import type { BrainStub } from './brain-stub';
 import { propsSchema } from './token-props';
 import type { ServerStores } from './server-stores';
