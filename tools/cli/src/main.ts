@@ -1,5 +1,5 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
-import { systemClock, type BrainConnector } from '@akasha/core';
+import { outputTemplateOf, OutputTextKey, systemClock, type BrainConnector, type SessionLock } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
@@ -16,7 +16,6 @@ import { runPlannedImport } from './planned-import';
 import { environmentLockOf, keychainServiceOfEnvironment } from './session';
 import { createProcessLock } from './adapters/session-lock-adapter';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
-import type { SessionLock } from '@akasha/core';
 import { createKeychain } from './keychain';
 import { parseCommandLine, runExport } from './export-command';
 import { watchCommand } from './watch-run';
@@ -27,7 +26,6 @@ import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
 import { isHelpRequest, usageOfCommand } from './usage';
 import packageDescriptor from '../package.json';
-import { outputTemplateOf, OutputTextKey } from '@akasha/core';
 import { dryRunPrefixOf, writeReportOf } from './report-output';
 import { failureOutputOf } from './command-failure';
 

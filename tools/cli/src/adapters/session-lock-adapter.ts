@@ -1,4 +1,3 @@
-import type { Random } from '@akasha/core';
 import {
   DIRECTORY_MODE,
   FILE_MODE,
@@ -6,6 +5,13 @@ import {
   requiredHomeDirectoryOf,
   SessionLockBusyError,
   SessionLockLostError,
+  SymlinkPolicy,
+  WriteDisposition,
+  type FileSystem,
+  type HomeDirectory,
+  type LockAcquisition,
+  type Random,
+  type SessionLock,
 } from '@akasha/core';
 import { dirname, join } from 'node:path';
 import {
@@ -18,8 +24,6 @@ import {
 } from '../auth-constants';
 import { nodeRepeatOf, nodePauseOf } from './node-adapters';
 import { NEVER_ABORTED_SIGNAL } from '../constants';
-import type { HomeDirectory } from '@akasha/core';
-import { SymlinkPolicy, WriteDisposition, type FileSystem, type LockAcquisition, type SessionLock } from '@akasha/core';
 
 type LockOptions = {
   path: string;
@@ -111,7 +115,6 @@ async function waitForGuard({
   await fileSystem.remove({ path: guardPath });
 }
 
-// NB ADR 0011: a stale lock is taken over under a takeover guard that only one process holds; the holder removes the lock only if it still holds the stale token it checked, so a fresh lock is never removed and two takeovers never both create one.
 async function takeOver({ options, staleHolder }: { options: LockOptions; staleHolder: string }): Promise<boolean> {
   const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock, random, fileSystem } = options;
   await beforeTakeOver();
@@ -160,7 +163,6 @@ async function acquire({
   return { isTakenOver: isRemoved || acquired.isTakenOver };
 }
 
-// NB ADR 0011: the refresh token rotates on every use, so the read of the Keychain, the refresh and the write of the new token run under one lock shared by every akasha process of the user.
 export function createFileLock({
   path,
   fileSystem,
