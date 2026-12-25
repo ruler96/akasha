@@ -14,16 +14,14 @@ import {
   MCP_ACCEPT_HEADER,
   REDACTED_TEXT,
   SERVER_DETAIL_MAX_CHARACTERS,
-} from './constants';
+} from '../constants';
 import { bodyTextOf, parseJson } from './provider-fetch';
 import { Tool } from '@akasha/core';
 import { z } from 'zod';
 
 export type McpSession = { serverUrl: string; token: string };
 
-export type TimedRequestInit = RequestInit & { timeoutMilliseconds?: number };
-
-export type Fetcher = (input: Parameters<typeof fetch>[0], init?: TimedRequestInit) => Promise<Response>;
+import type { Fetcher, TimedRequestInit } from '@akasha/core';
 
 export class AuthenticationExpiredError extends Error {
   constructor() {
@@ -74,6 +72,10 @@ export function untrustedContentOf({ text }: { text: string }): string {
   return text.slice(start, text.lastIndexOf(UNTRUSTED_CLOSING_TAG));
 }
 
+export function answerTextOf({ text }: { text: string }): string {
+  return text.startsWith(UNTRUSTED_NOTICE) ? untrustedContentOf({ text }) : text;
+}
+
 export async function callToolText({
   session,
   fetcher,
@@ -114,6 +116,5 @@ export async function callTool<Schema extends z.ZodType>({
   answer: Schema;
 }): Promise<z.infer<Schema>> {
   const text = await callToolText({ session, fetcher, name, toolArguments });
-  const content = text.startsWith(UNTRUSTED_NOTICE) ? untrustedContentOf({ text }) : text;
-  return answer.parse(JSON.parse(content));
+  return answer.parse(JSON.parse(answerTextOf({ text })));
 }
