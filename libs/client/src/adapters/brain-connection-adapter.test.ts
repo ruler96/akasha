@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { brainConnectionOf } from './brain-connection-adapter';
 import { ToolRefusedError, type Fetcher } from '@akasha/core';
-import { AuthenticationExpiredError, callTool } from './protocol-client';
+import { AuthenticationExpiredError } from '@akasha/core';
+import { callTool } from './protocol-client';
 import { TAG_LINE_END, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from '../constants';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'session-token' };

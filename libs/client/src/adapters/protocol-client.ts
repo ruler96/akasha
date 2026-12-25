@@ -21,15 +21,7 @@ import { z } from 'zod';
 
 export type McpSession = { serverUrl: string; token: string };
 
-import type { Fetcher, TimedRequestInit } from '@akasha/core';
-
-export class AuthenticationExpiredError extends Error {
-  constructor() {
-    super(
-      `Server answered ${HTTP_UNAUTHORIZED}: the token was rejected or has expired; run akasha login (or set a fresh AKASHA_TOKEN) and run the same command again`,
-    );
-  }
-}
+import { AuthenticationExpiredError, type Fetcher, type TimedRequestInit } from '@akasha/core';
 
 const BATCH_TOOLS: string[] = [Tool.ImportSources, Tool.RestoreRecords, Tool.ExportRecords, Tool.AttachMedia];
 

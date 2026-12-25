@@ -4,3 +4,4 @@ export { describeSearchStoreContract } from './search-store-contract';
 export { memorySearchStore } from './memory-search-store';
 export { describeFileSystemContract, type FileSystemWorkspace } from '../test/file-system-contract';
 export type { SearchStore, SeedBox, SeedSource } from './search-store';
+export { createFakeBrainConnection } from '../test/fake-brain-connection';
