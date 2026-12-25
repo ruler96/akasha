@@ -1,8 +1,6 @@
-import type { Environment, Random } from '@akasha/core';
-import type { FileSystem } from '@akasha/core';
-import type { HomeDirectory } from '@akasha/core';
+import { SymlinkPolicy, WriteDisposition, type Environment, type FileSystem, type HomeDirectory, type Random } from '@akasha/core';
+import { FILE_MODE } from '@akasha/client';
 import type { Keychain } from './keychain';
-import { writeFile } from 'node:fs/promises';
 import { FloorPolicy } from './import-floor';
 import { prepareImport, planImport, statePathOf, ImportSourceKind, type VerifyCostEstimator } from './import-command';
 import { runPlannedImport } from './planned-import';
@@ -40,7 +38,13 @@ export async function importWatchedFilesOf({
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
-  await writeFile(planPath, `${lines.map((line) => JSON.stringify(line)).join(PLAN_LINE_SEPARATOR)}${PLAN_LINE_SEPARATOR}`);
+  await fileSystem.writeText({
+    path: planPath,
+    text: `${lines.map((line) => JSON.stringify(line)).join(PLAN_LINE_SEPARATOR)}${PLAN_LINE_SEPARATOR}`,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
   const preparation = await prepareImport({ path: planPath });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
   const plan = await planImport({ estimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });

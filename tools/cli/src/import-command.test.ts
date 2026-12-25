@@ -16,7 +16,7 @@ import {
   TEXT_MAX_LENGTH,
 } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MediaMime } from '@akasha/media-preparer';
+import { MediaMime } from '@akasha/core';
 import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
 import { runExport } from './export-command';
 import {

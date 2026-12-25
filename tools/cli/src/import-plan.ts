@@ -11,7 +11,7 @@ import {
   outputTemplateOf,
 } from '@akasha/core';
 import { z } from 'zod';
-import { MediaMime } from '@akasha/media-preparer';
+import { MediaMime } from '@akasha/core';
 import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, JsonFileExtension } from './constants';
 import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-file';
 import { CommandFailure, errorTextOf } from './command-failure';

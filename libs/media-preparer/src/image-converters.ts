@@ -1,4 +1,5 @@
-import { type CommandRunner, scopedRunOf } from './command-runner';
+import { type CommandRunner } from '@akasha/core';
+import { scopedRunOf } from './command-runner';
 import { PIXEL_WIDTH_PATTERN } from './constants';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 

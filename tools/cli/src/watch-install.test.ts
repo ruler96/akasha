@@ -1,8 +1,9 @@
-import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
+import { CommandOutcomeKind, DEFAULT_LOCALE, PORTUGUESE_LOCALE, type CommandOutcome } from '@akasha/core';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { nodeFileSystemOf } from './adapters/node-adapters';
 import { installLaunchAgentOf, type LaunchctlResult } from './watch-install';
 
 const PROGRAM_ARGUMENTS = ['/usr/local/bin/node', '/usr/local/bin/akasha', 'watch', 'run'];
@@ -10,6 +11,17 @@ const USER_ID = 501;
 const NOT_LOADED_STDERR = 'Boot-out failed: 3: No such process';
 const BOOTSTRAP_FAILED_STDERR = 'Bootstrap failed: 5: Input/output error';
 const SUCCESS: LaunchctlResult = { succeeded: true, stderr: '' };
+const SUCCESS_STATUS = 0;
+const FAILURE_STATUS = 1;
+
+function outcomeOf({ result }: { result: LaunchctlResult }): CommandOutcome {
+  return {
+    kind: CommandOutcomeKind.Completed,
+    status: result.succeeded ? SUCCESS_STATUS : FAILURE_STATUS,
+    output: '',
+    errorOutput: result.stderr,
+  };
+}
 
 async function installWith({
   bootout,
@@ -24,12 +36,13 @@ async function installWith({
   const calls: string[][] = [];
   const outcome = await installLaunchAgentOf({
     locale,
+    fileSystem: nodeFileSystemOf(),
     home,
     userId: USER_ID,
     programArguments: PROGRAM_ARGUMENTS,
-    runLaunchctl: (args) => {
+    runCommand: async ({ args }) => {
       calls.push(args);
-      return args[0] === 'bootout' ? bootout : bootstrap;
+      return outcomeOf({ result: args[0] === 'bootout' ? bootout : bootstrap });
     },
   });
   return { home, outcome, calls };

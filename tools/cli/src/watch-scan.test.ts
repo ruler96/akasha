@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { IdentifiedMime } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { scanFolderOf } from './watch-scan';
+import { nodeFileSystemOf } from './adapters/node-adapters';
+
+const fileSystem = nodeFileSystemOf();
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const SQLITE_HEADER = Buffer.from('SQLite format 3\u0000');
@@ -19,7 +22,7 @@ describe('scanFolderOf', () => {
     await mkdir(join(folder, 'nested'));
     await writeFile(join(folder, 'nested', 'hidden.txt'), Buffer.from('y'));
 
-    const files = await scanFolderOf({ folder, seen: {} });
+    const files = await scanFolderOf({ fileSystem, folder, seen: {} });
 
     expect(files).toEqual([
       {
@@ -46,7 +49,7 @@ describe('scanFolderOf', () => {
     await writeFile(join(folder, 'database.bin'), SQLITE_HEADER);
     await writeFile(join(folder, 'mystery.unknownext'), Buffer.from('x'));
 
-    const files = await scanFolderOf({ folder, seen: {} });
+    const files = await scanFolderOf({ fileSystem, folder, seen: {} });
 
     expect(files.map(({ path, mime }) => ({ name: path.split('/').pop(), mime }))).toEqual([
       { name: 'database.bin', mime: IdentifiedMime.Sqlite },
@@ -61,7 +64,7 @@ describe('scanFolderOf', () => {
     await writeFile(join(folder, '._receipt.pdf'), 'resource fork');
     await writeFile(join(folder, 'Icon\r'), 'icon');
 
-    const files = await scanFolderOf({ folder, seen: {} });
+    const files = await scanFolderOf({ fileSystem, folder, seen: {} });
 
     expect(files.map(({ path }) => path)).toEqual([join(folder, 'receipt.pdf')]);
   });
@@ -74,7 +77,7 @@ describe('scanFolderOf', () => {
     await mkdir(join(folder, '.Trash'));
     await writeFile(join(folder, '.Trash', 'old.pdf'), 'old');
 
-    const files = await scanFolderOf({ folder, seen: {} });
+    const files = await scanFolderOf({ fileSystem, folder, seen: {} });
 
     expect(files.map(({ path }) => path)).toEqual([join(folder, 'receipt.pdf')]);
   });
@@ -85,7 +88,7 @@ describe('scanFolderOf', () => {
     await writeFile(path, 'video');
     const { size, mtimeMs } = await stat(path);
 
-    const [file] = await scanFolderOf({ folder, seen: { [path]: { sha256: CACHED_SHA256, size, modifiedAt: mtimeMs } } });
+    const [file] = await scanFolderOf({ fileSystem, folder, seen: { [path]: { sha256: CACHED_SHA256, size, modifiedAt: mtimeMs } } });
 
     expect(file?.sha256).toBe(CACHED_SHA256);
   });
@@ -96,7 +99,7 @@ describe('scanFolderOf', () => {
     await writeFile(path, 'video');
     const { size } = await stat(path);
 
-    const [file] = await scanFolderOf({ folder, seen: { [path]: { sha256: CACHED_SHA256, size, modifiedAt: 0 } } });
+    const [file] = await scanFolderOf({ fileSystem, folder, seen: { [path]: { sha256: CACHED_SHA256, size, modifiedAt: 0 } } });
 
     expect(file?.sha256).toBe(createHash('sha256').update('video').digest('hex'));
   });
@@ -106,7 +109,7 @@ describe('scanFolderOf', () => {
     const content = Buffer.alloc(LARGE_FILE_BYTES, 7);
     await writeFile(join(folder, 'video.bin'), content);
 
-    const [file] = await scanFolderOf({ folder, seen: {} });
+    const [file] = await scanFolderOf({ fileSystem, folder, seen: {} });
 
     expect(file?.sha256).toBe(createHash('sha256').update(content).digest('hex'));
     expect(file?.size).toBe(LARGE_FILE_BYTES);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ArchiveRejectedError, ArchiveSkipReason, readArchive } from './zip-archive';
+import { ArchiveRejectedError, ArchiveSkipReason } from '@akasha/core';
+import { readArchive } from './zip-archive';
 import { STORED, zipOf } from './zip-fixture';
 
 const UNSUPPORTED_METHOD = 12;
