@@ -2,13 +2,13 @@ import { AgentRole, Domain, Sensitivity, Tool, VerificationVerdictStatus, type V
 import { afterEach, describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolError } from './client';
 import { primaryOwner } from './owners';
-import { armJevVerifier } from './worker-entry';
+import { armVerifier } from './worker-entry';
 
 const REMEMBERED_TEXT = 'Remember the verifier the test wiring armed.';
 
 describe('brain dependencies', () => {
   afterEach(() => {
-    armJevVerifier({ verifier: null });
+    armVerifier({ verifier: null });
   });
 
   it('verifies a remembered source through the verifier the test wiring armed', async () => {
@@ -23,7 +23,7 @@ describe('brain dependencies', () => {
       },
       estimateCostUsd: () => 0,
     };
-    armJevVerifier({ verifier: armedVerifier });
+    armVerifier({ verifier: armedVerifier });
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const response = await callTool({
       token: token.access_token,

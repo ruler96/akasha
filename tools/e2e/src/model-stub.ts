@@ -11,22 +11,22 @@ enum StubFinishReason {
   Stop = 'stop',
 }
 
-enum OpenRouterSchemaName {
+enum ModelSchemaName {
   Edges = 'edges',
   Chunk = 'chunk',
   ChunkKind = 'chunk_kind',
 }
 
-type OpenRouterStubRequest = { authorization: string | undefined; body: string; schemaName: OpenRouterSchemaName };
-type OpenRouterStubAnswer = { edges: unknown[]; kind: ChunkKind };
-type OpenRouterStubChunkAnswer = OpenRouterStubAnswer | null;
+type ModelStubRequest = { authorization: string | undefined; body: string; schemaName: ModelSchemaName };
+type ModelStubAnswer = { edges: unknown[]; kind: ChunkKind };
+type ModelStubChunkAnswer = ModelStubAnswer | null;
 
-export type OpenRouterStub = {
+export type ModelStub = {
   baseUrl: string;
-  requests: OpenRouterStubRequest[];
-  answer: (answer: OpenRouterStubAnswer) => void;
+  requests: ModelStubRequest[];
+  answer: (answer: ModelStubAnswer) => void;
   refuseNextChunks: ({ count }: { count: number }) => void;
-  respondTo: ({ marker, answer }: { marker: string; answer: OpenRouterStubChunkAnswer }) => void;
+  respondTo: ({ marker, answer }: { marker: string; answer: ModelStubChunkAnswer }) => void;
   stop: () => Promise<void>;
 };
 
@@ -45,14 +45,14 @@ function listen({ server }: { server: Server }): Promise<number> {
   });
 }
 
-function schemaNameOf({ body }: { body: string }): OpenRouterSchemaName {
+function schemaNameOf({ body }: { body: string }): ModelSchemaName {
   const parsed = JSON.parse(body) as { response_format: { json_schema: { name: string } } };
-  return parsed.response_format.json_schema.name as OpenRouterSchemaName;
+  return parsed.response_format.json_schema.name as ModelSchemaName;
 }
 
-function contentOf({ schemaName, answer }: { schemaName: OpenRouterSchemaName; answer: OpenRouterStubAnswer }): unknown {
-  if (schemaName === OpenRouterSchemaName.ChunkKind) return { kind: answer.kind };
-  if (schemaName === OpenRouterSchemaName.Chunk) return { kind: answer.kind, edges: answer.edges };
+function contentOf({ schemaName, answer }: { schemaName: ModelSchemaName; answer: ModelStubAnswer }): unknown {
+  if (schemaName === ModelSchemaName.ChunkKind) return { kind: answer.kind };
+  if (schemaName === ModelSchemaName.Chunk) return { kind: answer.kind, edges: answer.edges };
   return { edges: answer.edges };
 }
 
@@ -62,29 +62,29 @@ function chunkAnswerOf({
   fallback,
 }: {
   body: string;
-  rules: Map<string, OpenRouterStubChunkAnswer>;
-  fallback: OpenRouterStubAnswer;
-}): OpenRouterStubChunkAnswer {
+  rules: Map<string, ModelStubChunkAnswer>;
+  fallback: ModelStubAnswer;
+}): ModelStubChunkAnswer {
   const matched = [...rules].find(([marker]) => body.includes(marker));
   return matched === undefined ? fallback : matched[1];
 }
 
-export async function startOpenRouterStub({ edges, kind }: OpenRouterStubAnswer): Promise<OpenRouterStub> {
-  const requests: OpenRouterStubRequest[] = [];
-  let answer: OpenRouterStubAnswer = { edges, kind };
+export async function startModelStub({ edges, kind }: ModelStubAnswer): Promise<ModelStub> {
+  const requests: ModelStubRequest[] = [];
+  let answer: ModelStubAnswer = { edges, kind };
   let refusalsLeft = 0;
-  const chunkRules = new Map<string, OpenRouterStubChunkAnswer>();
+  const chunkRules = new Map<string, ModelStubChunkAnswer>();
   const server = createServer(async (request, response) => {
     const body = await bodyOf({ request });
     const schemaName = schemaNameOf({ body });
     requests.push({ authorization: request.headers.authorization, body, schemaName });
-    if (schemaName === OpenRouterSchemaName.Chunk && refusalsLeft > 0) {
+    if (schemaName === ModelSchemaName.Chunk && refusalsLeft > 0) {
       refusalsLeft -= 1;
       response.writeHead(STATUS_RATE_LIMITED, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ error: { message: 'refused by the e2e stub' } }));
       return;
     }
-    const chosen = schemaName === OpenRouterSchemaName.Chunk ? chunkAnswerOf({ body, rules: chunkRules, fallback: answer }) : answer;
+    const chosen = schemaName === ModelSchemaName.Chunk ? chunkAnswerOf({ body, rules: chunkRules, fallback: answer }) : answer;
     const content = chosen === null ? 'not an edge response' : JSON.stringify(contentOf({ schemaName, answer: chosen }));
     response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
     response.end(
@@ -108,8 +108,8 @@ export async function startOpenRouterStub({ edges, kind }: OpenRouterStubAnswer)
   };
 }
 
-export { OpenRouterSchemaName };
+export { ModelSchemaName };
 
-export function requestsNamedOf({ stub, schemaName }: { stub: OpenRouterStub; schemaName: OpenRouterSchemaName }): OpenRouterStubRequest[] {
+export function requestsNamedOf({ stub, schemaName }: { stub: ModelStub; schemaName: ModelSchemaName }): ModelStubRequest[] {
   return stub.requests.filter((request) => request.schemaName === schemaName);
 }

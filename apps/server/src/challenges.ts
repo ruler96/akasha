@@ -1,8 +1,8 @@
 import type { Clock } from '@akasha/core';
-import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { ChallengeKind } from './enums';
+import { utf8OfBase64Url } from './base64-url';
 
 const challengeRowSchema = z.object({
   kind: z.enum(ChallengeKind),
@@ -70,7 +70,7 @@ export async function consumeChallenge({
 
 export function challengeOfClientData({ clientDataJson }: { clientDataJson: string }): string | null {
   try {
-    const clientData = clientDataSchema.safeParse(JSON.parse(isoBase64URL.toUTF8String(clientDataJson)));
+    const clientData = clientDataSchema.safeParse(JSON.parse(utf8OfBase64Url({ text: clientDataJson })));
     if (!clientData.success) return null;
     return clientData.data.challenge;
   } catch {

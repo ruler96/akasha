@@ -1,4 +1,4 @@
-import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { appendFile, chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, utimes, writeFile, type FileHandle } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
@@ -13,16 +13,42 @@ function noFollowFlagOf({ symlinkPolicy }: { symlinkPolicy: SymlinkPolicy }): nu
   return symlinkPolicy === SymlinkPolicy.Refuse ? constants.O_NOFOLLOW : 0;
 }
 
+async function rangeOf({
+  path,
+  offset,
+  length,
+  symlinkPolicy,
+}: {
+  path: string;
+  offset: number;
+  length: number;
+  symlinkPolicy: SymlinkPolicy;
+}): Promise<Uint8Array> {
+  const handle: FileHandle = await open(path, constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }));
+  try {
+    const range = Buffer.alloc(length);
+    const { bytesRead } = await handle.read(range, 0, length, offset);
+    return Uint8Array.from(range.subarray(0, bytesRead));
+  } finally {
+    await handle.close();
+  }
+}
+
 export function nodeFileSystemOf(): FileSystem {
   return {
     readText: ({ path, symlinkPolicy }) =>
       readFile(path, { encoding: 'utf8', flag: constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }) }),
+    readBytes: async ({ path, symlinkPolicy }) =>
+      Uint8Array.from(await readFile(path, { flag: constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }) })),
+    readRange: ({ path, offset, length, symlinkPolicy }) => rangeOf({ path, offset, length, symlinkPolicy }),
     statOf: async ({ path }) => {
       const { size, mtimeMs } = await stat(path);
       return { size, modifiedMilliseconds: mtimeMs };
     },
     writeText: ({ path, text, mode, disposition, symlinkPolicy }) =>
       writeFile(path, text, { mode, flag: DISPOSITION_FLAGS[disposition] | noFollowFlagOf({ symlinkPolicy }) }),
+    writeBytes: ({ path, bytes, mode, disposition, symlinkPolicy }) =>
+      writeFile(path, bytes, { mode, flag: DISPOSITION_FLAGS[disposition] | noFollowFlagOf({ symlinkPolicy }) }),
     setMode: ({ path, mode }) => chmod(path, mode),
     setModifiedTime: ({ path, at }) => utimes(path, at, at),
     makeDirectory: async ({ path, mode }) => {

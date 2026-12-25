@@ -7,9 +7,9 @@ import {
   PROVIDER_UNAVAILABLE_MESSAGE,
   PROVIDER_UNREACHABLE_MESSAGE,
   TIMEOUT_ERROR_NAME,
-} from './constants';
-import { type Fetcher, type TimedRequestInit } from './protocol-client';
-import { withRateLimitRetry, type RetryAdapters } from './retry-fetcher';
+} from '../constants';
+import type { Fetcher, RetryAdapters, TimedRequestInit } from '@akasha/core';
+import { withRateLimitRetry } from './retry-fetcher';
 import { BoundedBodyStatus, readBoundedText } from '@akasha/core';
 
 class ProviderTimeoutError extends Error {
