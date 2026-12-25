@@ -1,4 +1,3 @@
-import { env, SELF } from 'cloudflare:test';
 import { AgentRole, roleDescription } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
@@ -19,6 +18,7 @@ import {
   submitSignIn,
 } from './client';
 import { createOwner, primaryOwner, suspendOwner, type TestOwner } from './owners';
+import { env, workerFetch } from './adapters/runtime-harness';
 
 const STATUS_BAD_REQUEST = 400;
 const STATUS_FORBIDDEN = 403;
@@ -107,7 +107,7 @@ describe('passkey sign-in at /authorize', () => {
   it('refuses a sign-in whose body carries no role and issues no challenge without one', async () => {
     const url = await freshUrl();
     const owner = primaryOwner();
-    const noRoleOptions = await SELF.fetch(routeOf({ url, route: '/authorize/options' }), {
+    const noRoleOptions = await workerFetch(routeOf({ url, route: '/authorize/options' }), {
       method: 'POST',
       headers: browserHeaders({ origin: ORIGIN_ADDRESS }),
       body: '{}',
@@ -120,7 +120,7 @@ describe('passkey sign-in at /authorize', () => {
       origin: ORIGIN_ADDRESS,
       flaws: {},
     });
-    const noRoleSubmit = await SELF.fetch(routeOf({ url, route: '/authorize' }), {
+    const noRoleSubmit = await workerFetch(routeOf({ url, route: '/authorize' }), {
       method: 'POST',
       headers: browserHeaders({ origin: ORIGIN_ADDRESS }),
       body: JSON.stringify({ response: assertion }),
@@ -238,7 +238,7 @@ describe('passkey sign-in at /authorize', () => {
 
   it('refuses a post from another origin or without an origin', async () => {
     const url = await freshUrl();
-    const crossOptions = await SELF.fetch(routeOf({ url, route: '/authorize/options' }), {
+    const crossOptions = await workerFetch(routeOf({ url, route: '/authorize/options' }), {
       method: 'POST',
       headers: browserHeaders({ origin: EVIL_ORIGIN }),
       body: '{}',
@@ -248,7 +248,7 @@ describe('passkey sign-in at /authorize', () => {
     const options = await requestSignInOptions({ url, role: AgentRole.Owner });
     const crossSubmit = await submitSignIn({ url, owner, role: AgentRole.Owner, options, flaws: {}, origin: EVIL_ORIGIN });
     expect(crossSubmit.status).toBe(STATUS_FORBIDDEN);
-    const originless = await SELF.fetch(routeOf({ url, route: '/authorize' }), {
+    const originless = await workerFetch(routeOf({ url, route: '/authorize' }), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': nextClientAddress() },
       body: '{}',
@@ -269,7 +269,7 @@ describe('passkey sign-in at /authorize', () => {
 
   it('refuses a body that is not JSON', async () => {
     const url = await freshUrl();
-    const response = await SELF.fetch(routeOf({ url, route: '/authorize' }), {
+    const response = await workerFetch(routeOf({ url, route: '/authorize' }), {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN_ADDRESS, 'cf-connecting-ip': nextClientAddress() },
       body: 'role=owner',
@@ -291,7 +291,7 @@ describe('passkey sign-in at /authorize', () => {
     const address = nextClientAddress();
     const statuses = await Promise.all(
       Array.from({ length: RATE_LIMIT_ATTEMPTS }, async () => {
-        const response = await SELF.fetch(routeOf({ url, route: '/authorize/options' }), {
+        const response = await workerFetch(routeOf({ url, route: '/authorize/options' }), {
           method: 'POST',
           headers: { 'content-type': 'application/json', origin: ORIGIN_ADDRESS, 'cf-connecting-ip': address },
           body: JSON.stringify({ role: AgentRole.Owner }),
@@ -308,11 +308,14 @@ describe('passkey sign-in at /authorize', () => {
     const url = await freshUrl();
     const address = nextClientAddress();
     const statuses = await Promise.all(
-      Array.from({ length: RATE_LIMIT_ATTEMPTS }, async () => (await SELF.fetch(url, { headers: { 'cf-connecting-ip': address } })).status),
+      Array.from(
+        { length: RATE_LIMIT_ATTEMPTS },
+        async () => (await workerFetch(url, { headers: { 'cf-connecting-ip': address } })).status,
+      ),
     );
     expect(statuses).toContain(STATUS_TOO_MANY_REQUESTS);
     expect(statuses).toContain(200);
-    const other = await SELF.fetch(url, { headers: { 'cf-connecting-ip': nextClientAddress() } });
+    const other = await workerFetch(url, { headers: { 'cf-connecting-ip': nextClientAddress() } });
     expect(other.status).toBe(200);
   });
 });

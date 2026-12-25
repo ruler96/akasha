@@ -1,4 +1,3 @@
-import { env, SELF } from 'cloudflare:test';
 import { AgentRole, CONNECTION_BOX_PROTOCOL, ConnectionBoxState, Domain, type SearchOutcome, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_ROUTE_PREFIX, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../src/constants';
@@ -19,6 +18,7 @@ import {
 import { approvalOptions, approvalRoute, approve, postApproval, submitApproval } from './approval-client';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { env, workerFetch } from './adapters/runtime-harness';
 
 type BoxView = { slug: string; restricted: boolean };
 type Setup = { state: ConnectionBoxState; boxes: BoxView[]; selection: { mode: string; boxes: string[] } | null; how_to_change: string };
@@ -421,7 +421,7 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const address = nextClientAddress();
     const statuses = await Promise.all(
       Array.from({ length: RATE_LIMIT_ATTEMPTS }, async () => {
-        const response = await SELF.fetch(approvalRoute({ id: 'A'.repeat(43), step: '' }), { headers: { 'cf-connecting-ip': address } });
+        const response = await workerFetch(approvalRoute({ id: 'A'.repeat(43), step: '' }), { headers: { 'cf-connecting-ip': address } });
         return response.status;
       }),
     );

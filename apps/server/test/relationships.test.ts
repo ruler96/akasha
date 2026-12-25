@@ -1,4 +1,3 @@
-import { env } from 'cloudflare:test';
 import {
   AgentRole,
   CandidateReason,
@@ -19,6 +18,7 @@ import { callTool, obtainToken, toolContent, toolError } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
 import { relationshipView } from '../src/relationships';
+import { env } from './adapters/runtime-harness';
 
 type Neighbor = {
   relation: string;

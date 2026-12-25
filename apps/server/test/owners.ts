@@ -8,9 +8,9 @@ import {
   type OwnerLanguagePort,
   type UserLocale,
 } from '@akasha/core';
-import { env } from 'cloudflare:test';
 import { instantOf } from '../src/time';
 import { SoftwareAuthenticator } from './software-authenticator';
+import { env } from './adapters/runtime-harness';
 
 export type TestOwner = { ownerId: string; authenticator: SoftwareAuthenticator };
 

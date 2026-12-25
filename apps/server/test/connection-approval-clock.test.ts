@@ -1,4 +1,3 @@
-import { env } from 'cloudflare:test';
 import { SelectionOutcome } from '../src/connection-selection';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, Domain, Sensitivity, type BoxRecord } from '@akasha/core';
@@ -7,6 +6,7 @@ import { APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants'
 import { ORIGIN_ADDRESS } from './client';
 import { primaryOwner } from './owners';
 import { testRandom } from './system-random';
+import { env } from './adapters/runtime-harness';
 
 const CLOCKED_AT_MILLISECONDS = Date.UTC(2026, 0, 1);
 const GRANT_ID = 'clocked-approval-grant';

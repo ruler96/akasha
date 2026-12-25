@@ -1,4 +1,3 @@
-import { env } from 'cloudflare:test';
 import { PasskeyRevocation } from '../src/capabilities';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, FactStatus, Tool, systemClock, type OAuthProviderPort } from '@akasha/core';
@@ -20,6 +19,7 @@ import { queryBrain } from './brain';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner } from './owners';
 import { SOURCES } from './seed';
+import { env } from './adapters/runtime-harness';
 
 type Connection = {
   grantId: string;

@@ -1,4 +1,3 @@
-import { SELF } from 'cloudflare:test';
 import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +8,7 @@ import type { SessionLock } from '../../../tools/cli/src/session-lock';
 import { fetchWhoami } from '../../../tools/cli/src/whoami-command';
 import { CALLBACK_ADDRESS, nextClientAddress, ORIGIN_ADDRESS, refreshToken, signIn } from './client';
 import { primaryOwner } from './owners';
+import { workerFetch } from './adapters/runtime-harness';
 
 const HOST = 'localhost:8787';
 const CLI_CLIENT_NAME = 'akasha CLI';
@@ -21,7 +21,7 @@ const workerFetcher: Fetcher = (input, init) => {
   const headers = new Headers(init?.headers);
   headers.set('cf-connecting-ip', nextClientAddress());
   headers.set('host', HOST);
-  return SELF.fetch(String(input), { ...init, headers });
+  return workerFetch(String(input), { ...init, headers });
 };
 
 async function signInThroughTheCli({ role }: { role: AgentRole }) {

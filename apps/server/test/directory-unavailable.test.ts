@@ -1,8 +1,8 @@
-import { env } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { callProtocol, obtainToken } from './client';
 import { primaryOwner } from './owners';
+import { env } from './adapters/runtime-harness';
 
 const STATUS = { unavailable: 503 };
 

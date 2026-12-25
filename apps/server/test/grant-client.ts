@@ -1,4 +1,3 @@
-import { env } from 'cloudflare:test';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import {
   DEFAULT_IGNORED_CHUNK_KINDS,
@@ -10,6 +9,7 @@ import {
 import { PROTOCOL_HEADERS, readProtocolBody, RESOURCE_ADDRESS, type ProtocolResponse } from './client';
 import { TEST_USER_LOCALE, type TestOwner } from './owners';
 import { testRandom } from './system-random';
+import { env } from './adapters/runtime-harness';
 
 const GRANT_CLIENT_ID = 'grant-test-client';
 

@@ -1,4 +1,3 @@
-import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { REGISTER_ROUTE, REQUEST_BODY_MAX_BYTES, TOKEN_ROUTE } from '../src/constants';
 import { boundedRequestOf } from '../src/request-body';
@@ -12,6 +11,7 @@ import {
   routeOf,
 } from './client';
 import { seedOpenInvite } from './invite-client';
+import { workerFetch } from './adapters/runtime-harness';
 
 const STATUS_BAD_REQUEST = 400;
 const STATUS_FORBIDDEN = 403;
@@ -30,7 +30,7 @@ async function authorizeOptionsUrl(): Promise<string> {
 }
 
 function postWith({ url, body }: { url: string; body: BodyInit }): Promise<Response> {
-  return SELF.fetch(url, { method: 'POST', headers: browserHeaders({ origin: ORIGIN_ADDRESS }), body });
+  return workerFetch(url, { method: 'POST', headers: browserHeaders({ origin: ORIGIN_ADDRESS }), body });
 }
 
 function streamOf({ chunkCount, onPull }: { chunkCount: number; onPull: () => void }): ReadableStream<Uint8Array> {
@@ -65,7 +65,7 @@ describe('bodies of the public routes are size capped', () => {
 
   it('answers 413 to an oversized body whose length is not declared', async () => {
     const stream = streamOf({ chunkCount: CHUNK_COUNT, onPull: () => undefined });
-    const response = await SELF.fetch(await authorizeOptionsUrl(), {
+    const response = await workerFetch(await authorizeOptionsUrl(), {
       method: 'POST',
       headers: browserHeaders({ origin: ORIGIN_ADDRESS }),
       body: stream,
@@ -75,7 +75,7 @@ describe('bodies of the public routes are size capped', () => {
   });
 
   it('keeps refusing a post without an origin before reading anything', async () => {
-    const response = await SELF.fetch(await authorizeOptionsUrl(), {
+    const response = await workerFetch(await authorizeOptionsUrl(), {
       method: 'POST',
       body: '{}',
       headers: { 'content-type': 'application/json' },

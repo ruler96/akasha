@@ -3,12 +3,12 @@ import { serverStoresOf } from '../src/adapters/server-stores';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { serverPortsOf } from '../src/index';
-import { env } from 'cloudflare:test';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthPort, sourcesOf, toolContent, toolError } from './client';
 import { queryBrain, withBrain } from './brain';
 import { createOwner, primaryOwner, removeOwnerRow, suspendOwner, type TestOwner } from './owners';
 import { SOURCES, seedBrain } from './seed';
 import { testRandom } from './system-random';
+import { env } from './adapters/runtime-harness';
 
 type Registration = { sourceId: string; alreadyRegistered: boolean };
 type Row = Record<string, unknown>;

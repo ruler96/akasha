@@ -1,9 +1,9 @@
 import { AgentRole, Domain, MediaType, Sensitivity, TERMS_MAX_COUNT, Tool } from '@akasha/core';
-import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { CLASSIFICATION_LIST_MAX_COUNT, MCP_BODY_MAX_BYTES, TERM_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH } from '../src/constants';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, RESOURCE_ADDRESS, sourcesOf, toolContent, toolError } from './client';
 import { createOwner, primaryOwner } from './owners';
+import { workerFetch } from './adapters/runtime-harness';
 
 const STATUS_PAYLOAD_TOO_LARGE = 413;
 const STATUS_TOO_MANY_REQUESTS = 429;
@@ -38,7 +38,7 @@ describe('limits on /mcp', () => {
   it('answers 413 to a body above one megabyte and serves a body below it', async () => {
     const token = await mentorToken();
     const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` };
-    const oversized = await SELF.fetch(RESOURCE_ADDRESS, { method: 'POST', headers, body: 'x'.repeat(MCP_BODY_MAX_BYTES + 1) });
+    const oversized = await workerFetch(RESOURCE_ADDRESS, { method: 'POST', headers, body: 'x'.repeat(MCP_BODY_MAX_BYTES + 1) });
     expect(oversized.status).toBe(STATUS_PAYLOAD_TOO_LARGE);
     const accepted = await callProtocol({ token, method: 'tools/list', params: {} });
     expect(accepted.status).toBe(200);

@@ -1,4 +1,3 @@
-import { env } from 'cloudflare:test';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +8,7 @@ import { GrantStoreError, GrantStoreFailure, type GrantStore } from '../src/gran
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, oauthPort, obtainToken, ORIGIN_ADDRESS, refreshToken, type IssuedToken } from './client';
 import { primaryOwner } from './owners';
+import { env } from './adapters/runtime-harness';
 
 type Rotation = { access_token: string; refresh_token: string };
 

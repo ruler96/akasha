@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { SELF } from 'cloudflare:test';
 import {
   AgentRole,
   defaultBoxSlug,
@@ -19,6 +18,7 @@ import { MEDIA_ROUTE } from '../src/constants';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolContent, toolError } from './client';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
 import { createOwner, type TestOwner } from './owners';
+import { workerFetch } from './adapters/runtime-harness';
 
 type Signature = Record<string, string[]>;
 type Counts = { created: number; skipped: number; superseded: number; error: number };
@@ -117,7 +117,7 @@ async function call({ token, name, args }: { token: string; name: string; args: 
 }
 
 async function uploadMedia({ token }: { token: string }): Promise<void> {
-  const response = await SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
+  const response = await workerFetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
     method: 'PUT',
     headers: { authorization: `Bearer ${token}`, 'content-type': MEDIA_MIME, 'content-length': String(BYTES.length) },
     body: BYTES,

@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { env, SELF } from 'cloudflare:test';
 import { AgentRole, MEDIA_MULTIPART_MAX_PARTS, MEDIA_PART_MAX_BYTES, Tool } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
@@ -7,6 +6,7 @@ import { mediaKeyOf, stagingKeyOf } from '../src/media-key';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { env, workerFetch } from './adapters/runtime-harness';
 
 type Part = { partNumber: number; etag: string };
 
@@ -37,7 +37,7 @@ function authorized({ token }: { token: string }): Record<string, string> {
 }
 
 function create({ token, sha256 = SHA256, mime = VIDEO }: { token: string; sha256?: string; mime?: string }): Promise<Response> {
-  return SELF.fetch(route({ sha256 }), { method: 'POST', headers: { ...authorized({ token }), 'content-type': mime } });
+  return workerFetch(route({ sha256 }), { method: 'POST', headers: { ...authorized({ token }), 'content-type': mime } });
 }
 
 async function createdUploadId({ token, sha256 = SHA256 }: { token: string; sha256?: string }): Promise<string> {
@@ -60,7 +60,7 @@ function putPart({
   sha256?: string;
 }): Promise<Response> {
   const path = `/${encodeURIComponent(uploadId)}/${partNumber}`;
-  return SELF.fetch(route({ sha256, path }), {
+  return workerFetch(route({ sha256, path }), {
     method: 'PUT',
     headers: { ...authorized({ token }), 'content-length': String(bytes.length) },
     body: bytes,
@@ -96,7 +96,7 @@ function complete({
   parts: Part[];
   sha256?: string;
 }): Promise<Response> {
-  return SELF.fetch(route({ sha256, path: `/${encodeURIComponent(uploadId)}/complete` }), {
+  return workerFetch(route({ sha256, path: `/${encodeURIComponent(uploadId)}/complete` }), {
     method: 'POST',
     headers: { ...authorized({ token }), 'content-type': 'application/json' },
     body: JSON.stringify({ parts }),
@@ -129,7 +129,7 @@ describe('multipart media upload', () => {
     expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT sha256, mime, size FROM media', params: [] })).toEqual([
       { sha256: SHA256, mime: VIDEO, size: FIRST_PART.length + LAST_PART.length },
     ]);
-    const served = await SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${SHA256}`, { headers: authorized({ token }) });
+    const served = await workerFetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${SHA256}`, { headers: authorized({ token }) });
     expect(
       createHash('sha256')
         .update(new Uint8Array(await served.arrayBuffer()))
@@ -213,7 +213,7 @@ describe('multipart media upload', () => {
     const uploadId = await createdUploadId({ token });
     const stranger = await tokenOf({ owner: await createOwner() });
     expect((await putPart({ token: stranger, uploadId, partNumber: 1, bytes: FIRST_PART })).status).toBe(STATUS.notFound);
-    const aborted = await SELF.fetch(route({ sha256: SHA256, path: `/${encodeURIComponent(uploadId)}` }), {
+    const aborted = await workerFetch(route({ sha256: SHA256, path: `/${encodeURIComponent(uploadId)}` }), {
       method: 'DELETE',
       headers: authorized({ token }),
     });

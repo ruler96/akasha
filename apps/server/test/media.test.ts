@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { env, SELF } from 'cloudflare:test';
 import { AgentRole, ExportRecordKind, MEDIA_MAX_BYTES, MediaType, Tool } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE } from '../src/constants';
@@ -7,6 +6,7 @@ import { mediaKeyOf } from '../src/media-key';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { env, workerFetch } from './adapters/runtime-harness';
 
 type Exported = { records: ({ record: ExportRecordKind } & Record<string, unknown>)[]; nextCursor: string | null };
 
@@ -51,12 +51,12 @@ function put({
 }): Promise<Response> {
   const authorization: Record<string, string> = token === null ? {} : { authorization: `Bearer ${token}` };
   const length: Record<string, string> = contentLength === null ? {} : { 'content-length': contentLength };
-  return SELF.fetch(mediaUrl({ sha256 }), { method: 'PUT', headers: { ...authorization, ...length, 'content-type': mime }, body: bytes });
+  return workerFetch(mediaUrl({ sha256 }), { method: 'PUT', headers: { ...authorization, ...length, 'content-type': mime }, body: bytes });
 }
 
 function get({ token, sha256 }: { token: string | null; sha256: string }): Promise<Response> {
   const authorization: Record<string, string> = token === null ? {} : { authorization: `Bearer ${token}` };
-  return SELF.fetch(mediaUrl({ sha256 }), { headers: authorization });
+  return workerFetch(mediaUrl({ sha256 }), { headers: authorization });
 }
 
 describe('media in R2', () => {
@@ -116,7 +116,7 @@ describe('media in R2', () => {
     expect((await put({ token, sha256, bytes: BYTES, contentLength: String(MEDIA_MAX_BYTES + 1) })).status).toBe(STATUS.tooLarge);
     expect((await put({ token, sha256, bytes: BYTES, contentLength: 'abc' })).status).toBe(STATUS.badRequest);
     expect((await put({ token, sha256, bytes: BYTES, mime: 'not a media type' })).status).toBe(STATUS.badRequest);
-    const streamed = await SELF.fetch(mediaUrl({ sha256 }), {
+    const streamed = await workerFetch(mediaUrl({ sha256 }), {
       method: 'PUT',
       headers: { authorization: `Bearer ${token}`, 'content-type': PNG },
       body: new ReadableStream({
@@ -133,9 +133,9 @@ describe('media in R2', () => {
 
   it('answers not found to a path that is not a sha256', async () => {
     const token = await tokenOf({ owner: primaryOwner() });
-    expect((await SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/not-a-hash`, { headers: { authorization: `Bearer ${token}` } })).status).toBe(
-      STATUS.notFound,
-    );
+    expect(
+      (await workerFetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/not-a-hash`, { headers: { authorization: `Bearer ${token}` } })).status,
+    ).toBe(STATUS.notFound);
   });
 
   it('refuses a request without a token and every role that is not the owner', async () => {

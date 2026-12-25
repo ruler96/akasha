@@ -1,4 +1,3 @@
-import { env, SELF } from 'cloudflare:test';
 import { serverPortsOf } from '../src/index';
 import { AgentRole, RE_ENROLL_USER_NAME, systemClock, Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +18,7 @@ import {
 import { createOwner } from './owners';
 import { handleInvite } from '../src/invites';
 import { testRandom } from './system-random';
+import { env, workerFetch } from './adapters/runtime-harness';
 
 const STATUS_BAD_REQUEST = 400;
 const STATUS_FORBIDDEN = 403;
@@ -264,7 +264,7 @@ describe('invite redemption', () => {
     const { token } = await seedOpenInvite({ ownerId: null });
     const crossOrigin = await requestRegistrationOptions({ token, displayName: TEST_DISPLAY_NAME, origin: 'https://evil.example' });
     expect(crossOrigin.status).toBe(STATUS_FORBIDDEN);
-    const originless = await SELF.fetch(inviteUrl({ token, step: '/options' }), {
+    const originless = await workerFetch(inviteUrl({ token, step: '/options' }), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': nextClientAddress() },
       body: JSON.stringify({ displayName: TEST_DISPLAY_NAME }),
@@ -283,7 +283,7 @@ describe('invite redemption', () => {
     const address = nextClientAddress();
     const statuses = await Promise.all(
       Array.from({ length: RATE_LIMIT_ATTEMPTS }, async () => {
-        const response = await SELF.fetch(inviteUrl({ token, step: '/options' }), {
+        const response = await workerFetch(inviteUrl({ token, step: '/options' }), {
           method: 'POST',
           headers: { 'content-type': 'application/json', origin: ORIGIN_ADDRESS, 'cf-connecting-ip': address },
           body: JSON.stringify({ displayName: TEST_DISPLAY_NAME }),

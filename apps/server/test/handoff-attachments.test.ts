@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { env } from 'cloudflare:test';
 import { AgentRole, Domain, HANDOFF_LIFETIME_DAYS, HandoffAttachmentMime, MILLISECONDS_PER_DAY, Sensitivity, Tool } from '@akasha/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handoffAttachmentKeyOf } from '../src/media-key';
@@ -14,6 +13,7 @@ import { callTool, obtainToken, toolContent, toolError } from './client';
 import { queryBrain, withBrain } from './brain';
 import { exportEverything } from './export-everything';
 import { primaryOwner, type TestOwner } from './owners';
+import { env } from './adapters/runtime-harness';
 
 type Attachment = { attachmentId: number; name: string; readThrough: boolean };
 type Resumed = {

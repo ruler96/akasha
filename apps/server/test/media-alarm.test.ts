@@ -11,7 +11,6 @@ import {
   type ExtractionInput,
   type MediaTextExtractor,
 } from '@akasha/core';
-import { env } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
@@ -20,6 +19,7 @@ import { HASHING_EMBEDDER } from './hashing-embedder';
 import { createOwner, type TestOwner } from './owners';
 import { armMediaAlarm, armSourceEmbedder } from './worker-entry';
 import { mediaKeyOf } from '../src/media-key';
+import { env } from './adapters/runtime-harness';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ORIGINAL_DATE = '2026-03-04';

@@ -1,4 +1,3 @@
-import { SELF } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,6 +14,7 @@ import {
 } from './client';
 import { primaryOwner } from './owners';
 import { fetchInvitePage, requestRegistrationOptions, seedOpenInvite } from './invite-client';
+import { workerFetch } from './adapters/runtime-harness';
 
 const NONCE_IN_POLICY = /script-src 'nonce-([^']+)'/;
 const NONCE_IN_STYLE_POLICY = /style-src 'nonce-([^']+)'/;
@@ -110,7 +110,7 @@ describe('hardening of the JSON and text answers', () => {
   });
 
   it('a refused sign-in carries the headers too', async () => {
-    const response = await SELF.fetch(`${RESOURCE_ADDRESS.replace('/mcp', '')}/unknown-route`);
+    const response = await workerFetch(`${RESOURCE_ADDRESS.replace('/mcp', '')}/unknown-route`);
     expectHardenedHeaders({ response });
     expect(response.status).toBe(404);
   });

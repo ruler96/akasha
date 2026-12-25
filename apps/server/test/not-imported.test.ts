@@ -16,7 +16,7 @@ import { callToolWithGrant } from './grant-client';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { mediaKeyOf } from '../src/media-key';
-import { env } from 'cloudflare:test';
+import { env } from './adapters/runtime-harness';
 
 const HOME_BOX = 'home-personal';
 const SECRET_BOX = {
