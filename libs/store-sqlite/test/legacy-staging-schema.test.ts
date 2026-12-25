@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LEGACY_STAGING_SCHEMA_SQL } from '../src/legacy-staging-schema';
 import { LEGACY_STAGING_TABLE_NAMES } from '../src/restore-legacy-tables';
-import { LIVE_LEGACY_TABLE_NAMES, UNIFIED_ENTITIES_MIGRATION_SQL, type LegacyTableNames } from '../src/unified-entities-migration-schema';
+import { LIVE_LEGACY_TABLE_NAMES, UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
+import type { LegacyTableNames } from '../src/types/unified-entities-migration-schema.types';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 

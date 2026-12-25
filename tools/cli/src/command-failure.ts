@@ -1,4 +1,13 @@
-import { DEFAULT_LOCALE, OutputTextKey, outputTemplateOf, outputTextOf, type UserLocale } from '@akasha/core';
+import {
+  DEFAULT_LOCALE,
+  HomeDirectoryMissingError,
+  OutputTextKey,
+  outputTemplateOf,
+  outputTextOf,
+  SessionLockBusyError,
+  SessionLockLostError,
+  type UserLocale,
+} from '@akasha/core';
 import { EntityNotInExportError } from './markdown';
 
 export type FailureValues = Record<string, string | number>;
@@ -20,6 +29,9 @@ export class CommandFailure extends Error {
 
 export function errorTextOf({ error, locale }: { error: unknown; locale: string }): string {
   if (error instanceof CommandFailure) return error.textOf({ locale });
+  if (error instanceof SessionLockBusyError) return outputTextOf({ key: OutputTextKey.SessionLockBusy, locale }).text;
+  if (error instanceof SessionLockLostError) return outputTextOf({ key: OutputTextKey.SessionLockLost, locale }).text;
+  if (error instanceof HomeDirectoryMissingError) return outputTextOf({ key: OutputTextKey.NoHomeDirectory, locale }).text;
   if (error instanceof EntityNotInExportError) {
     return outputTemplateOf({ key: OutputTextKey.ExportEntityMissing, locale, values: { id: error.entityId } }).text;
   }

@@ -1,11 +1,18 @@
 import { systemClock } from '@akasha/core';
 import { dirname } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { createLockWorkspace } from '../test/fakes/fake-session-lock';
-import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
-import { createFileLock, createProcessLock } from './session-lock';
-import { fakeRandom } from '../test/fakes/fake-random';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { brainConnectionOf } from '../../test/adapters/brain-connection';
+import { createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../../test/fakes/fake-auth-server';
+import { createFakeKeychain } from '../../test/fakes/fake-keychain';
+import { openSession } from '../session';
+import { homedir } from 'node:os';
+import { environmentLockOf } from '../session';
+import { fakeEnvironmentOf } from '../../test/fakes/fake-environment';
+import { createLockWorkspace } from '../../test/fakes/fake-session-lock';
+import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';
+import { SymlinkPolicy, WriteDisposition, type FileSystem, type SessionLock } from '@akasha/core';
+import { createFileLock, createProcessLock } from './session-lock-adapter';
+import { fakeRandom } from '../../test/fakes/fake-random';
 
 const SHORT_RETRY_MILLISECONDS = 5;
 const SHORT_TIMEOUT_MILLISECONDS = 100;
@@ -359,5 +366,91 @@ describe('session lock', () => {
       random: fakeRandom,
     });
     await expect(lock.run(async ({ isTakenOver }) => isTakenOver)).resolves.toBe(true);
+  });
+});
+
+vi.mock('node:os', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:os')>();
+  return { ...original, homedir: vi.fn(original.homedir) };
+});
+
+const TOKEN_ENVIRONMENT = fakeEnvironmentOf({ values: { AKASHA_URL: 'https://akasha.example', AKASHA_TOKEN: 'token-for-tests' } });
+
+describe('environmentLockOf', () => {
+  it('runs the work without touching the home directory when the token comes from the environment', async () => {
+    vi.mocked(homedir).mockImplementationOnce(() => {
+      throw new Error('uv_os_homedir ENOENT');
+    });
+    const processLock = createProcessLock({
+      clock: systemClock.now,
+      random: fakeRandom,
+      fileSystem: createFakeFileSystem({ clock: systemClock.now }),
+      homeDirectory: { path: () => null },
+    });
+    await expect(environmentLockOf({ environment: TOKEN_ENVIRONMENT, processLock }).run(async () => 'written')).resolves.toBe('written');
+    expect(vi.mocked(homedir)).not.toHaveBeenCalled();
+  });
+});
+
+describe('the session lock shared by two processes', () => {
+  const HOST = 'akasha.example';
+  const INITIAL_REFRESH_TOKEN = 'refresh-0';
+  let lock: SessionLock;
+
+  beforeEach(async () => {
+    const { fileSystem, path } = await createLockWorkspace();
+    lock = createFileLock({ path, fileSystem, clock: systemClock.now, random: fakeRandom });
+  });
+
+  function signedInKeychain() {
+    const keychain = createFakeKeychain();
+    keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
+    return keychain;
+  }
+
+  it('lets two processes open a session at once without either one reusing the rotated refresh token', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    const sessions = await Promise.all(
+      [1, 2].map(() =>
+        openSession({
+          clock: systemClock.now,
+          lock,
+          environment: fakeEnvironmentOf({ values: {} }),
+          origin: ORIGIN,
+          keychain,
+          fetcher: server.fetcher,
+        }),
+      ),
+    );
+    expect(server.isGrantRevoked()).toBe(false);
+    expect(new Set(sessions.map(({ session }) => session.token)).size).toBe(2);
+    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+  });
+
+  it('keeps the grant alive when two processes refresh after their access tokens expire', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    const opened = await Promise.all(
+      [1, 2].map(() =>
+        openSession({
+          clock: systemClock.now,
+          lock,
+          environment: fakeEnvironmentOf({ values: {} }),
+          origin: ORIGIN,
+          keychain,
+          fetcher: server.fetcher,
+        }),
+      ),
+    );
+    server.revokeAccessTokens();
+    const texts = await Promise.all(
+      opened.map(({ session, fetcher }) => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })),
+    );
+    expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
+    expect(server.isGrantRevoked()).toBe(false);
+    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
   });
 });
