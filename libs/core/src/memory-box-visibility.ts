@@ -1,7 +1,8 @@
 import type { ScopedRow } from './types/memory-box-visibility.types';
 
 import { DATABASE_FALSE } from './constants';
-import { boxScopeOf, type BoxRecord } from './boxes';
+import { boxScopeOf } from './boxes';
+import type { BoxRecord } from './types/boxes.types';
 import type { BoxScope, GrantScope } from './types/boxes.types';
 
 function isBoxInBoxScope({ boxScope, box }: { boxScope: BoxScope; box: BoxRecord }): boolean {

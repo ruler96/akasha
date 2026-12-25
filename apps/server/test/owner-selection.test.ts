@@ -1,5 +1,13 @@
 import { testWorker } from './adapters/test-worker';
-import { AgentRole, CURRENT_EXPORT_FORMAT, Domain, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  CURRENT_EXPORT_FORMAT,
+  Domain,
+  HTTP_FORBIDDEN_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH, MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
 import { approve } from './approval-client';
@@ -8,8 +16,6 @@ import { primaryOwner } from './owners';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const SHA256 = 'a'.repeat(64);
-const STATUS_FORBIDDEN = 403;
-const STATUS_NOT_FOUND = 404;
 const ACCEPTED = 'accepted';
 const APPROVAL_REQUIRED = 'approval_required';
 const OTHER_BOX = { slug: 'other', name: 'Other', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -88,7 +94,7 @@ describe('an owner connection limited to some boxes', () => {
   it('refuses media upload and download', async () => {
     const token = await limitedOwnerToken();
     const responses = await Promise.all(['PUT', 'GET'].map((method) => mediaRequest({ token, method })));
-    expect(responses.map((response) => response.status)).toEqual([STATUS_FORBIDDEN, STATUS_FORBIDDEN]);
+    expect(responses.map((response) => response.status)).toEqual([HTTP_FORBIDDEN_STATUS_CODE, HTTP_FORBIDDEN_STATUS_CODE]);
     expect(await responses[0]?.text()).toBe(OWNER_SELECTION_LIMITED_MESSAGE);
   });
 });
@@ -109,9 +115,9 @@ describe('an unrestricted owner connection', () => {
 
   it('keeps media routes, answered or not', async () => {
     const token = await ownerToken();
-    expect((await mediaRequest({ token, method: 'GET' })).status).toBe(STATUS_NOT_FOUND);
+    expect((await mediaRequest({ token, method: 'GET' })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     await answerAllWithPasskey({ token });
-    expect((await mediaRequest({ token, method: 'GET' })).status).toBe(STATUS_NOT_FOUND);
+    expect((await mediaRequest({ token, method: 'GET' })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
   });
 });
 

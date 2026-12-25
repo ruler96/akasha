@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { EdgeJobState } from '../../src/edge-job';
 import { EdgeRejectionReason } from '../../src/edge-extractor-port';
-import type { EdgeJobRepository } from '../../src/edge-job-repository';
+import type { EdgeJobRepository } from '../../src/edge-job-repository-port';
 import type { DueEdgeJob, NewEdgeJob } from '../../src/types/edge-job-repository.types';
 import type { UnitOfWork } from '../../src/types/unit-of-work.types';
 

@@ -1,12 +1,5 @@
-import type {
-  ExportRecord,
-  ExportCounts,
-  ExportPage,
-  ExportRow,
-  ExportMarks,
-  ExportRowsRequest,
-  ExportTextPart,
-} from './types/export-records.types';
+import type { ExportRepository } from './export-records-port';
+import type { ExportRecord, ExportCounts, ExportPage, ExportRow, ExportMarks, ExportTextPart } from './types/export-records.types';
 import { z } from 'zod';
 import { AgentRole } from './contract';
 import type { GrantScope } from './types/boxes.types';
@@ -41,12 +34,6 @@ export enum ExportRecordKind {
 }
 
 type ExportCursor = { record: ExportRecordKind; position: number; marks: ExportMarks; textOffset: number };
-
-export type ExportRepository = {
-  marks({ scope }: { scope: GrantScope }): Promise<ExportMarks>;
-  counts({ scope, marks }: { scope: GrantScope; marks: ExportMarks }): Promise<ExportCounts>;
-  rows(request: ExportRowsRequest): Promise<ExportRow[]>;
-};
 
 export const EXPORT_ORDER = Object.values(ExportRecordKind);
 const FIRST_EXPORT_RECORD = ExportRecordKind.Box;

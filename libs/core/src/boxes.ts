@@ -1,10 +1,9 @@
-import type { GrantScope, BoxScope, NewBox } from './types/boxes.types';
+import type { GrantScope, BoxScope } from './types/boxes.types';
 import { DATABASE_FALSE } from './constants';
 import { AgentRole, type Domain, type Sensitivity } from './contract';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
 import { jsonInSql, type SqlStatement } from './sql-database';
 import type { SqlParameter } from './types/sql-database.types';
-import type { AuditEntry } from './types/audit-log.types';
 
 export function boxScopeOf({ scope }: { scope: GrantScope }): BoxScope {
   const { role, allowedBoxes } = scope;
@@ -18,28 +17,6 @@ export function boxScopeOf({ scope }: { scope: GrantScope }): BoxScope {
   };
 }
 
-export type BoxRecord = {
-  id: number;
-  slug: string;
-  name: string;
-  description: string | null;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  restricted: number;
-  archivedAt: string | null;
-};
-
 export function defaultBoxSlug({ domain, sensitivity }: { domain: Domain; sensitivity: Sensitivity }): string {
   return `${domain}-${sensitivity}`;
 }
-
-type BoxAudit = AuditEntry;
-
-export type BoxRepository = {
-  visibleBoxes({ scope }: { scope: GrantScope }): Promise<BoxRecord[]>;
-  visibleBoxBySlug({ scope, slug }: { scope: GrantScope; slug: string }): Promise<BoxRecord | null>;
-  createBox(box: NewBox): Promise<void>;
-  renameBox({ boxId, name, audit }: { boxId: number; name: string; audit: BoxAudit }): Promise<void>;
-  setBoxRestriction({ boxId, restricted, audit }: { boxId: number; restricted: boolean; audit: BoxAudit }): Promise<void>;
-  archiveBox({ boxId, at, audit }: { boxId: number; at: string; audit: BoxAudit }): Promise<void>;
-};

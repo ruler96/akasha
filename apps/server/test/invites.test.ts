@@ -1,6 +1,16 @@
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import { serverPortsOf } from '../src/index';
-import { AgentRole, RE_ENROLL_USER_NAME, systemClock, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_FORBIDDEN_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_OK_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  RE_ENROLL_USER_NAME,
+  systemClock,
+  Tool,
+} from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { callTool, nextClientAddress, obtainToken, ORIGIN_ADDRESS, sourcesOf, toolContent } from './client';
@@ -20,11 +30,6 @@ import { createOwner } from './owners';
 import { handleInvite } from '../src/invites';
 import { testRandom } from './system-random';
 
-const STATUS_BAD_REQUEST = 400;
-const STATUS_FORBIDDEN = 403;
-const STATUS_NOT_FOUND = 404;
-const STATUS_OK = 200;
-const STATUS_TOO_MANY_REQUESTS = 429;
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
 const RATE_LIMIT_ATTEMPTS = 40;
 const NONCE_PATTERN = /nonce="[^"]+"/g;
@@ -68,8 +73,8 @@ describe('the invite clock', () => {
         clock,
         random: testRandom,
       });
-    expect((await page({ now: () => Date.now() })).status).toBe(STATUS_OK);
-    expect((await page({ now: () => pastExpiry })).status).toBe(STATUS_NOT_FOUND);
+    expect((await page({ now: () => Date.now() })).status).toBe(HTTP_OK_STATUS_CODE);
+    expect((await page({ now: () => pastExpiry })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
   });
 });
 
@@ -124,7 +129,7 @@ describe('invite redemption', () => {
     expect((await enroll({ token, flaws: {} })).response.status).toBe(200);
     const before = await ownerCount();
     const second = await requestRegistrationOptions({ token, displayName: TEST_DISPLAY_NAME });
-    expect(second.status).toBe(STATUS_NOT_FOUND);
+    expect(second.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect(await ownerCount()).toBe(before);
   });
 
@@ -134,14 +139,14 @@ describe('invite redemption', () => {
     expect((await enroll({ token, flaws: {} })).response.status).toBe(200);
     const before = await ownerCount();
     const response = await submitRegistration({ token, ...late, flaws: {} });
-    expect(response.status).toBe(STATUS_NOT_FOUND);
+    expect(response.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect(await ownerCount()).toBe(before);
   });
 
   it('an expired invite is refused', async () => {
     const { token } = await seedInvite({ ownerId: null, expiresInSeconds: ALREADY_EXPIRED_SECONDS });
-    expect((await fetchInvitePage({ token })).status).toBe(STATUS_NOT_FOUND);
-    expect((await requestRegistrationOptions({ token, displayName: TEST_DISPLAY_NAME })).status).toBe(STATUS_NOT_FOUND);
+    expect((await fetchInvitePage({ token })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
+    expect((await requestRegistrationOptions({ token, displayName: TEST_DISPLAY_NAME })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
   });
 
   it('an invite that expires between options and verification is refused', async () => {
@@ -151,7 +156,7 @@ describe('invite redemption', () => {
     vi.setSystemTime(Date.now() + (INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND + MINUTE_MS));
     const before = await ownerCount();
     const response = await submitRegistration({ token, ...opened, flaws: {} });
-    expect(response.status).toBe(STATUS_NOT_FOUND);
+    expect(response.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect(await ownerCount()).toBe(before);
     expect(await isInviteUsed({ tokenHash })).toBe(false);
   });
@@ -173,7 +178,7 @@ describe('invite redemption', () => {
       candidates.map(async ({ token }) => answerOf(await submitRegistration({ token, ...opened, flaws: {} }))),
     );
     [pages, options, verifications].forEach((answers) => {
-      expect(answers[0]?.status).toBe(STATUS_NOT_FOUND);
+      expect(answers[0]?.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
       answers.forEach((answer) => expect(answer).toEqual(answers[0]));
     });
   });
@@ -187,7 +192,7 @@ describe('invite redemption', () => {
       submitRegistration({ token, ...first, flaws: {} }),
       submitRegistration({ token, ...second, flaws: {} }),
     ]);
-    expect(responses.map((response) => response.status).sort()).toEqual([200, STATUS_NOT_FOUND]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, HTTP_NOT_FOUND_STATUS_CODE]);
     expect(await ownerCount()).toBe(before + 1);
   });
 
@@ -229,7 +234,7 @@ describe('invite redemption', () => {
     const { token, tokenHash } = await seedOpenInvite({ ownerId: null });
     const before = await ownerCount();
     const statuses = await Promise.all(flawed.map(async (flaws) => (await enroll({ token, flaws })).response.status));
-    expect(statuses).toEqual(flawed.map(() => STATUS_NOT_FOUND));
+    expect(statuses).toEqual(flawed.map(() => HTTP_NOT_FOUND_STATUS_CODE));
     expect(await ownerCount()).toBe(before);
     expect(await isInviteUsed({ tokenHash })).toBe(false);
     expect((await enroll({ token, flaws: {} })).response.status).toBe(200);
@@ -239,9 +244,9 @@ describe('invite redemption', () => {
     const { token } = await seedOpenInvite({ ownerId: null });
     const opened = await openRegistration({ token });
     const failed = await submitRegistration({ token, ...opened, flaws: { userVerified: false } });
-    expect(failed.status).toBe(STATUS_NOT_FOUND);
+    expect(failed.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     const reused = await submitRegistration({ token, ...opened, flaws: {} });
-    expect(reused.status).toBe(STATUS_NOT_FOUND);
+    expect(reused.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
   });
 
   it('an expired registration challenge is refused', async () => {
@@ -250,7 +255,7 @@ describe('invite redemption', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + (CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND + MINUTE_MS));
     const response = await submitRegistration({ token, ...opened, flaws: {} });
-    expect(response.status).toBe(STATUS_NOT_FOUND);
+    expect(response.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
   });
 
   it('a challenge issued for one invite does not redeem another', async () => {
@@ -258,26 +263,26 @@ describe('invite redemption', () => {
     const second = await seedOpenInvite({ ownerId: null });
     const opened = await openRegistration({ token: first.token });
     const response = await submitRegistration({ token: second.token, ...opened, flaws: {} });
-    expect(response.status).toBe(STATUS_NOT_FOUND);
+    expect(response.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect(await isInviteUsed({ tokenHash: second.tokenHash })).toBe(false);
   });
 
   it('refuses a cross-origin or originless post before looking at the invite', async () => {
     const { token } = await seedOpenInvite({ ownerId: null });
     const crossOrigin = await requestRegistrationOptions({ token, displayName: TEST_DISPLAY_NAME, origin: 'https://evil.example' });
-    expect(crossOrigin.status).toBe(STATUS_FORBIDDEN);
+    expect(crossOrigin.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
     const originless = await testWorker.fetch(inviteUrl({ token, step: '/options' }), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': nextClientAddress() },
       body: JSON.stringify({ displayName: TEST_DISPLAY_NAME }),
     });
-    expect(originless.status).toBe(STATUS_FORBIDDEN);
+    expect(originless.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
   });
 
   it('refuses an empty or oversized display name', async () => {
     const { token } = await seedOpenInvite({ ownerId: null });
-    expect((await requestRegistrationOptions({ token, displayName: '   ' })).status).toBe(STATUS_BAD_REQUEST);
-    expect((await requestRegistrationOptions({ token, displayName: 'x'.repeat(200) })).status).toBe(STATUS_BAD_REQUEST);
+    expect((await requestRegistrationOptions({ token, displayName: '   ' })).status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
+    expect((await requestRegistrationOptions({ token, displayName: 'x'.repeat(200) })).status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
   });
 
   it('limits the posts of one address', async () => {
@@ -293,7 +298,7 @@ describe('invite redemption', () => {
         return response.status;
       }),
     );
-    expect(statuses).toContain(STATUS_TOO_MANY_REQUESTS);
+    expect(statuses).toContain(HTTP_TOO_MANY_REQUESTS_STATUS_CODE);
     expect(statuses).toContain(200);
   });
 });
@@ -312,7 +317,7 @@ describe('the invite random source', () => {
       }),
       random: { uuid: () => newOwnerId, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     });
-    expect(response.status).toBe(STATUS_OK);
+    expect(response.status).toBe(HTTP_OK_STATUS_CODE);
     const row = await testEnvironment.DIRECTORY.prepare('SELECT owner_id AS ownerId FROM challenges WHERE binding = ?')
       .bind(invite.tokenHash)
       .first<{ ownerId: string }>();
