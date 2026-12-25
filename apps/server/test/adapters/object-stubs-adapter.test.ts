@@ -40,4 +40,20 @@ describe('the preparation container stub', () => {
       { method: 'GET', path: '/status' },
     ]);
   });
+
+  it('names the container by owner and original, so two owners never share one', async () => {
+    const names: string[] = [];
+    const namespace = {
+      idFromName: (name: string) => {
+        names.push(name);
+        return name;
+      },
+      get: () => ({ fetch: async () => new Response(null, { status: 202 }) }),
+    } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
+    const requester = preparationRequesterOf({ namespace });
+    const original = 'c'.repeat(64);
+    await requester.send({ instance: { ownerId: 'owner-one', sha256: original }, url: 'http://container/start', method: HttpMethod.Post });
+    await requester.send({ instance: { ownerId: 'owner-two', sha256: original }, url: 'http://container/start', method: HttpMethod.Post });
+    expect(names).toEqual([`owner-one:${original}`, `owner-two:${original}`]);
+  });
 });

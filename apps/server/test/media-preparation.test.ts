@@ -40,7 +40,6 @@ import {
 import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
-import { preparationInstanceNameOf } from '../src/brain-routing';
 import type { RoleContext } from '../src/context';
 import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
@@ -930,11 +929,6 @@ describe('server media preparation', () => {
     await runSlice({ owner, port: container.port });
     expect(container.instances.length).toBeGreaterThan(0);
     container.instances.forEach((instance) => expect(instance).toEqual({ ownerId: owner.ownerId, sha256: video }));
-    const other = await createOwner();
-    expect(preparationInstanceNameOf({ ownerId: owner.ownerId, sha256: video })).toBe(`${owner.ownerId}:${video}`);
-    expect(preparationInstanceNameOf({ ownerId: other.ownerId, sha256: video })).not.toBe(
-      preparationInstanceNameOf({ ownerId: owner.ownerId, sha256: video }),
-    );
   });
 });
 
