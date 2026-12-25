@@ -1,4 +1,4 @@
-import { SELF } from 'cloudflare:test';
+import { testWorker } from './adapters/test-worker';
 import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
 import { AgentRole, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -27,7 +27,7 @@ const workerFetcher: Fetcher = (input, init) => {
   const headers = new Headers(init?.headers);
   headers.set('cf-connecting-ip', nextClientAddress());
   headers.set('host', HOST);
-  return SELF.fetch(String(input), { ...init, headers });
+  return testWorker.fetch(String(input), { ...init, headers });
 };
 
 async function signInThroughTheCli({ role }: { role: AgentRole }) {
