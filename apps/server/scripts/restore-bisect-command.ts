@@ -15,8 +15,9 @@ import { serverRecordDigest } from '../src/sha256-hex';
 import { readFlagValue } from './flags';
 import { exportRecordsOf } from './cutover-rehearse-command';
 import { retryAfterMillisecondsOf, sendWithRefreshOf, UnauthorizedRequestError } from './cutover-rehearse-input';
-import { issueOwnerTokens, refreshOwnerTokensInto, type OwnerTokens } from './owner-tokens';
-import type { ServerScriptPorts } from './script-ports';
+import { issueOwnerTokens, refreshOwnerTokensInto } from './owner-tokens';
+import { type OwnerTokens } from './types/owner-tokens.types';
+import { type ServerScriptPorts } from './types/script-ports.types';
 import { applyMigrations, pauseSignal, runCommand, stopServerOf, waitUntilServing, LOCAL_SERVER_BINARY } from './server-harness';
 
 export enum RoundOutcome {

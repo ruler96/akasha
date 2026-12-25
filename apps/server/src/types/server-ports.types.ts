@@ -1,11 +1,11 @@
-import type { RateLimiter } from '@akasha/core';
-import type { BrainStub } from './brain-stub';
+import { type RateLimiter } from '@akasha/core';
+import { type BrainStub } from './brain-stub.types';
+import { type RecoveryEvents } from './brain-recovery.types';
+import { type GrantStore } from './grants.types';
+import { type PasskeyLibrary } from '../passkey-port';
+import { type ServerStores } from './server-stores.types';
 
 export type BrainRouter = ({ ownerId }: { ownerId: string }) => BrainStub;
-import type { RecoveryEvents } from './brain-recovery';
-import type { GrantStore } from './grants';
-import type { PasskeyLibrary } from './passkey-port';
-import type { ServerStores } from './server-stores';
 
 export type ServerLimiters = {
   authorize: RateLimiter;

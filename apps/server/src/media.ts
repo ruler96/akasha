@@ -9,8 +9,8 @@ import {
 } from '@akasha/core';
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
-import type { OpenBrain } from './brain-routing';
-import type { ServerStores } from './server-stores';
+import { type OpenBrain } from './types/brain-routing.types';
+import { type ServerStores } from './types/server-stores.types';
 import { isUploadPath, serveUpload } from './media-multipart';
 import { jsonResponse, textResponse } from './responses';
 
