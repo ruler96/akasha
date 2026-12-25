@@ -2119,6 +2119,9 @@ describe('adapter placement rule', () => {
   });
 });
 
+const LEDGER_CLASS_NAME = 'LedgerShell';
+const LEDGER_WRANGLER_FIXTURE = ['[[durable_objects.bindings]]', 'name = "LEDGER"', 'class_name = "LedgerShell"'].join('\n');
+
 describe('infra role rule', () => {
   it('flags an infrastructure type in business code of an app', () => {
     const violations = infraRoleViolationsOf({
@@ -2211,25 +2214,25 @@ describe('infra role rule', () => {
     ).toEqual([]);
   });
 
-  it('lets a composition root declare a Durable Object class that wrangler binds', () => {
-    const text = 'export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
+  it('lets a composition root declare a Durable Object class that its fixture wrangler binds', () => {
+    const text = 'export class LedgerShell extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
     expect(
       infraRoleViolationsOf({
         file: 'apps/server/src/index.ts',
         text,
         compositionRoots: TEST_COMPOSITION_ROOTS,
-        durableObjectClassNames: ['BrainStore'],
+        durableObjectClassNames: [LEDGER_CLASS_NAME],
       }),
     ).toEqual([]);
   });
 
-  it('flags a Durable Object class in a composition root that wrangler does not bind', () => {
-    const text = 'export class PlantedStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
+  it('flags a Durable Object class named like a bound one but not bound by the fixture wrangler', () => {
+    const text = 'export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
     const violations = infraRoleViolationsOf({
       file: 'apps/server/src/index.ts',
       text,
       compositionRoots: TEST_COMPOSITION_ROOTS,
-      durableObjectClassNames: ['BrainStore'],
+      durableObjectClassNames: [LEDGER_CLASS_NAME],
     });
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('DurableObjectState')]);
   });
