@@ -20,6 +20,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const WORK = { slug: 'work-personal', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const LEGAL = { slug: 'legal-secret', domain: Domain.Legal, sensitivity: Sensitivity.Secret };
@@ -46,7 +47,12 @@ let restoredBrowser: SignedInBrowser;
 
 async function exportedRecordsOf({ token }: { token: string }): Promise<unknown[]> {
   const collect = async ({ cursor, records }: { cursor: string | undefined; records: unknown[] }): Promise<unknown[]> => {
-    const page = await contentOfCall<ExportPage>({ token, name: Tool.ExportRecords, args: { cursor, limit: EXPORT_PAGE_LIMIT } });
+    const page = await contentOfCall<ExportPage>({
+      token,
+      name: Tool.ExportRecords,
+      args: { cursor, limit: EXPORT_PAGE_LIMIT },
+      ports: e2ePorts,
+    });
     const gathered = [...records, ...page.records];
     if (page.nextCursor === null) return gathered;
     return collect({ cursor: page.nextCursor, records: gathered });
@@ -69,32 +75,42 @@ async function restoreInto({ token, exported }: { token: string; exported: unkno
       token,
       name: Tool.RestoreRecords,
       args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch: index === lastIndex },
+      ports: e2ePorts,
     });
   }, Promise.resolve());
 }
 
 async function connectionForBox({ page, box }: { page: SignedInBrowser['page']; box: { slug: string } }): Promise<Connection> {
-  const connection = await connect({ page, role: AgentRole.Owner });
+  const connection = await connect({ page, role: AgentRole.Owner, ports: e2ePorts });
   await contentOfCall({
     token: connection.accessToken,
     name: Tool.SetConnectionBoxes,
     args: { mode: ConnectionBoxMode.Selected, boxes: [box.slug] },
+    ports: e2ePorts,
   });
   return connection;
 }
 
 async function readsOf({ token }: { token: string }): Promise<string> {
-  const outcome = await contentOfCall<SearchOutcome>({ token, name: Tool.Search, args: { terms: SEARCH_TERMS, limit: SEARCH_LIMIT } });
+  const outcome = await contentOfCall<SearchOutcome>({
+    token,
+    name: Tool.Search,
+    args: { terms: SEARCH_TERMS, limit: SEARCH_LIMIT },
+    ports: e2ePorts,
+  });
   return JSON.stringify(outcome).replace(TIMINGS_PATTERN, '').replace(SCORE_PATTERN, '"score":"#"').replace(IDENTIFIER_PATTERN, '"$1":"#"');
 }
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, ai: AiMode.Local, ports: e2ePorts });
   ownerBrowser = await openBrowser();
   restoredBrowser = await openBrowser();
-  await enrollPasskey({ page: ownerBrowser.page, inviteAddress: await createInvite({ directory, label: 'e2e cutover owner' }) });
+  await enrollPasskey({
+    page: ownerBrowser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e cutover owner', ports: e2ePorts }),
+  });
 }, 300_000);
 
 afterAll(async () => {
@@ -106,7 +122,7 @@ afterAll(async () => {
 
 describe('cutover on the real worker: migration, two connections, export v2 and restore', () => {
   it('each connection reads only its own box, and the restored owner reads the same', async () => {
-    const owner = await connect({ page: ownerBrowser.page, role: AgentRole.Owner });
+    const owner = await connect({ page: ownerBrowser.page, role: AgentRole.Owner, ports: e2ePorts });
     const workConnection = await connectionForBox({ page: ownerBrowser.page, box: WORK });
     const legalConnection = await connectionForBox({ page: ownerBrowser.page, box: LEGAL });
 
@@ -122,6 +138,7 @@ describe('cutover on the real worker: migration, two connections, export v2 and 
         domain: WORK.domain,
         sensitivity: WORK.sensitivity,
       },
+      ports: e2ePorts,
     });
     await contentOfCall({
       token: owner.accessToken,
@@ -135,6 +152,7 @@ describe('cutover on the real worker: migration, two connections, export v2 and 
         domain: LEGAL.domain,
         sensitivity: LEGAL.sensitivity,
       },
+      ports: e2ePorts,
     });
 
     const workReads = await readsOf({ token: workConnection.accessToken });
@@ -145,9 +163,17 @@ describe('cutover on the real worker: migration, two connections, export v2 and 
     expect(legalReads).not.toContain(WORK_MARKER);
 
     const exported = await exportedRecordsOf({ token: owner.accessToken });
-    await enrollPasskey({ page: restoredBrowser.page, inviteAddress: await createInvite({ directory, label: 'e2e cutover restored' }) });
-    const restored = await connect({ page: restoredBrowser.page, role: AgentRole.Owner });
-    await contentOfCall({ token: restored.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
+    await enrollPasskey({
+      page: restoredBrowser.page,
+      inviteAddress: await createInvite({ directory, label: 'e2e cutover restored', ports: e2ePorts }),
+    });
+    const restored = await connect({ page: restoredBrowser.page, role: AgentRole.Owner, ports: e2ePorts });
+    await contentOfCall({
+      token: restored.accessToken,
+      name: Tool.SetConnectionBoxes,
+      args: { mode: ConnectionBoxMode.All },
+      ports: e2ePorts,
+    });
     await restoreInto({ token: restored.accessToken, exported });
 
     const restoredWorkConnection = await connectionForBox({ page: restoredBrowser.page, box: WORK });

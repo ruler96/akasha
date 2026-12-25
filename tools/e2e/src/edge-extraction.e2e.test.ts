@@ -28,6 +28,7 @@ import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { ModelSchemaName, requestsNamedOf, startModelStub, type ModelStub } from './model-stub';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const FAKE_MODEL_KEY = 'e2e-openrouter-key';
 const EXTRACTION_TIMEOUT_MILLISECONDS = 120 * 1000;
@@ -186,6 +187,7 @@ async function rememberOf({ text }: { text: string }): Promise<Remembered> {
       domain: CAREER.domain,
       sensitivity: CAREER.sensitivity,
     },
+    ports: e2ePorts,
   });
 }
 
@@ -194,29 +196,31 @@ async function failedJobCountOf(): Promise<number> {
     token: owner.accessToken,
     name: Tool.ExtractionStatus,
     args: {},
+    ports: e2ePorts,
   });
   return status.edgeExtraction.countByState[EdgeJobState.Failed];
 }
 
 async function proposedRelationshipsOf(): Promise<number> {
-  const brief = await contentOfCall<BriefOutcome>({ token: owner.accessToken, name: Tool.Brief, args: {} });
+  const brief = await contentOfCall<BriefOutcome>({ token: owner.accessToken, name: Tool.Brief, args: {}, ports: e2ePorts });
   return brief.pending.proposedRelationships;
 }
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
+  migrateDatabase({ directory, ports: e2ePorts });
   stub = await startModelStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
   server = await startServer({
     directory,
     variables: { OPENROUTER_API_KEY: FAKE_MODEL_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
     ai: AiMode.Local,
+    ports: e2ePorts,
   });
   browser = await openBrowser();
-  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e edge owner' }) });
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
+  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e edge owner', ports: e2ePorts }) });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All }, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
 }, 300_000);
 
 afterAll(async () => {
@@ -244,6 +248,7 @@ describe('edge extraction with a stubbed model', () => {
       token: owner.accessToken,
       name: Tool.ExtractionStatus,
       args: { offset: 0 },
+      ports: e2ePorts,
     });
     expect(extraction.edgeExtraction.countByState[EdgeJobState.Done]).toBe(1);
     expect(extraction.edgeExtraction.spendTodayUsd).toBeGreaterThan(0);
@@ -256,6 +261,7 @@ describe('edge extraction with a stubbed model', () => {
       token: owner.accessToken,
       name: Tool.EdgeExtractionBacklog,
       args: { limit: BACKLOG_LIMIT },
+      ports: e2ePorts,
     });
     expect(backlog).toEqual({
       enqueued: 0,
@@ -305,6 +311,7 @@ describe('edge extraction with a stubbed model', () => {
             },
           ],
         },
+        ports: e2ePorts,
       });
       await vi.waitFor(
         () => {
@@ -324,6 +331,7 @@ describe('edge extraction with a stubbed model', () => {
         token: owner.accessToken,
         name: Tool.AttachMedia,
         args: { attachments: [{ externalReference: MEDIA_REFERENCE, sha256s: [sha256] }] },
+        ports: e2ePorts,
       });
       await vi.waitFor(
         () => {
@@ -336,6 +344,7 @@ describe('edge extraction with a stubbed model', () => {
         token: owner.accessToken,
         name: Tool.EdgeExtractionBacklog,
         args: { limit: BACKLOG_LIMIT },
+        ports: e2ePorts,
       });
       expect(backlog.enqueued).toBe(0);
     },
@@ -353,6 +362,7 @@ describe('edge extraction with a stubbed model', () => {
             token: owner.accessToken,
             name: Tool.EdgeExtractionBacklog,
             args: { limit: BACKLOG_LIMIT },
+            ports: e2ePorts,
           });
           expect(backlog.rejectedByReason).toEqual({ ...NO_REJECTED, [EdgeRejectionReason.Ungrounded]: 1 });
         },
@@ -385,6 +395,7 @@ describe('edge extraction with a stubbed model', () => {
         token: owner.accessToken,
         name: Tool.EdgeExtractionRerun,
         args: { scope: EdgeRerunScope.Failed, limit: BACKLOG_LIMIT },
+        ports: e2ePorts,
       });
       expect(rerun).toEqual({ queued: 1, chunksCleared: 1 });
       await vi.waitFor(

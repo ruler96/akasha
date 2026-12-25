@@ -18,6 +18,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const BACKFILL_SOURCE_COUNT = SOURCE_BACKFILL_SOURCES_PER_ALARM + 2;
 const BACKFILL_TIMEOUT_MILLISECONDS = 180 * 1000;
@@ -56,12 +57,15 @@ let sourceIds: string[] = [];
 beforeAll(async () => {
   if (!CLOUDFLARE_CREDENTIALS_PRESENT) return;
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, ai: AiMode.Remote });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, ai: AiMode.Remote, ports: e2ePorts });
   browser = await openBrowser();
-  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e backfill owner' }) });
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
+  await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e backfill owner', ports: e2ePorts }),
+  });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
   sourceIds = await TOPICS.reduce<Promise<string[]>>(async (previous, topic, index) => {
     const ids = await previous;
     const stored = await contentOfCall<Remembered>({
@@ -76,6 +80,7 @@ beforeAll(async () => {
         domain: CAREER.domain,
         sensitivity: CAREER.sensitivity,
       },
+      ports: e2ePorts,
     });
     return [...ids, stored.sourceId];
   }, Promise.resolve([]));
@@ -93,6 +98,7 @@ async function searchOf({ question }: { question: string }): Promise<SearchResul
     token: owner.accessToken,
     name: Tool.Search,
     args: { terms: [NO_LEXICAL_MATCH_TERM], question, limit: BACKFILL_SOURCE_COUNT },
+    ports: e2ePorts,
   });
 }
 

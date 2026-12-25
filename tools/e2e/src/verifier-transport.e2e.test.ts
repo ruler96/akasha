@@ -20,6 +20,7 @@ import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { startVerifierStub, type VerifierStub } from './verifier-stub';
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const STUB_KEY = 'e2e-stub-key';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -44,13 +45,21 @@ let owner: Connection;
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   stub = await startVerifierStub();
-  migrateDatabase({ directory });
-  server = await startServer({ directory, variables: { TYPESAFE_API_KEY: STUB_KEY, JEV_SYSTEM_ONE_URL: stub.url }, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({
+    directory,
+    variables: { TYPESAFE_API_KEY: STUB_KEY, JEV_SYSTEM_ONE_URL: stub.url },
+    ai: AiMode.Local,
+    ports: e2ePorts,
+  });
   browser = await openBrowser();
-  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e verifier transport' }) });
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
+  await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e verifier transport', ports: e2ePorts }),
+  });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All }, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
 });
 
 afterAll(async () => {
@@ -74,6 +83,7 @@ describe('Verifier through the injected transport pointed at a local stub', () =
         domain: CAREER.domain,
         sensitivity: CAREER.sensitivity,
       },
+      ports: e2ePorts,
     });
     expect(stored.divergences).not.toContain(Divergence.VerifierUnavailable);
     expect(stub.requests.length).toBeGreaterThanOrEqual(1);
@@ -81,7 +91,12 @@ describe('Verifier through the injected transport pointed at a local stub', () =
   });
 
   it('leaves no source unavailable to verify while the stub answers', async () => {
-    const outcome = await contentOfCall<VerifyOutcome>({ token: owner.accessToken, name: Tool.VerifySources, args: VERIFY_BATCH });
+    const outcome = await contentOfCall<VerifyOutcome>({
+      token: owner.accessToken,
+      name: Tool.VerifySources,
+      args: VERIFY_BATCH,
+      ports: e2ePorts,
+    });
     expect(outcome.unavailable).toBe(0);
   });
 
@@ -114,7 +129,12 @@ describe('Verifier through the injected transport pointed at a local stub', () =
   it('retries a rate limited verify_sources call and verifies the stored sources', async () => {
     const requestsBefore = stub.requests.length;
     stub.script({ statuses: [HTTP_TOO_MANY_REQUESTS_STATUS_CODE] });
-    const outcome = await contentOfCall<VerifyOutcome>({ token: owner.accessToken, name: Tool.VerifySources, args: VERIFY_BATCH });
+    const outcome = await contentOfCall<VerifyOutcome>({
+      token: owner.accessToken,
+      name: Tool.VerifySources,
+      args: VERIFY_BATCH,
+      ports: e2ePorts,
+    });
     expect(outcome.verified).toBeGreaterThanOrEqual(1);
     expect(outcome.unavailable).toBe(0);
     expect(stub.requests.length - requestsBefore).toBe(outcome.verified + 1);
@@ -143,6 +163,7 @@ describe('Verifier through the injected transport pointed at a local stub', () =
         domain: CAREER.domain,
         sensitivity: CAREER.sensitivity,
       },
+      ports: e2ePorts,
     });
   }
 });

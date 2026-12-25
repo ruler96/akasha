@@ -9,6 +9,7 @@ import { createInvite } from './invite';
 import { callTool, contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -65,29 +66,40 @@ async function remember({ box, title, text }: { box: typeof CAREER; title: strin
     token: owner.accessToken,
     name: Tool.Remember,
     args: { sourceType: MediaType.Note, title, model: 'e2e', text, box: box.slug, domain: box.domain, sensitivity: box.sensitivity },
+    ports: e2ePorts,
   });
   return stored.sourceId;
 }
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
   const mcpAddress = await enrollPasskey({
     page: browser.page,
-    inviteAddress: await createInvite({ directory, label: 'e2e handoff owner' }),
+    inviteAddress: await createInvite({ directory, label: 'e2e handoff owner', ports: e2ePorts }),
   });
   expect(mcpAddress).toBeTruthy();
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CLIENT });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CLIENT, ports: e2ePorts });
   careerSourceId = await remember({ box: CAREER, title: 'Career memo', text: CAREER_TEXT });
   clientSourceId = await remember({ box: CLIENT, title: 'Client memo', text: CLIENT_TEXT });
-  otherAi = await connect({ page: browser.page, role: AgentRole.Mentor });
-  await contentOfCall({ token: otherAi.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  noBoxConnection = await connect({ page: browser.page, role: AgentRole.Legal });
-  await contentOfCall({ token: noBoxConnection.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
+  otherAi = await connect({ page: browser.page, role: AgentRole.Mentor, ports: e2ePorts });
+  await contentOfCall({
+    token: otherAi.accessToken,
+    name: Tool.SetConnectionBoxes,
+    args: { mode: ConnectionBoxMode.All },
+    ports: e2ePorts,
+  });
+  noBoxConnection = await connect({ page: browser.page, role: AgentRole.Legal, ports: e2ePorts });
+  await contentOfCall({
+    token: noBoxConnection.accessToken,
+    name: Tool.SetConnectionBoxes,
+    args: { mode: ConnectionBoxMode.All },
+    ports: e2ePorts,
+  });
 }, 300_000);
 
 afterAll(async () => {
@@ -104,13 +116,14 @@ describe('a session handed from one AI to another', () => {
       token: owner.accessToken,
       name: Tool.Handoff,
       args: handoffArgs({ box: CAREER, title: 'Roadmap handoff', sourceIds: [careerSourceId] }),
+      ports: e2ePorts,
     });
     handoffId = handoff.handoffId;
     expect(handoff).toMatchObject({ sensitivity: Sensitivity.Personal, injectionSuspected: false });
   });
 
   it('client B lists the handoff, resumes it and the pickup is recorded by its model', async () => {
-    const listed = await contentOfCall<HandoffList>({ token: otherAi.accessToken, name: Tool.Handoffs, args: {} });
+    const listed = await contentOfCall<HandoffList>({ token: otherAi.accessToken, name: Tool.Handoffs, args: {}, ports: e2ePorts });
     expect(listed.handoffs).toEqual([
       expect.objectContaining({ id: handoffId, title: 'Roadmap handoff', boxSlug: CAREER.slug, pickupCount: 0 }),
     ]);
@@ -118,6 +131,7 @@ describe('a session handed from one AI to another', () => {
       token: otherAi.accessToken,
       name: Tool.ResumeHandoff,
       args: { handoffId, model: GROK },
+      ports: e2ePorts,
     });
     expect(resumed).toMatchObject({
       title: 'Roadmap handoff',
@@ -136,26 +150,29 @@ describe('a session handed from one AI to another', () => {
       token: owner.accessToken,
       name: Tool.Handoff,
       args: handoffArgs({ box: CLIENT, title: 'Restricted handoff', sourceIds: [clientSourceId] }),
+      ports: e2ePorts,
     });
-    const listed = await contentOfCall<HandoffList>({ token: noBoxConnection.accessToken, name: Tool.Handoffs, args: {} });
+    const listed = await contentOfCall<HandoffList>({ token: noBoxConnection.accessToken, name: Tool.Handoffs, args: {}, ports: e2ePorts });
     expect(JSON.stringify(listed)).not.toContain('Restricted handoff');
     expect(JSON.stringify(listed)).not.toContain(clientSourceId);
-    const briefWithoutBox = await contentOfCall<Brief>({ token: noBoxConnection.accessToken, name: Tool.Brief, args: {} });
+    const briefWithoutBox = await contentOfCall<Brief>({ token: noBoxConnection.accessToken, name: Tool.Brief, args: {}, ports: e2ePorts });
     expect(briefWithoutBox.handoffs.newest?.title).not.toBe('Restricted handoff');
     expect(JSON.stringify(briefWithoutBox)).not.toContain('Restricted handoff');
     const hidden = await callTool({
       token: noBoxConnection.accessToken,
       name: Tool.ResumeHandoff,
       args: { handoffId: 999_999, model: CLAUDE_APP },
+      ports: e2ePorts,
     });
-    const restrictedId = (await contentOfCall<HandoffList>({ token: owner.accessToken, name: Tool.Handoffs, args: {} })).handoffs.find(
-      (row) => row.title === 'Restricted handoff',
-    )?.id;
+    const restrictedId = (
+      await contentOfCall<HandoffList>({ token: owner.accessToken, name: Tool.Handoffs, args: {}, ports: e2ePorts })
+    ).handoffs.find((row) => row.title === 'Restricted handoff')?.id;
     if (restrictedId === undefined) throw new Error('The restricted handoff is missing for the owner');
     const denied = await callTool({
       token: noBoxConnection.accessToken,
       name: Tool.ResumeHandoff,
       args: { handoffId: restrictedId, model: CLAUDE_APP },
+      ports: e2ePorts,
     });
     expect(denied.isError).toBe(true);
     expect(denied.texts).toEqual(hidden.texts);
@@ -163,16 +180,21 @@ describe('a session handed from one AI to another', () => {
   });
 
   it('brief of client B counts the open handoffs it can see', async () => {
-    const brief = await contentOfCall<Brief>({ token: otherAi.accessToken, name: Tool.Brief, args: {} });
+    const brief = await contentOfCall<Brief>({ token: otherAi.accessToken, name: Tool.Brief, args: {}, ports: e2ePorts });
     expect(brief.handoffs.open).toBe(1);
     expect(brief.handoffs.newest?.title).toBe('Roadmap handoff');
   });
 
   it('client B closes the handoff, and it no longer lists or resumes', async () => {
-    await contentOfCall({ token: otherAi.accessToken, name: Tool.CloseHandoff, args: { handoffId } });
-    const listed = await contentOfCall<HandoffList>({ token: otherAi.accessToken, name: Tool.Handoffs, args: {} });
+    await contentOfCall({ token: otherAi.accessToken, name: Tool.CloseHandoff, args: { handoffId }, ports: e2ePorts });
+    const listed = await contentOfCall<HandoffList>({ token: otherAi.accessToken, name: Tool.Handoffs, args: {}, ports: e2ePorts });
     expect(listed.handoffs.map((row) => row.id)).not.toContain(handoffId);
-    const resumed = await callTool({ token: otherAi.accessToken, name: Tool.ResumeHandoff, args: { handoffId, model: GROK } });
+    const resumed = await callTool({
+      token: otherAi.accessToken,
+      name: Tool.ResumeHandoff,
+      args: { handoffId, model: GROK },
+      ports: e2ePorts,
+    });
     expect(resumed.texts).toEqual([NOT_FOUND]);
   });
 });

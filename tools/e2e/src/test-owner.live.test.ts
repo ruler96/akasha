@@ -6,6 +6,7 @@ import {
   TEST_OWNER_TOKEN_FILE_ENVIRONMENT,
 } from './constants';
 import { createTestOwner } from './test-owner';
+import { e2ePorts } from './e2e-ports';
 
 const MISSING_ENVIRONMENT_MESSAGE = 'Environment variable missing';
 const OUTSIDE_ORIGIN_MESSAGE = 'The invite is not on the confirmed origin';
@@ -24,6 +25,6 @@ describe.skipIf(!isLiveConfirmed)('a test owner on a deployed server', () => {
     const origin = environmentOf({ name: LIVE_ORIGIN_ENVIRONMENT });
     const inviteAddress = environmentOf({ name: TEST_OWNER_INVITE_ENVIRONMENT });
     if (!inviteAddress.startsWith(origin)) throw new Error(OUTSIDE_ORIGIN_MESSAGE);
-    await createTestOwner({ inviteAddress, tokenFile: environmentOf({ name: TEST_OWNER_TOKEN_FILE_ENVIRONMENT }) });
+    await createTestOwner({ inviteAddress, tokenFile: environmentOf({ name: TEST_OWNER_TOKEN_FILE_ENVIRONMENT }), ports: e2ePorts });
   });
 });

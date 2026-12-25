@@ -24,6 +24,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const SEEDED_SOURCE_COUNT = 250;
 const SEED_PARAGRAPH_REPEATS = 120;
@@ -95,6 +96,7 @@ async function seedSources(): Promise<void> {
       token: owner.accessToken,
       name: Tool.ImportSources,
       args: { items },
+      ports: e2ePorts,
     });
     if (outcome.results.some((result) => result.outcome !== ImportOutcome.Created)) throw new Error('a seeded source was not created');
   }, Promise.resolve());
@@ -102,13 +104,16 @@ async function seedSources(): Promise<void> {
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, variables: {}, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, variables: {}, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
-  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e backlog owner' }) });
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: HOUSE });
+  await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e backlog owner', ports: e2ePorts }),
+  });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All }, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: HOUSE, ports: e2ePorts });
 }, 300_000);
 
 afterAll(async () => {
@@ -126,6 +131,7 @@ describe('edge extraction backlog on a large brain', () => {
         token: owner.accessToken,
         name: Tool.EdgeExtractionBacklog,
         args: { limit: BACKLOG_LIMIT },
+        ports: e2ePorts,
       });
       expect(backlog).toEqual({
         enqueued: 0,

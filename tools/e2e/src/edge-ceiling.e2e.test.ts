@@ -22,6 +22,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const INTIMATE_BOX = { slug: 'intimo', name: 'Intimo', domain: Domain.Relationships, sensitivity: Sensitivity.Intimate };
 const INTIMATE_TEXT_FIRST = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira.';
@@ -75,24 +76,30 @@ function rememberIntimate({ text, title }: { text: string; title: string }): Pro
       domain: INTIMATE_BOX.domain,
       sensitivity: INTIMATE_BOX.sensitivity,
     },
+    ports: e2ePorts,
   });
 }
 
 function queueEdgeBacklog(): Promise<BacklogCounts> {
-  return contentOfCall<BacklogCounts>({ token: owner.accessToken, name: Tool.EdgeExtractionBacklog, args: { limit: BACKLOG_LIMIT } });
+  return contentOfCall<BacklogCounts>({
+    token: owner.accessToken,
+    name: Tool.EdgeExtractionBacklog,
+    args: { limit: BACKLOG_LIMIT },
+    ports: e2ePorts,
+  });
 }
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
   const mcpAddress = await enrollPasskey({
     page: browser.page,
-    inviteAddress: await createInvite({ directory, label: 'e2e edge ceiling' }),
+    inviteAddress: await createInvite({ directory, label: 'e2e edge ceiling', ports: e2ePorts }),
   });
   expect(mcpAddress).toBe(`${SERVER_ORIGIN}/mcp`);
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
 });
 
 afterAll(async () => {
@@ -103,11 +110,16 @@ afterAll(async () => {
 
 describe('owner edge extraction ceiling', () => {
   it('queues the intimate sources only after the owner raises the ceiling to secret', async () => {
-    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: INTIMATE_BOX });
+    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: INTIMATE_BOX, ports: e2ePorts });
     await rememberIntimate({ text: INTIMATE_TEXT_FIRST, title: 'Casa nova' });
     await rememberIntimate({ text: INTIMATE_TEXT_SECOND, title: 'Despesas da casa' });
 
-    const statusAtPersonal = await contentOfCall<ExtractionStatus>({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} });
+    const statusAtPersonal = await contentOfCall<ExtractionStatus>({
+      token: owner.accessToken,
+      name: Tool.ExtractionStatus,
+      args: {},
+      ports: e2ePorts,
+    });
     expect(statusAtPersonal.edgeExtraction.ceiling).toBe(Sensitivity.Personal);
     expect(await queueEdgeBacklog()).toEqual({
       enqueued: 0,
@@ -123,6 +135,7 @@ describe('owner edge extraction ceiling', () => {
       token: owner.accessToken,
       name: Tool.SetEdgeExtractionCeiling,
       args: { ceiling: Sensitivity.Secret },
+      ports: e2ePorts,
     });
     expect(confirmed).toEqual({ ceiling: Sensitivity.Secret });
 
@@ -135,7 +148,12 @@ describe('owner edge extraction ceiling', () => {
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
-    const statusAtSecret = await contentOfCall<ExtractionStatus>({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} });
+    const statusAtSecret = await contentOfCall<ExtractionStatus>({
+      token: owner.accessToken,
+      name: Tool.ExtractionStatus,
+      args: {},
+      ports: e2ePorts,
+    });
     expect(statusAtSecret.edgeExtraction.ceiling).toBe(Sensitivity.Secret);
     expect(statusAtSecret.edgeExtraction.countByState[EdgeJobState.Pending]).toBe(2);
   });

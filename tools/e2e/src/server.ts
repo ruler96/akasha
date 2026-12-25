@@ -13,6 +13,7 @@ import {
   STOP_TIMEOUT_MILLISECONDS,
 } from './constants';
 
+import type { E2ePorts } from './ports';
 const DATABASE_BINDING = 'DIRECTORY';
 const LOG_DIRECTORY = 'logs';
 const SERVER_LOG_FILE = 'server.log';
@@ -32,25 +33,25 @@ function localFlagOf({ ai }: { ai: AiMode }): string[] {
   return ['--local'];
 }
 
-export function wranglerEnvironment({ directory }: { directory: string }): NodeJS.ProcessEnv {
-  return { ...process.env, ...SERVER_ENVIRONMENT, WRANGLER_LOG_PATH: join(directory, LOG_DIRECTORY) };
+export function wranglerEnvironment({ directory, ports }: { directory: string; ports: E2ePorts }): NodeJS.ProcessEnv {
+  return { ...ports.inheritedEnvironment(), ...SERVER_ENVIRONMENT, WRANGLER_LOG_PATH: join(directory, LOG_DIRECTORY) };
 }
 
-function runWrangler({ args, directory }: { args: string[]; directory: string }): void {
+function runWrangler({ args, directory, ports }: { args: string[]; directory: string; ports: E2ePorts }): void {
   execFileSync(PACKAGE_RUNNER, ['exec', 'wrangler', ...args, '--persist-to', directory], {
     cwd: SERVER_DIRECTORY,
-    env: wranglerEnvironment({ directory }),
+    env: wranglerEnvironment({ directory, ports }),
     stdio: ['ignore', 'ignore', 'inherit'],
   });
 }
 
-export function migrateDatabase({ directory }: { directory: string }): void {
-  runWrangler({ args: ['d1', 'migrations', 'apply', DATABASE_BINDING, '--local'], directory });
+export function migrateDatabase({ directory, ports }: { directory: string; ports: E2ePorts }): void {
+  runWrangler({ args: ['d1', 'migrations', 'apply', DATABASE_BINDING, '--local'], directory, ports });
 }
 
-async function isAnswering(): Promise<boolean> {
+async function isAnswering({ ports }: { ports: E2ePorts }): Promise<boolean> {
   try {
-    await fetch(SERVER_ORIGIN);
+    await ports.fetch(SERVER_ORIGIN);
     return true;
   } catch {
     return false;
@@ -73,13 +74,13 @@ async function stopGroup({ child }: { child: ChildProcess }): Promise<void> {
     .catch(() => signalGroup({ child, signal: FORCE_SIGNAL }));
 }
 
-export function directoryRowsOf<Row>({ directory, sql }: { directory: string; sql: string }): Row[] {
+export function directoryRowsOf<Row>({ directory, sql, ports }: { directory: string; sql: string; ports: E2ePorts }): Row[] {
   const output = execFileSync(
     PACKAGE_RUNNER,
     ['exec', 'wrangler', 'd1', 'execute', DATABASE_BINDING, '--local', '--json', '--command', sql, '--persist-to', directory],
     {
       cwd: SERVER_DIRECTORY,
-      env: wranglerEnvironment({ directory }),
+      env: wranglerEnvironment({ directory, ports }),
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'inherit'],
     },
@@ -93,12 +94,14 @@ export async function startServer({
   directory,
   variables = {},
   ai,
+  ports,
 }: {
   directory: string;
   variables?: Record<string, string>;
   ai: AiMode;
+  ports: E2ePorts;
 }): Promise<RunningServer> {
-  if (await isAnswering()) throw new Error(`Port ${SERVER_PORT} already has a server; stop it or free the port`);
+  if (await isAnswering({ ports })) throw new Error(`Port ${SERVER_PORT} already has a server; stop it or free the port`);
   const logPath = join(directory, SERVER_LOG_FILE);
   const log = openSync(logPath, 'a');
   const child = spawn(
@@ -118,14 +121,14 @@ export async function startServer({
       `PUBLIC_ORIGIN:${SERVER_ORIGIN}`,
       ...Object.entries(variables).flatMap(([name, value]) => ['--var', `${name}:${value}`]),
     ],
-    { cwd: SERVER_DIRECTORY, env: wranglerEnvironment({ directory }), detached: true, stdio: ['ignore', log, log] },
+    { cwd: SERVER_DIRECTORY, env: wranglerEnvironment({ directory, ports }), detached: true, stdio: ['ignore', log, log] },
   );
   const server: RunningServer = { stop: () => stopGroup({ child }), logPath };
   try {
     await vi.waitFor(
       async () => {
         expect(hasExited({ child }), `server exited early, see ${logPath}`).toBe(false);
-        expect(await isAnswering()).toBe(true);
+        expect(await isAnswering({ ports })).toBe(true);
       },
       { timeout: SERVER_READY_TIMEOUT_MILLISECONDS, interval: POLL_INTERVAL_MILLISECONDS },
     );

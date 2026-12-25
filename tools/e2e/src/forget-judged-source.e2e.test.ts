@@ -21,6 +21,7 @@ import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { startModelStub, type ModelStub } from './model-stub';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const FAKE_MODEL_KEY = 'e2e-openrouter-key';
 const POLL_TIMEOUT_MILLISECONDS = 120 * 1000;
@@ -54,6 +55,7 @@ async function exportedRecordsOf(): Promise<unknown[]> {
       token: owner.accessToken,
       name: Tool.ExportRecords,
       args: cursor === null ? {} : { cursor },
+      ports: e2ePorts,
     });
     const gathered = [...records, ...page.records];
     if (page.nextCursor === null) return gathered;
@@ -68,29 +70,35 @@ async function exportedRecordsReferencing({ sourceId }: { sourceId: string }): P
 }
 
 async function visibleConversationsOf(): Promise<number> {
-  const backlog = await contentOfCall<BacklogOutcome>({ token: owner.accessToken, name: Tool.EdgeExtractionBacklog, args: { limit: 1 } });
+  const backlog = await contentOfCall<BacklogOutcome>({
+    token: owner.accessToken,
+    name: Tool.EdgeExtractionBacklog,
+    args: { limit: 1 },
+    ports: e2ePorts,
+  });
   return backlog.byJudgedKind[ChunkKind.Conversation][KindVisibility.Visible];
 }
 
 async function proposedRelationshipsOf(): Promise<number> {
-  const brief = await contentOfCall<BriefOutcome>({ token: owner.accessToken, name: Tool.Brief, args: {} });
+  const brief = await contentOfCall<BriefOutcome>({ token: owner.accessToken, name: Tool.Brief, args: {}, ports: e2ePorts });
   return brief.pending.proposedRelationships;
 }
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
+  migrateDatabase({ directory, ports: e2ePorts });
   stub = await startModelStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
   server = await startServer({
     directory,
     variables: { OPENROUTER_API_KEY: FAKE_MODEL_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
     ai: AiMode.Local,
+    ports: e2ePorts,
   });
   browser = await openBrowser();
-  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e forget owner' }) });
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
+  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e forget owner', ports: e2ePorts }) });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All }, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
 }, 300_000);
 
 afterAll(async () => {
@@ -114,6 +122,7 @@ describe('forgetting a source after its chunks were judged and extracted', () =>
         domain: CAREER.domain,
         sensitivity: CAREER.sensitivity,
       },
+      ports: e2ePorts,
     });
     await vi.waitFor(
       async () => {
@@ -124,7 +133,7 @@ describe('forgetting a source after its chunks were judged and extracted', () =>
     expect(await exportedRecordsReferencing({ sourceId: remembered.sourceId })).toBeGreaterThan(0);
     expect(await visibleConversationsOf()).toBe(1);
 
-    await contentOfCall({ token: owner.accessToken, name: Tool.Forget, args: { sourceId: remembered.sourceId } });
+    await contentOfCall({ token: owner.accessToken, name: Tool.Forget, args: { sourceId: remembered.sourceId }, ports: e2ePorts });
 
     expect(await exportedRecordsReferencing({ sourceId: remembered.sourceId })).toBe(0);
     expect(await visibleConversationsOf()).toBe(0);

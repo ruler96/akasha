@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Domain, MediaType, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { contentOfCall } from './mcp-client';
+import { e2ePorts } from './e2e-ports';
 
 const RECOVERY_ROUTE = '/operator/brain-recovery';
 const RECOVERY_REASON = 'e2e point-in-time recovery';
@@ -44,6 +45,7 @@ async function sourceCountOf({ live, term }: { live: LiveConfig; term: string })
     token: live.ownerToken,
     name: Tool.Search,
     args: { terms: [term] },
+    ports: e2ePorts,
   });
   return result.sources.length;
 }
@@ -62,6 +64,7 @@ async function rememberNote({ live, box, title, text }: { live: LiveConfig; box:
       domain: Domain.Home,
       sensitivity: Sensitivity.Personal,
     },
+    ports: e2ePorts,
   });
 }
 
@@ -82,6 +85,7 @@ describe.skipIf(LIVE === null)('brain point-in-time recovery, live prod', () => 
         token: live.ownerToken,
         name: Tool.CreateBox,
         args: { slug: box, name: `Recovery ${runMarker}`, domain: Domain.Home, sensitivity: Sensitivity.Personal },
+        ports: e2ePorts,
       });
       await rememberNote({ live, box, title: 'Before bookmark', text: `Nota antes do marcador ${beforeTerm}.` });
       const bookmarked = await operatorPost<Recovered>({

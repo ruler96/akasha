@@ -19,6 +19,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const OWNER_TIME_ZONE = 'Pacific/Kiritimati';
 const TINY_CAP = '0.000001';
@@ -40,16 +41,24 @@ let owner: Connection;
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, variables: { EMBEDDING_DAILY_SPEND_CAP_USD: TINY_CAP }, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, variables: { EMBEDDING_DAILY_SPEND_CAP_USD: TINY_CAP }, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
-  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e owner day cap' }) });
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
-  const beforeZoneChange = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {} });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetUserLocale, args: { locale: DEFAULT_LOCALE, timeZone: OWNER_TIME_ZONE } });
-  const afterZoneChange = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {} });
+  await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e owner day cap', ports: e2ePorts }),
+  });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All }, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
+  const beforeZoneChange = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {}, ports: e2ePorts });
+  await contentOfCall({
+    token: owner.accessToken,
+    name: Tool.SetUserLocale,
+    args: { locale: DEFAULT_LOCALE, timeZone: OWNER_TIME_ZONE },
+    ports: e2ePorts,
+  });
+  const afterZoneChange = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {}, ports: e2ePorts });
   expect(afterZoneChange.vectorBackfill.resetsAt).not.toBe(beforeZoneChange.vectorBackfill.resetsAt);
   await MEMO_TEXTS.reduce(async (previous, text, index) => {
     await previous;
@@ -65,6 +74,7 @@ beforeAll(async () => {
         domain: CAREER.domain,
         sensitivity: CAREER.sensitivity,
       },
+      ports: e2ePorts,
     });
   }, Promise.resolve());
 });
@@ -79,12 +89,12 @@ describe('the embedding cap on the owner local day', () => {
   it('spends the cap on the first batch, refuses the rest, and reports the owner local midnight as the reset', async () => {
     await vi.waitFor(
       async () => {
-        const status = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {} });
+        const status = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {}, ports: e2ePorts });
         expect(status.vectorBackfill.reason).toBe(EMBEDDING_SPEND_CAP_REASON);
       },
       { timeout: 120_000, interval: 5_000 },
     );
-    const status = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {} });
+    const status = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {}, ports: e2ePorts });
     expect(status.vectorBackfill.spentTodayUsd).toBeGreaterThan(Number(TINY_CAP));
     expect(status.vectorBackfill.capUsd).toBe(Number(TINY_CAP));
     expect(status.vectorBackfill.resetsAt).toBe(

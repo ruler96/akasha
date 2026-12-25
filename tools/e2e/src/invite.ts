@@ -10,15 +10,26 @@ import {
   SERVER_PACKAGE,
 } from './constants';
 import { wranglerEnvironment } from './server';
+import type { E2ePorts } from './ports';
 
-export async function createInvite({ directory, label, ownerId }: { directory: string; label: string; ownerId?: string }): Promise<string> {
+export async function createInvite({
+  directory,
+  label,
+  ownerId,
+  ports,
+}: {
+  directory: string;
+  label: string;
+  ownerId?: string;
+  ports: E2ePorts;
+}): Promise<string> {
   const ownerArguments = ownerId === undefined ? [] : [OWNER_FLAG, ownerId];
   const output = execFileSync(
     PACKAGE_RUNNER,
     ['--silent', '--filter', SERVER_PACKAGE, INVITE_SCRIPT, '--', INVITE_LABEL_FLAG, label, ...ownerArguments, PERSIST_TO_FLAG, directory],
     {
       encoding: 'utf8',
-      env: wranglerEnvironment({ directory }),
+      env: wranglerEnvironment({ directory, ports }),
       stdio: ['ignore', 'pipe', 'inherit'],
     },
   );

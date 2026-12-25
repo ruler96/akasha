@@ -18,6 +18,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const ZERO_CAP = '0';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -36,13 +37,16 @@ let owner: Connection;
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, variables: { EMBEDDING_DAILY_SPEND_CAP_USD: ZERO_CAP }, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, variables: { EMBEDDING_DAILY_SPEND_CAP_USD: ZERO_CAP }, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
-  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e embedding cap' }) });
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
+  await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e embedding cap', ports: e2ePorts }),
+  });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All }, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
   await contentOfCall({
     token: owner.accessToken,
     name: Tool.Remember,
@@ -55,6 +59,7 @@ beforeAll(async () => {
       domain: CAREER.domain,
       sensitivity: CAREER.sensitivity,
     },
+    ports: e2ePorts,
   });
 });
 
@@ -66,10 +71,15 @@ afterAll(async () => {
 
 describe('the daily embedding spend cap at zero', () => {
   it('answers search from the lexical leg and keeps the source pending with the visible reason, without spending', async () => {
-    const outcome = await contentOfCall<SearchOutcome>({ token: owner.accessToken, name: Tool.Search, args: { terms: [SEARCH_TERM] } });
+    const outcome = await contentOfCall<SearchOutcome>({
+      token: owner.accessToken,
+      name: Tool.Search,
+      args: { terms: [SEARCH_TERM] },
+      ports: e2ePorts,
+    });
     expect(outcome.sources.length).toBeGreaterThan(0);
     expect(outcome.vectorLeg).toBe(VectorLegStatus.Unavailable);
-    const status = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {} });
+    const status = await contentOfCall<StatusOutcome>({ token: owner.accessToken, name: Tool.Status, args: {}, ports: e2ePorts });
     expect(status.vectorBackfill).toEqual({
       pendingSources: 1,
       spentTodayUsd: 0,

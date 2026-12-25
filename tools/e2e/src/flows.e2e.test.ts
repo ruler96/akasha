@@ -20,6 +20,7 @@ import { createInvite } from './invite';
 import { callTool, contentOfCall } from './mcp-client';
 import { connect, refresh, type Connection } from './oauth';
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const HINT_KEY = 'connection_setup_needed';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -46,13 +47,13 @@ function slugsOf({ boxes }: { boxes: { slug: string }[] }): string[] {
 }
 
 function visibleSlugs({ connection }: { connection: Connection }): Promise<string[]> {
-  return contentOfCall<{ slug: string }[]>({ token: connection.accessToken, name: Tool.ListBoxes, args: {} }).then((boxes) =>
-    slugsOf({ boxes }),
+  return contentOfCall<{ slug: string }[]>({ token: connection.accessToken, name: Tool.ListBoxes, args: {}, ports: e2ePorts }).then(
+    (boxes) => slugsOf({ boxes }),
   );
 }
 
 function setupOf({ connection }: { connection: Connection }): Promise<Setup> {
-  return contentOfCall<Setup>({ token: connection.accessToken, name: Tool.ConnectionSetup, args: {} });
+  return contentOfCall<Setup>({ token: connection.accessToken, name: Tool.ConnectionSetup, args: {}, ports: e2ePorts });
 }
 
 function selectBoxes({
@@ -64,7 +65,12 @@ function selectBoxes({
   mode: ConnectionBoxMode;
   boxes?: string[];
 }): Promise<ApprovalRequired> {
-  return contentOfCall<ApprovalRequired>({ token: connection.accessToken, name: Tool.SetConnectionBoxes, args: { mode, boxes } });
+  return contentOfCall<ApprovalRequired>({
+    token: connection.accessToken,
+    name: Tool.SetConnectionBoxes,
+    args: { mode, boxes },
+    ports: e2ePorts,
+  });
 }
 
 async function remember({ box, title, text }: { box: typeof CAREER; title: string; text: string }): Promise<string> {
@@ -72,15 +78,16 @@ async function remember({ box, title, text }: { box: typeof CAREER; title: strin
     token: owner.accessToken,
     name: Tool.Remember,
     args: { sourceType: MediaType.Note, title, model: 'e2e', text, box: box.slug, domain: box.domain, sensitivity: box.sensitivity },
+    ports: e2ePorts,
   });
   return stored.sourceId;
 }
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  keychainService = newKeychainService();
-  migrateDatabase({ directory });
-  server = await startServer({ directory, ai: AiMode.Local });
+  keychainService = newKeychainService({ ports: e2ePorts });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
 });
 
@@ -93,17 +100,20 @@ afterAll(async () => {
 
 describe('invite, passkey and OAuth for an MCP client', () => {
   it('enrolls the owner passkey from an invite and issues a token through dynamic registration, PKCE and the passkey', async () => {
-    const mcpAddress = await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e owner' }) });
+    const mcpAddress = await enrollPasskey({
+      page: browser.page,
+      inviteAddress: await createInvite({ directory, label: 'e2e owner', ports: e2ePorts }),
+    });
     expect(mcpAddress).toBe(`${SERVER_ORIGIN}/mcp`);
-    owner = await connect({ page: browser.page, role: AgentRole.Owner });
-    const status = await contentOfCall<{ role: string }>({ token: owner.accessToken, name: Tool.Status, args: {} });
+    owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+    const status = await contentOfCall<{ role: string }>({ token: owner.accessToken, name: Tool.Status, args: {}, ports: e2ePorts });
     expect(status.role).toBe(AgentRole.Owner);
   });
 });
 
 describe('the box question of a fresh connection', () => {
   it('carries the setup hint until the connection answers, and keeps it answered after a refresh', async () => {
-    const unanswered = await callTool({ token: owner.accessToken, name: Tool.ListBoxes, args: {} });
+    const unanswered = await callTool({ token: owner.accessToken, name: Tool.ListBoxes, args: {}, ports: e2ePorts });
     expect(unanswered.texts).toHaveLength(2);
     expect(unanswered.texts[1]).toContain(HINT_KEY);
     const setup = await setupOf({ connection: owner });
@@ -112,11 +122,11 @@ describe('the box question of a fresh connection', () => {
     const requested = await selectBoxes({ connection: owner, mode: ConnectionBoxMode.All });
     expect(requested.state).toBe('approval_required');
     await approveInBrowser({ page: browser.page, approvalAddress: requested.approval_url });
-    const answered = await callTool({ token: owner.accessToken, name: Tool.ListBoxes, args: {} });
+    const answered = await callTool({ token: owner.accessToken, name: Tool.ListBoxes, args: {}, ports: e2ePorts });
     expect(answered.texts).toHaveLength(1);
     expect((await setupOf({ connection: owner })).state).toBe(ConnectionBoxState.All);
-    owner = await refresh({ connection: owner });
-    const refreshed = await callTool({ token: owner.accessToken, name: Tool.ListBoxes, args: {} });
+    owner = await refresh({ connection: owner, ports: e2ePorts });
+    const refreshed = await callTool({ token: owner.accessToken, name: Tool.ListBoxes, args: {}, ports: e2ePorts });
     expect(JSON.stringify(refreshed)).not.toContain(HINT_KEY);
     expect((await setupOf({ connection: owner })).state).toBe(ConnectionBoxState.All);
   });
@@ -124,8 +134,8 @@ describe('the box question of a fresh connection', () => {
 
 describe('seed of synthetic data across a restricted box', () => {
   it('seeds a plain box and a restricted box', async () => {
-    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
-    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CLIENT });
+    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
+    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CLIENT, ports: e2ePorts });
     careerSourceId = await remember({ box: CAREER, title: 'Career memo', text: CAREER_TEXT });
     clientSourceId = await remember({ box: CLIENT, title: 'Client memo', text: CLIENT_TEXT });
     expect(await visibleSlugs({ connection: owner })).toContain(CLIENT.slug);
@@ -134,8 +144,10 @@ describe('seed of synthetic data across a restricted box', () => {
 
 describe('a connection that selects boxes and widens with the passkey', () => {
   it('stores a selection at once, asks for approval of a restricted box and shows it after the passkey approves', async () => {
-    const limited = await connect({ page: browser.page, role: AgentRole.Legal });
-    expect(JSON.stringify(await callTool({ token: limited.accessToken, name: Tool.ListBoxes, args: {} }))).toContain(HINT_KEY);
+    const limited = await connect({ page: browser.page, role: AgentRole.Legal, ports: e2ePorts });
+    expect(JSON.stringify(await callTool({ token: limited.accessToken, name: Tool.ListBoxes, args: {}, ports: e2ePorts }))).toContain(
+      HINT_KEY,
+    );
     const choices = slugsOf({ boxes: (await setupOf({ connection: limited })).boxes });
     expect(choices).toContain(CAREER.slug);
     expect(choices).not.toContain(CLIENT.slug);
@@ -152,12 +164,17 @@ describe('a connection that selects boxes and widens with the passkey', () => {
     expect(requestText).toContain(AgentRole.Legal);
     expect(requestText).toContain(CLIENT.slug);
     expect(await visibleSlugs({ connection: limited })).toEqual([CAREER.slug, CLIENT.slug]);
-    const page = await contentOfCall<SourcePage>({ token: limited.accessToken, name: Tool.ReadSource, args: { sourceId: clientSourceId } });
+    const page = await contentOfCall<SourcePage>({
+      token: limited.accessToken,
+      name: Tool.ReadSource,
+      args: { sourceId: clientSourceId },
+      ports: e2ePorts,
+    });
     expect(page.text).toBe(CLIENT_TEXT);
   });
 
   it('tells the owner that widening to all reaches restricted boxes and the owner tools', async () => {
-    const narrowed = await connect({ page: browser.page, role: AgentRole.Owner });
+    const narrowed = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
     await selectBoxes({ connection: narrowed, mode: ConnectionBoxMode.Selected, boxes: [CAREER.slug] });
     expect(await visibleSlugs({ connection: narrowed })).toEqual([CAREER.slug]);
     const requested = await selectBoxes({ connection: narrowed, mode: ConnectionBoxMode.All });
@@ -172,7 +189,12 @@ describe('a connection that selects boxes and widens with the passkey', () => {
 
 describe('reading across a restricted box', () => {
   it('reads and searches the restricted box as owner all, grouped by source', async () => {
-    const outcome = await contentOfCall<SearchOutcome>({ token: owner.accessToken, name: Tool.Search, args: { terms: ['kickoff'] } });
+    const outcome = await contentOfCall<SearchOutcome>({
+      token: owner.accessToken,
+      name: Tool.Search,
+      args: { terms: ['kickoff'] },
+      ports: e2ePorts,
+    });
     const source = outcome.sources.find((candidate) => candidate.sourceId === clientSourceId);
     if (source === undefined) throw new Error('The restricted source is missing from the search');
     expect(source).toMatchObject({ title: 'Client memo', box: CLIENT.slug });
@@ -181,25 +203,42 @@ describe('reading across a restricted box', () => {
       token: owner.accessToken,
       name: Tool.ReadSource,
       args: { sourceId: clientSourceId, offset: 0, limit: 7 },
+      ports: e2ePorts,
     });
     expect(page).toMatchObject({ text: 'Kickoff', nextOffset: 7, box: CLIENT.slug });
   });
 
   it('hides the restricted box from a limited role in search, read_source and the box list', async () => {
-    const limited = await connect({ page: browser.page, role: AgentRole.Legal });
+    const limited = await connect({ page: browser.page, role: AgentRole.Legal, ports: e2ePorts });
     await selectBoxes({ connection: limited, mode: ConnectionBoxMode.All });
     expect(await visibleSlugs({ connection: limited })).not.toContain(CLIENT.slug);
-    const search = await callTool({ token: limited.accessToken, name: Tool.Search, args: { terms: ['kickoff', 'alpha'] } });
+    const search = await callTool({
+      token: limited.accessToken,
+      name: Tool.Search,
+      args: { terms: ['kickoff', 'alpha'] },
+      ports: e2ePorts,
+    });
     expect(JSON.stringify(search)).not.toContain(CLIENT.slug);
     expect(JSON.stringify(search)).not.toContain('Kickoff');
-    const hidden = await callTool({ token: limited.accessToken, name: Tool.ReadSource, args: { sourceId: clientSourceId } });
-    const missing = await callTool({ token: limited.accessToken, name: Tool.ReadSource, args: { sourceId: 'source-unknown' } });
+    const hidden = await callTool({
+      token: limited.accessToken,
+      name: Tool.ReadSource,
+      args: { sourceId: clientSourceId },
+      ports: e2ePorts,
+    });
+    const missing = await callTool({
+      token: limited.accessToken,
+      name: Tool.ReadSource,
+      args: { sourceId: 'source-unknown' },
+      ports: e2ePorts,
+    });
     expect(hidden).toEqual(missing);
     expect(hidden.isError).toBe(true);
     const visible = await contentOfCall<SourcePage>({
       token: limited.accessToken,
       name: Tool.ReadSource,
       args: { sourceId: careerSourceId },
+      ports: e2ePorts,
     });
     expect(visible.text).toBe(CAREER_TEXT);
   });
@@ -207,10 +246,10 @@ describe('reading across a restricted box', () => {
 
 describe.runIf(process.platform === 'darwin')('the akasha command line', () => {
   it('signs in through the browser with the passkey, keeps the refresh token in a test Keychain service, then whoami, export and logout', async () => {
-    const login = await loginWithCli({ page: browser.page, keychainService, role: AgentRole.Owner });
+    const login = await loginWithCli({ page: browser.page, keychainService, role: AgentRole.Owner, ports: e2ePorts });
     expect(login.status, login.output).toBe(0);
     expect(hasKeychainItem({ keychainService })).toBe(true);
-    const whoami = runCli({ args: ['whoami'], keychainService });
+    const whoami = runCli({ args: ['whoami'], keychainService, ports: e2ePorts });
     expect(whoami.status, whoami.output).toBe(0);
     expect(whoami.output).toContain(`role: ${AgentRole.Owner}`);
     const longSourceId = await remember({
@@ -219,7 +258,7 @@ describe.runIf(process.platform === 'darwin')('the akasha command line', () => {
       text: LONG_SOURCE_TEXT,
     });
     const exportDirectory = join(directory, 'export');
-    const exported = runCli({ args: ['export', '--out', exportDirectory], keychainService });
+    const exported = runCli({ args: ['export', '--out', exportDirectory], keychainService, ports: e2ePorts });
     expect(exported.status, exported.output).toBe(0);
     await access(join(exportDirectory, 'manifest.json'));
     const exportedLines = (await readFile(join(exportDirectory, 'records.jsonl'), 'utf8')).trim().split('\n');
@@ -228,9 +267,9 @@ describe.runIf(process.platform === 'darwin')('the akasha command line', () => {
       .map((line) => JSON.parse(line) as { record: string; id: string; text?: string })
       .find((record) => record.record === 'source' && record.id === longSourceId);
     expect(longSource?.text).toBe(LONG_SOURCE_TEXT);
-    const logout = runCli({ args: ['logout'], keychainService });
+    const logout = runCli({ args: ['logout'], keychainService, ports: e2ePorts });
     expect(logout.status, logout.output).toBe(0);
     expect(hasKeychainItem({ keychainService })).toBe(false);
-    expect(runCli({ args: ['whoami'], keychainService }).output).toContain('akasha login');
+    expect(runCli({ args: ['whoami'], keychainService, ports: e2ePorts }).output).toContain('akasha login');
   });
 });

@@ -10,6 +10,7 @@ import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
 import { connect, type Connection } from './oauth';
 import { directoryRowsOf, migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const OPERATOR_TOKEN = randomUUID();
 const OPERATOR_ROUTE = '/operator/owner-deletion';
@@ -114,13 +115,16 @@ async function storeMultipart({ token, bytes }: { token: string; bytes: Uint8Arr
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, variables: { OPERATOR_TOKEN }, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, variables: { OPERATOR_TOKEN }, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
-  const mcpAddress = await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e media' }) });
+  const mcpAddress = await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e media', ports: e2ePorts }),
+  });
   expect(mcpAddress).toBe(`${SERVER_ORIGIN}/mcp`);
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  const [row] = directoryRowsOf<OwnerRow>({ directory, sql: 'SELECT id, display_name FROM owners' });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  const [row] = directoryRowsOf<OwnerRow>({ directory, sql: 'SELECT id, display_name FROM owners', ports: e2ePorts });
   if (row === undefined) throw new Error('No owner row after enrolment');
   ownerId = row.id;
   displayName = row.display_name;
@@ -159,7 +163,11 @@ describe('media upload, read and owner deletion', () => {
   });
 
   it('deletes the owner, sweeping both stored objects under the owner prefix, and the owner is gone afterwards', async () => {
-    directoryRowsOf<unknown>({ directory, sql: `UPDATE owners SET suspended_at = '2026-12-21T12:00:00.000Z' WHERE id = '${ownerId}'` });
+    directoryRowsOf<unknown>({
+      directory,
+      sql: `UPDATE owners SET suspended_at = '2026-12-21T12:00:00.000Z' WHERE id = '${ownerId}'`,
+      ports: e2ePorts,
+    });
     const operatorHeaders = { ...bearerOf({ token: OPERATOR_TOKEN }), 'content-type': 'application/json' };
     const deletion = await fetch(`${SERVER_ORIGIN}${OPERATOR_ROUTE}`, {
       method: 'POST',

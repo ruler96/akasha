@@ -22,6 +22,7 @@ import { callTool, contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { ModelSchemaName, requestsNamedOf, startModelStub, type ModelStub } from './model-stub';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const FAKE_MODEL_KEY = 'e2e-fake-openrouter-key';
 const IDLE_RUNNER_DAILY_CAP_USD = '0';
@@ -61,7 +62,7 @@ function onlyJobOf(claimed: ClaimedJob[]): ClaimedJob {
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
+  migrateDatabase({ directory, ports: e2ePorts });
   stub = await startModelStub({ edges: [], kind: ChunkKind.Conversation });
   server = await startServer({
     directory,
@@ -71,12 +72,16 @@ beforeAll(async () => {
       EDGE_DAILY_SPEND_CAP_USD: IDLE_RUNNER_DAILY_CAP_USD,
     },
     ai: AiMode.Local,
+    ports: e2ePorts,
   });
   browser = await openBrowser();
-  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e client extraction owner' }) });
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: HOUSE });
+  await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e client extraction owner', ports: e2ePorts }),
+  });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All }, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: HOUSE, ports: e2ePorts });
   const outcome = await contentOfCall<{ results: { outcome: string }[] }>({
     token: owner.accessToken,
     name: Tool.ImportSources,
@@ -94,6 +99,7 @@ beforeAll(async () => {
         },
       ],
     },
+    ports: e2ePorts,
   });
   expect(outcome.results.map((result) => result.outcome)).toEqual([ImportOutcome.Created]);
 }, 300_000);
@@ -107,7 +113,9 @@ afterAll(async () => {
 
 describe('client edge extraction over MCP', () => {
   it('leases a multi-window job, reads each window, saves the middle window extraction once, and keeps the stubbed model out of it', async () => {
-    const job = onlyJobOf(await contentOfCall<ClaimedJob[]>({ token: owner.accessToken, name: Tool.EdgeJobsClaim, args: { limit: 1 } }));
+    const job = onlyJobOf(
+      await contentOfCall<ClaimedJob[]>({ token: owner.accessToken, name: Tool.EdgeJobsClaim, args: { limit: 1 }, ports: e2ePorts }),
+    );
     expect(job.windowCount).toBeGreaterThan(2);
     const windows = await Promise.all(
       Array.from({ length: job.windowCount }, (_, index) =>
@@ -115,6 +123,7 @@ describe('client edge extraction over MCP', () => {
           token: owner.accessToken,
           name: Tool.EdgeJobsWindow,
           args: { jobId: job.jobId, leaseId: job.leaseId, index },
+          ports: e2ePorts,
         }),
       ),
     );
@@ -133,12 +142,14 @@ describe('client edge extraction over MCP', () => {
         edges: index === middle.index ? [edge] : [],
       })),
     };
-    expect(await contentOfCall<SubmitResult>({ token: owner.accessToken, name: Tool.EdgeJobsSubmit, args: submission })).toEqual({
+    expect(
+      await contentOfCall<SubmitResult>({ token: owner.accessToken, name: Tool.EdgeJobsSubmit, args: submission, ports: e2ePorts }),
+    ).toEqual({
       state: EdgeJobState.Done,
       savedEdgeCount: 1,
       rejections: [],
     });
-    const second = await callTool({ token: owner.accessToken, name: Tool.EdgeJobsSubmit, args: submission });
+    const second = await callTool({ token: owner.accessToken, name: Tool.EdgeJobsSubmit, args: submission, ports: e2ePorts });
     expect(second.isError).toBe(true);
     expect(second.texts.join('\n')).toContain('not leased');
     expect(requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk })).toHaveLength(0);

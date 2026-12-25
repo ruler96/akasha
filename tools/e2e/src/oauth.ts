@@ -1,7 +1,8 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import type { Page } from 'playwright-core';
 import { signInWithRole } from './browser';
 import { CALLBACK_ADDRESS, CALLBACK_PATTERN, CLIENT_NAME, OAUTH_STATE, SERVER_ORIGIN, VERIFIER_BYTES } from './constants';
+import type { E2ePorts } from './ports';
 
 const REGISTER_ROUTE = '/register';
 const AUTHORIZE_ROUTE = '/authorize';
@@ -20,8 +21,8 @@ async function readJson<Shape>({ response }: { response: Response }): Promise<Sh
   return (await response.json()) as Shape;
 }
 
-async function registerClient(): Promise<string> {
-  const response = await fetch(`${SERVER_ORIGIN}${REGISTER_ROUTE}`, {
+async function registerClient({ ports }: { ports: E2ePorts }): Promise<string> {
+  const response = await ports.fetch(`${SERVER_ORIGIN}${REGISTER_ROUTE}`, {
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({
@@ -73,8 +74,8 @@ async function authorizationCodeOf({
   return code;
 }
 
-function tokenRequest({ parameters }: { parameters: Record<string, string> }): Promise<Response> {
-  return fetch(`${SERVER_ORIGIN}${TOKEN_ROUTE}`, {
+function tokenRequest({ ports, parameters }: { ports: E2ePorts; parameters: Record<string, string> }): Promise<Response> {
+  return ports.fetch(`${SERVER_ORIGIN}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: FORM_HEADERS,
     body: new URLSearchParams(parameters).toString(),
@@ -85,12 +86,13 @@ function connectionOf({ clientId, body }: { clientId: string; body: TokenBody })
   return { clientId, accessToken: body.access_token, refreshToken: body.refresh_token };
 }
 
-export async function connect({ page, role }: { page: Page; role: string }): Promise<Connection> {
-  const clientId = await registerClient();
-  const verifier = randomBytes(VERIFIER_BYTES).toString('base64url');
+export async function connect({ page, role, ports }: { page: Page; role: string; ports: E2ePorts }): Promise<Connection> {
+  const clientId = await registerClient({ ports });
+  const verifier = Buffer.from(ports.random.bytes({ length: VERIFIER_BYTES })).toString('base64url');
   const authorizationAddress = authorizationAddressOf({ clientId, challenge: codeChallengeOf({ verifier }) });
   const code = await authorizationCodeOf({ page, authorizationAddress, role });
   const response = await tokenRequest({
+    ports,
     parameters: {
       grant_type: 'authorization_code',
       code,
@@ -106,19 +108,23 @@ export async function connect({ page, role }: { page: Page; role: string }): Pro
 export async function presentRefreshToken({
   connection,
   refreshToken,
+  ports,
 }: {
   connection: Connection;
   refreshToken: string;
+  ports: E2ePorts;
 }): Promise<{ status: number; error: string | null }> {
   const response = await tokenRequest({
+    ports,
     parameters: { grant_type: 'refresh_token', refresh_token: refreshToken, client_id: connection.clientId },
   });
   const body = JSON.parse(await response.text()) as { error?: unknown };
   return { status: response.status, error: typeof body.error === 'string' ? body.error : null };
 }
 
-export async function refresh({ connection }: { connection: Connection }): Promise<Connection> {
+export async function refresh({ connection, ports }: { connection: Connection; ports: E2ePorts }): Promise<Connection> {
   const response = await tokenRequest({
+    ports,
     parameters: { grant_type: 'refresh_token', refresh_token: connection.refreshToken, client_id: connection.clientId },
   });
   return connectionOf({ clientId: connection.clientId, body: await readJson<TokenBody>({ response }) });

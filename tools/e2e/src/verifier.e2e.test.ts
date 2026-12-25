@@ -9,6 +9,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const MEMO_TEXT = 'Roadmap memo\nPending: send the synthetic roadmap to Marta';
@@ -24,14 +25,17 @@ let owner: Connection;
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
-  const mcpAddress = await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e verifier' }) });
+  const mcpAddress = await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e verifier', ports: e2ePorts }),
+  });
   expect(mcpAddress).toBeTruthy();
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All }, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
 });
 
 afterAll(async () => {
@@ -54,13 +58,19 @@ describe('Jev verification with no key configured', () => {
         domain: CAREER.domain,
         sensitivity: CAREER.sensitivity,
       },
+      ports: e2ePorts,
     });
     expect(stored.sourceId).toBeTruthy();
     expect(stored.divergences).toContain(Divergence.VerifierUnavailable);
   });
 
   it('verifies nothing in verify_sources and keeps every source unverified', async () => {
-    const outcome = await contentOfCall<VerifyOutcome>({ token: owner.accessToken, name: Tool.VerifySources, args: VERIFY_BATCH });
+    const outcome = await contentOfCall<VerifyOutcome>({
+      token: owner.accessToken,
+      name: Tool.VerifySources,
+      args: VERIFY_BATCH,
+      ports: e2ePorts,
+    });
     expect(outcome.verified).toBe(0);
     expect(outcome.unavailable).toBeGreaterThanOrEqual(1);
   });

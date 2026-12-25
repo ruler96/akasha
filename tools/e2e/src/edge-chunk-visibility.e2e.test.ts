@@ -22,6 +22,7 @@ import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { ModelSchemaName, requestsNamedOf, startModelStub, type ModelStub } from './model-stub';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const FAKE_MODEL_KEY = 'e2e-openrouter-key';
 const POLL_TIMEOUT_MILLISECONDS = 120 * 1000;
@@ -57,7 +58,7 @@ let browser: SignedInBrowser;
 let owner: Connection;
 
 async function setIgnoredKinds({ kinds }: { kinds: ChunkKind[] }): Promise<void> {
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetIgnoredChunkKinds, args: { kinds } });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetIgnoredChunkKinds, args: { kinds }, ports: e2ePorts });
 }
 
 async function neighborsOf({ entity }: { entity: string }): Promise<Neighbor[]> {
@@ -65,12 +66,13 @@ async function neighborsOf({ entity }: { entity: string }): Promise<Neighbor[]> 
     token: owner.accessToken,
     name: Tool.Neighbors,
     args: { box: CAREER.slug, entity },
+    ports: e2ePorts,
   });
   return outcome.neighbors.map(({ relation, other }) => ({ relation, other }));
 }
 
 async function personOf({ name }: { name: string }): Promise<Neighbor[]> {
-  const outcome = await contentOfCall<PersonOutcome>({ token: owner.accessToken, name: Tool.Person, args: { name } });
+  const outcome = await contentOfCall<PersonOutcome>({ token: owner.accessToken, name: Tool.Person, args: { name }, ports: e2ePorts });
   return outcome.relationships.map(({ relation, other }) => ({ relation, other }));
 }
 
@@ -79,6 +81,7 @@ async function pathFoundOf({ from, to }: { from: string; to: string }): Promise<
     token: owner.accessToken,
     name: Tool.Path,
     args: { box: CAREER.slug, from, to },
+    ports: e2ePorts,
   });
   return outcome.found;
 }
@@ -88,17 +91,23 @@ async function timelineOf({ entity, other }: { entity: string; other: string }):
     token: owner.accessToken,
     name: Tool.RelationshipTimeline,
     args: { box: CAREER.slug, entity, other },
+    ports: e2ePorts,
   });
   return outcome.relationships.map(({ relation, other: target }) => ({ relation, other: target }));
 }
 
 async function proposedRelationshipsOf(): Promise<number> {
-  const brief = await contentOfCall<BriefOutcome>({ token: owner.accessToken, name: Tool.Brief, args: {} });
+  const brief = await contentOfCall<BriefOutcome>({ token: owner.accessToken, name: Tool.Brief, args: {}, ports: e2ePorts });
   return brief.pending.proposedRelationships;
 }
 
 async function judgedKindCountOf({ kind, visibility }: { kind: ChunkKind; visibility: KindVisibility }): Promise<number> {
-  const outcome = await contentOfCall<BacklogOutcome>({ token: owner.accessToken, name: Tool.EdgeExtractionBacklog, args: { limit: 1 } });
+  const outcome = await contentOfCall<BacklogOutcome>({
+    token: owner.accessToken,
+    name: Tool.EdgeExtractionBacklog,
+    args: { limit: 1 },
+    ports: e2ePorts,
+  });
   return outcome.byJudgedKind[kind][visibility];
 }
 
@@ -108,18 +117,19 @@ function extractorCallsOf(): number {
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
+  migrateDatabase({ directory, ports: e2ePorts });
   stub = await startModelStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
   server = await startServer({
     directory,
     variables: { OPENROUTER_API_KEY: FAKE_MODEL_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
     ai: AiMode.Local,
+    ports: e2ePorts,
   });
   browser = await openBrowser();
-  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e chunk owner' }) });
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
-  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
+  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e chunk owner', ports: e2ePorts }) });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All }, ports: e2ePorts });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER, ports: e2ePorts });
 }, 300_000);
 
 afterAll(async () => {
@@ -143,6 +153,7 @@ describe('ignoring a chunk kind hides its edges from every read, with no extract
         domain: CAREER.domain,
         sensitivity: CAREER.sensitivity,
       },
+      ports: e2ePorts,
     });
     await vi.waitFor(
       async () => {
@@ -154,6 +165,7 @@ describe('ignoring a chunk kind hides its edges from every read, with no extract
       token: owner.accessToken,
       name: Tool.ReviewRelationship,
       args: { edgeId: FIRST_EDGE_ID, verdict: FactStatus.Accepted },
+      ports: e2ePorts,
     });
     expect(extractorCallsOf()).toBe(1);
     expect(await judgedKindCountOf({ kind: ChunkKind.Conversation, visibility: KindVisibility.Visible })).toBe(1);

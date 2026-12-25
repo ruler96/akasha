@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN, VERIFIER_BYTES } from './constants';
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const REGISTER_ROUTE = '/register';
 const AUTHORIZE_ROUTE = '/authorize';
@@ -50,8 +51,8 @@ function authorizationAddressOf({ clientId }: { clientId: string }): string {
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, variables: { TRUSTED_REDIRECT_URIS: '' }, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, variables: { TRUSTED_REDIRECT_URIS: '' }, ai: AiMode.Local, ports: e2ePorts });
 });
 
 afterAll(async () => {

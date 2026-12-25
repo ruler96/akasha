@@ -8,6 +8,7 @@ import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
 import { connect, type Connection } from './oauth';
 import { directoryRowsOf, migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const MCP_ROUTE = '/mcp';
 const OWNERS_TABLE = 'owners';
@@ -30,12 +31,15 @@ function listToolsWith({ token }: { token: string }): Promise<Response> {
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
-  const mcpAddress = await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e degraded' }) });
+  const mcpAddress = await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e degraded', ports: e2ePorts }),
+  });
   expect(mcpAddress).toBe(`${SERVER_ORIGIN}/mcp`);
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
 });
 
 afterAll(async () => {
@@ -47,11 +51,11 @@ afterAll(async () => {
 describe('directory outage on an authenticated MCP request', () => {
   it('answers 503 while the owner directory cannot be read, and serves again once it can', async () => {
     expect((await listToolsWith({ token: owner.accessToken })).status).toBe(200);
-    directoryRowsOf<unknown>({ directory, sql: `ALTER TABLE ${OWNERS_TABLE} RENAME TO ${OUTAGE_TABLE}` });
+    directoryRowsOf<unknown>({ directory, sql: `ALTER TABLE ${OWNERS_TABLE} RENAME TO ${OUTAGE_TABLE}`, ports: e2ePorts });
     try {
       expect((await listToolsWith({ token: owner.accessToken })).status).toBe(503);
     } finally {
-      directoryRowsOf<unknown>({ directory, sql: `ALTER TABLE ${OUTAGE_TABLE} RENAME TO ${OWNERS_TABLE}` });
+      directoryRowsOf<unknown>({ directory, sql: `ALTER TABLE ${OUTAGE_TABLE} RENAME TO ${OWNERS_TABLE}`, ports: e2ePorts });
     }
     expect((await listToolsWith({ token: owner.accessToken })).status).toBe(200);
   });

@@ -9,6 +9,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const CAREER_BOX = { slug: 'carreira', name: 'Carreira', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CAREER_TEXT = 'Marta Dias e Paulo Reis sao amigos da faculdade, e Paulo trabalha com Dora Nunes.';
@@ -27,24 +28,29 @@ let browser: SignedInBrowser;
 let owner: Connection;
 
 function neighborsOf({ entity }: { entity: string }): Promise<Neighbors> {
-  return contentOfCall<Neighbors>({ token: owner.accessToken, name: Tool.Neighbors, args: { box: CAREER_BOX.slug, entity } });
+  return contentOfCall<Neighbors>({
+    token: owner.accessToken,
+    name: Tool.Neighbors,
+    args: { box: CAREER_BOX.slug, entity },
+    ports: e2ePorts,
+  });
 }
 
 function briefOf(): Promise<Brief> {
-  return contentOfCall<Brief>({ token: owner.accessToken, name: Tool.Brief, args: {} });
+  return contentOfCall<Brief>({ token: owner.accessToken, name: Tool.Brief, args: {}, ports: e2ePorts });
 }
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
   const mcpAddress = await enrollPasskey({
     page: browser.page,
-    inviteAddress: await createInvite({ directory, label: 'e2e relationship auto accept' }),
+    inviteAddress: await createInvite({ directory, label: 'e2e relationship auto accept', ports: e2ePorts }),
   });
   expect(mcpAddress).toBe(`${SERVER_ORIGIN}/mcp`);
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
 });
 
 afterAll(async () => {
@@ -55,7 +61,7 @@ afterAll(async () => {
 
 describe('owner accepts relationships automatically', () => {
   it('shows proposed relationships only after the owner switches to automatic, marks them not reviewed, and idempotent on repeat', async () => {
-    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER_BOX });
+    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER_BOX, ports: e2ePorts });
     await contentOfCall({
       token: owner.accessToken,
       name: Tool.Remember,
@@ -93,6 +99,7 @@ describe('owner accepts relationships automatically', () => {
           ],
         },
       },
+      ports: e2ePorts,
     });
     expect((await neighborsOf({ entity: MARTA })).neighbors).toEqual([]);
     expect(await briefOf()).toMatchObject({ pending: { proposedRelationships: PROPOSED_RELATIONSHIP_COUNT, automaticRelationships: 0 } });
@@ -101,6 +108,7 @@ describe('owner accepts relationships automatically', () => {
       token: owner.accessToken,
       name: Tool.SetRelationshipReview,
       args: { mode: RelationshipReview.AcceptAutomatically },
+      ports: e2ePorts,
     });
     expect(confirmed).toEqual({ mode: RelationshipReview.AcceptAutomatically, acceptedCount: PROPOSED_RELATIONSHIP_COUNT });
 
@@ -113,6 +121,7 @@ describe('owner accepts relationships automatically', () => {
       token: owner.accessToken,
       name: Tool.SetRelationshipReview,
       args: { mode: RelationshipReview.AcceptAutomatically },
+      ports: e2ePorts,
     });
     expect(repeated).toEqual({ mode: RelationshipReview.AcceptAutomatically, acceptedCount: NOTHING_ACCEPTED_COUNT });
     expect((await neighborsOf({ entity: PAULO })).neighbors.map((neighbor) => neighbor.other).sort()).toEqual(['Dora Nunes', MARTA]);

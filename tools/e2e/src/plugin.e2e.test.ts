@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DIRECTORY_PREFIX, MARKETPLACE_DIRECTORY, PLUGIN_DIRECTORY } from './constants';
 import { isClaudeAvailable, validate } from './plugin';
+import { e2ePorts } from './e2e-ports';
 
 const SKILLS_DIRECTORY = 'skills';
 const SKILL_FILE = 'SKILL.md';
@@ -66,7 +67,7 @@ describe.runIf(isClaudeAvailable())('claude plugin validate', () => {
   it('accepts the plugin and the marketplace without touching the real configuration', () => {
     const targets = [PLUGIN_DIRECTORY, join(MARKETPLACE_DIRECTORY, '.claude-plugin', 'marketplace.json')];
     targets.forEach((target) => {
-      const { status, output } = validate({ target, configurationDirectory });
+      const { status, output } = validate({ target, configurationDirectory, ports: e2ePorts });
       expect(status, output).toBe(0);
       expect(output).not.toContain('without quotes');
     });

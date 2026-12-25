@@ -8,6 +8,7 @@ import {
   UNTRUSTED_TAG_END,
 } from './constants';
 
+import type { E2ePorts } from './ports';
 const MCP_ROUTE = '/mcp';
 
 type ProtocolResponse = { result: { isError?: boolean; content: { text: string }[] } };
@@ -29,13 +30,15 @@ export async function callTool({
   name,
   args,
   origin = SERVER_ORIGIN,
+  ports,
 }: {
   token: string;
   name: string;
   args: Record<string, unknown>;
   origin?: string;
+  ports: E2ePorts;
 }): Promise<ToolOutcome> {
-  const response = await fetch(`${origin}${MCP_ROUTE}`, {
+  const response = await ports.fetch(`${origin}${MCP_ROUTE}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${token}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
@@ -64,11 +67,13 @@ export async function contentOfCall<Shape>({
   name,
   args,
   origin,
+  ports,
 }: {
   token: string;
   name: string;
   args: Record<string, unknown>;
   origin?: string;
+  ports: E2ePorts;
 }): Promise<Shape> {
-  return contentOf<Shape>({ outcome: await callTool({ token, name, args, origin }) });
+  return contentOf<Shape>({ outcome: await callTool({ token, name, args, origin, ports }) });
 }

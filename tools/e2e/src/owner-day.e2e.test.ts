@@ -19,6 +19,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { AiMode, directoryRowsOf, migrateDatabase, startServer, type RunningServer } from './server';
+import { e2ePorts } from './e2e-ports';
 
 const FAR_FROM_UTC_TIME_ZONES = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'];
 const BOX = { slug: 'prazos', name: 'Prazos', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -36,19 +37,22 @@ let browser: SignedInBrowser;
 let owner: Connection;
 
 function listedInOpenCommitments({ due }: { due: string }): Promise<boolean> {
-  return contentOfCall<ListedCommitment[]>({ token: owner.accessToken, name: Tool.OpenCommitments, args: {} }).then((rows) =>
-    rows.some((row) => row.dueDate === due),
+  return contentOfCall<ListedCommitment[]>({ token: owner.accessToken, name: Tool.OpenCommitments, args: {}, ports: e2ePorts }).then(
+    (rows) => rows.some((row) => row.dueDate === due),
   );
 }
 
 function listedInBrief({ due }: { due: string }): Promise<boolean> {
-  return contentOfCall<{ openCommitments: ListedCommitment[] }>({ token: owner.accessToken, name: Tool.Brief, args: {} }).then(
-    ({ openCommitments }) => openCommitments.some((row) => row.dueDate === due),
-  );
+  return contentOfCall<{ openCommitments: ListedCommitment[] }>({
+    token: owner.accessToken,
+    name: Tool.Brief,
+    args: {},
+    ports: e2ePorts,
+  }).then(({ openCommitments }) => openCommitments.some((row) => row.dueDate === due));
 }
 
 function ownerTodayOf(): Promise<string> {
-  return contentOfCall<BriefToday>({ token: owner.accessToken, name: Tool.Brief, args: {} }).then(({ today }) => today);
+  return contentOfCall<BriefToday>({ token: owner.accessToken, name: Tool.Brief, args: {}, ports: e2ePorts }).then(({ today }) => today);
 }
 
 async function zoneMovingTheDayOf({ today }: { today: string }): Promise<{ timeZone: string; todayAfter: string }> {
@@ -57,6 +61,7 @@ async function zoneMovingTheDayOf({ today }: { today: string }): Promise<{ timeZ
       token: owner.accessToken,
       name: Tool.SetUserLocale,
       args: { locale: DEFAULT_LOCALE, timeZone },
+      ports: e2ePorts,
     });
     expect(confirmed).toEqual({ locale: DEFAULT_LOCALE, timeZone });
     const todayAfter = await ownerTodayOf();
@@ -67,12 +72,15 @@ async function zoneMovingTheDayOf({ today }: { today: string }): Promise<{ timeZ
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  migrateDatabase({ directory });
-  server = await startServer({ directory, ai: AiMode.Local });
+  migrateDatabase({ directory, ports: e2ePorts });
+  server = await startServer({ directory, ai: AiMode.Local, ports: e2ePorts });
   browser = await openBrowser();
-  const mcpAddress = await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e owner day' }) });
+  const mcpAddress = await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e owner day', ports: e2ePorts }),
+  });
   expect(mcpAddress).toBe(`${SERVER_ORIGIN}/mcp`);
-  owner = await connect({ page: browser.page, role: AgentRole.Owner });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner, ports: e2ePorts });
 });
 
 afterAll(async () => {
@@ -83,14 +91,18 @@ afterAll(async () => {
 
 describe('owner locale and time zone', () => {
   it('captures the browser language and zone at invite acceptance', () => {
-    const [row] = directoryRowsOf<OwnerLocaleRow>({ directory, sql: 'SELECT locale_source, time_zone_source FROM owners' });
+    const [row] = directoryRowsOf<OwnerLocaleRow>({
+      directory,
+      sql: 'SELECT locale_source, time_zone_source FROM owners',
+      ports: e2ePorts,
+    });
     expect(row).toEqual({ locale_source: LocaleSource.Browser, time_zone_source: LocaleSource.Browser });
   });
 
   it('moves the overdue window of brief and open_commitments to the owner day after set_user_locale', async () => {
     const beforeToday = await ownerTodayOf();
     const due = subtractDays({ iso: beforeToday, days: OVERDUE_WINDOW_DAYS });
-    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: BOX });
+    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: BOX, ports: e2ePorts });
     await contentOfCall({
       token: owner.accessToken,
       name: Tool.Remember,
@@ -109,6 +121,7 @@ describe('owner locale and time zone', () => {
           commitments: [{ who: COMMITMENT_OWNER, what: COMMITMENT, due }],
         },
       },
+      ports: e2ePorts,
     });
     const listedBefore = [await listedInOpenCommitments({ due }), await listedInBrief({ due })];
     const { todayAfter } = await zoneMovingTheDayOf({ today: beforeToday });
@@ -116,7 +129,11 @@ describe('owner locale and time zone', () => {
     const isListedAfter = todayAfter <= beforeToday;
     expect(listedBefore).toEqual([true, true]);
     expect(listedAfter).toEqual([isListedAfter, isListedAfter]);
-    const [row] = directoryRowsOf<OwnerLocaleRow>({ directory, sql: 'SELECT locale_source, time_zone_source FROM owners' });
+    const [row] = directoryRowsOf<OwnerLocaleRow>({
+      directory,
+      sql: 'SELECT locale_source, time_zone_source FROM owners',
+      ports: e2ePorts,
+    });
     expect(row).toEqual({ locale_source: LocaleSource.OwnerSet, time_zone_source: LocaleSource.OwnerSet });
   });
 });
