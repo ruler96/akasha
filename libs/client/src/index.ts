@@ -5,6 +5,7 @@ export { AuthenticationExpiredError } from '@akasha/core';
 export * from './adapters/oauth-client';
 export * from './adapters/retry-fetcher';
 export * from './adapters/request-signal';
+export * from './request-signal-port';
 export * from './adapters/provider-fetch';
 export { exportPageSchema, exportRecordSchema, recordsOfKind } from '@akasha/core';
 export type { ExportedPage, ExportedRecord, ExportedRecordOf } from '@akasha/core';

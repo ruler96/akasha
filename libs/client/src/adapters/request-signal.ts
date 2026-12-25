@@ -1,6 +1,5 @@
 import type { Fetcher } from '@akasha/core';
-
-export type TimeoutSignal = (timeout: { milliseconds: number }) => AbortSignal;
+import type { TimeoutSignal } from '../request-signal-port';
 
 export function withTimeoutSignal({ fetcher, timeoutSignal }: { fetcher: Fetcher; timeoutSignal: TimeoutSignal }): Fetcher {
   return (input, init) => {
