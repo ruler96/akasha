@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadGold } from './input';
-import { keyMetrics, loadReference, qualityOf } from './openrouter-benchmark';
+import { keyMetrics, loadReference, qualityOf } from './model-benchmark';
 import { RULES_REFERENCE_PATH } from './paths';
 import { buildRulesBaselineReport } from './rules-baseline';
 
