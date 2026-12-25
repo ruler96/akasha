@@ -37,6 +37,7 @@ export enum Rule {
   Environment = 'environment',
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
+  AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
   Locale = 'locale',
   StatementImport = 'statement-import',
@@ -1519,12 +1520,14 @@ const PROMPT_MODULE_SUFFIX = '.prompt';
 const PROMPT_XML_TAG_PATTERN = /<(role|task|rules|examples|output)>/;
 const PROMPT_IMPORT_MODULE_PATTERN = /^@akasha\/core$|(^|[\/-])(constants|contract|tool)$/;
 const SYSTEM_MESSAGE_ROLE = 'system';
+const USER_MESSAGE_ROLE = 'user';
 const PROMPT_JOIN_METHOD = 'join';
 const REQUIRE_FUNCTION = 'require';
 const ROLE_PROPERTY = 'role';
 const CONTENT_PROPERTY = 'content';
 const PROMPT_XML_DETAIL = 'prompt XML tag outside a prompt file';
 const SYSTEM_CONTENT_DETAIL = 'system message content is not from a prompt file';
+const ADAPTER_CONTENT_DETAIL = 'adapter message content must be a port parameter, not a literal or a prompt';
 const PROMPT_IMPORT_DETAIL = 'prompt file imports outside constants, core and types';
 const PROMPT_EXPORT_DETAIL = 'prompt file exports a value that is not text';
 
@@ -1659,12 +1662,40 @@ function keyOf({ property }: { property: ts.PropertyAssignment | ts.ShorthandPro
   return null;
 }
 
-function isSystemMessage({ node }: { node: ts.ObjectLiteralExpression }): boolean {
+function hasMessageRole({ node, role }: { node: ts.ObjectLiteralExpression; role: string }): boolean {
   return node.properties.some((property) => {
     if (!ts.isPropertyAssignment(property) || keyOf({ property }) !== ROLE_PROPERTY) return false;
-    const role = unwrappedOf({ node: property.initializer });
-    return ts.isStringLiteral(role) && role.text === SYSTEM_MESSAGE_ROLE;
+    const roleNode = unwrappedOf({ node: property.initializer });
+    return ts.isStringLiteral(roleNode) && roleNode.text === role;
   });
+}
+
+function isSystemMessage({ node }: { node: ts.ObjectLiteralExpression }): boolean {
+  return hasMessageRole({ node, role: SYSTEM_MESSAGE_ROLE });
+}
+
+function bindingPatternNamesOf({ name }: { name: ts.BindingName }): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((element) => (ts.isBindingElement(element) ? bindingPatternNamesOf({ name: element.name }) : []));
+}
+
+function parameterNamesOf({ source }: { source: ts.SourceFile }): Set<string> {
+  return new Set(
+    descendantsOf({ node: source })
+      .filter(ts.isParameter)
+      .flatMap((parameter) => bindingPatternNamesOf({ name: parameter.name })),
+  );
+}
+
+function rootIdentifierOf({ node }: { node: ts.Expression }): string | null {
+  if (ts.isIdentifier(node)) return node.text;
+  if (ts.isPropertyAccessExpression(node)) return rootIdentifierOf({ node: node.expression });
+  return null;
+}
+
+function isParameterContent({ content, parameterNames }: { content: ts.Expression; parameterNames: Set<string> }): boolean {
+  const rootName = rootIdentifierOf({ node: unwrappedOf({ node: content }) });
+  return rootName !== null && parameterNames.has(rootName);
 }
 
 function contentOfMessage({ node }: { node: ts.ObjectLiteralExpression }): ts.Expression | null {
@@ -1702,6 +1733,24 @@ function isPromptStatementValid({ statement, scope }: { statement: ts.Statement;
   return isPromptExportValid({ statement, scope });
 }
 
+function adapterContentViolationsOf({
+  file,
+  messages,
+  parameterNames,
+}: {
+  file: string;
+  messages: ts.ObjectLiteralExpression[];
+  parameterNames: Set<string>;
+}): Violation[] {
+  return messages
+    .filter((node) => hasMessageRole({ node, role: SYSTEM_MESSAGE_ROLE }) || hasMessageRole({ node, role: USER_MESSAGE_ROLE }))
+    .filter((node) => {
+      const content = contentOfMessage({ node });
+      return content === null || !isParameterContent({ content, parameterNames });
+    })
+    .map(() => ({ file, rule: Rule.AdapterPromptContent, detail: ADAPTER_CONTENT_DETAIL }));
+}
+
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file)) return [];
   const source = sourceOf({ file, text });
@@ -1718,13 +1767,16 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
             isConcatenatedXmlTag({ node }),
         )
         .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_XML_DETAIL }));
-  const systemViolations = nodes
-    .filter((node): node is ts.ObjectLiteralExpression => ts.isObjectLiteralExpression(node) && isSystemMessage({ node }))
-    .filter((node) => {
-      const content = contentOfMessage({ node });
-      return content === null || !isPromptContent({ content, promptNames });
-    })
-    .map(() => ({ file, rule: Rule.PromptFile, detail: SYSTEM_CONTENT_DETAIL }));
+  const messages = nodes.filter((node): node is ts.ObjectLiteralExpression => ts.isObjectLiteralExpression(node));
+  const systemViolations = ADAPTERS_IN_PATH_PATTERN.test(file)
+    ? adapterContentViolationsOf({ file, messages, parameterNames: parameterNamesOf({ source }) })
+    : messages
+        .filter((node) => isSystemMessage({ node }))
+        .filter((node) => {
+          const content = contentOfMessage({ node });
+          return content === null || !isPromptContent({ content, promptNames });
+        })
+        .map(() => ({ file, rule: Rule.PromptFile, detail: SYSTEM_CONTENT_DETAIL }));
   if (!isPromptFile({ file })) return [...xmlViolations, ...systemViolations];
   const importViolations = source.statements
     .filter(ts.isImportDeclaration)
