@@ -11,7 +11,7 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { mediaVerifierOf } from '../src/media-verifier';
-import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
+import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './adapters/verifier-fake';
 
 const TEXT = 'Pedir o orcamento da pintura.';
 const DETAIL = 'text part is too long';

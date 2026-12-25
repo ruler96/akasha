@@ -1,4 +1,4 @@
-import { nodeFileSystemOf } from './adapters/file-system-adapter';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
