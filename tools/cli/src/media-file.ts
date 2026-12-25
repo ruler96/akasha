@@ -1,12 +1,10 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { open, stat } from 'node:fs/promises';
-import { pipeline } from 'node:stream/promises';
-import { MEDIA_MULTIPART_MAX_BYTES, OutputTextKey } from '@akasha/core';
+import { MEDIA_MULTIPART_MAX_BYTES, OutputTextKey, SymlinkPolicy, type FileSystem } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 
 export const HASH_ALGORITHM = 'sha256';
 export const DIGEST_ENCODING = 'hex';
+const HASH_CHUNK_BYTES = 8 * 1024 * 1024;
 
 export enum MediaLocationKind {
   File = 'file',
@@ -17,17 +15,36 @@ type MediaLocation = { kind: MediaLocationKind.File; path: string } | { kind: Me
 
 export type MediaFile = { sha256: string; mime: string; size: number; location: MediaLocation };
 
-export async function hashFile({ path }: { path: string }): Promise<string> {
-  const hash = createHash(HASH_ALGORITHM);
-  await pipeline(createReadStream(path), hash);
-  return hash.digest(DIGEST_ENCODING);
-}
-
-export async function describeMediaFile({ path, mime }: { path: string; mime: string }): Promise<MediaFile> {
-  const { size } = await stat(path);
+export async function describeMediaFile({
+  fileSystem,
+  path,
+  mime,
+}: {
+  fileSystem: FileSystem;
+  path: string;
+  mime: string;
+}): Promise<MediaFile> {
+  const { size } = await fileSystem.statOf({ path });
   if (size > MEDIA_MULTIPART_MAX_BYTES)
     throw new CommandFailure({ key: OutputTextKey.FileTooLarge, values: { path, bytes: MEDIA_MULTIPART_MAX_BYTES } });
-  return { sha256: await hashFile({ path }), mime, size, location: { kind: MediaLocationKind.File, path } };
+  const sha256 = await digestOfFile({ fileSystem, path, size });
+  return { sha256, mime, size, location: { kind: MediaLocationKind.File, path } };
+}
+
+async function digestOfFile({ fileSystem, path, size }: { fileSystem: FileSystem; path: string; size: number }): Promise<string> {
+  const hash = createHash(HASH_ALGORITHM);
+  const chunkStarts = Array.from({ length: Math.ceil(size / HASH_CHUNK_BYTES) }, (_, index) => index * HASH_CHUNK_BYTES);
+  await chunkStarts.reduce<Promise<void>>(async (previous, start) => {
+    await previous;
+    const chunk = await fileSystem.readRange({
+      path,
+      offset: start,
+      length: Math.min(HASH_CHUNK_BYTES, size - start),
+      symlinkPolicy: SymlinkPolicy.Follow,
+    });
+    hash.update(chunk);
+  }, Promise.resolve());
+  return hash.digest(DIGEST_ENCODING);
 }
 
 export function filePathOf({ file }: { file: MediaFile }): string {
@@ -42,15 +59,19 @@ export function describeMemoryFile({ bytes, mime }: { bytes: Buffer<ArrayBuffer>
   return { sha256, mime, size: bytes.length, location: { kind: MediaLocationKind.Memory, bytes } };
 }
 
-export async function readRange({ file, start, length }: { file: MediaFile; start: number; length: number }): Promise<Buffer<ArrayBuffer>> {
+export async function readRange({
+  fileSystem,
+  file,
+  start,
+  length,
+}: {
+  fileSystem: FileSystem;
+  file: MediaFile;
+  start: number;
+  length: number;
+}): Promise<Buffer<ArrayBuffer>> {
   const { location } = file;
   if (location.kind === MediaLocationKind.Memory) return location.bytes.subarray(start, start + length);
-  const handle = await open(location.path, 'r');
-  try {
-    const buffer = Buffer.alloc(length);
-    await handle.read(buffer, 0, length, start);
-    return buffer;
-  } finally {
-    await handle.close();
-  }
+  const bytes = await fileSystem.readRange({ path: location.path, offset: start, length, symlinkPolicy: SymlinkPolicy.Follow });
+  return Buffer.from(bytes);
 }
