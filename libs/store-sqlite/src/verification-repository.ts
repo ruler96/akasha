@@ -10,7 +10,12 @@ import {
   type UnverifiedSource,
   type VerificationRepository,
 } from '@akasha/core';
-import { divergencesStatement, sourceVerificationRequestedStatement, sourceVerifiedStatement, verifiedSourceStatements } from './verification-statements';
+import {
+  divergencesStatement,
+  sourceVerificationRequestedStatement,
+  sourceVerifiedStatement,
+  verifiedSourceStatements,
+} from './verification-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function unverifiedSourcesStatement({
