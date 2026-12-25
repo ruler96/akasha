@@ -6,7 +6,7 @@ import { createKeychain, createMacosKeychain } from './keychain';
 
 const CREDENTIALS: StoredCredentials = { url: 'https://akasha.example', clientId: 'client-1', refreshToken: 'secret-refresh-token' };
 const HOST = 'akasha.example';
-const NOT_FOUND_STATUS = 44;
+const KEYCHAIN_ITEM_MISSING_EXIT_CODE = 44;
 
 type Invocation = { program: string; args: string[]; input: string | null };
 
@@ -52,7 +52,7 @@ describe('macOS keychain adapter', () => {
 
   it('reads null when there is no item', async () => {
     const { runner } = recordingRunner({
-      result: { kind: CommandOutcomeKind.Completed, status: NOT_FOUND_STATUS, output: '', errorOutput: '' },
+      result: { kind: CommandOutcomeKind.Completed, status: KEYCHAIN_ITEM_MISSING_EXIT_CODE, output: '', errorOutput: '' },
     });
     expect(await createMacosKeychain({ runner }).read({ host: HOST })).toBeNull();
   });
@@ -62,14 +62,14 @@ describe('macOS keychain adapter', () => {
     await createMacosKeychain({ runner: found.runner }).remove({ host: HOST });
     expect(found.invocations[0]?.args).toEqual(['delete-generic-password', '-s', 'akasha', '-a', HOST]);
     const missing = recordingRunner({
-      result: { kind: CommandOutcomeKind.Completed, status: NOT_FOUND_STATUS, output: '', errorOutput: '' },
+      result: { kind: CommandOutcomeKind.Completed, status: KEYCHAIN_ITEM_MISSING_EXIT_CODE, output: '', errorOutput: '' },
     });
     await expect(createMacosKeychain({ runner: missing.runner }).remove({ host: HOST })).resolves.toBeUndefined();
   });
 
   it('keeps the item under the given service name', async () => {
     const { runner, invocations } = recordingRunner({
-      result: { kind: CommandOutcomeKind.Completed, status: NOT_FOUND_STATUS, output: '', errorOutput: '' },
+      result: { kind: CommandOutcomeKind.Completed, status: KEYCHAIN_ITEM_MISSING_EXIT_CODE, output: '', errorOutput: '' },
     });
     const keychain = createKeychain({ platform: 'darwin', runner, service: 'akasha-test' });
     await keychain.read({ host: HOST });
