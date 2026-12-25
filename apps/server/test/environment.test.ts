@@ -86,7 +86,9 @@ describe('configuration', () => {
   });
 
   it('fails the server assembly when env.DIRECTORY is missing in the deployment', () => {
-    expect(() => serverEnvironmentOf({ env: { OAUTH_KV: {}, BRAIN: {} } as unknown as Cloudflare.Env }).directoryBinding()).toThrow('Missing binding: DIRECTORY');
+    expect(() => serverEnvironmentOf({ env: { OAUTH_KV: {}, BRAIN: {} } as unknown as Cloudflare.Env }).directoryBinding()).toThrow(
+      'Missing binding: DIRECTORY',
+    );
   });
 });
 
