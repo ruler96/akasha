@@ -2,18 +2,20 @@ import { describe, expect, it } from 'vitest';
 import {
   ExportRecordKind,
   LegacyExportRecordKind,
-  RESTORE_BUFFER_IDENTITY_SQL,
-  RESTORE_BUFFER_RECORD_IDENTITY_SQL,
-  RESTORE_BUFFER_SCHEMA_SQL,
-  RESTORE_SESSION_REFUSED_SQL,
   LEGACY_EXPORT_FORMAT_VERSION,
-  SCHEMA_MIGRATIONS,
-  UNIFIED_ENTITIES_MIGRATION_SQL,
   restoreLegacyRecordSchema,
   type LegacyRestoreRecord,
   type SqlDatabase,
 } from '@akasha/core';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import {
+  RESTORE_BUFFER_IDENTITY_SQL,
+  RESTORE_BUFFER_RECORD_IDENTITY_SQL,
+  RESTORE_BUFFER_SCHEMA_SQL,
+  RESTORE_SESSION_REFUSED_SQL,
+} from '../src/restore-schema';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
+import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlRestoreRepository } from '../src';
 import { seedTwoBoxPeople } from './unified-entities-fixture';
 

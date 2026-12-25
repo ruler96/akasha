@@ -3,9 +3,9 @@ import { access, mkdir, readdir, readFile, rm, utimes, writeFile } from 'node:fs
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { lockPathInTemporaryDirectory } from './fake-session-lock';
+import { lockPathInTemporaryDirectory } from '../test/fakes/fake-session-lock';
 import { createFileLock, createProcessLock } from './session-lock';
-import { fakeRandom } from './fake-random';
+import { fakeRandom } from '../test/fakes/fake-random';
 
 vi.mock('node:os', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:os')>();

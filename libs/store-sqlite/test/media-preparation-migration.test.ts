@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { MEDIA_PREPARATION_SCHEMA_SQL, MediaJobStatus, SCHEMA_MIGRATIONS } from '@akasha/core';
+import { MediaJobStatus } from '@akasha/core';
+import { MEDIA_PREPARATION_SCHEMA_SQL } from '../src/media-preparation-schema';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 import { NOW, WORK_SOURCE } from './graph-fixture';
 import { legacySourceStatements } from './frozen/legacy-seed';
 

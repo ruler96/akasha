@@ -1,16 +1,15 @@
 import { systemClock } from '@akasha/core';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
-import { inviteLink, inviteStatement, parseInviteArguments, publicOriginOf, wranglerExecuteArguments } from './invite-command';
+import { inviteLink, inviteStatement, parseInviteArguments, publicOriginOf } from './invite-command';
 import { testRandom } from '../test/system-random';
-import { packageRunnerOf, textFileReaderOf } from './adapters/node-adapters';
+import { serverConfigurationOf, serverDatabaseOf } from './adapters/server-tooling';
 
-const CONFIGURATION_PATH = 'wrangler.toml';
-const packageRunner = packageRunnerOf();
-const textFileReader = textFileReaderOf();
+const serverConfiguration = serverConfigurationOf();
+const serverDatabase = serverDatabaseOf();
 
 async function main(): Promise<void> {
   const { label, ownerId, isRemote, persistTo } = parseInviteArguments({ args: process.argv.slice(2) });
-  const origin = publicOriginOf({ configuration: textFileReader.readText({ path: CONFIGURATION_PATH }), isRemote });
+  const origin = publicOriginOf({ configuration: serverConfiguration.readText(), isRemote });
   const token = generateInviteToken({ random: testRandom });
   const statement = inviteStatement({
     tokenHash: await hashInviteToken({ token }),
@@ -18,7 +17,7 @@ async function main(): Promise<void> {
     ownerId,
     createdAt: new Date(systemClock.now()),
   });
-  packageRunner.runSync({ args: wranglerExecuteArguments({ statement, isRemote, persistTo }) });
+  serverDatabase.execute({ statement, isRemote, persistTo });
   console.log(inviteLink({ origin, token }));
 }
 

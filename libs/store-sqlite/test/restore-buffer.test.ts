@@ -10,7 +10,7 @@ import {
   restoreRecordSchema,
   type RestoreRecord,
 } from '@akasha/core';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlRestoreRepository } from '../src';
 import { forgetSourceStatements } from '../src/graph-statements';
 

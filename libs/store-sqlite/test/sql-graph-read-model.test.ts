@@ -2,7 +2,7 @@ import { describe } from 'vitest';
 import { Domain, EntityKind, MediaType, normalizeText, ReviewOrigin, Sensitivity } from '@akasha/core';
 import { runGraphReadModelContract, type GraphStore } from '../../core/test/contract/graph-read-model-contract';
 import { NOW, seedSources } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlGraphReadModel } from '../src';
 import { createBoxStatement } from '../src/boxes';
 import { intakeStatements } from '../src/graph-statements';

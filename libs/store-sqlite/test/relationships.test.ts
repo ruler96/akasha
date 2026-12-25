@@ -18,7 +18,7 @@ import { ownerMergeStatements } from '../src/entity-merge-statements';
 
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 type Row = Record<string, unknown>;
 

@@ -3,13 +3,13 @@ import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, systemClock } from '@a
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { SoftwareAuthenticator } from '../test/software-authenticator';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
-import { wranglerExecuteArguments } from './invite-command';
+import { serverDatabaseOf } from './adapters/server-tooling';
 import { readFlagValue } from './flags';
-import { httpFetchOf, packageRunnerOf } from './adapters/node-adapters';
+import { httpFetchOf } from './adapters/node-adapters';
 import { testRandom } from '../test/system-random';
 
 const httpFetch = httpFetchOf();
-const packageRunner = packageRunnerOf();
+const serverDatabase = serverDatabaseOf();
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
 const CONFIRMED_CALLBACK_HOST = '127.0.0.1';
@@ -84,7 +84,7 @@ function createLocalOwner({
     createdAt: new Date(systemClock.now()).toISOString(),
   };
   const statement = isNewOwner ? ownerStatements({ ...passkey, displayName: LOCAL_DISPLAY_NAME }) : passkeyStatementOf(passkey);
-  packageRunner.runSync({ args: wranglerExecuteArguments({ statement, isRemote: false, persistTo }) });
+  serverDatabase.execute({ statement, isRemote: false, persistTo });
 }
 
 async function registerClient({ origin }: { origin: string }): Promise<string> {

@@ -16,8 +16,8 @@ import {
 import { intakeStatements } from '../src/graph-statements';
 import { CAREER_BOX, CLIENT_BOX, OLD_BOX, boxIdBySlug, seedBoxes, type BoxSeed } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
-import { sqlRoleReadModel } from '../src';
+import { NodeSqliteDatabase } from './node-sqlite-database';
+import { sqlRoleReadModel, sqlSplitRepository } from '../src';
 
 const TEXT = 'First line of the source\nSecond line with details\nThird line closes it';
 const PAGE = 20;
@@ -59,7 +59,14 @@ function read({
   offset?: number;
   limit?: number;
 }): Promise<SourcePage | null> {
-  return readSourcePage({ database, roleReadModel: sqlRoleReadModel({ database }), scope, sourceId, offset, limit });
+  return readSourcePage({
+    splitRepository: sqlSplitRepository({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
+    scope,
+    sourceId,
+    offset,
+    limit,
+  });
 }
 
 beforeEach(async () => {
@@ -169,7 +176,7 @@ describe('reading a source guided by terms', () => {
   it('finds a match past the first page of a long source and reports the total length', async () => {
     await seedSource({ sourceId: 'source-long', box: CAREER_BOX, text: LONG_TEXT });
     const reading = await readSourcePassages({
-      database,
+      splitRepository: sqlSplitRepository({ database }),
       roleReadModel: sqlRoleReadModel({ database }),
       scope: scopeOf({ role: AgentRole.Owner }),
       sourceId: 'source-long',
@@ -202,7 +209,7 @@ describe('reading a source guided by terms', () => {
   ])('%s reads passages only of what its scope allows, and unknown ids look the same', async (_description, scope, readable) => {
     const sourceIds = ['source-career', 'source-client', 'source-old', 'source-unknown'];
     const entries = await readSourcesPassages({
-      database,
+      splitRepository: sqlSplitRepository({ database }),
       roleReadModel: sqlRoleReadModel({ database }),
       scope,
       sourceIds,
@@ -216,7 +223,7 @@ describe('reading a source guided by terms', () => {
   it('marks a superseded source and carries title, box and dates of every source', async () => {
     await database.run({ sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: ['source-client', 'source-career'] });
     const entries = await readSourcesPassages({
-      database,
+      splitRepository: sqlSplitRepository({ database }),
       roleReadModel: sqlRoleReadModel({ database }),
       scope: scopeOf({ role: AgentRole.Owner }),
       sourceIds: ['source-career'],
@@ -241,14 +248,14 @@ describe('reading a source guided by terms', () => {
     await database.run({ sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: ['source-client', 'source-career'] });
     const page = await read({ scope, sourceId: 'source-career' });
     const passages = await readSourcePassages({
-      database,
+      splitRepository: sqlSplitRepository({ database }),
       roleReadModel: sqlRoleReadModel({ database }),
       scope,
       sourceId: 'source-career',
       terms: ['details'],
     });
     const [entry] = await readSourcesPassages({
-      database,
+      splitRepository: sqlSplitRepository({ database }),
       roleReadModel: sqlRoleReadModel({ database }),
       scope,
       sourceIds: ['source-career'],
@@ -265,7 +272,7 @@ describe('reading a source guided by terms', () => {
       sources.map((sourceId) => seedSource({ sourceId, box: CAREER_BOX, text: `${LONG_TEXT.replaceAll('vendor', 'zeta')}\nzeta` })),
     );
     const entries = await readSourcesPassages({
-      database,
+      splitRepository: sqlSplitRepository({ database }),
       roleReadModel: sqlRoleReadModel({ database }),
       scope: scopeOf({ role: AgentRole.Owner }),
       sourceIds: sources,
@@ -279,7 +286,7 @@ describe('reading a source guided by terms', () => {
 
   it('answers the same reading for a repeated id once', async () => {
     const entries = await readSourcesPassages({
-      database,
+      splitRepository: sqlSplitRepository({ database }),
       roleReadModel: sqlRoleReadModel({ database }),
       scope: scopeOf({ role: AgentRole.Owner }),
       sourceIds: ['source-career', 'source-career'],
