@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EdgeConfidence, EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
+import { EdgeConfidence, EdgeExtractionFailureReason, edgePromptOf, RelationKind, VerificationLanguage } from '@akasha/core';
 import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from '../constants';
 import { OpenRouterFinishReason } from '../openrouter-enums';
 import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
@@ -53,13 +53,13 @@ function extractorWith({ respond }: { respond: () => Response }) {
 
 function extractionOf({ respond }: { respond: () => Response }) {
   const { extractor } = extractorWith({ respond });
-  return extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+  return extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, instructions: edgePromptOf() });
 }
 
 describe('OpenRouter edge extractor', () => {
   it('allows the answer room for a long edge list, reasoning tokens included', async () => {
     const { extractor, requests } = extractorWith({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
-    await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, instructions: edgePromptOf() });
     expect(JSON.parse(String(requests[0]?.init.body))).toMatchObject({ max_tokens: 8192 });
   });
 
@@ -69,6 +69,7 @@ describe('OpenRouter edge extractor', () => {
     await openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl, fetcher }).extract({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
+      instructions: edgePromptOf(),
     });
     expect(requests.map((request) => request.url)).toEqual([`${baseUrl}${OPENROUTER_CHAT_COMPLETIONS_PATH}`]);
   });
@@ -94,7 +95,7 @@ describe('OpenRouter edge extractor', () => {
 
   it('sends the pinned model, a strict json schema, the data policy and the bearer key to the OpenRouter endpoint', async () => {
     const { extractor, requests } = extractorWith({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
-    await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, instructions: edgePromptOf() });
     const [request] = requests;
     expect(request?.url).toBe(`${BASE_URL}${OPENROUTER_CHAT_COMPLETIONS_PATH}`);
     expect(new Headers(request?.init.headers).get('authorization')).toBe(`Bearer ${API_KEY}`);
@@ -129,14 +130,14 @@ describe('OpenRouter edge extractor', () => {
       fetcher: (async () => {
         throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
       }) as typeof fetch,
-    }).extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    }).extract({ text: TEXT, language: VerificationLanguage.Portuguese, instructions: edgePromptOf() });
     const network = await openRouterEdgeExtractorOf({
       apiKey: API_KEY,
       baseUrl: BASE_URL,
       fetcher: (async () => {
         throw new TypeError('fetch failed');
       }) as typeof fetch,
-    }).extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    }).extract({ text: TEXT, language: VerificationLanguage.Portuguese, instructions: edgePromptOf() });
     expect(timeout).toEqual({ reason: EdgeExtractionFailureReason.Timeout, costUsd: 0, invalidPath: null });
     expect(network).toEqual({ reason: EdgeExtractionFailureReason.Unavailable, costUsd: 0, invalidPath: null });
     expect(JSON.stringify([timeout, network])).not.toContain(API_KEY);
@@ -203,7 +204,7 @@ describe('OpenRouter edge extractor failures', () => {
         return completionOf({ content: VALID_CONTENT, costUsd: COST_USD });
       },
     });
-    const result = await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    const result = await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, instructions: edgePromptOf() });
     expect(requests).toHaveLength(2);
     expect(result).toMatchObject({ costUsd: 2 * COST_USD });
     expect(result).not.toHaveProperty('reason');
@@ -213,7 +214,7 @@ describe('OpenRouter edge extractor failures', () => {
     const { extractor, requests } = extractorWith({
       respond: () => new Response(JSON.stringify({ choices: [], usage: { cost: COST_USD } }), { status: 200 }),
     });
-    const result = await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    const result = await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, instructions: edgePromptOf() });
     expect(requests).toHaveLength(2);
     expect(result).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 2 * COST_USD, invalidPath: 'choices' });
   });

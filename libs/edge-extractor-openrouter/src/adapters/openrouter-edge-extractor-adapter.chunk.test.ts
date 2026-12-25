@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { ChunkKind, EdgeConfidence, EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
+import {
+  chunkEdgePromptOf,
+  ChunkKind,
+  chunkKindPromptOf,
+  EdgeConfidence,
+  EdgeExtractionFailureReason,
+  JUDGED_CHUNK_KINDS,
+  RelationKind,
+  VerificationLanguage,
+} from '@akasha/core';
 import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from '../constants';
 import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from './openrouter-edge-extractor-adapter';
 import {
@@ -25,7 +34,14 @@ const VALID_CONTENT = JSON.stringify({ kind: ChunkKind.PersonalNote, edges: [EDG
 function extractionOf({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
   const extractor = openRouterChunkEdgeExtractorOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
-  return { outcome: extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese }), requests };
+  return {
+    outcome: extractor.extract({
+      text: TEXT,
+      language: VerificationLanguage.Portuguese,
+      instructions: chunkEdgePromptOf({ chunkKinds: JUDGED_CHUNK_KINDS }),
+    }),
+    requests,
+  };
 }
 
 describe('OpenRouter chunk edge extractor', () => {
@@ -140,7 +156,7 @@ describe('OpenRouter chunk edge extractor', () => {
 function judgmentOf({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
   const judge = openRouterChunkKindJudgeOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
-  return { outcome: judge.judge({ text: TEXT }), requests };
+  return { outcome: judge.judge({ text: TEXT, instructions: chunkKindPromptOf({ chunkKinds: JUDGED_CHUNK_KINDS }) }), requests };
 }
 
 describe('OpenRouter chunk kind judge', () => {

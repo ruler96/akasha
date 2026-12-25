@@ -30,7 +30,6 @@ import {
   ROOT_INVALID_PATH,
 } from '../constants';
 import { CHUNK_EDGE_RESPONSE_JSON_SCHEMA, CHUNK_KIND_RESPONSE_JSON_SCHEMA, EDGE_RESPONSE_JSON_SCHEMA } from '../edge-response';
-import { chunkEdgePromptOf, chunkKindPromptOf, edgePromptOf } from '../edge-extraction.prompt';
 import {
   OpenRouterDataCollection,
   OpenRouterFinishReason,
@@ -172,7 +171,7 @@ export function openRouterEdgeExtractorOf({
   fetcher?: typeof fetch;
 }): EdgeExtractor {
   return {
-    extract: async ({ text }): Promise<EdgeExtraction | EdgeExtractionFailure> => {
+    extract: async ({ text, instructions }): Promise<EdgeExtraction | EdgeExtractionFailure> => {
       const completion = await openRouterCompletionOf({
         apiKey,
         baseUrl,
@@ -180,7 +179,7 @@ export function openRouterEdgeExtractorOf({
         model: OPENROUTER_EDGE_MODEL,
         maxTokens: OPENROUTER_EDGE_MAX_TOKENS,
         messages: [
-          { role: 'system', content: edgePromptOf() },
+          { role: 'system', content: instructions },
           { role: 'user', content: text },
         ],
         responseFormat: EDGE_RESPONSE_JSON_SCHEMA,
@@ -204,7 +203,7 @@ export function openRouterChunkEdgeExtractorOf({
 }): ChunkEdgeExtractor {
   return {
     identity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
-    extract: async ({ text }): Promise<ChunkEdgeExtraction | EdgeExtractionFailure> => {
+    extract: async ({ text, instructions }): Promise<ChunkEdgeExtraction | EdgeExtractionFailure> => {
       const completion = await openRouterCompletionOf({
         apiKey,
         baseUrl,
@@ -212,7 +211,7 @@ export function openRouterChunkEdgeExtractorOf({
         model: OPENROUTER_EDGE_MODEL,
         maxTokens: OPENROUTER_EDGE_MAX_TOKENS,
         messages: [
-          { role: 'system', content: chunkEdgePromptOf() },
+          { role: 'system', content: instructions },
           { role: 'user', content: text },
         ],
         responseFormat: CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
@@ -236,7 +235,7 @@ export function openRouterChunkKindJudgeOf({
 }): ChunkKindJudge {
   return {
     identity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_KIND_JUDGE_PROMPT_VERSION },
-    judge: async ({ text }): Promise<ChunkKindJudgment | EdgeExtractionFailure> => {
+    judge: async ({ text, instructions }): Promise<ChunkKindJudgment | EdgeExtractionFailure> => {
       const completion = await openRouterCompletionOf({
         apiKey,
         baseUrl,
@@ -244,7 +243,7 @@ export function openRouterChunkKindJudgeOf({
         model: OPENROUTER_EDGE_MODEL,
         maxTokens: OPENROUTER_JUDGE_MAX_TOKENS,
         messages: [
-          { role: 'system', content: chunkKindPromptOf() },
+          { role: 'system', content: instructions },
           { role: 'user', content: text },
         ],
         responseFormat: CHUNK_KIND_RESPONSE_JSON_SCHEMA,

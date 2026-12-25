@@ -1,7 +1,8 @@
-import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind';
+import { allKindsIgnored, injectionSignalOf, JUDGED_CHUNK_KINDS, type ChunkKind } from './chunk-kind';
 import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgment, type ChunkJudgmentRepository } from './chunk-judgment';
 import { redactedTextOf, screenedEdgesOf, splitWindowOf, textWindowsOf, type ProposedEdge } from './edge-extraction';
 import { EDGE_SPLIT_MAX_DEPTH } from './constants';
+import { chunkEdgePromptOf, chunkKindPromptOf } from './edge-extraction.prompt';
 import {
   EdgeExtractionFailureReason,
   isEdgeExtractionFailure,
@@ -122,7 +123,7 @@ export async function judgeSourceChunksOf({
     };
     const stored = await judgments.find(key);
     if (stored !== null) return { judgment: stored, edges: [], rejections: [], costUsd: 0, isNew: false };
-    const result = await judge.judge({ text: chunk.window });
+    const result = await judge.judge({ text: chunk.window, instructions: chunkKindPromptOf({ chunkKinds: JUDGED_CHUNK_KINDS }) });
     if (isEdgeExtractionFailure(result)) return result;
     return {
       judgment: {
@@ -140,7 +141,7 @@ export async function judgeSourceChunksOf({
   };
 
   const extractWindow = async ({ window, depth }: { window: string; depth: number }): Promise<ScreenedWindow | EdgeExtractionFailure> => {
-    const result = await extractor.extract({ text: window, language });
+    const result = await extractor.extract({ text: window, language, instructions: chunkEdgePromptOf({ chunkKinds: JUDGED_CHUNK_KINDS }) });
     if (!isEdgeExtractionFailure(result)) {
       const screened = screenedEdgesOf({ edges: result.edges, window });
       return {

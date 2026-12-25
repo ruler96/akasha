@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EdgeConfidence, JUDGED_CHUNK_KINDS, VerificationLanguage, isEdgeExtractionFailure } from '@akasha/core';
+import {
+  chunkEdgePromptOf,
+  chunkKindPromptOf,
+  EdgeConfidence,
+  edgePromptOf,
+  isEdgeExtractionFailure,
+  JUDGED_CHUNK_KINDS,
+  VerificationLanguage,
+} from '@akasha/core';
 import {
   openRouterChunkEdgeExtractorOf,
   openRouterChunkKindJudgeOf,
@@ -18,6 +26,7 @@ describe.skipIf(API_KEY === undefined)('OpenRouter edge extractor live contract'
     const outcome = await openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).extract({
       text: LIVE_TEXT,
       language: VerificationLanguage.Portuguese,
+      instructions: edgePromptOf(),
     });
     expect(outcome).toMatchObject({ edges: expect.any(Array), costUsd: expect.any(Number) });
     if (!('edges' in outcome)) throw new Error('the live call failed');
@@ -32,6 +41,7 @@ describe.skipIf(API_KEY === undefined)('OpenRouter chunk edge extractor live con
     const outcome = await openRouterChunkEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).extract({
       text: LIVE_TEXT,
       language: VerificationLanguage.Portuguese,
+      instructions: chunkEdgePromptOf({ chunkKinds: JUDGED_CHUNK_KINDS }),
     });
     if (isEdgeExtractionFailure(outcome)) throw new Error(`the live call failed: ${outcome.reason}`);
     expect(JUDGED_CHUNK_KINDS).toContain(outcome.kind);
@@ -43,7 +53,10 @@ describe.skipIf(API_KEY === undefined)('OpenRouter chunk edge extractor live con
 describe.skipIf(API_KEY === undefined)('OpenRouter chunk kind judge live contract', () => {
   it('judges one chunk with a judged kind within the cost cap', async () => {
     if (API_KEY === undefined) throw new Error('OPENROUTER_API_KEY is required for the live contract');
-    const outcome = await openRouterChunkKindJudgeOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).judge({ text: LIVE_TEXT });
+    const outcome = await openRouterChunkKindJudgeOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).judge({
+      text: LIVE_TEXT,
+      instructions: chunkKindPromptOf({ chunkKinds: JUDGED_CHUNK_KINDS }),
+    });
     if (isEdgeExtractionFailure(outcome)) throw new Error(`the live call failed: ${outcome.reason}`);
     expect(JUDGED_CHUNK_KINDS).toContain(outcome.kind);
     expect(outcome.costUsd).toBeLessThanOrEqual(LIVE_CALL_COST_CAP_USD);
@@ -56,6 +69,7 @@ describe.skipIf(API_KEY === undefined)('OpenRouter chunk edge dates and confiden
     const outcome = await openRouterChunkEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).extract({
       text: LIVE_DATED_TEXT,
       language: VerificationLanguage.Portuguese,
+      instructions: chunkEdgePromptOf({ chunkKinds: JUDGED_CHUNK_KINDS }),
     });
     if (isEdgeExtractionFailure(outcome)) throw new Error(`the live call failed: ${outcome.reason}`);
     expect(outcome.costUsd).toBeLessThanOrEqual(LIVE_CALL_COST_CAP_USD);

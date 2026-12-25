@@ -46,18 +46,34 @@ export type ChunkJudgmentIdentity = { model: string; promptVersion: string };
 
 export type ChunkEdgeExtractor = {
   identity: ChunkJudgmentIdentity;
-  extract: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<ChunkEdgeExtraction | EdgeExtractionFailure>;
+  extract: ({
+    text,
+    language,
+    instructions,
+  }: {
+    text: string;
+    language: VerificationLanguage;
+    instructions: string;
+  }) => Promise<ChunkEdgeExtraction | EdgeExtractionFailure>;
 };
 
 export type ChunkKindJudgment = { kind: ChunkKind; costUsd: number };
 
 export type ChunkKindJudge = {
   identity: ChunkJudgmentIdentity;
-  judge: ({ text }: { text: string }) => Promise<ChunkKindJudgment | EdgeExtractionFailure>;
+  judge: ({ text, instructions }: { text: string; instructions: string }) => Promise<ChunkKindJudgment | EdgeExtractionFailure>;
 };
 
 export type EdgeExtractor = {
-  extract: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<EdgeExtraction | EdgeExtractionFailure>;
+  extract: ({
+    text,
+    language,
+    instructions,
+  }: {
+    text: string;
+    language: VerificationLanguage;
+    instructions: string;
+  }) => Promise<EdgeExtraction | EdgeExtractionFailure>;
 };
 
 export function isEdgeExtractionFailure<T extends object>(result: T | EdgeExtractionFailure): result is EdgeExtractionFailure {
