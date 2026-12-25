@@ -1,7 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { Random } from '@akasha/core';
+import { createCodeChallenge, createState, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { createCodeChallenge, createState } from './code-challenge';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const MINIMUM_VERIFIER_LENGTH = 43;

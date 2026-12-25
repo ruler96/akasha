@@ -14,7 +14,7 @@ import {
   type Fetcher,
 } from '@akasha/client';
 import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
-import type { Keychain, StoredCredentials } from './keychain';
+import type { Keychain, StoredCredentials } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';

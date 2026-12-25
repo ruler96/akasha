@@ -1,7 +1,7 @@
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import type { Keychain } from './keychain';
+import type { Keychain } from '@akasha/core';
 import { runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
 import { type BoxDefinition } from './import-boxes';

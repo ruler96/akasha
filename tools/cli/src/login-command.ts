@@ -9,9 +9,8 @@ import {
 import { parseArgs } from 'node:util';
 import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './auth-constants';
 import type { StartCallbackServer } from './callback-server';
-import { createCodeChallenge, createState } from './code-challenge';
 import { Command } from './constants';
-import type { Keychain } from './keychain';
+import { createCodeChallenge, createState, type Keychain } from '@akasha/core';
 import type { SessionLock } from './session-lock';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, outputTemplateOf, type Random, type RecordDigestPort } from '@akasha/core';

@@ -290,3 +290,6 @@ export const KEYFRAME_END_MARGIN_SECONDS = 1;
 export const KEYFRAME_MAX_COUNT = 40;
 
 export const LOOPBACK_HOST = '127.0.0.1';
+
+export const OAUTH_STATE_BYTES = 16;
+export const CODE_VERIFIER_BYTES = 32;

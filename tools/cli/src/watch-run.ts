@@ -1,7 +1,7 @@
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem, RecordDigestPort } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import type { Keychain } from './keychain';
+import type { Keychain } from '@akasha/core';
 import type { VerifyCostEstimator } from './import-command';
 import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';

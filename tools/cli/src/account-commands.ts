@@ -5,7 +5,7 @@ import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory, RecordDigestPort } from '@akasha/core';
-import type { Keychain } from './keychain';
+import type { Keychain } from '@akasha/core';
 import type { StartCallbackServer } from './callback-server';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';

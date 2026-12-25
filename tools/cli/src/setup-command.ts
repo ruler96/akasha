@@ -14,7 +14,7 @@ import { completedOf } from '@akasha/media-preparer';
 import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandRunner } from '@akasha/core';
 import { Command } from './constants';
-import type { Keychain } from './keychain';
+import type { Keychain } from '@akasha/core';
 import { runLogin } from './login-command';
 import { hasSession, openSession } from './session';
 import type { SessionLock } from './session-lock';
