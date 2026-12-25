@@ -112,14 +112,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/verification-language.ts",
-    "rule": "locale",
-    "detail": "pt-BR",
-    "area": "core",
-    "adr": "0038",
-    "removedBy": "L6"
-  },
-  {
     "file": "libs/core/test/client-harness.test.ts",
     "rule": "import",
     "detail": "node:fs",
