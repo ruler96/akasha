@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { JEV_DOMAIN_QUESTION_PREFIX, JEV_MODEL } from '../constants';
 import { Domain, Sensitivity, type VerificationDecision, type VerificationQuestionTexts, verificationDecisionOf } from '@akasha/core';
-import { JevQuestion, JevQuestionType } from './jev-questions';
+import { JevQuestion, JevQuestionType } from '../constants';
 
 type NoulQuestion = { type: JevQuestionType.Noul; instructions: string };
 
