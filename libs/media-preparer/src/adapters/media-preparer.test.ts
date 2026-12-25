@@ -26,7 +26,8 @@ import {
 import { magickImageConverter, sipsImageConverter } from './image-converters';
 const MIDDLE_CHANNEL_MIN = 150;
 import { KEYFRAME_INTERVAL_SECONDS, KEYFRAME_MAX_COUNT, keyframeTimesOf } from '@akasha/core';
-import { createMediaPreparation, createMediaPreparer, type MediaPreparer } from './media-preparer';
+import { createMediaPreparation, createMediaPreparer } from './media-preparer';
+import type { MediaPreparer } from '../media-preparer-port';
 import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
 
 const SUCCESS_STATUS = 0;

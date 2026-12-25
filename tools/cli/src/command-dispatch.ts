@@ -4,7 +4,7 @@ import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG, VERSION_FLAG } from './c
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
-import { processLockOf } from './session';
+import { environmentLockOf } from './session';
 import { parseCommandLine, runExport } from './export-command';
 import { watchCommand } from './watch-run';
 import { ImportSourceKind, importReportLines, parseImportCommandLine, planImport, prepareImport, statePathOf } from './import-command';
@@ -83,13 +83,7 @@ async function restoreCommand({
         statePath,
         progress,
         fileSystem: dependencies.fileSystem,
-        lock: processLockOf({
-          environment: dependencies.environment,
-          clock: dependencies.clock,
-          random: dependencies.random,
-          fileSystem: dependencies.fileSystem,
-          homeDirectory: dependencies.homeDirectory,
-        }),
+        lock: environmentLockOf({ environment: dependencies.environment, processLock: dependencies.lock }),
       });
     },
   });

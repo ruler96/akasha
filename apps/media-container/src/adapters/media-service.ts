@@ -21,8 +21,9 @@ import {
   START_BODY_MAX_BYTES,
   UPLOAD_MAX_BYTES,
 } from '../constants';
-import type { MediaServer } from '../media-server';
-import { isTilesRequest, routeUrlOf, startRequestGuardOf, type StartRequest } from '../media-rules';
+import type { MediaServer } from '../media-server-port';
+import { isTilesRequest, routeUrlOf, startRequestGuardOf } from '../media-rules';
+import type { StartRequest } from '../types/media-rules.types';
 
 const isStartRequest = startRequestGuardOf({ firstPage: PDF_FIRST_PAGE });
 
