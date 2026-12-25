@@ -1,7 +1,9 @@
 import { CHARACTERS_PER_TOKEN, sanitizeTextOf, sliceTextOf, VERIFIER_CHARACTER_LIMIT, type VerificationQuestionTexts } from '@akasha/core';
-import { buildJevBody, type JevBody } from './jev';
+import { buildJevBody } from './jev';
+import type { JevBody } from '../types/jev.types';
 import { estimateJevCostUsd } from './typesafe';
 import { jevCostUsd } from './typesafe';
+import type { VerifiableItem } from '../types/verification-cost.types';
 
 export function verifierBodyOf({
   text,
@@ -33,8 +35,6 @@ export function verificationRequestCostUsd({
     .map((text) => estimateJevCostUsd({ body: verifierBodyOf({ text, questionTexts, characterLimit: VERIFIER_CHARACTER_LIMIT }) }))
     .reduce((sum, cost) => sum + cost, 0);
 }
-
-export type VerifiableItem = { verify: boolean; textLength: number };
 
 export function estimateVerifyUsd({ items }: { items: VerifiableItem[] }): number {
   return verificationCostUsd({ textLengths: items.filter((item) => item.verify).map((item) => item.textLength) });

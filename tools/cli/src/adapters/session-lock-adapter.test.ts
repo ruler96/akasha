@@ -1,11 +1,19 @@
 import { systemClock } from '@akasha/core';
 import { dirname } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { createLockWorkspace } from '../test/fakes/fake-session-lock';
-import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
-import { createFileLock, createProcessLock } from './session-lock';
-import { fakeRandom } from '../test/fakes/fake-random';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { brainConnectionOf } from '../../test/adapters/brain-connection';
+import { createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../../test/fakes/fake-auth-server';
+import { createFakeKeychain } from '../../test/fakes/fake-keychain';
+import { openSession } from '../session';
+import { homedir } from 'node:os';
+import { environmentLockOf } from '../session';
+import { fakeEnvironmentOf } from '../../test/fakes/fake-environment';
+import { createLockWorkspace } from '../../test/fakes/fake-session-lock';
+import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';
+import { SymlinkPolicy, WriteDisposition, type FileSystem, type SessionLock } from '@akasha/core';
+import { createFileLock, createProcessLock } from './session-lock-adapter';
+import { fakeRandom } from '../../test/fakes/fake-random';
+import { nodePauseOf, nodeRepeatOf } from './node-adapters';
 
 const SHORT_RETRY_MILLISECONDS = 5;
 const SHORT_TIMEOUT_MILLISECONDS = 100;
@@ -44,6 +52,8 @@ describe('session lock', () => {
   it('writes the holder token from the injected random source', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: { uuid: () => 'injected-holder', fraction: () => 0, bytes: ({ length }) => new Uint8Array(length) },
@@ -54,7 +64,14 @@ describe('session lock', () => {
 
   it('holds the lock file while the work runs and removes it afterwards', async () => {
     const { fileSystem, path } = await createLockWorkspace();
-    const lock = createFileLock({ fileSystem, clock: systemClock.now, random: fakeRandom, path });
+    const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
+      fileSystem,
+      clock: systemClock.now,
+      random: fakeRandom,
+      path,
+    });
     const insideWork = await lock.run(() => isPresent({ fileSystem, path }));
     expect(insideWork).toBe(true);
     expect(await isPresent({ fileSystem, path })).toBe(false);
@@ -62,7 +79,14 @@ describe('session lock', () => {
 
   it('removes the lock file when the work fails', async () => {
     const { fileSystem, path } = await createLockWorkspace();
-    const lock = createFileLock({ fileSystem, clock: systemClock.now, random: fakeRandom, path });
+    const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
+      fileSystem,
+      clock: systemClock.now,
+      random: fakeRandom,
+      path,
+    });
     await expect(lock.run(() => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
     expect(await isPresent({ fileSystem, path })).toBe(false);
   });
@@ -70,6 +94,8 @@ describe('session lock', () => {
   it('makes a second runner wait until the first one is done', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const first = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -77,6 +103,8 @@ describe('session lock', () => {
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
     });
     const second = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -106,6 +134,8 @@ describe('session lock', () => {
   it('does not take over a lock whose owner is still working past the stale window', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const first = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -114,6 +144,8 @@ describe('session lock', () => {
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
     });
     const second = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -143,6 +175,8 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -155,7 +189,14 @@ describe('session lock', () => {
 
   it('tells the work it did not take over a free lock and how long it waited', async () => {
     const { fileSystem, path } = await createLockWorkspace();
-    const lock = createFileLock({ fileSystem, clock: systemClock.now, random: fakeRandom, path });
+    const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
+      fileSystem,
+      clock: systemClock.now,
+      random: fakeRandom,
+      path,
+    });
     expect(await lock.run(async (acquisition) => acquisition)).toEqual({ waitedMilliseconds: expect.any(Number), isTakenOver: false });
   });
 
@@ -165,6 +206,8 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -179,6 +222,8 @@ describe('session lock', () => {
     const { fileSystem, path } = await createLockWorkspace();
     await writeTextOf({ fileSystem, path: path, text: '' });
     const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -194,6 +239,8 @@ describe('session lock', () => {
   it('leaves the lock of the successor in place when the old holder finishes after a takeover', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const slow = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -201,6 +248,8 @@ describe('session lock', () => {
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
     });
     const successor = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -237,6 +286,8 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -263,6 +314,8 @@ describe('session lock', () => {
     let mostHolders = 0;
     const runners = Array.from({ length: CONCURRENT_RUNNERS }, () =>
       createFileLock({
+        pause: nodePauseOf(),
+        repeat: nodeRepeatOf(),
         fileSystem,
         clock: systemClock.now,
         random: fakeRandom,
@@ -289,6 +342,8 @@ describe('session lock', () => {
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     await fileSystem.setModifiedTime({ path: `${path}.takeover`, at: longAgo });
     const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -302,6 +357,8 @@ describe('session lock', () => {
 
   it('does not touch the home directory until the lock is used', async () => {
     const lock = createProcessLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem: createFakeFileSystem({ clock: systemClock.now }),
       clock: systemClock.now,
       random: fakeRandom,
@@ -316,6 +373,8 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -332,6 +391,8 @@ describe('session lock', () => {
   it('fails the work when the heartbeat cannot renew the lock', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       clock: systemClock.now,
       random: fakeRandom,
@@ -350,6 +411,8 @@ describe('session lock', () => {
     const { fileSystem, path } = await createLockWorkspace();
     await writeTextOf({ fileSystem, path: path, text: 'dead-holder' });
     const lock = createFileLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
       fileSystem,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
@@ -359,5 +422,93 @@ describe('session lock', () => {
       random: fakeRandom,
     });
     await expect(lock.run(async ({ isTakenOver }) => isTakenOver)).resolves.toBe(true);
+  });
+});
+
+vi.mock('node:os', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:os')>();
+  return { ...original, homedir: vi.fn(original.homedir) };
+});
+
+const TOKEN_ENVIRONMENT = fakeEnvironmentOf({ values: { AKASHA_URL: 'https://akasha.example', AKASHA_TOKEN: 'token-for-tests' } });
+
+describe('environmentLockOf', () => {
+  it('runs the work without touching the home directory when the token comes from the environment', async () => {
+    vi.mocked(homedir).mockImplementationOnce(() => {
+      throw new Error('uv_os_homedir ENOENT');
+    });
+    const processLock = createProcessLock({
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
+      clock: systemClock.now,
+      random: fakeRandom,
+      fileSystem: createFakeFileSystem({ clock: systemClock.now }),
+      homeDirectory: { path: () => null },
+    });
+    await expect(environmentLockOf({ environment: TOKEN_ENVIRONMENT, processLock }).run(async () => 'written')).resolves.toBe('written');
+    expect(vi.mocked(homedir)).not.toHaveBeenCalled();
+  });
+});
+
+describe('the session lock shared by two processes', () => {
+  const HOST = 'akasha.example';
+  const INITIAL_REFRESH_TOKEN = 'refresh-0';
+  let lock: SessionLock;
+
+  beforeEach(async () => {
+    const { fileSystem, path } = await createLockWorkspace();
+    lock = createFileLock({ pause: nodePauseOf(), repeat: nodeRepeatOf(), path, fileSystem, clock: systemClock.now, random: fakeRandom });
+  });
+
+  function signedInKeychain() {
+    const keychain = createFakeKeychain();
+    keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
+    return keychain;
+  }
+
+  it('lets two processes open a session at once without either one reusing the rotated refresh token', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    const sessions = await Promise.all(
+      [1, 2].map(() =>
+        openSession({
+          clock: systemClock.now,
+          lock,
+          environment: fakeEnvironmentOf({ values: {} }),
+          origin: ORIGIN,
+          keychain,
+          fetcher: server.fetcher,
+        }),
+      ),
+    );
+    expect(server.isGrantRevoked()).toBe(false);
+    expect(new Set(sessions.map(({ session }) => session.token)).size).toBe(2);
+    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+  });
+
+  it('keeps the grant alive when two processes refresh after their access tokens expire', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    const opened = await Promise.all(
+      [1, 2].map(() =>
+        openSession({
+          clock: systemClock.now,
+          lock,
+          environment: fakeEnvironmentOf({ values: {} }),
+          origin: ORIGIN,
+          keychain,
+          fetcher: server.fetcher,
+        }),
+      ),
+    );
+    server.revokeAccessTokens();
+    const texts = await Promise.all(
+      opened.map(({ session, fetcher }) => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })),
+    );
+    expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
+    expect(server.isGrantRevoked()).toBe(false);
+    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
   });
 });

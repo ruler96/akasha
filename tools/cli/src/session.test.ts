@@ -1,5 +1,4 @@
-import { systemClock } from '@akasha/core';
-import { nodeRetryAdapters } from './adapters/node-adapters';
+import { KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
 import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, providerFetcherOf, type Fetcher } from '@akasha/client';
 import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -7,8 +6,8 @@ import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGI
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createFakeSessionLog } from '../test/fakes/fake-session-log';
 import { SESSION_LOCK_TIMEOUT_MILLISECONDS, HTTP_OK } from './auth-constants';
-import { KeychainWriteOutcome, LockState } from './session-log';
-import { createSerialLock, createTemporaryLock } from '../test/fakes/fake-session-lock';
+import { createSerialLock } from '../test/fakes/fake-session-lock';
+import { createTemporaryLock } from '../test/adapters/temporary-lock';
 import {
   hasEnvironmentToken,
   hasSession,
@@ -18,7 +17,7 @@ import {
   originOfEnvironment,
   sessionFromEnvironment,
 } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 import { fakeRandom } from '../test/fakes/fake-random';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
@@ -36,7 +35,7 @@ function signedInKeychain() {
 let lock: SessionLock;
 
 beforeEach(async () => {
-  lock = await createTemporaryLock({ clock: systemClock.now, random: fakeRandom });
+  lock = createSerialLock();
 });
 
 describe('session', () => {
@@ -378,7 +377,8 @@ describe('session attempts log and lost responses', () => {
       origin: ORIGIN,
       keychain,
       fetcher: providerFetcherOf({
-        ...nodeRetryAdapters(),
+        clock: systemClock.now,
+        jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
         pause: NO_PAUSE,
       }),
@@ -397,7 +397,8 @@ describe('session attempts log and lost responses', () => {
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: providerFetcherOf({
-        ...nodeRetryAdapters(),
+        clock: systemClock.now,
+        jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
         pause: NO_PAUSE,
       }),
