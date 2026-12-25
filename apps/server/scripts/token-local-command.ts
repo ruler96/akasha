@@ -1,8 +1,16 @@
-import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, type Clock, type RecordDigestPort, type Random } from '@akasha/core';
+import {
+  AgentRole,
+  DEFAULT_TIME_ZONE,
+  PORTUGUESE_LOCALE,
+  type Clock,
+  type PasskeyAuthenticator,
+  type PasskeyAuthenticatorFactory,
+  type RecordDigestPort,
+  type Random,
+} from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
 import { base64UrlOf } from '../src/base64-url';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
-import { SoftwareAuthenticator } from '../test/adapters/software-authenticator';
 import { readFlagValue } from './flags';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
 import type { ServerDatabase } from './script-ports';
@@ -30,6 +38,7 @@ export type LocalTokenPorts = {
   random: Random;
   digest: RecordDigestPort;
   clock: Clock;
+  authenticators: PasskeyAuthenticatorFactory;
 };
 
 export type IssuedToken = {
@@ -87,7 +96,7 @@ function createLocalOwner({
   isNewOwner,
 }: {
   ports: LocalTokenPorts;
-  authenticator: SoftwareAuthenticator;
+  authenticator: PasskeyAuthenticator;
   ownerId: string;
   persistTo: string | null;
   isNewOwner: boolean;
@@ -131,7 +140,7 @@ async function requestAuthorizationCode({
   clientId: string;
   challenge: string;
   role: AgentRole;
-  authenticator: SoftwareAuthenticator;
+  authenticator: PasskeyAuthenticator;
 }): Promise<string> {
   const parameters = new URLSearchParams({
     response_type: 'code',
@@ -154,7 +163,6 @@ async function requestAuthorizationCode({
     challenge: options.challenge,
     relyingPartyId: new URL(origin).hostname,
     origin,
-    flaws: {},
   });
   const response = await ports.httpFetch(`${origin}${AUTHORIZE_ROUTE}?${parameters.toString()}`, {
     method: 'POST',
@@ -181,7 +189,7 @@ async function issueToken({
   existingOwnerId: string | null;
 }): Promise<IssuedToken> {
   const ownerId = existingOwnerId === null ? ports.random.uuid() : existingOwnerId;
-  const authenticator = await SoftwareAuthenticator.create({ ownerId });
+  const authenticator = await ports.authenticators.create({ ownerId });
   createLocalOwner({ ports, authenticator, ownerId, persistTo, isNewOwner: existingOwnerId === null });
   const resource = `${origin}${RESOURCE_ROUTE}`;
   const clientId = await registerClient({ ports, origin });
