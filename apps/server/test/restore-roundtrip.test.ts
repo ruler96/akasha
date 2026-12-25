@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { testEnvironment, runInTestObject, testWorker } from './adapters/test-worker';
+import { testEnvironment, runInTestObject, runTestObjectAlarm, testWorker } from './adapters/test-worker';
 import {
   AgentRole,
   CURRENT_EXPORT_FORMAT,
@@ -32,7 +32,7 @@ import { z } from 'zod';
 import { MEDIA_ROUTE } from '../src/constants';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { serverRecordDigest } from '../src/sha256-hex';
-import { queryBrain, withBrain } from './adapters/brain';
+import { brainOf, queryBrain, withBrain } from './adapters/brain';
 import { callProtocol, callTool, listTools, obtainToken, ORIGIN_ADDRESS, toolContent, toolError, type ProtocolResponse } from './client';
 import { defaultBoxIdOf } from './default-boxes';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
@@ -61,8 +61,6 @@ const RENDITION_SHA = createHash('sha256').update(RENDITION_BYTES).digest('hex')
 const RENDITION_MIME = 'image/jpeg';
 const RENDITION_AT = '2026-12-01T00:00:00.000Z';
 const RENDERED_SOURCE_REFERENCE = 'notion:roadmap';
-const MAX_BACKFILL_POLLS = 200;
-const BACKFILL_POLL_MILLISECONDS = 50;
 const BATCH_SIZE = 5;
 const UNSUPPORTED_EXPORT_VERSION = 3;
 const EXPORT_PAGE_LIMIT = 7;
@@ -533,15 +531,6 @@ async function pendingSourcesOf({ token }: { token: string }): Promise<number> {
   return status.vectorBackfill.pendingSources;
 }
 
-async function pendingSourcesAfterBackfill({ token }: { token: string }): Promise<number> {
-  return Array.from({ length: MAX_BACKFILL_POLLS }).reduce<Promise<number>>(async (previous, _, index) => {
-    const current = await previous;
-    if (current === 0 || index === MAX_BACKFILL_POLLS - 1) return current;
-    await new Promise((resolve) => setTimeout(resolve, BACKFILL_POLL_MILLISECONDS));
-    return pendingSourcesOf({ token });
-  }, pendingSourcesOf({ token }));
-}
-
 async function restoreAll({
   token,
   records,
@@ -643,7 +632,8 @@ describe('restore_records', () => {
     const targetToken = await tokenOf({ owner: target });
     await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
 
-    expect(await pendingSourcesAfterBackfill({ token: targetToken })).toBe(0);
+    await runTestObjectAlarm(brainOf({ owner: target }));
+    expect(await pendingSourcesOf({ token: targetToken })).toBe(0);
   });
 
   it('restores merge redirects and candidates to the same survivor, and never reuses a dead entity id', async () => {
