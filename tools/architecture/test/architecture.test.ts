@@ -172,6 +172,32 @@ describe('deep import adapters only rule', () => {
     expect(compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles })).toEqual([]);
   });
 
+  it('finds the entry points of an esbuild build call, a joined path relative to its source directory', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts'), join(DOCKER_DIRECTORY, 'tcp-forwarder.ts')], bundle: true });",
+      },
+    ];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([
+      'tools/cli/docker/scenarios.ts',
+      'tools/cli/docker/tcp-forwarder.ts',
+    ]);
+  });
+
+  it('finds a string entry point of an esbuild build call relative to its package', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "build({ entryPoints: ['src/worker.ts'], bundle: true });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual(['apps/planted/src/worker.ts']);
+  });
+
+  it('ignores a property named entryPoints that is not an array of entries', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "configure({ entryPoints: planted, label: 'src/worker.ts' });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([]);
+  });
+
   it('finds the entry points of a package from its scripts, bin and main, and of a wrangler config from its main', () => {
     const manifests = [
       {

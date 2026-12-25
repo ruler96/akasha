@@ -444,6 +444,28 @@ function bundlerEntriesOf({ file, text, manifests }: ManifestEntry & { manifests
   });
 }
 
+const ESBUILD_ENTRY_POINTS_PROPERTY = 'entryPoints';
+const PATH_JOIN_FUNCTION = 'join';
+
+function entryPointFileOf({ element, file, packageDir }: { element: ts.Expression; file: string; packageDir: string }): string[] {
+  if (ts.isStringLiteral(element)) return [posix.normalize(posix.join(packageDir, element.text))];
+  if (!ts.isCallExpression(element) || !ts.isIdentifier(element.expression) || element.expression.text !== PATH_JOIN_FUNCTION) return [];
+  const target = element.arguments.at(-1);
+  if (target === undefined || !ts.isStringLiteral(target)) return [];
+  return [posix.normalize(posix.join(dirname(file), target.text))];
+}
+
+function esbuildEntryPointsOf({ file, text, manifests }: ManifestEntry & { manifests: ManifestEntry[] }): string[] {
+  const packageDir = manifestDirectoryOf({ file, manifests });
+  return descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => {
+    if (!ts.isPropertyAssignment(node) || !ts.isIdentifier(node.name) || node.name.text !== ESBUILD_ENTRY_POINTS_PROPERTY) return [];
+    if (!ts.isArrayLiteralExpression(node.initializer)) return [];
+    return node.initializer.elements
+      .flatMap((element) => entryPointFileOf({ element, file, packageDir }))
+      .filter((target) => target.endsWith('.ts'));
+  });
+}
+
 export function compositionRootsOf({
   manifests,
   wranglerConfigs,
@@ -457,6 +479,7 @@ export function compositionRootsOf({
     ...manifests.flatMap(packageEntriesOf),
     ...wranglerConfigs.flatMap(wranglerEntriesOf),
     ...sourceFiles.flatMap((source) => bundlerEntriesOf({ ...source, manifests })),
+    ...sourceFiles.flatMap((source) => esbuildEntryPointsOf({ ...source, manifests })),
   ];
   return [...new Set(roots)].sort();
 }

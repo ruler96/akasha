@@ -163,13 +163,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/docker/scenarios.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
     "file": "tools/recall-eval/src/commands.ts",
     "rule": "forbidden-api",
     "detail": "process.env",
