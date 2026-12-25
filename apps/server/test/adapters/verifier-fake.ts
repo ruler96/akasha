@@ -1,6 +1,6 @@
 import { Domain, Sensitivity } from '../../../../libs/core/src';
 
-const FAKE_VERIFIER_URL = 'https://api.typesafe.ai/v1/systemone';
+export const FAKE_VERIFIER_URL = 'https://api.typesafe.ai/v1/systemone';
 
 enum FakeQuestionType {
   Noul = 'noul',
