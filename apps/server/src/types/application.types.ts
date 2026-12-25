@@ -9,7 +9,12 @@ export type OAuthRoutes = {
   defaultRoute: (input: { request: Request; oauth: OAuthProviderPort }) => Promise<Response>;
 };
 
-export type OAuthServerInput = { resource: string; origin: string; routes: OAuthRoutes };
+export type OAuthServerInput = {
+  resource: string;
+  origin: string;
+  routes: OAuthRoutes;
+  oversizedRegistrationDescriptionOf: (input: { clientMetadata: unknown }) => string | null;
+};
 
 export type OAuthServer = {
   oauth: OAuthProviderPort;

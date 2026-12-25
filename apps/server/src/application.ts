@@ -22,7 +22,7 @@ import { handleOwnerDeletionOperator } from './operator-route';
 import { handleBrainRecoveryOperator } from './brain-recovery-route';
 import { serveMedia } from './media';
 import { serveWithRefreshGuard } from './refresh-reuse';
-import { admitRegistration } from './registration';
+import { admitRegistration, oversizedRegistrationDescriptionOf } from './registration';
 import { boundedRequestOf } from './request-body';
 import { isOwnerRateLimited } from './request-guards';
 import { textResponse } from './responses';
@@ -163,7 +163,12 @@ export async function serveRequest({
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
   const origin = new URL(ports.publicOrigin).origin;
   const resource = `${origin}${RESOURCE_ROUTE}`;
-  const server = oauthServerOf({ resource, origin, routes: routesOf({ ports, clock, random, timingSafeComparer, resource }) });
+  const server = oauthServerOf({
+    resource,
+    origin,
+    routes: routesOf({ ports, clock, random, timingSafeComparer, resource }),
+    oversizedRegistrationDescriptionOf,
+  });
   return serveWithRefreshGuard({
     request: bounded,
     stores: ports.stores,
