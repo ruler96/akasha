@@ -1,6 +1,5 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
 import { systemClock, type BrainConnector } from '@akasha/core';
-import { tmpdir } from 'node:os';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
@@ -35,7 +34,7 @@ const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
 const homeDirectory = nodeHomeDirectoryOf();
 const recordDigest = nodeRecordDigest();
-const temporaryParent = tmpdir();
+const temporaryParent = fileSystem.temporaryParent();
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 const environment = nodeEnvironmentOf();
 const keychain = createKeychain({
