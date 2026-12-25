@@ -35,13 +35,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "import",
-    "detail": "../../../tools/cli/src/whoami-command",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/client.ts",
     "rule": "processor",
     "detail": "../src/adapters/oauth-adapter",

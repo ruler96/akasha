@@ -1,13 +1,12 @@
 import { testWorker } from './adapters/test-worker';
 import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
 import { brainConnectionOf } from './adapters/brain-connection';
-import { AgentRole, createCodeChallenge, Tool, type Random } from '@akasha/core';
+import { AgentRole, createCodeChallenge, fetchWhoami, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
 import type { SessionLock } from '@akasha/core';
-import { fetchWhoami } from '../../../tools/cli/src/whoami-command';
 import { CALLBACK_ADDRESS, nextClientAddress, ORIGIN_ADDRESS, refreshToken, signIn } from './client';
 import { primaryOwner } from './owners';
 

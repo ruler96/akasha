@@ -18,7 +18,8 @@ import type { Keychain } from '@akasha/core';
 import { runLogin } from './login-command';
 import { hasSession, openSession } from './session';
 import type { SessionLock } from '@akasha/core';
-import { fetchWhoami, whoamiLines } from './whoami-command';
+import { whoamiLines } from './whoami-command';
+import { fetchWhoami } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import {
   type BrainConnector,

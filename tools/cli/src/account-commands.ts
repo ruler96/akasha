@@ -13,7 +13,8 @@ import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession,
 import { createProcessSessionLog } from './session-log';
 import { createProcessLock } from './session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
-import { FALLBACK_USER_LOCALE, fetchWhoami, parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
+import { parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
+import { FALLBACK_USER_LOCALE, fetchWhoami } from '@akasha/core';
 
 function announce(line: string): void {
   process.stdout.write(`${line}\n`);
