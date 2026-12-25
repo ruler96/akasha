@@ -1,16 +1,17 @@
-import { createHash, randomBytes } from 'node:crypto';
+import type { Random, RecordDigestPort } from '@akasha/core';
 import { STATE_BYTES, VERIFIER_BYTES } from './auth-constants';
 
 const ENCODING = 'base64url';
-const HASH_ALGORITHM = 'sha256';
+const HEX_ENCODING = 'hex';
 
 export type CodeChallenge = { verifier: string; challenge: string };
 
-export function createCodeChallenge(): CodeChallenge {
-  const verifier = randomBytes(VERIFIER_BYTES).toString(ENCODING);
-  return { verifier, challenge: createHash(HASH_ALGORITHM).update(verifier).digest(ENCODING) };
+export async function createCodeChallenge({ random, digest }: { random: Random; digest: RecordDigestPort }): Promise<CodeChallenge> {
+  const verifier = Buffer.from(random.bytes({ length: VERIFIER_BYTES })).toString(ENCODING);
+  const digestHex = await digest.digestOf({ text: verifier });
+  return { verifier, challenge: Buffer.from(digestHex, HEX_ENCODING).toString(ENCODING) };
 }
 
-export function createState(): string {
-  return randomBytes(STATE_BYTES).toString(ENCODING);
+export function createState({ random }: { random: Random }): string {
+  return Buffer.from(random.bytes({ length: STATE_BYTES })).toString(ENCODING);
 }

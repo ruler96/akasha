@@ -1,5 +1,5 @@
 import type { Environment, Random } from '@akasha/core';
-import type { FileSystem } from '@akasha/core';
+import type { FileSystem, RecordDigestPort } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from './keychain';
 import type { VerifyCostEstimator } from './import-command';
@@ -130,6 +130,8 @@ function importFilesOf({
   platform,
   keychain,
   fileSystem,
+  digest,
+  temporaryParent,
   homeDirectory,
   random,
 }: {
@@ -141,6 +143,8 @@ function importFilesOf({
   platform: string;
   keychain: Keychain;
   fileSystem: FileSystem;
+  digest: RecordDigestPort;
+  temporaryParent: string;
   homeDirectory: HomeDirectory;
   random: Random;
 }): ImportFiles {
@@ -159,6 +163,8 @@ function importFilesOf({
       platform,
       keychain,
       fileSystem,
+      digest,
+      temporaryParent,
       homeDirectory,
       random,
     });
@@ -200,6 +206,8 @@ async function watchCycleCommandOf({
   platform,
   keychain,
   fileSystem,
+  digest,
+  temporaryParent,
   homeDirectory,
   random,
 }: {
@@ -211,6 +219,8 @@ async function watchCycleCommandOf({
   platform: string;
   keychain: Keychain;
   fileSystem: FileSystem;
+  digest: RecordDigestPort;
+  temporaryParent: string;
   homeDirectory: HomeDirectory;
   random: Random;
 }): Promise<WatchCycleOutcome> {
@@ -227,6 +237,8 @@ async function watchCycleCommandOf({
       platform,
       keychain,
       fileSystem,
+      digest,
+      temporaryParent,
       homeDirectory,
       random,
     }),
@@ -253,6 +265,8 @@ export async function watchCommand({
   keychain,
   random,
   fileSystem,
+  digest,
+  temporaryParent,
   homeDirectory,
 }: {
   argv: string[];
@@ -262,6 +276,8 @@ export async function watchCommand({
   platform: string;
   keychain: Keychain;
   fileSystem: FileSystem;
+  digest: RecordDigestPort;
+  temporaryParent: string;
   homeDirectory: HomeDirectory;
   random: Random;
 }): Promise<void> {
@@ -296,6 +312,8 @@ export async function watchCommand({
       keychain,
       random,
       fileSystem,
+      digest,
+      temporaryParent,
       homeDirectory,
     });
   if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
