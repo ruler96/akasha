@@ -14,6 +14,15 @@ type EntityNames = Map<number, string>;
 
 const FRONTMATTER_FENCE = '---';
 
+export class EntityNotInExportError extends Error {
+  readonly entityId: number;
+
+  constructor({ entityId }: { entityId: number }) {
+    super('EntityNotInExport');
+    this.entityId = entityId;
+  }
+}
+
 function frontmatter({ fields }: { fields: Record<string, FrontmatterValue> }): string {
   const lines = Object.entries(fields).map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
   return [FRONTMATTER_FENCE, ...lines, FRONTMATTER_FENCE].join(LINE_SEPARATOR);
@@ -21,7 +30,7 @@ function frontmatter({ fields }: { fields: Record<string, FrontmatterValue> }): 
 
 function nameOf({ entityId, entityNames }: { entityId: number; entityNames: EntityNames }): string {
   const name = entityNames.get(entityId);
-  if (name === undefined) throw new Error(`Entity ${entityId} is not in the export`);
+  if (name === undefined) throw new EntityNotInExportError({ entityId });
   return name;
 }
 
