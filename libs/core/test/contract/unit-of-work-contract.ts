@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { UnitOfWork, WriteOperation } from '../../src/unit-of-work';
+import type { UnitOfWork, WriteOperation } from '../../src/types/unit-of-work.types';
 
 export type UnitOfWorkFixture = {
   unitOfWork: UnitOfWork;

@@ -1,3 +1,4 @@
+import type { ChunkVectorCache, SourceVectorCache, BackfillOutcome } from './types/source-vectors.types';
 import type { Clock } from './clock';
 import {
   EMBEDDING_BATCH_BUDGET_MILLISECONDS,
@@ -17,7 +18,7 @@ import {
   VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
-import type { BoxScope } from './boxes';
+import type { BoxScope } from './types/boxes.types';
 import { withProviderBudget } from './deadline';
 import { EmbedOutcomeKind, type Embedder } from './embedder';
 import type { Pause } from './pause';
@@ -31,22 +32,6 @@ import type { IndexedChunk, VectorIndex } from './vector-index-port';
 class EmbeddingFailedError extends Error {}
 
 type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
-
-type ChunkVectorCache = {
-  fingerprint: string;
-  dimensions: number;
-  values: Int8Array;
-  sourceIds: string[];
-  slotByChunkId: Map<string, number>;
-};
-
-export type SourceVectorCache = {
-  queryVectors: Map<string, number[]>;
-  queryCapacity: number;
-  chunks: ChunkVectorCache | null;
-  loading: { fingerprint: string; chunks: Promise<ChunkVectorCache> } | null;
-  generation: number;
-};
 
 export function invalidateChunkCache({ cache }: { cache: SourceVectorCache }): void {
   cache.generation += 1;
@@ -284,9 +269,6 @@ export enum BackfillStatus {
   Embedded = 'Embedded',
   Deferred = 'Deferred',
 }
-
-export type BackfillOutcome =
-  { status: BackfillStatus.Embedded; embeddedCount: number } | { status: BackfillStatus.Deferred; resumeAtMilliseconds: number };
 
 export async function backfillSourceVectorsUnlessCapped({
   embeddings,

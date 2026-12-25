@@ -3,7 +3,8 @@ import type { Clock } from '../../src/clock';
 import { FailureDisposition, ProviderConsumer, ProviderFailureKind, dispositionOf } from '../../src/provider-failure';
 import { localDayOf } from '../../src/locale';
 import { constantOwnerTimeZoneOf } from '../../src/owner-time-zone';
-import { withSpendCap, type SpendCap, type SpendLedger } from '../../src/spend-ledger';
+import { withSpendCap, type SpendLedger } from '../../src/spend-ledger';
+import type { SpendCap } from '../../src/types/spend-ledger.types';
 import { VerificationLanguage } from '../../src/verification-language';
 import { VerificationVerdictStatus, type Verifier } from '../../src/verifier-port';
 
