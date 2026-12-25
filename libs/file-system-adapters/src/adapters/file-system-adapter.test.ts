@@ -1,9 +1,29 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { Transform } from 'node:stream';
+import { describe, expect, it, vi } from 'vitest';
 import { nodeFileSystemOf } from './file-system-adapter';
-import { DIRECTORY_MODE, FILE_MODE, SymlinkPolicy, WriteDisposition } from '@akasha/core';
+import { DIGEST_CHUNK_BYTES, DIRECTORY_MODE, DigestAlgorithm, FILE_MODE, SymlinkPolicy, WriteDisposition } from '@akasha/core';
+
+const readSizes = vi.hoisted((): number[] => []);
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...actual,
+    createReadStream: (...args: Parameters<typeof actual.createReadStream>) =>
+      actual.createReadStream(...args).pipe(
+        new Transform({
+          transform(chunk: Buffer, _encoding, callback) {
+            readSizes.push(chunk.length);
+            callback(null, chunk);
+          },
+        }),
+      ),
+  };
+});
 
 const PERMISSION_MASK = 0o777;
 const EXISTING_CODE = 'EEXIST';
@@ -90,5 +110,22 @@ describe('node file system adapter', () => {
     const path = join(temporaryDirectory(), 'private');
     await nodeFileSystemOf().makeDirectory({ path, mode: DIRECTORY_MODE });
     expect(statSync(path).mode & PERMISSION_MASK).toBe(DIRECTORY_MODE);
+  });
+});
+
+const LARGE_FILE_CHUNKS = 3;
+const LARGE_FILE_BYTES = LARGE_FILE_CHUNKS * DIGEST_CHUNK_BYTES;
+
+describe('node file system adapter digest', () => {
+  it('reads a file three chunks long in chunks no larger than the digest chunk, with the hash of the whole file', async () => {
+    const path = join(temporaryDirectory(), 'large');
+    writeFileSync(path, Buffer.alloc(LARGE_FILE_BYTES, 'a'));
+    const fileSystem = nodeFileSystemOf();
+    readSizes.length = 0;
+    const digest = await fileSystem.digestOf({ path, algorithm: DigestAlgorithm.Sha256 });
+    expect(readSizes).toHaveLength(LARGE_FILE_CHUNKS);
+    expect(Math.max(...readSizes)).toBeLessThanOrEqual(DIGEST_CHUNK_BYTES);
+    const wholeFile = await fileSystem.readBytes({ path, symlinkPolicy: SymlinkPolicy.Follow });
+    expect(digest).toBe(createHash(DigestAlgorithm.Sha256).update(wholeFile).digest('hex'));
   });
 });
