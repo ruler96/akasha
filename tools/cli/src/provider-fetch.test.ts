@@ -1,4 +1,3 @@
-import { nodeRetryAdapters } from './adapters/node-adapters';
 import {
   PROVIDER_TIMEOUT_MESSAGE,
   PROVIDER_UNREACHABLE_MESSAGE,
@@ -12,7 +11,7 @@ import {
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
-import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, HTTP_OK_STATUS_CODE } from '@akasha/core';
+import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, HTTP_OK_STATUS_CODE, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 
 const TARGET = 'https://akasha.example/mcp';
@@ -77,7 +76,8 @@ describe('providerFetcherOf', () => {
       return new Response('ok', { status: HTTP_OK_STATUS_CODE });
     };
     const fetcher = providerFetcherOf({
-      ...nodeRetryAdapters(),
+      clock: systemClock.now,
+      jitter: () => 0,
       fetcher: inner,
       pause: async ({ milliseconds }) => {
         pauses.push(milliseconds);
@@ -90,7 +90,8 @@ describe('providerFetcherOf', () => {
 
   it('names an unreachable server after the retry wrapper', async () => {
     const fetcher = providerFetcherOf({
-      ...nodeRetryAdapters(),
+      clock: systemClock.now,
+      jitter: () => 0,
       fetcher: rejecting({ error: new TypeError('fetch failed') }),
       pause: NO_PAUSE,
     });
@@ -107,7 +108,7 @@ describe('providerFetcherOf circuit', () => {
       if (outcome === 'ok') return new Response('ok', { status: HTTP_OK_STATUS_CODE });
       throw new TypeError('fetch failed');
     };
-    return { fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
+    return { fetcher: providerFetcherOf({ clock: systemClock.now, jitter: () => 0, fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
   }
 
   it('a fetcher built for a later call starts with a closed circuit, even when an earlier one opened it', async () => {

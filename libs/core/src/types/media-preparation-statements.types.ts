@@ -1,4 +1,4 @@
-import type { MediaPreparationStatus, MediaRenderer } from './media-preparation';
+import type { MediaPreparationStatus, MediaRenderer } from '../media-preparation';
 
 export type MediaPreparationRow = {
   sha256: string;

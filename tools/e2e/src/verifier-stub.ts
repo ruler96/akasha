@@ -1,3 +1,4 @@
+import type { VerifierStubRequest, VerifierStub } from './types/verifier-stub.types';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { FAKE_VERIFIER_ANSWERS } from './fake-verifier-answers';
 
@@ -6,16 +7,6 @@ const VERIFIER_PATH = '/v1/systemone';
 const STATUS_OK = 200;
 const FAKE_INPUT_TOKENS = 100;
 const SCRIPTED_RETRY_AFTER_SECONDS = '0';
-
-type VerifierStubRequest = { authorization: string | undefined; body: string };
-
-export type VerifierStub = {
-  url: string;
-  requests: VerifierStubRequest[];
-  script: ({ statuses }: { statuses: number[] }) => void;
-  billInputTokens: ({ tokens }: { tokens: number }) => void;
-  stop: () => Promise<void>;
-};
 
 async function bodyOf({ request }: { request: IncomingMessage }): Promise<string> {
   const chunks: Buffer[] = [];

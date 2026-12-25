@@ -1,5 +1,5 @@
-import type { SplitParent, SplitProgress, SplitSibling } from './media-split';
-import type { WriteOperation } from './unit-of-work';
+import type { SplitParent, SplitProgress, SplitSibling } from './types/media-split.types';
+import type { WriteOperation } from './types/unit-of-work.types';
 
 export type SplitRepository = {
   progressOf({ sourceId, sha256 }: { sourceId: string; sha256: string }): Promise<SplitProgress | null>;

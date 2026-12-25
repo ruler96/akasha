@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseEmailOf, type EmailPart } from './email';
+import { parseEmailOf } from './email';
+import type { EmailPart } from './types/email.types';
 
 function base64Of({ text }: { text: string }): string {
   return btoa(String.fromCharCode(...new TextEncoder().encode(text)));

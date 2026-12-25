@@ -1,25 +1,9 @@
-import type { GrantScope } from './boxes';
-import type { Domain, Sensitivity } from './contract';
-import type { EntityRole } from './graph-enums';
-import type { EntityCandidate } from './entity-pick';
-import type { EntityRequest } from './graph-writes';
-import type { MergeCandidateMatch } from './unified-entity-repository';
-import type { WriteOperation } from './unit-of-work';
+import type { EntityScopeRecord, CreateEntityRequest, MergeEntitiesRequest } from './types/entity-repository.types';
+import type { GrantScope } from './types/boxes.types';
 
-export type EntityScopeRecord = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
+import type { EntityCandidate } from './types/entity-pick.types';
 
-export type CreateEntityRequest = {
-  request: EntityRequest;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  originSourceId: string;
-  at: string;
-  mergeCandidates: MergeCandidateMatch[];
-  role: EntityRole;
-};
-
-export type MergeEntitiesRequest = { fromEntityId: number; intoEntityId: number; at: string };
+import type { WriteOperation } from './types/unit-of-work.types';
 
 export type EntityRepository = {
   entityScope({ entityId }: { entityId: number }): Promise<EntityScopeRecord | null>;

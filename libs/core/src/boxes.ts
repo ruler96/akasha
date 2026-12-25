@@ -1,18 +1,10 @@
+import type { GrantScope, BoxScope, NewBox } from './types/boxes.types';
 import { DATABASE_FALSE } from './constants';
 import { AgentRole, type Domain, type Sensitivity } from './contract';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
-import { jsonInSql, type SqlParameter, type SqlStatement } from './sql-database';
-import type { AuditEntry } from './audit-log';
-
-export type GrantScope = { role: AgentRole; allowedBoxes: string[] | null };
-
-export type BoxScope = {
-  domains: Domain[];
-  sensitivities: Sensitivity[];
-  allowedSlugs: string[] | null;
-  hidesRestricted: boolean;
-  hidesArchived: boolean;
-};
+import { jsonInSql, type SqlStatement } from './sql-database';
+import type { SqlParameter } from './types/sql-database.types';
+import type { AuditEntry } from './types/audit-log.types';
 
 export function boxScopeOf({ scope }: { scope: GrantScope }): BoxScope {
   const { role, allowedBoxes } = scope;
@@ -40,16 +32,6 @@ export type BoxRecord = {
 export function defaultBoxSlug({ domain, sensitivity }: { domain: Domain; sensitivity: Sensitivity }): string {
   return `${domain}-${sensitivity}`;
 }
-
-export type NewBox = {
-  slug: string;
-  name: string;
-  description: string | null;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  restricted: boolean;
-  at: string;
-};
 
 type BoxAudit = AuditEntry;
 

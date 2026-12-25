@@ -22,5 +22,3 @@ export function untrustedContentOf({ text }: { text: string }): string {
   const start = text.indexOf(TAG_LINE_END, opening) + TAG_LINE_END.length;
   return text.slice(start, text.lastIndexOf(UNTRUSTED_CLOSING_TAG));
 }
-
-export type ProtocolAnswerReader = ({ response }: { response: Response }) => Promise<unknown>;
