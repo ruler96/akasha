@@ -16,11 +16,11 @@ import {
   importItemSchema,
   type ImportItem,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { sha256Hex } from './sha256-hex';

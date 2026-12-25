@@ -1,5 +1,6 @@
 import type {
   BrainConnector,
+  CommandRunner,
   Environment,
   FileSystem,
   HomeDirectory,
@@ -30,6 +31,7 @@ export type CommandDependencies = {
   estimateCostUsd: VerifyCostEstimator;
   repeat: Repeat;
   pause: Pause;
+  runner: CommandRunner;
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;

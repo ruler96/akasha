@@ -1,9 +1,6 @@
 import { MediaJobStatus, type LinkableMedia, type WriteOperation } from '@akasha/core';
-import type { RoleContext } from './context';
-
-export type RenditionRepositories = Pick<RoleContext, 'mediaJobRepository' | 'mediaPreparationRepository'>;
-
-export type RenditionPlan = { operations: WriteOperation[]; isChanged: boolean };
+import { type RoleContext } from './types/context.types';
+import type { RenditionRepositories, RenditionPlan } from './types/media-renditions.types';
 
 async function unlinkedMediaOf({
   repositories,

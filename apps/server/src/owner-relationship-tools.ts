@@ -1,8 +1,8 @@
 import { AuditedTable, boxScopeOf, FactStatus, ReviewOrigin, Tool, type Domain, type Sensitivity } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { instantOf } from './time';
 

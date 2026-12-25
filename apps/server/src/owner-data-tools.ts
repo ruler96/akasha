@@ -1,9 +1,9 @@
 import { AuditedTable, factIndexText, FactStatus, invalidateChunkCache, Tool } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
