@@ -1,10 +1,8 @@
-import { buildJevBody, estimateJevCostUsd } from '@akasha/jev-client';
 import {
   systemClock,
   VerificationLanguage,
   VerificationVerdictStatus,
   ProviderFailureKind,
-  VERIFICATION_QUESTION_TEXTS,
 } from '@akasha/core';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
@@ -22,17 +20,16 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
   it('decides a short text within the spend cap', async () => {
     expect(LIVE_TEXT.length).toBeLessThanOrEqual(LIVE_TEXT_MAX_CHARACTERS);
     const language = VerificationLanguage.Portuguese;
-    expect(
-      estimateJevCostUsd({ body: buildJevBody({ text: LIVE_TEXT, questionTexts: VERIFICATION_QUESTION_TEXTS[language] }) }),
-    ).toBeLessThanOrEqual(LIVE_SPEND_CAP_USD);
-    const verdict = await sourceVerifierOf({
+    const verifier = sourceVerifierOf({
       key: LIVE_KEY,
       urlOf: () => VERIFIER_SYSTEM_ONE_URL,
       clock: systemClock,
       fetcher: fetch,
       pause: systemPause,
       recordPaidCall: async () => undefined,
-    }).verify({
+    });
+    expect(verifier.estimateCostUsd({ texts: [LIVE_TEXT], language })).toBeLessThanOrEqual(LIVE_SPEND_CAP_USD);
+    const verdict = await verifier.verify({
       text: LIVE_TEXT,
       language,
     });

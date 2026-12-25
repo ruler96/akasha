@@ -3,9 +3,9 @@ import { JEV_DOMAIN_QUESTION_PREFIX, JEV_MODEL } from '../constants';
 import { Domain, Sensitivity, type VerificationDecision, type VerificationQuestionTexts, verificationDecisionOf } from '@akasha/core';
 import { JevQuestion, JevQuestionType } from '../constants';
 
-export type NoulQuestion = { type: JevQuestionType.Noul; instructions: string };
+type NoulQuestion = { type: JevQuestionType.Noul; instructions: string };
 
-export type ChoiceQuestion = { type: JevQuestionType.Choice; instructions: string; criteria: Record<Sensitivity, string> };
+type ChoiceQuestion = { type: JevQuestionType.Choice; instructions: string; criteria: Record<Sensitivity, string> };
 
 export type JevBody = { model: string; state: string; questions: Record<string, NoulQuestion | ChoiceQuestion> };
 

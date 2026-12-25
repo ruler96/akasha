@@ -1,4 +1,4 @@
-import { JEV_CALL_ESTIMATED_COST_USD, jevCostUsd } from '@akasha/jev-client';
+import { JEV_CALL_ESTIMATED_COST_USD, JEV_INPUT_PRICE_PER_MILLION_USD } from '@akasha/jev-client';
 import { JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import {
   constantOwnerTimeZoneOf,
@@ -11,6 +11,7 @@ import {
   ProviderFailureKind,
   systemClock,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  TOKENS_PER_MILLION,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledger';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
@@ -134,7 +135,7 @@ describe('sourceVerifierOf', () => {
       },
     }).verify({ text: TEXT, language: VerificationLanguage.Portuguese });
     expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
-    expect(recordedCosts).toEqual([JEV_CALL_ESTIMATED_COST_USD, JEV_CALL_ESTIMATED_COST_USD, jevCostUsd({ inputTokens: 1 })]);
+    expect(recordedCosts).toEqual([JEV_CALL_ESTIMATED_COST_USD, JEV_CALL_ESTIMATED_COST_USD, (1 * JEV_INPUT_PRICE_PER_MILLION_USD) / TOKENS_PER_MILLION]);
   });
 
   it('decides from the answers of a successful call', async () => {

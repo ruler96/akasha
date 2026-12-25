@@ -126,13 +126,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/verify-sources.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "libs/store-sqlite/src/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
@@ -208,13 +201,6 @@
     "rule": "processor",
     "detail": "./adapters/openrouter-edge-extractor-adapter",
     "area": "edge-extractor-openrouter",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/test/jev-client.test.ts",
-    "rule": "import",
-    "detail": "@akasha/processors",
-    "area": "jev-client",
     "adr": "0030"
   },
   {
@@ -309,13 +295,6 @@
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "processor",
     "detail": "../../../apps/server/src/adapters/pause-adapter",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
     "area": "e2e",
     "adr": "0030"
   },

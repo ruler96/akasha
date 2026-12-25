@@ -10,10 +10,10 @@ import {
   MediaType,
   Sensitivity,
   Tool,
+  TOKENS_PER_MILLION,
   VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
-import { JEV_REFUSED_STATUS_CODE } from '@akasha/jev-client';
-import { jevCostUsd } from '@akasha/jev-client';
+import { JEV_INPUT_PRICE_PER_MILLION_USD, JEV_REFUSED_STATUS_CODE } from '@akasha/jev-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';
@@ -123,7 +123,7 @@ describe('Jev through the injected transport pointed at a local stub', () => {
   });
 
   it('stops calling TypeSafe once one answer has spent the daily cap, and stores the source unverified', async () => {
-    expect(jevCostUsd({ inputTokens: CAP_BILLED_INPUT_TOKENS })).toBeGreaterThan(JEV_DAILY_SPEND_CAP_USD);
+    expect((CAP_BILLED_INPUT_TOKENS * JEV_INPUT_PRICE_PER_MILLION_USD) / TOKENS_PER_MILLION).toBeGreaterThan(JEV_DAILY_SPEND_CAP_USD);
     stub.billInputTokens({ tokens: CAP_BILLED_INPUT_TOKENS });
     const firstStored = await rememberMemo({ text: CAP_MEMO_TEXT });
     expect(firstStored.divergences).not.toContain(Divergence.VerifierUnavailable);

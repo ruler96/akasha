@@ -70,7 +70,7 @@ function excerptOf({ text }: { text: string }): string {
   return sliceTextOf({ text: sanitizeTextOf({ text }), length: JEV_ERROR_EXCERPT_MAX_LENGTH });
 }
 
-export function refusalDetailOf({ json, contentType }: { json: string; contentType: string }): string {
+function refusalDetailOf({ json, contentType }: { json: string; contentType: string }): string {
   const refusal = refusalSchema.safeParse(jsonOrNull({ json }));
   if (!refusal.success) return `${contentType}: ${excerptOf({ text: json })}`;
   const message = typeof refusal.data.error === 'string' ? refusal.data.error : refusal.data.error.message;
