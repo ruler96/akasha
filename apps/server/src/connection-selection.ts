@@ -1,6 +1,6 @@
 import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, type BoxRecord, type ConnectionBoxSelection, type Random } from '@akasha/core';
-import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { APPROVAL_ID_BYTES } from './constants';
+import { base64UrlOf } from './base64-url';
 
 export type ApprovalRecord = { id: string; grantId: string; ownerId: string; selection: ConnectionBoxSelection };
 
@@ -31,7 +31,7 @@ export type ConnectionSelectionStore = {
 };
 
 export function generateApprovalId({ random }: { random: Random }): string {
-  return isoBase64URL.fromBuffer(random.bytes({ length: APPROVAL_ID_BYTES }));
+  return base64UrlOf({ bytes: random.bytes({ length: APPROVAL_ID_BYTES }) });
 }
 
 export enum SelectionOutcome {
