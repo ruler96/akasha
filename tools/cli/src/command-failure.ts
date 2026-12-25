@@ -1,3 +1,4 @@
+import { AuthenticationExpiredError, HTTP_UNAUTHORIZED } from '@akasha/client';
 import { DEFAULT_LOCALE, OutputTextKey, outputTemplateOf, outputTextOf, type UserLocale } from '@akasha/core';
 
 export type FailureValues = Record<string, string | number>;
@@ -19,6 +20,8 @@ export class CommandFailure extends Error {
 
 export function errorTextOf({ error, locale }: { error: unknown; locale: string }): string {
   if (error instanceof CommandFailure) return error.textOf({ locale });
+  if (error instanceof AuthenticationExpiredError)
+    return outputTemplateOf({ key: OutputTextKey.TokenRejected, locale, values: { status: HTTP_UNAUTHORIZED } }).text;
   if (error instanceof Error) return error.message;
   return String(error);
 }

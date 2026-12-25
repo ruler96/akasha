@@ -14,11 +14,11 @@ import {
 import { join } from 'node:path';
 import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaType, Sensitivity, systemClock } from '@akasha/core';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
-import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
+import { HTTP_UNAUTHORIZED, NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
 import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
 import { MEDIA_DIRECTORY, SEND_BATCHES_PHASE } from '../src/constants';
-import { DEFAULT_LOCALE, OutputTextKey, outputTextOf } from '@akasha/core';
+import { DEFAULT_LOCALE, OutputTextKey, outputTemplateOf, outputTextOf, PORTUGUESE_LOCALE } from '@akasha/core';
 
 type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
 
@@ -1157,7 +1157,11 @@ const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
 const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
 const REAL_RESTORED = /restored \d+ records/;
-const REAL_TOKEN_REJECTED = 'token was rejected';
+const REAL_TOKEN_REJECTED = outputTemplateOf({
+  key: OutputTextKey.TokenRejected,
+  locale: PORTUGUESE_LOCALE,
+  values: { status: HTTP_UNAUTHORIZED },
+}).text;
 const REAL_UTF8_REFUSED = 'is not UTF-8 text';
 
 function realEnvironment({ token }: { token: string }): NodeJS.ProcessEnv {
