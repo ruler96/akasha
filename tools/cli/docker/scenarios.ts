@@ -18,7 +18,7 @@ import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
 import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
 import { MEDIA_DIRECTORY, SEND_BATCHES_PHASE } from '../src/constants';
-import { DEFAULT_LOCALE, OutputTextKey, outputTextOf } from '@akasha/core';
+import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
 
 type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
 
@@ -1156,9 +1156,10 @@ const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
 const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
-const REAL_RESTORED = /registros restaurados: \d+/;
 const REAL_TOKEN_REJECTED = 'token was rejected';
-const REAL_UTF8_REFUSED = 'não é texto UTF-8';
+const REAL_LOCALE = PORTUGUESE_LOCALE;
+const PLACEHOLDER_SEPARATOR = /\{(\w+)\}/;
+const REGEX_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
 
 function realEnvironment({ token }: { token: string }): NodeJS.ProcessEnv {
   return { ...cleanEnvironment(), AKASHA_URL: serverUrl, AKASHA_TOKEN: token };
@@ -1181,7 +1182,23 @@ function extractionJobLinesOf({ stdout }: { stdout: string }): string[] {
 }
 
 function isReasonPrinted({ line }: { line: string }): boolean {
-  return !line.endsWith(`: ${outputTextOf({ key: OutputTextKey.NoReasonGiven, locale: DEFAULT_LOCALE }).text}`);
+  return !line.endsWith(`: ${outputTextOf({ key: OutputTextKey.NoReasonGiven, locale: REAL_LOCALE }).text}`);
+}
+
+function escapedTextOf({ text }: { text: string }): string {
+  return text.replace(REGEX_SPECIAL_CHARACTERS, '\\$&');
+}
+
+function printedPatternOf({ key, values = {} }: { key: OutputTextKey; values?: Partial<Record<string, string | number>> }): RegExp {
+  const source = outputTextOf({ key, locale: REAL_LOCALE })
+    .text.split(PLACEHOLDER_SEPARATOR)
+    .map((part, index) => {
+      if (index % 2 === 0) return escapedTextOf({ text: part });
+      const value = values[part];
+      return value === undefined ? '.*?' : escapedTextOf({ text: String(value) });
+    })
+    .join('');
+  return new RegExp(source);
 }
 
 function realScenarios(): Scenario[] {
@@ -1207,7 +1224,8 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['whoami'], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('papel: owner'),
+          condition:
+            outcome.status === 0 && printedPatternOf({ key: OutputTextKey.WhoamiRole, values: { role: 'owner' } }).test(outcome.stdout),
           detail: 'whoami reports owner',
           outcome,
         });
@@ -1231,7 +1249,9 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('criados 3') && outcome.stdout.includes('falhas 0'),
+          condition:
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 3, failed: 0 } }).test(outcome.stdout),
           detail: 'three text items created',
           outcome,
         });
@@ -1243,7 +1263,10 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('3 já feitos') && outcome.stdout.includes('criados 0'),
+          condition:
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ImportSummary, values: { alreadyDone: 3 } }).test(outcome.stdout) &&
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 0 } }).test(outcome.stdout),
           detail: 'second run creates nothing',
           outcome,
         });
@@ -1261,7 +1284,9 @@ function realScenarios(): Scenario[] {
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('criados 1') && outcome.stdout.includes('falhas 0'),
+          condition:
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 1, failed: 0 } }).test(outcome.stdout),
           detail: 'a 300 KiB text is stored as a text attachment',
           outcome,
         });
@@ -1276,7 +1301,7 @@ function realScenarios(): Scenario[] {
         const planPath = writePlan({ directory, lines: [realLine({ reference: 'latin:one', body: { path: 'latin1.txt' } })] });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
         return verdict({
-          condition: outcome.status !== 0 && outcome.stderr.includes(REAL_UTF8_REFUSED),
+          condition: outcome.status !== 0 && printedPatternOf({ key: OutputTextKey.FileNotUtf8 }).test(outcome.stderr),
           detail: 'a Latin-1 file is refused with the save-as-UTF-8 message',
           outcome,
         });
@@ -1299,7 +1324,9 @@ function realScenarios(): Scenario[] {
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('anexados 1 de 1'),
+          condition:
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ImportAttachments, values: { attached: 1, attachable: 1 } }).test(outcome.stdout),
           detail: 'a PNG needs no conversion, so it attaches on a bare image',
           outcome,
         });
@@ -1322,7 +1349,9 @@ function realScenarios(): Scenario[] {
           ],
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
-        const isPassing = outcome.status === 0 && outcome.stdout.includes('anexados 1 de 1');
+        const isPassing =
+          outcome.status === 0 &&
+          printedPatternOf({ key: OutputTextKey.ImportAttachments, values: { attached: 1, attachable: 1 } }).test(outcome.stdout);
         return verdict({ condition: isPassing, detail: `TIFF with tools state ${toolState}`, outcome });
       },
     },
@@ -1348,10 +1377,10 @@ function realScenarios(): Scenario[] {
         return verdict({
           condition:
             first.status === 0 &&
-            first.stdout.includes('criados 1') &&
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 1 } }).test(first.stdout) &&
             outcome.status === 0 &&
-            outcome.stdout.includes('criados 0') &&
-            outcome.stdout.includes('anexados 1 de 1'),
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 0 } }).test(outcome.stdout) &&
+            printedPatternOf({ key: OutputTextKey.ImportAttachments, values: { attached: 1, attachable: 1 } }).test(outcome.stdout),
           detail: 'a finished plan with photos added later attaches them without a new source',
           outcome,
         });
@@ -1364,7 +1393,10 @@ function realScenarios(): Scenario[] {
         const outcome = akasha({ args: ['extraction'], environment: owner() });
         const jobLines = extractionJobLinesOf({ stdout: outcome.stdout });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('extração: ') && jobLines.every((line) => isReasonPrinted({ line })),
+          condition:
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ExtractionSummary }).test(outcome.stdout) &&
+            jobLines.every((line) => isReasonPrinted({ line })),
           detail: 'the counts line is printed and every listed extraction job prints its reason',
           outcome,
         });
@@ -1378,7 +1410,12 @@ function realScenarios(): Scenario[] {
           args: ['move', '--to', REAL_MOVE_TARGET_BOX, '--reference', 'diary:one'],
           environment: owner(),
         });
-        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('movidos 1'), detail: 'one item moves box', outcome });
+        return verdict({
+          condition:
+            outcome.status === 0 && printedPatternOf({ key: OutputTextKey.MoveSummary, values: { moved: 1 } }).test(outcome.stdout),
+          detail: 'one item moves box',
+          outcome,
+        });
       },
     },
     {
@@ -1396,7 +1433,7 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--from-export', exportDirectory], environment: restore() });
         return verdict({
-          condition: outcome.status === 0 && REAL_RESTORED.test(outcome.stdout),
+          condition: outcome.status === 0 && printedPatternOf({ key: OutputTextKey.RestoreRestored }).test(outcome.stdout),
           detail: 'the export restores into a fresh owner',
           outcome,
         });
@@ -1408,7 +1445,8 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--from-export', exportDirectory], environment: restore() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('registros restaurados: 0'),
+          condition:
+            outcome.status === 0 && printedPatternOf({ key: OutputTextKey.RestoreRestored, values: { restored: 0 } }).test(outcome.stdout),
           detail: 'a second restore finds every record already there',
           outcome,
         });
@@ -1420,7 +1458,7 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['verify', '--box', BOX_SLUG, '--dry-run'], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('Simulação'),
+          condition: outcome.status === 0 && printedPatternOf({ key: OutputTextKey.DryRunPrefix }).test(outcome.stdout),
           detail: 'verify dry run plans only',
           outcome,
         });
