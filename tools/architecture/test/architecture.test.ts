@@ -412,6 +412,20 @@ describe('import direction rule', () => {
 });
 
 describe('forbidden API rule', () => {
+  it('allows fetch and performance.now inside an adapters folder of a package with no adapter role', () => {
+    const text = 'export async function load(url: string) { return fetch(url) && performance.now(); }';
+    expect(
+      forbiddenApiViolationsOf({ file: 'tools/benchmark/src/adapters/planted.ts', text, adapterDirectories: [], compositionRoots: [] }),
+    ).toEqual([]);
+  });
+
+  it('flags fetch and performance.now outside an adapters folder of a package with no adapter role', () => {
+    const text = 'export async function load(url: string) { return fetch(url) && performance.now(); }';
+    expect(
+      forbiddenApiViolationsOf({ file: 'tools/benchmark/src/planted.ts', text, adapterDirectories: [], compositionRoots: [] }).length,
+    ).toBe(2);
+  });
+
   it.each([
     ['Date.now()', 'const at = Date.now();'],
     ['new Date()', 'const at = new Date();'],
