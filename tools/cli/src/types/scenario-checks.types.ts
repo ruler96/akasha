@@ -1,7 +1,7 @@
 import type { Clock, Environment, Repeat } from '@akasha/core';
 import type { ScenarioGroup, ToolState } from '../scenario-groups';
 import type { CheckResult } from './scenario-groups.types';
-import type { SpawnEnd } from '../spawn-outcome';
+import type { SpawnEnd } from './spawn-outcome.types';
 
 export type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
 

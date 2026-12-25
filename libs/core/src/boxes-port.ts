@@ -1,6 +1,6 @@
 import type { GrantScope, NewBox } from './types/boxes.types';
 import type { AuditEntry } from './types/audit-log.types';
-import type { BoxRecord } from './boxes';
+import type { BoxRecord } from './types/boxes.types';
 
 type BoxAudit = AuditEntry;
 

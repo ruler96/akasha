@@ -17,17 +17,6 @@ export function boxScopeOf({ scope }: { scope: GrantScope }): BoxScope {
   };
 }
 
-export type BoxRecord = {
-  id: number;
-  slug: string;
-  name: string;
-  description: string | null;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  restricted: number;
-  archivedAt: string | null;
-};
-
 export function defaultBoxSlug({ domain, sensitivity }: { domain: Domain; sensitivity: Sensitivity }): string {
   return `${domain}-${sensitivity}`;
 }
