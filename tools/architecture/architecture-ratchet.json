@@ -240,22 +240,10 @@
     "count": 2
   },
   {
-    "file": "tools/e2e/src/fake-jev-answers.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/e2e/src/jev-stub.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 5
-  },
-  {
     "file": "tools/e2e/src/jev-transport.e2e.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
-    "count": 8
+    "count": 5
   },
   {
     "file": "tools/e2e/src/typesafe.live.test.ts",
