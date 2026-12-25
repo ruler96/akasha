@@ -663,11 +663,17 @@ describe('composition root content', () => {
     expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export class Planted extends Error {}' }).length).toBe(1);
   });
 
-  it('allows the Durable Object and worker classes, re-exports, default exports and types', () => {
-    const durable = 'export class BrainStore extends DurableObject<Cloudflare.Env> {}';
-    const subclass = 'export class BrainStore extends CoreBrainStore {}';
-    expect(rootContentViolationsOf({ file: 'apps/server/e2e/worker.ts', text: durable })).toEqual([]);
+  it('allows a class that extends a base imported from an adapters folder, re-exports, default exports and types', () => {
+    const subclass =
+      "import { DurableBrainStore } from './adapters/durable-brain-store';\nexport class BrainStore extends DurableBrainStore {}";
     expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: subclass })).toEqual([]);
+    expect(rootContentViolationsOf({ file: 'apps/server/e2e/worker.ts', text: subclass })).toEqual([]);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export class BrainStore extends DurableObject<Cloudflare.Env> {}',
+      }),
+    ).toHaveLength(1);
     expect(
       rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: "export { createApplication } from './application';" }),
     ).toEqual([]);
@@ -1608,9 +1614,26 @@ describe('infra role rule', () => {
     ]);
   });
 
-  it('exempts a composition root by symbol, so only the symbol that is not exempt is flagged', () => {
+  it('does not exempt business code that extends an adapter class', () => {
     const text = [
-      'export function brainDependenciesOf({ env }: { env: Cloudflare.Env }): string { return env.TRUSTED_REDIRECT_URIS; }',
+      "import { DurableBrainStore } from './adapters/durable-brain-store';",
+      'export class Planted extends DurableBrainStore {',
+      '  constructor(state: DurableObjectState) {',
+      '    super(state);',
+      '  }',
+      '}',
+    ].join('\n');
+    expect(infraRoleViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBeGreaterThan(0);
+  });
+
+  it('exempts a composition root class that extends an adapter, so only the infrastructure outside it is flagged', () => {
+    const text = [
+      "import { DurableBrainStore } from './adapters/durable-brain-store';",
+      'export class BrainStore extends DurableBrainStore {',
+      '  constructor(state: DurableObjectState) {',
+      '    super(state);',
+      '  }',
+      '}',
       'export function plantedLeak({ directory }: { directory: D1Database }): void {}',
     ].join('\n');
     const violations = infraRoleViolationsOf({ file: 'apps/server/src/index.ts', text });

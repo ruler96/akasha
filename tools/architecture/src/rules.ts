@@ -141,21 +141,6 @@ const ADAPTER_PACKAGE_DETAIL = 'business code imports an adapter package';
 const ADAPTER_IMPORT_DETAIL = 'business code imports an adapters folder';
 const SRC_ADAPTERS_IMPORT_PATTERN = /\/src\/adapters\//;
 const SRC_ADAPTERS_FOLDER_PATTERN = /\/src\/adapters\/(?:[^/]+\/)*[^/]+$/;
-const COMPOSITION_INFRA_SYMBOLS: { file: string; symbols: string[] }[] = [
-  {
-    file: 'apps/server/src/index.ts',
-    symbols: [
-      'BrainStore',
-      'MediaPreparationDurableContainer',
-      'default',
-      'preparationPortOf',
-      'serverPortsOf',
-      'sqlErrorCauseExposedOf',
-      'brainDependenciesOf',
-    ],
-  },
-  { file: 'apps/server/src/composition/server-stores.ts', symbols: ['serverStoresOf'] },
-];
 const COMPOSITION_ROOTS = [
   'apps/server/src/index.ts',
   'apps/server/src/composition/server-stores.ts',
@@ -396,8 +381,27 @@ function isInfraScope({ file }: { file: string }): boolean {
   );
 }
 
-function exemptInfraSymbolsOf({ file }: { file: string }): string[] {
-  return COMPOSITION_INFRA_SYMBOLS.filter((entry) => entry.file === file).flatMap((entry) => entry.symbols);
+const ADAPTER_IMPORT_SPECIFIER_PATTERN = /(^|\/)adapters\//;
+
+function adapterImportedNamesOf({ sourceFile }: { sourceFile: ts.SourceFile }): string[] {
+  return sourceFile.statements
+    .filter((statement): statement is ts.ImportDeclaration => ts.isImportDeclaration(statement))
+    .filter(
+      (declaration) =>
+        ts.isStringLiteral(declaration.moduleSpecifier) && ADAPTER_IMPORT_SPECIFIER_PATTERN.test(declaration.moduleSpecifier.text),
+    )
+    .flatMap((declaration) => {
+      const bindings = declaration.importClause?.namedBindings;
+      if (bindings === undefined || !ts.isNamedImports(bindings)) return [];
+      return bindings.elements.map((element) => element.name.text);
+    });
+}
+
+function wiringClassNamesOf({ sourceFile }: { sourceFile: ts.SourceFile }): string[] {
+  return sourceFile.statements
+    .filter((statement): statement is ts.ClassDeclaration => ts.isClassDeclaration(statement))
+    .filter((declaration) => isWiringClass({ declaration, sourceFile }))
+    .flatMap((declaration) => (declaration.name === undefined ? [] : [declaration.name.text]));
 }
 
 function declaredNameOf({ statement }: { statement: ts.Statement }): string | null {
@@ -421,11 +425,15 @@ function infraUsesOf({ node }: { node: ts.Node }): string[] {
 
 export function infraRoleViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (!isInfraScope({ file })) return [];
-  const exemptSymbols = exemptInfraSymbolsOf({ file });
-  const details = sourceOf({ file, text })
-    .statements.filter((statement) => {
+  const sourceFile = sourceOf({ file, text });
+  const isRoot = COMPOSITION_ROOTS.includes(file);
+  const wiringNames = isRoot ? wiringClassNamesOf({ sourceFile }) : [];
+  const details = sourceFile.statements
+    .filter((statement) => {
       const name = declaredNameOf({ statement });
-      return name === null || !exemptSymbols.includes(name);
+      if (isRoot && ts.isFunctionDeclaration(statement) && isWiringFunction({ declaration: statement, sourceFile })) return false;
+      if (isRoot && ts.isExportAssignment(statement) && ENVIRONMENT_PARAMETER_PATTERN.test(statement.getText(sourceFile))) return false;
+      return name === null || !wiringNames.includes(name);
     })
     .flatMap((statement) => [statement, ...descendantsOf({ node: statement })])
     .flatMap((node) => infraUsesOf({ node }));
@@ -1353,13 +1361,13 @@ function runtimeManifestsOf({ root }: { root: string }): string[] {
 }
 
 const ROOT_CONTENT_DETAIL = 'exports domain logic from a composition root; roots hold only wiring';
-const ROOT_WIRING_BASE_PATTERN = /BrainStore|MediaPreparationContainer|DurableObject/;
 const ENVIRONMENT_PARAMETER_PATTERN = /\benv\b/;
 
 function isWiringClass({ declaration, sourceFile }: { declaration: ts.ClassDeclaration; sourceFile: ts.SourceFile }): boolean {
   const heritage = declaration.heritageClauses;
   if (heritage === undefined) return false;
-  return heritage.some((clause) => ROOT_WIRING_BASE_PATTERN.test(clause.getText(sourceFile)));
+  const adapterNames = adapterImportedNamesOf({ sourceFile });
+  return heritage.some((clause) => clause.types.some((type) => adapterNames.includes(type.expression.getText(sourceFile))));
 }
 
 function isWiringFunction({ declaration, sourceFile }: { declaration: ts.FunctionDeclaration; sourceFile: ts.SourceFile }): boolean {
