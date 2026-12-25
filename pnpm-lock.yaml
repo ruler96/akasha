@@ -346,12 +346,6 @@ importers:
       '@akasha/jev-client':
         specifier: workspace:*
         version: link:../../libs/jev-client
-      '@akasha/processors':
-        specifier: workspace:*
-        version: link:../../libs/processors
-      '@akasha/timing':
-        specifier: workspace:*
-        version: link:../../libs/timing
       playwright-core:
         specifier: 1.66.0
         version: 1.66.0
