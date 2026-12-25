@@ -51,6 +51,46 @@ type OwnerToolsContext = Pick<
   | 'unitOfWork'
 >;
 
+const SOLE_PASSKEY_COUNT = 1;
+
+async function revokeGrantWithBoxesOf({ account, grantId }: { account: AccountCapabilityPort; grantId: string }): Promise<void> {
+  await account.revokeGrant({ grantId });
+  await account.deleteSelection({ grantId });
+}
+
+async function revokeAllGrantsOf({ account, cursor }: { account: AccountCapabilityPort; cursor: string | undefined }): Promise<void> {
+  const page = await account.listGrantPage({ cursor });
+  await Promise.all(page.grantIds.map((grantId) => revokeGrantWithBoxesOf({ account, grantId })));
+  if (page.cursor === undefined) return;
+  await revokeAllGrantsOf({ account, cursor: page.cursor });
+}
+
+export async function revokeConnectionOf({ account, grantId }: { account: AccountCapabilityPort; grantId: string }): Promise<boolean> {
+  const { grantIds } = await account.listGrantPage({ cursor: undefined });
+  if (!grantIds.includes(grantId)) return false;
+  await revokeGrantWithBoxesOf({ account, grantId });
+  return true;
+}
+
+export async function revokePasskeyOf({
+  account,
+  credentialIdPrefix,
+}: {
+  account: AccountCapabilityPort;
+  credentialIdPrefix: string;
+}): Promise<PasskeyRevocation> {
+  const credentialIds = await account.listPasskeyCredentialIds();
+  const matches = credentialIds.filter((credentialId) => credentialId.startsWith(credentialIdPrefix));
+  const [match] = matches;
+  if (match === undefined || matches.length > 1) return PasskeyRevocation.NotFound;
+  if (credentialIds.length === SOLE_PASSKEY_COUNT) return PasskeyRevocation.LastPasskey;
+  await revokeAllGrantsOf({ account, cursor: undefined });
+  const isDeleted = await account.deletePasskey({ credentialId: match });
+  if (!isDeleted) return PasskeyRevocation.LastPasskey;
+  await revokeAllGrantsOf({ account, cursor: undefined });
+  return PasskeyRevocation.Revoked;
+}
+
 export function registerOwnerTools({
   server,
   context,
@@ -119,7 +159,7 @@ export function registerOwnerTools({
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ grantId }) => {
-      const isRevoked = await account.revokeConnection({ grantId });
+      const isRevoked = await revokeConnectionOf({ account, grantId });
       if (!isRevoked) return errorResult({ message: CONNECTION_NOT_FOUND_MESSAGE });
       return simpleResult({ content: { grantId, revoked: true } });
     },
@@ -218,7 +258,7 @@ export function registerOwnerTools({
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ credentialIdPrefix }) => {
-      const outcome = await account.revokePasskey({ credentialIdPrefix });
+      const outcome = await revokePasskeyOf({ account, credentialIdPrefix });
       if (outcome !== PasskeyRevocation.Revoked) return errorResult({ message: PASSKEY_REVOCATION_MESSAGES[outcome] });
       return simpleResult({ content: { credentialIdPrefix, revoked: true } });
     },

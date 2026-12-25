@@ -9,7 +9,6 @@ import {
 } from '@akasha/core';
 import { type OAuthProviderPort } from '@akasha/core';
 import { type SelectionResult } from './connection-selection.types';
-import { PasskeyRevocation } from '../capabilities';
 
 export type Connection = {
   grantId: string;
@@ -23,18 +22,23 @@ export type Connection = {
 
 export type GrantConnection = Omit<Connection, 'clientName'>;
 
+export type GrantIdPage = { grantIds: string[]; cursor: string | undefined };
+
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
 export type AccountCapabilityPort = {
   listConnections: () => Promise<GrantConnection[]>;
   lookupClient: OAuthProviderPort['lookupClient'];
-  revokeConnection: ({ grantId }: { grantId: string }) => Promise<boolean>;
+  listGrantPage: ({ cursor }: { cursor: string | undefined }) => Promise<GrantIdPage>;
+  revokeGrant: ({ grantId }: { grantId: string }) => Promise<void>;
+  deleteSelection: ({ grantId }: { grantId: string }) => Promise<void>;
   setUserLocale: ({ locale, timeZone }: { locale: string; timeZone: string }) => Promise<void>;
   setEdgeExtractionCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
   setRelationshipReview: ({ mode }: { mode: RelationshipReview }) => Promise<void>;
   setIgnoredChunkKinds: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => Promise<void>;
   listPasskeys: () => Promise<PasskeyListing[]>;
-  revokePasskey: ({ credentialIdPrefix }: { credentialIdPrefix: string }) => Promise<PasskeyRevocation>;
+  listPasskeyCredentialIds: () => Promise<string[]>;
+  deletePasskey: ({ credentialId }: { credentialId: string }) => Promise<boolean>;
 };
 
 export type ConnectionCapabilityPort = {

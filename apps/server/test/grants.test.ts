@@ -18,13 +18,16 @@ function accountWithLookup({ lookupClient }: { lookupClient: AccountCapabilityPo
   return {
     listConnections: () => Promise.resolve([GRANT_CONNECTION]),
     lookupClient,
-    revokeConnection: () => Promise.resolve(true),
+    listGrantPage: () => Promise.resolve({ grantIds: [], cursor: undefined }),
+    revokeGrant: () => Promise.resolve(),
+    deleteSelection: () => Promise.resolve(),
     setUserLocale: () => Promise.resolve(),
     setEdgeExtractionCeiling: () => Promise.resolve(),
     setRelationshipReview: () => Promise.resolve(),
     setIgnoredChunkKinds: () => Promise.resolve(),
     listPasskeys: () => Promise.resolve([]),
-    revokePasskey: () => Promise.reject(new Error(LOOKUP_FAILURE)),
+    listPasskeyCredentialIds: () => Promise.resolve([]),
+    deletePasskey: () => Promise.resolve(true),
   };
 }
 
