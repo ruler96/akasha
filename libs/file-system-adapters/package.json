@@ -1,0 +1,21 @@
+{
+  "name": "@akasha/file-system-adapters",
+  "private": true,
+  "type": "module",
+  "main": "./src/adapters/file-system-adapter.ts",
+  "types": "./src/adapters/file-system-adapter.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@akasha/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "vitest": "5.0.5"
+  },
+  "akasha": {
+    "role": "adapter"
+  }
+}

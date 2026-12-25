@@ -1,7 +1,7 @@
 import { AgentRole, Domain, FactStatus, RelationKind, ReviewOrigin, Sensitivity, Tool, ValidFromOrigin } from '@akasha/core';
 import { CROSS_BOX_ORIGIN_NORMALIZATION_SQL } from '@akasha/store-sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';

@@ -19,7 +19,7 @@ import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
 import { sha256Hex } from '../src/sha256-hex';
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from './chunk-judgment-fakes';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
 import { testRandom } from './system-random';
