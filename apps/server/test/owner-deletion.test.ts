@@ -8,7 +8,7 @@ import { mediaBlobStoreOf } from '../src/adapters/media-blob-store';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import type { ServerStores } from '../src/server-stores';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
-import { ownerDeletionStoreOf } from '../src/adapters/d1-owner-deletion-store';
+import { ownerDeletionStoreOf } from '../src/adapters/owner-deletion-store';
 import { oauthStateStoreOf } from '../src/adapters/owner-deletion-stores';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
 import { queryBrain, withBrain } from './brain';

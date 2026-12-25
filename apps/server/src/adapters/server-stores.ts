@@ -1,10 +1,10 @@
 import type { ServerStores } from '../server-stores';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
-import { challengeStoreOf } from './d1-challenge-store';
+import { challengeStoreOf } from './challenge-store';
 import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 import { directoryStoreOf } from './d1-directory-store';
-import { ownerDeletionStoreOf } from './d1-owner-deletion-store';
+import { ownerDeletionStoreOf } from './owner-deletion-store';
 import { mediaBlobStoreOf } from './media-blob-store';
 import { brainDeletionStoreOf, oauthStateStoreOf } from './owner-deletion-stores';
 import { brainRouterOf, preparationDestroyerOf } from './object-stubs-adapter';
