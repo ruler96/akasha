@@ -163,27 +163,6 @@ export const MEDIA_EMAIL_HEADER_LABELS: [string, string][] = [
 ];
 export const MEDIA_EMAIL_TEXT_MIME = 'text/plain';
 export const MEDIA_EMAIL_BLOCK_SEPARATOR = '\n\n';
-export const HTML_SKIPPED_SELECTOR = 'script, style, noscript, template';
-export const HTML_BLOCK_SELECTOR =
-  'p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, tr, table, section, article, header, footer, nav, aside, main, blockquote, pre, form, fieldset, figure, figcaption, dl, dt, dd';
-export const HTML_BREAK_SELECTOR = 'br, hr';
-export const HTML_ELEMENT_SELECTOR = '*';
-export const HTML_NAMED_ENTITIES: ReadonlyMap<string, string> = new Map([
-  ['amp', '&'],
-  ['lt', '<'],
-  ['gt', '>'],
-  ['quot', '"'],
-  ['apos', "'"],
-  ['nbsp', ' '],
-]);
-export const HTML_ENTITY_PATTERN = /&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi;
-export const HTML_MAX_CODE_POINT = 0x10ffff;
-export const HTML_SURROGATE_MIN = 0xd800;
-export const HTML_SURROGATE_MAX = 0xdfff;
-export const HTML_HEX_RADIX = 16;
-export const HTML_DECIMAL_RADIX = 10;
-export const HTML_INLINE_WHITESPACE_PATTERN = /[^\S\n]+/g;
-export const HTML_LINE_BREAKS_PATTERN = /\n+/g;
 export const OPERATOR_ROUTE = '/operator/owner-deletion';
 export const BRAIN_RECOVERY_ROUTE = '/operator/brain-recovery';
 export const BRAIN_RESTART_REASON = 'point-in-time restore';

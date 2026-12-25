@@ -96,6 +96,7 @@ import { unavailableResponseOf, withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
+import { htmlTextPortOf } from './adapters/html-text-adapter';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   OWNER_EDGE_CEILING_KEY,
@@ -105,6 +106,7 @@ import {
 } from './constants';
 
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
+export { htmlTextPortOf } from './adapters/html-text-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
 export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
@@ -218,6 +220,7 @@ export function brainDependenciesOf({
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
         visionPrompt: MEDIA_VISION_PROMPT,
       }),
+      htmlText: htmlTextPortOf(),
       port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,

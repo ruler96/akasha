@@ -25,6 +25,7 @@ import type {
   HarnessReadModel,
   IntakeDuplicates,
   MediaTextExtractor,
+  HtmlTextPort,
   NotImportedRepository,
   Pause,
   Random,
@@ -59,7 +60,7 @@ import type { ToolsServerPorts } from './tools-server';
 type ChunkEdgeModels = { extractor: ChunkEdgeExtractor; judge: ChunkKindJudge };
 export type OptionalChunkEdgeModels = ChunkEdgeModels | null;
 
-export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort };
+export type MediaAlarmDependencies = { extractor: MediaTextExtractor; htmlText: HtmlTextPort; port: MediaPreparationPort };
 
 export type BrainDependencies = {
   clock: Clock;

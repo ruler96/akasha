@@ -180,6 +180,7 @@ export class BrainCore {
 
   async runMediaExtractionSlice({
     extractor,
+    htmlText,
     verify,
     port,
     random,
@@ -204,6 +205,7 @@ export class BrainCore {
         verificationRepository: this.dependencies.verificationRepository,
       },
       extractor,
+      htmlText,
       readMedia: readMediaOf({ blobs }),
       verify,
       writeMedia: writeMediaOf({ blobs }),
