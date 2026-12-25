@@ -1,11 +1,9 @@
 import { type Fetcher } from '@akasha/client';
-import { ToolRefusedError, type BrainConnection } from '@akasha/core';
+import { ToolRefusedError } from '@akasha/core';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
 import { answeredResponseOf, toolRequestOf, type ToolRequest } from './tool-envelope';
 
-type FakeVerifyRequest = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean; cursor: string | null; maxSources: number };
-
-export type FakeVerifyServer = { fetcher: Fetcher; brain: BrainConnection; requests: FakeVerifyRequest[] };
+export type FakeVerifyServer = { fetcher: Fetcher; brain: ReturnType<typeof createFakeBrainConnection> };
 
 type FakePage = { sources: number; nextCursor: string | null };
 
@@ -17,24 +15,15 @@ const RATE_LIMIT_TEXT_SUFFIX = ' seconds';
 export function createFakeVerifyServer({ pages, refusedCalls = [] }: { pages: FakePage[]; refusedCalls?: number[] }): FakeVerifyServer {
   let calls = 0;
   let served = 0;
-  const requests: FakeVerifyRequest[] = [];
   async function answerTextOf({ toolArguments }: ToolRequest): Promise<string> {
     calls += 1;
-    const { boxSlug, dryRun, includeUnrecorded, cursor, maxSources } = toolArguments;
-    requests.push({
-      boxSlug: String(boxSlug),
-      dryRun: dryRun === true,
-      includeUnrecorded: includeUnrecorded === true,
-      cursor: typeof cursor === 'string' ? cursor : null,
-      maxSources: Number(maxSources),
-    });
+    const isDryRun = toolArguments.dryRun === true;
     if (refusedCalls.includes(calls)) {
       throw new ToolRefusedError(`${RATE_LIMIT_TEXT_PREFIX}${RATE_LIMIT_RETRY_SECONDS}${RATE_LIMIT_TEXT_SUFFIX}`);
     }
     const page = pages[served];
     if (page === undefined) throw new Error('No page left in the fake server');
     served += 1;
-    const isDryRun = dryRun === true;
     return JSON.stringify({
       dryRun: isDryRun,
       sources: page.sources,
@@ -45,5 +34,5 @@ export function createFakeVerifyServer({ pages, refusedCalls = [] }: { pages: Fa
     });
   }
   const fetcher: Fetcher = async (_input, init) => answeredResponseOf({ answerTextOf, request: toolRequestOf({ init }) });
-  return { fetcher, brain: createFakeBrainConnection({ answerTextOf }), requests };
+  return { fetcher, brain: createFakeBrainConnection({ answerTextOf }) };
 }

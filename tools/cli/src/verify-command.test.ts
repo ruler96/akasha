@@ -4,7 +4,7 @@ import { Command, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';
 import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from '../test/fakes/fake-verify-server';
 import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
-import { DEFAULT_LOCALE } from '@akasha/core';
+import { DEFAULT_LOCALE, Tool } from '@akasha/core';
 
 describe('verify command line', () => {
   it('takes a box and an optional dry run', () => {
@@ -50,9 +50,13 @@ describe('runVerify', () => {
       progress: SILENT_PROGRESS,
     });
     expect(report).toMatchObject({ pages: 3, sources: 45, verified: 45, unavailable: 0 });
-    expect(server.requests.map((request) => request.cursor)).toEqual([null, 'cursor-1', 'cursor-2']);
-    expect(server.requests.every((request) => request.boxSlug === 'work-vault' && request.dryRun === false)).toBe(true);
-    expect(server.requests.every((request) => request.includeUnrecorded === false)).toBe(true);
+    expect(server.brain.calls.map((call) => call.arguments.cursor)).toEqual([undefined, 'cursor-1', 'cursor-2']);
+    expect(
+      server.brain.calls.every(
+        (call) => call.tool === Tool.VerifySources && call.arguments.boxSlug === 'work-vault' && call.arguments.dryRun === false,
+      ),
+    ).toBe(true);
+    expect(server.brain.calls.every((call) => call.arguments.includeUnrecorded === false)).toBe(true);
   });
 
   it('reports the pages it has verified as it goes', async () => {
@@ -85,7 +89,7 @@ describe('runVerify', () => {
       includeUnrecorded: true,
       progress: SILENT_PROGRESS,
     });
-    expect(server.requests.map((request) => request.includeUnrecorded)).toEqual([true]);
+    expect(server.brain.calls.map((call) => call.arguments.includeUnrecorded)).toEqual([true]);
   });
 
   it('a dry run sends dryRun and sums the estimated cost', async () => {
@@ -103,7 +107,7 @@ describe('runVerify', () => {
       includeUnrecorded: false,
       progress: SILENT_PROGRESS,
     });
-    expect(server.requests.every((request) => request.dryRun)).toBe(true);
+    expect(server.brain.calls.every((call) => call.arguments.dryRun === true)).toBe(true);
     expect(report).toMatchObject({ sources: 23, verified: 0 });
     expect(report.estimatedUsd).toBeCloseTo(23 * 0.001, 10);
     expect(verifyReportLines({ report, dryRun: true, locale: DEFAULT_LOCALE })[0]).toContain('23 sources');
@@ -129,7 +133,7 @@ describe('runVerify', () => {
       },
     });
     expect(report).toMatchObject({ pages: 2, sources: 25, verified: 25 });
-    expect(server.requests.map((request) => request.cursor)).toEqual([null, 'cursor-1', 'cursor-1']);
+    expect(server.brain.calls.map((call) => call.arguments.cursor)).toEqual([undefined, 'cursor-1', 'cursor-1']);
     expect(pauses).toEqual([RATE_LIMIT_RETRY_SECONDS * MILLISECONDS_PER_SECOND]);
   });
 
@@ -146,6 +150,6 @@ describe('runVerify', () => {
         pause: async () => undefined,
       }),
     ).rejects.toThrow('rate limit reached');
-    expect(server.requests).toHaveLength(VERIFY_RATE_LIMIT_MAX_WAITS + 1);
+    expect(server.brain.calls).toHaveLength(VERIFY_RATE_LIMIT_MAX_WAITS + 1);
   });
 });
