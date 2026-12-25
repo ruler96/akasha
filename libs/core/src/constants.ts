@@ -299,6 +299,8 @@ export const KEYFRAME_MAX_COUNT = 40;
 
 export const LOOPBACK_HOST = '127.0.0.1';
 
+export const OAUTH_STATE_BYTES = 16;
+export const CODE_VERIFIER_BYTES = 32;
 export const EVENT_STREAM_TYPE = 'text/event-stream';
 
 export const EVENT_DATA_PREFIX = 'data: ';

@@ -1,9 +1,15 @@
 import {
+  DISCARDING_SESSION_LOG,
+  KeychainWriteOutcome,
+  LockState,
+  RefreshTimeout,
+  type AttemptFacts,
   type Environment,
   HTTP_OK_STATUS_CODE,
   HTTP_UNAUTHORIZED_STATUS_CODE,
   type IssuedTokens,
   type Random,
+  type SessionLog,
   TokenRequestRefusedError,
 } from '@akasha/core';
 import {
@@ -16,11 +22,10 @@ import {
   type Fetcher,
 } from '@akasha/client';
 import { BEARER_SCHEME, DEFAULT_URL, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
-import type { Keychain, StoredCredentials } from './keychain';
+import type { Keychain, StoredCredentials } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
-import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
+import type { LockAcquisition, SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
 
@@ -46,21 +51,9 @@ export function hasEnvironmentToken({ environment }: { environment: Environment 
 
 const UNLOCKED: SessionLock = { run: async (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
-export function processLockOf({
-  environment,
-  clock,
-  random,
-  fileSystem,
-  homeDirectory,
-}: {
-  environment: Environment;
-  clock: () => number;
-  random: Random;
-  fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
-}): SessionLock {
+export function environmentLockOf({ environment, processLock }: { environment: Environment; processLock: SessionLock }): SessionLock {
   if (hasEnvironmentToken({ environment })) return UNLOCKED;
-  return createProcessLock({ clock, random, fileSystem, homeDirectory });
+  return processLock;
 }
 
 export async function hasSession({

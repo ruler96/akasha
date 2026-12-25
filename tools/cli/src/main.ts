@@ -1,4 +1,6 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
+import { createProcessLock } from './adapters/session-lock-adapter';
+import { createProcessSessionLog } from './adapters/session-log-adapter';
 import { systemClock, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
@@ -30,6 +32,9 @@ const keychain = createKeychain({
   service: keychainServiceOfEnvironment({ environment }),
 });
 
+const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory });
+const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
+
 const dependencies: CommandDependencies = {
   clock,
   random,
@@ -38,6 +43,8 @@ const dependencies: CommandDependencies = {
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock: processLock,
+  attempts: processSessionLog,
   digest: recordDigest,
   startCallback: startCallbackServer,
   temporaryParent,
