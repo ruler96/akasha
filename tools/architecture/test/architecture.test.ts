@@ -2199,6 +2199,17 @@ describe('composition neutrality', () => {
     );
   });
 
+  it('flags a ternary, a logical operator used as control flow, or a try block in a composition root', () => {
+    const ternary = 'export const run = (flag: boolean) => (flag ? 1 : 2);';
+    const logical = 'export const run = (flag: boolean) => flag && run(true);';
+    const fallback = 'export const run = (value?: number) => value || 2;';
+    const nullish = 'export const run = (value?: number) => value ?? 2;';
+    const tryBlock = 'export const run = () => {\n  try {\n    return 1;\n  } finally {\n    return 2;\n  }\n};';
+    [ternary, logical, fallback, nullish, tryBlock].forEach((text) => {
+      expect(compositionNeutralityViolationsOf({ file: 'apps/server/e2e/worker.ts', text }).length).toBe(1);
+    });
+  });
+
   it('flags a non-exported function with more statements than the limit, and allows exported ones and short ones', () => {
     const longBody = 'const a = 1;\nconst b = 2;\nconst c = 3;\nconst d = 4;\nconst e = 5;\nconst f = 6;';
     expect(

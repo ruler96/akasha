@@ -84,13 +84,13 @@ export enum RatchetOwner {
 
 const RATCHET_PATH = 'tools/architecture/architecture-ratchet.json';
 const SERVER_APP_PREFIX = 'apps/server/';
-const SERVER_SUPPORT_PREFIXES = ['apps/server/scripts/', 'apps/server/e2e/'];
+const CORE_SUPPORT_PREFIXES = ['apps/server/scripts/', 'apps/server/e2e/', 'tools/e2e/'];
 const CORE_PREFIX = 'libs/core/';
 const TOOLS_PREFIXES = ['tools/', 'apps/media-container/'];
 const LIBS_PREFIX = 'libs/';
 
 export function ratchetOwnerOf({ file }: { file: string }): RatchetOwner {
-  if (file.startsWith(CORE_PREFIX) || SERVER_SUPPORT_PREFIXES.some((prefix) => file.startsWith(prefix))) return RatchetOwner.Core;
+  if (file.startsWith(CORE_PREFIX) || CORE_SUPPORT_PREFIXES.some((prefix) => file.startsWith(prefix))) return RatchetOwner.Core;
   if (file.startsWith(SERVER_APP_PREFIX)) return RatchetOwner.Server;
   if (TOOLS_PREFIXES.some((prefix) => file.startsWith(prefix))) return RatchetOwner.Tools;
   if (file.startsWith(LIBS_PREFIX)) return RatchetOwner.Libs;
@@ -1330,8 +1330,21 @@ function isCompositionScope({ file }: { file: string }): boolean {
   return ADAPTER_IMPORT_ROOTS.includes(file) || COMPOSITION_FOLDER_PATTERN.test(file);
 }
 
+const LOGICAL_CONTROL_OPERATORS: ts.SyntaxKind[] = [
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+];
+
 function isBranchNode(node: ts.Node): boolean {
-  return ts.isIfStatement(node) || ts.isSwitchStatement(node) || ts.isCatchClause(node);
+  return (
+    ts.isIfStatement(node) ||
+    ts.isSwitchStatement(node) ||
+    ts.isCatchClause(node) ||
+    ts.isTryStatement(node) ||
+    ts.isConditionalExpression(node) ||
+    (ts.isBinaryExpression(node) && LOGICAL_CONTROL_OPERATORS.includes(node.operatorToken.kind))
+  );
 }
 
 function containsBranch({ node }: { node: ts.Node }): boolean {

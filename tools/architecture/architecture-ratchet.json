@@ -9,7 +9,7 @@
     "file": "apps/media-container/e2e/tool-limits-probe.ts",
     "rule": "composition-neutrality",
     "owner": "N",
-    "count": 1
+    "count": 2
   },
   {
     "file": "apps/media-container/e2e/tool-limits.ts",
@@ -1406,67 +1406,67 @@
   {
     "file": "tools/e2e/src/edge-chunk-visibility.e2e.test.ts",
     "rule": "vendor-vocabulary",
-    "owner": "N",
+    "owner": "R",
     "count": 4
   },
   {
     "file": "tools/e2e/src/edge-client-extraction.e2e.test.ts",
     "rule": "vendor-vocabulary",
-    "owner": "N",
+    "owner": "R",
     "count": 4
   },
   {
     "file": "tools/e2e/src/edge-extraction.e2e.test.ts",
     "rule": "vendor-vocabulary",
-    "owner": "N",
+    "owner": "R",
     "count": 4
   },
   {
     "file": "tools/e2e/src/fake-jev-answers.ts",
     "rule": "vendor-vocabulary",
-    "owner": "N",
+    "owner": "R",
     "count": 2
   },
   {
     "file": "tools/e2e/src/forget-judged-source.e2e.test.ts",
     "rule": "vendor-vocabulary",
-    "owner": "N",
+    "owner": "R",
     "count": 3
   },
   {
     "file": "tools/e2e/src/jev-stub.ts",
     "rule": "vendor-vocabulary",
-    "owner": "N",
+    "owner": "R",
     "count": 5
   },
   {
     "file": "tools/e2e/src/jev-transport.e2e.test.ts",
     "rule": "vendor-vocabulary",
-    "owner": "N",
+    "owner": "R",
     "count": 8
   },
   {
     "file": "tools/e2e/src/openrouter-stub.ts",
     "rule": "vendor-vocabulary",
-    "owner": "N",
+    "owner": "R",
     "count": 4
   },
   {
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "import",
-    "owner": "N",
+    "owner": "R",
     "count": 1
   },
   {
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "processor",
-    "owner": "N",
+    "owner": "R",
     "count": 1
   },
   {
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "vendor-vocabulary",
-    "owner": "N",
+    "owner": "R",
     "count": 5
   },
   {
