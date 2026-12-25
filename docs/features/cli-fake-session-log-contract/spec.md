@@ -8,7 +8,7 @@
 
 ## Problem
 
-`createFakeSessionLog` in `tools/cli/src/fake-session-log.ts` returned `JSON.stringify` of the raw attempt facts from `tail`. The real log persists lines with `at`, `pid` and `command` added, so a test that asserted on those fields would pass against the fake and fail against the real log.
+`createFakeSessionLog` in `tools/cli/test/fakes/fake-session-log.ts` returned `JSON.stringify` of the raw attempt facts from `tail`. The real log persists lines with `at`, `pid` and `command` added, so a test that asserted on those fields would pass against the fake and fail against the real log.
 
 ## Goals
 

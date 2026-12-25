@@ -1,5 +1,4 @@
 import {
-  auditStatement,
   boxScopeOf,
   DATABASE_FALSE,
   DATABASE_TRUE,
@@ -11,6 +10,7 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 import { boxVisibilitySql } from './box-scope-sql';
+import { auditStatement } from './audit-statements';
 
 const BOX_COLUMNS = `b.id AS id, b.slug AS slug, b.name AS name, b.description AS description, b.domain AS domain,
   b.sensitivity AS sensitivity, b.restricted AS restricted, b.archived_at AS archivedAt`;

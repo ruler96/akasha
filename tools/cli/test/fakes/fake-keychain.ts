@@ -1,4 +1,4 @@
-import type { Keychain, StoredCredentials } from './keychain';
+import type { Keychain, StoredCredentials } from '../../src/keychain';
 
 export type FakeKeychain = Keychain & { items: Map<string, StoredCredentials>; events: string[] };
 
