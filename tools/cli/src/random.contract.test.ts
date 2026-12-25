@@ -1,6 +1,6 @@
 import { describe } from 'vitest';
 import { runRandomContract } from '../../../libs/core/test/contract/random-contract';
-import { fakeRandom } from './fake-random';
+import { fakeRandom } from '../test/fakes/fake-random';
 import { systemRandom } from './adapters/random-adapter';
 
 describe('fakeRandom', () => {

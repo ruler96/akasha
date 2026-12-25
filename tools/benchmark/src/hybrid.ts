@@ -3,9 +3,9 @@ import type { ClassificationResult } from './classification';
 import type { InputItem } from './input';
 import { classifyByRules } from './rules';
 
-export function neverDowngrade({ rules, jev }: { rules: Sensitivity; jev: Sensitivity }): Sensitivity {
-  if (SENSITIVITY_RANK[rules] > SENSITIVITY_RANK[jev]) return rules;
-  return jev;
+export function neverDowngrade({ rules, verifier }: { rules: Sensitivity; verifier: Sensitivity }): Sensitivity {
+  if (SENSITIVITY_RANK[rules] > SENSITIVITY_RANK[verifier]) return rules;
+  return verifier;
 }
 
 export function classifyHybrid({ item, decision }: { item: InputItem; decision: VerificationDecision }): ClassificationResult {
@@ -13,7 +13,7 @@ export function classifyHybrid({ item, decision }: { item: InputItem; decision: 
   return {
     ...byRules,
     domains: decision.domains,
-    sensitivity: neverDowngrade({ rules: byRules.sensitivity, jev: decision.sensitivity }),
+    sensitivity: neverDowngrade({ rules: byRules.sensitivity, verifier: decision.sensitivity }),
     commitments: decision.commitment ? byRules.commitments : [],
     injectionSuspected: decision.injection,
   };

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { GoldItem } from '@akasha/core';
 import { BudgetExhaustedError, recordSpend, requireBalance, type Budget } from './budget';
+import { buildSystemInstruction } from './classification.prompt';
 import type { BatchResult, ClassificationResult } from './classification';
 import {
   BATCH_SIZE,
@@ -11,14 +12,14 @@ import {
   LATENCY_DECIMALS,
   NO_MEASUREMENT_TEXT,
   ModelOrigin,
-  ORIGIN_BY_OPENROUTER_MODEL,
+  ORIGIN_BY_MODEL,
   REPORT_DECIMALS,
   ReasoningEffort,
-  type OpenRouterModel,
+  type BenchmarkModel,
 } from './constants';
 import { parseBatchOutput } from './batch-output';
-import { estimateBatchCost, type ModelEstimate } from './openrouter-cost';
-import type { OpenRouterPort } from './openrouter-port';
+import { estimateBatchCost, type ModelEstimate } from './model-cost';
+import { ChatRole, type ModelGatewayPort } from './model-gateway-port';
 import { toInputItem, type InputItem } from './input';
 import { buildUserMessage } from './classification.prompt';
 import { PERSONA } from './persona';
@@ -44,7 +45,7 @@ export type BenchmarkRow = {
   costPerThousandItemsUsd: number;
 };
 
-export type BenchmarkResult = { rows: BenchmarkRow[]; notExecuted: OpenRouterModel[]; exhausted: boolean };
+export type BenchmarkResult = { rows: BenchmarkRow[]; notExecuted: string[]; exhausted: boolean };
 
 export type ModelRun = { summary: ScoringSummary; batchDurationsMs: number[]; costUsd: number; failures: number };
 
@@ -177,13 +178,13 @@ function averageKeyMetrics({ list }: { list: KeyMetrics[] }): KeyMetrics {
   };
 }
 
-export function consolidateModel({ model, runs }: { model: OpenRouterModel; runs: ModelRun[] }): BenchmarkRow {
+export function consolidateModel({ model, name, runs }: { model: BenchmarkModel; name: string; runs: ModelRun[] }): BenchmarkRow {
   const metrics = averageKeyMetrics({ list: runs.map((run) => keyMetrics({ summary: run.summary })) });
   const totalCostUsd = runs.reduce((total, run) => total + run.costUsd, 0);
   const totalItems = runs.reduce((total, run) => total + run.summary.items, 0);
   return {
-    name: model,
-    origin: ORIGIN_BY_OPENROUTER_MODEL[model],
+    name,
+    origin: ORIGIN_BY_MODEL[model],
     runs: runs.length,
     quality: qualityOf({ metrics }),
     ...metrics,
@@ -244,28 +245,28 @@ export function formatRanking({ rows }: { rows: BenchmarkRow[] }): string {
 
 async function runBatch({
   model,
-  key,
   batch,
   budget,
   estimate,
   reasoningEffort,
-  openRouter,
+  modelGateway,
 }: {
-  model: OpenRouterModel;
-  key: string;
+  model: BenchmarkModel;
   batch: GoldItem[];
   budget: Budget;
   estimate: ModelEstimate;
   reasoningEffort: ReasoningEffort | null;
-  openRouter: OpenRouterPort;
+  modelGateway: ModelGatewayPort;
 }): Promise<BatchRun> {
   requireBalance({ budget, estimateUsd: estimateBatchCost({ estimate, golds: batch }) });
   const items: InputItem[] = batch.map((gold) => toInputItem({ item: gold }));
-  const response = await openRouter.chat({
+  const response = await modelGateway.chat({
     model,
-    key,
     reasoningEffort,
-    userMessage: buildUserMessage({ items, people: PERSONA.people }),
+    messages: [
+      { role: ChatRole.System, content: buildSystemInstruction() },
+      { role: ChatRole.User, content: buildUserMessage({ items, people: PERSONA.people }) },
+    ],
   });
   recordSpend({ budget, costUsd: response.costUsd });
   const parsed = parseBatchOutput({ outputText: response.text, expectedIds: items.map((item) => item.id) });
@@ -277,12 +278,11 @@ async function runOnce({
   ...parameters
 }: {
   golds: GoldItem[];
-  model: OpenRouterModel;
-  key: string;
+  model: BenchmarkModel;
   budget: Budget;
   estimate: ModelEstimate;
   reasoningEffort: ReasoningEffort | null;
-  openRouter: OpenRouterPort;
+  modelGateway: ModelGatewayPort;
 }): Promise<ModelRun> {
   const batchRuns = await splitGoldIntoBatches({ golds }).reduce<Promise<BatchRun[]>>(
     async (accumulated, batch) => [...(await accumulated), await runBatch({ ...parameters, batch })],
@@ -307,9 +307,8 @@ export async function runModel({
   estimate: ModelEstimate;
   runs: number;
   golds: GoldItem[];
-  key: string;
   budget: Budget;
-  openRouter: OpenRouterPort;
+  modelGateway: ModelGatewayPort;
 }): Promise<ModelRun[]> {
   const reasoningEffort = estimate.supportsReasoning ? ReasoningEffort.Minimal : null;
   const accumulated = await Array.from({ length: desiredRuns }).reduce<Promise<{ runs: ModelRun[]; exhausted: boolean }>>(
@@ -341,19 +340,18 @@ export async function runBenchmark({
   completed: BenchmarkRow[];
   onModelCompleted: (rows: BenchmarkRow[]) => void;
   golds: GoldItem[];
-  key: string;
   budget: Budget;
-  openRouter: OpenRouterPort;
+  modelGateway: ModelGatewayPort;
 }): Promise<BenchmarkResult> {
   const completedNames = new Set(completed.map((row) => row.name));
   const pending = estimates.filter((estimate) => !completedNames.has(estimate.model));
   return pending.reduce<Promise<BenchmarkResult>>(
     async (previous, estimate) => {
       const { rows, notExecuted, exhausted } = await previous;
-      if (exhausted) return { rows, notExecuted: [...notExecuted, estimate.model], exhausted };
+      if (exhausted) return { rows, notExecuted: [...notExecuted, estimate.name], exhausted };
       const modelRuns = await runModel({ ...parameters, estimate, runs });
-      if (modelRuns.length === 0) return { rows, notExecuted: [estimate.model], exhausted: true };
-      const updatedRows = [...rows, consolidateModel({ model: estimate.model, runs: modelRuns })];
+      if (modelRuns.length === 0) return { rows, notExecuted: [estimate.name], exhausted: true };
+      const updatedRows = [...rows, consolidateModel({ model: estimate.model, name: estimate.name, runs: modelRuns })];
       onModelCompleted(updatedRows);
       return { rows: updatedRows, notExecuted, exhausted: modelRuns.length < runs };
     },

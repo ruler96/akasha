@@ -3,17 +3,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBudget } from './budget';
-import { jevSpendRecorderOf } from './jev-spend-recorder';
+import { verifierSpendRecorderOf } from './verifier-spend-recorder';
 
 function temporaryBudget() {
-  const path = join(mkdtempSync(join(tmpdir(), 'jev-recorder-')), 'spend.json');
+  const path = join(mkdtempSync(join(tmpdir(), 'verifier-recorder-')), 'spend.json');
   return { path, budget: loadBudget({ path, capUsd: 2, marginUsd: 0.1 }) };
 }
 
-describe('jev spend recorder', () => {
+describe('verifier spend recorder', () => {
   it('adds each paid call to the budget and persists it', async () => {
     const { path, budget } = temporaryBudget();
-    const record = jevSpendRecorderOf({ budget });
+    const record = verifierSpendRecorderOf({ budget });
     await record({ costUsd: 0.3 });
     await record({ costUsd: 0.2 });
     expect(budget.spentUsd).toBeCloseTo(0.5, 10);
@@ -23,7 +23,7 @@ describe('jev spend recorder', () => {
 
   it('rejects a negative cost and leaves the budget unchanged', async () => {
     const { budget } = temporaryBudget();
-    const record = jevSpendRecorderOf({ budget });
+    const record = verifierSpendRecorderOf({ budget });
     await expect(record({ costUsd: -1 })).rejects.toThrow('Invalid actual cost: -1');
     expect(budget.spentUsd).toBe(0);
     expect(budget.calls).toBe(0);

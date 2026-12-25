@@ -5,7 +5,7 @@ import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { freePortsOf } from '@akasha/free-port';
+import { freePortFinderOf } from '@akasha/free-port';
 import {
   AgentRole,
   Domain,
@@ -28,7 +28,7 @@ const pause = pauseOf();
 const pauseSignal = new AbortController().signal;
 const execute = promisify(execFile);
 
-const [PORT, INSPECTOR_PORT] = await freePortsOf({ count: 2 });
+const [PORT, INSPECTOR_PORT] = await freePortFinderOf().freePorts({ count: 2 });
 const ORIGIN = `http://localhost:${PORT}`;
 const SERVER_DIRECTORY = resolve(import.meta.dirname, '..');
 const E2E_DIRECTORY = import.meta.dirname;
