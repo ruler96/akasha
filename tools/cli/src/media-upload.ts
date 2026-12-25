@@ -1,6 +1,7 @@
 import type { FileSystem, MediaTransferPort } from '@akasha/core';
 import { UPLOAD_MEDIA_PHASE } from './constants';
-import { saveState, withMultipart, multipartOf, type ImportState } from './import-state';
+import { saveState, withMultipart, multipartOf } from './import-state';
+import type { ImportState } from './types/import-state.types';
 import { DEFAULT_MEDIA_LIMITS, uploadMedia } from './media-client';
 
 import { ProgressUnit } from './progress';

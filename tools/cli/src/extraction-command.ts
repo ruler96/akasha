@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { EXTRACTION_PAGE_PHASE, EXTRACTION_RETRY_PHASE } from './constants';
 import { ProgressUnit } from './progress';
 import type { ProgressReporter } from './types/progress.types';
+import type { ExtractionReport } from './types/extraction-command.types';
 
 const holdSchema = z.object({ currentBox: z.string(), floor: z.string(), suggestedBox: z.string().nullable() });
 
@@ -29,7 +30,7 @@ const retryAnswerSchema = z.object({ retried: z.number().int() });
 
 const FIRST_PAGE_OFFSET = 0;
 
-const extractionAnswerSchema = z.object({
+export const extractionAnswerSchema = z.object({
   counts: z.record(z.enum(MediaJobStatus), z.number().int()),
   items: z.array(extractionItemSchema),
   itemTotal: z.number().int(),
@@ -39,8 +40,6 @@ const extractionAnswerSchema = z.object({
   pendingTotal: z.number().int(),
   preparesMedia: z.boolean().optional(),
 });
-
-export type ExtractionReport = z.infer<typeof extractionAnswerSchema>;
 
 function reasonOf({ item, locale }: { item: ExtractionReport['items'][number]; locale: string }): string {
   if (item.reason === null) return outputTextOf({ key: OutputTextKey.NoReasonGiven, locale }).text;

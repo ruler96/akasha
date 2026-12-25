@@ -4,7 +4,8 @@ import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DI
 import { MediaToolFailedError, PDF_FIRST_PAGE, type MediaPreparer } from '@akasha/media-preparer';
 import { MediaLocationKind, describeMediaFile, filePathOf } from './media-file';
 
-import { renditionsOf, saveState, withAttached, withRenditions, type ImportState, type RenditionRecord } from './import-state';
+import { renditionsOf, saveState, withAttached, withRenditions } from './import-state';
+import type { ImportState, RenditionRecord } from './types/import-state.types';
 import { ATTACH_PHASE, RENDITION_PHASE } from './constants';
 import { uploadFiles } from './media-upload';
 import { ProgressUnit } from './progress';

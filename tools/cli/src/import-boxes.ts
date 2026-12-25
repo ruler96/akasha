@@ -11,8 +11,9 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import type { BoxesOutcome, BoxDifference, FieldDifference } from './types/import-boxes.types';
+import type { BoxDefinition } from './types/import-boxes.types';
 
-const boxDefinitionSchema = z.object({
+export const boxDefinitionSchema = z.object({
   slug: boxSlugSchema,
   name: z.string().min(1),
   domain: z.enum(Domain),
@@ -26,8 +27,6 @@ const listedBoxSchema = z.object({
   sensitivity: z.enum(Sensitivity),
   restricted: z.boolean(),
 });
-
-export type BoxDefinition = z.infer<typeof boxDefinitionSchema>;
 
 export const NO_BOXES_OUTCOME: BoxesOutcome = { created: [], differing: [] };
 

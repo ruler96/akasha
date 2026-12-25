@@ -3,6 +3,7 @@ import { NotImportedReason, FILE_MODE } from '@akasha/core';
 import { z } from 'zod';
 import { LEGACY_SEEN_MODIFIED_AT, LEGACY_SEEN_SIZE, STATE_INDENT } from './constants';
 import { isMissingFile } from '@akasha/core';
+import type { WatchStore } from './types/watch-store.types';
 
 const TEMPORARY_SUFFIX = '.tmp';
 
@@ -18,13 +19,11 @@ const notImportedItemSchema = z.object({
 });
 const seenFileSchema = z.object({ sha256: z.string(), size: z.number().int().min(0), modifiedAt: z.number() });
 const legacySeenFileSchema = z.string().transform((sha256) => ({ sha256, size: LEGACY_SEEN_SIZE, modifiedAt: LEGACY_SEEN_MODIFIED_AT }));
-const watchStoreSchema = z.object({
+export const watchStoreSchema = z.object({
   folders: z.array(watchFolderSchema),
   seen: z.record(z.string(), z.record(z.string(), z.union([seenFileSchema, legacySeenFileSchema]))),
   pending: z.array(notImportedItemSchema),
 });
-
-export type WatchStore = z.infer<typeof watchStoreSchema>;
 
 export const EMPTY_WATCH_STORE: WatchStore = { folders: [], seen: {}, pending: [] };
 

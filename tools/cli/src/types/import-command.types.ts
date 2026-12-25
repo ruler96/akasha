@@ -3,7 +3,7 @@ import type { FloorPolicy } from '../import-floor';
 import type { BoxMove } from './import-floor.types';
 import type { BoxDifference } from './import-boxes.types';
 import type { RenditionFailure, AttachFailure } from './rendition-attach.types';
-import type { ImportState } from '../import-state';
+import type { ImportState } from './import-state.types';
 import type { PreparedItem } from './import-plan.types';
 import type { MediaFile } from './media-file.types';
 

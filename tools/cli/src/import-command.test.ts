@@ -42,7 +42,7 @@ import {
 } from './import-command';
 import { DEFAULT_MEDIA_LIMITS } from './media-client';
 import { FloorPolicy } from './import-floor';
-import type { BoxDefinition } from './import-boxes';
+import type { BoxDefinition } from './types/import-boxes.types';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { SILENT_PROGRESS } from './progress';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';

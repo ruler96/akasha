@@ -15,11 +15,13 @@ import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
 import { dryRunPrefixOf } from './report-output';
 import { Command, EXPORT_STATE_FILE, SEND_BATCHES_PHASE, STATE_FILE_SUFFIX } from './constants';
-import { boxDifferenceTextOf, ensureBoxes, NO_BOXES_OUTCOME, type BoxDefinition } from './import-boxes';
+import { boxDifferenceTextOf, ensureBoxes, NO_BOXES_OUTCOME } from './import-boxes';
+import type { BoxDefinition } from './types/import-boxes.types';
 import { runExtractionStatus } from './extraction-command';
 import { FloorPolicy, itemAnswerSchema, reroutesOf } from './import-floor';
 import { readPlan } from './import-plan';
-import { completionKey, loadState, saveState, type ImportState } from './import-state';
+import { completionKey, loadState, saveState } from './import-state';
+import type { ImportState } from './types/import-state.types';
 
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import { uploadFiles } from './media-upload';

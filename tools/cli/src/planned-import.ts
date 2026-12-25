@@ -5,7 +5,7 @@ import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
 import { localPreparerOf, runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
-import { type BoxDefinition } from './import-boxes';
+import type { BoxDefinition } from './types/import-boxes.types';
 import { FloorPolicy } from './import-floor';
 import { preparerOf, runImport } from './import-command';
 
