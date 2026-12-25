@@ -16,9 +16,9 @@ import {
   TEXT_MAX_LENGTH,
   WriteDisposition,
   type FileSystem,
+  MediaMime,
 } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MediaMime } from '@akasha/media-preparer';
 import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
 import { runExport } from './export-command';
 import {

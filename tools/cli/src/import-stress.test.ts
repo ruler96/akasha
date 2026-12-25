@@ -14,9 +14,9 @@ import {
   WriteDisposition,
   type FileSystem,
   type BrainConnection,
+  MediaMime,
 } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MediaMime } from '@akasha/media-preparer';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { createFakeMediaPreparer } from '../test/fakes/fake-media-preparer';
 import {
