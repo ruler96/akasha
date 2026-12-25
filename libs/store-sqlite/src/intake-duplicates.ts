@@ -1,5 +1,5 @@
 import {
-  boxVisibility,
+  boxScopeOf,
   INTAKE_COUNT_FAILED_MESSAGE,
   type DuplicateRecordGroup,
   type DuplicateSourceGroup,
@@ -8,6 +8,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { boxVisibilitySql } from './box-scope-sql';
 import { firstRowOf } from './first-row';
 
 type SourceRow = { groupKey: string; sourceId: string; boxSlug: string };
@@ -20,7 +21,7 @@ const LIVE_REFERENCE = 'external_reference IS NOT NULL AND superseded_by IS NULL
 const GROUPED_IN_MORE_THAN_ONE_BOX = 'HAVING COUNT(DISTINCT box_id) > 1';
 
 function visibleBoxesOf({ scope, column }: { scope: GrantScope; column: string }): SqlStatement {
-  const visibility = boxVisibility({ scope, alias: 'visible_box.' });
+  const visibility = boxVisibilitySql({ boxScope: boxScopeOf({ scope }), alias: 'visible_box.' });
   return {
     sql: `${column} IN (SELECT visible_box.id FROM boxes visible_box WHERE ${visibility.sql})`,
     params: visibility.params,

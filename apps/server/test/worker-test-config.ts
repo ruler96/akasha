@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
-import { answerFakeTypeSafe } from './typesafe-fake';
+import { answerFakeVerifier } from './verifier-fake';
 
 const MIGRATIONS_PATH = fileURLToPath(new URL('../migrations', import.meta.url));
 
@@ -16,7 +16,7 @@ export async function workerTestPluginsOf() {
           OPERATOR_TOKEN: 'test-operator-token',
           TEST_MIGRATIONS: await readD1Migrations(MIGRATIONS_PATH),
         },
-        outboundService: answerFakeTypeSafe,
+        outboundService: answerFakeVerifier,
       },
     }),
   ];

@@ -1,7 +1,16 @@
 import { callTool, type Fetcher } from '@akasha/client';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { IMPORT_DUPLICATE_REASON, importBatchesOf, ImportOutcome, outputTemplateOf, OutputTextKey, Tool } from '@akasha/core';
+import {
+  IMPORT_DUPLICATE_REASON,
+  importBatchesOf,
+  ImportOutcome,
+  outputTemplateOf,
+  OutputTextKey,
+  Tool,
+  type FileSystem,
+  type RecordDigestPort,
+} from '@akasha/core';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
 import { dryRunPrefixOf } from './report-output';
@@ -228,8 +237,16 @@ function failureLineOf({ failure, locale }: { failure: ImportFailure; locale: st
   }).text;
 }
 
-export function prepareImport({ path }: { path: string }): Promise<Preparation> {
-  return readPlan({ path });
+export function prepareImport({
+  path,
+  fileSystem,
+  digest,
+}: {
+  path: string;
+  fileSystem: FileSystem;
+  digest: RecordDigestPort;
+}): Promise<Preparation> {
+  return readPlan({ path, fileSystem, digest });
 }
 
 function isPending({ prepared, state }: { prepared: PreparedItem; state: ImportState }): boolean {
@@ -354,14 +371,16 @@ export async function planImport({
   dryRun,
   maxVerifyUsd,
   estimateCostUsd,
+  fileSystem,
 }: {
   preparation: Preparation;
   statePath: string;
   dryRun: boolean;
   maxVerifyUsd: number | null;
   estimateCostUsd: VerifyCostEstimator;
+  fileSystem: FileSystem;
 }): Promise<ImportPlan> {
-  const state = await loadState({ path: statePath });
+  const state = await loadState({ path: statePath, fileSystem });
   const pending = preparation.items.filter((prepared) => isPending({ prepared, state }));
   const estimatedVerifyUsd = estimateCostUsd({ items: pending });
   if (maxVerifyUsd !== null && estimatedVerifyUsd > maxVerifyUsd) {
@@ -401,6 +420,8 @@ export async function runImport({
   preparer,
   progress,
   lock,
+  fileSystem,
+  temporaryParent,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -413,10 +434,12 @@ export async function runImport({
   preparer: MediaPreparer;
   progress: ProgressReporter;
   lock: SessionLock;
+  fileSystem: FileSystem;
+  temporaryParent: string;
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
   const boxesOutcome = await ensureBoxes({ session, fetcher, definitions: boxes });
-  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits, progress, lock });
+  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits, progress, lock, fileSystem });
   const outcome = await batches.reduce<Promise<{ state: ImportState; totals: Totals }>>(
     async (previous, batch, index) => {
       const current = await previous;
@@ -427,14 +450,26 @@ export async function runImport({
         duplicates: [...current.state.duplicates, ...duplicates.map((prepared) => completionKey(prepared))],
         moves: [...current.state.moves, ...totals.moved],
       };
-      await saveState({ lock, path: statePath, state: next });
+      await saveState({ lock, path: statePath, state: next, fileSystem });
       progress.update({ phase: SEND_BATCHES_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: batches.length, alreadyDone: 0 });
       return { state: next, totals: addTotals({ first: current.totals, second: totals }) };
     },
     Promise.resolve({ state: uploaded, totals: NO_TOTALS }),
   );
   const works = attachWorksOf({ preparation, state: outcome.state });
-  const attachment = await attachRenditions({ session, fetcher, works, state: outcome.state, statePath, limits, preparer, progress, lock });
+  const attachment = await attachRenditions({
+    session,
+    fetcher,
+    works,
+    state: outcome.state,
+    statePath,
+    limits,
+    preparer,
+    progress,
+    lock,
+    fileSystem,
+    temporaryParent,
+  });
   return {
     ...report,
     ...outcome.totals,

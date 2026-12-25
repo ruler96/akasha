@@ -4,8 +4,6 @@ import { chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, utime
 import { join } from 'node:path';
 import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 
-const DIGEST_CHUNK_BYTES = 64 * 1024;
-
 const DISPOSITION_FLAGS: Record<WriteDisposition, number> = {
   [WriteDisposition.Truncate]: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC,
   [WriteDisposition.ExclusiveCreate]: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_EXCL,
@@ -72,7 +70,7 @@ export function nodeFileSystemOf(): FileSystem {
       })),
     digestOf: async ({ path, algorithm }) => {
       const hash = createHash(algorithm);
-      for await (const chunk of createReadStream(path, { highWaterMark: DIGEST_CHUNK_BYTES })) hash.update(chunk);
+      for await (const chunk of createReadStream(path)) hash.update(chunk);
       return hash.digest('hex');
     },
     remove: ({ path }) => rm(path, { force: true }),

@@ -1,47 +1,54 @@
 import { FILE_MODE, exportPageSchema, type ExportedPage } from '@akasha/client';
-import { constants } from 'node:fs';
-import { appendFile, chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { PARTIAL_EXPORT_SUFFIX, PARTIAL_REPAIR_SUFFIX } from './constants';
 import { isMissingFile } from './file-errors';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
+import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 
 const LINE_END = '\n';
-const READ_NO_FOLLOW_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW;
-const WRITE_NO_FOLLOW_FLAGS = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW;
-const APPEND_NO_FOLLOW_FLAGS = constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW;
 
 export function partialExportPathOf({ directory }: { directory: string }): string {
   return join(dirname(directory), `${basename(directory)}${PARTIAL_EXPORT_SUFFIX}`);
 }
 
-async function readTextIfPresent({ path }: { path: string }): Promise<string | null> {
+async function readTextIfPresent({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<string | null> {
   try {
-    return await readFile(path, { encoding: 'utf8', flag: READ_NO_FOLLOW_FLAGS });
+    return await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Refuse });
   } catch (error) {
     if (isMissingFile({ error })) return null;
     throw error;
   }
 }
 
-export async function readPartialPages({ path }: { path: string }): Promise<ExportedPage[]> {
-  const content = await readTextIfPresent({ path });
+export async function readPartialPages({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<ExportedPage[]> {
+  const content = await readTextIfPresent({ path, fileSystem });
   if (content === null) return [];
-  await chmod(path, FILE_MODE);
+  await fileSystem.setMode({ path, mode: FILE_MODE });
   const completeLines = content.split(LINE_END).slice(0, -1);
   const isTornLastLine = !content.endsWith(LINE_END);
-  if (isTornLastLine) await repairPartialFile({ path, completeLines });
+  if (isTornLastLine) await repairPartialFile({ path, completeLines, fileSystem });
   return completeLines.map((line) => pageOfLine({ line }));
 }
 
-async function repairPartialFile({ path, completeLines }: { path: string; completeLines: string[] }): Promise<void> {
+async function repairPartialFile({
+  path,
+  completeLines,
+  fileSystem,
+}: {
+  path: string;
+  completeLines: string[];
+  fileSystem: FileSystem;
+}): Promise<void> {
   const repairPath = `${path}${PARTIAL_REPAIR_SUFFIX}`;
-  await writeFile(repairPath, completeLines.map((line) => `${line}${LINE_END}`).join(''), {
+  await fileSystem.writeText({
+    path: repairPath,
+    text: completeLines.map((line) => `${line}${LINE_END}`).join(''),
     mode: FILE_MODE,
-    flag: WRITE_NO_FOLLOW_FLAGS,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Refuse,
   });
-  await rename(repairPath, path);
+  await fileSystem.rename({ from: repairPath, to: path });
 }
 
 function pageOfLine({ line }: { line: string }): ExportedPage {
@@ -52,11 +59,25 @@ function pageOfLine({ line }: { line: string }): ExportedPage {
   }
 }
 
-export async function appendPartialPage({ path, page }: { path: string; page: ExportedPage }): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await appendFile(path, `${JSON.stringify(page)}${LINE_END}`, { mode: FILE_MODE, flag: APPEND_NO_FOLLOW_FLAGS });
+export async function appendPartialPage({
+  path,
+  page,
+  fileSystem,
+}: {
+  path: string;
+  page: ExportedPage;
+  fileSystem: FileSystem;
+}): Promise<void> {
+  await fileSystem.makeDirectory({ path: dirname(path), mode: null });
+  await fileSystem.writeText({
+    path,
+    text: `${JSON.stringify(page)}${LINE_END}`,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Append,
+    symlinkPolicy: SymlinkPolicy.Refuse,
+  });
 }
 
-export async function removePartialExport({ path }: { path: string }): Promise<void> {
-  await rm(path, { force: true });
+export async function removePartialExport({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<void> {
+  await fileSystem.remove({ path });
 }
