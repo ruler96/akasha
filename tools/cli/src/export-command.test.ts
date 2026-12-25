@@ -15,10 +15,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Command, EXPORT_PAGE_LIMIT, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
-import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
+import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 import { sessionFromEnvironment } from './session';
-import { fakeEnvironmentOf } from './fake-environment';
+import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
 const FORMAT_LINE_COUNT = 1;
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };

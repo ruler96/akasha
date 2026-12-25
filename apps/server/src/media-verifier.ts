@@ -9,8 +9,8 @@ import {
   type VerificationVerdict,
   type Verifier,
   type VerificationDecision,
+  VERIFIER_FAILED_MESSAGE,
 } from '@akasha/core';
-import { VERIFIER_FAILED_MESSAGE } from '@akasha/processors';
 import type { MediaVerifier } from './media-extraction-runner';
 
 const TRANSIENT_FAILURE_KINDS: ProviderFailureKind[] = [

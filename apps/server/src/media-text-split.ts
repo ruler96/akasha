@@ -21,8 +21,8 @@ import {
   type Clock,
   type Random,
   type VerificationDecision,
+  VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
-import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import type { RoleContext } from './context';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {

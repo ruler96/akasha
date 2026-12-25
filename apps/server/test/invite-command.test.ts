@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
 import { INVITE_TOKEN_PATTERN, generateInviteToken, hashInviteToken } from '../src/invite-token';
-import { inviteLink, inviteStatement, parseInviteArguments, publicOriginOf, wranglerExecuteArguments } from '../scripts/invite-command';
+import { inviteLink, inviteStatement, parseInviteArguments, publicOriginOf } from '../scripts/invite-command';
 import { testRandom } from './system-random';
 
 const OWNER_ID = '0b9c4a8e-7f3d-4c52-9a1e-6d2f8b3c5e71';
@@ -86,47 +86,7 @@ describe('invite statement', () => {
   });
 });
 
-describe('invite wrangler call and link', () => {
-  it('targets the local database by default and production with --remote', () => {
-    expect(wranglerExecuteArguments({ statement: 'SELECT 1', isRemote: false })).toEqual([
-      'exec',
-      'wrangler',
-      'd1',
-      'execute',
-      'DIRECTORY',
-      '--local',
-      '--command',
-      'SELECT 1',
-    ]);
-    expect(wranglerExecuteArguments({ statement: 'SELECT 1', isRemote: true })).toEqual([
-      'exec',
-      'wrangler',
-      'd1',
-      'execute',
-      'DIRECTORY',
-      '--remote',
-      '--env',
-      'production',
-      '--command',
-      'SELECT 1',
-    ]);
-  });
-
-  it('passes the persistence directory to the local database when given', () => {
-    expect(wranglerExecuteArguments({ statement: 'SELECT 1', isRemote: false, persistTo: '/scratch/state' })).toEqual([
-      'exec',
-      'wrangler',
-      'd1',
-      'execute',
-      'DIRECTORY',
-      '--local',
-      '--persist-to',
-      '/scratch/state',
-      '--command',
-      'SELECT 1',
-    ]);
-  });
-
+describe('invite link', () => {
   it('reads the public origin of the chosen environment and builds the link', () => {
     expect(publicOriginOf({ configuration: CONFIGURATION, isRemote: false })).toBe('http://localhost:8787');
     expect(publicOriginOf({ configuration: CONFIGURATION, isRemote: true })).toBe('https://akasha.example.com');

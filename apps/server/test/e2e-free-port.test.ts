@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { describe, expect, it } from 'vitest';
-import { freePortsOf } from '@akasha/free-port';
+import { freePortFinderOf } from '@akasha/free-port';
 
 const PORT_COUNT = 2;
 
@@ -14,7 +14,7 @@ function listenOn({ port }: { port: number }): Promise<Server> {
 
 describe('the e2e free ports', () => {
   it('picks distinct ports that nothing listens on, so two runs at once do not share one', async () => {
-    const ports = await freePortsOf({ count: PORT_COUNT });
+    const ports = await freePortFinderOf().freePorts({ count: PORT_COUNT });
     expect(new Set(ports).size).toBe(PORT_COUNT);
     const held = await Promise.all(ports.map((port) => listenOn({ port })));
     await Promise.all(held.map((server) => new Promise((done) => server.close(done))));
