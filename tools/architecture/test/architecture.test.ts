@@ -100,6 +100,24 @@ describe('deep import adapters only rule', () => {
     expect(deepImportViolationsOf({ file: 'libs/client/src/adapters/planted.ts', text: SOURCE_SUBPATH }).length).toBe(1);
   });
 
+  it('allows the test-support subpath of a package from a test file', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'libs/store-sqlite/test/sql-search-store.test.ts',
+        text: "import { describeSearchStoreContract } from '@akasha/core/test-support';",
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags the test-support subpath of a package from business code', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { describeSearchStoreContract } from '@akasha/core/test-support';",
+      }).length,
+    ).toBe(1);
+  });
+
   it('reports the rule name and the specifier', () => {
     expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: SOURCE_SUBPATH })).toEqual([
       { file: 'apps/server/src/planted.ts', rule: Rule.DeepImportAdaptersOnly, detail: '@akasha/jev-client/src/z' },
@@ -1452,8 +1470,6 @@ function raisedRatchetEntriesOf({
   currentEntries: RatchetEntryFile[];
 }): RatchetEntryFile[] {
   return currentEntries.filter((entry) => {
-    const ruleIsNew = baseEntries.every((candidate) => candidate.rule !== entry.rule);
-    if (ruleIsNew) return false;
     const base = baseEntries.find((candidate) => candidate.rule === entry.rule && candidate.file === entry.file);
     return base === undefined || base.count < entry.count;
   });

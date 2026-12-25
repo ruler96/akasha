@@ -328,6 +328,7 @@ function isDeepWorkspaceImport({ specifier }: { specifier: string }): boolean {
 }
 
 const ADAPTERS_SUBPATH = 'adapters';
+const TEST_SUPPORT_SUBPATH = 'test-support';
 
 function workspaceSubpathOf({ specifier }: { specifier: string }): string {
   const rest = specifier.slice(WORKSPACE_SCOPE.length);
@@ -335,9 +336,9 @@ function workspaceSubpathOf({ specifier }: { specifier: string }): string {
 }
 
 function isAllowedDeepImport({ file, specifier }: { file: string; specifier: string }): boolean {
-  return (
-    workspaceSubpathOf({ specifier }) === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || COMPOSITION_ROOTS.includes(file))
-  );
+  const subpath = workspaceSubpathOf({ specifier });
+  if (subpath === TEST_SUPPORT_SUBPATH) return TEST_PATTERN.test(file);
+  return subpath === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || COMPOSITION_ROOTS.includes(file));
 }
 
 export function deepImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
