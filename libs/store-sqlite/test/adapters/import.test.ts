@@ -16,7 +16,11 @@ import {
 } from '@akasha/core';
 import { registeredMediaStatement, registerMediaStatement, supersedeSourceStatements } from '../../src/adapters/import-statements';
 import { insertFactStatements, intakeStatements } from '../../src/adapters/graph-statements';
-import { acceptProposedStatements, currentSourceByReferenceStatement, proposedBySourceStatement } from '../../src/adapters/import-repository';
+import {
+  acceptProposedStatements,
+  currentSourceByReferenceStatement,
+  proposedBySourceStatement,
+} from '../../src/adapters/import-repository';
 import { boxIdBySlug, CAREER_BOX, seedBoxes } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
