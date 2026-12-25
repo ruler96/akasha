@@ -92,7 +92,7 @@ const pauseSignal = new AbortController().signal;
 const stopwatch = stopwatchOf();
 const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
-const MAIN_REFERENCE = 'origin/main';
+const BEFORE_CUTOVER_REFERENCE = '1ab95dbf^1';
 const EXPORT_FLAG = '--export';
 const KEEP_SERVER_FLAG = '--keep-server';
 const USAGE_MESSAGE = 'Usage: pnpm cutover:rehearse --export <path to a v1 export json file or an akasha export directory>';
@@ -578,7 +578,7 @@ async function main(): Promise<void> {
   });
   await runCommand({
     command: 'git',
-    args: ['worktree', 'add', '--detach', mainDirectory, MAIN_REFERENCE],
+    args: ['worktree', 'add', '--detach', mainDirectory, BEFORE_CUTOVER_REFERENCE],
     directory: REPOSITORY_DIRECTORY,
     failure: 'Could not create the main worktree',
   });
