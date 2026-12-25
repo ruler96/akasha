@@ -15,7 +15,7 @@ import { queryBrain, withBrain } from './brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
-import { RENDEZVOUS_MARKER } from './typesafe-fake';
+import { RENDEZVOUS_MARKER } from './adapters/typesafe-fake';
 
 const FIFTY_SECONDS_MILLISECONDS = 50_000;
 

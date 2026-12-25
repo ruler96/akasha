@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { workerTestPluginsOf } from './test/worker-test-config';
+import { workerTestPluginsOf } from './test/adapters/worker-test-config';
 
 const TEST_MAX_WORKERS = 2;
 
