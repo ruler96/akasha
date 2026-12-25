@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { JEV_MODEL } from './constants';
-import { Domain, Sensitivity, VerificationLanguage } from '@akasha/core';
-import { buildJevBody, decideByJev, domainQuestionId, raiseToFloor } from './jev';
-import { JevQuestion, JevQuestionType } from './jev-enums';
+import { JEV_MODEL } from '../constants';
+import { Domain, Sensitivity, VerificationLanguage, VERIFICATION_QUESTION_TEXTS } from '@akasha/core';
+import { buildJevBody, decideByJev, domainQuestionId } from './jev';
+import { JevQuestion, JevQuestionType } from '../constants';
 
 type AnswersInput = { domains?: Domain[]; probabilities?: Record<Sensitivity, number>; injection?: number; commitment?: number };
 
@@ -27,7 +27,7 @@ function simulatedAnswers({
 
 describe('buildJevBody', () => {
   it('sends one question per domain plus sensitivity, injection and commitment in a single body', () => {
-    const body = buildJevBody({ text: 'item text', language: VerificationLanguage.Portuguese });
+    const body = buildJevBody({ text: 'item text', questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.Portuguese] });
     expect(body.model).toBe(JEV_MODEL);
     expect(body.state).toBe('item text');
     expect(Object.keys(body.questions)).toHaveLength(Object.values(Domain).length + 3);
@@ -37,8 +37,8 @@ describe('buildJevBody', () => {
   });
 
   it('changes only the language of the instructions', () => {
-    const portuguese = buildJevBody({ text: 't', language: VerificationLanguage.Portuguese });
-    const english = buildJevBody({ text: 't', language: VerificationLanguage.English });
+    const portuguese = buildJevBody({ text: 't', questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.Portuguese] });
+    const english = buildJevBody({ text: 't', questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English] });
     expect(Object.keys(english.questions)).toEqual(Object.keys(portuguese.questions));
     expect(english.questions[JevQuestion.Injection]?.instructions).not.toBe(portuguese.questions[JevQuestion.Injection]?.instructions);
   });
@@ -66,19 +66,5 @@ describe('decideByJev', () => {
     delete withoutInjection[JevQuestion.Injection];
     expect(() => decideByJev({ answers: withoutInjection })).toThrow();
     expect(() => decideByJev({ answers: { ...simulatedAnswers({}), [JevQuestion.Sensitivity]: { type: 'noul', noul: 0.5 } } })).toThrow();
-  });
-});
-
-describe('raiseToFloor', () => {
-  it('raises to intimate when intimate plus secret reach the threshold', () => {
-    const probabilities = { public: 0.1, personal: 0.4, intimate: 0.25, secret: 0.25 };
-    expect(raiseToFloor({ chosen: Sensitivity.Personal, probabilities })).toBe(Sensitivity.Intimate);
-  });
-
-  it('keeps the choice below the threshold and never lowers one that is already sensitive', () => {
-    expect(raiseToFloor({ chosen: Sensitivity.Personal, probabilities: PERSONAL_PROBABILITIES })).toBe(Sensitivity.Personal);
-    expect(raiseToFloor({ chosen: Sensitivity.Secret, probabilities: { public: 0, personal: 0.6, intimate: 0, secret: 0.4 } })).toBe(
-      Sensitivity.Secret,
-    );
   });
 });

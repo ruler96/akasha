@@ -170,9 +170,6 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../core
-      '@akasha/processors':
-        specifier: workspace:*
-        version: link:../processors
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -327,12 +324,6 @@ importers:
       '@akasha/free-port':
         specifier: workspace:*
         version: link:../../libs/free-port
-      '@akasha/jev-client':
-        specifier: workspace:*
-        version: link:../../libs/jev-client
-      '@akasha/processors':
-        specifier: workspace:*
-        version: link:../../libs/processors
       playwright-core:
         specifier: 1.66.0
         version: 1.66.0

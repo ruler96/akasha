@@ -22,6 +22,7 @@ describe('brain dependencies', () => {
         };
       },
       estimateCostUsd: () => 0,
+      costOfUsage: () => 0,
     };
     armVerifier({ verifier: armedVerifier });
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
