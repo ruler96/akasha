@@ -127,7 +127,6 @@ export * from './edge-resolution';
 export * from './edge-retry';
 export * from './source-move-repository';
 export * from './verification-repository';
-export * from './verification-statements';
 export type { SqlDatabase, SqlParameter, SqlStatement } from './sql-database';
 export { jsonInSql } from './sql-database';
 export * from './text';
