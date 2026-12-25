@@ -1,5 +1,9 @@
 const ARGUMENT_SEPARATOR = '--';
 
+export function failureMessageOf({ error, fallback }: { error: unknown; fallback: string }): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export const OWNER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function argumentsAfterSeparator({ args }: { args: string[] }): string[] {

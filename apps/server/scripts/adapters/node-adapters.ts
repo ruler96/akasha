@@ -1,5 +1,6 @@
-import type { FileRunner } from '../script-ports';
-import type { Deadline, Environment, Pause, Stopwatch } from '@akasha/core';
+import type { FileRunner, TextDigest } from '../script-ports';
+import { systemRandom } from '../../src/adapters/random-adapter';
+import type { Deadline, Environment, Pause, Random, Stopwatch } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -45,4 +46,12 @@ export function deadlineOf(): Deadline {
 
 export function fileRunnerOf(): FileRunner {
   return { run: ({ command, args, directory }) => execFileAsync(command, args, { cwd: directory }) };
+}
+
+export function systemRandomOf(): Random {
+  return systemRandom();
+}
+
+export function textDigestOf(): TextDigest {
+  return { sha256: async ({ text }) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))) };
 }

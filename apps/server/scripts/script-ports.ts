@@ -7,3 +7,5 @@ export type ServerDatabase = {
 };
 
 export type ServerConfiguration = { readText: () => string };
+
+export type TextDigest = { sha256: ({ text }: { text: string }) => Promise<Uint8Array> };
