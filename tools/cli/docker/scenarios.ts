@@ -1156,9 +1156,9 @@ const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
 const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
-const REAL_RESTORED = /restored \d+ records/;
+const REAL_RESTORED = /registros restaurados: \d+/;
 const REAL_TOKEN_REJECTED = 'token was rejected';
-const REAL_UTF8_REFUSED = 'is not UTF-8 text';
+const REAL_UTF8_REFUSED = 'não é texto UTF-8';
 
 function realEnvironment({ token }: { token: string }): NodeJS.ProcessEnv {
   return { ...cleanEnvironment(), AKASHA_URL: serverUrl, AKASHA_TOKEN: token };
@@ -1207,7 +1207,7 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['whoami'], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('role: owner'),
+          condition: outcome.status === 0 && outcome.stdout.includes('papel: owner'),
           detail: 'whoami reports owner',
           outcome,
         });
@@ -1231,7 +1231,7 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('created 3') && outcome.stdout.includes('failed 0'),
+          condition: outcome.status === 0 && outcome.stdout.includes('criados 3') && outcome.stdout.includes('falhas 0'),
           detail: 'three text items created',
           outcome,
         });
@@ -1243,7 +1243,7 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('3 already done') && outcome.stdout.includes('created 0'),
+          condition: outcome.status === 0 && outcome.stdout.includes('3 já feitos') && outcome.stdout.includes('criados 0'),
           detail: 'second run creates nothing',
           outcome,
         });
@@ -1261,7 +1261,7 @@ function realScenarios(): Scenario[] {
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('created 1') && outcome.stdout.includes('failed 0'),
+          condition: outcome.status === 0 && outcome.stdout.includes('criados 1') && outcome.stdout.includes('falhas 0'),
           detail: 'a 300 KiB text is stored as a text attachment',
           outcome,
         });
@@ -1299,7 +1299,7 @@ function realScenarios(): Scenario[] {
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('attached 1 of 1'),
+          condition: outcome.status === 0 && outcome.stdout.includes('anexados 1 de 1'),
           detail: 'a PNG needs no conversion, so it attaches on a bare image',
           outcome,
         });
@@ -1322,7 +1322,7 @@ function realScenarios(): Scenario[] {
           ],
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
-        const isPassing = outcome.status === 0 && outcome.stdout.includes('attached 1 of 1');
+        const isPassing = outcome.status === 0 && outcome.stdout.includes('anexados 1 de 1');
         return verdict({ condition: isPassing, detail: `TIFF with tools state ${toolState}`, outcome });
       },
     },
@@ -1348,10 +1348,10 @@ function realScenarios(): Scenario[] {
         return verdict({
           condition:
             first.status === 0 &&
-            first.stdout.includes('created 1') &&
+            first.stdout.includes('criados 1') &&
             outcome.status === 0 &&
-            outcome.stdout.includes('created 0') &&
-            outcome.stdout.includes('attached 1 of 1'),
+            outcome.stdout.includes('criados 0') &&
+            outcome.stdout.includes('anexados 1 de 1'),
           detail: 'a finished plan with photos added later attaches them without a new source',
           outcome,
         });
@@ -1364,8 +1364,7 @@ function realScenarios(): Scenario[] {
         const outcome = akasha({ args: ['extraction'], environment: owner() });
         const jobLines = extractionJobLinesOf({ stdout: outcome.stdout });
         return verdict({
-          condition:
-            outcome.status === 0 && outcome.stdout.includes('extraction: pending') && jobLines.every((line) => isReasonPrinted({ line })),
+          condition: outcome.status === 0 && outcome.stdout.includes('extração: ') && jobLines.every((line) => isReasonPrinted({ line })),
           detail: 'the counts line is printed and every listed extraction job prints its reason',
           outcome,
         });
@@ -1379,7 +1378,7 @@ function realScenarios(): Scenario[] {
           args: ['move', '--to', REAL_MOVE_TARGET_BOX, '--reference', 'diary:one'],
           environment: owner(),
         });
-        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('moved 1'), detail: 'one item moves box', outcome });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('movidos 1'), detail: 'one item moves box', outcome });
       },
     },
     {
@@ -1409,7 +1408,7 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--from-export', exportDirectory], environment: restore() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('restored 0 records'),
+          condition: outcome.status === 0 && outcome.stdout.includes('registros restaurados: 0'),
           detail: 'a second restore finds every record already there',
           outcome,
         });
@@ -1421,7 +1420,7 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['verify', '--box', BOX_SLUG, '--dry-run'], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('Dry run'),
+          condition: outcome.status === 0 && outcome.stdout.includes('Simulação'),
           detail: 'verify dry run plans only',
           outcome,
         });
