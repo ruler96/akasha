@@ -1,10 +1,10 @@
 import { env } from 'cloudflare:test';
-import { serverStoresOf } from '../src/composition/server-stores';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { HttpStatus } from '../src/enums';
-import { kvGrantStore } from '../src/adapters/grant-store';
+import { grantStoreOf } from '../src/adapters/grant-store';
 import { GrantStoreError, GrantStoreFailure, type GrantStore } from '../src/grants';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, oauthPort, obtainToken, ORIGIN_ADDRESS, refreshToken, type IssuedToken } from './client';
@@ -156,7 +156,7 @@ describe('what the guard records', () => {
       request: tokenRequest(),
       stores: serverStoresOf({ env }),
       oauth: oauthPort(),
-      grants: kvGrantStore({ namespace: env.OAUTH_KV }),
+      grants: grantStoreOf({ namespace: env.OAUTH_KV }),
       serve: () => Promise.reject(new Error(PROVIDER_FAILURE)),
     });
     await expect(failing).rejects.toThrow(PROVIDER_FAILURE);
@@ -166,7 +166,7 @@ describe('what the guard records', () => {
       request: tokenRequest(),
       stores: serverStoresOf({ env }),
       oauth: oauthPort(),
-      grants: kvGrantStore({ namespace: env.OAUTH_KV }),
+      grants: grantStoreOf({ namespace: env.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
     });
     expect(retried.status).toBe(200);
@@ -198,7 +198,7 @@ describe('what the guard records', () => {
       }),
       stores: serverStoresOf({ env }),
       oauth: oauthPort(),
-      grants: kvGrantStore({ namespace: env.OAUTH_KV }),
+      grants: grantStoreOf({ namespace: env.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
       clock: { now: () => clockedAt },
     });

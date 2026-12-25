@@ -1,7 +1,7 @@
 import type { BrainStore } from '../brain-store';
 import type { BrainStub } from '../brain-stub';
 import { preparationInstanceNameOf } from '../brain-routing';
-import { BindingName, requiredBindingOf } from '../configuration';
+import { serverEnvironmentOf } from './environment';
 import type { BrainRouter } from '../server-ports';
 import type { PreparationDestroyer, PreparationInstance, PreparationRequester } from '../media-preparation-port';
 
@@ -16,7 +16,7 @@ function preparationStubOf({ namespace, instance }: { namespace: PreparationName
 }
 
 export function brainRouterOf({ env }: { env: Cloudflare.Env }): BrainRouter {
-  const namespace = requiredBindingOf({ name: BindingName.Brain, value: env.BRAIN });
+  const namespace = serverEnvironmentOf({ env }).brainBinding();
   return ({ ownerId }) => brainStubOf({ namespace, ownerId });
 }
 
