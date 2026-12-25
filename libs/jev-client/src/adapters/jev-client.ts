@@ -11,14 +11,13 @@ import {
   type VerificationDecision,
   readBoundedText,
   retryAfterMillisecondsOf,
-  sanitizeTextOf,
-  sliceTextOf,
   VERIFIER_CHARACTER_LIMIT,
   type BoundedBody,
   type VerificationQuestionTexts,
   type PaidCallRecorder,
 } from '@akasha/core';
-import { decideByJev, type JevBody } from './jev';
+import { decideByJev } from './jev';
+import type { JevBody } from '../types/jev.types';
 import { verifierBodyOf } from './verification-cost';
 import {
   JEV_REQUEST_TIMEOUT_MILLISECONDS,
@@ -27,9 +26,9 @@ import {
   VERIFIER_REFUSED_RETRY_MESSAGE,
 } from '../constants';
 import { JEV_CALL_ESTIMATED_COST_USD } from '../constants';
-import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, type JevResponse, TypeSafeStatusError } from './typesafe';
-
-export type JevTransport = { url: string; fetcher: typeof fetch; clock: Clock };
+import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, TypeSafeStatusError } from './typesafe';
+import type { JevResponse } from '../types/typesafe.types';
+import type { JevTransport } from '../types/jev-client.types';
 
 export function typeSafeTransportOf({ clock, fetcher, url }: { clock: Clock; fetcher: typeof fetch; url: string }): JevTransport {
   return { clock, url, fetcher };

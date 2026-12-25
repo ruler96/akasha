@@ -13,3 +13,8 @@ export const JEV_KEY_REJECTED_STATUS_CODES: number[] = [401, 403];
 export const JEV_ERROR_EXCERPT_MAX_LENGTH = 200;
 export const VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR = 20_000;
 export const VERIFIER_REFUSED_RETRY_MESSAGE = 'Jev refused the request, retrying once with a shorter text';
+
+export enum JevQuestionType {
+  Noul = 'noul',
+  Choice = 'choice',
+}
