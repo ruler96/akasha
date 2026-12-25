@@ -1,4 +1,4 @@
-import { jsonInSql } from '@akasha/core';
+import { jsonInSql } from '../src/json-in-sql';
 import { describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 

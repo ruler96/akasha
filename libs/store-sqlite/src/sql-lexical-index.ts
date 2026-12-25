@@ -1,7 +1,6 @@
 import {
   DATABASE_TRUE,
   FTS_PREFIX_MARK,
-  jsonInSql,
   SEARCH_LINES_PER_SOURCE,
   SEARCH_SNIPPET_CLOSING,
   SEARCH_SNIPPET_ELLIPSIS,
@@ -20,6 +19,7 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 import { rowScopeClauseSql } from './box-scope-sql';
+import { jsonInSql } from './json-in-sql';
 
 type StoredSearchRow = Omit<SearchRow, 'injectionSuspected'> & { injectionSuspected: number };
 

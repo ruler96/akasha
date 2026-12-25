@@ -1,6 +1,5 @@
 import {
   divergencesStatement,
-  jsonInSql,
   sourceVerificationRequestedStatement,
   sourceVerifiedStatement,
   Tool,
@@ -15,6 +14,7 @@ import {
 } from '@akasha/core';
 import { scopeClause } from './graph-queries';
 import { sqlWriteOperation } from './unit-of-work';
+import { jsonInSql } from './json-in-sql';
 
 export function unverifiedSourcesStatement({
   scope,

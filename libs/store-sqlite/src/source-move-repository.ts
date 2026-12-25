@@ -1,5 +1,4 @@
 import {
-  jsonInSql,
   type ChainSource,
   type GrantScope,
   type MovableSource,
@@ -15,6 +14,7 @@ import { scopeClause } from './graph-queries';
 import { auditStatement } from './audit-statements';
 import { ownBoxTextSql } from '../src/cross-box-origin-schema';
 import { nameReferencedSql, sourceReferencedSql } from './unified-name-sql';
+import { jsonInSql } from './json-in-sql';
 
 const MOVED_ROW_TABLES = ['enrichment_queue', 'source_chunks'];
 const UNIFIED_MOVED_ROW_TABLES = ['facts_unified', 'commitments_unified', 'evidence_unified'];

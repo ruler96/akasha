@@ -7,12 +7,12 @@ import {
   EvidenceKind,
   FactStatus,
   HIDDEN_OWNER_NAME,
-  jsonInSql,
   type BoxScope,
   type RelationKind,
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 
 const FACT_COLUMNS = `id, subject_entity_id AS subjectEntityId, predicate, object_text AS objectText, valid_from AS validFrom,
   valid_to AS validTo, status, source_id AS sourceId, domain, sensitivity`;
