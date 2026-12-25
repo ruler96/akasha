@@ -2210,7 +2210,9 @@ export function checkRepository({ root }: { root: string }): Report {
       ),
     ...sources
       .filter(({ file }) => SOURCE_PATTERN.test(file))
-      .flatMap(({ file, text }) => adapterBarrelImportViolationsOf({ file, text, origins: barrelOrigins, compositionRoots, packageEntries })),
+      .flatMap(({ file, text }) =>
+        adapterBarrelImportViolationsOf({ file, text, origins: barrelOrigins, compositionRoots, packageEntries }),
+      ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
   ];
   const allowList = JSON.parse(readFileSync(join(root, 'tools/architecture/allow-list.json'), 'utf8')) as AllowEntry[];
