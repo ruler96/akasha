@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MEMORY_PROTOCOL } from '../src';
+import { MEMORY_PROTOCOL } from '@akasha/core';
+import { REPOSITORY_ROOT } from './constants';
 
-const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DOCUMENT = 'docs/connect-your-ai.md';
 const MARKETPLACE = '.claude-plugin/marketplace.json';
 const PLUGIN_ROOT = 'plugins/claude-code';
@@ -18,7 +18,7 @@ type McpConfig = { mcpServers: Record<string, { type: string; url: string }> };
 type HooksConfig = { hooks: { SessionStart: { hooks: { type: string; command: string }[] }[] } };
 
 function fileAt({ path }: { path: string }): string {
-  return readFileSync(`${REPOSITORY_ROOT}${path}`, 'utf8');
+  return readFileSync(join(REPOSITORY_ROOT, path), 'utf8');
 }
 
 function protocolBlockOf({ document }: { document: string }): string {
@@ -38,7 +38,7 @@ describe('the docs and the plugin follow the protocol constant', () => {
     const [plugin] = marketplace.plugins;
     expect(plugin?.name).toBe('akasha');
     expect(plugin?.source).toBe('./plugins/claude-code');
-    expect(existsSync(`${REPOSITORY_ROOT}${PLUGIN_ROOT}/.claude-plugin/plugin.json`)).toBe(true);
+    expect(existsSync(join(REPOSITORY_ROOT, PLUGIN_ROOT, '.claude-plugin/plugin.json'))).toBe(true);
   });
 
   it('the plugin manifest parses and asks for the server address', () => {
