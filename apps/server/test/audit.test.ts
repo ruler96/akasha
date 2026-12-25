@@ -1,7 +1,7 @@
 import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent } from './client';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { primaryOwner } from './owners';
 
 type Row = Record<string, unknown>;
