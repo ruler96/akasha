@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateVerifyUsd, verificationCostUsd } from '../src/verification-cost';
+import { estimateVerifyUsd, verificationCostUsd } from '../../src/adapters/verification-cost';
 
 describe('estimateVerifyUsd', () => {
   it('prices only the items marked for verification', () => {

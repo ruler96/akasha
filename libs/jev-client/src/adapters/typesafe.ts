@@ -3,12 +3,12 @@ import {
   CHARACTERS_PER_TOKEN,
   CLIENT_ERROR_STATUS_MINIMUM,
   SERVER_ERROR_STATUS_MINIMUM,
-  TOKENS_PER_MILLION,
   sanitizeTextOf,
   sliceTextOf,
+  tokensCostUsd,
 } from '@akasha/core';
-import { JEV_ERROR_EXCERPT_MAX_LENGTH } from './constants';
-import { JEV_INPUT_PRICE_PER_MILLION_USD } from './constants';
+import { JEV_ERROR_EXCERPT_MAX_LENGTH } from '../constants';
+import { JEV_INPUT_PRICE_PER_MILLION_USD } from '../constants';
 import type { JevBody } from './jev';
 
 export function typeSafeStatusErrorOf({
@@ -70,7 +70,7 @@ function excerptOf({ text }: { text: string }): string {
   return sliceTextOf({ text: sanitizeTextOf({ text }), length: JEV_ERROR_EXCERPT_MAX_LENGTH });
 }
 
-export function refusalDetailOf({ json, contentType }: { json: string; contentType: string }): string {
+function refusalDetailOf({ json, contentType }: { json: string; contentType: string }): string {
   const refusal = refusalSchema.safeParse(jsonOrNull({ json }));
   if (!refusal.success) return `${contentType}: ${excerptOf({ text: json })}`;
   const message = typeof refusal.data.error === 'string' ? refusal.data.error : refusal.data.error.message;
@@ -83,7 +83,7 @@ const jevResponseSchema = z.object({
 });
 
 export function jevCostUsd({ inputTokens }: { inputTokens: number }): number {
-  return (inputTokens * JEV_INPUT_PRICE_PER_MILLION_USD) / TOKENS_PER_MILLION;
+  return tokensCostUsd({ tokenCount: inputTokens, pricePerMillionUsd: JEV_INPUT_PRICE_PER_MILLION_USD });
 }
 
 export function estimateJevCostUsd({ body }: { body: JevBody }): number {

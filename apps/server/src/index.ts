@@ -69,7 +69,7 @@ import { serveRequest } from './application';
 import type { ServerPorts } from './server-ports';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
-import { systemVerifierTransportOf, sourceVerifierOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
+import { systemSourceVerifierOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
 import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter';
 import { storedJudgmentPolicyMemoryOf } from './adapters/judgment-policy-memory-adapter';
@@ -151,13 +151,10 @@ export function brainDependenciesOf({
   const ownerRelationshipReview = storedOwnerRelationshipReviewOf({ storage });
   const ownerIgnoredChunkKinds = storedOwnerIgnoredChunkKindsOf({ storage });
   const sourceVerifier = withSpendCap({
-    verifier: sourceVerifierOf({
+    verifier: systemSourceVerifierOf({
       key: verifierKeyOf({ value: environment.verifierApiKey() }),
-      transportOf: () =>
-        systemVerifierTransportOf({
-          clock: systemClock,
-          url: environment.verifierSystemUrl(),
-        }),
+      urlOf: () => environment.verifierSystemUrl(),
+      clock: systemClock,
       pause: systemPause,
       recordPaidCall: paidCallRecorderOf({ ledger, provider: verifierSpendProviderOf(), clock: systemClock, ownerTimeZone }),
     }),
