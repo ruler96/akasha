@@ -295,12 +295,6 @@
   },
   {
     "file": "apps/server/test/brain-recovery-route.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/brain-recovery-route.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 2
@@ -312,13 +306,7 @@
     "count": 4
   },
   {
-    "file": "apps/server/test/challenges.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/challenges.test.ts",
+    "file": "apps/server/test/challenge-store.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 4
@@ -334,18 +322,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 2
-  },
-  {
-    "file": "apps/server/test/config.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/connection-approval-clock.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
   },
   {
     "file": "apps/server/test/connection-approval-clock.test.ts",
@@ -517,12 +493,6 @@
   },
   {
     "file": "apps/server/test/isolation.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/isolation.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 9
@@ -541,15 +511,9 @@
   },
   {
     "file": "apps/server/test/media-extraction.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/media-extraction.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 51
+    "count": 50
   },
   {
     "file": "apps/server/test/media-multipart.test.ts",
@@ -595,21 +559,9 @@
   },
   {
     "file": "apps/server/test/owner-deletion.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 5
-  },
-  {
-    "file": "apps/server/test/owner-deletion.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 32
-  },
-  {
-    "file": "apps/server/test/owner-tools.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
   },
   {
     "file": "apps/server/test/owner-tools.test.ts",
@@ -632,12 +584,6 @@
   {
     "file": "apps/server/test/previous-shape.ts",
     "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/refresh-reuse.test.ts",
-    "rule": "adapter-folder-import",
     "owner": "T",
     "count": 2
   },
