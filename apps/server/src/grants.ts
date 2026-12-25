@@ -1,7 +1,6 @@
 import { OAuthErrorKind, OAuthPortError, roleOfGrant, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
 import { CONNECTIONS_LIMIT } from './constants';
-import { type ConnectionSelectionStore } from './types/connection-selection.types';
-import type { GrantIdentity } from './types/grants.types';
+import type { GrantIdentity, GrantRevocationPort } from './types/grants.types';
 import type { AccountCapabilityPort, Connection } from './types/capabilities.types';
 
 async function clientNameOf({
@@ -51,19 +50,9 @@ export async function connectionsWithClientNamesOf({ account }: { account: Accou
   );
 }
 
-export async function revokeGrantWithBoxes({
-  oauth,
-  selections,
-  grantId,
-  ownerId,
-}: {
-  oauth: OAuthProviderPort;
-  selections: ConnectionSelectionStore;
-  grantId: string;
-  ownerId: string;
-}): Promise<void> {
-  await oauth.revokeGrant({ grantId, userId: ownerId });
-  await selections.deleteSelection({ grantId });
+export async function revokeGrantWithBoxes({ revocation, grantId }: { revocation: GrantRevocationPort; grantId: string }): Promise<void> {
+  await revocation.revokeGrant({ grantId });
+  await revocation.deleteSelection({ grantId });
 }
 
 export enum GrantStoreFailure {

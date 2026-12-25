@@ -19,7 +19,7 @@ import { type RoleContext } from './types/context.types';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { instantOf } from './time';
 import { acceptProposedRelationships } from './relationship-review';
-import { connectionsWithClientNamesOf } from './grants';
+import { connectionsWithClientNamesOf, revokeGrantWithBoxes } from './grants';
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';
 const DIFFERENT_BOX_MESSAGE = 'Entities in different boxes cannot be merged';
@@ -53,14 +53,9 @@ type OwnerToolsContext = Pick<
 
 const SOLE_PASSKEY_COUNT = 1;
 
-async function revokeGrantWithBoxesOf({ account, grantId }: { account: AccountCapabilityPort; grantId: string }): Promise<void> {
-  await account.revokeGrant({ grantId });
-  await account.deleteSelection({ grantId });
-}
-
 async function revokeAllGrantsOf({ account, cursor }: { account: AccountCapabilityPort; cursor: string | undefined }): Promise<void> {
   const page = await account.listGrantPage({ cursor });
-  await Promise.all(page.grantIds.map((grantId) => revokeGrantWithBoxesOf({ account, grantId })));
+  await Promise.all(page.grantIds.map((grantId) => revokeGrantWithBoxes({ revocation: account, grantId })));
   if (page.cursor === undefined) return;
   await revokeAllGrantsOf({ account, cursor: page.cursor });
 }
@@ -68,7 +63,7 @@ async function revokeAllGrantsOf({ account, cursor }: { account: AccountCapabili
 export async function revokeConnectionOf({ account, grantId }: { account: AccountCapabilityPort; grantId: string }): Promise<boolean> {
   const { grantIds } = await account.listGrantPage({ cursor: undefined });
   if (!grantIds.includes(grantId)) return false;
-  await revokeGrantWithBoxesOf({ account, grantId });
+  await revokeGrantWithBoxes({ revocation: account, grantId });
   return true;
 }
 
