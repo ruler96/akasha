@@ -14,7 +14,7 @@ import {
   sliceTextOf,
   VERIFIER_CHARACTER_LIMIT,
   type BoundedBody,
-  type VerificationLanguage,
+  type VerificationQuestionTexts,
   type PaidCallRecorder,
 } from '@akasha/core';
 import { decideByJev, type JevBody } from './jev';
@@ -25,8 +25,8 @@ import {
   JEV_RESPONSE_MAX_BYTES,
   VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
   VERIFIER_REFUSED_RETRY_MESSAGE,
-} from './constants';
-import { JEV_CALL_ESTIMATED_COST_USD } from './constants';
+} from '../constants';
+import { JEV_CALL_ESTIMATED_COST_USD } from '../constants';
 import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, type JevResponse, TypeSafeStatusError } from './typesafe';
 
 export type JevTransport = { url: string; fetcher: typeof fetch; clock: Clock };
@@ -98,38 +98,38 @@ function refusedRetryCharacterLimit(): number {
 async function decisionWithinLimit({
   text,
   key,
-  language,
+  questionTexts,
   transport,
   characterLimit,
   recordPaidCall,
 }: {
   text: string;
   key: string;
-  language: VerificationLanguage;
+  questionTexts: VerificationQuestionTexts;
   transport: JevTransport;
   characterLimit: number;
   recordPaidCall: PaidCallRecorder;
 }): Promise<VerificationDecision> {
-  const { answers } = await runJev({ body: verifierBodyOf({ text, language, characterLimit }), key, transport, recordPaidCall });
+  const { answers } = await runJev({ body: verifierBodyOf({ text, questionTexts, characterLimit }), key, transport, recordPaidCall });
   return decideByJev({ answers });
 }
 
 export async function decisionWithRefusalRetry({
   text,
   key,
-  language,
+  questionTexts,
   transport,
   budget,
   recordPaidCall,
 }: {
   text: string;
   key: string;
-  language: VerificationLanguage;
+  questionTexts: VerificationQuestionTexts;
   transport: JevTransport;
   budget: PaidCallBudget;
   recordPaidCall: PaidCallRecorder;
 }): Promise<VerificationDecision> {
-  const request = { text, key, language, transport, recordPaidCall };
+  const request = { text, key, questionTexts, transport, recordPaidCall };
   try {
     return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
   } catch (error) {
