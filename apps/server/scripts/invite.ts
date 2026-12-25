@@ -1,5 +1,6 @@
 import { systemClock } from '@akasha/core';
 import { failureMessageOf } from './arguments';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { createInviteLinkOf } from './invite-command';
 import { systemRandomOf } from './adapters/node-adapters';
 import { serverConfigurationOf, serverDatabaseOf } from './adapters/server-tooling';
@@ -15,6 +16,7 @@ createInviteLinkOf({
   database: serverDatabase,
   random: systemRandomOf(),
   clock: systemClock,
+  digest: serverRecordDigest,
 })
   .then((link) => console.log(link))
   .catch((error: unknown) => {

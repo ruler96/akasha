@@ -21,7 +21,7 @@ import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { revertSchemaToPreviousShape } from './previous-shape';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import v1ExportFixture from './fixtures/v1-export-marta.json';
 import { z } from 'zod';
 

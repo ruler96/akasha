@@ -36,7 +36,7 @@ import { sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
-import { sha256Hex } from '../src/sha256-hex';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 
@@ -172,6 +172,7 @@ async function runWith({
   sources?: ChunkEdgeSourceReader;
 }): Promise<string | null> {
   return runChunkEdgeSlice({
+    digest: serverRecordDigest,
     language: VerificationLanguage.Portuguese,
     judge: extractor,
     judgeIdentity: JUDGE_IDENTITY,
@@ -216,7 +217,9 @@ describe('chunk edge runner', () => {
     await withOwnerBrain(async (database) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = memoryEdgeJobRepository();
-      await edgeJobs.enqueueAll({ jobs: [jobOf(), { ...jobOf(), contentSha256: await sha256Hex({ text: GROWN_TEXT }) }] });
+      await edgeJobs.enqueueAll({
+        jobs: [jobOf(), { ...jobOf(), contentSha256: await serverRecordDigest.digestOf({ text: GROWN_TEXT }) }],
+      });
       await runWith({
         database,
         edgeJobs,

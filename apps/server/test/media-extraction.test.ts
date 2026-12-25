@@ -79,7 +79,7 @@ import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { instantOf } from '../src/time';
 import { systemPause } from '../src/adapters/pause-adapter';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { testRandom } from './system-random';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };

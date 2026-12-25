@@ -31,7 +31,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MEDIA_ROUTE } from '../src/constants';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { queryBrain, withBrain } from './adapters/brain';
 import { callProtocol, callTool, listTools, obtainToken, ORIGIN_ADDRESS, toolContent, toolError, type ProtocolResponse } from './client';
 import { defaultBoxIdOf } from './default-boxes';

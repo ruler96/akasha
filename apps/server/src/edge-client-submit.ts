@@ -16,6 +16,7 @@ import {
   type OwnerIgnoredChunkKinds,
   type SubmittedWindow,
   type UnitOfWork,
+  type RecordDigestPort,
 } from '@akasha/core';
 import type { ChunkEdgeSourceReader, EdgeWriter } from './chunk-edge-runner';
 import { submissionWindowsOf } from './edge-client-claim';
@@ -53,6 +54,7 @@ export async function submitEdgeJobOf({
   unitOfWork,
   writer,
   clock,
+  digest,
 }: {
   submission: EdgeClientSubmission;
   edgeJobs: EdgeJobRepository;
@@ -63,16 +65,17 @@ export async function submitEdgeJobOf({
   unitOfWork: UnitOfWork;
   writer: EdgeWriter;
   clock: Clock;
+  digest: RecordDigestPort;
 }): Promise<EdgeClientSubmitOutcome> {
   const { jobId, leaseId, model, windows: submitted } = submission;
   const at = instantOf({ clock });
   const active = await activeLeaseOf({ edgeJobs, jobId, leaseId, at, clock });
   if ('refusal' in active) return refusedOf({ refusal: active.refusal });
-  const sourced = await leasedSourceOf({ leased: active.leased, at, edgeJobs, sources, ownerEdgeCeiling });
+  const sourced = await leasedSourceOf({ leased: active.leased, at, edgeJobs, sources, ownerEdgeCeiling, digest });
   if ('refusal' in sourced) return refusedOf({ refusal: sourced.refusal });
   const outcome = submittedWindowsOf({
     sourceId: active.leased.sourceId,
-    windows: await submissionWindowsOf({ text: sourced.source.text }),
+    windows: await submissionWindowsOf({ text: sourced.source.text, digest }),
     submitted,
     ignoredKinds: await ownerIgnoredChunkKinds.current(),
     model,

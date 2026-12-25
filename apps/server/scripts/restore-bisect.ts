@@ -18,7 +18,7 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { RESOURCE_ROUTE } from '../src/constants';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { freePortFinderOf } from '@akasha/free-port';
 import { httpFetchOf, deadlineOf, fileRunnerOf, pauseOf } from './adapters/node-adapters';
 import { readFlagValue } from './flags';

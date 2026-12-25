@@ -1,3 +1,4 @@
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
 import { edgeExtractionIdentityOf } from '../src/index';
 import {
@@ -63,6 +64,7 @@ const INTAKE_MODEL = 'test-model';
 
 function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
   return {
+    digest: serverRecordDigest,
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'edge-trigger-test-client',
     database,

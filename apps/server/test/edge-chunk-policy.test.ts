@@ -16,7 +16,7 @@ import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlSpendLedger, sq
 import { describe, expect, it } from 'vitest';
 import { OWNER_IGNORED_CHUNK_KINDS_KEY } from '../src/constants';
 import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
-import { sha256Hex } from '../src/sha256-hex';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from './chunk-judgment-fakes';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
 import { queryBrain, withBrain } from './adapters/brain';
@@ -184,6 +184,7 @@ async function runExtractionSlice(): Promise<number> {
     owner: primaryOwner(),
     work: async (database, storage, repositories) => {
       await runChunkEdgeSlice({
+        digest: serverRecordDigest,
         language: VerificationLanguage.Portuguese,
         judge: { identity: JUDGE_IDENTITY, judge: async () => ({ kind: ChunkKind.Code, costUsd: 0 }) },
         jobReservationUsd: EDGE_JOB_RESERVATION_USD,
@@ -197,7 +198,7 @@ async function runExtractionSlice(): Promise<number> {
         judgments: sqlChunkJudgmentRepository({ database }),
         unitOfWork: sqlUnitOfWork({ database }),
         judgmentPolicy: storedJudgmentPolicyOf({ storage }),
-        windowSha256Of: ({ text }) => sha256Hex({ text }),
+        windowSha256Of: ({ text }) => serverRecordDigest.digestOf({ text }),
         edgeJobs: repositories.edgeJobs,
         spendLedger: sqlSpendLedger({ database }),
         extractor: {

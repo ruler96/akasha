@@ -4,7 +4,7 @@ import { brainConnectionOf } from './adapters/brain-connection';
 import { AgentRole, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
 import type { SessionLock } from '../../../tools/cli/src/session-lock';

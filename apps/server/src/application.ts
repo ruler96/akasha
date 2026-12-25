@@ -1,4 +1,4 @@
-import { type Clock, type OAuthProviderPort, type Random, type TimingSafeComparer } from '@akasha/core';
+import { type Clock, type OAuthProviderPort, type Random, type RecordDigestPort, type TimingSafeComparer } from '@akasha/core';
 import { handleAuthorization } from './authorization';
 import { openBrain, type OpenBrain } from './brain-routing';
 import { handleConnectionApproval } from './connection-approval';
@@ -49,7 +49,7 @@ export type OAuthServer = {
   serve: (request: Request, executionContext: ExecutionContext) => Promise<Response>;
 };
 
-type RouteContext = { ports: ServerPorts; clock: Clock; random: Random; timingSafeComparer: TimingSafeComparer };
+type RouteContext = { ports: ServerPorts; clock: Clock; random: Random; timingSafeComparer: TimingSafeComparer; digest: RecordDigestPort };
 
 async function admittedOwner({
   request,
@@ -58,7 +58,7 @@ async function admittedOwner({
   props,
   clock,
   random,
-}: { request: Request; oauth: OAuthProviderPort; props: unknown } & Omit<RouteContext, 'timingSafeComparer'>): Promise<
+}: { request: Request; oauth: OAuthProviderPort; props: unknown } & Omit<RouteContext, 'timingSafeComparer' | 'digest'>): Promise<
   OpenBrain | Response
 > {
   const opened = await openBrain({
@@ -121,20 +121,21 @@ async function dispatchDefaultRoute({
   clock,
   random,
   timingSafeComparer,
+  digest,
   resource,
 }: { request: Request; oauth: OAuthProviderPort; resource: string } & RouteContext): Promise<Response> {
   const { pathname } = new URL(request.url);
-  if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request, ports, clock, random });
-  if (pathname === OPERATOR_ROUTE) return handleOwnerDeletionOperator({ request, ports, clock, timingSafeComparer });
-  if (pathname === BRAIN_RECOVERY_ROUTE) return handleBrainRecoveryOperator({ request, ports, clock, timingSafeComparer });
+  if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request, ports, clock, random, digest });
+  if (pathname === OPERATOR_ROUTE) return handleOwnerDeletionOperator({ request, ports, clock, timingSafeComparer, digest });
+  if (pathname === BRAIN_RECOVERY_ROUTE) return handleBrainRecoveryOperator({ request, ports, clock, timingSafeComparer, digest });
   if (pathname.startsWith(APPROVAL_ROUTE_PREFIX)) return handleConnectionApproval({ request, ports, oauth, clock, random });
   if (pathname === AUTHORIZE_ROUTE || pathname === AUTHORIZE_OPTIONS_ROUTE)
-    return handleAuthorization({ request, ports, oauth, resource, clock, random });
+    return handleAuthorization({ request, ports, oauth, resource, clock, random, digest });
   return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
 }
 
-function routesOf({ ports, clock, random, timingSafeComparer, resource }: RouteContext & { resource: string }): OAuthRoutes {
-  const context = { ports, clock, random, timingSafeComparer };
+function routesOf({ ports, clock, random, timingSafeComparer, digest, resource }: RouteContext & { resource: string }): OAuthRoutes {
+  const context = { ports, clock, random, timingSafeComparer, digest };
   return {
     resource: (input) => handleResource({ ...input, ...context }),
     media: (input) => handleMedia({ ...input, ...context }),
@@ -162,6 +163,7 @@ export async function serveRequest({
   clock,
   random,
   timingSafeComparer,
+  digest,
   oauthServerOf,
 }: {
   request: Request;
@@ -170,6 +172,7 @@ export async function serveRequest({
   clock: Clock;
   random: Random;
   timingSafeComparer: TimingSafeComparer;
+  digest: RecordDigestPort;
   oauthServerOf: (input: OAuthServerInput) => OAuthServer;
 }): Promise<Response> {
   const rejection = await admitRegistration({ request, limiters: ports.limiters });
@@ -178,7 +181,7 @@ export async function serveRequest({
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
   const origin = new URL(ports.publicOrigin).origin;
   const resource = `${origin}${RESOURCE_ROUTE}`;
-  const server = oauthServerOf({ resource, origin, routes: routesOf({ ports, clock, random, timingSafeComparer, resource }) });
+  const server = oauthServerOf({ resource, origin, routes: routesOf({ ports, clock, random, timingSafeComparer, digest, resource }) });
   return serveWithRefreshGuard({
     request: bounded,
     stores: ports.stores,
@@ -186,5 +189,6 @@ export async function serveRequest({
     grants: ports.grants,
     serve: (guarded) => server.serve(guarded, executionContext),
     clock,
+    digest,
   });
 }

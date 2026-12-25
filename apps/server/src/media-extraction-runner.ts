@@ -50,6 +50,7 @@ import {
   type VerificationDecision,
   type WriteOperation,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  type RecordDigestPort,
 } from '@akasha/core';
 import type { RoleContext } from './context';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
@@ -60,7 +61,6 @@ import { runPreparation, type PreparationEnvironment, type WriteMedia } from './
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
 import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
-import { sha256Hex } from './sha256-hex';
 
 type MediaRange = { offset: number; length: number };
 
@@ -96,18 +96,20 @@ async function extractedTextOperationsOf({
   current,
   plan,
   at,
+  digest,
 }: {
   repositories: MediaRunnerRepositories;
   current: SourceTextRow;
   plan: ExtractedTextPlan;
   at: string;
+  digest: RecordDigestPort;
 }): Promise<WriteOperation[]> {
   const { auditLog, edgeJobs, edgeJobIdentity, intakeRepository, verificationRepository } = repositories;
   return [
     intakeRepository.appendTextOperation({ sourceId: current.sourceId, text: plan.text.appended }),
     edgeJobs.enqueueOperation({
       sourceId: current.sourceId,
-      contentSha256: await sha256Hex({ text: `${current.text}${plan.text.appended}` }),
+      contentSha256: await digest.digestOf({ text: `${current.text}${plan.text.appended}` }),
       promptVersion: edgeJobIdentity.promptVersion,
       model: edgeJobIdentity.model,
       at,
@@ -183,6 +185,7 @@ async function completeJob({
   verify,
   isPreparationAvailable,
   clock,
+  digest,
 }: {
   repositories: MediaRunnerRepositories;
   job: DueMediaJob;
@@ -191,6 +194,7 @@ async function completeJob({
   verify: MediaVerifier;
   isPreparationAvailable: boolean;
   clock: Clock;
+  digest: RecordDigestPort;
 }): Promise<void> {
   const attempts = job.attempts + 1;
   const isScannedPdf = extracted.outcome === ExtractionOutcome.NoText && job.mime.toLowerCase() === PDF_MIME;
@@ -262,7 +266,7 @@ async function completeJob({
   const plan = indexExtractedTextPlan({ current, sha256: job.sha256, extracted: extracted.text, decision, at });
   await repositories.unitOfWork.commit({
     operations: [
-      ...(await extractedTextOperationsOf({ repositories, current, plan, at })),
+      ...(await extractedTextOperationsOf({ repositories, current, plan, at, digest })),
       repositories.mediaJobRepository.finishOperation({
         sourceId: job.sourceId,
         sha256: job.sha256,
@@ -280,10 +284,12 @@ async function reapplyHeldJob({
   repositories,
   job,
   clock,
+  digest,
 }: {
   repositories: MediaRunnerRepositories;
   job: HeldMediaJob;
   clock: Clock;
+  digest: RecordDigestPort;
 }): Promise<void> {
   const { unitOfWork, mediaJobRepository, intakeRepository } = repositories;
   if (job.heldText === null) {
@@ -323,7 +329,7 @@ async function reapplyHeldJob({
   const plan = indexExtractedTextPlan({ current, sha256: job.sha256, extracted: job.heldText, decision, at });
   await unitOfWork.commit({
     operations: [
-      ...(await extractedTextOperationsOf({ repositories, current, plan, at })),
+      ...(await extractedTextOperationsOf({ repositories, current, plan, at, digest })),
       mediaJobRepository.finishOperation({
         sourceId: job.sourceId,
         sha256: job.sha256,
@@ -342,15 +348,17 @@ export async function reapplyHeldJobs({
   repositories,
   sourceIds,
   clock,
+  digest,
 }: {
   repositories: MediaRunnerRepositories;
   sourceIds: string[];
   clock: Clock;
+  digest: RecordDigestPort;
 }): Promise<void> {
   const held = await repositories.mediaJobRepository.heldMediaJobs({ sourceIds });
   await held.reduce(async (previous, job) => {
     await previous;
-    await reapplyHeldJob({ clock, repositories, job });
+    await reapplyHeldJob({ clock, repositories, job, digest });
   }, Promise.resolve());
 }
 
@@ -464,6 +472,7 @@ async function runSplitJob({
   verify,
   clock,
   random,
+  digest,
   ownerTimeZone,
 }: {
   repositories: MediaRunnerRepositories;
@@ -472,6 +481,7 @@ async function runSplitJob({
   verify: MediaVerifier;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
   ownerTimeZone: OwnerTimeZone;
 }): Promise<void> {
   const original = await repositories.intakeRepository.sourceTextOf({ sourceId: job.sourceId });
@@ -488,7 +498,7 @@ async function runSplitJob({
     return;
   }
   try {
-    const outcome = await runTextSplitStep({ random, clock, repositories, job, original, readMedia, verify });
+    const outcome = await runTextSplitStep({ random, clock, digest, repositories, job, original, readMedia, verify });
     if (outcome === SplitOutcome.Missing) {
       await finishJob({
         clock,
@@ -565,6 +575,7 @@ async function runJob({
   writeMedia,
   clock,
   random,
+  digest,
   ownerTimeZone,
 }: {
   repositories: MediaRunnerRepositories;
@@ -577,6 +588,7 @@ async function runJob({
   writeMedia: WriteMedia;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
   ownerTimeZone: OwnerTimeZone;
 }): Promise<void> {
   const prepared = await repositories.mediaPreparationRepository.preparationOf({ sha256: job.sha256 });
@@ -590,7 +602,7 @@ async function runJob({
     return;
   }
   if (isSplitJobOf({ mime: job.mime, size: job.size })) {
-    await runSplitJob({ random, clock, repositories, job, readMedia, verify, ownerTimeZone });
+    await runSplitJob({ random, clock, digest, repositories, job, readMedia, verify, ownerTimeZone });
     return;
   }
   try {
@@ -609,10 +621,11 @@ async function runJob({
     }
     if (isEmailOf({ mime: job.mime })) {
       const email = parseEmailOf({ bytes });
-      await linkEmailAttachmentsOf({ repositories, job, parts: email.parts, writeMedia, at: instantOf({ clock }) });
+      await linkEmailAttachmentsOf({ repositories, job, parts: email.parts, writeMedia, at: instantOf({ clock }), digest });
       const extracted = await emailExtractionOf({ email });
       await completeJob({
         clock,
+        digest,
         repositories,
         job,
         kind: MediaKind.Document,
@@ -630,7 +643,7 @@ async function runJob({
       tiler,
       input: { bytes, mime, kind, name: job.sha256 },
     });
-    await completeJob({ clock, repositories, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
+    await completeJob({ clock, digest, repositories, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {
     await failJob({ random, clock, repositories, job, error, ownerTimeZone });
   }
@@ -646,6 +659,7 @@ export async function runExtractionSlice({
   writeMedia,
   clock,
   random,
+  digest,
   ownerTimeZone,
 }: {
   repositories: MediaRunnerRepositories;
@@ -656,6 +670,7 @@ export async function runExtractionSlice({
   writeMedia: WriteMedia;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
   ownerTimeZone: OwnerTimeZone;
 }): Promise<string | null> {
   const startedAt = clock.now();
@@ -668,7 +683,20 @@ export async function runExtractionSlice({
       ? await sniffedJobOf({ random, clock, repositories, job: declaredJob, readMedia, ownerTimeZone })
       : declaredJob;
     if (job !== null)
-      await runJob({ random, clock, repositories, job, extractor, readMedia, verify, preparation, deadline, writeMedia, ownerTimeZone });
+      await runJob({
+        random,
+        clock,
+        digest,
+        repositories,
+        job,
+        extractor,
+        readMedia,
+        verify,
+        preparation,
+        deadline,
+        writeMedia,
+        ownerTimeZone,
+      });
     return drain();
   }
   await drain();

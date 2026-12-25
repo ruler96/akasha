@@ -1,3 +1,4 @@
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { testEnvironment } from './adapters/test-worker';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, systemClock } from '@akasha/core';
@@ -152,6 +153,7 @@ describe('what the guard records', () => {
         body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
       });
     const failing = serveWithRefreshGuard({
+      digest: serverRecordDigest,
       clock: systemClock,
       request: tokenRequest(),
       stores: serverStoresOf({ env: testEnvironment }),
@@ -162,6 +164,7 @@ describe('what the guard records', () => {
     await expect(failing).rejects.toThrow(PROVIDER_FAILURE);
     expect(await spentCount()).toBe(before);
     const retried = await serveWithRefreshGuard({
+      digest: serverRecordDigest,
       clock: systemClock,
       request: tokenRequest(),
       stores: serverStoresOf({ env: testEnvironment }),
@@ -198,6 +201,7 @@ describe('what the guard records', () => {
       .bind('recent-hash', 'recent-grant', 'recent-owner', withinWindow)
       .run();
     await serveWithRefreshGuard({
+      digest: serverRecordDigest,
       request: new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
         method: 'POST',
         body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
@@ -234,6 +238,7 @@ describe('a grant the guard cannot read', () => {
         refreshTokenIdsOf: () => Promise.reject(new GrantStoreError({ failure })),
       };
       const replay = await serveWithRefreshGuard({
+        digest: serverRecordDigest,
         clock: systemClock,
         request: new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
           method: 'POST',

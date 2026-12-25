@@ -1,5 +1,6 @@
 import { freePortFinderOf } from '@akasha/free-port';
 import { FAILING_EXIT_CODE, rehearsalFailureMessageOf, rehearseCutoverOf } from './cutover-rehearse-command';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { devServerLauncherOf } from './adapters/dev-server-adapters';
 import { rehearsalFilesOf } from './adapters/rehearsal-files-adapters';
 import { deadlineOf, fileRunnerOf, httpFetchOf, pauseOf, stopwatchOf } from './adapters/node-adapters';
@@ -17,6 +18,7 @@ rehearseCutoverOf({
     freePort: () => freePortFinder.freePort(),
     devServers: devServerLauncherOf(),
     files: rehearsalFilesOf(),
+    digest: serverRecordDigest,
   },
 })
   .then((exitCode) => {

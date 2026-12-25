@@ -22,6 +22,7 @@ import {
   type Random,
   type VerificationDecision,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  type RecordDigestPort,
 } from '@akasha/core';
 import type { RoleContext } from './context';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
@@ -38,7 +39,6 @@ import {
   MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS,
   MEDIA_TEXT_WINDOW_BYTES,
 } from './constants';
-import { sha256Hex } from './sha256-hex';
 import { instantOf } from './time';
 
 export enum SplitOutcome {
@@ -118,6 +118,7 @@ export async function runTextSplitStep({
   verify,
   clock,
   random,
+  digest,
 }: {
   repositories: TextSplitRepositories;
   job: DueMediaJob;
@@ -126,6 +127,7 @@ export async function runTextSplitStep({
   verify: MediaVerifier;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
 }): Promise<SplitOutcome> {
   const { intakeRepository, mediaJobRepository, splitRepository, unitOfWork, verificationRepository } = repositories;
   const parent = await splitRepository.parentOf({ sourceId: job.sourceId });
@@ -184,7 +186,7 @@ export async function runTextSplitStep({
     async (previousPromise, rawPart, index) => {
       const previous = await previousPromise;
       const part = withHeaderOf({ layout, text: sanitizeTextOf({ text: rawPart }) });
-      const contentHash = await sha256Hex({ text: part });
+      const contentHash = await digest.digestOf({ text: part });
       const isWrittenHere = (await intakeRepository.sourceIdByParentHash({ parentId: job.sourceId, contentHash })) !== null;
       if (isWrittenHere) return previous;
       const isStoredDuplicate = (await intakeRepository.sourceIdByHash({ contentHash, boxId: original.boxId })) !== null;

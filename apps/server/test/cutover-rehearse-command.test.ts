@@ -1,3 +1,4 @@
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { describe, expect, it } from 'vitest';
 import { rehearsalFailureMessageOf, rehearseCutoverOf, type RehearsalPorts } from '../scripts/cutover-rehearse-command';
 import { ExportInputFile } from '../scripts/cutover-rehearse-input';
@@ -22,6 +23,7 @@ function portsOf({ isDirectory, textOf }: { isDirectory: boolean; textOf: (path:
 } {
   const runCalls: FileRunCall[] = [];
   const ports: RehearsalPorts = {
+    digest: serverRecordDigest,
     httpFetch: unexpectedCall,
     deadline: { signalAfter: unexpectedCall },
     pause: unexpectedCall,

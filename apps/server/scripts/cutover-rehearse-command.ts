@@ -7,12 +7,12 @@ import {
   type ChunkJudgmentTally,
   type Deadline,
   type Pause,
+  type RecordDigestPort,
   type Stopwatch,
   importBatchBytes,
 } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
-import { bytesSha256Hex, serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { issueOwnerTokens, refreshOwnerTokensInto, type OwnerTokens } from './owner-tokens';
@@ -66,6 +66,7 @@ export type RehearsalPorts = {
   freePort: () => Promise<number>;
   devServers: DevServerLauncher;
   files: RehearsalFiles;
+  digest: RecordDigestPort;
 };
 
 enum RehearsalPhase {
@@ -379,7 +380,7 @@ async function restoreRecords({
   tokens: OwnerTokens;
   records: LegacyRecord[];
 }): Promise<void> {
-  const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
+  const batches = await restoreBatchesOf({ records, digest: ports.digest });
   const commitMilliseconds = await batches.reduce<Promise<number>>(async (previous, batch, index) => {
     await previous;
     const startedAt = ports.stopwatch.monotonicMilliseconds();
@@ -559,14 +560,16 @@ async function runTrunkPhase({
 async function recordsFileMatchesManifestOf({
   manifest,
   recordsText,
+  digest,
 }: {
   manifest: ExportManifest;
   recordsText: string;
+  digest: RecordDigestPort;
 }): Promise<boolean> {
   const entry = manifest.files.find((file) => file.path === ExportInputFile.Records);
   if (entry === undefined) return false;
   const bytes = new TextEncoder().encode(recordsText);
-  return entry.bytes === bytes.byteLength && entry.sha256 === (await bytesSha256Hex({ bytes }));
+  return entry.bytes === bytes.byteLength && entry.sha256 === (await digest.digestOfBytes({ bytes }));
 }
 
 async function exportRecordsOf({ ports, exportPath }: { ports: RehearsalPorts; exportPath: string }): Promise<LegacyRecord[]> {
@@ -575,7 +578,8 @@ async function exportRecordsOf({ ports, exportPath }: { ports: RehearsalPorts; e
   }
   const recordsText = ports.files.textOf({ path: join(exportPath, ExportInputFile.Records) });
   const manifest = manifestOf({ text: ports.files.textOf({ path: join(exportPath, ExportInputFile.Manifest) }) });
-  if (!(await recordsFileMatchesManifestOf({ manifest, recordsText }))) throw new Error('The export records do not match the manifest');
+  if (!(await recordsFileMatchesManifestOf({ manifest, recordsText, digest: ports.digest })))
+    throw new Error('The export records do not match the manifest');
   if (!manifestCountsMatchOf({ manifest, headers: recordHeadersOf({ text: recordsText }) }))
     throw new Error('The export counts do not match the manifest');
   return z.array(restoreLegacyRecordSchema).parse(jsonLinesOf({ text: recordsText }));
