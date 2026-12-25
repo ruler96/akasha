@@ -8,7 +8,11 @@ import { primaryOwner } from './owners';
 const WORK_BOX = 'work-personal';
 const INTAKE_TEXT = 'Maria prefers the morning call on Tuesdays';
 const RANDOM_SOURCE_ID = 'random-source-id';
-const UNUSED_VERIFIER = { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 };
+const UNUSED_VERIFIER = {
+  verify: () => Promise.reject(new Error('not verified in this test')),
+  estimateCostUsd: () => 0,
+  costOfUsage: () => 0,
+};
 
 describe('source intake reads source ids from the injected random source', () => {
   it('stores a remembered source under the id the context random returns', async () => {

@@ -1,4 +1,6 @@
 import type { Environment, Random } from '@akasha/core';
+import type { FileSystem } from '@akasha/core';
+import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from './keychain';
 import { writeFile } from 'node:fs/promises';
 import { FloorPolicy } from './import-floor';
@@ -20,6 +22,8 @@ export async function importWatchedFilesOf({
   environment,
   platform,
   keychain,
+  fileSystem,
+  homeDirectory,
   random,
 }: {
   box: string;
@@ -31,6 +35,8 @@ export async function importWatchedFilesOf({
   environment: Environment;
   platform: string;
   keychain: Keychain;
+  fileSystem: FileSystem;
+  homeDirectory: HomeDirectory;
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
@@ -51,6 +57,8 @@ export async function importWatchedFilesOf({
     environment,
     platform,
     keychain,
+    fileSystem,
+    homeDirectory,
     random,
   });
 }
