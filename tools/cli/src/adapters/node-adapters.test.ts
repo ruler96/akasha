@@ -4,6 +4,7 @@ import {
   nodeEnvironmentOf,
   nodeFetcher,
   nodeHomeDirectoryOf,
+  nodeLoopbackListener,
   nodeRepeatOf,
   nodeRetryAdapters,
   nodeTimerOf,
@@ -12,6 +13,8 @@ import {
 import { NEVER_ABORTED_SIGNAL } from '../constants';
 
 const SHORT_MILLISECONDS = 5;
+const LONG_MILLISECONDS = 60_000;
+const HTTP_CREATED = 201;
 const CLOCK_TOLERANCE_MILLISECONDS = 1000;
 
 describe('node adapters', () => {
@@ -59,5 +62,29 @@ describe('node adapters', () => {
 describe('nodeHomeDirectoryOf', () => {
   it('returns the home directory of the process', () => {
     expect(nodeHomeDirectoryOf().path()).toBe(homedir());
+  });
+
+  it('hands the loopback listener a request with its url, headers and body, and sends back the reply', async () => {
+    const received: { path: string; header: string | null; text: string }[] = [];
+    const server = await nodeLoopbackListener()({
+      timeoutMilliseconds: LONG_MILLISECONDS,
+      onElapsed: () => undefined,
+      onRequest: async ({ url, headerOf, text }) => {
+        received.push({ path: url.pathname, header: headerOf('x-probe'), text });
+        return { status: HTTP_CREATED, text: 'stored' };
+      },
+    });
+    try {
+      const response = await fetch(`http://127.0.0.1:${server.port}/probe`, {
+        method: 'POST',
+        headers: { 'x-probe': 'yes' },
+        body: 'payload',
+      });
+      expect(response.status).toBe(HTTP_CREATED);
+      expect(await response.text()).toBe('stored');
+      expect(received).toEqual([{ path: '/probe', header: 'yes', text: 'payload' }]);
+    } finally {
+      server.close();
+    }
   });
 });
