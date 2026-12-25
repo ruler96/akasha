@@ -12,7 +12,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { mediaVerifierOf } from '../src/media-verifier';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { intakeRoleContextOf, INTAKE_MODEL } from './intake-role-context';
 import { primaryOwner } from './owners';
 

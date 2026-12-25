@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@akasha/client": "workspace:*",
+    "@akasha/file-system-adapters": "workspace:*",
     "@akasha/core": "workspace:*",
     "@akasha/jev-client": "workspace:*",
     "@akasha/media-preparer": "workspace:*",
