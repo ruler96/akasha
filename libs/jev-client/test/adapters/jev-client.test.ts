@@ -1,17 +1,8 @@
-import {
-  buildJevBody,
-  JEV_CALL_ESTIMATED_COST_USD,
-  jevCostUsd,
-  domainQuestionId,
-  JEV_ERROR_EXCERPT_MAX_LENGTH,
-  JEV_RESPONSE_MAX_BYTES,
-  JevQuestion,
-  JevResponseOversizedError,
-  TypeSafeStatusError,
-  decisionWithRefusalRetry,
-  runJev,
-  typeSafeTransportOf,
-} from '../src/index';
+const TYPESAFE_SYSTEM_ONE_URL = 'https://api.typesafe.ai/v1/systemone';
+import { JEV_CALL_ESTIMATED_COST_USD, JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_RESPONSE_MAX_BYTES, JevQuestion } from '../../src/constants';
+import { buildJevBody, domainQuestionId } from '../../src/adapters/jev';
+import { decisionWithRefusalRetry, runJev, typeSafeTransportOf } from '../../src/adapters/jev-client';
+import { JevResponseOversizedError, jevCostUsd, TypeSafeStatusError } from '../../src/adapters/typesafe';
 import {
   Clock,
   Domain,
@@ -20,8 +11,8 @@ import {
   VerificationLanguage,
   VERIFIER_CHARACTER_LIMIT,
   VERIFIER_MAX_PAID_CALLS,
+  VERIFICATION_QUESTION_TEXTS,
 } from '@akasha/core';
-import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 
 const JEV_RESPONSE = JSON.stringify({
@@ -35,7 +26,7 @@ const FIXED_NOW_MILLISECONDS = Date.UTC(2026, 0, 1, 12, 0, 0);
 const FIXED_CLOCK: Clock = { now: () => FIXED_NOW_MILLISECONDS };
 
 describe('runJev with an injected transport', () => {
-  const body = buildJevBody({ text: 'text', language: VerificationLanguage.English });
+  const body = buildJevBody({ text: 'text', questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English] });
 
   it('posts the body with the bearer key to the transport url', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
@@ -159,7 +150,7 @@ describe('runJev with an injected transport', () => {
 });
 
 describe('runJev Retry-After', () => {
-  const body = buildJevBody({ text: 'text', language: VerificationLanguage.English });
+  const body = buildJevBody({ text: 'text', questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English] });
 
   it('reports the Retry-After seconds of a rate limited answer in milliseconds', async () => {
     const fetcher: typeof fetch = async () => new Response('slow down', { status: 429, headers: { 'retry-after': '2' } });
@@ -196,8 +187,8 @@ describe('runJev Retry-After', () => {
 describe('typeSafeTransportOf', () => {
   it('points at the url and the fetcher it is given', () => {
     const fetcher: typeof fetch = async () => new Response(null);
-    const transport = typeSafeTransportOf({ clock: FIXED_CLOCK, fetcher, url: VERIFIER_SYSTEM_ONE_URL });
-    expect(transport.url).toBe(VERIFIER_SYSTEM_ONE_URL);
+    const transport = typeSafeTransportOf({ clock: FIXED_CLOCK, fetcher, url: TYPESAFE_SYSTEM_ONE_URL });
+    expect(transport.url).toBe(TYPESAFE_SYSTEM_ONE_URL);
     expect(transport.fetcher).toBe(fetcher);
   });
 
@@ -230,7 +221,7 @@ describe('decisionWithRefusalRetry', () => {
     await decisionWithRefusalRetry({
       text: 'a'.repeat(VERIFIER_CHARACTER_LIMIT + 10),
       key: 'k',
-      language: VerificationLanguage.English,
+      questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English],
       transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher: refuseThenAnswer },
       budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
       recordPaidCall: async () => undefined,
@@ -247,7 +238,7 @@ describe('decisionWithRefusalRetry', () => {
     await decisionWithRefusalRetry({
       text: 'text',
       key: 'k',
-      language: VerificationLanguage.English,
+      questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English],
       transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher: answers },
       budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
       recordPaidCall: async ({ costUsd }) => {
@@ -269,7 +260,7 @@ describe('decisionWithRefusalRetry', () => {
       decisionWithRefusalRetry({
         text: 'text',
         key: 'k',
-        language: VerificationLanguage.English,
+        questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English],
         transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher: refusing },
         budget,
         recordPaidCall: async () => undefined,
@@ -288,7 +279,7 @@ describe('decisionWithRefusalRetry', () => {
       decisionWithRefusalRetry({
         text: 'text',
         key: 'k',
-        language: VerificationLanguage.English,
+        questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English],
         transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher: refusedKey },
         budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
         recordPaidCall: async () => undefined,
