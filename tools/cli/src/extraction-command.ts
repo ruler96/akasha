@@ -1,9 +1,7 @@
-import { callTool, type Fetcher } from '@akasha/client';
-import { MediaJobStatus, outputTemplateOf, OutputTextKey, outputTextOf, Tool } from '@akasha/core';
+import { MediaJobStatus, outputTemplateOf, OutputTextKey, outputTextOf, Tool, type BrainConnection } from '@akasha/core';
 import { z } from 'zod';
 import { EXTRACTION_PAGE_PHASE, EXTRACTION_RETRY_PHASE } from './constants';
 import { ProgressUnit, type ProgressReporter } from './progress';
-import type { Session } from './session';
 
 const holdSchema = z.object({ currentBox: z.string(), floor: z.string(), suggestedBox: z.string().nullable() });
 
@@ -51,36 +49,30 @@ function reasonOf({ item, locale }: { item: ExtractionReport['items'][number]; l
 type ExtractionPage = z.infer<typeof extractionAnswerSchema>;
 
 function extractionPageOf({
-  session,
-  fetcher,
+  brain,
   offset,
   awaitingOffset = FIRST_PAGE_OFFSET,
   pendingOffset = FIRST_PAGE_OFFSET,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   offset: number;
   awaitingOffset?: number;
   pendingOffset?: number;
 }): Promise<ExtractionPage> {
-  return callTool({
-    session,
-    fetcher,
+  return brain.callTool({
     name: Tool.ExtractionStatus,
     toolArguments: { offset, awaitingOffset, pendingOffset },
-    answer: extractionAnswerSchema,
+    parse: (value) => extractionAnswerSchema.parse(value),
   });
 }
 
 async function allPagesOf({
-  session,
-  fetcher,
+  brain,
   progress,
   page,
   items,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   progress: ProgressReporter;
   page: ExtractionPage;
   items: ExtractionPage['items'];
@@ -88,70 +80,66 @@ async function allPagesOf({
   progress.update({ phase: EXTRACTION_PAGE_PHASE, unit: ProgressUnit.Items, done: items.length, total: page.itemTotal, alreadyDone: 0 });
   const hasEveryItem = page.items.length === 0 || items.length >= page.itemTotal;
   if (hasEveryItem) return { ...page, items };
-  const nextPage = await extractionPageOf({ session, fetcher, offset: items.length });
-  return allPagesOf({ session, fetcher, progress, page: nextPage, items: [...items, ...nextPage.items] });
+  const nextPage = await extractionPageOf({ brain, offset: items.length });
+  return allPagesOf({ brain, progress, page: nextPage, items: [...items, ...nextPage.items] });
 }
 
 async function allAwaitingOf({
-  session,
-  fetcher,
+  brain,
   page,
   awaiting,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   page: ExtractionPage;
   awaiting: ExtractionPage['awaitingAttachment'];
 }): Promise<ExtractionPage['awaitingAttachment']> {
   const hasEveryAwaiting = page.awaitingAttachment.length === 0 || awaiting.length >= page.awaitingAttachmentTotal;
   if (hasEveryAwaiting) return awaiting;
-  const nextPage = await extractionPageOf({ session, fetcher, offset: FIRST_PAGE_OFFSET, awaitingOffset: awaiting.length });
-  return allAwaitingOf({ session, fetcher, page: nextPage, awaiting: [...awaiting, ...nextPage.awaitingAttachment] });
+  const nextPage = await extractionPageOf({ brain, offset: FIRST_PAGE_OFFSET, awaitingOffset: awaiting.length });
+  return allAwaitingOf({ brain, page: nextPage, awaiting: [...awaiting, ...nextPage.awaitingAttachment] });
 }
 
 async function allPendingOf({
-  session,
-  fetcher,
+  brain,
   page,
   pending,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   page: ExtractionPage;
   pending: ExtractionPage['pending'];
 }): Promise<ExtractionPage['pending']> {
   const hasEveryPending = page.pending.length === 0 || pending.length >= page.pendingTotal;
   if (hasEveryPending) return pending;
-  const nextPage = await extractionPageOf({ session, fetcher, offset: FIRST_PAGE_OFFSET, pendingOffset: pending.length });
-  return allPendingOf({ session, fetcher, page: nextPage, pending: [...pending, ...nextPage.pending] });
+  const nextPage = await extractionPageOf({ brain, offset: FIRST_PAGE_OFFSET, pendingOffset: pending.length });
+  return allPendingOf({ brain, page: nextPage, pending: [...pending, ...nextPage.pending] });
 }
 
 export async function runExtractionStatus({
-  session,
-  fetcher,
+  brain,
   progress,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   progress: ProgressReporter;
 }): Promise<ExtractionReport> {
-  const firstPage = await extractionPageOf({ session, fetcher, offset: FIRST_PAGE_OFFSET });
-  const report = await allPagesOf({ session, fetcher, progress, page: firstPage, items: firstPage.items });
-  const awaitingAttachment = await allAwaitingOf({ session, fetcher, page: firstPage, awaiting: firstPage.awaitingAttachment });
-  const pending = await allPendingOf({ session, fetcher, page: firstPage, pending: firstPage.pending });
+  const firstPage = await extractionPageOf({ brain, offset: FIRST_PAGE_OFFSET });
+  const report = await allPagesOf({ brain, progress, page: firstPage, items: firstPage.items });
+  const awaitingAttachment = await allAwaitingOf({ brain, page: firstPage, awaiting: firstPage.awaitingAttachment });
+  const pending = await allPendingOf({ brain, page: firstPage, pending: firstPage.pending });
   return { ...report, awaitingAttachment, pending };
 }
 
 export async function runExtractionRetryFailed({
-  session,
-  fetcher,
+  brain,
   progress,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   progress: ProgressReporter;
 }): Promise<{ retried: number }> {
-  const answer = await callTool({ session, fetcher, name: Tool.ExtractionRetryFailed, toolArguments: {}, answer: retryAnswerSchema });
+  const answer = await brain.callTool({
+    name: Tool.ExtractionRetryFailed,
+    toolArguments: {},
+    parse: (value) => retryAnswerSchema.parse(value),
+  });
   progress.update({ phase: EXTRACTION_RETRY_PHASE, unit: ProgressUnit.Items, done: answer.retried, total: answer.retried, alreadyDone: 0 });
   return answer;
 }
