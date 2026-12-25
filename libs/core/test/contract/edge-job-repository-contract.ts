@@ -19,6 +19,7 @@ const SECOND_SOURCE = 'source-second';
 const NO_JOB_MESSAGE = 'Expected a due edge job';
 const CONTENT = 'a'.repeat(64);
 const GROWN_CONTENT = 'b'.repeat(64);
+const LEASE_ID = 'lease-contract';
 
 function jobOf({
   sourceId,
@@ -219,5 +220,57 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     expect(await repository.dueJobs({ limit: 10 })).toEqual([
       { id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, promptVersion: PROMPT_VERSION, model: MODEL, attempts: 0 },
     ]);
+  });
+
+  it('leases the oldest pending jobs under a lease id, and the due jobs leave them out', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
+    const leased = await repository.leaseDue({ limit: 1, leaseId: LEASE_ID, at: AT });
+    expect(leased).toEqual([expect.objectContaining({ sourceId: FIRST_SOURCE, leaseId: LEASE_ID, leasedAt: AT })]);
+    expect((await repository.dueJobs({ limit: 10 })).map((job) => job.sourceId)).toEqual([SECOND_SOURCE]);
+  });
+
+  it('reads a leased job with its lease, and nothing once the job is finished', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    const [leased] = await repository.leaseDue({ limit: 1, leaseId: LEASE_ID, at: AT });
+    if (leased === undefined) throw new Error(NO_JOB_MESSAGE);
+    expect(await repository.leasedJob({ id: leased.id })).toEqual(expect.objectContaining({ id: leased.id, leaseId: LEASE_ID }));
+    await repository.finish({ id: leased.id, state: EdgeJobState.Done, attempts: 0, lastError: null, costUsd: 0, at: LATER });
+    expect(await repository.leasedJob({ id: leased.id })).toBeNull();
+  });
+
+  it('releases a lease back to the queue', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    const [leased] = await repository.leaseDue({ limit: 1, leaseId: LEASE_ID, at: AT });
+    if (leased === undefined) throw new Error(NO_JOB_MESSAGE);
+    await repository.releaseLease({ id: leased.id, at: LATER });
+    expect(await repository.leasedJob({ id: leased.id })).toBeNull();
+    expect((await repository.dueJobs({ limit: 10 })).map((job) => job.id)).toEqual([leased.id]);
+  });
+
+  it('returns a leased job to the queue with no lease when the stale reset runs past its lease', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    const [leased] = await repository.leaseDue({ limit: 1, leaseId: LEASE_ID, at: AT });
+    if (leased === undefined) throw new Error(NO_JOB_MESSAGE);
+    await repository.resetStaleRunning({ staleBefore: LATER, at: LATER });
+    expect(await repository.leasedJob({ id: leased.id })).toBeNull();
+    expect((await repository.dueJobs({ limit: 10 })).map((job) => job.id)).toEqual([leased.id]);
+  });
+
+  it('finishes a leased job in the same commit as its other writes, and clears the lease', async () => {
+    const { repository, unitOfWork } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    const [leased] = await repository.leaseDue({ limit: 1, leaseId: LEASE_ID, at: AT });
+    if (leased === undefined) throw new Error(NO_JOB_MESSAGE);
+    await unitOfWork.commit({
+      operations: [
+        repository.finishOperation({ id: leased.id, state: EdgeJobState.Done, attempts: 0, lastError: null, costUsd: 0, at: LATER }),
+      ],
+    });
+    expect(await repository.leasedJob({ id: leased.id })).toBeNull();
+    expect(await repository.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
   });
 }

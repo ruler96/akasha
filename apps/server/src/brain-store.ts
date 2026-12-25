@@ -1,4 +1,5 @@
 import {
+  CHUNK_EDGE_PROMPT_VERSION,
   EDGE_JOB_RESERVATION_USD,
   AgentRole,
   type Clock,
@@ -32,9 +33,9 @@ import type { VerificationFlight } from './context';
 import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from '@akasha/store-sqlite';
 import { edgeWriterOf } from './edge-entity-writer';
-import { runChunkEdgeSlice } from './chunk-edge-runner';
-import { sha256Hex } from './sha256-hex';
+import { runChunkEdgeSlice, type EdgeWriter } from './chunk-edge-runner';
 import { edgeSourceReaderOf } from './edge-source-reader';
+import { sha256Hex } from './sha256-hex';
 import {
   EXTENSION_ORIGIN_REFUSED_TEXT,
   MEDIA_OWNER_ID_KEY,
@@ -218,17 +219,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       judgmentPolicy: judgmentPolicyMemory,
       windowSha256Of: ({ text }) => sha256Hex({ text }),
       sources: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
-      writer: edgeWriterOf({
-        ownerTimeZone,
-        relationshipReview: ownerRelationshipReview,
-        auditLog: this.dependencies.auditLog,
-        graphRepository: this.dependencies.graphRepository,
-        edgeOriginRepository: this.dependencies.edgeOriginRepository,
-        sources: this.dependencies.edgeSourceCatalog,
-        entities: this.dependencies.entityRepository,
-        unifiedEntities: this.dependencies.unifiedEntityRepository,
-        embedder: sourceEmbedder,
-        clock,
+      writer: this.edgeWriterFor({
         originModel: chunkEdgeModels.extractor.identity.model,
         promptVersion: chunkEdgeModels.extractor.identity.promptVersion,
       }),
@@ -236,6 +227,23 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       clock,
       random,
       pause,
+    });
+  }
+
+  private edgeWriterFor({ originModel, promptVersion }: { originModel: string; promptVersion: string }): EdgeWriter {
+    return edgeWriterOf({
+      ownerTimeZone: this.dependencies.ownerTimeZone,
+      relationshipReview: this.dependencies.ownerRelationshipReview,
+      auditLog: this.dependencies.auditLog,
+      graphRepository: this.dependencies.graphRepository,
+      edgeOriginRepository: this.dependencies.edgeOriginRepository,
+      sources: this.dependencies.edgeSourceCatalog,
+      entities: this.dependencies.entityRepository,
+      unifiedEntities: this.dependencies.unifiedEntityRepository,
+      embedder: this.dependencies.sourceEmbedder,
+      clock: this.dependencies.clock,
+      originModel,
+      promptVersion,
     });
   }
 
@@ -331,6 +339,9 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             ownerRelationshipReview: this.dependencies.ownerRelationshipReview,
             ownerIgnoredChunkKinds: this.dependencies.ownerIgnoredChunkKinds,
             chunkJudgments: this.dependencies.chunkJudgmentRepository,
+            edgeSourceReader: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
+            edgeWriterFor: ({ originModel }) => this.edgeWriterFor({ originModel, promptVersion: CHUNK_EDGE_PROMPT_VERSION }),
+            clientEdgePromptOf: this.dependencies.clientEdgePromptOf,
             storeOwnerIgnoredChunkKinds: this.dependencies.storeOwnerIgnoredChunkKinds,
             clientId: grant.clientId,
             database: this.database,

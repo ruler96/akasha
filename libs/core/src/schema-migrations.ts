@@ -4,7 +4,7 @@ import { ENTITY_MERGE_LEDGER_SCHEMA_SQL } from './entity-merge-ledger-schema';
 import { LEGACY_TABLES_DROP_SQL } from './legacy-tables-drop-schema';
 import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
 import { EDGE_JOB_REJECTIONS_SCHEMA_SQL } from './edge-job-rejections-schema';
-import { EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL, EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
+import { EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL, EDGE_JOBS_LEASE_SCHEMA_SQL, EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
 import { SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL } from './embedding-failure-schema';
 import { GRAPH_SCHEMA_SQL } from './graph-schema';
 import { HANDOFF_ATTACHMENTS_SCHEMA_SQL } from './handoff-attachments-schema';
@@ -82,4 +82,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   EDGE_JOB_REJECTIONS_SCHEMA_SQL,
   HANDOFF_ATTACHMENTS_SCHEMA_SQL,
   RESTORE_SESSION_REFUSED_SQL,
+  EDGE_JOBS_LEASE_SCHEMA_SQL,
 ];

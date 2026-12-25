@@ -1,4 +1,5 @@
 import type { ConnectionCapabilityPort } from './capabilities';
+import type { ChunkEdgeSourceReader, EdgeWriter } from './chunk-edge-runner';
 import type {
   Clock,
   OwnerEdgeCeiling,
@@ -116,5 +117,8 @@ export type RoleContext = {
   storeOwnerRelationshipReview: ({ mode }: { mode: RelationshipReview }) => Promise<void>;
   ownerIgnoredChunkKinds: OwnerIgnoredChunkKinds;
   chunkJudgments: ChunkJudgmentRepository;
+  edgeSourceReader: ChunkEdgeSourceReader;
+  edgeWriterFor: ({ originModel }: { originModel: string }) => EdgeWriter;
+  clientEdgePromptOf: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => string;
   storeOwnerIgnoredChunkKinds: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => Promise<void>;
 };

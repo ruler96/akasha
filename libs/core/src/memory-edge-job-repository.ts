@@ -1,6 +1,15 @@
 import { EdgeJobState } from './edge-job';
 import { mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
-import type { DueEdgeJob, EdgeJobCount, EdgeJobFailure, EdgeJobKey, EdgeJobRepository, NewEdgeJob } from './edge-job-repository';
+import type {
+  DueEdgeJob,
+  EdgeJobCount,
+  EdgeJobFailure,
+  EdgeJobKey,
+  EdgeJobRepository,
+  FinishEdgeJob,
+  LeasedEdgeJob,
+  NewEdgeJob,
+} from './edge-job-repository';
 import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
 
 type StoredEdgeJob = {
@@ -16,7 +25,21 @@ type StoredEdgeJob = {
   startedAt: string | null;
   updatedAt: string;
   rejections: EdgeRejection[];
+  leaseId: string | null;
 };
+
+function leasedJobOf({ job, leaseId, leasedAt }: { job: StoredEdgeJob; leaseId: string; leasedAt: string }): LeasedEdgeJob {
+  return {
+    id: job.id,
+    sourceId: job.sourceId,
+    contentSha256: job.contentSha256,
+    promptVersion: job.promptVersion,
+    model: job.model,
+    attempts: job.attempts,
+    leaseId,
+    leasedAt,
+  };
+}
 
 function isRequeueableFailure({ job, skippedReasonPrefix }: { job: StoredEdgeJob; skippedReasonPrefix: string }): boolean {
   if (job.state !== EdgeJobState.Failed) return false;
@@ -52,6 +75,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
       startedAt: null,
       updatedAt: job.at,
       rejections: [],
+      leaseId: null,
     };
     jobs = [...jobs, stored];
     return stored;
@@ -143,7 +167,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
     resetStaleRunning: async ({ staleBefore, at }) => {
       updateWhere({
         matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < staleBefore,
-        change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at }),
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at, leaseId: null }),
       });
     },
     requeueJudgedSkipped: async ({ at }) => {
@@ -172,6 +196,54 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
           model: job.model,
           attempts: job.attempts,
         })),
+    leaseDue: async ({ limit, leaseId, at }): Promise<LeasedEdgeJob[]> => {
+      const pendingIds = new Set(
+        jobs
+          .filter((job) => job.state === EdgeJobState.Pending)
+          .slice(0, limit)
+          .map((job) => job.id),
+      );
+      updateWhere({
+        matches: (job) => pendingIds.has(job.id),
+        change: (job) => ({ ...job, state: EdgeJobState.Running, leaseId, updatedAt: at }),
+      });
+      return jobs.filter((job) => pendingIds.has(job.id)).map((job) => leasedJobOf({ job, leaseId, leasedAt: at }));
+    },
+    leasedJob: async ({ id }): Promise<LeasedEdgeJob | null> => {
+      const leased = jobs.find((job) => job.id === id && job.state === EdgeJobState.Running);
+      if (leased === undefined || leased.leaseId === null) return null;
+      return leasedJobOf({ job: leased, leaseId: leased.leaseId, leasedAt: leased.updatedAt });
+    },
+    finishOperation: (finished: FinishEdgeJob): WriteOperation => {
+      let previousJobs: StoredEdgeJob[] = [];
+      return memoryWriteOperationOf({
+        apply: () => {
+          previousJobs = jobs;
+          jobs = jobs.map((job) =>
+            job.id === finished.id
+              ? {
+                  ...job,
+                  state: finished.state,
+                  attempts: finished.attempts,
+                  lastError: finished.lastError,
+                  costUsd: job.costUsd + finished.costUsd,
+                  updatedAt: finished.at,
+                  leaseId: null,
+                }
+              : job,
+          );
+        },
+        revert: () => {
+          jobs = previousJobs;
+        },
+      });
+    },
+    releaseLease: async ({ id, at }) => {
+      updateWhere({
+        matches: (job) => job.id === id && job.state === EdgeJobState.Running,
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, leaseId: null, updatedAt: at }),
+      });
+    },
     claim: async ({ id, at, promptVersion, model }) => {
       updateWhere({
         matches: (job) => job.id === id,
@@ -187,7 +259,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
     finish: async ({ id, state, attempts, lastError, costUsd, at }) => {
       updateWhere({
         matches: (job) => job.id === id,
-        change: (job) => ({ ...job, state, attempts, lastError, costUsd: job.costUsd + costUsd, updatedAt: at }),
+        change: (job) => ({ ...job, state, attempts, lastError, costUsd: job.costUsd + costUsd, updatedAt: at, leaseId: null }),
       });
     },
     rejectionOperation: ({ edgeJobId, rejection }): WriteOperation => {

@@ -20,6 +20,7 @@ import {
   type ChunkKind,
   type RelationshipReview,
   type Sensitivity,
+  CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
 import {
   sqlAuditLog,
@@ -56,8 +57,8 @@ import {
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import {
-  CHUNK_EDGE_PROMPT_VERSION,
   OPENROUTER_EDGE_MODEL,
+  clientEdgeExtractionPromptOf,
   openRouterChunkEdgeExtractorOf,
   openRouterChunkKindJudgeOf,
 } from '@akasha/edge-extractor-openrouter';
@@ -224,6 +225,7 @@ export function brainDependenciesOf({
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
+    clientEdgePromptOf: clientEdgeExtractionPromptOf,
     edgeDailySpendCapUsd: spendCapUsdOf({ key: ConfigKey.EdgeDailySpendCapUsd, value: env.EDGE_DAILY_SPEND_CAP_USD }),
     edgeTotalSpendCapUsd: spendCapUsdOf({ key: ConfigKey.EdgeTotalSpendCapUsd, value: env.EDGE_TOTAL_SPEND_CAP_USD }),
     chunkEdgeModels:

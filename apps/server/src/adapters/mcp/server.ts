@@ -16,6 +16,7 @@ import { registerOwnerMediaTools } from '../../owner-media-tools';
 import { registerOwnerVerificationTools } from '../../owner-verification-tools';
 import { registerOwnerRestoreTools } from '../../owner-restore-tools';
 import { registerOwnerRelationshipTools } from '../../owner-relationship-tools';
+import { registerOwnerEdgeClientTools } from '../../owner-edge-client-tools';
 import { registerOwnerTools } from '../../owner-tools';
 import { registerPrompts } from '../../prompts';
 import { registerReadTools } from '../../read-tools';
@@ -60,6 +61,7 @@ export function createToolsServer({
   registerOwnerMoveTools({ server: ownerTools, context });
   registerOwnerRestoreTools({ server: ownerTools, context });
   registerOwnerRelationshipTools({ server: ownerTools, context });
+  registerOwnerEdgeClientTools({ server: ownerTools, context });
   registerOwnerTools({ server: ownerTools, context, account });
   return server;
 }
