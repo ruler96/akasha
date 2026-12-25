@@ -103,6 +103,7 @@ export * from './types/unit-of-work.types';
 export * from './provider-failure';
 export * from './media-blob-port';
 export * from './media-extraction';
+export * from './types/media-batch.types';
 export * from './types/media-extraction.types';
 export * from './whatsapp-chat';
 export * from './email';

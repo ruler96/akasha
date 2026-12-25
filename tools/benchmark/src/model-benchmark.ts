@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { GoldItem } from '@akasha/core';
 import { BudgetExhaustedError, recordSpend, requireBalance, type Budget } from './budget';
 import { buildSystemInstruction } from './prompts/classification.prompt';
-import type { BatchResult, ClassificationResult } from './classification';
+import type { ClassificationResult } from './classification';
 import {
   BATCH_SIZE,
   COST_DECIMALS,
@@ -24,7 +24,8 @@ import { toInputItem, type InputItem } from './input';
 import { buildUserMessage } from './prompts/classification.prompt';
 import { PERSONA } from './persona';
 import { round } from './round';
-import { scorePredictions, type MicroMetrics, type ScoringSummary } from './scoring';
+import { scorePredictions, type ScoringSummary } from './scoring';
+import type { KeySummary, BatchRun, PartialMetric } from './types/model-benchmark.types';
 
 export type BenchmarkRow = {
   name: string;
@@ -53,21 +54,6 @@ type KeyMetrics = Pick<
   BenchmarkRow,
   'domainsF1' | 'sensitivityAccuracy' | 'dangerous' | 'peopleF1' | 'datesF1' | 'commitmentsRecall' | 'factsRecall' | 'injectionDetected'
 >;
-
-type PartialMetric = Pick<MicroMetrics, 'f1' | 'recall'>;
-
-type KeySummary = Pick<
-  ScoringSummary,
-  'sensitivityAccuracy' | 'dangerousSensitivity' | 'expectedInjectionDetected' | 'expectedInjectionTotal'
-> & {
-  domains: PartialMetric;
-  people: PartialMetric;
-  dates: PartialMetric;
-  commitments: PartialMetric;
-  facts: PartialMetric;
-};
-
-type BatchRun = BatchResult & { durationMs: number; costUsd: number };
 
 const TABLE_HEADER = [
   '#',

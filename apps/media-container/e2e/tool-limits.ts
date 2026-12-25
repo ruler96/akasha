@@ -36,6 +36,7 @@ import {
   UploadOutcome,
 } from './tool-limits-constants';
 import { NEVER_ABORTED_SIGNAL } from './constants';
+import type { Stopped, ProbeResults } from './types/tool-limits.types';
 
 const httpFetch = httpFetchOf();
 const pause = pauseOf();
@@ -48,9 +49,6 @@ const PAGE_SIZE = '400x500';
 const PAGE_CONTENT_MARKER = Buffer.from('400 0 0 500 0 0 cm');
 const PROBE_LAST_LINE_INDEX = -1;
 const PROBE_CONTAINER_NAME_PREFIX = 'akasha-tool-limits';
-
-type Stopped = { kind: string; elapsedMilliseconds: number };
-type ProbeResults = Record<ProbeScenario, Stopped | string | string[]>;
 
 async function generateFixtures(directory: string): Promise<void> {
   const video = join(directory, FixtureName.Video);

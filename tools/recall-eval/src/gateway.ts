@@ -6,10 +6,7 @@ import { HTTP_UNAUTHORIZED } from '@akasha/client';
 import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
 import { JSON_CONTENT_TYPE } from './constants';
 import type { TokenSource } from './token-source';
-
-type ToolCall = { tool: string; args: Record<string, unknown> };
-
-type ToolReply = { body: unknown; text: string | null; isError: boolean };
+import type { ToolCall, ToolReply } from './types/gateway.types';
 
 export type Gateway = { callTool: (call: ToolCall) => Promise<ToolReply>; listTools: () => Promise<unknown> };
 

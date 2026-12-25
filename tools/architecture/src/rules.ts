@@ -10,6 +10,16 @@ import {
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
 import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
+import type {
+  AllowEntry,
+  RatchetEntry,
+  ManifestEntry,
+  PackageEntryManifest,
+  WranglerDeclarations,
+  ModuleSpecifierDeclaration,
+  ModuleUse,
+  PromptScope,
+} from './types/rules.types';
 
 export enum Rule {
   Import = 'import',
@@ -75,9 +85,6 @@ enum LoopbackHost {
 
 export type Violation = { file: string; rule: Rule; detail: string };
 
-type AllowEntry = { file: string; rule: Rule; detail: string; area: string; adr: string };
-
-type RatchetEntry = { file: string; rule: Rule; owner: RatchetOwner; count: number };
 export const RATCHET_STALE_MESSAGE =
   'a ratchet count is above the real count: run `npm run ratchet` in tools/architecture to regenerate it';
 
@@ -382,8 +389,6 @@ function isAllowedDeepImport({
 const SCRIPT_RUNNER_TARGET_PATTERN = /(?:tsx|esbuild|bun build)\s+(\S+\.ts)(?=\s|$)/g;
 const WRANGLER_MAIN_PATTERN = /^main\s*=\s*"([^"]+)"/m;
 
-type ManifestEntry = { file: string; text: string };
-
 function binTargetsOf({ bin }: { bin: string | Record<string, string> | undefined }): string[] {
   if (bin === undefined) return [];
   if (typeof bin === 'string') return [bin];
@@ -403,8 +408,6 @@ function packageEntriesOf({ file, text }: ManifestEntry): string[] {
   return targets.filter((target) => target.endsWith('.ts')).map((target) => posix.normalize(posix.join(dirname(file), target)));
 }
 
-type PackageEntryManifest = { main?: string; exports?: string | Record<string, string> };
-
 function exportTargetsOf({ exportsField }: { exportsField: PackageEntryManifest['exports'] }): string[] {
   if (exportsField === undefined) return [];
   if (typeof exportsField === 'string') return [exportsField];
@@ -418,11 +421,6 @@ function packageEntryFilesOf({ file, text }: ManifestEntry): string[] {
   );
   return targets.map((target) => posix.normalize(posix.join(dirname(file), target)));
 }
-
-type WranglerDeclarations = {
-  durable_objects?: { bindings: { class_name: string }[] };
-  containers?: { class_name: string }[];
-};
 
 export function durableObjectClassNamesOf({ wranglerConfigs }: { wranglerConfigs: ManifestEntry[] }): string[] {
   return wranglerConfigs.flatMap(({ text }) => {
@@ -1084,8 +1082,6 @@ function isAllowedPackage({ name, allowed }: { name: string; allowed: string[] }
   return name.startsWith(WORKSPACE_SCOPE) || allowed.includes(name);
 }
 
-type ModuleSpecifierDeclaration = { specifier: string; isTypeOnly: boolean };
-
 function moduleSpecifierDeclarationsOf({ file, text }: { file: string; text: string }): ModuleSpecifierDeclaration[] {
   return descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => {
     if (ts.isCallExpression(node)) return dynamicImportOf({ call: node }).map((specifier) => ({ specifier, isTypeOnly: false }));
@@ -1279,8 +1275,6 @@ const ALL_IMPORTED_NAMES = '*';
 const TOP_PACKAGE_SEGMENTS = 2;
 const TS_EXTENSION_PATTERN = /\.ts$/;
 const INDEX_SUFFIX_PATTERN = /\/index$/;
-
-type ModuleUse = { importer: string; module: string; name: string };
 
 function moduleOf({ file }: { file: string }): string {
   return file.replace(TS_EXTENSION_PATTERN, '').replace(INDEX_SUFFIX_PATTERN, '');
@@ -1772,8 +1766,6 @@ function isExportedNode({ node }: { node: ts.Node }): boolean {
   if (modifiers === undefined) return false;
   return modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
 }
-
-type PromptScope = { declarations: Map<string, ts.Expression>; imported: Set<string> };
 
 function promptScopeOf({ source }: { source: ts.SourceFile }): PromptScope {
   const declarations = new Map<string, ts.Expression>();

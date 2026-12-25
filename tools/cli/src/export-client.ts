@@ -12,14 +12,12 @@ import {
 import { EXPORT_MIN_PAGE_LIMIT, EXPORT_PAGE_LIMIT } from './constants';
 import { ProgressUnit, type ProgressState } from './progress';
 import { CommandFailure } from './command-failure';
+import type { KindCounts, FetchedPage } from './types/export-client.types';
 
 export type ExportedBrain = { format: ExportFormat; records: ExportedRecord[]; counts: Record<ExportRecordKind, number> };
 const KIND_SEPARATOR = ', ';
 
-type KindCounts = Record<ExportRecordKind, number>;
 export type ExportTally = { announced: KindCounts; received: KindCounts };
-
-type FetchedPage = { page: ExportedPage; limit: number };
 
 function isOutputTooLarge({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.message.endsWith(OUTPUT_TOO_LARGE_TEXT);

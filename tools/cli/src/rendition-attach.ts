@@ -8,12 +8,11 @@ import { renditionsOf, saveState, withAttached, withRenditions, type ImportState
 import { ATTACH_PHASE, RENDITION_PHASE } from './constants';
 import { uploadFiles } from './media-upload';
 import { ProgressUnit, type ProgressReporter } from './progress';
-import type { Session } from './session';
+
 import type { SessionLock } from '@akasha/core';
+import type { Attachment } from './types/rendition-attach.types';
 
 export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
-
-type Attachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
 
 export type RenditionFailure = { sha256: string; reason: string };
 

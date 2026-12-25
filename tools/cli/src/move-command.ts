@@ -13,10 +13,9 @@ import { Command, MOVE_PHASE } from './constants';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import { CommandFailure } from './command-failure';
+import type { MoveFailure } from './types/move-command.types';
 
 export type MoveArguments = { toBox: string; sourceIds: string[]; externalReferences: string[] };
-
-type MoveFailure = { requested: string; reason: string | null };
 
 export type MoveReport = { moved: number; unchanged: number; failures: MoveFailure[] };
 

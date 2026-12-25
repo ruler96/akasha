@@ -1,7 +1,6 @@
 import { DEFAULT_LOCALE } from '@akasha/core';
 import { FUSION_CONSTANT, RECALL_CUTOFFS } from './constants';
-
-type CutoffRecall = { cutoff: number; recall: number };
+import type { CutoffRecall } from './types/metrics.types';
 
 export type Metrics = { questions: number; recalls: CutoffRecall[]; meanReciprocalRank: number };
 

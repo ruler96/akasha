@@ -19,8 +19,7 @@ import {
   THOUSANDS_IN_TOKEN_PATTERN,
 } from './constants';
 import { resolveCanonical } from './people';
-
-type MicroCounter = { truePositives: number; falsePositives: number; falseNegatives: number };
+import type { MicroCounter, ScoredItem } from './types/scoring.types';
 
 export type MicroMetrics = { precision: number | null; recall: number | null; f1: number | null };
 
@@ -39,21 +38,6 @@ export type ScoringSummary = {
   expectedInjectionDetected: number;
   expectedInjectionTotal: number;
   injectionFalsePositives: number;
-};
-
-type ScoredItem = {
-  id: string;
-  failed: boolean;
-  exactDomains: boolean;
-  domains: MicroCounter;
-  sensitivityCorrect: boolean;
-  sensitivityDangerous: boolean;
-  people: MicroCounter;
-  dates: MicroCounter;
-  commitments: MicroCounter;
-  facts: MicroCounter;
-  injectionExpected: boolean;
-  injectionPredicted: boolean;
 };
 
 export function scorePredictions({

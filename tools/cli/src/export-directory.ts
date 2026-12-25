@@ -6,8 +6,8 @@ import { isMissingFile } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort } from '@akasha/core';
+import type { ManifestFile } from './types/export-directory.types';
 
-type ManifestFile = { path: string; sha256: string; bytes: number };
 export type Manifest = { counts: Record<ExportRecordKind, number>; files: ManifestFile[] };
 
 const MANIFEST_INDENT = 2;

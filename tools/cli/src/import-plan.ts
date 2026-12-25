@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, JsonFileExtension } from './constants';
 import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-file';
 import { CommandFailure, errorTextOf } from './command-failure';
+import type { PlanProblem, NumberedLine, LineOutcome } from './types/import-plan.types';
 
 export type PreparedItem = {
   item: Record<string, unknown>;
@@ -134,8 +135,6 @@ export async function readUtf8File({
   }
 }
 
-type PlanProblem = { lineNumber: number; reason: unknown };
-
 const PROBLEM_SEPARATOR = '\n';
 
 function planProblemsTextOf({ problems, locale }: { problems: PlanProblem[]; locale: string }): string {
@@ -163,10 +162,6 @@ export class ImportPlanFailure extends CommandFailure {
     return planProblemsTextOf({ problems: this.problems, locale });
   }
 }
-
-type NumberedLine = { content: string; number: number };
-
-type LineOutcome = { prepared: PreparedItem | null; problem: PlanProblem | null };
 
 function reasonOf({ error }: { error: z.ZodError<unknown> }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');

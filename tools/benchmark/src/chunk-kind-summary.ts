@@ -12,6 +12,7 @@ import {
   type ConfusionMatrix,
   type KindScore,
 } from './chunk-kind-metrics';
+import type { SampleStageSummary } from './types/chunk-kind-summary.types';
 
 const NO_CHUNKS = 0;
 const NO_COST = 0;
@@ -21,8 +22,6 @@ const P90_QUANTILE = 0.9;
 export type ChunkKindCorpusRow = { id: string; sourceId: string; windowIndex: number; text: string; kind: ChunkKind };
 
 export type ChunkPrediction = { id: string; kind: ChunkKind | null; costUsd: number; latencyMs: number; failureReason: string | null };
-
-type SampleStageSummary = { sources: number; skippedByJudge: number; lostByJudge: number; skippedByKey: number; lostByKey: number };
 
 export type ChunkKindSummary = {
   chunkCount: number;
