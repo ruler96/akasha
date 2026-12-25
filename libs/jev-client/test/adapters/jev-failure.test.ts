@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { ZodError } from 'zod';
+import { ProviderFailureKind } from '@akasha/core';
+import { failureKindOfError, failureKindOfStatus } from '../../src/adapters/jev-failure';
+import { JevResponseOversizedError, TypeSafeStatusError } from '../../src/adapters/typesafe';
+
+const BAD_REQUEST = 400;
+const UNAUTHORIZED = 401;
+const FORBIDDEN = 403;
+const REQUEST_TIMEOUT = 408;
+const PAYLOAD_TOO_LARGE = 413;
+const TOO_MANY_REQUESTS = 429;
+const SERVICE_UNAVAILABLE = 503;
+
+describe('failureKindOfStatus', () => {
+  it.each([301, 302, 307])('maps a redirect answer %i to ProviderDown, never to a decision', (status) => {
+    expect(failureKindOfStatus({ status })).toBe(ProviderFailureKind.ProviderDown);
+  });
+
+  it('maps each status to its failure kind', () => {
+    expect(failureKindOfStatus({ status: UNAUTHORIZED })).toBe(ProviderFailureKind.Unauthorized);
+    expect(failureKindOfStatus({ status: FORBIDDEN })).toBe(ProviderFailureKind.Unauthorized);
+    expect(failureKindOfStatus({ status: BAD_REQUEST })).toBe(ProviderFailureKind.Rejected);
+    expect(failureKindOfStatus({ status: REQUEST_TIMEOUT })).toBe(ProviderFailureKind.Timeout);
+    expect(failureKindOfStatus({ status: PAYLOAD_TOO_LARGE })).toBe(ProviderFailureKind.Oversized);
+    expect(failureKindOfStatus({ status: TOO_MANY_REQUESTS })).toBe(ProviderFailureKind.RateLimited);
+    expect(failureKindOfStatus({ status: SERVICE_UNAVAILABLE })).toBe(ProviderFailureKind.ProviderDown);
+  });
+});
+
+describe('failureKindOfError', () => {
+  it('maps a response over the cap to Oversized', () => {
+    expect(failureKindOfError({ error: new JevResponseOversizedError() })).toBe(ProviderFailureKind.Oversized);
+  });
+
+  it('maps a status error through its status', () => {
+    expect(
+      failureKindOfError({ error: new TypeSafeStatusError({ status: TOO_MANY_REQUESTS, detail: null, retryAfterMilliseconds: null }) }),
+    ).toBe(ProviderFailureKind.RateLimited);
+  });
+
+  it('maps an unreachable provider to Network and a malformed answer to Malformed', () => {
+    expect(failureKindOfError({ error: new TypeError('fetch failed') })).toBe(ProviderFailureKind.Network);
+    expect(failureKindOfError({ error: new SyntaxError('Unexpected token') })).toBe(ProviderFailureKind.Malformed);
+  });
+
+  it('maps any other error to Rejected', () => {
+    expect(failureKindOfError({ error: new Error('unknown') })).toBe(ProviderFailureKind.Rejected);
+  });
+});

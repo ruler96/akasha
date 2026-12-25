@@ -19,10 +19,10 @@ import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { startOpenRouterStub, type OpenRouterStub } from './openrouter-stub';
+import { startModelStub, type ModelStub } from './model-stub';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
 
-const FAKE_OPENROUTER_KEY = 'e2e-openrouter-key';
+const FAKE_MODEL_KEY = 'e2e-openrouter-key';
 const POLL_TIMEOUT_MILLISECONDS = 120 * 1000;
 const POLL_INTERVAL_MILLISECONDS = 2 * 1000;
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -44,7 +44,7 @@ type ExportPage = { records: unknown[]; nextCursor: string | null };
 
 let directory: string;
 let server: RunningServer;
-let stub: OpenRouterStub;
+let stub: ModelStub;
 let browser: SignedInBrowser;
 let owner: Connection;
 
@@ -80,10 +80,10 @@ async function proposedRelationshipsOf(): Promise<number> {
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  stub = await startOpenRouterStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
+  stub = await startModelStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
   server = await startServer({
     directory,
-    variables: { OPENROUTER_API_KEY: FAKE_OPENROUTER_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
+    variables: { OPENROUTER_API_KEY: FAKE_MODEL_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
     ai: AiMode.Local,
   });
   browser = await openBrowser();
