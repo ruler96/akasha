@@ -2,9 +2,11 @@ import { mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { nodeFileSystemOf } from './file-system-adapter';
 import { SymlinkPolicy, WriteDisposition } from '@akasha/core';
+
+const FILE_MODE = 0o600;
+const DIRECTORY_MODE = 0o700;
 
 const PERMISSION_MASK = 0o777;
 const EXISTING_CODE = 'EEXIST';
