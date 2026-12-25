@@ -19,6 +19,7 @@ import { type RoleContext } from './types/context.types';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { instantOf } from './time';
 import { acceptProposedRelationships } from './relationship-review';
+import { connectionsWithClientNamesOf } from './grants';
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';
 const DIFFERENT_BOX_MESSAGE = 'Entities in different boxes cannot be merged';
@@ -107,7 +108,7 @@ export function registerOwnerTools({
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
-    async () => resultWithSource({ tool: Tool.ListConnections, content: await account.listConnections() }),
+    async () => resultWithSource({ tool: Tool.ListConnections, content: await connectionsWithClientNamesOf({ account }) }),
   );
 
   server.registerTool(

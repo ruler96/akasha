@@ -1,5 +1,9 @@
 import {
+  boxesOfSelection,
   connectionBoxStateOf,
+  redirectHostOf,
+  roleOfGrant,
+  selectionOfGrant,
   type AgentRole,
   type Clock,
   type ConnectionBoxSelection,
@@ -12,14 +16,12 @@ import {
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
-import { boxesOfSelection, selectionOfGrant } from '../connection-selection';
 import { type ConnectionSelectionStore } from '../types/connection-selection.types';
 import { type DirectoryStore } from '../types/directory.types';
 import { PasskeyRevocation } from '../capabilities';
-import { type AccountCapabilityPort, type Connection, type PasskeyListing } from '../types/capabilities.types';
+import { type AccountCapabilityPort, type GrantConnection, type PasskeyListing } from '../types/capabilities.types';
 
-import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from '../grants';
-import { redirectHostOf } from '../redirect-confirmation';
+import { revokeGrantWithBoxes } from '../grants';
 import { instantOf } from '../time';
 
 type AccountContext = {
@@ -54,7 +56,7 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     await this.#revokeGrantsFrom({ cursor: nextCursor });
   }
 
-  async listConnections(): Promise<Connection[]> {
+  async listConnections(): Promise<GrantConnection[]> {
     const { connectionSelections, ownerId, oauth } = this.#context;
     const grants = await this.#grants();
     const selections = await connectionSelections.listSelections({ ownerId });
@@ -63,7 +65,6 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
         const selection = selectionOfGrant({ selections, grantId: grant.id });
         return {
           grantId: grant.id,
-          clientName: await clientNameOf({ oauth, clientId: grant.clientId }),
           clientId: grant.clientId,
           redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
           role: roleOfGrant({ grant }),
@@ -72,6 +73,10 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
         };
       }),
     );
+  }
+
+  async lookupClient({ clientId }: { clientId: string }): ReturnType<OAuthProviderPort['lookupClient']> {
+    return this.#context.oauth.lookupClient({ clientId });
   }
 
   async revokeConnection({ grantId }: { grantId: string }): Promise<boolean> {

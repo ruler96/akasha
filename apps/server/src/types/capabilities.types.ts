@@ -7,6 +7,7 @@ import {
   type RelationshipReview,
   type Sensitivity,
 } from '@akasha/core';
+import { type OAuthProviderPort } from '@akasha/core';
 import { type SelectionResult } from './connection-selection.types';
 import { PasskeyRevocation } from '../capabilities';
 
@@ -20,10 +21,13 @@ export type Connection = {
   boxes: { state: ConnectionBoxState; boxes: string[] };
 };
 
+export type GrantConnection = Omit<Connection, 'clientName'>;
+
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
 export type AccountCapabilityPort = {
-  listConnections: () => Promise<Connection[]>;
+  listConnections: () => Promise<GrantConnection[]>;
+  lookupClient: OAuthProviderPort['lookupClient'];
   revokeConnection: ({ grantId }: { grantId: string }) => Promise<boolean>;
   setUserLocale: ({ locale, timeZone }: { locale: string; timeZone: string }) => Promise<void>;
   setEdgeExtractionCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;

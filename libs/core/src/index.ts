@@ -24,6 +24,7 @@ export * from './memory-chunk-judgment-repository';
 export * from './memory-edge-job-repository';
 export * from './chunk-kind';
 export * from './connection-boxes';
+export * from './types/connection-boxes.types';
 export * from './bounded-body';
 export * from './constants';
 export * from './contract';
