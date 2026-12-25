@@ -1,5 +1,5 @@
 import { CONNECTION_BOX_PROTOCOL } from './connection-box.prompt';
-import { Tool } from './tool';
+import { Tool } from '../tool';
 
 export const MEMORY_PROTOCOL_URI = 'akasha://protocol/memory';
 export const SCOPES_CURRENT_URI = 'akasha://scopes/current';

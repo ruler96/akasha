@@ -1,5 +1,5 @@
-import type { ChunkKind } from './chunk-kind';
-import { CLIENT_NO_IGNORED_KINDS_TEXT } from './constants';
+import type { ChunkKind } from '../chunk-kind';
+import { CLIENT_NO_IGNORED_KINDS_TEXT } from '../constants';
 import { chunkEdgePromptOf } from './edge-extraction.prompt';
 
 export function clientEdgeExtractionPromptOf({ ignoredKinds }: { ignoredKinds: ChunkKind[] }): string {

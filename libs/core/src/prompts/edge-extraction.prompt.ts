@@ -1,5 +1,5 @@
-import { JUDGED_CHUNK_KINDS } from './constants';
-import { RelationKind } from './contract';
+import { JUDGED_CHUNK_KINDS } from '../constants';
+import { RelationKind } from '../contract';
 
 const EDGE_RELATION_LIST = Object.values(RelationKind).join(', ');
 const CHUNK_KIND_LIST = JUDGED_CHUNK_KINDS.join(', ');
