@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['live/**/*.live.test.ts'],
+    include: ['test/**/*.live.test.ts'],
     testTimeout: 60_000,
   },
 });
