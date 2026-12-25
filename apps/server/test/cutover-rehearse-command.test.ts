@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REHEARSAL_FAILED_MESSAGE, rehearseCutoverOf } from '../scripts/cutover-rehearse-command';
-import type { ServerScriptPorts } from '../scripts/script-ports';
+import { type ServerScriptPorts } from '../scripts/types/script-ports.types';
 import { scriptFailureMessageOf } from '../scripts/server-harness';
 import { ExportInputFile } from '../scripts/cutover-rehearse-input';
 import v1ExportFixture from './fixtures/v1-export-marta.json';

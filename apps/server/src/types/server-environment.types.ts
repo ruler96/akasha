@@ -1,4 +1,4 @@
-import type { ServerConfiguration } from './server-configuration';
+import { type ServerConfiguration } from './server-configuration.types';
 
 export type ServerEnvironment<Bindings extends { DIRECTORY: unknown; OAUTH_KV: unknown; BRAIN: unknown }> = {
   configuration: () => ServerConfiguration;

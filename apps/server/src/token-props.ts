@@ -7,5 +7,3 @@ export const propsSchema = z.object({
   clientId: z.string().min(1),
   signedInAt: z.iso.datetime(),
 });
-
-export type TokenProps = z.infer<typeof propsSchema>;
