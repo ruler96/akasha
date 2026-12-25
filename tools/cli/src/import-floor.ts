@@ -1,6 +1,7 @@
 import { ImportOutcome } from '@akasha/core';
 import { z } from 'zod';
-import type { PreparedItem } from './import-plan';
+import type { PreparedItem } from './types/import-plan.types';
+import type { ItemAnswer, Reroute } from './types/import-floor.types';
 
 export enum FloorPolicy {
   Suggested = 'suggested',
@@ -18,13 +19,7 @@ export const itemAnswerSchema = z.object({
   refusedMedia: z.array(refusedMediaSchema),
 });
 
-export type ItemAnswer = z.infer<typeof itemAnswerSchema>;
-
 export const boxMoveSchema = z.object({ externalReference: z.string(), from: z.string(), to: z.string() });
-
-export type BoxMove = z.infer<typeof boxMoveSchema>;
-
-export type Reroute = { index: number; prepared: PreparedItem; move: BoxMove };
 
 export function reroutesOf({ batch, answers }: { batch: PreparedItem[]; answers: ItemAnswer[] }): Reroute[] {
   return answers.flatMap(({ index, outcome, suggestedBox }) => {

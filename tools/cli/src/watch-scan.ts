@@ -16,7 +16,7 @@ import {
   WATCH_SYSTEM_FILE_NAMES,
 } from './constants';
 import { mapInBatchesOf } from './watch-batches';
-import type { SeenFile, WatchedFile } from './watch-changes';
+import type { SeenFile, WatchedFile } from './types/watch-changes.types';
 
 const ISO_DATE_LENGTH = 10;
 

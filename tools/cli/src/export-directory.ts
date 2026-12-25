@@ -1,14 +1,13 @@
 import { dirname, join } from 'node:path';
 import type { ExportRecordKind } from '@akasha/core';
 import { ExportFileName, TEMPORARY_DIRECTORY_PREFIX } from './constants';
-import type { ExportFile } from './export-files';
+
 import { isMissingFile } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort } from '@akasha/core';
-
-type ManifestFile = { path: string; sha256: string; bytes: number };
-export type Manifest = { counts: Record<ExportRecordKind, number>; files: ManifestFile[] };
+import type { ExportFile } from './types/export-files.types';
+import type { Manifest } from './types/export-directory.types';
 
 const MANIFEST_INDENT = 2;
 
