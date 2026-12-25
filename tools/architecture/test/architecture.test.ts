@@ -1609,6 +1609,21 @@ describe('adapter package import rule', () => {
     expect(violations.length).toBe(1);
   });
 
+  it('flags business code of a product library that imports an adapter package', () => {
+    const text = "import { sqlGraphRepository } from '@akasha/store-sqlite';";
+    expect(adapterPackageImportViolationsOf({ file: 'libs/processors/src/planted.ts', text, packageDirs, adapterDirectories }).length).toBe(
+      1,
+    );
+    expect(adapterPackageImportViolationsOf({ file: 'libs/core/src/planted.ts', text, packageDirs, adapterDirectories }).length).toBe(1);
+  });
+
+  it('allows an adapter package to import the adapter package of its own library', () => {
+    const text = "import { sqlGraphRepository } from '@akasha/store-sqlite';";
+    expect(adapterPackageImportViolationsOf({ file: 'libs/store-sqlite/src/planted.ts', text, packageDirs, adapterDirectories })).toEqual(
+      [],
+    );
+  });
+
   it('allows the adapter package in composition roots, adapters folders and relative imports', () => {
     const text = "import { sqlGraphRepository } from '@akasha/store-sqlite';\nimport { x } from './y';";
     expect(adapterPackageImportViolationsOf({ file: 'apps/server/src/index.ts', text, packageDirs, adapterDirectories })).toEqual([]);

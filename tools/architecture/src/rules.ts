@@ -438,6 +438,16 @@ export function adapterImportDirectionViolationsOf({ file, text }: { file: strin
     .map((specifier) => ({ file, rule: Rule.AdapterImportDirection, detail: `${specifier}: ${ADAPTER_IMPORT_DETAIL}` }));
 }
 
+function isPortsOnlyScope({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
+  return (
+    isProductionSource({ file }) &&
+    (APP_SOURCE_PATTERN.test(file) || (file.startsWith(PRODUCT_LIB_PREFIX) && !isInAdapterDirectory({ file, adapterDirectories }))) &&
+    !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
+    !ADAPTER_IMPORT_ROOTS.includes(file) &&
+    !INFRA_ENTRY_FILES.includes(file)
+  );
+}
+
 export function adapterPackageImportViolationsOf({
   file,
   text,
@@ -449,7 +459,7 @@ export function adapterPackageImportViolationsOf({
   packageDirs?: Record<string, string>;
   adapterDirectories?: string[];
 }): Violation[] {
-  if (!isInfraRoleScope({ file })) return [];
+  if (!isPortsOnlyScope({ file, adapterDirectories })) return [];
   return moduleSpecifiersOf({ file, text })
     .filter((specifier) => {
       if (specifier.startsWith('.')) return false;
