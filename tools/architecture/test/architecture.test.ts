@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import ts from 'typescript-ast';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
+  ratchetEntriesOf,
   compositionRootsOf,
   adapterDirectoriesOf,
   adapterPackageShapeViolationsOf,
@@ -3224,5 +3225,21 @@ describe('composition neutrality', () => {
         compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
+  });
+});
+
+describe('the ratchet regeneration', () => {
+  it('counts the violations of each rule in each file, owned by path, sorted by file then rule', () => {
+    const violations = [
+      { file: 'libs/b.ts', rule: Rule.Import, detail: 'x' },
+      { file: 'apps/server/src/a.ts', rule: Rule.Processor, detail: 'y' },
+      { file: 'libs/b.ts', rule: Rule.Import, detail: 'z' },
+      { file: 'libs/b.ts', rule: Rule.Cast, detail: 'w' },
+    ];
+    expect(ratchetEntriesOf({ violations })).toEqual([
+      { file: 'apps/server/src/a.ts', rule: Rule.Processor, owner: 'T', count: 1 },
+      { file: 'libs/b.ts', rule: Rule.Cast, owner: 'P', count: 1 },
+      { file: 'libs/b.ts', rule: Rule.Import, owner: 'P', count: 2 },
+    ]);
   });
 });

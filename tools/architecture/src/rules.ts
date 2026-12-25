@@ -2556,3 +2556,25 @@ export function adapterDependencyViolationsOf({
     )
     .map((specifier) => ({ file, rule: Rule.AdapterDependency, detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}` }));
 }
+
+function compareText({ left, right }: { left: string; right: string }): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
+export function ratchetEntriesOf({ violations }: { violations: Violation[] }): RatchetEntry[] {
+  const entriesByKey = violations.reduce((entries, violation) => {
+    const key = ratchetKeyOf(violation);
+    const entry = entries.get(key) ?? {
+      file: violation.file,
+      rule: violation.rule,
+      owner: ratchetOwnerOf({ file: violation.file }),
+      count: 0,
+    };
+    return entries.set(key, { ...entry, count: entry.count + 1 });
+  }, new Map<string, RatchetEntry>());
+  return [...entriesByKey.values()].sort(
+    (left, right) => compareText({ left: left.file, right: right.file }) || compareText({ left: left.rule, right: right.rule }),
+  );
+}
