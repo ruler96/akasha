@@ -1,9 +1,9 @@
 import { systemClock, VerificationLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
-import { sourceVerifierOf } from '../../../apps/server/src/adapters/source-verifier-adapter';
-import { systemPause } from '../../../apps/server/src/adapters/pause-adapter';
-import { verifierKeyOf } from '../../../apps/server/src/verifier-key';
+import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
+import { systemPause } from '../../src/adapters/pause-adapter';
+import { verifierKeyOf } from '../../src/verifier-key';
 
 const LIVE_KEY = verifierKeyOf({ value: process.env.TYPESAFE_API_KEY });
 const LIVE_TEXT = 'Pedir o orcamento da pintura da sala ao fornecedor.';

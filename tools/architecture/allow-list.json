@@ -271,27 +271,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "import",
-    "detail": "../../../apps/server/src/adapters/pause-adapter",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "import",
-    "detail": "../../../apps/server/src/verifier-key",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "processor",
-    "detail": "../../../apps/server/src/adapters/pause-adapter",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
     "file": "tools/recall-eval/src/commands.ts",
     "rule": "forbidden-api",
     "detail": "process.env",

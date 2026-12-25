@@ -324,9 +324,6 @@ importers:
       '@akasha/free-port':
         specifier: workspace:*
         version: link:../../libs/free-port
-      '@akasha/processors':
-        specifier: workspace:*
-        version: link:../../libs/processors
       playwright-core:
         specifier: 1.66.0
         version: 1.66.0
