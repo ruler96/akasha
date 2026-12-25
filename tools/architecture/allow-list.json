@@ -197,35 +197,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/jev-client/src/jev-client.ts",
-    "rule": "forbidden-api",
-    "detail": "AbortSignal.timeout",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/src/jev-client.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/test/jev-client.test.ts",
-    "rule": "import",
-    "detail": "@akasha/processors",
-    "area": "jev-client",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
-    "rule": "locale",
-    "detail": "en",
-    "area": "media-preparer",
-    "adr": "0038",
-    "removedBy": "L6"
-  },
-  {
     "file": "libs/processors/src/external-processors.ts",
     "rule": "locale",
     "detail": "en-US",
@@ -278,45 +249,18 @@
     "adr": "0030"
   },
   {
-    "file": "tools/e2e/src/jev-transport.e2e.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "import",
-    "detail": "../../../apps/server/src/adapters/pause-adapter",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "import",
-    "detail": "../../../apps/server/src/verifier-key",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "processor",
-    "detail": "../../../apps/server/src/adapters/pause-adapter",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
     "file": "tools/recall-eval/src/commands.ts",
     "rule": "forbidden-api",
     "detail": "process.env",
     "area": "recall-eval",
     "adr": "0030"
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
+    "rule": "locale",
+    "detail": "en",
+    "area": "media-preparer",
+    "adr": "0038",
+    "removedBy": "L6"
   }
 ]

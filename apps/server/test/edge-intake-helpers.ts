@@ -66,7 +66,11 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'edge-trigger-test-client',
     database,
-    sourceVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
+    sourceVerifier: {
+      verify: () => Promise.reject(new Error('not verified in this test')),
+      estimateCostUsd: () => 0,
+      costOfUsage: () => 0,
+    },
     ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
     connection: {} as ConnectionCapability,
     verificationFlight: { isRunning: false },

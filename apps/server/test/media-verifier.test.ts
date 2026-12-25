@@ -17,7 +17,7 @@ const TEXT = 'Pedir o orcamento da pintura.';
 const DETAIL = 'text part is too long';
 
 function verifierReturning({ verdict }: { verdict: VerificationVerdict }): Verifier {
-  return { verify: async () => verdict, estimateCostUsd: () => 0 };
+  return { verify: async () => verdict, estimateCostUsd: () => 0, costOfUsage: () => 0 };
 }
 
 function verifyWith({ verdict }: { verdict: VerificationVerdict }): Promise<unknown> {

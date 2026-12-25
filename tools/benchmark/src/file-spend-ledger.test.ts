@@ -56,6 +56,7 @@ describe('fileSpendLedgerOf', () => {
         decision: { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false },
       }),
       estimateCostUsd: () => 0,
+      costOfUsage: () => 0,
     };
     await ledger.record({
       provider: PROVIDER,

@@ -27,7 +27,7 @@ const FAILED_VERDICT: VerificationVerdict = {
 };
 
 function verifierReturning({ verdict }: { verdict: VerificationVerdict }): Verifier {
-  return { verify: async () => verdict, estimateCostUsd: () => 0 };
+  return { verify: async () => verdict, estimateCostUsd: () => 0, costOfUsage: () => 0 };
 }
 
 describe('a failed verification leaves the source unverified on intake', () => {
