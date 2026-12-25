@@ -425,22 +425,20 @@ export function infraRoleViolationsOf({ file, text }: { file: string; text: stri
   return [...new Set(details)].map((detail) => ({ file, rule: Rule.InfraRole, detail: `${detail}: ${INFRA_ROLE_DETAIL}` }));
 }
 
-const INFRA_IMPORT_PREFIXES: string[] = ['node:', 'cloudflare:', '@cloudflare/', 'agents/', '@modelcontextprotocol/', '@simplewebauthn/'];
+const INFRA_IMPORT_PREFIXES: string[] = ['cloudflare:', '@cloudflare/', 'agents/', '@modelcontextprotocol/', '@simplewebauthn/'];
+const NODE_PROTOCOL_PREFIX = 'node:';
 const INFRA_IMPORT_DETAIL = 'infrastructure import outside an adapters folder or adapter package';
-const NODE_BUILT_IN_NAMES: string[] = [
+export const NODE_IO_BUILT_IN_NAMES: string[] = [
   'assert',
   'async_hooks',
-  'buffer',
   'child_process',
   'cluster',
   'console',
-  'constants',
   'crypto',
   'dgram',
   'diagnostics_channel',
   'dns',
   'domain',
-  'events',
   'fs',
   'http',
   'http2',
@@ -449,22 +447,17 @@ const NODE_BUILT_IN_NAMES: string[] = [
   'module',
   'net',
   'os',
-  'path',
   'perf_hooks',
   'process',
-  'punycode',
-  'querystring',
   'readline',
   'repl',
+  'sqlite',
   'stream',
-  'string_decoder',
-  'sys',
+  'test',
   'timers',
   'tls',
   'trace_events',
   'tty',
-  'url',
-  'util',
   'v8',
   'vm',
   'wasi',
@@ -472,12 +465,13 @@ const NODE_BUILT_IN_NAMES: string[] = [
   'zlib',
 ];
 
-function isNodeBuiltInSpecifier({ specifier }: { specifier: string }): boolean {
-  return NODE_BUILT_IN_NAMES.some((name) => specifier === name || specifier.startsWith(`${name}/`));
+function isNodeIoSpecifier({ specifier }: { specifier: string }): boolean {
+  const moduleName = specifier.startsWith(NODE_PROTOCOL_PREFIX) ? specifier.slice(NODE_PROTOCOL_PREFIX.length) : specifier;
+  return NODE_IO_BUILT_IN_NAMES.some((name) => moduleName === name || moduleName.startsWith(`${name}/`));
 }
 
 function isInfraImportSpecifier({ specifier }: { specifier: string }): boolean {
-  return INFRA_IMPORT_PREFIXES.some((prefix) => specifier.startsWith(prefix)) || isNodeBuiltInSpecifier({ specifier });
+  return INFRA_IMPORT_PREFIXES.some((prefix) => specifier.startsWith(prefix)) || isNodeIoSpecifier({ specifier });
 }
 
 function isInfraImportScope({ file }: { file: string }): boolean {

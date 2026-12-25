@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { builtinModules } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,7 @@ import {
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
   adapterDependencyViolationsOf,
+  NODE_IO_BUILT_IN_NAMES,
   constantNamesOf,
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
@@ -95,13 +97,60 @@ describe('infra import rule', () => {
     ).toBe(1);
   });
 
-  it('flags a Node built-in imported without the node: prefix', () => {
-    const specifiers = ['fs', 'fs/promises', 'child_process', 'os', 'readline', 'path', 'crypto', 'http', 'net', 'process'];
+  it('flags an I/O Node built-in with or without the node: prefix', () => {
+    const specifiers = [
+      'fs',
+      'fs/promises',
+      'child_process',
+      'os',
+      'readline',
+      'crypto',
+      'http',
+      'net',
+      'process',
+      'node:fs',
+      'node:fs/promises',
+    ];
     expect(
       specifiers.map(
         (specifier) => infraImportViolationsOf({ file: 'tools/cli/src/planted.ts', text: `import { x } from '${specifier}';` }).length,
       ),
     ).toEqual(specifiers.map(() => 1));
+  });
+
+  it('allows pure Node built-ins with or without the node: prefix', () => {
+    const specifiers = [
+      'path',
+      'node:path',
+      'url',
+      'node:url',
+      'util',
+      'events',
+      'buffer',
+      'querystring',
+      'string_decoder',
+      'punycode',
+      'constants',
+      'sys',
+    ];
+    expect(
+      specifiers.flatMap((specifier) =>
+        infraImportViolationsOf({ file: 'tools/cli/src/planted.ts', text: `import { x } from '${specifier}';` }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('classifies every Node built-in as either I/O or pure', () => {
+    const pureNames = ['buffer', 'constants', 'events', 'path', 'punycode', 'querystring', 'string_decoder', 'sys', 'url', 'util'];
+    const unclassifiedNames = builtinModules.filter(
+      (name) =>
+        !name.startsWith('_') &&
+        !name.includes('/') &&
+        !name.startsWith('node:') &&
+        !NODE_IO_BUILT_IN_NAMES.includes(name) &&
+        !pureNames.includes(name),
+    );
+    expect(unclassifiedNames).toEqual([]);
   });
 
   it('does not flag a package whose name only starts like a Node built-in', () => {

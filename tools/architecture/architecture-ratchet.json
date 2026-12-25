@@ -21,7 +21,7 @@
     "file": "apps/server/scripts/cutover-rehearse.ts",
     "rule": "infra-import",
     "owner": "R",
-    "count": 9
+    "count": 5
   },
   {
     "file": "apps/server/scripts/delete-owner.ts",
@@ -51,13 +51,13 @@
     "file": "apps/server/scripts/owner-tokens.ts",
     "rule": "infra-import",
     "owner": "R",
-    "count": 4
+    "count": 1
   },
   {
     "file": "apps/server/scripts/restore-bisect.ts",
     "rule": "infra-import",
     "owner": "R",
-    "count": 8
+    "count": 4
   },
   {
     "file": "apps/server/scripts/token-local.ts",
@@ -843,7 +843,7 @@
     "file": "libs/media-preparer/src/media-preparer.ts",
     "rule": "infra-import",
     "owner": "P",
-    "count": 4
+    "count": 3
   },
   {
     "file": "libs/media-preparer/src/media-signature.ts",
@@ -864,22 +864,16 @@
     "count": 1
   },
   {
-    "file": "tools/architecture/src/print-sql-inventory.ts",
+    "file": "tools/architecture/src/rules.ts",
     "rule": "infra-import",
     "owner": "N",
     "count": 1
   },
   {
-    "file": "tools/architecture/src/rules.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/architecture/src/sql-inventory.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/benchmark/src/adapters/jev-adapter.ts",
@@ -898,12 +892,6 @@
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/benchmark-arguments.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/benchmark/src/benchmark-arguments.ts",
@@ -1021,12 +1009,6 @@
   },
   {
     "file": "tools/benchmark/src/paths.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/paths.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 4
@@ -1092,22 +1074,16 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/export-command.ts",
+    "file": "tools/cli/src/export-directory.ts",
     "rule": "infra-import",
     "owner": "N",
     "count": 2
   },
   {
-    "file": "tools/cli/src/export-directory.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 3
-  },
-  {
     "file": "tools/cli/src/export-partial.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 3
+    "count": 2
   },
   {
     "file": "tools/cli/src/fake-auth-server.ts",
@@ -1125,13 +1101,13 @@
     "file": "tools/cli/src/fake-media-preparer.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/cli/src/fake-session-lock.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 3
+    "count": 2
   },
   {
     "file": "tools/cli/src/import-boxes.ts",
@@ -1140,16 +1116,10 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/import-command.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/cli/src/import-plan.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 3
+    "count": 2
   },
   {
     "file": "tools/cli/src/import-state.ts",
@@ -1164,12 +1134,6 @@
     "count": 2
   },
   {
-    "file": "tools/cli/src/login-command.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/main.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
@@ -1179,7 +1143,7 @@
     "file": "tools/cli/src/media-download.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 5
+    "count": 4
   },
   {
     "file": "tools/cli/src/media-file.ts",
@@ -1188,43 +1152,25 @@
     "count": 4
   },
   {
-    "file": "tools/cli/src/move-command.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/reference-display.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/rendition-attach.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 3
+    "count": 2
   },
   {
     "file": "tools/cli/src/restore-command.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/cli/src/session-lock.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/cli/src/session-log.ts",
-    "rule": "infra-import",
-    "owner": "N",
     "count": 2
   },
   {
-    "file": "tools/cli/src/setup-command.ts",
+    "file": "tools/cli/src/session-log.ts",
     "rule": "infra-import",
     "owner": "N",
     "count": 1
@@ -1236,18 +1182,6 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/verify-command.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/watch-command.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/cli/src/watch-import.ts",
     "rule": "infra-import",
     "owner": "N",
@@ -1257,46 +1191,22 @@
     "file": "tools/cli/src/watch-install.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/cli/src/watch-not-imported.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/watch-plan.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
+    "count": 2
   },
   {
     "file": "tools/cli/src/watch-run.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 3
+    "count": 2
   },
   {
     "file": "tools/cli/src/watch-scan.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 4
+    "count": 3
   },
   {
     "file": "tools/cli/src/watch-store.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/whoami-command.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/docs-check/src/constants.ts",
     "rule": "infra-import",
     "owner": "N",
     "count": 1
@@ -1311,7 +1221,7 @@
     "file": "tools/docs-check/src/documents.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 3
+    "count": 2
   },
   {
     "file": "tools/docs-check/src/feature-index.ts",
@@ -1323,7 +1233,7 @@
     "file": "tools/docs-check/src/generate.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/e2e/src/edge-chunk-visibility.e2e.test.ts",
@@ -1392,12 +1302,6 @@
     "count": 5
   },
   {
-    "file": "tools/recall-eval/src/commands.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/recall-eval/src/gold.ts",
     "rule": "infra-import",
     "owner": "N",
@@ -1407,7 +1311,7 @@
     "file": "tools/recall-eval/src/json-files.ts",
     "rule": "infra-import",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/recall-eval/src/trace-log.ts",
