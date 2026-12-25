@@ -1,4 +1,4 @@
-import { buildJevBody, estimateJevCostUsd, typeSafeTransportOf } from '@akasha/jev-client';
+import { buildJevBody, estimateJevCostUsd } from '@akasha/jev-client';
 import {
   systemClock,
   VerificationLanguage,
@@ -13,7 +13,6 @@ import { systemPause } from '../../../apps/server/src/adapters/pause-adapter';
 import { verifierKeyOf } from '../../../apps/server/src/verifier-key';
 
 const LIVE_KEY = verifierKeyOf({ value: process.env.TYPESAFE_API_KEY });
-const LIVE_TRANSPORT = typeSafeTransportOf({ clock: systemClock, fetcher: fetch, url: VERIFIER_SYSTEM_ONE_URL });
 const LIVE_TEXT = 'Pedir o orcamento da pintura da sala ao fornecedor.';
 const LIVE_TEXT_MAX_CHARACTERS = 500;
 const LIVE_SPEND_CAP_USD = 0.01;
@@ -28,7 +27,9 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
     ).toBeLessThanOrEqual(LIVE_SPEND_CAP_USD);
     const verdict = await sourceVerifierOf({
       key: LIVE_KEY,
-      transportOf: () => LIVE_TRANSPORT,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      clock: systemClock,
+      fetcher: fetch,
       pause: systemPause,
       recordPaidCall: async () => undefined,
     }).verify({
@@ -41,7 +42,9 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
   it('fails an invalid key as Unauthorized', async () => {
     const verdict = await sourceVerifierOf({
       key: INVALID_KEY,
-      transportOf: () => LIVE_TRANSPORT,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      clock: systemClock,
+      fetcher: fetch,
       pause: systemPause,
       recordPaidCall: async () => undefined,
     }).verify({

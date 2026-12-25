@@ -7,8 +7,8 @@ import {
   sanitizeTextOf,
   sliceTextOf,
 } from '@akasha/core';
-import { JEV_ERROR_EXCERPT_MAX_LENGTH } from './constants';
-import { JEV_INPUT_PRICE_PER_MILLION_USD } from './constants';
+import { JEV_ERROR_EXCERPT_MAX_LENGTH } from '../constants';
+import { JEV_INPUT_PRICE_PER_MILLION_USD } from '../constants';
 import type { JevBody } from './jev';
 
 export function typeSafeStatusErrorOf({

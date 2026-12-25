@@ -25,8 +25,8 @@ import {
   JEV_RESPONSE_MAX_BYTES,
   VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
   VERIFIER_REFUSED_RETRY_MESSAGE,
-} from './constants';
-import { JEV_CALL_ESTIMATED_COST_USD } from './constants';
+} from '../constants';
+import { JEV_CALL_ESTIMATED_COST_USD } from '../constants';
 import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, type JevResponse, TypeSafeStatusError } from './typesafe';
 
 export type JevTransport = { url: string; fetcher: typeof fetch; clock: Clock };

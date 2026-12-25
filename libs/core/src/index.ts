@@ -143,3 +143,4 @@ export * from './text-parts';
 export * from './bounded-body';
 export * from './provider-failure';
 export { destroyOwnerPreparations } from './preparation-destruction';
+export * from './verifier-messages';

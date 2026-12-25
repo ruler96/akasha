@@ -1,6 +1,6 @@
 import type { GoldItem } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BATCH_SIZE, OpenRouterModel } from './constants';
+import { BATCH_SIZE, BenchmarkModel } from './constants';
 import { loadGold } from './input';
 import {
   confirmModel,
@@ -12,22 +12,22 @@ import {
   formatTable,
   mostExpensiveListedPrice,
   summarizeProjection,
-} from './openrouter-cost';
-import type { ListedModel } from './openrouter-port';
+} from './model-cost';
+import type { ListedModel } from './model-gateway-port';
 
 describe('confirmModel', () => {
   it('fails when the model is not in the list', () => {
-    expect(() => confirmModel({ models: new Map(), model: OpenRouterModel.GeminiFlashLite })).toThrow('missing');
+    expect(() => confirmModel({ models: new Map(), model: BenchmarkModel.GeminiFlashLite })).toThrow('missing');
   });
 });
 
 function completeList(): Map<string, ListedModel> {
   return new Map(
-    Object.values(OpenRouterModel).map((model, index): [string, ListedModel] => [
+    Object.values(BenchmarkModel).map((model, index): [BenchmarkModel, ListedModel] => [
       model,
-      model === OpenRouterModel.JevRouter
-        ? { price: null, supportsReasoning: true }
-        : { price: { input: (index + 1) * 1e-8, output: (index + 1) * 1e-7 }, supportsReasoning: true },
+      model === BenchmarkModel.VerifierRouter
+        ? { id: model, price: null, supportsReasoning: true }
+        : { id: model, price: { input: (index + 1) * 1e-8, output: (index + 1) * 1e-7 }, supportsReasoning: true },
     ]),
   );
 }
@@ -37,7 +37,7 @@ describe('variable price', () => {
     const models = completeList();
     const mostExpensive = mostExpensiveListedPrice({ models });
     const estimates = estimateAllModels({ models, golds: loadGold() });
-    const router = estimates.find((estimate) => estimate.model === OpenRouterModel.JevRouter);
+    const router = estimates.find((estimate) => estimate.model === BenchmarkModel.VerifierRouter);
     expect(router?.variablePrice).toBe(true);
     expect(router?.inputPricePerMillion).toBeCloseTo(mostExpensive.input * 1_000_000, 10);
     expect(router?.outputPricePerMillion).toBeGreaterThan(0);
@@ -88,8 +88,8 @@ describe('cost estimate', () => {
 
   it('multiplies the cost by runs and normalizes per thousand items', () => {
     const estimate = estimateModelCost({
-      model: OpenRouterModel.Haiku,
-      listed: { price: { input: 0.0000001, output: 0.0000005 }, supportsReasoning: true },
+      model: BenchmarkModel.Haiku,
+      listed: { id: 'listed', price: { input: 0.0000001, output: 0.0000005 }, supportsReasoning: true },
       estimatedVariablePrice: { input: 1, output: 1 },
       tokens: { input: 10_000, output: 2_000 },
       items: 10,
@@ -103,8 +103,8 @@ describe('cost estimate', () => {
 
   it('formats one line per model plus header and divider', () => {
     const estimate = estimateModelCost({
-      model: OpenRouterModel.Haiku,
-      listed: { price: { input: 1e-7, output: 5e-7 }, supportsReasoning: true },
+      model: BenchmarkModel.Haiku,
+      listed: { id: 'listed', price: { input: 1e-7, output: 5e-7 }, supportsReasoning: true },
       estimatedVariablePrice: { input: 1, output: 1 },
       tokens: { input: 1, output: 1 },
       items: 1,

@@ -1,5 +1,5 @@
+import { VERIFIER_FAILED_MESSAGE, VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { VERIFIER_FAILED_MESSAGE, VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import { JEV_SPEND_PROVIDER } from '../src/constants';
 
 describe('Jev stored values', () => {

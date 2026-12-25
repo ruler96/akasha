@@ -354,7 +354,7 @@ describe('network I/O rule', () => {
   });
 
   it('allows fetch in a file that a registered processor declares', () => {
-    expect(networkViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
+    expect(networkViolationsOf({ file: 'libs/jev-client/src/adapters/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
   });
 
   it('flags fetch in a file that no registered processor declares, even by its name', () => {

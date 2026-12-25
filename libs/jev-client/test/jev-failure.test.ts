@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 import { ProviderFailureKind } from '@akasha/core';
-import { failureKindOfError, failureKindOfStatus } from '../src/jev-failure';
-import { JevResponseOversizedError, TypeSafeStatusError } from '../src/typesafe';
+import { failureKindOfError, failureKindOfStatus } from '../src/adapters/jev-failure';
+import { JevResponseOversizedError, TypeSafeStatusError } from '../src/adapters/typesafe';
 
 const BAD_REQUEST = 400;
 const UNAUTHORIZED = 401;

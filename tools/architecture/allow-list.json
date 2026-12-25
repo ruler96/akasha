@@ -211,28 +211,7 @@
     "adr": "0030"
   },
   {
-    "file": "libs/jev-client/src/jev-client.ts",
-    "rule": "forbidden-api",
-    "detail": "AbortSignal.timeout",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/src/jev-client.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
     "file": "libs/jev-client/test/jev-client.test.ts",
-    "rule": "import",
-    "detail": "@akasha/processors",
-    "area": "jev-client",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/test/jev-stored-values.test.ts",
     "rule": "import",
     "detail": "@akasha/processors",
     "area": "jev-client",
@@ -268,20 +247,6 @@
     "area": "architecture",
     "adr": "0038",
     "removedBy": "none: the rule constant"
-  },
-  {
-    "file": "tools/benchmark/src/jev-benchmark.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/benchmark/src/openrouter.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
   },
   {
     "file": "tools/benchmark/src/rules-baseline.ts",
