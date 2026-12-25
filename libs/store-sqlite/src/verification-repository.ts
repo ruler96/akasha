@@ -1,6 +1,5 @@
 import {
   divergencesStatement,
-  jsonInSql,
   scopeClause,
   sourceVerificationRequestedStatement,
   sourceVerifiedStatement,
@@ -15,6 +14,7 @@ import {
   type VerificationRepository,
 } from '@akasha/core';
 import { sqlWriteOperation } from './unit-of-work';
+import { jsonInSql } from './json-in-sql';
 
 export function unverifiedSourcesStatement({
   scope,

@@ -1,4 +1,5 @@
-import { DATABASE_FALSE, jsonInSql, placeholders, type BoxScope, type SqlStatement } from '@akasha/core';
+import { DATABASE_FALSE, placeholders, type BoxScope, type SqlStatement } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 
 export function boxVisibilitySql({ boxScope, alias }: { boxScope: BoxScope; alias: string }): SqlStatement {
   const conditions: SqlStatement[] = [

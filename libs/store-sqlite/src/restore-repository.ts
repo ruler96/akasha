@@ -6,7 +6,6 @@ import {
   restoreIdentityOf,
   FACT_INDEX_SEPARATOR,
   EXPORT_FORMAT_VERSION,
-  jsonInSql,
   LEGACY_EXPORT_FORMAT_VERSION,
   type LegacyRestoreRecord,
   MILLISECONDS_PER_DAY,
@@ -31,6 +30,7 @@ import {
 } from '@akasha/core';
 import { registerMediaStatement, sourceMediaStatements } from './import-statements';
 import { legacyCommitStatements } from './legacy-restore-statements';
+import { jsonInSql } from './json-in-sql';
 
 type Total = { total: number };
 
