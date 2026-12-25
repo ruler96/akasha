@@ -1,6 +1,5 @@
 export enum Platform {
   Macos = 'darwin',
-  Linux = 'linux',
 }
 
 export enum SecurityCommand {
@@ -48,8 +47,6 @@ export const CLAUDE_PROGRAM = 'claude';
 export const PLUGIN_NAME = 'akasha@akasha';
 export const MARKETPLACE_NAME = 'akasha';
 export const MARKETPLACE_SOURCE = 'ruler96/akasha';
-export const MEDIA_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
-export const MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND = 125 * 1000;
 const WORD_SEPARATOR = ' ';
 export const CLI_CLIENT_NAME = ['akasha', 'CLI'].join(WORD_SEPARATOR);
 export const CLAUDE_PRODUCT_NAME = ['Claude', 'Code'].join(WORD_SEPARATOR);

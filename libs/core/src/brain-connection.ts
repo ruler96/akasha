@@ -1,3 +1,5 @@
+import type { MediaTransferPort } from './media-transfer-port';
+
 export type BrainConnection = {
   callToolText: ({ name, toolArguments }: { name: string; toolArguments: Record<string, unknown> }) => Promise<string>;
   callTool: <Answer>({
@@ -9,4 +11,5 @@ export type BrainConnection = {
     toolArguments: Record<string, unknown>;
     parse: (value: unknown) => Answer;
   }) => Promise<Answer>;
+  media: MediaTransferPort;
 };
