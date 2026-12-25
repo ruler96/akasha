@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { RESOURCE_ROUTE } from '../src/constants';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { freePortFinderOf } from '@akasha/free-port';
-import { httpFetchOf, deadlineOf, pauseOf } from './adapters/node-adapters';
+import { httpFetchOf, deadlineOf, fileRunnerOf, pauseOf } from './adapters/node-adapters';
 import { readFlagValue } from './flags';
 import {
   ExportInputFile,
@@ -64,6 +64,7 @@ type Probe = (candidates: LegacyRecord[]) => Promise<boolean>;
 
 const execFileAsync = promisify(execFile);
 const httpFetch = httpFetchOf();
+const fileRunner = fileRunnerOf();
 const deadline = deadlineOf();
 const freePortFinder = freePortFinderOf();
 const pause = pauseOf();
@@ -262,7 +263,7 @@ async function outcomeWithRefreshOf({
 }): Promise<RoundOutcome> {
   return sendWithRefreshOf({
     send: () => outcomeOfRestore({ origin, tokens, records, timeoutMilliseconds }),
-    refresh: () => refreshOwnerTokensInto({ origin, tokens }),
+    refresh: () => refreshOwnerTokensInto({ httpFetch, origin, tokens }),
     label: `Restore probe of ${records.length} records`,
     log: console.log,
   });
@@ -385,7 +386,7 @@ async function probeServerOf({
   prefixBatches: LegacyRecord[][];
 }): Promise<RoundOutcome> {
   await waitUntilServing({ origin, attempt: 0 });
-  const tokens = await issueOwnerTokens({ origin, persistDirectory });
+  const tokens = await issueOwnerTokens({ fileRunner, origin, persistDirectory });
   const outcome = await restoredOutcomeOf({ origin, tokens, prefixBatches, records });
   console.log(`probe: ${records.length} records, ${byteLengthOf({ value: records })} bytes -> ${outcome}`);
   return outcome;
