@@ -1,7 +1,7 @@
 import type { HandoffAttachmentBlobStore } from '@akasha/core';
 import { handoffAttachmentKeyOf } from '../media-key';
 
-export function r2HandoffAttachmentBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): HandoffAttachmentBlobStore {
+export function handoffAttachmentBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): HandoffAttachmentBlobStore {
   const bucket = env.MEDIA;
   return {
     async write({ handoffId, sha256, body }) {

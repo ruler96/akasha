@@ -26,7 +26,7 @@ function outcomeOf({ vectors, textCount }: { vectors: number[][] | undefined; te
   return { outcome: EmbedOutcomeKind.Vectors, vectors };
 }
 
-export function workersAiEmbedder({ ai }: { ai: Ai }): Embedder {
+export function embedderOf({ ai }: { ai: Ai }): Embedder {
   return {
     model: SOURCE_EMBEDDING_MODEL,
     dimension: SOURCE_EMBEDDING_DIMENSION,

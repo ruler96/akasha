@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { PasskeyRevocation } from '../src/capabilities';
-import { serverStoresOf } from '../src/composition/server-stores';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, FactStatus, Tool, systemClock, type OAuthProviderPort } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';

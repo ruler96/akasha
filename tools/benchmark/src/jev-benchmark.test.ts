@@ -11,7 +11,7 @@ import {
   typeSafeTransportOf,
   verificationRequestCostUsd,
 } from '@akasha/jev-client';
-import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
+import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from './budget';
 import { ModelOrigin, OpenRouterModel } from './constants';
@@ -29,7 +29,7 @@ function jevPortWith({ fetcher }: { fetcher: typeof fetch }): JevPort {
       runJev({
         body: buildJevBody({ text, language }),
         key,
-        transport: typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+        transport: typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
         recordPaidCall: async () => undefined,
       }),
     estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),

@@ -18,7 +18,7 @@ async function storedValueOf({ namespace, key }: { namespace: KVNamespace; key: 
   }
 }
 
-export function kvGrantStore({ namespace }: { namespace: KVNamespace }): GrantStore {
+export function grantStoreOf({ namespace }: { namespace: KVNamespace }): GrantStore {
   return {
     async refreshTokenIdsOf({ ownerId, grantId }) {
       const value = await storedValueOf({ namespace, key: grantKeyOf({ ownerId, grantId }) });

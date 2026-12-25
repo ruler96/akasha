@@ -37,12 +37,12 @@ import {
   MEDIA_VISION_THINKING_ENABLED,
   MEDIA_VISION_TRUNCATED_MESSAGE,
 } from '../constants';
-import { MEDIA_TRANSCRIPTION_MODEL } from '../configuration';
 import { z } from 'zod';
 import { VisionFinishReason } from '../enums';
 import { htmlTextOf } from '../html-text';
 import { MEDIA_VISION_PROMPT } from '../media-vision.prompt';
 
+const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const TRANSCRIPT_SCHEMA = z.object({ text: z.string().optional() });
 
 const VISION_SCHEMA = z.object({
@@ -87,7 +87,7 @@ export function plainTextExtractor(): MediaTextExtractor {
   };
 }
 
-export function workersAiExtractor({
+export function extractorOf({
   ai,
   pause,
   ownerLanguage,

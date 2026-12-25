@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { SelectionOutcome } from '../src/connection-selection';
-import { serverStoresOf } from '../src/composition/server-stores';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, Domain, Sensitivity, type BoxRecord } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
