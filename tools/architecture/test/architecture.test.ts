@@ -1539,10 +1539,10 @@ describe('infra role rule', () => {
     expect(violations.length).toBe(1);
   });
 
-  it('allows infrastructure inside an adapters folder, in composition roots and in tests', () => {
+  it('allows infrastructure inside an adapters folder and in tests, and flags it in the Durable Object file', () => {
     const text = "import { RpcTarget } from 'cloudflare:workers';\nexport type Store = { directory: D1Database };";
     expect(infraRoleViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
-    expect(infraRoleViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(infraRoleViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBeGreaterThan(0);
     expect(infraRoleViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
   });
 
@@ -1587,10 +1587,10 @@ describe('cloudflare import rule', () => {
     ]);
   });
 
-  it('allows a cloudflare import inside an adapters folder, in the Durable Object entry and in tests', () => {
+  it('allows a cloudflare import inside an adapters folder and in tests, and flags it in the Durable Object file', () => {
     const text = "import { RpcTarget } from 'cloudflare:workers';";
     expect(cloudflareImportViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
-    expect(cloudflareImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(cloudflareImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBeGreaterThan(0);
     expect(cloudflareImportViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
   });
 });
@@ -1635,10 +1635,10 @@ describe('adapter import direction rule', () => {
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('./adapters/d1-directory-store')]);
   });
 
-  it('allows the adapters folder in composition roots, entry files, adapters and tests', () => {
+  it('allows the adapters folder in composition roots, adapters and tests, and flags a business file that reaches it', () => {
     const text = "import { d1DirectoryStoreOf } from './adapters/d1-directory-store';";
     expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBeGreaterThan(0);
     expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
     expect(adapterImportDirectionViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
   });

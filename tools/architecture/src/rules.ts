@@ -108,6 +108,7 @@ function countOf({ counts, key }: { counts: Map<string, number>; key: string }):
 const SOURCE_ROOTS = ['apps', 'libs', 'tools'];
 const SOURCE_PATTERN = /\.ts$/;
 const TEST_PATTERN = /\.test\.ts$|\/test\//;
+const TEST_ROOT_PATTERN = /\.test\.ts$|\/test\/|^tools\/e2e\/|^apps\/[^/]+\/e2e\/|^tools\/cli\/docker\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const ADAPTER_FILE_SUFFIXES = ['-adapter', '-adapters'];
 const ADAPTER_FILE_PATTERN = new RegExp(`(?:${ADAPTER_FILE_SUFFIXES.join('|')})\\.ts$`);
@@ -134,12 +135,7 @@ const INFRA_API_NAMES: string[] = [
 const INFRA_MODULE_PREFIXES: string[] = ['node:'];
 const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
 const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
-const INFRA_ENTRY_FILES: string[] = [
-  'apps/server/src/brain-store.ts',
-  'apps/server/src/media-preparation-container.ts',
-  'apps/server/src/env.d.ts',
-  'apps/media-container/src/main.ts',
-];
+const INFRA_ENTRY_FILES: string[] = ['apps/server/src/env.d.ts', 'apps/media-container/src/main.ts'];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
 const ADAPTER_PACKAGE_DETAIL = 'business code imports an adapter package';
 const ADAPTER_IMPORT_DETAIL = 'business code imports an adapters folder';
@@ -1798,10 +1794,7 @@ const SERVICE_VENDOR_VOCABULARY: string[] = [
 const LOCAL_TOOL_VOCABULARY: string[] = ['docker', 'ffmpeg', 'magick', 'imagemagick', 'poppler', 'wrangler'];
 const SERVICE_VENDOR_TERMS: string[] = SERVICE_VENDOR_VOCABULARY.map((term) => normalizedNameOf({ text: term }));
 const LOCAL_TOOL_TERMS: string[] = LOCAL_TOOL_VOCABULARY.map((term) => normalizedNameOf({ text: term }));
-const DURABLE_OBJECT_SYMBOLS = ['DurableObject', 'cloudflare:workers'];
 const VENDOR_VOCABULARY_SYMBOLS: { file: string; symbols: string[] }[] = [
-  { file: 'apps/server/src/brain-store.ts', symbols: DURABLE_OBJECT_SYMBOLS },
-  { file: 'apps/server/src/media-preparation-container.ts', symbols: DURABLE_OBJECT_SYMBOLS },
 ];
 const CAMEL_BOUNDARY_PATTERN = /([a-z0-9])([A-Z])/g;
 const NON_WORD_PATTERN = /[^A-Za-z0-9]+/;
@@ -1890,7 +1883,7 @@ export function vendorVocabularyViolationsOf({
 }): Violation[] {
   if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX) || isVendorVocabularyExemptFile({ file, adapterDirectories })) return [];
   const names = [...pathNamesOf({ file }), ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement }))];
-  const terms = TEST_PATTERN.test(file) ? SERVICE_VENDOR_TERMS : [...SERVICE_VENDOR_TERMS, ...LOCAL_TOOL_TERMS];
+  const terms = TEST_ROOT_PATTERN.test(file) ? SERVICE_VENDOR_TERMS : [...SERVICE_VENDOR_TERMS, ...LOCAL_TOOL_TERMS];
   return names
     .filter((name) => isVendorVocabularyName({ name, terms }) && !isListedVendorSymbol({ file, name }))
     .map((name) => ({ file, rule: Rule.VendorVocabulary, detail: `${name}: ${VENDOR_VOCABULARY_DETAIL}` }));
