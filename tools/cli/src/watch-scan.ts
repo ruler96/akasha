@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
-import { DEFAULT_LOCALE, identifiedMimeOf } from '@akasha/core';
-import { mediaMimeOf } from '@akasha/media-preparer';
+import { extname, join } from 'node:path';
+import { DEFAULT_LOCALE, identifiedMimeOf, mediaMimeOf } from '@akasha/core';
 import {
   WATCH_APPLE_DOUBLE_PREFIX,
   WATCH_HIDDEN_FOLDER_PREFIX,
@@ -59,7 +58,7 @@ async function headOf({ path }: { path: string }): Promise<Buffer> {
 }
 
 async function mimeOf({ path }: { path: string }): Promise<string | null> {
-  const byName = mediaMimeOf({ name: path });
+  const byName = mediaMimeOf({ extension: extname(path) });
   if (byName !== null) return byName;
   return identifiedMimeOf({ bytes: await headOf({ path }) });
 }
