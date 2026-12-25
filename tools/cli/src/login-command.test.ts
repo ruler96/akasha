@@ -1,5 +1,5 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
-import { originOfAddress } from '@akasha/client';
+import { oauthClientOf } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
 import { fakeRandom } from '../test/fakes/fake-random';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
@@ -167,9 +167,9 @@ describe('login', () => {
   });
 
   it('refuses a plain http address unless it is loopback', () => {
-    expect(() => originOfAddress({ address: 'http://akasha.example' })).toThrow('https');
-    expect(originOfAddress({ address: 'http://localhost:8787/mcp' })).toBe('http://localhost:8787');
-    expect(originOfAddress({ address: 'https://akasha.example/anything' })).toBe(ORIGIN);
+    expect(() => oauthClientOf().originOfAddress({ address: 'http://akasha.example' })).toThrow('https');
+    expect(oauthClientOf().originOfAddress({ address: 'http://localhost:8787/mcp' })).toBe('http://localhost:8787');
+    expect(oauthClientOf().originOfAddress({ address: 'https://akasha.example/anything' })).toBe(ORIGIN);
   });
 
   it('defaults the address and accepts --url', () => {

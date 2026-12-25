@@ -12,9 +12,18 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaType, Sensitivity, systemClock } from '@akasha/core';
+import {
+  Domain,
+  ExportRecordKind,
+  MEDIA_AUDIO_MAX_BYTES,
+  MediaJobStatus,
+  MediaType,
+  Sensitivity,
+  systemClock,
+  NOT_JSON_MESSAGE,
+} from '@akasha/core';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
-import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
+import { PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
 import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
 import { MEDIA_DIRECTORY } from '../src/constants';

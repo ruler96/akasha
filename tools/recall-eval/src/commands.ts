@@ -1,7 +1,7 @@
 import { ListenerLifetime, PortBinding, type Environment, type FileSystem, type LoopbackListener } from '@akasha/core';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { withRateLimitRetry, type Fetcher, type RetryAdapters } from '@akasha/client';
+import type { Fetcher } from '@akasha/client';
 import { z } from 'zod';
 import { classifyFailures, scoreSchema, summarizeClassification } from './classify';
 import { ANSWERED_ARM, Command, PASSING_SCORE, SHOWN_RANK_CUTOFF } from './constants';
@@ -26,7 +26,7 @@ export const USAGE = [
 const EVAL_JSON_FILE = 'eval.json';
 const EVAL_MARKDOWN_FILE = 'eval.md';
 
-type Network = { environment: Environment; fetcher: Fetcher; retryAdapters: RetryAdapters };
+type Network = { environment: Environment; fetcher: Fetcher; clock: () => number };
 
 function required({ value }: { value: string | undefined }): string {
   if (value === undefined) throw new Error(USAGE);
@@ -73,8 +73,8 @@ async function searchCommand({ argv, fileSystem, network }: { argv: string[]; fi
     environment: network.environment,
     fileSystem,
     sessionPath: values.session === undefined ? null : resolve(values.session),
-    fetcher: withRateLimitRetry({ ...network.retryAdapters, fetcher: network.fetcher }),
-    clock: network.retryAdapters.clock,
+    fetcher: network.fetcher,
+    clock: network.clock,
   });
   const report = await runSearchEval({ questions, gold, runner: createSearchRunner({ gateway }), strategies: BUILT_IN_STRATEGIES });
   const directory = resolve(required({ value: values.out }));
@@ -103,14 +103,14 @@ async function traceProxyCommand({
     environment: network.environment,
     fileSystem,
     sessionPath: resolve(required({ value: values.session })),
-    fetcher: withRateLimitRetry({ ...network.retryAdapters, fetcher: network.fetcher }),
-    clock: network.retryAdapters.clock,
+    fetcher: network.fetcher,
+    clock: network.clock,
   });
   const handler = createTraceProxy({
     fileSystem,
     gateway,
     logPath: resolve(required({ value: values.log })),
-    clock: network.retryAdapters.clock,
+    clock: network.clock,
   });
   const port = z.coerce
     .number()

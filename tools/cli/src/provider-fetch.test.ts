@@ -1,5 +1,4 @@
 import {
-  NOT_JSON_MESSAGE,
   PROVIDER_TIMEOUT_MESSAGE,
   PROVIDER_UNREACHABLE_MESSAGE,
   TIMEOUT_ERROR_NAME,
@@ -12,7 +11,7 @@ import {
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
-import { RETRY_AFTER_HEADER, systemClock } from '@akasha/core';
+import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { HTTP_OK } from './auth-constants';
 

@@ -64,7 +64,7 @@ const loopbackListener = nodeLoopbackListener();
 const network = {
   environment: { valueOf: () => null },
   fetcher: () => Promise.reject(new Error('no network in this test')),
-  retryAdapters: { pause: async () => undefined, jitter: () => 0, clock: () => 0 },
+  clock: () => 0,
 };
 
 describe('recall-eval commands', () => {

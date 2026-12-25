@@ -1,5 +1,6 @@
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
+import { withRateLimitRetry } from '@akasha/client';
 import { nodeEnvironmentOf, nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
 import { errorMessageOf, runCommand } from './commands';
 
@@ -9,7 +10,11 @@ runCommand({
   argv: process.argv.slice(2),
   fileSystem: nodeFileSystemOf(),
   loopbackListener: nodeLoopbackListener(),
-  network: { environment: nodeEnvironmentOf(), fetcher: nodeFetcher(), retryAdapters: nodeRetryAdapters() },
+  network: {
+    environment: nodeEnvironmentOf(),
+    fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
+    clock: nodeRetryAdapters().clock,
+  },
 })
   .then((output) => {
     process.stdout.write(`${output}\n`);

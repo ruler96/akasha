@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { describe, expect, it } from 'vitest';
 import { cliCommandsOf, cliUsageText } from './cli-usage';
 import {
@@ -31,7 +32,9 @@ import {
 import { decisionRecordNumbersOf, indexRowsOf, recordStatusOf } from './decision-records';
 import { generatedBlockOpening, generatedBlocksIn, regenerate } from './markers';
 
-const documents = markdownFilesOf({ directory: REPOSITORY_ROOT })
+const fileSystem = nodeFileSystemOf();
+
+const documents = (await markdownFilesOf({ fileSystem, directory: REPOSITORY_ROOT }))
   .filter((file) => !relative(REPOSITORY_ROOT, file).split('/').includes(TEMPLATE_DIRECTORY_NAME))
   .map((file) => ({ path: relative(REPOSITORY_ROOT, file), file, text: readFileSync(file, 'utf8') }));
 
@@ -54,15 +57,23 @@ describe('generated blocks', () => {
 describe('agents layout', () => {
   const agentsText = textOf({ path: AGENTS_DOCUMENT });
 
-  it('names every workspace package', () => {
-    const missing = workspacePackageNamesOf({ root: REPOSITORY_ROOT }).filter((name) => !mentionsWordOf({ text: agentsText, word: name }));
+  it('names every workspace package', async () => {
+    const missing = (await workspacePackageNamesOf({ fileSystem, root: REPOSITORY_ROOT })).filter(
+      (name) => !mentionsWordOf({ text: agentsText, word: name }),
+    );
     expect(missing).toEqual([]);
   });
 });
 
 describe('internal links', () => {
-  it('resolve to files that exist', () => {
-    const broken = documents.flatMap(({ path, file, text }) => brokenLinksOf({ file, text }).map((target) => `${path} -> ${target}`));
+  it('resolve to files that exist', async () => {
+    const broken = (
+      await Promise.all(
+        documents.map(async ({ path, file, text }) =>
+          (await brokenLinksOf({ fileSystem, file, text })).map((target) => `${path} -> ${target}`),
+        ),
+      )
+    ).flat();
     expect(broken).toEqual([]);
   });
 });
@@ -72,13 +83,13 @@ describe('decision record index', () => {
   const indexText = textOf({ path: DECISION_RECORD_INDEX_FILE });
   const rows = indexRowsOf({ text: indexText });
 
-  it('lists every record file and no missing one', () => {
-    const numbers = decisionRecordNumbersOf({ directory: join(REPOSITORY_ROOT, DECISION_RECORDS_DIRECTORY) });
+  it('lists every record file and no missing one', async () => {
+    const numbers = await decisionRecordNumbersOf({ fileSystem, directory: join(REPOSITORY_ROOT, DECISION_RECORDS_DIRECTORY) });
     expect([...rows.map((row) => row.number)].sort()).toEqual([...numbers].sort());
   });
 
-  it('has one record file and one index row per number', () => {
-    const numbers = decisionRecordNumbersOf({ directory: join(REPOSITORY_ROOT, DECISION_RECORDS_DIRECTORY) });
+  it('has one record file and one index row per number', async () => {
+    const numbers = await decisionRecordNumbersOf({ fileSystem, directory: join(REPOSITORY_ROOT, DECISION_RECORDS_DIRECTORY) });
     expect(new Set(numbers).size).toEqual(numbers.length);
     expect(new Set(rows.map((row) => row.number)).size).toEqual(rows.length);
   });
