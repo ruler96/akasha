@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from '@akasha/core';
 import { type CommandOutcome, type CommandRunner } from '@akasha/core';
-import { MediaMime } from './constants';
+import { MediaMime } from '@akasha/core';
 import { tileBandsOf } from '@akasha/core';
 import { createMediaTiler } from './media-preparer';
 

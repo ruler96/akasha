@@ -3,7 +3,7 @@ import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX, MediaMime } from './constants';
+import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX, MediaMime } from '@akasha/core';
 import { createMediaPreparation } from './media-preparer';
 import { sipsImageConverter } from './image-converters';
 import { zipOf, STORED } from './zip-fixture';

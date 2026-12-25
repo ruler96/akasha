@@ -8,10 +8,10 @@ import { CommandOutcomeKind } from '@akasha/core';
 import { runCommand } from './command-runner';
 import { GIF_MAX_FRAMES } from './constants';
 import { type CommandOutcome, type CommandRunner } from '@akasha/core';
+import { MediaMime } from '@akasha/core';
 import {
   IMAGE_STEPS,
   LOCAL_PROTOCOL_FLAGS,
-  MediaMime,
   PDF_BATCH_PAGES,
   PDF_FIRST_PAGE,
   PDF_PAGE_BREAK,

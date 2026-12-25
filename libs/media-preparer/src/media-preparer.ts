@@ -13,6 +13,7 @@ import {
 } from '@akasha/core';
 import { type CommandRunner } from '@akasha/core';
 import { scopedRunOf } from './command-runner';
+import { MediaMime, ARCHIVE_MEDIA_MIMES, ARCHIVE_NOT_INDEXED_NOTE_PREFIX } from '@akasha/core';
 import {
   AUDIO_MIME_PREFIX,
   STREAM_PROBE_ENTRY,
@@ -36,7 +37,6 @@ import {
   KEYFRAME_NAME_PREFIX,
   KEYFRAME_QUALITY,
   LOCAL_PROTOCOL_FLAGS,
-  MediaMime,
   PDF_PAGE_NAME_PREFIX,
   NO_AUDIO_OR_VIDEO_STREAM_REASON,
   NO_AUDIO_STREAM_REASON,
@@ -65,15 +65,13 @@ import {
   type ImageStep,
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
-  ARCHIVE_MEDIA_MIMES,
   ARCHIVE_ENTRY_NAME_PREFIX,
-  ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
 } from './constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
-import { ArchiveRejectedError, ArchiveSkipReason, type ArchiveReader, type ArchiveReading, type ArchiveSkip } from '@akasha/core';
+import { archivePlanOf, ArchiveRejectedError, type ArchiveReader, type ArchiveReading } from '@akasha/core';
 import { readArchive } from './zip-archive';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
@@ -645,30 +643,18 @@ function archiveReadingOf({ input, bytes, read }: { input: PreparationInput; byt
   }
 }
 
-export function mediaMimeOf({ name }: { name: string }): string | null {
+export function mediaMimeOf({ name }: { name: string }): MediaMime | null {
   const extension = extname(name).toLowerCase();
   const mime = ARCHIVE_MEDIA_MIMES[extension];
   return mime === undefined ? null : mime;
 }
 
-function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
-  if (skipped.length === 0) return null;
-  return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.map(({ name, reason }) => `${name} (${reason})`).join('; ')}`;
-}
-
 async function archiveRenditions({ input, read }: { input: PreparationInput; read: ArchiveReader }): Promise<PreparedMedia> {
-  const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath), read });
-  const planned = reading.entries.map((entry, index) => ({ entry, index, mime: mediaMimeOf({ name: entry.name }) }));
-  const unsupported = planned
-    .filter(({ mime }) => mime === null)
-    .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));
+  const plan = archivePlanOf({ reading: archiveReadingOf({ input, bytes: await readFile(input.inputPath), read }), mimeOf: mediaMimeOf });
   const renditions = await Promise.all(
-    planned.flatMap(({ entry, index, mime }) => {
-      if (mime === null) return [];
-      return [writeEntryOf({ directory: input.directory, entry, index, mime })];
-    }),
+    plan.planned.map(({ entry, index, mime }) => writeEntryOf({ directory: input.directory, entry, index, mime })),
   );
-  return { renditions, note: archiveNoteOf({ skipped: [...reading.skipped, ...unsupported] }), pageBatch: null };
+  return { renditions, note: plan.note, pageBatch: null };
 }
 
 async function writeEntryOf({
