@@ -896,6 +896,16 @@ describe('server media preparation', () => {
     });
   });
 
+  it('finishes a scanned PDF without text and never queues it when the server cannot prepare', async () => {
+    const { owner, token } = await setupOwner();
+    const scanBytes = new TextEncoder().encode('scanned pdf without preparer');
+    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: scanBytes });
+    const sourceId = await importLinked({ owner, token, externalReference: 'scan-no-preparer', media: [scan] });
+    await runSlice({ owner, port: null, extractor: noTextExtractor() });
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).toMatchObject({ status: MediaJobStatus.Failed });
+    expect(await preparationOf({ owner, sha256: shaOf({ bytes: scanBytes }) })).toBeUndefined();
+  });
+
   it('sends oversized audio and images and HEIC to the container when the server can prepare', async () => {
     const { owner, token } = await setupOwner();
     const heic = await storeMedia({ owner, mime: 'image/heic', bytes: new TextEncoder().encode('heic photo') });
