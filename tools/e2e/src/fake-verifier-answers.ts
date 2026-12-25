@@ -16,7 +16,7 @@ const NO_PROBABILITY = 0.1;
 const VERIFIER_CONFIRMED_DOMAIN = Domain.Home;
 const VERIFIER_SENSITIVITY = Sensitivity.Personal;
 
-export const FAKE_JEV_ANSWERS = {
+export const FAKE_VERIFIER_ANSWERS = {
   ...Object.fromEntries(
     Object.values(Domain).map((domain) => [
       `${DOMAIN_QUESTION_PREFIX}${domain}`,
