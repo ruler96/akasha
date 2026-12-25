@@ -17,7 +17,7 @@ import { insertEdgeStatement, intakeStatements } from '../src/graph-statements';
 import { sqlGraphReadModel } from '../src/sql-graph-read-model';
 import { boxIdBySlug, type BoxSeed, CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, seedBoxEntity, seedBoxes } from './box-fixture';
 import { scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const AS_OF = '2026-12-01';
 const LIMIT = 50;
