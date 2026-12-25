@@ -48,10 +48,6 @@ export type ExtractedText = { outcome: ExtractionOutcome.Text; text: string } | 
 
 export type ExtractionInput = { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string };
 
-export interface MediaTextExtractor {
-  extract(input: ExtractionInput): Promise<ExtractedText>;
-}
-
 export class TransientExtractionError extends Error {}
 
 export class VisionTruncatedError extends Error {}

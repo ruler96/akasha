@@ -1,6 +1,5 @@
 import type { CurrentSource, ProposedBySource, AcceptSelection } from './types/import-repository.types';
 import type { GrantScope } from './types/boxes.types';
-
 import type { AuditEntry } from './types/audit-log.types';
 
 export type ImportRepository = {

@@ -9,7 +9,6 @@ import type {
   RoleQueuedSource,
 } from './types/role-read-model.types';
 import type { GrantScope } from './types/boxes.types';
-
 import type { ReadableSourceRow, SourceMediaRow } from './types/role-queries.types';
 
 export type RoleReadModel = {

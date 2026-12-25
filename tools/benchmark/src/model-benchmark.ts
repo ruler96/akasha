@@ -1,9 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { GoldItem } from '@akasha/core';
-import { BudgetExhaustedError, recordSpend, requireBalance, type Budget } from './budget';
+import { BudgetExhaustedError, recordSpend, requireBalance } from './budget';
 import { buildSystemInstruction } from './prompts/classification.prompt';
-import type { BatchResult, ClassificationResult } from './classification';
+
 import {
   BATCH_SIZE,
   COST_DECIMALS,
@@ -18,36 +18,19 @@ import {
   type BenchmarkModel,
 } from './constants';
 import { parseBatchOutput } from './batch-output';
-import { estimateBatchCost, type ModelEstimate } from './model-cost';
+import { estimateBatchCost } from './model-cost';
 import { ChatRole, type ModelGatewayPort } from './model-gateway-port';
-import { toInputItem, type InputItem } from './input';
+import { toInputItem } from './input';
 import { buildUserMessage } from './prompts/classification.prompt';
 import { PERSONA } from './persona';
 import { round } from './round';
-import { scorePredictions, type MicroMetrics, type ScoringSummary } from './scoring';
-
-export type BenchmarkRow = {
-  name: string;
-  origin: ModelOrigin;
-  runs: number;
-  quality: number;
-  domainsF1: number;
-  sensitivityAccuracy: number;
-  dangerous: number;
-  peopleF1: number;
-  datesF1: number;
-  commitmentsRecall: number;
-  factsRecall: number;
-  injectionDetected: number;
-  invalidJson: number;
-  batchLatencyP50Ms: number | null;
-  totalCostUsd: number;
-  costPerThousandItemsUsd: number;
-};
-
-export type BenchmarkResult = { rows: BenchmarkRow[]; notExecuted: string[]; exhausted: boolean };
-
-export type ModelRun = { summary: ScoringSummary; batchDurationsMs: number[]; costUsd: number; failures: number };
+import { scorePredictions } from './scoring';
+import type { Budget } from './types/budget.types';
+import type { BatchResult, ClassificationResult } from './types/classification.types';
+import type { ModelEstimate } from './types/model-cost.types';
+import type { InputItem } from './types/input.types';
+import type { MicroMetrics, ScoringSummary } from './types/scoring.types';
+import type { BenchmarkRow, ModelRun, BenchmarkResult } from './types/model-benchmark.types';
 
 type KeyMetrics = Pick<
   BenchmarkRow,
