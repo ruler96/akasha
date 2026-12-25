@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { testEnvironment, runInTestObject, testWorker } from './adapters/test-worker';
+import { testEnvironment, runInTestObject, runTestObjectAlarm, testWorker } from './adapters/test-worker';
 import {
   AgentRole,
   CURRENT_EXPORT_FORMAT,
@@ -32,7 +32,7 @@ import { z } from 'zod';
 import { MEDIA_ROUTE } from '../src/constants';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { serverRecordDigest } from '../src/sha256-hex';
-import { queryBrain, withBrain } from './adapters/brain';
+import { brainOf, queryBrain, withBrain } from './adapters/brain';
 import { callProtocol, callTool, listTools, obtainToken, ORIGIN_ADDRESS, toolContent, toolError, type ProtocolResponse } from './client';
 import { defaultBoxIdOf } from './default-boxes';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
@@ -524,6 +524,13 @@ function restoreRecordsOf({ exported }: { exported: ExportedRecord[] }): Restore
   return z.array(restoreRecordSchema).parse(exported);
 }
 
+async function pendingSourcesOf({ token }: { token: string }): Promise<number> {
+  const status = toolContent(await callTool({ token, name: Tool.Status, args: {} })) as {
+    vectorBackfill: { pendingSources: number };
+  };
+  return status.vectorBackfill.pendingSources;
+}
+
 async function restoreAll({
   token,
   records,
@@ -625,10 +632,8 @@ describe('restore_records', () => {
     const targetToken = await tokenOf({ owner: target });
     await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
 
-    const status = toolContent(await callTool({ token: targetToken, name: Tool.Status, args: {} })) as {
-      vectorBackfill: { pendingSources: number };
-    };
-    expect(status.vectorBackfill.pendingSources).toBe(0);
+    await runTestObjectAlarm(brainOf({ owner: target }));
+    expect(await pendingSourcesOf({ token: targetToken })).toBe(0);
   });
 
   it('restores merge redirects and candidates to the same survivor, and never reuses a dead entity id', async () => {

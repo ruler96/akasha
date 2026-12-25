@@ -8,7 +8,7 @@ import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createFakeSessionLog } from '../test/fakes/fake-session-log';
 import { SESSION_LOCK_TIMEOUT_MILLISECONDS, HTTP_OK } from './auth-constants';
 import { KeychainWriteOutcome, LockState } from './session-log';
-import { createTemporaryLock } from '../test/fakes/fake-session-lock';
+import { createSerialLock, createTemporaryLock } from '../test/fakes/fake-session-lock';
 import {
   hasEnvironmentToken,
   hasSession,
@@ -255,50 +255,59 @@ describe('session', () => {
     expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
   });
 
-  it('lets two processes open a session at once without either one reusing the rotated refresh token', async () => {
-    const server = createFakeAuthServer();
-    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
-    const keychain = signedInKeychain();
-    const sessions = await Promise.all(
-      [1, 2].map(() =>
-        openSession({
-          clock: systemClock.now,
-          lock,
-          environment: fakeEnvironmentOf({ values: {} }),
-          origin: ORIGIN,
-          keychain,
-          fetcher: server.fetcher,
-        }),
-      ),
-    );
-    expect(server.isGrantRevoked()).toBe(false);
-    expect(new Set(sessions.map(({ session }) => session.token)).size).toBe(2);
-    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
-  });
+  describe.each([
+    { name: 'the file lock', createLock: () => createTemporaryLock({ clock: systemClock.now, random: fakeRandom }) },
+    { name: 'a serialized lock', createLock: async () => createSerialLock() },
+  ])('two processes on $name', ({ createLock }) => {
+    beforeEach(async () => {
+      lock = await createLock();
+    });
 
-  it('keeps the grant alive when two processes refresh after their access tokens expire', async () => {
-    const server = createFakeAuthServer();
-    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
-    const keychain = signedInKeychain();
-    const opened = await Promise.all(
-      [1, 2].map(() =>
-        openSession({
-          clock: systemClock.now,
-          lock,
-          environment: fakeEnvironmentOf({ values: {} }),
-          origin: ORIGIN,
-          keychain,
-          fetcher: server.fetcher,
-        }),
-      ),
-    );
-    server.revokeAccessTokens();
-    const texts = await Promise.all(
-      opened.map(({ session, fetcher }) => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })),
-    );
-    expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
-    expect(server.isGrantRevoked()).toBe(false);
-    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+    it('lets two processes open a session at once without either one reusing the rotated refresh token', async () => {
+      const server = createFakeAuthServer();
+      server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+      const keychain = signedInKeychain();
+      const sessions = await Promise.all(
+        [1, 2].map(() =>
+          openSession({
+            clock: systemClock.now,
+            lock,
+            environment: fakeEnvironmentOf({ values: {} }),
+            origin: ORIGIN,
+            keychain,
+            fetcher: server.fetcher,
+          }),
+        ),
+      );
+      expect(server.isGrantRevoked()).toBe(false);
+      expect(new Set(sessions.map(({ session }) => session.token)).size).toBe(2);
+      expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+    });
+
+    it('keeps the grant alive when two processes refresh after their access tokens expire', async () => {
+      const server = createFakeAuthServer();
+      server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+      const keychain = signedInKeychain();
+      const opened = await Promise.all(
+        [1, 2].map(() =>
+          openSession({
+            clock: systemClock.now,
+            lock,
+            environment: fakeEnvironmentOf({ values: {} }),
+            origin: ORIGIN,
+            keychain,
+            fetcher: server.fetcher,
+          }),
+        ),
+      );
+      server.revokeAccessTokens();
+      const texts = await Promise.all(
+        opened.map(({ session, fetcher }) => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })),
+      );
+      expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
+      expect(server.isGrantRevoked()).toBe(false);
+      expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+    });
   });
 });
 
