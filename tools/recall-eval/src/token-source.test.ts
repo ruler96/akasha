@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Tool } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeMcp, FAKE_CLIENT_IDENTIFIER, FAKE_ORIGIN } from './fake-mcp';
 import { createGateway } from './gateway';
@@ -28,10 +29,12 @@ afterEach(async () => {
   await rm(workspace, { recursive: true, force: true });
 });
 
+const fileSystem = nodeFileSystemOf();
+
 describe('token sources', () => {
   it('rotates the refresh token into a private file and keeps the other fields', async () => {
     const fake = createFakeMcp({ sources: SOURCES });
-    const source = fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now });
+    const source = fileTokenSource({ fileSystem, path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now });
     expect(await source.token()).toBe('access-1');
     const stored = JSON.parse(await readFile(sessionPath, 'utf8'));
     expect(stored).toEqual({ access_token: 'access-1', refresh_token: 'refresh-1', clientId: FAKE_CLIENT_IDENTIFIER, extra: 'kept' });
@@ -40,7 +43,7 @@ describe('token sources', () => {
 
   it('refreshes once for concurrent callers and reuses a fresh token', async () => {
     const fake = createFakeMcp({ sources: SOURCES });
-    const source = fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now });
+    const source = fileTokenSource({ fileSystem, path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now });
     const tokens = await Promise.all([source.token(), source.token(), source.token()]);
     expect(tokens).toEqual(['access-1', 'access-1', 'access-1']);
     await source.token();
@@ -50,7 +53,7 @@ describe('token sources', () => {
   it('renews again once the access token has expired', async () => {
     const fake = createFakeMcp({ sources: SOURCES });
     let now = 0;
-    const source = fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: () => now });
+    const source = fileTokenSource({ fileSystem, path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: () => now });
     await source.token();
     now += 3600 * 1000;
     expect(await source.token()).toBe('access-2');
@@ -61,7 +64,7 @@ describe('token sources', () => {
     const fake = createFakeMcp({ sources: SOURCES });
     const gateway = createGateway({
       origin: FAKE_ORIGIN,
-      tokenSource: fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now }),
+      tokenSource: fileTokenSource({ fileSystem, path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now }),
       fetcher: fake.fetcher,
     });
     await gateway.callTool({ tool: Tool.Search, args: { terms: ['mortgage'], limit: 5 } });
