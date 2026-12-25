@@ -63,34 +63,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/hybrid-search.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/media-extraction.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/media-preparation.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/media-vision.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/seed.ts",
     "rule": "processor",
     "detail": "../src/adapters/pause-adapter",
