@@ -1715,8 +1715,25 @@ function isAdapterPackageRootFile({ file, adapterDirectories }: { file: string; 
   return adapterDirectories.some((directory) => posix.dirname(file) === `${directory}/src`);
 }
 
+function isCodeNode({ node }: { node: ts.Node }): boolean {
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node) ||
+    ts.isConstructorDeclaration(node) ||
+    ts.isClassLike(node)
+  );
+}
+
+function containsCodeOf({ node }: { node: ts.Node }): boolean {
+  return isCodeNode({ node }) || ts.forEachChild(node, (child) => containsCodeOf({ node: child }) || undefined) === true;
+}
+
 function isValueOnlyModule({ sourceFile }: { sourceFile: ts.SourceFile }): boolean {
-  return sourceFile.statements.every((statement) => !ts.isFunctionDeclaration(statement) && !ts.isClassDeclaration(statement));
+  return !containsCodeOf({ node: sourceFile });
 }
 
 function isValueOnlyRootOf({ file, text }: { file: string; text: string }): boolean {
@@ -1761,11 +1778,14 @@ function exportsDomainSchemaOf({ file, text }: { file: string; text: string }): 
     );
 }
 
-function adapterPackageEntriesOf({ manifests }: { manifests: { file: string; text: string }[] }): string[] {
-  return manifests.flatMap(({ file, text }) => {
-    const { main } = JSON.parse(text) as { main?: string };
-    return roleOf({ text }) === PackageRole.Adapter && main !== undefined ? [posix.join(posix.dirname(file), main)] : [];
-  });
+export function adapterPackageEntriesOf({ manifests }: { manifests: { file: string; text: string }[] }): string[] {
+  return manifests
+    .filter(({ text }) => roleOf({ text }) === PackageRole.Adapter)
+    .map(({ file, text }) => {
+      const { main } = JSON.parse(text) as { main?: string };
+      if (main === undefined) throw new Error(`${file} declares an adapter role without a main entry`);
+      return posix.join(posix.dirname(file), main);
+    });
 }
 
 export function adapterPackageShapeViolationsOf({

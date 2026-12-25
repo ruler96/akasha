@@ -10,6 +10,7 @@ import {
   ratchetEntriesOf,
   compositionRootsOf,
   adapterDirectoriesOf,
+  adapterPackageEntriesOf,
   adapterPackageShapeViolationsOf,
   compositionNeutralityViolationsOf,
   adapterImportDirectionViolationsOf,
@@ -3235,6 +3236,21 @@ describe('adapter package shape', () => {
     ).toBe(1);
   });
 
+  it('flags a root file that declares a function through a const, an expression or an object method', () => {
+    const forms = [
+      'export const run = () => 1;',
+      'export const run = function () { return 1; };',
+      'export const api = { run() { return 1; } };',
+      'export const api = { run: () => 1 };',
+    ];
+    expect(
+      forms.map(
+        (text) =>
+          adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/limits.ts', text, adapterDirectories, adapterEntries }).length,
+      ),
+    ).toEqual([1, 1, 1, 1]);
+  });
+
   it('ignores test roots and packages that are not adapters', () => {
     expect(
       adapterPackageShapeViolationsOf({
@@ -3252,6 +3268,28 @@ describe('adapter package shape', () => {
         adapterEntries,
       }),
     ).toEqual([]);
+  });
+});
+
+describe('adapter package entries', () => {
+  it('reads the entry of an adapter package from its main field, not from a file name', () => {
+    const manifests = [
+      { file: 'libs/jev-client/package.json', text: JSON.stringify({ akasha: { role: 'adapter' }, main: './src/api.ts' }) },
+    ];
+    expect(adapterPackageEntriesOf({ manifests })).toEqual(['libs/jev-client/src/api.ts']);
+  });
+
+  it('fails explicitly for an adapter package without a main field instead of assuming index.ts', () => {
+    const manifests = [{ file: 'libs/jev-client/package.json', text: JSON.stringify({ akasha: { role: 'adapter' } }) }];
+    expect(() => adapterPackageEntriesOf({ manifests })).toThrow('libs/jev-client/package.json');
+  });
+
+  it('ignores packages that are not adapters, with or without a main field', () => {
+    const manifests = [
+      { file: 'libs/core/package.json', text: JSON.stringify({ main: './src/index.ts' }) },
+      { file: 'libs/tooling/package.json', text: JSON.stringify({}) },
+    ];
+    expect(adapterPackageEntriesOf({ manifests })).toEqual([]);
   });
 });
 
