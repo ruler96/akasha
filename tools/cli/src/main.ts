@@ -10,7 +10,14 @@ import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG } from './constants';
-import { nodeEnvironmentOf, nodeFetcher, nodeHomeDirectoryOf, nodeRepeatOf, nodePauseOf, nodeRetryAdapters } from './adapters/node-adapters';
+import {
+  nodeEnvironmentOf,
+  nodeFetcher,
+  nodeHomeDirectoryOf,
+  nodeRepeatOf,
+  nodePauseOf,
+  nodeRetryAdapters,
+} from './adapters/node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dispatchCommand, type CommandDependencies } from './command-dispatch';
