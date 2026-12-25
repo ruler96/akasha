@@ -5,7 +5,6 @@ import {
   AgentRole,
   Domain,
   ExtractionOutcome,
-  linkMediaStatements,
   MEDIA_DOCUMENT_MAX_BYTES,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_PDF_TEXT_CEILING_BYTES,
@@ -342,7 +341,7 @@ async function importLinked({
     owner,
     work: async (database, storage, { mediaJobRepository }) => {
       const registered = await mediaJobRepository.registeredMedia({ sha256s: media });
-      await database.transaction(linkMediaStatements({ sourceId, media: registered, at }));
+      await sqlUnitOfWork({ database }).commit({ operations: [mediaJobRepository.linkOperation({ sourceId, media: registered, at })] });
       await storage.put(MEDIA_OWNER_ID_KEY, owner.ownerId);
     },
   });

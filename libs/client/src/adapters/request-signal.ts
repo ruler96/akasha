@@ -1,4 +1,4 @@
-import type { Fetcher } from './protocol-client';
+import type { Fetcher } from '@akasha/core';
 
 export type TimeoutSignal = (timeout: { milliseconds: number }) => AbortSignal;
 
