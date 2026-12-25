@@ -305,19 +305,11 @@ function isAppOrLibSource({ file }: { file: string }): boolean {
   return [APP_PREFIX, PRODUCT_LIB_PREFIX].some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
 }
 
-function isForbiddenApiScope({
-  file,
-  adapterDirectories,
-  compositionRoots,
-}: {
-  file: string;
-  adapterDirectories: string[];
-  compositionRoots: string[];
-}): boolean {
+function isForbiddenApiScope({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
   return (
     FORBIDDEN_API_SCOPE.some((prefix) => file.startsWith(prefix)) &&
     !TEST_PATTERN.test(file) &&
-    !isCompositionOrAdapter({ file, adapterDirectories, compositionRoots })
+    !isAdapterFile({ file, adapterDirectories })
   );
 }
 
@@ -616,9 +608,10 @@ export function forbiddenApiViolationsOf({
   adapterDirectories?: string[];
   compositionRoots: string[];
 }): Violation[] {
-  if (!isForbiddenApiScope({ file, adapterDirectories, compositionRoots })) return [];
+  if (!isForbiddenApiScope({ file, adapterDirectories })) return [];
   const details = descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => forbiddenUsesOf({ node }));
-  return [...new Set(details)].map((detail) => ({ file, rule: Rule.ForbiddenApi, detail }));
+  const rawDetails = compositionRoots.includes(file) ? details.filter((detail) => detail !== ENV_BINDING_DETAIL) : details;
+  return [...new Set(rawDetails)].map((detail) => ({ file, rule: Rule.ForbiddenApi, detail }));
 }
 
 function forbiddenUsesOf({ node }: { node: ts.Node }): string[] {

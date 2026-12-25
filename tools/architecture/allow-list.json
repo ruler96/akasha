@@ -7,6 +7,13 @@
     "adr": "0030"
   },
   {
+    "file": "apps/server/scripts/token-local.ts",
+    "rule": "forbidden-api",
+    "detail": "crypto.subtle",
+    "area": "server",
+    "adr": "0030"
+  },
+  {
     "file": "apps/server/src/brain-store.ts",
     "rule": "environment",
     "detail": "Cloudflare.Env",

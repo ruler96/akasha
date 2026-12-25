@@ -363,12 +363,43 @@ describe('forbidden API rule', () => {
     ).toEqual([]);
   });
 
-  it('allows the same calls in the composition root', () => {
+  it('flags a raw forbidden API in the composition root, which must compose an adapter instead', () => {
     expect(
       forbiddenApiViolationsOf({
         file: 'apps/server/src/index.ts',
-        text: 'await fetch(url); const db = env.DIRECTORY;',
+        text: 'await fetch(url);',
         compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a raw forbidden API in the recall evaluation entry point, a detected root', () => {
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'tools/recall-eval/src/main.ts',
+        text: 'const at = Date.now();',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a raw forbidden API in the rules baseline script, a detected root', () => {
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'tools/benchmark/src/run-rules-baseline.ts',
+        text: 'await fetch(url);',
+        compositionRoots: ['tools/benchmark/src/run-rules-baseline.ts'],
+      }).length,
+    ).toBe(1);
+  });
+
+  it('lets a composition root call a system default, which is not a raw API', () => {
+    expect(
+      systemDefaultViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export const clock = systemClock();',
+        systemNames: ['systemClock'],
+        compositionRoots: ['apps/server/src/index.ts'],
       }),
     ).toEqual([]);
   });
@@ -1181,7 +1212,7 @@ describe('exemptions per rule', () => {
     ).toBe(1);
   });
 
-  it('keeps brain-store out of the forbidden-API exemption, and exempts the CLI entry point as a detected root', () => {
+  it('keeps brain-store and the CLI entry point out of the forbidden-API exemption', () => {
     expect(
       forbiddenApiViolationsOf({
         file: 'apps/server/src/brain-store.ts',
@@ -1199,7 +1230,7 @@ describe('exemptions per rule', () => {
     expect(
       forbiddenApiViolationsOf({ file: 'tools/cli/src/main.ts', text: 'const at = Date.now();', compositionRoots: TEST_COMPOSITION_ROOTS })
         .length,
-    ).toBe(0);
+    ).toBe(1);
   });
 
   it('lets only the CLI entry point import an adapter outside the composition roots', () => {
