@@ -24,6 +24,7 @@ export enum Rule {
   InfraRole = 'infra-role',
   CompositionNeutrality = 'composition-neutrality',
   CloudflareImport = 'cloudflare-import',
+  InfraImport = 'infra-import',
   AdapterPackageImport = 'adapter-package-import',
   AdapterImportDirection = 'adapter-import-direction',
   Dependency = 'dependency',
@@ -588,6 +589,66 @@ export function infraRoleViolationsOf({
     .flatMap((statement) => [statement, ...descendantsOf({ node: statement })])
     .flatMap((node) => infraUsesOf({ node }));
   return [...new Set(details)].map((detail) => ({ file, rule: Rule.InfraRole, detail: `${detail}: ${INFRA_ROLE_DETAIL}` }));
+}
+
+const INFRA_IMPORT_PREFIXES: string[] = ['cloudflare:', '@cloudflare/', 'agents/', '@modelcontextprotocol/', '@simplewebauthn/'];
+const NODE_PROTOCOL_PREFIX = 'node:';
+const INFRA_IMPORT_DETAIL = 'infrastructure import outside an adapters folder or adapter package';
+export const NODE_IO_BUILT_IN_NAMES: string[] = [
+  'assert',
+  'async_hooks',
+  'child_process',
+  'cluster',
+  'console',
+  'crypto',
+  'dgram',
+  'diagnostics_channel',
+  'dns',
+  'domain',
+  'fs',
+  'http',
+  'http2',
+  'https',
+  'inspector',
+  'module',
+  'net',
+  'os',
+  'perf_hooks',
+  'process',
+  'readline',
+  'repl',
+  'sqlite',
+  'stream',
+  'test',
+  'timers',
+  'tls',
+  'trace_events',
+  'tty',
+  'v8',
+  'vm',
+  'wasi',
+  'worker_threads',
+  'zlib',
+];
+
+function isNodeIoSpecifier({ specifier }: { specifier: string }): boolean {
+  const moduleName = specifier.startsWith(NODE_PROTOCOL_PREFIX) ? specifier.slice(NODE_PROTOCOL_PREFIX.length) : specifier;
+  return NODE_IO_BUILT_IN_NAMES.some((name) => moduleName === name || moduleName.startsWith(`${name}/`));
+}
+
+function isInfraImportSpecifier({ specifier }: { specifier: string }): boolean {
+  return INFRA_IMPORT_PREFIXES.some((prefix) => specifier.startsWith(prefix)) || isNodeIoSpecifier({ specifier });
+}
+
+function isInfraImportScope({ file }: { file: string }): boolean {
+  return isWorkspaceSource({ file }) && !TEST_ROOT_PATTERN.test(file) && !ADAPTERS_IN_PATH_PATTERN.test(file);
+}
+
+export function infraImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isInfraImportScope({ file })) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => isInfraImportSpecifier({ specifier }))
+    .map((specifier) => ({ file, rule: Rule.InfraImport, detail: `${specifier}: ${INFRA_IMPORT_DETAIL}` }));
 }
 
 function isBranchNode(node: ts.Node): boolean {
@@ -2122,6 +2183,7 @@ export function checkRepository({ root }: { root: string }): Report {
       .flatMap(({ file, text }) => [
         ...vendorVocabularyViolationsOf({ file, text, adapterDirectories }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
+        ...infraImportViolationsOf({ file, text }),
       ]),
     ...sources.flatMap(({ file, text }) => [
       ...hostViolationsOf({ file, text }),
