@@ -11,7 +11,7 @@ import {
   ProviderFailureKind,
   systemClock,
   VERIFIER_UNAVAILABLE_MESSAGE,
-  TOKENS_PER_MILLION,
+  tokensCostUsd,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledger';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
@@ -135,7 +135,11 @@ describe('sourceVerifierOf', () => {
       },
     }).verify({ text: TEXT, language: VerificationLanguage.Portuguese });
     expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
-    expect(recordedCosts).toEqual([JEV_CALL_ESTIMATED_COST_USD, JEV_CALL_ESTIMATED_COST_USD, (1 * JEV_INPUT_PRICE_PER_MILLION_USD) / TOKENS_PER_MILLION]);
+    expect(recordedCosts).toEqual([
+      JEV_CALL_ESTIMATED_COST_USD,
+      JEV_CALL_ESTIMATED_COST_USD,
+      tokensCostUsd({ tokenCount: 1, pricePerMillionUsd: JEV_INPUT_PRICE_PER_MILLION_USD }),
+    ]);
   });
 
   it('decides from the answers of a successful call', async () => {

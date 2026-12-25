@@ -63,10 +63,14 @@ export function withSpendCap({ verifier, spend }: { verifier: Verifier; spend: S
   };
 }
 
+export function tokensCostUsd({ tokenCount, pricePerMillionUsd }: { tokenCount: number; pricePerMillionUsd: number }): number {
+  return (tokenCount * pricePerMillionUsd) / TOKENS_PER_MILLION;
+}
+
 export function embeddingCostUsd({ texts }: { texts: string[] }): number {
   const characterCount = texts.reduce((total, text) => total + text.length, 0);
   const tokenCount = Math.ceil(characterCount / CHARACTERS_PER_TOKEN);
-  return (tokenCount * EMBEDDING_PRICE_PER_MILLION_USD) / TOKENS_PER_MILLION;
+  return tokensCostUsd({ tokenCount, pricePerMillionUsd: EMBEDDING_PRICE_PER_MILLION_USD });
 }
 
 export function withEmbeddingSpendCap({ embedder, spend }: { embedder: Embedder; spend: SpendCap }): Embedder {
