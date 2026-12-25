@@ -2713,6 +2713,22 @@ describe('type file rule', () => {
     expect(typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text })).toEqual([]);
   });
 
+  it('allows types exported from the types folder of a scripts source root', () => {
+    expect(
+      typeFileViolationsOf({ file: 'apps/server/scripts/types/planted.types.ts', text: 'export type Planted = { id: string };' }),
+    ).toEqual([]);
+  });
+
+  it('allows types exported from the types folder of an e2e source root', () => {
+    expect(typeFileViolationsOf({ file: 'apps/server/e2e/types/planted.types.ts', text: 'export type Planted = { id: string };' })).toEqual(
+      [],
+    );
+  });
+
+  it('flags a runtime value exported from a file in the types folder of a scripts source root', () => {
+    expect(typeFileViolationsOf({ file: 'apps/server/scripts/types/planted.ts', text: 'export const LIMIT = 5;' }).length).toBe(1);
+  });
+
   it('allows an exported type in a port file', () => {
     expect(
       typeFileViolationsOf({ file: 'libs/core/src/planted-port.ts', text: 'export interface PlantedPort { read(): string }' }),
@@ -2836,6 +2852,11 @@ describe('contract suite rule', () => {
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
       { file: 'tools/cli/src/fake-planted.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
     ]);
+  });
+
+  it('skips a type-only file in a types folder even when its name starts with fake', () => {
+    const sources = sourcesOf({ 'tools/recall-eval/src/types/fake-mcp.types.ts': 'export type FakeMcpOptions = { port: number };' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
   });
 
   it('passes a fake whose contract suite imports it', () => {

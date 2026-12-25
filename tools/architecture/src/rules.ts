@@ -1895,11 +1895,11 @@ function adapterContentViolationsOf({
     .map(() => ({ file, rule: Rule.AdapterPromptContent, detail: ADAPTER_CONTENT_DETAIL }));
 }
 
-const TYPES_FOLDER_PATTERN = /(^|\/)src\/types\//;
+const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e)\/types\//;
 const TYPES_FILE_SUFFIX = '.types.ts';
 const PORT_FILE_SUFFIX = '-port.ts';
 const DECLARATION_FILE_SUFFIX = '.d.ts';
-const TYPE_LOCATION_DETAIL = 'data types live only in src/types/*.types.ts';
+const TYPE_LOCATION_DETAIL = 'data types live only in the types folder of a source root';
 const TYPE_RUNTIME_DETAIL = 'src/types exports a value that is not a type';
 const TYPE_DECLARATION_DETAIL = 'exported type outside src/types and the port files';
 
@@ -2106,6 +2106,7 @@ export function contractSuiteViolationsOf({
   const contractTexts = sources.filter(({ file }) => isContractSuiteFile({ file })).map(({ text }) => text);
   return sources
     .filter(({ file, text }) => isContractCandidate({ file, text, portTypeNames }))
+    .filter(({ file }) => !TYPES_FOLDER_PATTERN.test(file))
     .filter(({ file }) => !CONTRACT_SUITE_EXCLUSIONS.some((exclusion) => exclusion.file === file))
     .filter(({ file }) => !contractTexts.some((text) => text.includes(`/${basenameOf({ file })}'`)))
     .map(({ file }) => ({ file, rule: Rule.ContractSuite, detail: NO_CONTRACT_SUITE_DETAIL }));
