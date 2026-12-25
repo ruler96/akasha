@@ -19,6 +19,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+const DIGEST_CHUNK_BYTES = 64 * 1024;
+
 export function nodeHomeDirectoryOf(): HomeDirectory {
   return {
     path: () => {
@@ -134,7 +136,7 @@ export function nodeFileSystemOf(): FileSystem {
       })),
     digestOf: async ({ path, algorithm }) => {
       const hash = createHash(algorithm);
-      for await (const chunk of createReadStream(path)) hash.update(chunk);
+      for await (const chunk of createReadStream(path, { highWaterMark: DIGEST_CHUNK_BYTES })) hash.update(chunk);
       return hash.digest('hex');
     },
     remove: ({ path }) => rm(path, { force: true }),
