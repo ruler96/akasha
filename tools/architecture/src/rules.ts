@@ -1281,7 +1281,6 @@ const ADAPTER_PACKAGE_SHAPE_DETAIL = 'business source in an adapter package: kee
 const ADAPTER_PACKAGE_PROMPT_OR_SCHEMA_DETAIL = 'prompt or schema in an adapter package: it is business code';
 const ADAPTER_PACKAGE_SHAPE_ROOT_NAMES: string[] = ['index.ts', 'constants.ts', 'enums.ts'];
 const PROMPT_FILE_PATTERN = /\.prompt\.ts$/;
-const SCHEMA_FILE_PATTERN = /-schema\.ts$/;
 const ZOD_NAMESPACE = 'z';
 const JSON_SCHEMA_KEYWORDS: string[] = ['$schema', 'properties'];
 const JSON_SCHEMA_TYPE_KEY = 'type';
@@ -1352,7 +1351,7 @@ export function adapterPackageShapeViolationsOf({
   adapterDirectories: string[];
 }): Violation[] {
   if (!isAdapterPackageSource({ file, adapterDirectories })) return [];
-  if (PROMPT_FILE_PATTERN.test(file) || (SCHEMA_FILE_PATTERN.test(file) && exportsDomainSchemaOf({ file, text })))
+  if (PROMPT_FILE_PATTERN.test(file) || exportsDomainSchemaOf({ file, text }))
     return [{ file, rule: Rule.AdapterPackageShape, detail: ADAPTER_PACKAGE_PROMPT_OR_SCHEMA_DETAIL }];
   if (SRC_ADAPTERS_FOLDER_PATTERN.test(file)) return [];
   if (!isAdapterPackageRootFile({ file, adapterDirectories }))

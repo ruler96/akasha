@@ -2183,6 +2183,16 @@ describe('adapter package shape', () => {
     ).toBe(1);
   });
 
+  it('flags a zod schema in any file of an adapter package, not only in a -schema file', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/response.ts',
+        text: "import { z } from 'zod';\nexport const planted = z.object({ name: z.string() });",
+        adapterDirectories,
+      }).length,
+    ).toBe(1);
+  });
+
   it('flags a JSON Schema object in an adapter package', () => {
     expect(
       adapterPackageShapeViolationsOf({
