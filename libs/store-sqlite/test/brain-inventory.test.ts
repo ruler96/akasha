@@ -1,4 +1,5 @@
-import { Domain, MediaType, Sensitivity, registerMediaStatement } from '@akasha/core';
+import { Domain, MediaType, Sensitivity } from '@akasha/core';
+import { registerMediaStatement } from '../src/import-statements';
 import { intakeStatements } from '../src/graph-statements';
 import { describe, expect, it } from 'vitest';
 import { sqlBrainInventory } from '../src';

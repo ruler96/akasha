@@ -20,7 +20,7 @@ import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { startJevStub, type JevStub } from './jev-stub';
+import { startVerifierStub, type VerifierStub } from './verifier-stub';
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const STUB_KEY = 'e2e-stub-key';
@@ -39,13 +39,13 @@ type VerifyOutcome = { verified: number; unavailable: number };
 
 let directory: string;
 let server: RunningServer;
-let stub: JevStub;
+let stub: VerifierStub;
 let browser: SignedInBrowser;
 let owner: Connection;
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
-  stub = await startJevStub();
+  stub = await startVerifierStub();
   migrateDatabase({ directory });
   server = await startServer({ directory, variables: { TYPESAFE_API_KEY: STUB_KEY, JEV_SYSTEM_ONE_URL: stub.url }, ai: AiMode.Local });
   browser = await openBrowser();

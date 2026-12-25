@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { SelectionOutcome } from '../src/connection-selection';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, Domain, Sensitivity, type BoxRecord } from '@akasha/core';
@@ -23,7 +23,7 @@ const RESTRICTED_BOX: BoxRecord = {
 
 describe('a connection approval expires a fixed time after the injected clock reads', () => {
   it('stores the expiry from the clock, not from the wall clock', async () => {
-    const capability = serverStoresOf({ env }).connectionCapabilityOf({
+    const capability = serverStoresOf({ env: testEnvironment }).connectionCapabilityOf({
       ownerId: primaryOwner().ownerId,
       grantId: GRANT_ID,
       origin: ORIGIN_ADDRESS,
@@ -36,7 +36,7 @@ describe('a connection approval expires a fixed time after the injected clock re
       role: AgentRole.Mentor,
     });
     expect(result.outcome).toBe(SelectionOutcome.ApprovalRequired);
-    const row = await env.DIRECTORY.prepare('SELECT expires_at AS expiresAt FROM box_approvals WHERE grant_id = ?')
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT expires_at AS expiresAt FROM box_approvals WHERE grant_id = ?')
       .bind(GRANT_ID)
       .first<{ expiresAt: string }>();
     expect(row?.expiresAt).toBe(new Date(CLOCKED_AT_MILLISECONDS + APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString());
