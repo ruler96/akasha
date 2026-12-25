@@ -1,4 +1,5 @@
-import type { SplitParent, SplitProgress, SplitRepository, SqlDatabase, SqlStatement } from '@akasha/core';
+import type { SplitParent, SplitProgress, SplitRepository, SplitSibling, SqlDatabase, SqlStatement } from '@akasha/core';
+import { descendantSourcesStatement, splitSiblingsStatement } from './media-split-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 function splitProgressStatement({ sourceId, sha256 }: { sourceId: string; sha256: string }): SqlStatement {
@@ -62,5 +63,10 @@ export function sqlSplitRepository({ database }: { database: SqlDatabase }): Spl
     saveProgressOperation: (request) => sqlWriteOperation({ statements: [saveSplitProgressStatement(request)] }),
     deleteProgressOperation: (request) => sqlWriteOperation({ statements: [deleteSplitProgressStatement(request)] }),
     partLinkOperation: (request) => sqlWriteOperation({ statements: [partLinkStatement(request)] }),
+    siblingsOf: ({ parentId }) => database.all<SplitSibling>(splitSiblingsStatement({ parentId })),
+    descendantIds: async ({ sourceId }) => {
+      const rows = await database.all<{ id: string }>(descendantSourcesStatement({ sourceId }));
+      return rows.map(({ id }) => id);
+    },
   };
 }

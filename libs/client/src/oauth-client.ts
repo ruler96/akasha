@@ -19,8 +19,8 @@ import {
   TOKEN_ROUTE,
   HTTP_UNAUTHORIZED,
 } from './constants';
-import { jsonOf, timedInit } from './provider-fetch';
-import { type Fetcher } from './protocol-client';
+import { jsonOf, timedInit } from './adapters/provider-fetch';
+import type { Fetcher } from '@akasha/core';
 import { z } from 'zod';
 
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
