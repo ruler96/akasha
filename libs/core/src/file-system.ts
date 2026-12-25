@@ -39,6 +39,7 @@ export type FileSystem = {
   }) => Promise<Uint8Array>;
   statOf: ({ path }: { path: string }) => Promise<FileStatus>;
   existsOf: ({ path }: { path: string }) => Promise<boolean>;
+  linesOf: ({ path, symlinkPolicy }: { path: string; symlinkPolicy: SymlinkPolicy }) => AsyncIterable<string>;
   writeText: ({
     path,
     text,

@@ -64,6 +64,20 @@ export function describeFileSystemContract({
       expect(await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })).toBe(TEXT);
     });
 
+    it('reads the lines of a file, with CRLF, blank lines, and an optional final line break', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await fileSystem.writeText({
+        path: `${root}/lines.txt`,
+        text: 'first\r\nsecond\n\nthird',
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Follow,
+      });
+      const lines: string[] = [];
+      for await (const line of fileSystem.linesOf({ path: `${root}/lines.txt`, symlinkPolicy: SymlinkPolicy.Follow })) lines.push(line);
+      expect(lines).toEqual(['first', 'second', '', 'third']);
+    });
+
     it('reports whether a file or a directory exists', async () => {
       const { fileSystem, root } = await createWorkspace();
       await fileSystem.writeText({

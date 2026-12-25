@@ -17,6 +17,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 
 const DISPOSITION_FLAGS: Record<WriteDisposition, number> = {
@@ -56,6 +57,15 @@ async function rangeOf({
   }
 }
 
+async function* linesOfFile({ path, symlinkPolicy }: { path: string; symlinkPolicy: SymlinkPolicy }): AsyncGenerator<string> {
+  const handle: FileHandle = await open(path, constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }));
+  try {
+    yield* createInterface({ input: handle.createReadStream({ encoding: 'utf8' }), crlfDelay: Infinity });
+  } finally {
+    await handle.close();
+  }
+}
+
 export function nodeFileSystemOf(): FileSystem {
   return {
     readText: ({ path, symlinkPolicy }) =>
@@ -89,6 +99,7 @@ export function nodeFileSystemOf(): FileSystem {
         name: entry.name,
         kind: kindOfEntry({ isFile: entry.isFile(), isDirectory: entry.isDirectory() }),
       })),
+    linesOf: ({ path, symlinkPolicy }) => linesOfFile({ path, symlinkPolicy }),
     digestOf: async ({ path, algorithm }) => {
       const hash = createHash(algorithm);
       for await (const chunk of createReadStream(path)) hash.update(chunk);
