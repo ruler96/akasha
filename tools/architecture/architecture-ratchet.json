@@ -162,12 +162,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/brain-dependencies.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/brain-recovery-route.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
