@@ -207,12 +207,15 @@ export class BrainCore {
       readMedia: readMediaOf({ blobs }),
       verify,
       writeMedia: writeMediaOf({ blobs }),
-      preparation: {
-        port,
-        ownerId,
-        readRange: readMediaRangeOf({ blobs }),
-        writeMedia: writeMediaOf({ blobs }),
-      },
+      preparation:
+        port === null
+          ? null
+          : {
+              port,
+              ownerId,
+              readRange: readMediaRangeOf({ blobs }),
+              writeMedia: writeMediaOf({ blobs }),
+            },
     });
   }
 

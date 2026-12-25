@@ -876,7 +876,6 @@ describe('restore_records', () => {
 
     const calls: string[] = [];
     const refusingPort = {
-      isAvailable: true,
       async upload() {
         calls.push('upload');
         throw new Error('container must not be used');

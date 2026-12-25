@@ -6,7 +6,6 @@ import {
   MEDIA_PREPARATION_START_PATH,
   MEDIA_PREPARATION_STATUS_PATH,
   MEDIA_PREPARATION_TILES_PATH,
-  MEDIA_PREPARATION_UNAVAILABLE_REASON,
 } from '../constants';
 import { z } from 'zod';
 import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationInstanceStatus } from '../enums';
@@ -18,7 +17,6 @@ import {
   type PreparationStatus,
   type PreparedRenditionInfo,
 } from '../media-preparation-port';
-import { preparationRequesterOf } from './object-stubs-adapter';
 
 const SERVER_ERROR_FLOOR = 500;
 
@@ -40,8 +38,6 @@ const UPLOAD_SCHEMA = z.object({ receivedBytes: z.number().int().nonnegative() }
 
 const REFUSAL_SCHEMA = z.object({ reason: z.string() });
 
-type PreparationNamespace = NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-
 const MALFORMED_MESSAGE = 'Media preparation container answered a malformed body';
 
 async function parsedOf<Schema extends z.ZodType>({ response, schema }: { response: Response; schema: Schema }): Promise<z.infer<Schema>> {
@@ -54,27 +50,6 @@ function failureOf({ response }: { response: Response }): Error {
   const message = `Media preparation container answered ${response.status}`;
   if (response.status >= SERVER_ERROR_FLOOR) return new TransientPreparationError(message);
   return new Error(message);
-}
-
-async function refusedOperation(): Promise<never> {
-  throw new Error(MEDIA_PREPARATION_UNAVAILABLE_REASON);
-}
-
-export function unavailablePreparationOf(): MediaPreparationPort {
-  return {
-    isAvailable: false,
-    upload: refusedOperation,
-    start: refusedOperation,
-    status: refusedOperation,
-    tile: refusedOperation,
-    download: refusedOperation,
-    cleanup: refusedOperation,
-  };
-}
-
-export function mediaPreparationPortOf({ namespace }: { namespace: PreparationNamespace | undefined }): MediaPreparationPort {
-  if (namespace === undefined) return unavailablePreparationOf();
-  return containerPreparationPort({ requester: preparationRequesterOf({ namespace }) });
 }
 
 export function containerPreparationPort({ requester }: { requester: PreparationRequester }): MediaPreparationPort {
@@ -99,7 +74,6 @@ export function containerPreparationPort({ requester }: { requester: Preparation
   }
 
   return {
-    isAvailable: true,
     async upload({ instance, offset, mime, bytes }) {
       const query = new URLSearchParams({ offset: String(offset), mime });
       const response = await send({ instance, path: `${MEDIA_PREPARATION_INPUT_PATH}?${query}`, method: HttpMethod.Put, body: bytes });

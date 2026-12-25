@@ -65,12 +65,13 @@ import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
 import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
-import { brainRouterOf } from './adapters/object-stubs-adapter';
-import { mediaPreparationPortOf } from './adapters/media-preparation-adapter';
+import { brainRouterOf, preparationRequesterOf } from './adapters/object-stubs-adapter';
+import { containerPreparationPort } from './adapters/media-preparation-adapter';
 import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import type { ServerPorts } from './server-ports';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
+import { mediaPreparationPortOf, type MediaPreparationPort } from './media-preparation-port';
 import { systemVerifierTransportOf, sourceVerifierOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
 import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter';
@@ -103,6 +104,13 @@ import {
 
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
+
+export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPreparationPort | null {
+  return mediaPreparationPortOf({
+    namespace: env.MEDIA_PREPARER,
+    bindPort: ({ namespace }) => containerPreparationPort({ requester: preparationRequesterOf({ namespace }) }),
+  });
+}
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
   const configuration = serverEnvironmentOf({ env }).configuration();
@@ -216,7 +224,7 @@ export function brainDependenciesOf({
         pause: systemPause,
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
       }),
-      port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),
+      port: preparationPortOf({ env }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeJobIdentity: edgeExtractionIdentityOf(),

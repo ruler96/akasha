@@ -52,7 +52,6 @@ describe('the media tiler', () => {
     const bytes = new Uint8Array(RENDITION.size).buffer;
     let cleanups = 0;
     const port = {
-      isAvailable: true,
       cleanup: async () => {
         cleanups += 1;
         if (cleanups > 1) throw new Error('container gone');

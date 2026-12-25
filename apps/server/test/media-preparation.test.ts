@@ -1,4 +1,3 @@
-import { unavailablePreparationOf } from './adapters/unavailable-preparation';
 import {
   constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
@@ -154,7 +153,6 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
       state.isStarted = false;
     },
     port: {
-      isAvailable: true,
       async upload({ instance, offset, bytes }) {
         container.instances.push(instance);
         const failure = container.uploadFailures.shift();
@@ -204,7 +202,6 @@ function containersOfEachOriginal({ renditions }: { renditions: Rendition[] }) {
   const started = new Set<string>();
   const finished = new Set<string>();
   const port: MediaPreparationPort = {
-    isAvailable: true,
     async upload({ offset, bytes }) {
       return { receivedBytes: offset + bytes.byteLength };
     },
@@ -259,7 +256,7 @@ function runSlice({
   extractor = textExtractor(),
 }: {
   owner: TestOwner;
-  port: MediaPreparationPort;
+  port: MediaPreparationPort | null;
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
   return runInDurableObject(brainOf({ owner }), (instance) =>
@@ -887,7 +884,7 @@ describe('server media preparation', () => {
     const videoSource = await importLinked({ owner, token, externalReference: 'video', media: [video] });
     const heicSource = await importLinked({ owner, token, externalReference: 'heic', media: [heic] });
     const largeSource = await importLinked({ owner, token, externalReference: 'large', media: ['a'.repeat(64)] });
-    await runSlice({ owner, port: unavailablePreparationOf() });
+    await runSlice({ owner, port: null });
     expect(await jobOf({ owner, sourceId: videoSource, sha256: video })).toMatchObject({
       status: MediaJobStatus.Unsupported,
       lastError: MEDIA_PREPARATION_UNAVAILABLE_REASON,
@@ -904,7 +901,7 @@ describe('server media preparation', () => {
     const scanBytes = new TextEncoder().encode('scanned pdf without preparer');
     const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: scanBytes });
     const sourceId = await importLinked({ owner, token, externalReference: 'scan-no-preparer', media: [scan] });
-    await runSlice({ owner, port: unavailablePreparationOf(), extractor: noTextExtractor() });
+    await runSlice({ owner, port: null, extractor: noTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).toMatchObject({ status: MediaJobStatus.Failed });
     expect(await preparationOf({ owner, sha256: shaOf({ bytes: scanBytes }) })).toBeUndefined();
   });
@@ -962,16 +959,7 @@ describe('media preparation batches', () => {
         };
         await runPreparation({
           repositories: { ...repositories, unitOfWork: recordingUnitOfWork },
-          environment: {
-            port: unavailablePreparationOf(),
-            ownerId: owner.ownerId,
-            readRange: async () => {
-              throw new Error('a done preparation reads no range');
-            },
-            writeMedia: async () => {
-              throw new Error('a done preparation writes no media');
-            },
-          },
+          environment: null,
           original: { sourceId, sha256, mime: 'application/pdf', size: bytes.byteLength, attempts: 0 },
           deadline: Number.MAX_SAFE_INTEGER,
           clock: systemClock,
@@ -1013,7 +1001,7 @@ describe('attach_media with renditionOf', () => {
     const { owner, token } = await setupOwner();
     const original = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned') });
     const sourceId = await importLinked({ owner, token, externalReference: 'failed-scan', media: [original] });
-    await runSlice({ owner, port: unavailablePreparationOf(), extractor: noTextExtractor() });
+    await runSlice({ owner, port: null, extractor: noTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: original })).toMatchObject({ status: MediaJobStatus.Failed });
     const page = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('page one') });
     await attach({ token, attachment: { externalReference: 'failed-scan', sha256s: [page], renditionOf: original } });

@@ -572,7 +572,7 @@ async function runJob({
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
   verify: MediaVerifier;
-  preparation: PreparationEnvironment;
+  preparation: PreparationEnvironment | null;
   deadline: number;
   writeMedia: WriteMedia;
   clock: Clock;
@@ -618,19 +618,19 @@ async function runJob({
         kind: MediaKind.Document,
         extracted,
         verify,
-        isPreparationAvailable: preparation.port.isAvailable,
+        isPreparationAvailable: preparation !== null,
       });
       return;
     }
     const mime = contentMimeOf({ declaredMime: job.mime, bytes: new Uint8Array(bytes) });
     const kind = mediaKindOf({ mime });
-    const tiler = preparation.port.isAvailable ? mediaTilerOf({ port: preparation.port, ownerId: preparation.ownerId }) : null;
+    const tiler = preparation === null ? null : mediaTilerOf({ port: preparation.port, ownerId: preparation.ownerId });
     const extracted = await extractWithTilesOf({
       extractor,
       tiler,
       input: { bytes, mime, kind, name: job.sha256 },
     });
-    await completeJob({ clock, repositories, job, kind, extracted, verify, isPreparationAvailable: preparation.port.isAvailable });
+    await completeJob({ clock, repositories, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {
     await failJob({ random, clock, repositories, job, error, ownerTimeZone });
   }
@@ -652,7 +652,7 @@ export async function runExtractionSlice({
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
   verify: MediaVerifier;
-  preparation: PreparationEnvironment;
+  preparation: PreparationEnvironment | null;
   writeMedia: WriteMedia;
   clock: Clock;
   random: Random;
