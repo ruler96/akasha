@@ -1,4 +1,4 @@
-import { env, SELF } from 'cloudflare:test';
+import { testEnvironment, testWorker } from './adapters/test-worker';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/server';
 import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
@@ -25,7 +25,9 @@ export async function seedInvite({
   const token = generateInviteToken({ random: testRandom });
   const tokenHash = await hashInviteToken({ token });
   const now = Date.now();
-  await env.DIRECTORY.prepare('INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+  await testEnvironment.DIRECTORY.prepare(
+    'INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
+  )
     .bind(
       tokenHash,
       'Test invite',
@@ -46,7 +48,7 @@ export function inviteUrl({ token, step }: { token: string; step: string }): str
 }
 
 export function fetchInvitePage({ token }: { token: string }): Promise<Response> {
-  return SELF.fetch(inviteUrl({ token, step: '' }));
+  return testWorker.fetch(inviteUrl({ token, step: '' }));
 }
 
 export function requestRegistrationOptions({
@@ -58,7 +60,7 @@ export function requestRegistrationOptions({
   displayName: string;
   origin?: string;
 }): Promise<Response> {
-  return SELF.fetch(inviteUrl({ token, step: '/options' }), {
+  return testWorker.fetch(inviteUrl({ token, step: '/options' }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
     body: JSON.stringify({ displayName }),
@@ -96,7 +98,7 @@ export async function submitRegistration({
     origin: ORIGIN_ADDRESS,
     flaws,
   });
-  return SELF.fetch(inviteUrl({ token, step: '/verify' }), {
+  return testWorker.fetch(inviteUrl({ token, step: '/verify' }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
     body: JSON.stringify({ browser: BROWSER_LOCALE, response }),
@@ -116,7 +118,7 @@ export async function enroll({
 }
 
 export async function countRows({ table }: { table: string }): Promise<number> {
-  const row = await env.DIRECTORY.prepare(`SELECT COUNT(*) AS total FROM ${table}`).first<{ total: number }>();
+  const row = await testEnvironment.DIRECTORY.prepare(`SELECT COUNT(*) AS total FROM ${table}`).first<{ total: number }>();
   if (row === null) throw new Error('Count unavailable');
   return row.total;
 }
