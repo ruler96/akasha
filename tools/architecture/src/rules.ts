@@ -9,6 +9,7 @@ import {
   REGISTERED_PROCESSOR_HOSTS,
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
+import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
 
 export enum Rule {
   Import = 'import',
@@ -1994,7 +1995,6 @@ function isPromptFile({ file }: { file: string }): boolean {
 }
 
 const LOCALE_MODULE = 'libs/core/src/locale.ts';
-const UTC_LITERAL = 'UTC';
 const BROWSER_LOCALE_PATTERN = /^[a-z]{2,3}-[A-Z]{2}$/;
 const IANA_ZONE_PATTERN = /^[A-Z][a-z]+\/[A-Z][A-Za-z_]+$/;
 const LOCALE_METHOD_NAMES: string[] = Object.values(LocaleMethod);
@@ -2004,7 +2004,7 @@ function isLocaleScope({ file }: { file: string }): boolean {
 }
 
 function isLocaleLiteral({ value }: { value: string }): boolean {
-  return value === UTC_LITERAL || BROWSER_LOCALE_PATTERN.test(value) || IANA_ZONE_PATTERN.test(value);
+  return value === DEFAULT_TIME_ZONE || BROWSER_LOCALE_PATTERN.test(value) || IANA_ZONE_PATTERN.test(value);
 }
 
 function localeArgumentIndexOf({ methodName }: { methodName: string }): number {

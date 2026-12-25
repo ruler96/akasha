@@ -42,6 +42,9 @@ export const UPLOADS_SEGMENT = 'uploads';
 export const MEDIA_DOWNLOAD_CONCURRENCY = 4;
 export const VERIFY_RATE_LIMIT_MAX_WAITS = 10;
 export const RETRY_FAILED_FLAG = '--retry-failed';
+export const VERSION_FLAG = '--version';
+
+export const FAILURE_EXIT_CODE = 1;
 export const WATCH_STORE_FILE = 'watch.json';
 export const WATCH_PLAN_DIRECTORY = 'watch-plans';
 export const WATCH_INTERVAL_MILLISECONDS = 60_000;
