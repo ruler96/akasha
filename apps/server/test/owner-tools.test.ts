@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { PasskeyRevocation } from '../src/capabilities';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, FactStatus, Tool, systemClock, type OAuthProviderPort } from '@akasha/core';
@@ -264,7 +264,7 @@ describe('list_passkeys and revoke_passkey', () => {
     });
     expect(toolError(foreign)).toBe('Passkey not found');
     expect(toolError(unknown)).toBe('Passkey not found');
-    const row = await env.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
       .bind(other.ownerId)
       .first<{ total: number }>();
     expect(row?.total).toBe(1);
@@ -279,7 +279,7 @@ describe('list_passkeys and revoke_passkey', () => {
 
 describe('revoke_passkey when the grants cannot be revoked', () => {
   async function passkeyCount({ ownerId }: { ownerId: string }): Promise<number> {
-    const row = await env.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
       .bind(ownerId)
       .first<{ total: number }>();
     return row === null ? 0 : row.total;
@@ -293,10 +293,14 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const oauth = oauthPort();
     const failingOauth: OAuthProviderPort = { ...oauth, revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)) };
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    const broken = serverStoresOf({ env }).accountCapabilityOf({ ownerId: existing.ownerId, oauth: failingOauth, clock: systemClock });
+    const broken = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+      ownerId: existing.ownerId,
+      oauth: failingOauth,
+      clock: systemClock,
+    });
     await expect(broken.revokePasskey({ credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
-    const working = serverStoresOf({ env }).accountCapabilityOf({ ownerId: existing.ownerId, oauth, clock: systemClock });
+    const working = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({ ownerId: existing.ownerId, oauth, clock: systemClock });
     expect(await working.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
   });
@@ -315,7 +319,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
         return result;
       },
     };
-    const account = serverStoresOf({ env }).accountCapabilityOf({
+    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: racingOauth,
       clock: systemClock,
@@ -336,7 +340,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const before = await obtainToken({ owner: added, role: AgentRole.Owner });
     const oauth = oauthPort();
     const laggingOauth: OAuthProviderPort = { ...oauth, listUserGrants: async () => ({ items: [], cursor: undefined }) };
-    const account = serverStoresOf({ env }).accountCapabilityOf({
+    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: laggingOauth,
       clock: systemClock,
@@ -354,14 +358,14 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
   it('leaves sessions alone when the last passkey is refused', async () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Mentor });
-    const account = serverStoresOf({ env }).accountCapabilityOf({
+    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
       ownerId: owner.ownerId,
       oauth: oauthPort(),
       clock: systemClock,
     });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
-    const row = await env.DIRECTORY.prepare('SELECT sessions_valid_after FROM owners WHERE id = ?')
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT sessions_valid_after FROM owners WHERE id = ?')
       .bind(owner.ownerId)
       .first<{ sessions_valid_after: string | null }>();
     expect(row).toEqual({ sessions_valid_after: null });
@@ -372,7 +376,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Owner });
     const oauth = oauthPort();
-    const account = serverStoresOf({ env }).accountCapabilityOf({ ownerId: owner.ownerId, oauth, clock: systemClock });
+    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({ ownerId: owner.ownerId, oauth, clock: systemClock });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
@@ -388,7 +392,9 @@ describe('set_user_locale', () => {
       args: { locale: 'en-gb', timeZone: 'Europe/London' },
     });
     expect(toolContent(response)).toEqual({ locale: 'en-GB', timeZone: 'Europe/London' });
-    const row = await env.DIRECTORY.prepare('SELECT locale, locale_source, time_zone, time_zone_source FROM owners WHERE id = ?')
+    const row = await testEnvironment.DIRECTORY.prepare(
+      'SELECT locale, locale_source, time_zone, time_zone_source FROM owners WHERE id = ?',
+    )
       .bind(primaryOwner().ownerId)
       .first();
     expect(row).toEqual({ locale: 'en-GB', locale_source: 'owner_set', time_zone: 'Europe/London', time_zone_source: 'owner_set' });
@@ -446,7 +452,9 @@ describe('set_edge_extraction_ceiling', () => {
     const owner = await ownerToken();
     const response = await callTool({ token: owner.accessToken, name: Tool.SetEdgeExtractionCeiling, args: { ceiling: 'secret' } });
     expect(toolContent(response)).toEqual({ ceiling: 'secret' });
-    const row = await env.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?').bind(primaryOwner().ownerId).first();
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?')
+      .bind(primaryOwner().ownerId)
+      .first();
     expect(row).toEqual({ edge_ceiling: 'secret' });
     const status = toolContent(await callTool({ token: owner.accessToken, name: Tool.Status, args: {} })) as {
       edgeExtractionCeiling: string;
@@ -462,7 +470,9 @@ describe('set_edge_extraction_ceiling', () => {
     const owner = await ownerToken();
     const response = await callTool({ token: owner.accessToken, name: Tool.SetEdgeExtractionCeiling, args: { ceiling: 'top-secret' } });
     expect(toolError(response)).not.toBeNull();
-    const row = await env.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?').bind(primaryOwner().ownerId).first();
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?')
+      .bind(primaryOwner().ownerId)
+      .first();
     expect(row).toEqual({ edge_ceiling: 'personal' });
   });
 });
