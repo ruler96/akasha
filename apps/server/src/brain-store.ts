@@ -24,11 +24,12 @@ import {
   ownerLanguageOf,
   type VerificationLanguage,
   type RelationshipReview,
+  type BrainSchema,
 } from '@akasha/core';
 import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
 import type { VerificationFlight } from './context';
 import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
-import { BRAIN_MIGRATIONS, applyBrainSchema } from '@akasha/store-sqlite';
+import { sqliteBrainSchemaOf } from '@akasha/store-sqlite';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runChunkEdgeSlice, type EdgeWriter } from './chunk-edge-runner';
 import { edgeSourceReaderOf } from './edge-source-reader';
@@ -91,12 +92,17 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
   private readonly database: SqlDatabase;
   private readonly dependencies: BrainDependencies;
+  private readonly schema: BrainSchema;
 
   constructor(state: DurableObjectState, env: Cloudflare.Env, dependencies: BrainDependencies) {
     super(state, env);
     this.database = createDurableDatabase({ storage: state.storage, exposeCause: dependencies.exposeSqlErrorCause });
     this.dependencies = dependencies;
-    state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
+    this.schema = sqliteBrainSchemaOf({
+      execute: (statement) => state.storage.sql.exec(statement).toArray(),
+      transaction: (closure) => state.storage.transactionSync(closure),
+    });
+    state.blockConcurrencyWhile(async () => this.schema.apply());
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
@@ -121,7 +127,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.deleteAll();
     this.sourceVectorCache.queryVectors.clear();
     invalidateChunkCache({ cache: this.sourceVectorCache });
-    await applyBrainSchema({ storage: this.ctx.storage, migrations: BRAIN_MIGRATIONS });
+    this.schema.reset();
   }
 
   async countSources(): Promise<number> {

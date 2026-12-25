@@ -62,6 +62,8 @@ export * from './owner-edge-ceiling';
 export * from './owner-relationship-review';
 export * from './spend-ledger';
 export * from './unit-of-work';
+export * from './brain-storage';
+export * from './brain-schema';
 export * from './provider-failure';
 export * from './media-blob-port';
 export * from './media-extraction';

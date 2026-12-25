@@ -1,4 +1,4 @@
-import { GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL } from '@akasha/store-sqlite';
+import { SCHEMA_MIGRATIONS } from '@akasha/store-sqlite';
 
 const VERSION_BEFORE_BOXES = 2;
 const PREVIOUS_SHAPE_TABLES = [
@@ -52,6 +52,15 @@ const UNIFIED_TABLES = [
   'entities_unified',
   'legacy_entity_map',
 ];
+
+function schemaMigrationOf({ index }: { index: number }): string {
+  const migration = SCHEMA_MIGRATIONS[index];
+  if (migration === undefined) throw new Error(`schema migration ${index} is missing`);
+  return migration;
+}
+
+const GRAPH_SCHEMA_SQL = schemaMigrationOf({ index: 0 });
+const SERVER_SCHEMA_SQL = schemaMigrationOf({ index: 1 });
 
 export function revertSchemaToPreviousShape({ storage }: { storage: DurableObjectStorage }): void {
   storage.sql.exec('DROP VIEW IF EXISTS edge_origin_kinds');

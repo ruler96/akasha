@@ -22,40 +22,7 @@ import {
   type Sensitivity,
   CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
-import {
-  sqlAuditLog,
-  sqlImportRepository,
-  sqlIntakeDuplicates,
-  sqlNotImportedRepository,
-  sqlExportRepository,
-  sqlRestoreRepository,
-  sqlChunkJudgmentRepository,
-  sqlCrossBoxCountRepository,
-  sqlEdgeJobRepository,
-  sqlEdgeSourceCatalog,
-  sqlEntityRepository,
-  sqlUnifiedEntityRepository,
-  sqlGraphRepository,
-  sqlEdgeOriginRepository,
-  sqlIntakeRepository,
-  sqlMediaJobRepository,
-  sqlMediaPreparationRepository,
-  sqlSplitRepository,
-  sqlSourceMoveRepository,
-  sqlSpendLedger,
-  sqlVerificationRepository,
-  sqlBoxRepository,
-  sqlEmbeddingBackfill,
-  sqlBrainInventory,
-  sqlHandoffAttachmentRepository,
-  sqlHandoffRepository,
-  sqlGraphReadModel,
-  sqlHarnessReadModel,
-  sqlLexicalIndex,
-  sqlRoleReadModel,
-  sqlUnitOfWork,
-  sqlVectorIndex,
-} from '@akasha/store-sqlite';
+import { sqliteBrainStorageOf } from '@akasha/store-sqlite';
 import { serverEnvironmentOf } from './adapters/environment';
 import { chunkEdgeModelsOf, clientEdgePromptFactoryOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 import { serverStoresOf } from './adapters/server-stores';
@@ -143,7 +110,8 @@ export function brainDependenciesOf({
 }): BrainDependencies {
   const environment = serverEnvironmentOf({ env });
   const database = createDurableDatabase({ storage, exposeCause: exposeSqlErrorCause });
-  const ledger = sqlSpendLedger({ database });
+  const brainStorage = sqliteBrainStorageOf({ database });
+  const ledger = brainStorage.spendLedger;
   const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
   const ownerEdgeCeiling = storedOwnerEdgeCeilingOf({ storage });
   const ownerRelationshipReview = storedOwnerRelationshipReviewOf({ storage });
@@ -182,36 +150,7 @@ export function brainDependenciesOf({
     sourceVerifier,
     sourceEmbedder: withEmbeddingSpendCap({ embedder: embedderOf({ ai: env.AI }), spend: embeddingSpend }),
     embeddingSpend,
-    intakeDuplicates: sqlIntakeDuplicates({ database }),
-    handoffRepository: sqlHandoffRepository({ database }),
-    handoffAttachmentRepository: sqlHandoffAttachmentRepository({ database }),
-    harnessReadModel: sqlHarnessReadModel({ database }),
-    auditLog: sqlAuditLog({ database }),
-    unitOfWork: sqlUnitOfWork({ database }),
-    roleReadModel: sqlRoleReadModel({ database }),
-    boxRepository: sqlBoxRepository({ database }),
-    brainInventory: sqlBrainInventory({ database }),
-    notImportedRepository: sqlNotImportedRepository({ database }),
-    importRepository: sqlImportRepository({ database }),
-    verificationRepository: sqlVerificationRepository({ database }),
-    sourceMoveRepository: sqlSourceMoveRepository({ database }),
-    mediaJobRepository: sqlMediaJobRepository({ database }),
-    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
-    splitRepository: sqlSplitRepository({ database }),
-    intakeRepository: sqlIntakeRepository({ database }),
-    edgeJobRepository: sqlEdgeJobRepository({ database }),
-    crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
-    edgeSourceCatalog: sqlEdgeSourceCatalog({ database }),
-    entityRepository: sqlEntityRepository({ database }),
-    unifiedEntityRepository: sqlUnifiedEntityRepository({ database }),
-    graphRepository: sqlGraphRepository(),
-    edgeOriginRepository: sqlEdgeOriginRepository(),
-    exportRepository: sqlExportRepository({ database }),
-    restoreRepository: sqlRestoreRepository({ database }),
-    graphReadModel: sqlGraphReadModel({ database }),
-    lexicalIndex: sqlLexicalIndex({ database }),
-    vectorIndex: sqlVectorIndex({ database }),
-    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    ...brainStorage,
     stopwatch: systemStopwatch(),
     mediaAlarm: {
       extractor: extractorOf({
@@ -227,9 +166,7 @@ export function brainDependenciesOf({
     edgeDailySpendCapUsd: environment.edgeDailySpendCapUsd(),
     edgeTotalSpendCapUsd: environment.edgeTotalSpendCapUsd(),
     chunkEdgeModels: chunkEdgeModelsOf({ env }),
-    chunkJudgmentRepository: sqlChunkJudgmentRepository({ database }),
     judgmentPolicyMemory: storedJudgmentPolicyMemoryOf({ storage }),
-    spendLedger: ledger,
     ownerTimeZone,
     ownerEdgeCeiling,
     storeOwnerEdgeCeiling: ({ ceiling }) => storeOwnerEdgeCeiling({ storage, ceiling }),

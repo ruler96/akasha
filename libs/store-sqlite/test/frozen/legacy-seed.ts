@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { FactStatus, MediaType, segmentsOf, type SqlDatabase, type SqlStatement } from '@akasha/core';
-import { boxIdBySlug, type BoxSeed } from '../box-fixture';
-import { boxIdOf, NOW, type SeedSource } from '../graph-fixture';
+import { boxIdBySlug, type BoxSeed } from '../adapters/box-fixture';
+import { boxIdOf, NOW, type SeedSource } from '../adapters/graph-fixture';
 import { createEntityStatements, insertFactStatements, intakeStatements } from './graph-statements-before-unified';
 
 export function legacySourceStatements({ source }: { source: SeedSource }): SqlStatement[] {

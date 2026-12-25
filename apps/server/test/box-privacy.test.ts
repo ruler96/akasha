@@ -1,5 +1,5 @@
 import { AgentRole, Domain, FactStatus, RelationKind, ReviewOrigin, Sensitivity, Tool, ValidFromOrigin } from '@akasha/core';
-import { CROSS_BOX_ORIGIN_NORMALIZATION_SQL } from '@akasha/store-sqlite';
+import { SCHEMA_MIGRATIONS } from '@akasha/store-sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError, type ProtocolResponse } from './client';
@@ -402,6 +402,11 @@ const SECRET_LINK_MARKER = 'ALPHA_SECRET_LINK';
 const SHARED_EDGE_VALID_FROM = '2023-06-01';
 const SHARED_WINDOW_SHA256 = 'a'.repeat(64);
 const STATEMENT_END = ';\n';
+function crossBoxNormalizationOf(): string {
+  const migration = SCHEMA_MIGRATIONS.find((statements) => statements.startsWith('CREATE TABLE cross_box_edge_ids'));
+  if (migration === undefined) throw new Error('cross-box normalization migration is missing');
+  return migration;
+}
 
 async function boxIdOf({ slug }: { slug: string }): Promise<number> {
   return withBrain({
@@ -480,7 +485,7 @@ async function seedAlphaEdgeCitedFromCareer(): Promise<void> {
         originStatementOf({ edgeId: edge.id, sourceId: betaSourceId }),
       ]),
   });
-  const normalization = CROSS_BOX_ORIGIN_NORMALIZATION_SQL.split(STATEMENT_END)
+  const normalization = crossBoxNormalizationOf().split(STATEMENT_END)
     .map((sql) => sql.trim())
     .filter((sql) => sql.length > 0)
     .map((sql) => ({ sql, params: [] }));
