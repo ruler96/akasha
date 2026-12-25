@@ -11,28 +11,17 @@ import {
 import type { OAuthProviderPort } from '@akasha/core';
 import { issuedTokenPartsOf } from './issued-token';
 import { DirectoryUnavailableError } from './directory';
-import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
-import type { BrainGrant } from './brain-core';
-import type { BrainStub } from './brain-stub';
+import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './types/capabilities.types';
+import { type BrainGrant } from './types/brain-core.types';
+import { type BrainStub } from './types/brain-stub.types';
 import { propsSchema } from './token-props';
-import type { ServerStores } from './server-stores';
+import { type ServerStores } from './types/server-stores.types';
 import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
-import type { ServerPorts } from './server-ports';
+import { type ServerPorts } from './types/server-ports.types';
 import type { PreparationInstance } from './media-preparation-port';
+import type { OpenBrain } from './types/brain-routing.types';
 
 const DIRECTORY_UNAVAILABLE_MESSAGE = 'The directory cannot be read';
-
-export type OpenBrain = {
-  brain: BrainStub;
-  grant: BrainGrant;
-  ownerId: string;
-  userLocale: UserLocale;
-  edgeCeiling: Sensitivity;
-  relationshipReview: RelationshipReview;
-  ignoredChunkKinds: ChunkKind[];
-  account: AccountCapabilityPort | null;
-  connection: ConnectionCapabilityPort;
-};
 
 // NB ADR 0018: a preparation container is named by its owner and original, so no container is ever shared across owners.
 export function preparationInstanceNameOf({ ownerId, sha256 }: PreparationInstance): string {

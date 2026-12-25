@@ -1,3 +1,4 @@
+import type { ModelStubRequest, ModelStubAnswer, ModelStubChunkAnswer, ModelStub } from './types/model-stub.types';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { ChunkKind } from '@akasha/core';
 
@@ -11,24 +12,11 @@ enum StubFinishReason {
   Stop = 'stop',
 }
 
-enum ModelSchemaName {
+export enum ModelSchemaName {
   Edges = 'edges',
   Chunk = 'chunk',
   ChunkKind = 'chunk_kind',
 }
-
-type ModelStubRequest = { authorization: string | undefined; body: string; schemaName: ModelSchemaName };
-type ModelStubAnswer = { edges: unknown[]; kind: ChunkKind };
-type ModelStubChunkAnswer = ModelStubAnswer | null;
-
-export type ModelStub = {
-  baseUrl: string;
-  requests: ModelStubRequest[];
-  answer: (answer: ModelStubAnswer) => void;
-  refuseNextChunks: ({ count }: { count: number }) => void;
-  respondTo: ({ marker, answer }: { marker: string; answer: ModelStubChunkAnswer }) => void;
-  stop: () => Promise<void>;
-};
 
 async function bodyOf({ request }: { request: IncomingMessage }): Promise<string> {
   const chunks: Buffer[] = [];
@@ -107,8 +95,6 @@ export async function startModelStub({ edges, kind }: ModelStubAnswer): Promise<
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }
-
-export { ModelSchemaName };
 
 export function requestsNamedOf({ stub, schemaName }: { stub: ModelStub; schemaName: ModelSchemaName }): ModelStubRequest[] {
   return stub.requests.filter((request) => request.schemaName === schemaName);

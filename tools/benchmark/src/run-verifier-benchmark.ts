@@ -4,7 +4,7 @@ import { verifierAdapterOf } from './adapters/verifier-adapter';
 import { environmentOf } from './adapters/env';
 import { loadBudget } from './budget';
 import { verifierSpendRecorderOf } from './verifier-spend-recorder';
-import { MODEL_GATEWAY_IDS } from './adapters/constants';
+import { MODEL_GATEWAY_IDS } from './constants';
 import {
   COST_DECIMALS,
   JSON_INDENT,

@@ -1,12 +1,7 @@
-import type { Domain, Sensitivity } from './contract';
-import type { ResolvedEntity } from './graph-writes';
+import type { EntityScope, EntityCandidate } from './types/entity-pick.types';
+
+import type { ResolvedEntity } from './types/graph-writes.types';
 import { SENSITIVITY_ORDER } from './policy';
-
-export type EntityScope = { boxId: number };
-
-type EntityPlacement = { domain: Domain; sensitivity: Sensitivity };
-
-export type EntityCandidate = ResolvedEntity & EntityPlacement;
 
 function isInScope({ candidate, scope }: { candidate: EntityCandidate; scope: EntityScope }): boolean {
   return candidate.boxId === scope.boxId;

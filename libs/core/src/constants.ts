@@ -65,7 +65,9 @@ export const SERVER_ERROR_STATUS_MINIMUM = 500;
 export const HTTP_REQUEST_TIMEOUT_STATUS_CODE = 408;
 export const HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE = 413;
 export const HTTP_TOO_MANY_REQUESTS_STATUS_CODE = 429;
+export const HTTP_OK_STATUS_CODE = 200;
 export const HTTP_UNAUTHORIZED_STATUS_CODE = 401;
+export const REFRESH_MARGIN_MILLISECONDS = 60 * 1000;
 export const IMPORT_BATCH_MAX_ITEMS = 50;
 export const IMPORT_BATCH_MAX_BYTES = 768 * 1024;
 export const TEXT_MAX_LENGTH = 200_000;
@@ -291,6 +293,8 @@ export const KEYFRAME_MAX_COUNT = 40;
 
 export const LOOPBACK_HOST = '127.0.0.1';
 
+export const OAUTH_STATE_BYTES = 16;
+export const CODE_VERIFIER_BYTES = 32;
 export const EVENT_STREAM_TYPE = 'text/event-stream';
 
 export const EVENT_DATA_PREFIX = 'data: ';

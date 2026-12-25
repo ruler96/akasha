@@ -1,3 +1,4 @@
+import type { Connection } from './types/oauth.types';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Page } from 'playwright-core';
 import { signInWithRole } from './browser';
@@ -10,8 +11,6 @@ const RESOURCE_ADDRESS = `${SERVER_ORIGIN}/mcp`;
 const CALLBACK_RESPONSE = { status: 200, contentType: 'text/html', body: 'ok' };
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
-
-export type Connection = { clientId: string; accessToken: string; refreshToken: string };
 
 type TokenBody = { access_token: string; refresh_token: string };
 

@@ -1,7 +1,7 @@
 import { systemClock, type FileSystem, FILE_MODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_STATE, loadState, saveState } from './import-state';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 
 const STATE_PATH = '/state/state.json';

@@ -1,14 +1,12 @@
 import { testWorker } from './adapters/test-worker';
 import { type Fetcher, oauthClientOf } from '@akasha/client';
 import { brainConnectionOf } from './adapters/brain-connection';
-import { AgentRole, Tool, type Random } from '@akasha/core';
+import { AgentRole, createCodeChallenge, fetchWhoami, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
-import type { SessionLock } from '../../../tools/cli/src/session-lock';
-import { fetchWhoami } from '../../../tools/cli/src/whoami-command';
+import type { SessionLock } from '@akasha/core';
 import { CALLBACK_ADDRESS, nextClientAddress, ORIGIN_ADDRESS, refreshToken, signIn } from './client';
 import { primaryOwner } from './owners';
 
@@ -70,6 +68,7 @@ describe('CLI session against the worker', () => {
     keychain.items.set(HOST, { url: ORIGIN_ADDRESS, clientId, refreshToken: tokens.refreshToken });
     let now = 0;
     const { session, fetcher } = await authorizedSession({
+      oauthClient: oauthClientOf(),
       credentials: { url: ORIGIN_ADDRESS, clientId, refreshToken: tokens.refreshToken },
       keychain,
       lock: passThroughLock,
@@ -92,7 +91,14 @@ describe('CLI session against the worker', () => {
     const keychain = createFakeKeychain();
     const credentials = { url: ORIGIN_ADDRESS, clientId, refreshToken: tokens.refreshToken };
     keychain.items.set(HOST, credentials);
-    await authorizedSession({ credentials, keychain, lock: passThroughLock, fetcher: workerFetcher, clock: () => 0 });
+    await authorizedSession({
+      credentials,
+      keychain,
+      lock: passThroughLock,
+      oauthClient: oauthClientOf(),
+      fetcher: workerFetcher,
+      clock: () => 0,
+    });
     const reuse = await refreshToken({ clientId, refreshToken: tokens.refreshToken });
     expect(reuse.status).toBe(STATUS_BAD_REQUEST);
   });
