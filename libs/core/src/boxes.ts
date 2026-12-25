@@ -2,7 +2,7 @@ import { DATABASE_FALSE } from './constants';
 import { AgentRole, type Domain, type Sensitivity } from './contract';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
 import { type SqlParameter, type SqlStatement } from './sql-database';
-import type { auditStatement } from './role-queries';
+import type { AuditEntry } from './audit-log';
 
 export type GrantScope = { role: AgentRole; allowedBoxes: string[] | null };
 
@@ -73,7 +73,7 @@ export type NewBox = {
   at: string;
 };
 
-type BoxAudit = Parameters<typeof auditStatement>[0];
+type BoxAudit = AuditEntry;
 
 export type BoxRepository = {
   visibleBoxes({ scope }: { scope: GrantScope }): Promise<BoxRecord[]>;

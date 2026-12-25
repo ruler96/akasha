@@ -1,5 +1,4 @@
 import {
-  auditStatement,
   scopeClause,
   type ChainSource,
   type GrantScope,
@@ -12,6 +11,7 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { auditStatement } from './audit-statements';
 import { ownBoxTextSql } from '../src/cross-box-origin-schema';
 import { nameReferencedSql, sourceReferencedSql } from './unified-name-sql';
 import { jsonInSql } from './json-in-sql';

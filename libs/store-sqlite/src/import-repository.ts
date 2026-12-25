@@ -1,5 +1,4 @@
 import {
-  auditStatement,
   FactStatus,
   scopeClause,
   type AcceptSelection,
@@ -11,6 +10,7 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 import { jsonInSql } from './json-in-sql';
+import { auditStatement } from './audit-statements';
 
 const PROPOSAL_TABLES = ['facts_unified', 'edges_unified'];
 
