@@ -42,6 +42,7 @@ import {
   packageRoleViolationsOf,
   portNamesOf,
   portShadowViolationsOf,
+  adapterFolderImportViolationsOf,
   processorImportViolationsOf,
   localeViolationsOf,
   userTextViolationsOf,
@@ -1767,6 +1768,89 @@ describe('port shadow rule', () => {
       { file: 'apps/server/src/adapters/pause-adapter.ts', text: 'export const systemPause: Pause = { wait: () => undefined };' },
     ];
     expect(portNamesOf({ sources })).toEqual(['Pause']);
+  });
+});
+
+describe('adapter folder import rule', () => {
+  it('flags a module of an adapters folder imported from business code, whatever its name', () => {
+    const text = "import { lockSession } from './adapters/session-lock';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('flags a module of an adapters folder imported from a library', () => {
+    const text = "import { lockSession } from './adapters/session-lock';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'libs/client/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows an adapters folder module imported from the composition root, a test helper, or an adapter', () => {
+    const text = "import { lockSession } from './adapters/session-lock';";
+    expect(adapterFolderImportViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'apps/server/test/session-helper.ts',
+        text: "import { lockSession } from '../src/adapters/session-lock';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'apps/server/src/adapters/planted-adapter.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a test with the same name as the adapter to import it', () => {
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'apps/server/test/session-lock.test.ts',
+        text: "import { lockSession } from '../src/adapters/session-lock';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a package entry that only re-exports its adapters, and flags one that mixes in logic', () => {
+    const packageEntries = ['libs/client/src/index.ts'];
+    const reexportOnly = "export * from './adapters/protocol-client';\nexport { oauthClient } from './adapters/oauth-client';";
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'libs/client/src/index.ts',
+        text: reexportOnly,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        packageEntries,
+      }),
+    ).toEqual([]);
+    const withLogic = "export const version = 1;\nexport * from './adapters/protocol-client';";
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'libs/client/src/index.ts',
+        text: withLogic,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        packageEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a re-export barrel that is not a package entry', () => {
+    const text = "export * from './adapters/protocol-client';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'libs/client/src/barrel.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows a module outside an adapters folder', () => {
+    const text = "import { lockSession } from './session-lock';";
+    expect(adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
   });
 });
 
