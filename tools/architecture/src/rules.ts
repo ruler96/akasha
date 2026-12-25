@@ -1693,7 +1693,6 @@ export function rootContentViolationsOf({
 
 const ADAPTER_PACKAGE_SHAPE_DETAIL = 'business source in an adapter package: keep it under src/adapters/';
 const ADAPTER_PACKAGE_PROMPT_OR_SCHEMA_DETAIL = 'prompt or schema in an adapter package: it is business code';
-const ADAPTER_PACKAGE_SHAPE_ROOT_NAMES: string[] = ['index.ts', 'constants.ts', 'enums.ts'];
 const PROMPT_FILE_PATTERN = /\.prompt\.ts$/;
 const ZOD_NAMESPACE = 'z';
 const JSON_SCHEMA_KEYWORDS: string[] = ['$schema', 'properties'];
@@ -1713,11 +1712,18 @@ function isAdapterPackageSource({ file, adapterDirectories }: { file: string; ad
 }
 
 function isAdapterPackageRootFile({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
-  return adapterDirectories.some((directory) => ADAPTER_PACKAGE_SHAPE_ROOT_NAMES.some((name) => file === `${directory}/src/${name}`));
+  return adapterDirectories.some((directory) => posix.dirname(file) === `${directory}/src`);
 }
 
 function isValueOnlyModule({ sourceFile }: { sourceFile: ts.SourceFile }): boolean {
   return sourceFile.statements.every((statement) => !ts.isFunctionDeclaration(statement) && !ts.isClassDeclaration(statement));
+}
+
+function isValueOnlyRootOf({ file, text }: { file: string; text: string }): boolean {
+  return (
+    isValueOnlyModule({ sourceFile: sourceOf({ file, text }) }) &&
+    !moduleSpecifiersOf({ file, text }).some((specifier) => isInfraImportSpecifier({ specifier }))
+  );
 }
 
 function isReExportOnlyModule({ sourceFile }: { sourceFile: ts.SourceFile }): boolean {
@@ -1755,14 +1761,23 @@ function exportsDomainSchemaOf({ file, text }: { file: string; text: string }): 
     );
 }
 
+function adapterPackageEntriesOf({ manifests }: { manifests: { file: string; text: string }[] }): string[] {
+  return manifests.flatMap(({ file, text }) => {
+    const { main } = JSON.parse(text) as { main?: string };
+    return roleOf({ text }) === PackageRole.Adapter && main !== undefined ? [posix.join(posix.dirname(file), main)] : [];
+  });
+}
+
 export function adapterPackageShapeViolationsOf({
   file,
   text,
   adapterDirectories,
+  adapterEntries,
 }: {
   file: string;
   text: string;
   adapterDirectories: string[];
+  adapterEntries: string[];
 }): Violation[] {
   if (!isAdapterPackageSource({ file, adapterDirectories })) return [];
   if (PROMPT_FILE_PATTERN.test(file) || exportsDomainSchemaOf({ file, text }))
@@ -1770,8 +1785,9 @@ export function adapterPackageShapeViolationsOf({
   if (SRC_ADAPTERS_FOLDER_PATTERN.test(file)) return [];
   if (!isAdapterPackageRootFile({ file, adapterDirectories }))
     return [{ file, rule: Rule.AdapterPackageShape, detail: ADAPTER_PACKAGE_SHAPE_DETAIL }];
-  const sourceFile = sourceOf({ file, text });
-  const isAllowedRoot = basename(file) === 'index.ts' ? isReExportOnlyModule({ sourceFile }) : isValueOnlyModule({ sourceFile });
+  const isAllowedRoot = adapterEntries.includes(file)
+    ? isReExportOnlyModule({ sourceFile: sourceOf({ file, text }) })
+    : isValueOnlyRootOf({ file, text });
   return isAllowedRoot ? [] : [{ file, rule: Rule.AdapterPackageShape, detail: ADAPTER_PACKAGE_SHAPE_DETAIL }];
 }
 
@@ -2251,6 +2267,7 @@ export function checkRepository({ root }: { root: string }): Report {
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
   });
   const adapterDirectories = adapterDirectoriesOf({ manifests });
+  const adapterEntries = adapterPackageEntriesOf({ manifests });
   const siblingHelpers = siblingHelperNamesOf({ sources, domainPortNames });
   const violations = [
     ...helperImportViolationsOf({ sources, domainPortNames }),
@@ -2279,6 +2296,7 @@ export function checkRepository({ root }: { root: string }): Report {
           portNames,
           systemNames,
           adapterDirectories,
+          adapterEntries,
           domainPortNames,
           constantNames,
           siblingHelpers,
@@ -2314,6 +2332,7 @@ function typeScriptViolationsOf({
   portNames,
   systemNames,
   adapterDirectories,
+  adapterEntries,
   domainPortNames,
   constantNames,
   siblingHelpers,
@@ -2327,6 +2346,7 @@ function typeScriptViolationsOf({
   portNames: string[];
   systemNames: string[];
   adapterDirectories: string[];
+  adapterEntries: string[];
   domainPortNames: string[];
   constantNames: string[];
   siblingHelpers: Map<string, string[]>;
@@ -2361,7 +2381,7 @@ function typeScriptViolationsOf({
     ...environmentViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text, compositionRoots }),
-    ...adapterPackageShapeViolationsOf({ file, text, adapterDirectories }),
+    ...adapterPackageShapeViolationsOf({ file, text, adapterDirectories, adapterEntries }),
     ...compositionNeutralityViolationsOf({ file, text, compositionRoots }),
     ...promptFileViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),

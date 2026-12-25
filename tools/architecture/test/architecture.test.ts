@@ -3083,6 +3083,7 @@ describe('adapter dependency on another adapter package', () => {
 
 describe('adapter package shape', () => {
   const adapterDirectories = ['libs/jev-client'];
+  const adapterEntries = ['libs/jev-client/src/index.ts'];
 
   it('allows business source only inside src/adapters of an adapter package, and its constants, enums and re-export index', () => {
     expect(
@@ -3090,40 +3091,70 @@ describe('adapter package shape', () => {
         file: 'libs/jev-client/src/adapters/planted-adapter.ts',
         text: 'export function x() {}',
         adapterDirectories,
+        adapterEntries,
       }),
     ).toEqual([]);
     expect(
-      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/constants.ts', text: 'export const LIMIT = 1;', adapterDirectories }),
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/constants.ts',
+        text: 'export const LIMIT = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }),
     ).toEqual([]);
     expect(
-      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/enums.ts', text: 'export enum Kind { A = "a" }', adapterDirectories }),
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/enums.ts',
+        text: 'export enum Kind { A = "a" }',
+        adapterDirectories,
+        adapterEntries,
+      }),
     ).toEqual([]);
     expect(
       adapterPackageShapeViolationsOf({
         file: 'libs/jev-client/src/index.ts',
         text: "export { x } from './adapters/planted-adapter';",
         adapterDirectories,
+        adapterEntries,
       }),
     ).toEqual([]);
   });
 
   it('flags business source of an adapter package outside src/adapters', () => {
     expect(
-      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/planted.ts', text: 'export const x = 1;', adapterDirectories }).length,
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/planted.ts',
+        text: 'export function x() {}',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
     ).toBe(1);
     expect(
-      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/constants.ts', text: 'export function f() {}', adapterDirectories })
-        .length,
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/constants.ts',
+        text: 'export function f() {}',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
     ).toBe(1);
     expect(
-      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/index.ts', text: 'export const y = 1;', adapterDirectories }).length,
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/index.ts',
+        text: 'export const y = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
     ).toBe(1);
   });
 
   it('flags a prompt or a schema anywhere in an adapter package', () => {
     expect(
-      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/planted.prompt.ts', text: 'export const p = "";', adapterDirectories })
-        .length,
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/planted.prompt.ts',
+        text: 'export const p = "";',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
     ).toBe(1);
   });
 
@@ -3133,6 +3164,7 @@ describe('adapter package shape', () => {
         file: 'libs/jev-client/src/adapters/planted-schema.ts',
         text: "import { z } from 'zod';\nexport const planted = z.object({ name: z.string() });",
         adapterDirectories,
+        adapterEntries,
       }).length,
     ).toBe(1);
   });
@@ -3143,6 +3175,7 @@ describe('adapter package shape', () => {
         file: 'libs/jev-client/src/adapters/response.ts',
         text: "import { z } from 'zod';\nexport const planted = z.object({ name: z.string() });",
         adapterDirectories,
+        adapterEntries,
       }).length,
     ).toBe(1);
   });
@@ -3153,6 +3186,7 @@ describe('adapter package shape', () => {
         file: 'libs/jev-client/src/adapters/planted-schema.ts',
         text: "export const planted = { type: 'object', properties: {} };",
         adapterDirectories,
+        adapterEntries,
       }).length,
     ).toBe(1);
   });
@@ -3163,6 +3197,7 @@ describe('adapter package shape', () => {
         file: 'libs/jev-client/src/adapters/planted-schema.ts',
         text: "export const planted = { 'type': 'object', 'properties': {} };",
         adapterDirectories,
+        adapterEntries,
       }).length,
     ).toBe(1);
   });
@@ -3173,17 +3208,50 @@ describe('adapter package shape', () => {
         file: 'libs/jev-client/src/adapters/planted-schema.ts',
         text: "export const PLANTED_DDL = 'CREATE TABLE planted (id TEXT PRIMARY KEY);';",
         adapterDirectories,
+        adapterEntries,
       }),
     ).toEqual([]);
   });
 
+  it('allows a root file of an adapter package that only declares values, whatever its name', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/limits.ts',
+        text: 'export const LIMIT = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags a root file of an adapter package that declares a function, whatever its name', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/constants.ts',
+        text: 'export function f() {}',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+  });
+
   it('ignores test roots and packages that are not adapters', () => {
     expect(
-      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/test/planted.test.ts', text: 'export const x = 1;', adapterDirectories }),
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/test/planted.test.ts',
+        text: 'export const x = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }),
     ).toEqual([]);
-    expect(adapterPackageShapeViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const x = 1;', adapterDirectories })).toEqual(
-      [],
-    );
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: 'export const x = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
   });
 });
 

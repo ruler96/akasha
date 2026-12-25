@@ -234,19 +234,7 @@
     "count": 1
   },
   {
-    "file": "libs/edge-extractor-openrouter/src/openrouter-enums.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/jev-client/src/jev-client.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/jev-client/src/jev-enums.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
     "count": 1
@@ -360,12 +348,6 @@
     "count": 1
   },
   {
-    "file": "libs/store-sqlite/src/edge-job-rejections-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/store-sqlite/src/edge-job-repository.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
@@ -391,24 +373,6 @@
   },
   {
     "file": "libs/store-sqlite/src/edge-visibility-sql.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/embedding-failure-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/enrichment-backfill-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/entity-merge-ledger-schema.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
     "count": 1
@@ -456,12 +420,6 @@
     "count": 1
   },
   {
-    "file": "libs/store-sqlite/src/graph-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/store-sqlite/src/graph-statements.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
@@ -480,19 +438,7 @@
     "count": 1
   },
   {
-    "file": "libs/store-sqlite/src/handoff-attachments-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/store-sqlite/src/handoff-repository.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/handoff-schema.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
     "count": 1
@@ -546,24 +492,6 @@
     "count": 1
   },
   {
-    "file": "libs/store-sqlite/src/legacy-staging-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/legacy-tables-drop-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/media-held-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/store-sqlite/src/media-job-repository.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
@@ -594,12 +522,6 @@
     "count": 1
   },
   {
-    "file": "libs/store-sqlite/src/media-split-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/store-sqlite/src/media-split-statements.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
@@ -612,49 +534,7 @@
     "count": 1
   },
   {
-    "file": "libs/store-sqlite/src/not-imported-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/owner-edges-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/provenance-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/relationship-review-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/restore-legacy-tables.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/restore-part-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/store-sqlite/src/restore-repository.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/restore-schema.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
     "count": 1
@@ -672,31 +552,7 @@
     "count": 1
   },
   {
-    "file": "libs/store-sqlite/src/schema-migrations.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/server-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/source-chunk-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/store-sqlite/src/source-move-repository.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/sources-index-schema.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
     "count": 1
@@ -738,19 +594,7 @@
     "count": 1
   },
   {
-    "file": "libs/store-sqlite/src/title-index-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/store-sqlite/src/unified-entities-migration-schema.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/unified-entities-schema.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
     "count": 1
@@ -775,12 +619,6 @@
   },
   {
     "file": "libs/store-sqlite/src/verification-repository.ts",
-    "rule": "adapter-package-shape",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/verification-schema.ts",
     "rule": "adapter-package-shape",
     "owner": "P",
     "count": 1
