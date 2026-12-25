@@ -40,7 +40,6 @@ import {
 import { z } from 'zod';
 import { VisionFinishReason } from '../enums';
 import { htmlTextOf } from '../html-text';
-import { MEDIA_VISION_PROMPT } from '../media-vision.prompt';
 
 const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const TRANSCRIPT_SCHEMA = z.object({ text: z.string().optional() });
@@ -91,10 +90,12 @@ export function extractorOf({
   ai,
   pause,
   ownerLanguage,
+  visionPrompt,
 }: {
   ai: Ai | undefined;
   pause: Pause;
   ownerLanguage: OwnerLanguagePort;
+  visionPrompt: string;
 }): MediaTextExtractor {
   const textExtractor = plainTextExtractor();
 
@@ -131,7 +132,7 @@ export function extractorOf({
             {
               role: 'user',
               content: [
-                { type: 'text', text: MEDIA_VISION_PROMPT },
+                { type: 'text', text: visionPrompt },
                 { type: 'image_url', image_url: { url: dataUrl } },
               ],
             },
