@@ -10,7 +10,15 @@ import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG } from './constants';
-import { nodeEnvironmentOf, nodeHomeDirectoryOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
+import {
+  nodeEnvironmentOf,
+  nodeFetcher,
+  nodeHomeDirectoryOf,
+  nodeRepeatOf,
+  nodePauseOf,
+  nodeRetryAdapters,
+} from './adapters/node-adapters';
+import { providerFetcherOf } from '@akasha/client';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dispatchCommand } from './command-dispatch';
 import type { CommandDependencies } from './types/command-dispatch.types';
@@ -33,8 +41,9 @@ const keychain = createKeychain({
   service: keychainServiceOfEnvironment({ environment }),
 });
 
-const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory });
+const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
 const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
+const newProviderFetcher = () => providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() });
 
 const dependencies: CommandDependencies = {
   clock,
@@ -46,6 +55,7 @@ const dependencies: CommandDependencies = {
   connectBrain,
   lock: processLock,
   attempts: processSessionLog,
+  newProviderFetcher,
   digest: recordDigest,
   startCallback: startCallbackServer,
   temporaryParent,
