@@ -335,15 +335,75 @@ function workspaceSubpathOf({ specifier }: { specifier: string }): string {
   return rest.slice(rest.indexOf('/') + 1);
 }
 
-function isAllowedDeepImport({ file, specifier }: { file: string; specifier: string }): boolean {
+function isAllowedDeepImport({
+  file,
+  specifier,
+  compositionRoots,
+}: {
+  file: string;
+  specifier: string;
+  compositionRoots: string[];
+}): boolean {
   const subpath = workspaceSubpathOf({ specifier });
   if (subpath === TEST_SUPPORT_SUBPATH) return TEST_PATTERN.test(file);
-  return subpath === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || COMPOSITION_ROOTS.includes(file));
+  return subpath === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
 }
 
-export function deepImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+const SCRIPT_RUNNER_TARGET_PATTERN = /(?:tsx|esbuild|bun build)\s+(\S+\.ts)(?=\s|$)/g;
+const WRANGLER_MAIN_PATTERN = /^main\s*=\s*"([^"]+)"/m;
+
+type ManifestEntry = { file: string; text: string };
+
+function binTargetsOf({ bin }: { bin: string | Record<string, string> | undefined }): string[] {
+  if (bin === undefined) return [];
+  if (typeof bin === 'string') return [bin];
+  return Object.values(bin);
+}
+
+function scriptTargetsOf({ scripts }: { scripts: Record<string, string> | undefined }): string[] {
+  if (scripts === undefined) return [];
+  return Object.values(scripts).flatMap((command) =>
+    [...command.matchAll(SCRIPT_RUNNER_TARGET_PATTERN)].flatMap(([, target]) => (target === undefined ? [] : [target])),
+  );
+}
+
+function packageEntriesOf({ file, text }: ManifestEntry): string[] {
+  const manifest = JSON.parse(text) as { main?: string; bin?: string | Record<string, string>; scripts?: Record<string, string> };
+  const targets = [
+    ...(manifest.main === undefined ? [] : [manifest.main]),
+    ...binTargetsOf({ bin: manifest.bin }),
+    ...scriptTargetsOf({ scripts: manifest.scripts }),
+  ];
+  return targets.filter((target) => target.endsWith('.ts')).map((target) => posix.normalize(posix.join(dirname(file), target)));
+}
+
+function wranglerEntriesOf({ file, text }: ManifestEntry): string[] {
+  const { main } = parseToml(text) as { main?: string };
+  return main === undefined ? [] : [posix.normalize(posix.join(dirname(file), main))];
+}
+
+export function compositionRootsOf({
+  manifests,
+  wranglerConfigs,
+}: {
+  manifests: ManifestEntry[];
+  wranglerConfigs: ManifestEntry[];
+}): string[] {
+  const roots = [...manifests.flatMap(packageEntriesOf), ...wranglerConfigs.flatMap(wranglerEntriesOf)];
+  return [...new Set(roots)].sort();
+}
+
+export function deepImportViolationsOf({
+  file,
+  text,
+  compositionRoots,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+}): Violation[] {
   return moduleSpecifiersOf({ file, text })
-    .filter((specifier) => isDeepWorkspaceImport({ specifier }) && !isAllowedDeepImport({ file, specifier }))
+    .filter((specifier) => isDeepWorkspaceImport({ specifier }) && !isAllowedDeepImport({ file, specifier, compositionRoots }))
     .map((specifier) => ({ file, rule: Rule.DeepImportAdaptersOnly, detail: specifier }));
 }
 
@@ -1667,6 +1727,10 @@ export function checkRepository({ root }: { root: string }): Report {
   const systemNames = portSystemNamesOf({ sources });
   const constantNames = constantNamesOf({ sources: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)) });
   const manifests = packageManifestsOf({ root });
+  const compositionRoots = compositionRootsOf({
+    manifests,
+    wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
+  });
   const adapterDirectories = adapterDirectoriesOf({ manifests });
   const violations = [
     ...sources
@@ -1685,7 +1749,17 @@ export function checkRepository({ root }: { root: string }): Report {
     ...sources
       .filter(({ file }) => SOURCE_PATTERN.test(file))
       .flatMap(({ file, text }) =>
-        typeScriptViolationsOf({ file, text, packageDirs, runtimeAllowed, portNames, systemNames, adapterDirectories, domainPortNames }),
+        typeScriptViolationsOf({
+          file,
+          text,
+          packageDirs,
+          runtimeAllowed,
+          portNames,
+          systemNames,
+          adapterDirectories,
+          domainPortNames,
+          compositionRoots,
+        }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
   ];
@@ -1716,6 +1790,7 @@ function typeScriptViolationsOf({
   systemNames,
   adapterDirectories,
   domainPortNames,
+  compositionRoots,
 }: {
   file: string;
   text: string;
@@ -1725,10 +1800,11 @@ function typeScriptViolationsOf({
   systemNames: string[];
   adapterDirectories: string[];
   domainPortNames: string[];
+  compositionRoots: string[];
 }): Violation[] {
   return [
     ...importViolationsOf({ file, text, packageDirs }),
-    ...deepImportViolationsOf({ file, text }),
+    ...deepImportViolationsOf({ file, text, compositionRoots }),
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories }),
     ...sqlNowViolationsOf({ file, text }),
