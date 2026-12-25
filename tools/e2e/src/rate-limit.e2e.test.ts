@@ -2,11 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
+import { DIRECTORY_PREFIX, RATE_LIMIT_WINDOWS_SPANNED, SERVER_ORIGIN, TOKEN_REQUESTS_PER_WINDOW } from './constants';
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const TOKEN_ROUTE = '/token';
-const FLOOD_ATTEMPTS = 80;
+const FLOOD_ATTEMPTS = RATE_LIMIT_WINDOWS_SPANNED * TOKEN_REQUESTS_PER_WINDOW + 1;
 const STATUS_TOO_MANY_REQUESTS = 429;
 const STATUS_SERVICE_UNAVAILABLE = 503;
 const JUNK_FORM = 'grant_type=refresh_token&refresh_token=junk';
