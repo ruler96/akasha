@@ -9,14 +9,14 @@
   {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
-    "detail": "../../../tools/cli/src/session",
+    "detail": "../../../tools/cli/test/fakes/fake-keychain",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
-    "detail": "../../../tools/cli/test/fakes/fake-keychain",
+    "detail": "../../../tools/cli/src/session",
     "area": "server",
     "adr": "0030"
   },
@@ -35,10 +35,24 @@
     "adr": "0030"
   },
   {
+    "file": "libs/store-sqlite/src/boxes-schema.ts",
+    "rule": "sql-now",
+    "detail": "'now'",
+    "area": "store-sqlite",
+    "adr": "0030"
+  },
+  {
     "file": "libs/core/src/clock.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
     "area": "core",
+    "adr": "0030"
+  },
+  {
+    "file": "libs/store-sqlite/src/media-jobs-schema.ts",
+    "rule": "sql-now",
+    "detail": "'now'",
+    "area": "store-sqlite",
     "adr": "0030"
   },
   {
@@ -91,14 +105,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
-    "rule": "locale",
-    "detail": "en",
-    "area": "media-preparer",
-    "adr": "0038",
-    "removedBy": "L6"
-  },
-  {
     "file": "libs/processors/src/external-processors.ts",
     "rule": "locale",
     "detail": "en-US",
@@ -107,24 +113,11 @@
     "removedBy": "L6"
   },
   {
-    "file": "libs/store-sqlite/src/boxes-schema.ts",
-    "rule": "sql-now",
-    "detail": "'now'",
-    "area": "store-sqlite",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/store-sqlite/src/media-jobs-schema.ts",
-    "rule": "sql-now",
-    "detail": "'now'",
-    "area": "store-sqlite",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/docker/scenarios.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
+    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
+    "rule": "locale",
+    "detail": "en",
+    "area": "media-preparer",
+    "adr": "0038",
+    "removedBy": "L6"
   }
 ]
