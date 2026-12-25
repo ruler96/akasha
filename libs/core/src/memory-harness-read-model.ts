@@ -3,7 +3,7 @@ import type { BoxScope } from './types/boxes.types';
 import { HIDDEN_OWNER_NAME } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { EnrichmentStatus, FactStatus, ReviewOrigin } from './graph-enums';
-import type { HarnessReadModel } from './harness-read-model';
+import type { HarnessReadModel } from './harness-read-model-port';
 import type { BoxCount, ProposedCounts, RecentFact } from './types/harness-read-model.types';
 import { isRowInBoxScope } from './memory-box-visibility';
 

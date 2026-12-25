@@ -1,8 +1,6 @@
 import type { EntityScopeRecord, CreateEntityRequest, MergeEntitiesRequest } from './types/entity-repository.types';
 import type { GrantScope } from './types/boxes.types';
-
 import type { EntityCandidate } from './types/entity-pick.types';
-
 import type { WriteOperation } from './types/unit-of-work.types';
 
 export type EntityRepository = {

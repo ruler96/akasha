@@ -2,7 +2,7 @@ import type { BoxRecord } from './boxes';
 import type { GrantScope } from './types/boxes.types';
 import type { Domain, Sensitivity } from './contract';
 import type { EntityCandidate } from './types/entity-pick.types';
-import type { EntityRepository } from './entity-repository';
+import type { EntityRepository } from './entity-repository-port';
 import type { EntityScopeRecord, CreateEntityRequest, MergeEntitiesRequest } from './types/entity-repository.types';
 import { EntityKind, EntityRole } from './graph-enums';
 import { isRowInScope } from './memory-box-visibility';

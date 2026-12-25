@@ -1,6 +1,5 @@
 import type { UnifiedEntityName, AttachEntityNameRequest, EntityAliasMatch } from './types/unified-entity-repository.types';
 import type { GrantScope } from './types/boxes.types';
-
 import type { MergeOrigin, ReviewState } from './graph-enums';
 import type { WriteOperation } from './types/unit-of-work.types';
 

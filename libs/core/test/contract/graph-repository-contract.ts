@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { Domain, RelationKind, Sensitivity } from '../../src/contract';
 import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus, MergeOrigin, ReviewOrigin } from '../../src/graph-enums';
-import type { GraphRepository } from '../../src/graph-repository';
+import type { GraphRepository } from '../../src/graph-repository-port';
 import type { UnitOfWork } from '../../src/types/unit-of-work.types';
 
 const CONTRACT_VALID_FROM = '2026-12-20';

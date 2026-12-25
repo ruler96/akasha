@@ -15,10 +15,3 @@ export type CommandStop =
   | { kind: CommandOutcomeKind.Aborted };
 
 export type CommandOutcome = CommandResult | CommandStop;
-
-export type CommandRunner = (invocation: {
-  program: string;
-  args: string[];
-  input: string | null;
-  signal?: AbortSignal;
-}) => Promise<CommandOutcome>;
