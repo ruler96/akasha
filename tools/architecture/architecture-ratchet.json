@@ -426,12 +426,6 @@
     "count": 2
   },
   {
-    "file": "libs/core/test-support/search-store.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 3
-  },
-  {
     "file": "libs/jev-client/src/adapters/jev-client.ts",
     "rule": "type-file",
     "owner": "P",
