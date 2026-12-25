@@ -10,6 +10,10 @@ export function nodeFetcher(): Fetcher {
   return withTimeoutSignal({ fetcher: fetch, timeoutSignal: nodeTimeoutSignal });
 }
 
+export function systemEnvironment(): NodeJS.ProcessEnv {
+  return process.env;
+}
+
 export function nodeRetryAdapters(): RetryAdapters {
   return { pause: defaultPause, jitter: Math.random, clock: Date.now };
 }

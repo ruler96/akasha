@@ -60,7 +60,10 @@ async function prepare(): Promise<{ questionsPath: string; recordsPath: string; 
 describe('recall-eval commands', () => {
   it('writes the gold file privately and reports the mapped and unmapped counts', async () => {
     const { questionsPath, recordsPath, goldPath } = await prepare();
-    const summary = await runCommand({ argv: ['gold', '--questions', questionsPath, '--records', recordsPath, '--out', goldPath] });
+    const summary = await runCommand({
+      environment: {},
+      argv: ['gold', '--questions', questionsPath, '--records', recordsPath, '--out', goldPath],
+    });
     expect(summary).toBe('questions 3, gold sources mapped 2, unmapped 0, questions without gold 1');
     const lines = (await readFile(goldPath, 'utf8'))
       .trim()
@@ -72,7 +75,7 @@ describe('recall-eval commands', () => {
 
   it('classifies the failures of a trace and prints the summary', async () => {
     const { questionsPath, recordsPath, goldPath } = await prepare();
-    await runCommand({ argv: ['gold', '--questions', questionsPath, '--records', recordsPath, '--out', goldPath] });
+    await runCommand({ environment: {}, argv: ['gold', '--questions', questionsPath, '--records', recordsPath, '--out', goldPath] });
     const tracePath = join(workspace, 'trace.jsonl');
     const scoresPath = join(workspace, 'scores.jsonl');
     const outPath = join(workspace, 'classified.jsonl');
@@ -96,6 +99,7 @@ describe('recall-eval commands', () => {
     );
     await writeFile(scoresPath, jsonLinesOf({ items: [{ id: 'Q1', arm: 'akasha', score: 0, category: 'fact_lookup' }] }));
     const summary = await runCommand({
+      environment: {},
       argv: ['classify', '--trace', tracePath, '--gold', goldPath, '--scores', scoresPath, '--records', recordsPath, '--out', outPath],
     });
     expect(JSON.parse(summary ?? '')).toMatchObject({ failed: 1, byCause: { INDEX: 1 } });
@@ -103,7 +107,7 @@ describe('recall-eval commands', () => {
   });
 
   it('refuses an unknown command and a missing option with the usage', async () => {
-    await expect(runCommand({ argv: ['nope'] })).rejects.toThrow(USAGE);
-    await expect(runCommand({ argv: ['gold'] })).rejects.toThrow(USAGE);
+    await expect(runCommand({ environment: {}, argv: ['nope'] })).rejects.toThrow(USAGE);
+    await expect(runCommand({ environment: {}, argv: ['gold'] })).rejects.toThrow(USAGE);
   });
 });

@@ -1,8 +1,9 @@
+import { systemEnvironment } from './adapters/node-adapters';
 import { runCommand } from './commands';
 
 const FAILURE_EXIT_CODE = 1;
 
-runCommand({ argv: process.argv.slice(2) })
+runCommand({ argv: process.argv.slice(2), environment: systemEnvironment() })
   .then((output) => {
     if (output !== null) process.stdout.write(`${output}\n`);
   })

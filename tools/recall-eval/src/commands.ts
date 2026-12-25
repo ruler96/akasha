@@ -5,7 +5,7 @@ import { withRateLimitRetry } from '@akasha/client';
 import { z } from 'zod';
 import { classifyFailures, scoreSchema, summarizeClassification } from './classify';
 import { ANSWERED_ARM, Command, PASSING_SCORE, SHOWN_RANK_CUTOFF } from './constants';
-import { openGateway } from './environment';
+import { openGateway, type GatewayEnvironment } from './environment';
 import { buildGold, readSourceTexts } from './gold';
 import { jsonLinesOf, prettyJsonOf, readJsonLines, writePrivateFile } from './json-files';
 import { goldSchema, questionSchema, type Question } from './questions';
@@ -50,7 +50,7 @@ async function goldCommand({ argv }: { argv: string[] }): Promise<string> {
   return `questions ${gold.length}, gold sources mapped ${mapped}, unmapped ${unmapped}, questions without gold ${gold.filter((entry) => entry.goldSourceIds.length === 0).length}`;
 }
 
-async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
+async function searchCommand({ argv, environment }: { argv: string[]; environment: GatewayEnvironment }): Promise<string> {
   const { values } = parseArgs({
     args: argv,
     options: {
@@ -64,7 +64,7 @@ async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
   const questions = await questionsOf({ paths: values.questions === undefined ? [] : values.questions });
   const gold = await readJsonLines({ path: resolve(required({ value: values.gold })), schema: goldSchema });
   const gateway = openGateway({
-    environment: process.env,
+    environment,
     sessionPath: values.session === undefined ? null : resolve(values.session),
     fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     clock: nodeRetryAdapters().clock,
@@ -76,14 +76,14 @@ async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
   return `evaluated ${report.evaluated} questions, wrote ${EVAL_JSON_FILE} and ${EVAL_MARKDOWN_FILE} to ${directory}`;
 }
 
-async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string | null> {
+async function traceProxyCommand({ argv, environment }: { argv: string[]; environment: GatewayEnvironment }): Promise<string | null> {
   const { values } = parseArgs({
     args: argv,
     options: { port: { type: 'string' }, log: { type: 'string' }, session: { type: 'string' } },
     strict: true,
   });
   const gateway = openGateway({
-    environment: process.env,
+    environment,
     sessionPath: resolve(required({ value: values.session })),
     fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     clock: nodeRetryAdapters().clock,
@@ -134,11 +134,11 @@ async function classifyCommand({ argv }: { argv: string[] }): Promise<string> {
   return prettyJsonOf({ value: summarizeClassification({ classified }) });
 }
 
-export async function runCommand({ argv }: { argv: string[] }): Promise<string | null> {
+export async function runCommand({ argv, environment }: { argv: string[]; environment: GatewayEnvironment }): Promise<string | null> {
   const [command, ...rest] = argv;
   if (command === Command.Gold) return goldCommand({ argv: rest });
-  if (command === Command.Search) return searchCommand({ argv: rest });
-  if (command === Command.TraceProxy) return traceProxyCommand({ argv: rest });
+  if (command === Command.Search) return searchCommand({ argv: rest, environment });
+  if (command === Command.TraceProxy) return traceProxyCommand({ argv: rest, environment });
   if (command === Command.Classify) return classifyCommand({ argv: rest });
   throw new Error(USAGE);
 }

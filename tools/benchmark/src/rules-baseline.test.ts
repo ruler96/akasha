@@ -6,7 +6,7 @@ import { RULES_REFERENCE_PATH } from './paths';
 import { buildRulesBaselineReport } from './rules-baseline';
 
 describe('rules baseline', () => {
-  const report = buildRulesBaselineReport({ golds: loadGold() });
+  const report = buildRulesBaselineReport({ golds: loadGold(), clock: { now: () => 0 } });
   const recorded = JSON.parse(readFileSync(RULES_REFERENCE_PATH, 'utf8')) as typeof report;
 
   it('reproduces the quality and dangerous errors recorded in results/rules.json', () => {

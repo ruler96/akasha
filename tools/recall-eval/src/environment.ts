@@ -5,7 +5,7 @@ import { fileTokenSource, staticTokenSource } from './token-source';
 
 type GatewayVariable = EnvironmentVariable.Url | EnvironmentVariable.Token;
 
-type GatewayEnvironment = Partial<Record<GatewayVariable, string>>;
+export type GatewayEnvironment = Partial<Record<GatewayVariable, string>>;
 
 function requiredVariable({ environment, variable }: { environment: GatewayEnvironment; variable: GatewayVariable }): string {
   const value = environment[variable];

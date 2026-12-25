@@ -1,4 +1,9 @@
+import { systemClock, type Clock } from '@akasha/core';
 import type { HttpFetch } from '../http-port';
+
+export function systemClockOf(): Clock {
+  return systemClock;
+}
 
 export function nodeFetcher(): HttpFetch {
   return fetch;

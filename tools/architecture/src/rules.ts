@@ -156,6 +156,7 @@ const COMPOSITION_ROOTS = [
   'apps/media-container/e2e/run.ts',
   'apps/media-container/e2e/tool-limits.ts',
   'apps/media-container/e2e/tool-limits-probe.ts',
+  'tools/recall-eval/src/main.ts',
 ];
 const ADAPTER_IMPORT_ROOTS = [
   ...COMPOSITION_ROOTS,
@@ -164,6 +165,7 @@ const ADAPTER_IMPORT_ROOTS = [
   'tools/benchmark/src/run-model-benchmark.ts',
   'tools/benchmark/src/run-chunk-kind-benchmark.ts',
   'tools/benchmark/src/run-verifier-benchmark.ts',
+  'tools/benchmark/src/run-rules-baseline.ts',
 ];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/', 'tools/benchmark/src/', 'tools/recall-eval/src/', 'tools/docs-check/src/'];
 const SYSTEM_EXPORT_PATTERN = /^export (?:const|function) (system[A-Z]\w*)\b/gm;

@@ -263,13 +263,6 @@
     "removedBy": "none: the rule constant"
   },
   {
-    "file": "tools/benchmark/src/rules-baseline.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
     "file": "tools/cli/docker/run-matrix.ts",
     "rule": "system-default",
     "detail": "systemClock",
@@ -331,13 +324,6 @@
     "rule": "processor",
     "detail": "@akasha/jev-client",
     "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/commands.ts",
-    "rule": "forbidden-api",
-    "detail": "process.env",
-    "area": "recall-eval",
     "adr": "0030"
   }
 ]
