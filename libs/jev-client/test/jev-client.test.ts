@@ -5,13 +5,13 @@ import {
   domainQuestionId,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   JEV_RESPONSE_MAX_BYTES,
-  JevQuestion,
   JevResponseOversizedError,
   TypeSafeStatusError,
   decisionWithRefusalRetry,
   runJev,
   typeSafeTransportOf,
 } from '../src/index';
+import { JevQuestion } from '../src/jev-enums';
 import {
   Clock,
   Domain,
