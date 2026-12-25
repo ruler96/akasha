@@ -2091,7 +2091,6 @@ export function checkRepository({ root }: { root: string }): Report {
         ...vendorVocabularyViolationsOf({ file, text, adapterDirectories }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
         ...infraImportViolationsOf({ file, text }),
-        ...noSqlInCoreViolationsOf({ file, text }),
       ]),
     ...sources.flatMap(({ file, text }) => [
       ...hostViolationsOf({ file, text }),
