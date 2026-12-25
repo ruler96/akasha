@@ -24,6 +24,7 @@ import {
   hostViolationsOf,
   vendorHostViolationsOf,
   handoffAttachmentIsolationViolationsOf,
+  deepImportViolationsOf,
   importViolationsOf,
   statementImportViolationsOf,
   manifestViolationsOf,
@@ -70,6 +71,59 @@ type RatchetEntryFile = { file: string; rule: string; owner: string; count: numb
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
 }
+
+describe('deep import adapters only rule', () => {
+  const ADAPTERS_SUBPATH = "import { x } from '@akasha/jev-client/adapters';";
+  const SOURCE_SUBPATH = "import { z } from '@akasha/jev-client/src/z';";
+
+  it('allows the adapters subpath of a package from an adapters folder of a tool', () => {
+    expect(deepImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text: ADAPTERS_SUBPATH })).toEqual([]);
+  });
+
+  it('flags the adapters subpath of a package from tool business code', () => {
+    expect(deepImportViolationsOf({ file: 'tools/cli/src/business.ts', text: ADAPTERS_SUBPATH }).length).toBe(1);
+  });
+
+  it('flags a deep source import of a package from an app', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: SOURCE_SUBPATH }).length).toBe(1);
+  });
+
+  it('flags the adapters subpath of a package from app business code', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: ADAPTERS_SUBPATH }).length).toBe(1);
+  });
+
+  it('allows the adapters subpath of a package from a composition root', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/index.ts', text: ADAPTERS_SUBPATH })).toEqual([]);
+  });
+
+  it('flags a deep source import of a package from a lib adapter', () => {
+    expect(deepImportViolationsOf({ file: 'libs/client/src/adapters/planted.ts', text: SOURCE_SUBPATH }).length).toBe(1);
+  });
+
+  it('allows the test-support subpath of a package from a test file', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'libs/store-sqlite/test/sql-search-store.test.ts',
+        text: "import { describeSearchStoreContract } from '@akasha/core/test-support';",
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags the test-support subpath of a package from business code', () => {
+    expect(
+      deepImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { describeSearchStoreContract } from '@akasha/core/test-support';",
+      }).length,
+    ).toBe(1);
+  });
+
+  it('reports the rule name and the specifier', () => {
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text: SOURCE_SUBPATH })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.DeepImportAdaptersOnly, detail: '@akasha/jev-client/src/z' },
+    ]);
+  });
+});
 
 describe('import direction rule', () => {
   it('flags libs/core importing another workspace package', () => {
