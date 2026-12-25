@@ -1,10 +1,7 @@
 import type { SqlParameter } from '@akasha/core';
+import type { RowsRequest, RowsBrain } from './types/rows-route.types';
 
 const ROWS_ROUTE = '/e2e/rows';
-
-type RowsRequest = { ownerId: string; sql: string; params: SqlParameter[] };
-
-export type RowsBrain = { rows: (input: { sql: string; params: SqlParameter[] }) => Promise<Record<string, unknown>[]> };
 
 export async function routedResponseOf<Env extends Cloudflare.Env>({
   request,

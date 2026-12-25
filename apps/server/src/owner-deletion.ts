@@ -1,56 +1,13 @@
 import type { Clock } from '@akasha/core';
-import { type OwnerRecord } from './directory';
+import { type OwnerRecord } from './types/directory.types';
 import { OwnerDeletionRefusal } from './enums';
-import type { ServerStores } from './server-stores';
+import { type ServerStores } from './types/server-stores.types';
 import { instantOf } from './time';
+import type { OwnerDeletionCounts, OwnerDeletionResult } from './types/owner-deletion.types';
 
 const NOTHING_LEFT = 0;
 const BRAIN_NOT_ERASED_MESSAGE = 'Owner brain still holds sources after the erase; run the deletion again';
 const OWNER_ROW_NOT_DELETED_MESSAGE = 'Owner row was not deleted; the owner is no longer suspended or was already deleted';
-
-export type OwnerDirectoryCounts = {
-  passkeys: number;
-  invites: number;
-  connectionBoxes: number;
-  boxApprovals: number;
-  spentRefreshTokens: number;
-  challenges: number;
-};
-
-export type OwnerDeletionCounts = OwnerDirectoryCounts & {
-  brainSources: number;
-  mediaPreparations: number;
-  storedObjects: number;
-  oauthKeys: number;
-};
-
-export type OwnerDeletionStore = {
-  countOwnerDirectoryRows: ({ ownerId }: { ownerId: string }) => Promise<OwnerDirectoryCounts>;
-  deleteDirectoryRows: ({ ownerId }: { ownerId: string }) => Promise<void>;
-  deleteOwnerRow: ({ ownerId }: { ownerId: string }) => Promise<boolean>;
-  startOwnerDeletionAudit: ({ ownerId, removed, at }: { ownerId: string; removed: string; at: string }) => Promise<number>;
-  finishOwnerDeletionAudit: ({ auditId, at }: { auditId: number; at: string }) => Promise<void>;
-};
-
-export type OauthStateStore = {
-  keysOf: ({ ownerId }: { ownerId: string }) => Promise<string[]>;
-  deleteAll: ({ ownerId }: { ownerId: string }) => Promise<number>;
-};
-
-export type BrainDeletionStore = {
-  sourceCount: ({ ownerId }: { ownerId: string }) => Promise<number>;
-  mediaSha256s: ({ ownerId }: { ownerId: string }) => Promise<string[]>;
-  destroyPreparations: ({ ownerId, sha256s }: { ownerId: string; sha256s: string[] }) => Promise<void>;
-  erase: ({ ownerId }: { ownerId: string }) => Promise<void>;
-};
-
-export type OwnerDeletionStores = {
-  rows: OwnerDeletionStore;
-  oauthState: OauthStateStore;
-  brain: BrainDeletionStore;
-};
-
-export type OwnerDeletionResult = { refusal: OwnerDeletionRefusal; counts: null } | { refusal: null; counts: OwnerDeletionCounts };
 
 function refusalOf({ owner, confirmation }: { owner: OwnerRecord | null; confirmation: string }): OwnerDeletionRefusal | null {
   if (owner === null) return OwnerDeletionRefusal.NotFound;

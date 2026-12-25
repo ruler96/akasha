@@ -1,4 +1,4 @@
-import type { NewPasskey, PasskeyRecord } from './directory';
+import { type NewPasskey, type PasskeyRecord } from './types/directory.types';
 import type { authenticationResponseSchema, registrationResponseSchema } from './passkey-schemas';
 import type { z } from 'zod';
 

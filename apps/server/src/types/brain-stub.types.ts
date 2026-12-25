@@ -1,4 +1,4 @@
-import type { BrainPort } from './brain-core';
+import { type BrainPort } from './brain-core.types';
 
 export type BrainStub = Pick<
   BrainPort,

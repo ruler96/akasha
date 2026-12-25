@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { ChallengeKind } from './enums';
 import { utf8OfBase64Url } from './base64-url';
+import type { ChallengeRecord, ChallengeStore } from './types/challenges.types';
 
 const challengeRowSchema = z.object({
   kind: z.enum(ChallengeKind),
@@ -12,17 +13,6 @@ const challengeRowSchema = z.object({
 });
 
 const clientDataSchema = z.object({ challenge: z.string().min(1) });
-
-export type ChallengeRecord = { kind: ChallengeKind; binding: string; ownerId: string | null; displayName: string | null };
-
-export type ChallengeInsert = { challenge: string; details: ChallengeRecord; now: string; expiresAt: string };
-
-export type ChallengeConsume = { challenge: string; now: string };
-
-export type ChallengeStore = {
-  insert(input: ChallengeInsert): Promise<void>;
-  consume(input: ChallengeConsume): Promise<unknown>;
-};
 
 export async function saveChallenge({
   store,

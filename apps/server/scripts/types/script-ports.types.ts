@@ -1,5 +1,5 @@
-import type { Deadline, Pause, SqlDatabase, Stopwatch } from '@akasha/core';
-import type { Fetcher } from '@akasha/client';
+import { type Deadline, type Pause, type SqlDatabase, type Stopwatch } from '@akasha/core';
+import { type Fetcher } from '@akasha/client';
 
 export type FileRunner = {
   run: ({ command, args, directory }: { command: string; args: string[]; directory: string }) => Promise<{ stdout: string }>;

@@ -11,10 +11,11 @@ import type {
   UserLocale,
 } from '@akasha/core';
 import { applyBrainSchema, BRAIN_MIGRATIONS } from '@akasha/store-sqlite';
-import type { AccountCapabilityPort, ConnectionCapabilityPort } from '../capabilities';
-import type { BrainCore, BrainGrant, BrainPort, BrainRuntime } from '../brain-core';
-import type { MediaAlarmDependencies } from '../brain-dependencies';
-import type { MediaVerifier } from '../media-extraction-runner';
+import { type AccountCapabilityPort, type ConnectionCapabilityPort } from '../types/capabilities.types';
+import type { BrainCore } from '../brain-core';
+import { type BrainGrant, type BrainPort, type BrainRuntime } from '../types/brain-core.types';
+import { type MediaAlarmDependencies } from '../types/brain-dependencies.types';
+import { type MediaVerifier } from '../types/media-extraction-runner.types';
 import { createDurableDatabase } from './durable-sql-database';
 
 export class DurableBrainStore extends DurableObject<Cloudflare.Env> implements BrainPort {
