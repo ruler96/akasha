@@ -1,47 +1,29 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Domain, systemClock, VerificationLanguage, VERIFICATION_QUESTION_TEXTS } from '@akasha/core';
-import {
-  buildJevBody,
-  decideByJev,
-  JevQuestion,
-  domainQuestionId,
-  runJev,
-  typeSafeTransportOf,
-  verificationRequestCostUsd,
-} from '@akasha/jev-client';
+import { Domain, systemClock, VerificationLanguage, type VerificationAnswerCaller } from '@akasha/core';
+import { JEV_DOMAIN_QUESTION_PREFIX, JevQuestion, JevQuestionType } from '@akasha/jev-client';
+import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from '../budget';
 import { ModelOrigin, BenchmarkModel } from '../constants';
 import { loadGold } from '../input';
-import {
-  formatVerifierComparison,
-  verifierRowName,
-  loadModelGatewayRows,
-  runVerifierBenchmark,
-  type VerifierPort,
-} from '../verifier-benchmark';
+import { formatVerifierComparison, verifierRowName, loadModelGatewayRows, runVerifierBenchmark } from '../verifier-benchmark';
 import type { BenchmarkRow } from '../model-benchmark';
 import { required } from '../required';
 
 const TOKENS_PER_RESPONSE = 1000;
 const COST_PER_RESPONSE_USD = (TOKENS_PER_RESPONSE * 0.042) / 1_000_000;
 
-function verifierPortWith({ fetcher }: { fetcher: typeof fetch }): VerifierPort {
-  return {
-    callVerifier: ({ text, language }) =>
-      runJev({
-        body: buildJevBody({ text, questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
-        key: 'test-key',
-        transport: typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
-        recordPaidCall: async () => undefined,
-      }),
-    estimateUsd: ({ text, language }) =>
-      verificationRequestCostUsd({ texts: [text], questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
-    decide: decideByJev,
-  };
+function verifierCallerWith({ fetcher }: { fetcher: typeof fetch }): VerificationAnswerCaller {
+  return typeSafeAnswerCallerOf({
+    keyOf: () => 'test-key',
+    url: VERIFIER_SYSTEM_ONE_URL,
+    clock: systemClock,
+    fetcher,
+    recordPaidCall: async () => undefined,
+  });
 }
 
 function temporaryBudget({ limitUsd }: { limitUsd: number }) {
@@ -50,15 +32,17 @@ function temporaryBudget({ limitUsd }: { limitUsd: number }) {
 
 function verifierResponse({ complete }: { complete: boolean }): string {
   const answers = {
-    ...Object.fromEntries(Object.values(Domain).map((domain) => [domainQuestionId({ domain }), { type: 'noul', noul: 0.1 }])),
+    ...Object.fromEntries(
+      Object.values(Domain).map((domain) => [`${JEV_DOMAIN_QUESTION_PREFIX}${domain}`, { type: JevQuestionType.Noul, noul: 0.1 }]),
+    ),
     [JevQuestion.Sensitivity]: {
-      type: 'choice',
+      type: JevQuestionType.Choice,
       choice: 'intimate',
       confidence: 1,
       probabilities: { public: 0, personal: 0, intimate: 1, secret: 0 },
     },
-    [JevQuestion.Injection]: { type: 'noul', noul: 0.9 },
-    [JevQuestion.Commitment]: { type: 'noul', noul: 0.9 },
+    [JevQuestion.Injection]: { type: JevQuestionType.Noul, noul: 0.9 },
+    [JevQuestion.Commitment]: { type: JevQuestionType.Noul, noul: 0.9 },
   };
   const delivered = complete ? answers : { ...answers, [JevQuestion.Injection]: undefined };
   return JSON.stringify({ model: 'jev-1.14.0', answers: delivered, usage: { input_tokens: TOKENS_PER_RESPONSE, output_tokens: 10 } });
@@ -104,7 +88,7 @@ describe('runVerifierBenchmark', () => {
       golds,
       language: VerificationLanguage.Portuguese,
       budget,
-      verifier: verifierPortWith({ fetcher }),
+      verifier: verifierCallerWith({ fetcher }),
     });
     expect(bodies).toHaveLength(golds.length);
     expect(JSON.parse(required({ value: bodies[0], name: 'first body' })).state).toBe(
@@ -125,7 +109,7 @@ describe('runVerifierBenchmark', () => {
       golds,
       language: VerificationLanguage.English,
       budget: temporaryBudget({ limitUsd: 1 }),
-      verifier: verifierPortWith({ fetcher }),
+      verifier: verifierCallerWith({ fetcher }),
     });
     expect(run.row.invalidJson).toBe(golds.length);
     expect(run.items.every((item) => item.invalid)).toBe(true);
@@ -138,7 +122,7 @@ describe('runVerifierBenchmark', () => {
         golds,
         language: VerificationLanguage.Portuguese,
         budget: temporaryBudget({ limitUsd: 1e-9 }),
-        verifier: verifierPortWith({ fetcher }),
+        verifier: verifierCallerWith({ fetcher }),
       }),
     ).rejects.toThrow(BudgetExhaustedError);
     expect(bodies).toHaveLength(0);

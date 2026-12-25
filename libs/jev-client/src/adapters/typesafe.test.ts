@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildJevBody } from './jev';
 import { VerificationLanguage, VERIFICATION_QUESTION_TEXTS } from '@akasha/core';
-import { JevQuestion } from './jev-enums';
+import { JevQuestion } from '../constants';
 import { estimateJevCostUsd, parseJevResponse } from './typesafe';
 import { jevCostUsd } from './typesafe';
 

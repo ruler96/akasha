@@ -1,8 +1,10 @@
 import { JEV_ERROR_EXCERPT_MAX_LENGTH } from '../constants';
-import { decisionWithRefusalRetry, type JevTransport } from './jev-client';
+import { decisionWithRefusalRetry, runJev, type JevTransport } from './jev-client';
+import { buildJevBody, decideByJev } from './jev';
 import { failureKindOfError } from './jev-failure';
 import { TypeSafeStatusError } from './typesafe';
-import { verificationRequestCostUsd } from './verification-cost';
+import { estimateVerifyUsd, verificationRequestCostUsd, type VerifiableItem } from './verification-cost';
+import { z } from 'zod';
 import {
   VerificationVerdictStatus,
   ProviderFailureKind,
@@ -20,6 +22,8 @@ import {
   type Clock,
   VERIFICATION_QUESTION_TEXTS,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  VerificationDecodeStatus,
+  type VerificationAnswerCaller,
 } from '@akasha/core';
 
 export function typeSafeVerifierOf({
@@ -126,4 +130,44 @@ function detailOf({ error }: { error: unknown }): string | null {
   if (!(error instanceof TypeSafeStatusError)) return null;
   if (error.detail === null) return null;
   return sanitizeTextOf({ text: sliceTextOf({ text: error.detail, length: JEV_ERROR_EXCERPT_MAX_LENGTH }) });
+}
+
+export function typeSafeAnswerCallerOf({
+  keyOf,
+  url,
+  clock,
+  fetcher,
+  recordPaidCall,
+}: {
+  keyOf: () => string;
+  url: string;
+  clock: Clock;
+  fetcher: typeof fetch;
+  recordPaidCall: PaidCallRecorder;
+}): VerificationAnswerCaller {
+  return {
+    call: async ({ text, language }) => {
+      const response = await runJev({
+        body: buildJevBody({ text, questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
+        key: keyOf(),
+        transport: { url, clock, fetcher },
+        recordPaidCall,
+      });
+      return { answers: response.answers, costUsd: response.costUsd, durationMs: response.durationMs };
+    },
+    estimateCostUsd: ({ text, language }) =>
+      verificationRequestCostUsd({ texts: [text], questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
+    decode: ({ answers }) => {
+      try {
+        return { status: VerificationDecodeStatus.Decoded, decision: decideByJev({ answers }) };
+      } catch (error) {
+        if (!(error instanceof z.ZodError)) throw error;
+        return { status: VerificationDecodeStatus.Undecodable, detail: error.message };
+      }
+    },
+  };
+}
+
+export function typeSafeVerifyCostEstimatorOf(): ({ items }: { items: VerifiableItem[] }) => number {
+  return ({ items }) => estimateVerifyUsd({ items });
 }
