@@ -1,6 +1,6 @@
 import { testWorker } from './adapters/test-worker';
 import { type Fetcher, oauthClientOf } from '@akasha/client';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
@@ -9,7 +9,6 @@ import { nextClientAddress, obtainToken, ORIGIN_ADDRESS, refreshToken } from './
 import { primaryOwner } from './owners';
 
 const HOST = 'localhost:8787';
-const STATUS_BAD_REQUEST = 400;
 const passThroughLock: SessionLock = { run: (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
 const workerFetcher: Fetcher = (input, init) => {
@@ -34,6 +33,6 @@ describe('CLI session against the worker', () => {
       clock: () => 0,
     });
     const reuse = await refreshToken({ clientId, refreshToken: issuedRefreshToken });
-    expect(reuse.status).toBe(STATUS_BAD_REQUEST);
+    expect(reuse.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
   });
 });
