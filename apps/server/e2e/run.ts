@@ -8,139 +8,99 @@ import { promisify } from 'node:util';
 import { freePortFinderOf } from '@akasha/free-port';
 import {
   AgentRole,
-  Domain,
   ImportOutcome,
-  NotImportedReason,
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NO_READABLE_TEXT_REASON,
   MediaJobStatus,
   MediaType,
-  Sensitivity,
   systemClock,
   Tool,
   type SearchOutcome,
 } from '@akasha/core';
 import { httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
+import {
+  ANIMATED_GIF_FIXTURE,
+  ANIMATED_GIF_FRAME_COUNT,
+  ANIMATED_GIF_TOTAL_FRAMES,
+  BATCHED_FIXTURE,
+  BATCHED_SCANNED_PAGE_COUNT,
+  BOX,
+  COLORS_GIF_FIXTURE,
+  COLORS_GIF_FRAME_COUNT,
+  DESCENDANT_SOURCES_SQL,
+  E2E_DIRECTORY,
+  EVENT_DATA_PREFIX,
+  FIXTURES_FLAG,
+  FIXTURE_FILES,
+  type FileReport,
+  type Fixture,
+  INLINE_LABEL_SUFFIX,
+  INTAKE_BLANK_BYTES,
+  INTAKE_BLANK_MIME,
+  INTAKE_BLANK_REFERENCE,
+  INTAKE_UNSUPPORTED_BYTES,
+  INTAKE_UNSUPPORTED_MIME,
+  INTAKE_UNSUPPORTED_REFERENCE,
+  type IntakeContract,
+  JPEG_MIME,
+  JSON_TYPE,
+  KEEP_FLAG,
+  KIBIBYTE,
+  MANIFEST_FILE_NAME,
+  MARKER_TERM,
+  MEBIBYTE,
+  MILLISECONDS_PER_SECOND,
+  MIXED_FIXTURE,
+  MIXED_SCANNED_PAGE_COUNT,
+  MPEG_AUDIO_MIME,
+  type ManifestEntry,
+  type MediaFixture,
+  NOT_IMPORTED_FILE_NAME,
+  NOT_IMPORTED_MIME,
+  NOT_IMPORTED_REASON,
+  NOT_IMPORTED_SHA256,
+  NOT_IMPORTED_SIZE,
+  ONLY_FLAG,
+  ORIGINAL_DATE,
+  PART_SEARCH_LIMIT,
+  PNG_MIME,
+  REPOSITORY_DIRECTORY,
+  SAMPLE_INTERVAL_MILLISECONDS,
+  SCANNED_IN_ZIP_FIXTURE,
+  SCANNED_LONG_FIXTURE,
+  SCANNED_LONG_PAGE_COUNT,
+  SCANNED_LONG_PDF_FILE,
+  SEARCH_LIMIT,
+  SERVER_DIRECTORY,
+  SERVER_START_ATTEMPTS,
+  SPEECH_AAC_FIXTURE,
+  STATE_PREFIX,
+  STATUS_POLL_ATTEMPTS,
+  STATUS_POLL_MILLISECONDS,
+  STAT_UNITS,
+  TEXT_LAYER_FIXTURE,
+  TEXT_LAYER_MIN_PARTS,
+  TOTALITY_FLAG,
+  TOTALITY_MANIFEST_FILE_NAME,
+  type Toolbox,
+  type TotalityEntry,
+  VOICE_NOTE_FIXTURE,
+  VOICE_NOTE_SPEECH_CHUNK_COUNT,
+  WORKERD_COMMAND,
+} from './run-constants';
 
 const httpFetch = httpFetchOf();
+
 const pause = pauseOf();
+
 const pauseSignal = new AbortController().signal;
+
 const execute = promisify(execFile);
 
 const [PORT, INSPECTOR_PORT] = await freePortFinderOf().freePorts({ count: 2 });
+
 const ORIGIN = `http://localhost:${PORT}`;
-const SERVER_DIRECTORY = resolve(import.meta.dirname, '..');
-const E2E_DIRECTORY = import.meta.dirname;
-const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
-const FIXTURES_FLAG = '--fixtures';
-const ONLY_FLAG = '--only';
-const TEXT_LAYER_FIXTURE = 'text-layer.pdf';
-const MIXED_FIXTURE = 'mixed.pdf';
-const TEXT_LAYER_MIN_PARTS = 50;
-const MIXED_SCANNED_PAGE_COUNT = 4;
-const BATCHED_FIXTURE = 'batched.pdf';
-const BATCHED_SCANNED_PAGE_COUNT = 105;
-const SCANNED_LONG_FIXTURE = 'scanned-long.pdf';
-const SCANNED_LONG_PAGE_COUNT = 105;
-const VOICE_NOTE_FIXTURE = 'voice-note.aac';
-const SPEECH_AAC_FIXTURE = 'fala.aac';
-const VOICE_NOTE_SPEECH_CHUNK_COUNT = 1;
-const MPEG_AUDIO_MIME = 'audio/mpeg';
-const SCANNED_IN_ZIP_FIXTURE = 'scanned-in-zip.zip';
-const SCANNED_LONG_PDF_FILE = 'scanned-long.pdf';
-const ANIMATED_GIF_FIXTURE = 'animated.gif';
-const ANIMATED_GIF_FRAME_COUNT = 12;
-const ANIMATED_GIF_TOTAL_FRAMES = 45;
-const COLORS_GIF_FIXTURE = 'colors.gif';
-const COLORS_GIF_FRAME_COUNT = 3;
-const PNG_MIME = 'image/png';
-const JPEG_MIME = 'image/jpeg';
-const PART_SEARCH_LIMIT = 100;
-const KEEP_FLAG = '--keep';
-const TOTALITY_FLAG = '--totality';
-const DESCENDANT_SOURCES_SQL = `WITH RECURSIVE descendants(id) AS (
-  SELECT id FROM sources WHERE part_of_source_id = ?
-  UNION SELECT s.id FROM sources s JOIN descendants d ON s.part_of_source_id = d.id
-) SELECT id FROM descendants`;
-const TOTALITY_MANIFEST_FILE_NAME = 'totality-manifest.json';
-const INLINE_LABEL_SUFFIX = ' (inline text)';
-const INTAKE_UNSUPPORTED_MIME = 'font/woff2';
-const INTAKE_UNSUPPORTED_BYTES = Buffer.from('font');
-const INTAKE_BLANK_MIME = 'text/plain';
-const INTAKE_BLANK_BYTES = Buffer.from(' \n\t ');
-const INTAKE_UNSUPPORTED_REFERENCE = 'e2e-intake-unsupported';
-const INTAKE_BLANK_REFERENCE = 'e2e-intake-blank';
-const NOT_IMPORTED_FILE_NAME = 'foto-e2e.heic';
-const NOT_IMPORTED_MIME = 'image/heic';
-const NOT_IMPORTED_SIZE = 2048;
-const NOT_IMPORTED_REASON = NotImportedReason.NotSupportedYet;
-const NOT_IMPORTED_SHA256 = createHash('sha256').update(NOT_IMPORTED_FILE_NAME).digest('hex');
-const MANIFEST_FILE_NAME = 'manifest.json';
-const STATE_PREFIX = 'akasha-e2e-';
-const SAMPLE_INTERVAL_MILLISECONDS = 1000;
-const STATUS_POLL_MILLISECONDS = 1000;
-const SERVER_START_ATTEMPTS = 180;
-const STATUS_POLL_ATTEMPTS = 1800;
-const MEBIBYTE = 1024 * 1024;
-const KIBIBYTE = 1024;
-const MILLISECONDS_PER_SECOND = 1000;
-const STAT_UNITS: Record<string, number> = { B: 1 / MEBIBYTE, KiB: 1 / KIBIBYTE, MiB: 1, GiB: KIBIBYTE };
-const WORKERD_COMMAND = 'workerd';
-const BOX = { slug: 'e2e', name: 'E2E', domain: Domain.Work, sensitivity: Sensitivity.Personal };
-const ORIGINAL_DATE = '2026-03-04';
-const MARKER_TERM = 'extrato';
-const SEARCH_LIMIT = 50;
-const JSON_TYPE = 'application/json';
-const EVENT_DATA_PREFIX = 'data:';
-
-type ManifestEntry = { file: string; mime: string; size: number };
-
-type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
-
-type Fixture = {
-  sourceType: MediaType;
-  file: string | null;
-  mime: string;
-  size: number;
-  sha256: string | null;
-  lastPartTerm?: string;
-};
-
-type MediaFixture = Fixture & { file: string; sha256: string };
-
-type Toolbox = { call: (input: { name: string; args: Record<string, unknown> }) => Promise<unknown>; ownerId: string };
-
-type FileReport = {
-  file: string;
-  sourceType: MediaType;
-  size: number;
-  importToDoneSeconds: number;
-  renditions: number;
-  statuses: Record<string, number>;
-  preparation: string;
-  searchVerified: boolean;
-  parts: number;
-  partSearchVerified: boolean;
-  lastPartSearchVerified: boolean | null;
-  renditionMimes: Record<string, number>;
-  jobReasons: Record<string, string>;
-  workerPeakMebibytes: number;
-  containerPeakMebibytes: number;
-};
-
-const FIXTURE_FILES = [
-  'video-speech.mp4',
-  'screen-silent.mp4',
-  'scanned.pdf',
-  'photo.heic',
-  'noise-25mb.png',
-  'audio-40min.wav',
-  TEXT_LAYER_FIXTURE,
-  MIXED_FIXTURE,
-  BATCHED_FIXTURE,
-  SCANNED_LONG_FIXTURE,
-];
 
 function flagValue({ flag }: { flag: string }): string {
   const index = process.argv.indexOf(flag);
@@ -410,14 +370,6 @@ async function importFixture({ toolbox, fixture }: { toolbox: Toolbox; fixture: 
   if (result === undefined || result.sourceId === null) throw new Error(`Import of ${label} failed: ${result?.reason}`);
   return result.sourceId;
 }
-
-type IntakeContract = {
-  unsupportedSha256: string;
-  outcome: string;
-  sourceId: string | null;
-  refusedMedia: { sha256: string; reason: string }[];
-  blankJobs: { status: string; reason: string | null }[];
-};
 
 async function putBytes({ bytes, mime, accessToken }: { bytes: Buffer; mime: string; accessToken: string }): Promise<string> {
   const sha256 = createHash('sha256').update(bytes).digest('hex');
