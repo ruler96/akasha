@@ -12,12 +12,11 @@ import {
   systemClock,
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
-import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
-import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
+import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledger';
+import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
-import { ConfigurationError } from '../src/configuration';
-import { typeSafeJevVerifier } from '../src/adapters/typesafe-jev-verifier-adapter';
-import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
+import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
+import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../typesafe-fake';
 
 const STATUS_OK = 200;
 const SPEND_CAP_USD = 5;
@@ -38,11 +37,11 @@ const ANSWERED = { answers: FAKE_JEV_ANSWERS, usage: { input_tokens: 1, output_t
 
 function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: typeof fetch }): Verifier {
   return withSpendCap({
-    verifier: typeSafeJevVerifier({
+    verifier: sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
     }),
     spend: {
       ledger,
@@ -54,15 +53,15 @@ function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: t
   });
 }
 
-describe('typeSafeJevVerifier', () => {
+describe('sourceVerifierOf', () => {
   it('fails with NotConfigured and calls nothing when there is no key', async () => {
     const fetcher = vi.fn();
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
       transportOf: () =>
-        typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+        typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -82,10 +81,10 @@ describe('typeSafeJevVerifier', () => {
       .fn()
       .mockResolvedValueOnce(new Response('slow down', { status: STATUS_RATE_LIMITED, headers: { 'retry-after': '2' } }))
       .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK })) as unknown as typeof fetch;
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
       pause: async ({ milliseconds }) => {
         waits.push(milliseconds);
       },
@@ -119,10 +118,10 @@ describe('typeSafeJevVerifier', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }))
       .mockResolvedValueOnce(new Response('{}', { status: STATUS_RATE_LIMITED }))
       .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK })) as unknown as typeof fetch;
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
       recordPaidCall: async ({ costUsd }) => {
         recordedCosts.push(costUsd);
       },
@@ -132,14 +131,14 @@ describe('typeSafeJevVerifier', () => {
   });
 
   it('decides from the answers of a successful call', async () => {
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       transportOf: () =>
         typeSafeTransportOf({
           clock: systemClock,
-          url: TYPESAFE_SYSTEM_ONE_URL,
+          url: VERIFIER_SYSTEM_ONE_URL,
           fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }),
         }),
     }).verify({
@@ -153,14 +152,14 @@ describe('typeSafeJevVerifier', () => {
   });
 
   it('maps a rate limit to RateLimited', async () => {
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       transportOf: () =>
         typeSafeTransportOf({
           clock: systemClock,
-          url: TYPESAFE_SYSTEM_ONE_URL,
+          url: VERIFIER_SYSTEM_ONE_URL,
           fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
         }),
     }).verify({
@@ -172,14 +171,14 @@ describe('typeSafeJevVerifier', () => {
 
   it('keeps the refusal excerpt of a 400 as a Rejected detail', async () => {
     const body = { error: REFUSAL_DETAIL };
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       transportOf: () =>
         typeSafeTransportOf({
           clock: systemClock,
-          url: TYPESAFE_SYSTEM_ONE_URL,
+          url: VERIFIER_SYSTEM_ONE_URL,
           fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }),
         }),
     }).verify({
@@ -196,14 +195,14 @@ describe('typeSafeJevVerifier', () => {
 
   it('keeps only the sanitised, capped excerpt of a refusal', async () => {
     const body = { error: `bell\u0007${'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH * 2)}` };
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       transportOf: () =>
         typeSafeTransportOf({
           clock: systemClock,
-          url: TYPESAFE_SYSTEM_ONE_URL,
+          url: VERIFIER_SYSTEM_ONE_URL,
           fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }),
         }),
     }).verify({
@@ -219,11 +218,11 @@ describe('typeSafeJevVerifier', () => {
     const fetcher = vi.fn(async () => {
       throw new TypeError('fetch failed');
     }) as unknown as typeof fetch;
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -238,14 +237,14 @@ describe('typeSafeJevVerifier', () => {
 
   it('logs a provider failure with its kind so an outage is visible', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await typeSafeJevVerifier({
+    await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       transportOf: () =>
         typeSafeTransportOf({
           clock: systemClock,
-          url: TYPESAFE_SYSTEM_ONE_URL,
+          url: VERIFIER_SYSTEM_ONE_URL,
           fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
         }),
     }).verify({
@@ -258,9 +257,9 @@ describe('typeSafeJevVerifier', () => {
 
   it('reports not configured without resolving the transport when no key is set, so a missing URL does not break other tools', async () => {
     const resolveTransport = vi.fn(() => {
-      throw new ConfigurationError('Missing configuration: JEV_SYSTEM_ONE_URL');
+      throw new Error('Missing configuration: JEV_SYSTEM_ONE_URL');
     });
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       pause: noPause,
       key: null,
       transportOf: resolveTransport,
@@ -280,11 +279,11 @@ describe('typeSafeJevVerifier', () => {
 
   it('does not log when no key is configured', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await typeSafeJevVerifier({
+    await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, fetcher: fetch, url: TYPESAFE_SYSTEM_ONE_URL }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, fetcher: fetch, url: VERIFIER_SYSTEM_ONE_URL }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -298,12 +297,12 @@ describe('typeSafeJevVerifier', () => {
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }))
       .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK }));
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       transportOf: () =>
-        typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+        typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: LONG_TEXT,
       language: VerificationLanguage.Portuguese,
@@ -314,12 +313,12 @@ describe('typeSafeJevVerifier', () => {
 
   it('fails Rejected with the detail when the shorter retry is refused too', async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }));
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       transportOf: () =>
-        typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+        typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: LONG_TEXT,
       language: VerificationLanguage.Portuguese,

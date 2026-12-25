@@ -6,7 +6,9 @@ import {
   decisionWithRefusalRetry,
   type JevTransport,
   verificationRequestCostUsd,
+  JEV_SPEND_PROVIDER,
 } from '@akasha/jev-client';
+import type { SpendProvider } from '@akasha/core';
 import {
   VerificationVerdictStatus,
   ProviderFailureKind,
@@ -25,11 +27,15 @@ import {
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
 
-export function systemTypeSafeTransportOf({ url, clock }: { url: string; clock: Clock }): JevTransport {
+export function verifierSpendProviderOf(): SpendProvider {
+  return JEV_SPEND_PROVIDER;
+}
+
+export function systemVerifierTransportOf({ url, clock }: { url: string; clock: Clock }): JevTransport {
   return typeSafeTransportOf({ clock, fetcher: fetch, url });
 }
 
-export function typeSafeJevVerifier({
+export function sourceVerifierOf({
   key,
   transportOf,
   pause,

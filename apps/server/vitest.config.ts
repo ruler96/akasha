@@ -1,27 +1,10 @@
-import { fileURLToPath } from 'node:url';
-import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
-import { answerFakeTypeSafe } from './test/typesafe-fake';
+import { workerTestPluginsOf } from './test/worker-test-config';
 
-const MIGRATIONS_PATH = fileURLToPath(new URL('./migrations', import.meta.url));
 const TEST_MAX_WORKERS = 2;
 
 export default defineConfig(async () => ({
-  plugins: [
-    cloudflareTest({
-      wrangler: { configPath: './wrangler.test.toml' },
-      main: './test/worker-entry.ts',
-      remoteBindings: false,
-      miniflare: {
-        bindings: {
-          TYPESAFE_API_KEY: 'test-key',
-          OPERATOR_TOKEN: 'test-operator-token',
-          TEST_MIGRATIONS: await readD1Migrations(MIGRATIONS_PATH),
-        },
-        outboundService: answerFakeTypeSafe,
-      },
-    }),
-  ],
+  plugins: await workerTestPluginsOf(),
   test: {
     setupFiles: ['test/prepare.ts'],
     include: ['test/**/*.test.ts'],

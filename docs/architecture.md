@@ -105,6 +105,15 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | Any media file                              | 100 MiB            |
 <!-- /generated:limits -->
 
+## Vendor code and adapters
+
+- **V. Vendor only in adapters.** Outside `adapters/` folders and accepted adapter packages, no file name, import, exported name or type may contain vendor vocabulary (`d1`, `r2`, `kv`, `workers-ai`, `durable-object`, `openrouter`, `typesafe`, `jev`, `cloudflare`, `McpServer`). Local tools (`docker`, `ffmpeg`, `magick`, `poppler`, `wrangler`) are allowed only in adapters and test roots. Exemptions are listed by symbol in the gate, never by file. Existing violations are counted in `tools/architecture/architecture-ratchet.json`, which can only shrink.
+  - Right: `apps/server/src/adapters/embedder-adapter.ts` owns the Workers AI call; business code imports only the port type.
+  - Wrong: `apps/server/src/workers-ai-embedding.ts` exporting `workersAiEmbedding`.
+- **W. Adapters only invert dependencies.** A file in `adapters/` may import `@akasha/*` packages, external packages and constants, and files of its own `adapters/` folder. A runtime import of the app's own business code (a relative import outside `adapters/`) fails the gate; business policy does not belong in an adapter.
+  - Right: `import { instantOf } from '@akasha/core';` in an adapter.
+  - Wrong: `import { instantOf } from '../time';` in an adapter.
+
 ## Where things are
 
 | Concern                              | File                                                                           |
@@ -118,8 +127,8 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | WebAuthn and challenges              | `apps/server/src/passkeys.ts`, `challenges.ts`, `passkey-schemas.ts`           |
 | Directory queries                    | `apps/server/src/directory.ts`                                                 |
 | Owner tools and their capability     | `apps/server/src/owner-tools.ts`, `owner-data-tools.ts`, `account-capability.ts` |
-| Media extraction and preparation     | `apps/server/src/adapters/workers-ai-extractor-adapter.ts`, `media-preparation-container.ts`, `apps/media-container` |
-| Source embeddings                    | `apps/server/src/adapters/workers-ai-embedder-adapter.ts`, `libs/core/src/source-vectors.ts`        |
+| Media extraction and preparation     | `apps/server/src/adapters/extractor-adapter.ts`, `media-preparation-container.ts`, `apps/media-container` |
+| Source embeddings                    | `apps/server/src/adapters/embedder-adapter.ts`, `libs/core/src/source-vectors.ts`        |
 | Refresh token reuse guard            | `apps/server/src/refresh-reuse.ts`                                             |
 | Redirect host confirmation           | `apps/server/src/redirect-confirmation.ts`                                     |
 | Body caps                            | `apps/server/src/request-body.ts`                                              |

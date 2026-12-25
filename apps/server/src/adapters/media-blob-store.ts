@@ -51,7 +51,7 @@ function objectOf({ object }: { object: R2ObjectBody }): MediaBlobObject {
   return { body: object.body, size: object.size, mime: contentType === undefined ? null : contentType };
 }
 
-export function r2MediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): MediaBlobStore {
+export function mediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): MediaBlobStore {
   const bucket = env.MEDIA;
   return {
     async open({ sha256 }) {

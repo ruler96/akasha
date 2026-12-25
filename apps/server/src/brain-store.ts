@@ -26,8 +26,6 @@ import {
   type VerificationLanguage,
   type RelationshipReview,
 } from '@akasha/core';
-import { createMcpHandler } from 'agents/mcp/server';
-import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
 import type { VerificationFlight } from './context';
 import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
@@ -51,14 +49,16 @@ import {
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './adapters/durable-sql-database';
-import { r2HandoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
-import { r2MediaBlobStoreOf } from './adapters/media-blob-store';
+import { DurableObject } from 'cloudflare:workers';
+import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
+import { mediaBlobStoreOf } from './adapters/media-blob-store';
 import { mediaVerifierOf } from './media-verifier';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
-import { createToolsServer } from './adapters/mcp/server';
+import { mcpHandlerOf } from './adapters/mcp/handler';
+import { registerToolsOf } from './tools-server';
 import { instantOf } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
@@ -153,7 +153,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }: MediaAlarmDependencies & { verify: MediaVerifier; random: Random; clock: Clock }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
-    const blobs = r2MediaBlobStoreOf({ env: this.env, ownerId });
+    const blobs = mediaBlobStoreOf({ env: this.env, ownerId });
     return runExtractionSlice({
       clock,
       random,
@@ -327,9 +327,10 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.put(OWNER_EDGE_CEILING_KEY, edgeCeiling);
     await this.ctx.storage.put(OWNER_RELATIONSHIP_REVIEW_KEY, relationshipReview);
     await this.ctx.storage.put(OWNER_IGNORED_CHUNK_KINDS_KEY, ignoredChunkKinds);
-    const handler = createMcpHandler(
-      () =>
-        createToolsServer({
+    const handler = mcpHandlerOf({
+      register: (ports) =>
+        registerToolsOf({
+          ports,
           context: {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             ownerTimeZone: this.dependencies.ownerTimeZone,
@@ -365,7 +366,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             intakeDuplicates: this.dependencies.intakeDuplicates,
             handoffRepository: this.dependencies.handoffRepository,
             handoffAttachmentRepository: this.dependencies.handoffAttachmentRepository,
-            handoffAttachmentBlobs: r2HandoffAttachmentBlobStoreOf({ env: this.env, ownerId }),
+            handoffAttachmentBlobs: handoffAttachmentBlobStoreOf({ env: this.env, ownerId }),
             harnessReadModel: this.dependencies.harnessReadModel,
             auditLog: this.dependencies.auditLog,
             unitOfWork: this.dependencies.unitOfWork,
@@ -398,8 +399,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
           account,
           isSetupNeeded: grant.isSetupNeeded,
         }),
-      { route: RESOURCE_ROUTE },
-    );
+      route: RESOURCE_ROUTE,
+    });
     return cappedResponseOf({ response: await handler.fetch(request) });
   }
 }

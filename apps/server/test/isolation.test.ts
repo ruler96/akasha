@@ -1,5 +1,5 @@
 import { AgentRole, Domain, FactStatus, Sensitivity, systemClock, Tool } from '@akasha/core';
-import { serverStoresOf } from '../src/composition/server-stores';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { serverPortsOf } from '../src/index';
