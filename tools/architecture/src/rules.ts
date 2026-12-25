@@ -58,6 +58,7 @@ export enum Rule {
   StatementImport = 'statement-import',
   UserText = 'user-text',
   NoSqlInCore = 'no-sql-in-core',
+  DatabaseAccess = 'database-access',
   TestSupport = 'test-support',
   ProductionTestImport = 'production-test-import',
   ContractSuite = 'contract-suite',
@@ -888,6 +889,81 @@ export function noSqlInCoreViolationsOf({ file, text }: { file: string; text: st
   };
   visit(sourceOf({ file, text }));
   return details.map((detail) => ({ file, rule: Rule.NoSqlInCore, detail }));
+}
+
+const DATABASE_TYPE_NAMES: string[] = [
+  ...SQL_DRIVER_TYPE_NAMES,
+  'D1Database',
+  'D1PreparedStatement',
+  'SqlStorage',
+  'DurableObjectStorage',
+  'KVNamespace',
+  'R2Bucket',
+];
+const DATABASE_STORAGE_PARENT_NAME = 'storage';
+const DATABASE_STORAGE_SQL_NAME = 'sql';
+const DATABASE_STORAGE_DETAIL = '.storage.sql';
+const DATABASE_PREPARE_DETAIL = '.prepare(';
+const DATABASE_STATEMENT_PATTERN =
+  /^\s*(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET\s|DELETE\s+FROM\s|CREATE\s|ALTER\s|WITH\s)|\bIN\s*\(\s*SELECT\s/;
+const ADAPTER_SUBFOLDER_PATTERN = /(^|\/)adapters\//;
+
+function isDatabaseAccessExempt({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
+  if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX)) return true;
+  if (ADAPTER_SUBFOLDER_PATTERN.test(file)) return true;
+  return adapterDirectories.some((directory) => directory.startsWith(LIBS_PREFIX) && file.startsWith(`${directory}/`));
+}
+
+function isInTypePosition({ node }: { node: ts.Node }): boolean {
+  return ts.findAncestor(node, ts.isTypeNode) !== undefined;
+}
+
+function databaseStatementDetailsOf({ value }: { value: string }): string[] {
+  const match = DATABASE_STATEMENT_PATTERN.exec(value);
+  return match === null ? [] : [match[0].trim()];
+}
+
+function databaseAccessDetailsOf({ node, isCompositionRoot }: { node: ts.Node; isCompositionRoot: boolean }): string[] {
+  if (ts.isIdentifier(node)) {
+    const namesDatabase = DATABASE_TYPE_NAMES.includes(node.text);
+    return namesDatabase && !(isCompositionRoot && isInTypePosition({ node })) ? [node.text] : [];
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    const isStorageSql =
+      node.name.text === DATABASE_STORAGE_SQL_NAME &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === DATABASE_STORAGE_PARENT_NAME;
+    return isStorageSql ? [DATABASE_STORAGE_DETAIL] : [];
+  }
+  if (ts.isCallExpression(node)) {
+    const callsPrepare = ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === SQL_PREPARE_NAME;
+    return callsPrepare ? [DATABASE_PREPARE_DETAIL] : [];
+  }
+  if (isTextLiteral(node)) return databaseStatementDetailsOf({ value: node.text });
+  return [];
+}
+
+export function databaseAccessViolationsOf({
+  file,
+  text,
+  adapterDirectories,
+  compositionRoots,
+}: {
+  file: string;
+  text: string;
+  adapterDirectories: string[];
+  compositionRoots: string[];
+}): Violation[] {
+  if (isDatabaseAccessExempt({ file, adapterDirectories })) return [];
+  const isCompositionRoot = compositionRoots.includes(file);
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) return;
+    details.push(...databaseAccessDetailsOf({ node, isCompositionRoot }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.DatabaseAccess, detail }));
 }
 
 function sourceOf({ file, text }: { file: string; text: string }): ts.SourceFile {
@@ -2415,6 +2491,7 @@ function typeScriptViolationsOf({
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
+    ...databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...adapterFolderImportViolationsOf({ file, text, compositionRoots, packageEntries }),
