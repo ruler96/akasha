@@ -61,8 +61,6 @@ export type OptionalChunkEdgeModels = ChunkEdgeModels | null;
 
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
-export type McpRequestHandler = (request: Request) => Promise<Response>;
-
 export type BrainDependencies = {
   clock: Clock;
   exposeSqlErrorCause: () => boolean;
@@ -115,7 +113,7 @@ export type BrainDependencies = {
   ownerTimeZone: OwnerTimeZone;
   mediaBlobStoreOf: ({ ownerId }: { ownerId: string }) => MediaBlobStore;
   handoffAttachmentBlobStoreOf: ({ ownerId }: { ownerId: string }) => HandoffAttachmentBlobStore;
-  mcpRequestHandlerOf: (input: { register: (ports: ToolsServerPorts) => void; route: string }) => McpRequestHandler;
+  mcpRequestHandlerOf: (input: { register: (ports: ToolsServerPorts) => void; route: string }) => (request: Request) => Promise<Response>;
   ownerEdgeCeiling: OwnerEdgeCeiling;
   storeOwnerEdgeCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
   ownerRelationshipReview: OwnerRelationshipReview;

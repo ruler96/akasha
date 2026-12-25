@@ -1,7 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { createMcpHandler } from 'agents/mcp/server';
 import { SERVER_INSTRUCTIONS, TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from '../../constants';
-import type { McpRequestHandler } from '../../brain-dependencies';
 import type { ToolsServerPorts } from '../../tools-server';
 import { mcpPromptServerOf } from './prompt-server';
 import { mcpResourceServerOf } from './resource-server';
@@ -18,7 +17,10 @@ function mcpHandlerOf({ register, route }: { register: (ports: ToolsServerPorts)
   );
 }
 
-export function mcpRequestHandlerOf(input: { register: (ports: ToolsServerPorts) => void; route: string }): McpRequestHandler {
+export function mcpRequestHandlerOf(input: {
+  register: (ports: ToolsServerPorts) => void;
+  route: string;
+}): (request: Request) => Promise<Response> {
   const handler = mcpHandlerOf(input);
   return (request) => handler.fetch(request);
 }

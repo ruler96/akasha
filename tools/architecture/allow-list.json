@@ -7,13 +7,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/scripts/invite.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/scripts/token-local.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
@@ -21,9 +14,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
+    "file": "apps/server/src/brain-store.ts",
+    "rule": "environment",
+    "detail": "Cloudflare.Env",
     "area": "server",
     "adr": "0030"
   },
@@ -51,7 +44,7 @@
   {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
-    "detail": "../../../tools/cli/src/fake-keychain",
+    "detail": "../../../tools/cli/test/fakes/fake-keychain",
     "area": "server",
     "adr": "0030"
   },
@@ -225,13 +218,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/jev-client/test/jev-stored-values.test.ts",
-    "rule": "import",
-    "detail": "@akasha/processors",
-    "area": "jev-client",
-    "adr": "0030"
-  },
-  {
     "file": "libs/media-preparer/src/command-runner.ts",
     "rule": "forbidden-api",
     "detail": "setTimeout",
@@ -263,31 +249,10 @@
     "removedBy": "none: the rule constant"
   },
   {
-    "file": "tools/benchmark/src/jev-benchmark.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/benchmark/src/openrouter.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
     "file": "tools/benchmark/src/rules-baseline.ts",
     "rule": "forbidden-api",
     "detail": "performance.now",
     "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/docker/run-matrix.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
     "adr": "0030"
   },
   {

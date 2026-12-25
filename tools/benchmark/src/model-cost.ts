@@ -6,17 +6,18 @@ import {
   ESTIMATED_SUMMARY_CHARACTERS,
   ESTIMATED_SUMMARY_FILLER,
   ITEMS_PER_THOUSAND,
-  OpenRouterModel,
+  BenchmarkModel,
   VARIABLE_PRICE_TEXT,
 } from './constants';
 import { toInputItem } from './input';
 import { buildSystemInstruction, buildUserMessage } from './classification.prompt';
 import { PERSONA } from './persona';
 import { required } from './required';
-import type { ListedModel, PricePerToken } from './openrouter-port';
+import type { ListedModel, PricePerToken } from './model-gateway-port';
 
 export type ModelEstimate = {
-  model: OpenRouterModel;
+  model: BenchmarkModel;
+  name: string;
   variablePrice: boolean;
   supportsReasoning: boolean;
   inputPricePerMillion: number;
@@ -39,14 +40,14 @@ const TABLE_HEADER = [
   'US$/1k items',
 ];
 
-export function confirmModel({ models, model }: { models: Map<string, ListedModel>; model: OpenRouterModel }): ListedModel {
+export function confirmModel({ models, model }: { models: Map<string, ListedModel>; model: BenchmarkModel }): ListedModel {
   const listed = models.get(model);
-  if (listed === undefined) throw new Error(`Model missing from the OpenRouter list: ${model}`);
+  if (listed === undefined) throw new Error(`Model missing from the model list: ${model}`);
   return listed;
 }
 
 export function mostExpensiveListedPrice({ models }: { models: Map<string, ListedModel> }): PricePerToken {
-  const prices = Object.values(OpenRouterModel)
+  const prices = Object.values(BenchmarkModel)
     .map((model) => confirmModel({ models, model }).price)
     .filter((price): price is PricePerToken => price !== null);
   return {
@@ -97,7 +98,7 @@ export function estimateModelCost({
   items,
   runs,
 }: {
-  model: OpenRouterModel;
+  model: BenchmarkModel;
   listed: ListedModel;
   estimatedVariablePrice: PricePerToken;
   tokens: { input: number; output: number };
@@ -108,6 +109,7 @@ export function estimateModelCost({
   const costPerRunUsd = tokens.input * price.input + tokens.output * price.output;
   return {
     model,
+    name: listed.id,
     variablePrice: listed.price === null,
     supportsReasoning: listed.supportsReasoning,
     inputPricePerMillion: price.input * TOKENS_PER_MILLION,
@@ -129,11 +131,11 @@ export function estimateAllModels({
   models: Map<string, ListedModel>;
   golds: GoldItem[];
   runs?: number;
-  only?: OpenRouterModel[];
+  only?: BenchmarkModel[];
 }): ModelEstimate[] {
   const estimatedVariablePrice = mostExpensiveListedPrice({ models });
   const tokens = estimateTokensPerRun({ golds });
-  return Object.values(OpenRouterModel)
+  return Object.values(BenchmarkModel)
     .filter((model) => only === undefined || only.includes(model))
     .map((model) =>
       estimateModelCost({ model, listed: confirmModel({ models, model }), estimatedVariablePrice, tokens, items: golds.length, runs }),
@@ -153,7 +155,7 @@ function formatPrice({ estimate, price }: { estimate: ModelEstimate; price: numb
 
 export function formatTable({ estimates }: { estimates: ModelEstimate[] }): string {
   const rows = estimates.map((estimate) => [
-    estimate.model,
+    estimate.name,
     formatPrice({ estimate, price: estimate.inputPricePerMillion }),
     formatPrice({ estimate, price: estimate.outputPricePerMillion }),
     String(estimate.inputTokensPerRun),

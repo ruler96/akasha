@@ -4,7 +4,6 @@ import {
   AgentRole,
   type Clock,
   type Random,
-  registerMediaStatement,
   invalidateChunkCache,
   createSourceVectorCache,
   type BoxRepository,
@@ -162,9 +161,16 @@ export class BrainCore {
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
-    await this.database.run(
-      registerMediaStatement({ sha256, mime: mime.toLowerCase(), size, at: instantOf({ clock: this.dependencies.clock }) }),
-    );
+    await this.dependencies.unitOfWork.commit({
+      operations: [
+        this.dependencies.intakeRepository.registerMediaOperation({
+          sha256,
+          mime: mime.toLowerCase(),
+          size,
+          at: instantOf({ clock: this.dependencies.clock }),
+        }),
+      ],
+    });
   }
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
