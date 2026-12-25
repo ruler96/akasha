@@ -9,7 +9,7 @@ import {
   adapterImportDirectionViolationsOf,
   adapterDependencyViolationsOf,
   constantNamesOf,
-  adapterPackageImportViolationsOf,
+  businessImportsPortsOnlyViolationsOf,
   cloudflareImportViolationsOf,
   infraRoleViolationsOf,
   adapterFileViolationsOf,
@@ -1416,6 +1416,8 @@ function raisedRatchetEntriesOf({
   currentEntries: RatchetEntryFile[];
 }): RatchetEntryFile[] {
   return currentEntries.filter((entry) => {
+    const ruleIsNew = baseEntries.every((candidate) => candidate.rule !== entry.rule);
+    if (ruleIsNew) return false;
     const base = baseEntries.find((candidate) => candidate.rule === entry.rule && candidate.file === entry.file);
     return base === undefined || base.count < entry.count;
   });
@@ -1600,7 +1602,7 @@ describe('adapter package import rule', () => {
   const adapterDirectories = ['libs/store-sqlite'];
 
   it('flags business code of an app that imports an adapter package', () => {
-    const violations = adapterPackageImportViolationsOf({
+    const violations = businessImportsPortsOnlyViolationsOf({
       file: 'apps/server/src/planted.ts',
       text: "import { sqlGraphRepository } from '@akasha/store-sqlite';",
       packageDirs,
@@ -1611,27 +1613,40 @@ describe('adapter package import rule', () => {
 
   it('flags business code of a product library that imports an adapter package', () => {
     const text = "import { sqlGraphRepository } from '@akasha/store-sqlite';";
-    expect(adapterPackageImportViolationsOf({ file: 'libs/processors/src/planted.ts', text, packageDirs, adapterDirectories }).length).toBe(
+    expect(
+      businessImportsPortsOnlyViolationsOf({ file: 'libs/processors/src/planted.ts', text, packageDirs, adapterDirectories }).length,
+    ).toBe(1);
+    expect(businessImportsPortsOnlyViolationsOf({ file: 'libs/core/src/planted.ts', text, packageDirs, adapterDirectories }).length).toBe(
       1,
     );
-    expect(adapterPackageImportViolationsOf({ file: 'libs/core/src/planted.ts', text, packageDirs, adapterDirectories }).length).toBe(1);
   });
 
-  it('allows an adapter package to import the adapter package of its own library', () => {
+  it('flags business code of a tool that imports an adapter package, but not its composition root or tests', () => {
     const text = "import { sqlGraphRepository } from '@akasha/store-sqlite';";
-    expect(adapterPackageImportViolationsOf({ file: 'libs/store-sqlite/src/planted.ts', text, packageDirs, adapterDirectories })).toEqual(
+    expect(businessImportsPortsOnlyViolationsOf({ file: 'tools/cli/src/planted.ts', text, packageDirs, adapterDirectories }).length).toBe(
+      1,
+    );
+    expect(businessImportsPortsOnlyViolationsOf({ file: 'tools/cli/src/main.ts', text, packageDirs, adapterDirectories })).toEqual([]);
+    expect(businessImportsPortsOnlyViolationsOf({ file: 'tools/cli/src/planted.test.ts', text, packageDirs, adapterDirectories })).toEqual(
       [],
     );
   });
 
+  it('allows an adapter package to import the adapter package of its own library', () => {
+    const text = "import { sqlGraphRepository } from '@akasha/store-sqlite';";
+    expect(
+      businessImportsPortsOnlyViolationsOf({ file: 'libs/store-sqlite/src/planted.ts', text, packageDirs, adapterDirectories }),
+    ).toEqual([]);
+  });
+
   it('allows the adapter package in composition roots, adapters folders and relative imports', () => {
     const text = "import { sqlGraphRepository } from '@akasha/store-sqlite';\nimport { x } from './y';";
-    expect(adapterPackageImportViolationsOf({ file: 'apps/server/src/index.ts', text, packageDirs, adapterDirectories })).toEqual([]);
+    expect(businessImportsPortsOnlyViolationsOf({ file: 'apps/server/src/index.ts', text, packageDirs, adapterDirectories })).toEqual([]);
     expect(
-      adapterPackageImportViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text, packageDirs, adapterDirectories }),
+      businessImportsPortsOnlyViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text, packageDirs, adapterDirectories }),
     ).toEqual([]);
     expect(
-      adapterPackageImportViolationsOf({
+      businessImportsPortsOnlyViolationsOf({
         file: 'apps/server/src/planted.ts',
         text: "import { x } from './y';",
         packageDirs,

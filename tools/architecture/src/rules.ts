@@ -21,7 +21,7 @@ export enum Rule {
   AdapterFile = 'adapter-file',
   InfraRole = 'infra-role',
   CloudflareImport = 'cloudflare-import',
-  AdapterPackageImport = 'adapter-package-import',
+  BusinessImportsPortsOnly = 'business-imports-ports-only',
   AdapterImportDirection = 'adapter-import-direction',
   Dependency = 'dependency',
   VendorName = 'vendor-name',
@@ -441,14 +441,17 @@ export function adapterImportDirectionViolationsOf({ file, text }: { file: strin
 function isPortsOnlyScope({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
   return (
     isProductionSource({ file }) &&
-    (APP_SOURCE_PATTERN.test(file) || (file.startsWith(PRODUCT_LIB_PREFIX) && !isInAdapterDirectory({ file, adapterDirectories }))) &&
+    !TEST_ROOT_PATTERN.test(file) &&
+    (APP_SOURCE_PATTERN.test(file) ||
+      file.startsWith(TOOL_PREFIX) ||
+      (file.startsWith(PRODUCT_LIB_PREFIX) && !isInAdapterDirectory({ file, adapterDirectories }))) &&
     !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
     !ADAPTER_IMPORT_ROOTS.includes(file) &&
     !INFRA_ENTRY_FILES.includes(file)
   );
 }
 
-export function adapterPackageImportViolationsOf({
+export function businessImportsPortsOnlyViolationsOf({
   file,
   text,
   packageDirs = DEFAULT_PACKAGE_DIRS,
@@ -466,7 +469,7 @@ export function adapterPackageImportViolationsOf({
       const target = targetOf({ file, specifier, packageDirs });
       return target !== null && adapterDirectories.includes(target);
     })
-    .map((specifier) => ({ file, rule: Rule.AdapterPackageImport, detail: `${specifier}: ${ADAPTER_PACKAGE_DETAIL}` }));
+    .map((specifier) => ({ file, rule: Rule.BusinessImportsPortsOnly, detail: `${specifier}: ${ADAPTER_PACKAGE_DETAIL}` }));
 }
 
 export function forbiddenApiViolationsOf({
@@ -1721,7 +1724,7 @@ function typeScriptViolationsOf({
     ...processorImportViolationsOf({ file, text, adapterDirectories }),
     ...infraRoleViolationsOf({ file, text }),
     ...cloudflareImportViolationsOf({ file, text }),
-    ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories }),
+    ...businessImportsPortsOnlyViolationsOf({ file, text, packageDirs, adapterDirectories }),
     ...adapterImportDirectionViolationsOf({ file, text }),
     ...adapterFileViolationsOf({ file, text, adapterDirectories }),
     ...adapterPortViolationsOf({ file, text, domainPortNames, adapterDirectories }),

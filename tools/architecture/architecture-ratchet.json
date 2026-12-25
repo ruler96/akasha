@@ -91,7 +91,7 @@
   },
   {
     "file": "apps/server/src/brain-store.ts",
-    "rule": "adapter-package-import",
+    "rule": "business-imports-ports-only",
     "owner": "T",
     "count": 1
   },
@@ -624,14 +624,266 @@
     "count": 11
   },
   {
+    "file": "tools/cli/src/account-commands.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/callback-server.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/export-client.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/export-command.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/export-directory.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/export-files.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/export-partial.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/extraction-command.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-auth-server.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-import-server.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-media-preparer.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-move-server.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-not-imported-server.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-security-cli.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-server.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-verify-server.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/import-boxes.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/import-command.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/import-plan.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/import-state.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/keychain.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/local-preparer.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/src/local-preparer.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 2
   },
   {
+    "file": "tools/cli/src/login-command.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/src/main.ts",
     "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/markdown.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/media-client.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/media-download.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/media-upload.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/move-command.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/open-browser.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/planned-import.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/progress.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/rendition-attach.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/restore-command.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/session-lock.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/session-log.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/session.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/setup-command.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/src/verify-command.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-not-imported.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-scan.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-store.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/whoami-command.ts",
+    "rule": "business-imports-ports-only",
     "owner": "N",
     "count": 1
   },
@@ -700,5 +952,59 @@
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 5
+  },
+  {
+    "file": "tools/recall-eval/src/commands.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/environment.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/recall-eval/src/fake-mcp.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/recall-eval/src/gateway.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 4
+  },
+  {
+    "file": "tools/recall-eval/src/gold.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/json-files.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/token-source.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/recall-eval/src/tool-results.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/recall-eval/src/trace-log.ts",
+    "rule": "business-imports-ports-only",
+    "owner": "N",
+    "count": 1
   }
 ]
