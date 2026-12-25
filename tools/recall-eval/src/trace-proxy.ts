@@ -1,15 +1,6 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { z } from 'zod';
-import {
-  BAD_REQUEST_STATUS,
-  JSON_CONTENT_TYPE,
-  LOOPBACK_ADDRESS,
-  OK_STATUS,
-  ProxyRoute,
-  SERVER_ERROR_STATUS,
-  TraceHeader,
-} from './constants';
-import type { FileSystem } from '@akasha/core';
+import { BAD_REQUEST_STATUS, OK_STATUS, ProxyRoute, SERVER_ERROR_STATUS, TraceHeader } from './constants';
+import type { FileSystem, LoopbackReply, LoopbackRequest } from '@akasha/core';
 import type { Gateway } from './gateway';
 import { sourceIdsOfCall } from './tool-results';
 import { createTraceLog } from './trace-log';
@@ -19,21 +10,8 @@ const proxyRequestSchema = z.object({ tool: z.string().min(1), args: z.record(z.
 const INVALID_REQUEST_MESSAGE =
   'proxy: send valid JSON like {"tool":"search","args":{"terms":["..."]}}; put args in a file and use -d @file';
 
-function headerOf({ request, name }: { request: IncomingMessage; name: TraceHeader }): string | null {
-  const value = request.headers[name];
-  if (typeof value === 'string') return value;
-  return null;
-}
-
-async function bodyOf({ request }: { request: IncomingMessage }): Promise<string> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks).toString('utf8');
-}
-
-function answer({ response, status, body }: { response: ServerResponse; status: number; body: string }): void {
-  response.writeHead(status, { 'content-type': JSON_CONTENT_TYPE });
-  response.end(body);
+function answer({ status, body }: { status: number; body: string }): LoopbackReply {
+  return { status, text: body };
 }
 
 function parseRequest({ text }: { text: string }): z.infer<typeof proxyRequestSchema> | null {
@@ -55,28 +33,20 @@ export function createTraceProxy({
   gateway: Gateway;
   logPath: string;
   clock: () => number;
-}): Server {
+}): (request: LoopbackRequest) => Promise<LoopbackReply> {
   const log = createTraceLog({ fileSystem, path: logPath });
 
-  async function handleTools({ response }: { response: ServerResponse }): Promise<void> {
-    answer({ response, status: OK_STATUS, body: JSON.stringify(await gateway.listTools()) });
+  async function handleTools(): Promise<LoopbackReply> {
+    return answer({ status: OK_STATUS, body: JSON.stringify(await gateway.listTools()) });
   }
 
-  async function handleCall({
-    request,
-    response,
-    text,
-  }: {
-    request: IncomingMessage;
-    response: ServerResponse;
-    text: string;
-  }): Promise<void> {
-    const call = parseRequest({ text });
-    if (call === null) return answer({ response, status: BAD_REQUEST_STATUS, body: JSON.stringify({ error: INVALID_REQUEST_MESSAGE }) });
+  async function handleCall({ request }: { request: LoopbackRequest }): Promise<LoopbackReply> {
+    const call = parseRequest({ text: request.text });
+    if (call === null) return answer({ status: BAD_REQUEST_STATUS, body: JSON.stringify({ error: INVALID_REQUEST_MESSAGE }) });
     const started = clock();
     const traced = {
-      agent: headerOf({ request, name: TraceHeader.Agent }),
-      question: headerOf({ request, name: TraceHeader.Question }),
+      agent: request.headerOf(TraceHeader.Agent),
+      question: request.headerOf(TraceHeader.Question),
       tool: call.tool,
       args: call.args,
     };
@@ -92,7 +62,7 @@ export function createTraceProxy({
         milliseconds: clock() - started,
         status: OK_STATUS,
       });
-      answer({ response, status: OK_STATUS, body });
+      return answer({ status: OK_STATUS, body });
     } catch (error) {
       await log.append({
         ...traced,
@@ -106,24 +76,13 @@ export function createTraceProxy({
     }
   }
 
-  return createServer(async (request, response) => {
+  return async (request) => {
     try {
-      if (request.url === ProxyRoute.Tools) return await handleTools({ response });
-      return await handleCall({ request, response, text: await bodyOf({ request }) });
+      if (request.url.pathname === ProxyRoute.Tools) return await handleTools();
+      return await handleCall({ request });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      answer({ response, status: SERVER_ERROR_STATUS, body: JSON.stringify({ error: `proxy: ${message}` }) });
+      return answer({ status: SERVER_ERROR_STATUS, body: JSON.stringify({ error: `proxy: ${message}` }) });
     }
-  });
-}
-
-export function listenOnLoopback({ server, port }: { server: Server; port: number }): Promise<number> {
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(port, LOOPBACK_ADDRESS, () => {
-      const address = server.address();
-      if (address === null || typeof address === 'string') return reject(new Error('Proxy did not bind a port'));
-      resolve(address.port);
-    });
-  });
+  };
 }

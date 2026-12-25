@@ -1,5 +1,5 @@
 import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
-import type { FileSystem } from '@akasha/core';
+import { ListenerLifetime, PortBinding, type FileSystem, type LoopbackListener } from '@akasha/core';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { withRateLimitRetry } from '@akasha/client';
@@ -15,7 +15,7 @@ import { runSearchEval } from './search-eval';
 import { createSearchRunner } from './search-runner';
 import { BUILT_IN_STRATEGIES } from './strategies';
 import { traceEntrySchema } from './trace-log';
-import { createTraceProxy, listenOnLoopback } from './trace-proxy';
+import { createTraceProxy } from './trace-proxy';
 
 export const USAGE = [
   'usage: recall-eval gold --questions <file>... --records <records.jsonl> --out <gold.jsonl>',
@@ -82,7 +82,15 @@ async function searchCommand({ argv, fileSystem }: { argv: string[]; fileSystem:
   return `evaluated ${report.evaluated} questions, wrote ${EVAL_JSON_FILE} and ${EVAL_MARKDOWN_FILE} to ${directory}`;
 }
 
-async function traceProxyCommand({ argv, fileSystem }: { argv: string[]; fileSystem: FileSystem }): Promise<string> {
+async function traceProxyCommand({
+  argv,
+  fileSystem,
+  loopbackListener,
+}: {
+  argv: string[];
+  fileSystem: FileSystem;
+  loopbackListener: LoopbackListener;
+}): Promise<string> {
   const { values } = parseArgs({
     args: argv,
     options: { port: { type: 'string' }, log: { type: 'string' }, session: { type: 'string' } },
@@ -95,21 +103,23 @@ async function traceProxyCommand({ argv, fileSystem }: { argv: string[]; fileSys
     fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     clock: nodeRetryAdapters().clock,
   });
-  const server = createTraceProxy({
+  const handler = createTraceProxy({
     fileSystem,
     gateway,
     logPath: resolve(required({ value: values.log })),
     clock: nodeRetryAdapters().clock,
   });
-  const port = await listenOnLoopback({
-    server,
-    port: z.coerce
-      .number()
-      .int()
-      .min(0)
-      .parse(required({ value: values.port })),
+  const port = z.coerce
+    .number()
+    .int()
+    .min(0)
+    .parse(required({ value: values.port }));
+  const listener = await loopbackListener({
+    lifetime: { kind: ListenerLifetime.UntilClosed },
+    binding: { kind: PortBinding.Fixed, port },
+    onRequest: handler,
   });
-  return `trace proxy listening on 127.0.0.1:${port}`;
+  return `trace proxy listening on 127.0.0.1:${listener.port}`;
 }
 
 async function classifyCommand({ argv, fileSystem }: { argv: string[]; fileSystem: FileSystem }): Promise<string> {
@@ -147,11 +157,19 @@ async function classifyCommand({ argv, fileSystem }: { argv: string[]; fileSyste
   return prettyJsonOf({ value: summarizeClassification({ classified }) });
 }
 
-export async function runCommand({ argv, fileSystem }: { argv: string[]; fileSystem: FileSystem }): Promise<string> {
+export async function runCommand({
+  argv,
+  fileSystem,
+  loopbackListener,
+}: {
+  argv: string[];
+  fileSystem: FileSystem;
+  loopbackListener: LoopbackListener;
+}): Promise<string> {
   const [command, ...rest] = argv;
   if (command === Command.Gold) return goldCommand({ argv: rest, fileSystem });
   if (command === Command.Search) return searchCommand({ argv: rest, fileSystem });
-  if (command === Command.TraceProxy) return traceProxyCommand({ argv: rest, fileSystem });
+  if (command === Command.TraceProxy) return traceProxyCommand({ argv: rest, fileSystem, loopbackListener });
   if (command === Command.Classify) return classifyCommand({ argv: rest, fileSystem });
   throw new Error(USAGE);
 }
