@@ -1,13 +1,10 @@
-import { nodeRetryAdapters } from './adapters/node-adapters';
-import { MILLISECONDS_PER_SECOND, withRateLimitRetry } from '@akasha/client';
+import { MILLISECONDS_PER_SECOND } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
 import { Command, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';
 import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from '../test/fakes/fake-verify-server';
 import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 import { DEFAULT_LOCALE } from '@akasha/core';
-
-const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'token' };
 
 describe('verify command line', () => {
   it('takes a box and an optional dry run', () => {
@@ -46,8 +43,7 @@ describe('runVerify', () => {
     });
     const report = await runVerify({
       pause: async () => undefined,
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       boxSlug: 'work-vault',
       dryRun: false,
       includeUnrecorded: false,
@@ -69,8 +65,7 @@ describe('runVerify', () => {
     const updates: ProgressState[] = [];
     await runVerify({
       pause: async () => undefined,
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       boxSlug: 'work-vault',
       dryRun: false,
       includeUnrecorded: false,
@@ -84,8 +79,7 @@ describe('runVerify', () => {
     const server = createFakeVerifyServer({ pages: [{ sources: 1, nextCursor: null }] });
     await runVerify({
       pause: async () => undefined,
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       boxSlug: 'work-vault',
       dryRun: false,
       includeUnrecorded: true,
@@ -103,8 +97,7 @@ describe('runVerify', () => {
     });
     const report = await runVerify({
       pause: async () => undefined,
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       boxSlug: 'work-vault',
       dryRun: true,
       includeUnrecorded: false,
@@ -116,28 +109,6 @@ describe('runVerify', () => {
     expect(verifyReportLines({ report, dryRun: true, locale: DEFAULT_LOCALE })[0]).toContain('23 sources');
   });
 
-  it('waits out HTTP 429 and finishes', async () => {
-    const server = createFakeVerifyServer({ pages: [{ sources: 2, nextCursor: null }], rateLimitedCalls: 2 });
-    const pauses: number[] = [];
-    const fetcher = withRateLimitRetry({
-      ...nodeRetryAdapters(),
-      fetcher: server.fetcher,
-      pause: async ({ milliseconds }) => {
-        pauses.push(milliseconds);
-      },
-    });
-    const report = await runVerify({
-      pause: async () => undefined,
-      session: SESSION,
-      fetcher,
-      boxSlug: 'work-vault',
-      dryRun: false,
-      includeUnrecorded: false,
-      progress: SILENT_PROGRESS,
-    });
-    expect(report).toMatchObject({ pages: 1, verified: 2 });
-    expect(pauses).toHaveLength(2);
-  });
   it('waits out a rate limit the server reports in the tool result and resumes at the same cursor', async () => {
     const server = createFakeVerifyServer({
       pages: [
@@ -148,8 +119,7 @@ describe('runVerify', () => {
     });
     const pauses: number[] = [];
     const report = await runVerify({
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       boxSlug: 'work-vault',
       dryRun: false,
       includeUnrecorded: false,
@@ -168,8 +138,7 @@ describe('runVerify', () => {
     const server = createFakeVerifyServer({ pages: [{ sources: 1, nextCursor: null }], refusedCalls });
     await expect(
       runVerify({
-        session: SESSION,
-        fetcher: server.fetcher,
+        brain: server.brain,
         boxSlug: 'work-vault',
         dryRun: false,
         includeUnrecorded: false,

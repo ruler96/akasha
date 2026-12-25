@@ -19,7 +19,7 @@ import { hasSession, openSession } from './session';
 import type { SessionLock } from './session-lock';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 import { CommandFailure } from './command-failure';
-import { type Environment, OutputTextKey, outputTemplateOf, outputTextOf } from '@akasha/core';
+import { type BrainConnector, type Environment, OutputTextKey, outputTemplateOf, outputTextOf } from '@akasha/core';
 
 const SUCCESS_STATUS = 0;
 const MARKETPLACE_LINE = new RegExp(`^\\W*${MARKETPLACE_NAME}\\s*$`, 'm');
@@ -107,6 +107,7 @@ export async function runSetup({
   announce,
   locale,
   startCallback,
+  connectBrain,
 }: {
   arguments: SetupArguments;
   runner: CommandRunner;
@@ -120,11 +121,12 @@ export async function runSetup({
   announce: (line: string) => void;
   locale: string;
   startCallback: typeof startCallbackServer;
+  connectBrain: BrainConnector;
 }): Promise<void> {
   await installPlugin({ runner, marketplace, isInteractive, announce, locale });
   const origin = originOfAddress({ address: url });
   if (!(await hasSession({ environment, origin, keychain })))
     await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, locale, startCallback });
-  const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher, clock });
-  whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
+  const opened = await openSession({ environment, origin, keychain, lock, fetcher, clock });
+  whoamiLines({ whoami: await fetchWhoami({ brain: connectBrain(opened) }) }).forEach(announce);
 }

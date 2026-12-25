@@ -1,7 +1,6 @@
-import { type Fetcher } from '@akasha/client';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ExportRecordKind, OutputTextKey, type FileSystem } from '@akasha/core';
+import { ExportRecordKind, OutputTextKey, type BrainConnection, type FileSystem, type Fetcher } from '@akasha/core';
 import { Command, EXPORT_FETCH_PHASE, EXPORT_WRITE_PHASE } from './constants';
 import { assertWithinAnnounced, brainOf, fetchRemainingPages, progressStateOf, receivedOf, tallyAfter, tallyOf } from './export-client';
 import { appendPartialPage, partialExportPathOf, readPartialPages, removePartialExport } from './export-partial';
@@ -41,6 +40,7 @@ function assertCountsMatch({ received, announced }: { received: number; announce
 export async function runExport({
   session,
   fetcher,
+  brain,
   directory,
   force,
   withMedia,
@@ -50,6 +50,7 @@ export async function runExport({
 }: {
   session: Session;
   fetcher: Fetcher;
+  brain: BrainConnection;
   directory: string;
   force: boolean;
   withMedia: boolean;
@@ -64,8 +65,7 @@ export async function runExport({
   let tally = tallyOf({ pages });
   const alreadyDone = receivedOf({ tally });
   const fetched = await fetchRemainingPages({
-    session,
-    fetcher,
+    brain,
     pages,
     onPage: async (page) => {
       tally = tallyAfter({ tally, page });

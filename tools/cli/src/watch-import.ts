@@ -1,5 +1,5 @@
 import { FILE_MODE } from '@akasha/client';
-import type { Environment, Random } from '@akasha/core';
+import type { BrainConnector, Environment, Random } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from './keychain';
@@ -24,6 +24,7 @@ export async function importWatchedFilesOf({
   keychain,
   fileSystem,
   homeDirectory,
+  connectBrain,
   random,
 }: {
   box: string;
@@ -37,6 +38,7 @@ export async function importWatchedFilesOf({
   keychain: Keychain;
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
+  connectBrain: BrainConnector;
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
@@ -65,6 +67,7 @@ export async function importWatchedFilesOf({
     keychain,
     fileSystem,
     homeDirectory,
+    connectBrain,
     random,
   });
 }

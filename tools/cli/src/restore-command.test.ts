@@ -1,4 +1,3 @@
-import { AuthenticationExpiredError } from '@akasha/client';
 import { CommandFailure } from './command-failure';
 import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
@@ -142,6 +141,7 @@ async function executeRestore({ server, dryRun = false }: { server: FakeImportSe
     lock: PASS_THROUGH_LOCK,
     session: SESSION,
     fetcher: server.fetcher,
+    brain: server.brain,
     preparation,
     state,
     report,
@@ -215,7 +215,7 @@ describe('akasha import --from-export', () => {
   it('resumes from the state file after the token expires, with the file private', async () => {
     await writeExport({ withMedia: true });
     const expiring = createFakeImportServer({ expireAfterBatches: 1 });
-    await expect(executeRestore({ server: expiring })).rejects.toThrow(AuthenticationExpiredError);
+    await expect(executeRestore({ server: expiring })).rejects.toThrow('The token has expired');
     const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
     expect(statePath.endsWith(EXPORT_STATE_FILE)).toBe(true);
     expect(modeRequests).toContainEqual({ path: `${statePath}.tmp`, mode: FILE_PERMISSIONS });

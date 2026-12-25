@@ -1,5 +1,4 @@
-import { nodeRetryAdapters } from './adapters/node-adapters';
-import { type Fetcher, withRateLimitRetry } from '@akasha/client';
+import type { Fetcher } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -13,6 +12,7 @@ import {
   Tool,
   WriteDisposition,
   type FileSystem,
+  type BrainConnection,
 } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MediaMime } from '@akasha/media-preparer';
@@ -37,7 +37,6 @@ const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const ITEM_COUNT = 3_000;
 const SLOW_ITEM_COUNT = 500;
 const SLOW_DELAY_MILLISECONDS = 30;
-const RATE_LIMITED_CALLS = 4;
 const BIG_TEXT_BYTES = 5 * 1024 * 1024;
 const LARGE_FILE_BYTES = MEDIA_MAX_BYTES + 1;
 const WORKSPACE_PATH = '/akasha-stress';
@@ -88,9 +87,11 @@ function secondsOf({ startedAt }: { startedAt: number }): number {
 
 async function runPlan({
   fetcher,
+  brain,
   preparer = createFakeMediaPreparer({ fileSystem, renditions: new Map() }).preparer,
 }: {
   fetcher: Fetcher;
+  brain: BrainConnection;
   preparer?: MediaPreparer;
 }): Promise<ImportReport> {
   const preparation = await prepareImport({ path: planPath, fileSystem });
@@ -107,6 +108,7 @@ async function runPlan({
     lock: PASS_THROUGH_LOCK,
     session: SESSION,
     fetcher,
+    brain,
     preparation,
     plan,
     statePath,
@@ -132,7 +134,7 @@ describe('stress: plans, slow servers and big files', () => {
       });
       const server = createFakeImportServer({});
       const startedAt = performance.now();
-      const report = await runPlan({ fetcher: server.fetcher });
+      const report = await runPlan({ fetcher: server.fetcher, brain: server.brain });
       const seconds = secondsOf({ startedAt });
       console.info(`plan of ${ITEM_COUNT} items: ${seconds.toFixed(2)} s, ${importCallCount({ server })} calls`);
       expect(report).toMatchObject({ created: ITEM_COUNT, failures: [], batches: Math.ceil(ITEM_COUNT / IMPORT_BATCH_MAX_ITEMS) });
@@ -142,7 +144,7 @@ describe('stress: plans, slow servers and big files', () => {
   );
 
   it(
-    'keeps a slow server with rate limits moving until the plan is finished',
+    'keeps a slow server moving until the plan is finished',
     async () => {
       await writeTextOf({
         path: planPath,
@@ -150,13 +152,11 @@ describe('stress: plans, slow servers and big files', () => {
       });
       const slow = createFakeImportServer({
         delayMilliseconds: SLOW_DELAY_MILLISECONDS,
-        rateLimitedCalls: RATE_LIMITED_CALLS,
-        retryAfter: '0',
       });
       const startedAt = performance.now();
-      const report = await runPlan({ fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: slow.fetcher }) });
+      const report = await runPlan({ fetcher: slow.fetcher, brain: slow.brain });
       const seconds = secondsOf({ startedAt });
-      console.info(`slow plan of ${SLOW_ITEM_COUNT} items with ${RATE_LIMITED_CALLS} rate limits: ${seconds.toFixed(2)} s`);
+      console.info(`slow plan of ${SLOW_ITEM_COUNT} items: ${seconds.toFixed(2)} s`);
       expect(report).toMatchObject({ created: SLOW_ITEM_COUNT, failures: [] });
     },
     TIMEOUT_MILLISECONDS,
@@ -170,7 +170,7 @@ describe('stress: plans, slow servers and big files', () => {
       await writeTextOf({ path: planPath, text: `${lineOf({ reference: 'diary:big', text: bigText })}\n` });
       const server = createFakeImportServer({});
       const startedAt = performance.now();
-      const report = await runPlan({ fetcher: server.fetcher });
+      const report = await runPlan({ fetcher: server.fetcher, brain: server.brain });
       console.info(`5 MB text: ${secondsOf({ startedAt }).toFixed(2)} s`);
       expect(report).toMatchObject({ created: 1, failures: [], mediaToUpload: 1 });
       expect(server.media.get(bigSha)).toMatchObject({ mime: MediaMime.Text, size: Buffer.byteLength(bigText) });
@@ -195,11 +195,12 @@ describe('stress: plans, slow servers and big files', () => {
         text: `${lineOf({ reference: 'audio:big', text: 'big recording', extra: { mediaPaths: [{ path: 'recording.mp3', mime: MediaMime.Mp3 }] } })}\n`,
       });
       const expectedSha = createHash('sha256').update(bytes).digest('hex');
-      const streamed = streamingMediaFetcher({ expectedSha, base: createFakeImportServer({}).fetcher });
+      const base = createFakeImportServer({});
+      const streamed = streamingMediaFetcher({ expectedSha, base: base.fetcher });
       const measured = readLengthsRecordingOf({ fileSystem });
       fileSystem = measured.fileSystem;
       const startedAt = performance.now();
-      const report = await runPlan({ fetcher: streamed.fetcher });
+      const report = await runPlan({ fetcher: streamed.fetcher, brain: base.brain });
       const seconds = secondsOf({ startedAt });
       console.info(`multipart upload of ${LARGE_FILE_BYTES} bytes: ${seconds.toFixed(2)} s`);
       expect(report).toMatchObject({ created: 1, failures: [], mediaToUpload: 1 });

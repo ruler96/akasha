@@ -141,6 +141,7 @@ export * from './bounded-body';
 export * from './provider-failure';
 export { destroyOwnerPreparations } from './preparation-destruction';
 export * from './brain-connection';
+export * from './tool-refused-error';
 export * from './fetcher';
 export * from './retry-ports';
 export * from './verifier-messages';

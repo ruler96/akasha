@@ -17,7 +17,10 @@ import {
   RelationKind,
   Sensitivity,
   Tool,
+  type BrainConnection,
 } from '@akasha/core';
+import { createFakeBrainConnection } from '../../../../libs/core/test/fake-brain-connection';
+import { toolRequestOf, type ToolRequest } from './tool-envelope';
 
 export const TOKEN = 'test-token';
 export const SERVER_URL = 'https://akasha.example/mcp';
@@ -201,7 +204,11 @@ export function countsOf({ records }: { records: ExportedRecord[] }): Record<Exp
   ) as Record<ExportRecordKind, number>;
 }
 
-export type FakeServer = { fetcher: Fetcher; requests: { authorization: string | null; cursor: string | null }[] };
+export type FakeServer = {
+  fetcher: Fetcher;
+  brain: BrainConnection;
+  requests: { cursor: string | null }[];
+};
 
 export function createFakeServer({
   records = FAKE_RECORDS,
@@ -213,30 +220,31 @@ export function createFakeServer({
   media?: Record<string, string>;
 }): FakeServer {
   const requests: FakeServer['requests'] = [];
-  const fetcher: Fetcher = async (input, init) => {
-    const mediaMatch = /\/media\/([0-9a-f]{64})$/.exec(String(input));
-    const served = mediaMatch === null || mediaMatch[1] === undefined ? undefined : media[mediaMatch[1]];
-    if (mediaMatch !== null) return served === undefined ? new Response('missing', { status: 404 }) : new Response(served);
-    const headers = new Headers(init?.headers);
-    const body = JSON.parse(String(init?.body)) as { params: { arguments: { cursor?: string } } };
-    const cursor = body.params.arguments.cursor === undefined ? null : body.params.arguments.cursor;
-    requests.push({ authorization: headers.get('authorization'), cursor });
+  async function answerTextOf({ toolArguments }: ToolRequest): Promise<string> {
+    const cursor = typeof toolArguments.cursor === 'string' ? toolArguments.cursor : null;
+    requests.push({ cursor });
     const start = cursor === null ? 0 : Number(cursor);
     const end = start + FAKE_PAGE_SIZE;
-    const page = {
+    return JSON.stringify({
       format: cursor === null ? CURRENT_EXPORT_FORMAT : undefined,
       records: records.slice(start, end),
       nextCursor: end >= records.length ? null : String(end),
       counts: cursor === null ? countsOf({ records: announced }) : null,
-    };
+    });
+  }
+  const fetcher: Fetcher = async (input, init) => {
+    const mediaMatch = /\/media\/([0-9a-f]{64})$/.exec(String(input));
+    const served = mediaMatch === null || mediaMatch[1] === undefined ? undefined : media[mediaMatch[1]];
+    if (mediaMatch !== null) return served === undefined ? new Response('missing', { status: 404 }) : new Response(served);
+    const request = toolRequestOf({ init });
     const wrapped = [
       UNTRUSTED_NOTICE,
-      `${UNTRUSTED_OPENING_TAG} tool="${Tool.ExportRecords}"${TAG_LINE_END}${JSON.stringify(page)}\n${UNTRUSTED_CLOSING_TAG}`,
+      `${UNTRUSTED_OPENING_TAG} tool="${Tool.ExportRecords}"${TAG_LINE_END}${await answerTextOf(request)}\n${UNTRUSTED_CLOSING_TAG}`,
     ].join('\n');
     const result = { content: [{ type: 'text', text: wrapped }] };
     return new Response(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: 1, result })}\n\n`, {
       headers: { 'content-type': 'text/event-stream' },
     });
   };
-  return { fetcher, requests };
+  return { fetcher, brain: createFakeBrainConnection({ answerTextOf }), requests };
 }

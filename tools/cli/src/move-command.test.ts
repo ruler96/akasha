@@ -5,8 +5,6 @@ import { createFakeMoveServer } from '../test/fakes/fake-move-server';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { SILENT_PROGRESS } from './progress';
 
-const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'token' };
-
 describe('move command line', () => {
   it('takes a target box and repeated source ids and references', () => {
     expect(
@@ -27,8 +25,7 @@ describe('runMove', () => {
   it('sends the selection and sums the outcomes, listing failures', async () => {
     const server = createFakeMoveServer();
     const report = await runMove({
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       toBox: 'work-vault',
       sourceIds: ['a'],
       externalReferences: ['notion:1', 'already-there', 'missing'],
@@ -48,8 +45,7 @@ describe('runMove', () => {
     const server = createFakeMoveServer();
     const sourceIds = Array.from({ length: MOVE_SOURCES_MAX_COUNT + 5 }, (_, index) => `source-${index}`);
     const report = await runMove({
-      session: SESSION,
-      fetcher: server.fetcher,
+      brain: server.brain,
       toBox: 'work-vault',
       sourceIds,
       externalReferences: [],

@@ -2,6 +2,8 @@ import { type Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import {
   AttachmentOutcome,
+  ToolRefusedError,
+  type BrainConnection,
   IMPORT_DUPLICATE_REASON,
   ImportOutcome,
   MEDIA_ATTENTION_LIST_LIMIT,
@@ -12,11 +14,14 @@ import {
 } from '@akasha/core';
 import { nodePauseOf } from '../../src/adapters/node-adapters';
 import { NEVER_ABORTED_SIGNAL } from '../../src/constants';
+import { createFakeBrainConnection } from '../../../../libs/core/test/fake-brain-connection';
+import { answeredResponseOf, toolRequestOf, type ToolRequest } from './tool-envelope';
 
 type FakeImportCall = { name: string; itemCount: number };
 
 export type FakeImportServer = {
   fetcher: Fetcher;
+  brain: BrainConnection;
   calls: FakeImportCall[];
   boxes: Map<string, Record<string, unknown>>;
   itemBoxes: Map<string, string>;
@@ -50,6 +55,10 @@ const NOT_FOUND = 404;
 const MEDIA_PATH = /\/media\/([0-9a-f]{64})$/;
 const UPLOAD_PATH = /\/media\/([0-9a-f]{64})\/uploads(?:\/([^/]+)(?:\/(complete|\d+))?)?$/;
 const SERVER_ERROR = 500;
+const RESTORE_DISCARDED_MESSAGE =
+  'restore session discarded after a refused batch; to start again, send restart: true on the first batch of the new attempt';
+const EXPIRED_MESSAGE = 'The token has expired';
+const EXPIRING_TOOLS: string[] = [Tool.ImportSources, Tool.RestoreRecords];
 const BAD_REQUEST = 400;
 const MEDIA_MIME_PATTERN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;
 export const REJECTED_MARKER = 'REJECT-ME';
@@ -57,11 +66,6 @@ export const FLOOR_MARKER = 'FLOOR-ME';
 export const SUGGESTED_BOX = 'work-confidential';
 
 type FakeItem = { externalReference: string; text: string; box: string; media: string[] };
-
-function answer({ payload, isError = false }: { payload: unknown; isError?: boolean }): Response {
-  const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
-  return Response.json({ jsonrpc: '2.0', id: 1, result: { isError, content: [{ type: 'text', text }] } });
-}
 
 export function createFakeImportServer({
   expireAfterBatches = null,
@@ -120,7 +124,7 @@ export function createFakeImportServer({
     return { ...base, sourceId, outcome: AttachmentOutcome.Attached };
   }
 
-  function importItems({ items }: { items: FakeItem[] }): Response {
+  function importItems({ items }: { items: FakeItem[] }): string {
     const results = items.map((item, index) => {
       const registeredMedia = item.media.flatMap((sha256) => {
         const registered = media.get(sha256);
@@ -155,12 +159,90 @@ export function createFakeImportServer({
       if (known === hash) return { ...base, outcome: ImportOutcome.Skipped, reason: 'unchanged' };
       return { ...base, outcome: ImportOutcome.Superseded, reason: null };
     });
-    return answer({ payload: { results } });
+    return JSON.stringify({ results });
+  }
+
+  async function pauseOf(): Promise<void> {
+    if (delayMilliseconds > 0) await nodePauseOf()({ milliseconds: delayMilliseconds, signal: NEVER_ABORTED_SIGNAL });
+  }
+
+  function recordCall({ name, toolArguments }: ToolRequest): void {
+    const items = Array.isArray(toolArguments.items) ? toolArguments.items : [];
+    const records = Array.isArray(toolArguments.records) ? toolArguments.records : [];
+    calls.push({ name, itemCount: items.length + records.length });
+  }
+
+  function isExpired({ name }: { name: string }): boolean {
+    const toolCalls = calls.filter((call) => call.name === name).length;
+    return expireAfterBatches !== null && EXPIRING_TOOLS.includes(name) && toolCalls > expireAfterBatches;
+  }
+
+  async function toolAnswerOf({ name, toolArguments }: ToolRequest): Promise<string> {
+    const items = Array.isArray(toolArguments.items) ? (toolArguments.items as FakeItem[]) : [];
+    const records = Array.isArray(toolArguments.records) ? (toolArguments.records as Record<string, unknown>[]) : [];
+    if (name === Tool.ImportSources) return importItems({ items });
+    if (name === Tool.AttachMedia) {
+      const received = toolArguments.attachments as FakeAttachment[];
+      attachments.push(...received);
+      return JSON.stringify({ results: received.map((attachment) => attachmentResult({ attachment })) });
+    }
+    if (name === Tool.ExtractionStatus) {
+      const countOf = (status: MediaJobStatus): number => extractionItems.filter((item) => item.status === status).length;
+      const counts = Object.fromEntries(
+        Object.values(MediaJobStatus).map((status) => [status, status === MediaJobStatus.Done ? media.size : countOf(status)]),
+      );
+      const offset = toolArguments.offset as number;
+      const page = extractionItems.slice(offset, offset + MEDIA_ATTENTION_LIST_LIMIT);
+      const awaitingOffset = toolArguments.awaitingOffset as number;
+      const awaitingPage = awaitingAttachment.slice(awaitingOffset, awaitingOffset + MEDIA_ATTENTION_LIST_LIMIT);
+      const pendingOffset = toolArguments.pendingOffset as number;
+      const pendingPage = pending.slice(pendingOffset, pendingOffset + MEDIA_PENDING_LIST_LIMIT);
+      return JSON.stringify({
+        counts,
+        items: page,
+        itemTotal: extractionItems.length,
+        awaitingAttachment: awaitingPage,
+        awaitingAttachmentTotal: awaitingAttachment.length,
+        pending: pendingPage,
+        pendingTotal: pending.length,
+        preparesMedia,
+      });
+    }
+    if (name === Tool.ExtractionRetryFailed) {
+      return JSON.stringify({ retried: extractionItems.filter((item) => item.status === MediaJobStatus.Failed).length });
+    }
+    if (name === Tool.ListBoxes) return JSON.stringify([...boxes.values()]);
+    if (name === Tool.CreateBox) {
+      boxes.set(String(toolArguments.slug), toolArguments);
+      return JSON.stringify(toolArguments);
+    }
+    if (name === Tool.RestoreRecords) {
+      restoreAttempts += 1;
+      if (restoreAttempts === refuseRestoreCall) restoreRefused = true;
+      if (restoreAttempts === refuseRestoreCall || (restoreRefused && toolArguments.restart !== true))
+        throw new ToolRefusedError(RESTORE_DISCARDED_MESSAGE);
+      restoreRefused = false;
+      restoreBatches.push({
+        records,
+        isLastBatch: toolArguments.isLastBatch === true,
+        format: toolArguments.format,
+        restart: toolArguments.restart === true,
+      });
+      return JSON.stringify({ restored: records.length, finished: toolArguments.isLastBatch === true });
+    }
+    throw new ToolRefusedError(`Unknown tool ${name}`);
+  }
+
+  async function answerTextOf(request: ToolRequest): Promise<string> {
+    recordCall(request);
+    await pauseOf();
+    if (isExpired({ name: request.name })) throw new Error(EXPIRED_MESSAGE);
+    return toolAnswerOf(request);
   }
 
   const fetcher: Fetcher = async (input, init) => {
     answered += 1;
-    if (delayMilliseconds > 0) await nodePauseOf()({ milliseconds: delayMilliseconds, signal: NEVER_ABORTED_SIGNAL });
+    await pauseOf();
     if (answered <= rateLimitedCalls) {
       return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: retryAfter === null ? {} : { 'retry-after': retryAfter } });
     }
@@ -201,74 +283,22 @@ export function createFakeImportServer({
       media.set(sha256, { mime: String(headers.get('content-type')), size: bytes.length, authorization: headers.get('authorization') });
       return Response.json({ sha256, size: bytes.length });
     }
-    const body = JSON.parse(String(init?.body)) as { params: { name: string; arguments: Record<string, unknown> } };
-    const { name, arguments: toolArguments } = body.params;
-    const items = Array.isArray(toolArguments.items) ? (toolArguments.items as FakeItem[]) : [];
-    const records = Array.isArray(toolArguments.records) ? (toolArguments.records as Record<string, unknown>[]) : [];
-    calls.push({ name, itemCount: items.length + records.length });
-    if (name === Tool.ImportSources) {
-      const importCalls = calls.filter((call) => call.name === Tool.ImportSources).length;
-      if (expireAfterBatches !== null && importCalls > expireAfterBatches) return new Response('expired', { status: UNAUTHORIZED });
-      return importItems({ items });
-    }
-    if (name === Tool.AttachMedia) {
-      const received = toolArguments.attachments as FakeAttachment[];
-      attachments.push(...received);
-      return answer({ payload: { results: received.map((attachment) => attachmentResult({ attachment })) } });
-    }
-    if (name === Tool.ExtractionStatus) {
-      const countOf = (status: MediaJobStatus): number => extractionItems.filter((item) => item.status === status).length;
-      const counts = Object.fromEntries(
-        Object.values(MediaJobStatus).map((status) => [status, status === MediaJobStatus.Done ? media.size : countOf(status)]),
-      );
-      const offset = toolArguments.offset as number;
-      const page = extractionItems.slice(offset, offset + MEDIA_ATTENTION_LIST_LIMIT);
-      const awaitingOffset = toolArguments.awaitingOffset as number;
-      const awaitingPage = awaitingAttachment.slice(awaitingOffset, awaitingOffset + MEDIA_ATTENTION_LIST_LIMIT);
-      const pendingOffset = toolArguments.pendingOffset as number;
-      const pendingPage = pending.slice(pendingOffset, pendingOffset + MEDIA_PENDING_LIST_LIMIT);
-      return answer({
-        payload: {
-          counts,
-          items: page,
-          itemTotal: extractionItems.length,
-          awaitingAttachment: awaitingPage,
-          awaitingAttachmentTotal: awaitingAttachment.length,
-          pending: pendingPage,
-          pendingTotal: pending.length,
-          preparesMedia,
-        },
-      });
-    }
-    if (name === Tool.ExtractionRetryFailed) {
-      return answer({ payload: { retried: extractionItems.filter((item) => item.status === MediaJobStatus.Failed).length } });
-    }
-    if (name === Tool.ListBoxes) return answer({ payload: [...boxes.values()] });
-    if (name === Tool.CreateBox) {
-      boxes.set(String(toolArguments.slug), toolArguments);
-      return answer({ payload: toolArguments });
-    }
-    if (name === Tool.RestoreRecords) {
-      const restoreCalls = calls.filter((call) => call.name === Tool.RestoreRecords).length;
-      if (expireAfterBatches !== null && restoreCalls > expireAfterBatches) return new Response('expired', { status: UNAUTHORIZED });
-      restoreAttempts += 1;
-      if (restoreAttempts === refuseRestoreCall) restoreRefused = true;
-      if (restoreAttempts === refuseRestoreCall || (restoreRefused && toolArguments.restart !== true))
-        return answer({
-          payload:
-            'restore session discarded after a refused batch; to start again, send restart: true on the first batch of the new attempt',
-          isError: true,
-        });
-      restoreRefused = false;
-      restoreBatches.push({
-        records,
-        isLastBatch: toolArguments.isLastBatch === true,
-        format: toolArguments.format,
-        restart: toolArguments.restart === true,
-      });
-      return answer({ payload: { restored: records.length, finished: toolArguments.isLastBatch === true } });
-    }
-    return answer({ payload: `Unknown tool ${name}`, isError: true });
+    const request = toolRequestOf({ init });
+    recordCall(request);
+    if (isExpired({ name: request.name })) return new Response('expired', { status: UNAUTHORIZED });
+    return answeredResponseOf({ answerTextOf: toolAnswerOf, request });
   };
-  return { fetcher, calls, boxes, itemBoxes, references, restoreBatches, media, partUploads, linked, attachments };
+  return {
+    fetcher,
+    brain: createFakeBrainConnection({ answerTextOf }),
+    calls,
+    boxes,
+    itemBoxes,
+    references,
+    restoreBatches,
+    media,
+    partUploads,
+    linked,
+    attachments,
+  };
 }

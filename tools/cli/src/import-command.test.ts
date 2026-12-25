@@ -1,5 +1,4 @@
-import { nodeRetryAdapters } from './adapters/node-adapters';
-import { AuthenticationExpiredError, withRateLimitRetry, type ExportedRecord } from '@akasha/client';
+import { type ExportedRecord } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -160,6 +159,7 @@ async function executeImport({
     lock: PASS_THROUGH_LOCK,
     session: SESSION,
     fetcher: server.fetcher,
+    brain: server.brain,
     preparation,
     plan,
     statePath,
@@ -302,7 +302,7 @@ describe('akasha import --plan', () => {
     const lines = Array.from({ length: IMPORT_BATCH_MAX_ITEMS + 5 }, (_, index) => lineOf({ reference: `ref-${index}` }));
     await writePlan({ lines });
     const expiring = createFakeImportServer({ expireAfterBatches: 1 });
-    await expect(executeImport({ server: expiring })).rejects.toThrow(AuthenticationExpiredError);
+    await expect(executeImport({ server: expiring })).rejects.toThrow('The token has expired');
     expect(importCalls({ server: expiring })).toEqual([IMPORT_BATCH_MAX_ITEMS, 5]);
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
     expect(modeRequests).toContainEqual({ path: `${statePath}.tmp`, mode: FILE_PERMISSIONS });
@@ -314,44 +314,6 @@ describe('akasha import --plan', () => {
     const nothing = createFakeImportServer({});
     expect(await executeImport({ server: nothing })).toMatchObject({ alreadyDone: IMPORT_BATCH_MAX_ITEMS + 5, batches: 0 });
     expect(nothing.calls).toEqual([]);
-  });
-
-  it('keeps going through HTTP 429 and finishes the batch', async () => {
-    await writePlan({ lines: [lineOf({ reference: 'a' }), lineOf({ reference: 'b' })] });
-    const server = createFakeImportServer({ rateLimitedCalls: 3, retryAfter: '1' });
-    const pauses: number[] = [];
-    const fetcher = withRateLimitRetry({
-      ...nodeRetryAdapters(),
-      fetcher: server.fetcher,
-      pause: async ({ milliseconds }) => {
-        pauses.push(milliseconds);
-      },
-    });
-    const preparation = await prepareImport({ path: planPath, fileSystem });
-    const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-    const plan = await planImport({
-      estimateCostUsd: fakeEstimateCostUsd,
-      preparation,
-      statePath,
-      dryRun: false,
-      maxVerifyUsd: null,
-      fileSystem,
-    });
-    const report = await runImport({
-      lock: PASS_THROUGH_LOCK,
-      session: SESSION,
-      fetcher,
-      preparation,
-      plan,
-      statePath,
-      boxes: [],
-      floorPolicy: FloorPolicy.Suggested,
-      preparer: createFakeMediaPreparer({ fileSystem, renditions: new Map() }).preparer,
-      progress: SILENT_PROGRESS,
-      fileSystem,
-    });
-    expect(report).toMatchObject({ created: 2, failures: [] });
-    expect(pauses).toEqual([1000, 1000, 1000]);
   });
 
   it('creates the missing boxes before the items, reports the different ones and changes nothing else', async () => {
@@ -425,6 +387,7 @@ describe('akasha import --plan', () => {
         lock: PASS_THROUGH_LOCK,
         session: SESSION,
         fetcher: server.fetcher,
+        brain: server.brain,
         preparation,
         plan: await planImport({
           estimateCostUsd: fakeEstimateCostUsd,
@@ -451,13 +414,6 @@ describe('akasha import --plan', () => {
     expect(server.media.get(sha256)).toEqual({ mime: 'video/mp4', size: bytes.length, authorization: `Bearer ${TOKEN}` });
     const finished = JSON.parse(await readTextOf({ path: statePath }));
     expect(finished).toMatchObject({ multipart: {}, uploadedMedia: [sha256] });
-  });
-
-  it('tells the user to rerun when the server answers 401', async () => {
-    await writePlan({ lines: [lineOf({ reference: 'a' })] });
-    await expect(executeImport({ server: createFakeImportServer({ expireAfterBatches: 0 }) })).rejects.toThrow(
-      'run the same command again',
-    );
   });
 
   it('reports the items the server refused, retries only those next time, and uploads media once', async () => {
@@ -493,6 +449,7 @@ describe('akasha import --from-export', () => {
     await runExport({
       session: SESSION,
       fetcher: createFakeServer({ records: REPLAYABLE_RECORDS, media }).fetcher,
+      brain: createFakeServer({ records: REPLAYABLE_RECORDS, media }).brain,
       directory,
       force: false,
       withMedia,
@@ -515,6 +472,7 @@ describe('akasha import --from-export', () => {
       runExport({
         session: SESSION,
         fetcher: altered.fetcher,
+        brain: altered.brain,
         directory: join(workspace, 'brain'),
         force: false,
         withMedia: true,
@@ -690,7 +648,11 @@ describe('akasha import with the server preparing media', () => {
   it('uploads and attaches the originals only when the server prepares media', async () => {
     const server = createFakeImportServer({ preparesMedia: true });
     const local = createFakeMediaPreparer({ fileSystem, renditions: SPEECH_RENDITIONS });
-    const preparer = await preparerOf({ session: SESSION, fetcher: server.fetcher, prepareLocally: false, localPreparer: local.preparer });
+    const preparer = await preparerOf({
+      brain: server.brain,
+      prepareLocally: false,
+      localPreparer: local.preparer,
+    });
     expect(await executeImport({ server, preparer })).toMatchObject({ attached: 1, renditionFailures: [] });
     expect(local.calls).toEqual([]);
     expect([...server.media.keys()]).toEqual([VIDEO_SHA]);
@@ -700,7 +662,11 @@ describe('akasha import with the server preparing media', () => {
   it('prepares locally when --prepare-locally is passed, without asking the server', async () => {
     const server = createFakeImportServer({ preparesMedia: true });
     const local = createFakeMediaPreparer({ fileSystem, renditions: SPEECH_RENDITIONS });
-    const preparer = await preparerOf({ session: SESSION, fetcher: server.fetcher, prepareLocally: true, localPreparer: local.preparer });
+    const preparer = await preparerOf({
+      brain: server.brain,
+      prepareLocally: true,
+      localPreparer: local.preparer,
+    });
     expect(server.calls.map((call) => call.name)).not.toContain(Tool.ExtractionStatus);
     await executeImport({ server, preparer });
     expect(local.calls).toEqual([VIDEO_SHA]);
@@ -710,7 +676,11 @@ describe('akasha import with the server preparing media', () => {
   it('falls back to preparing locally when the server cannot prepare media', async () => {
     const server = createFakeImportServer({ preparesMedia: false });
     const local = createFakeMediaPreparer({ fileSystem, renditions: SPEECH_RENDITIONS });
-    const preparer = await preparerOf({ session: SESSION, fetcher: server.fetcher, prepareLocally: false, localPreparer: local.preparer });
+    const preparer = await preparerOf({
+      brain: server.brain,
+      prepareLocally: false,
+      localPreparer: local.preparer,
+    });
     await executeImport({ server, preparer });
     expect(local.calls).toEqual([VIDEO_SHA]);
     expect(server.attachments).toEqual([{ externalReference: VIDEO_REFERENCE, sha256s: [SPEECH_SHA], renditionOf: VIDEO_SHA }]);

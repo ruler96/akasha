@@ -16,7 +16,7 @@ import {
   SERVER_DETAIL_MAX_CHARACTERS,
 } from '../constants';
 import { bodyTextOf, parseJson } from './provider-fetch';
-import { Tool } from '@akasha/core';
+import { Tool, ToolRefusedError } from '@akasha/core';
 import { z } from 'zod';
 
 export type McpSession = { serverUrl: string; token: string };
@@ -45,8 +45,6 @@ function detailOf({ text }: { text: string }): string {
     .replace(ACCESS_TOKEN_PATTERN, REDACTED_TEXT);
   return oneLine.slice(0, SERVER_DETAIL_MAX_CHARACTERS);
 }
-
-export class ToolRefusedError extends Error {}
 
 export async function assertAnswered({ response }: { response: Response }): Promise<void> {
   if (response.status === HTTP_UNAUTHORIZED) throw new AuthenticationExpiredError();
