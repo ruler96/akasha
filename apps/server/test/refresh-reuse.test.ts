@@ -1,10 +1,9 @@
 import { testEnvironment } from './adapters/test-worker';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { serverPortsOf } from '../src/index';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { HttpStatus } from '../src/enums';
-import { grantStoreOf } from '../src/adapters/grant-store';
 import { GrantStoreError, GrantStoreFailure, type GrantStore } from '../src/grants';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, oauthPort, obtainToken, ORIGIN_ADDRESS, refreshToken, type IssuedToken } from './client';
@@ -154,9 +153,9 @@ describe('what the guard records', () => {
     const failing = serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      stores: serverStoresOf({ env: testEnvironment }),
+      stores: serverPortsOf({ env: testEnvironment }).stores,
       oauth: oauthPort(),
-      grants: grantStoreOf({ namespace: testEnvironment.OAUTH_KV }),
+      grants: serverPortsOf({ env: testEnvironment }).grants,
       serve: () => Promise.reject(new Error(PROVIDER_FAILURE)),
     });
     await expect(failing).rejects.toThrow(PROVIDER_FAILURE);
@@ -164,9 +163,9 @@ describe('what the guard records', () => {
     const retried = await serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      stores: serverStoresOf({ env: testEnvironment }),
+      stores: serverPortsOf({ env: testEnvironment }).stores,
       oauth: oauthPort(),
-      grants: grantStoreOf({ namespace: testEnvironment.OAUTH_KV }),
+      grants: serverPortsOf({ env: testEnvironment }).grants,
       serve: () => Promise.resolve(new Response('ok')),
     });
     expect(retried.status).toBe(200);
@@ -202,9 +201,9 @@ describe('what the guard records', () => {
         method: 'POST',
         body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
       }),
-      stores: serverStoresOf({ env: testEnvironment }),
+      stores: serverPortsOf({ env: testEnvironment }).stores,
       oauth: oauthPort(),
-      grants: grantStoreOf({ namespace: testEnvironment.OAUTH_KV }),
+      grants: serverPortsOf({ env: testEnvironment }).grants,
       serve: () => Promise.resolve(new Response('ok')),
       clock: { now: () => clockedAt },
     });
@@ -239,7 +238,7 @@ describe('a grant the guard cannot read', () => {
           method: 'POST',
           body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: issued.refresh_token }),
         }),
-        stores: serverStoresOf({ env: testEnvironment }),
+        stores: serverPortsOf({ env: testEnvironment }).stores,
         oauth: oauthPort(),
         grants: failingGrants,
         serve: () => Promise.resolve(new Response('ok')),

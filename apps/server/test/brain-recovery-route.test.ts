@@ -6,7 +6,6 @@ import { BRAIN_RECOVERY_ROUTE, BRAIN_RESTART_REASON } from '../src/constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMethod, HttpStatus } from '../src/enums';
 import { serverPortsOf } from '../src/index';
 import { handleBrainRecoveryOperator } from '../src/brain-recovery-route';
-import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
 import type { RecoveryBrain, RecoveryEvents } from '../src/brain-recovery';
 import type { BrainStub } from '../src/brain-stub';
 import type { ServerPorts } from '../src/server-ports';
@@ -95,7 +94,7 @@ async function callRoute({
   token,
   calls = freshCalls(),
   behaviour = {},
-  events = brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }),
+  events = serverPortsOf({ env: testEnvironment }).recoveryEvents,
 }: {
   body: unknown;
   token?: string;
@@ -152,7 +151,7 @@ describe('brain recovery route, authentication', () => {
       ports: fakePortsOf({
         calls,
         behaviour: {},
-        events: brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }),
+        events: serverPortsOf({ env: testEnvironment }).recoveryEvents,
         operatorToken: null,
       }),
       clock: systemClock,
@@ -319,7 +318,7 @@ describe('brain recovery route, restore', () => {
     const owner = await createOwner();
     const calls = freshCalls();
     const settleFailingEvents: RecoveryEvents = {
-      ...brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }),
+      ...serverPortsOf({ env: testEnvironment }).recoveryEvents,
       settle: async () => {
         throw UNEXPECTED_ERROR;
       },
