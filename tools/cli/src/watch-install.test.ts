@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind, type CommandOutcome } from '@akasha/core';
-import { installLaunchAgentOf, launchctlOf, type LaunchctlResult } from './watch-install';
+import { installLaunchAgentOf, launchctlOf } from './watch-install';
+import type { LaunchctlResult } from './types/watch-install.types';
 
 const PROGRAM_ARGUMENTS = ['/usr/local/bin/node', '/usr/local/bin/akasha', 'watch', 'run'];
 const USER_ID = 501;

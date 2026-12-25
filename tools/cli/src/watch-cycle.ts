@@ -1,6 +1,7 @@
 import type { FileSystem } from '@akasha/core';
-import { changedFilesOf, removedPathsOf, seenFileOf, type SeenFile, type WatchedFile } from './watch-changes';
-import type { NotImportedItem } from './watch-not-imported';
+import { changedFilesOf, removedPathsOf, seenFileOf } from './watch-changes';
+import type { SeenFile, WatchedFile } from './types/watch-changes.types';
+import type { NotImportedItem } from './types/watch-not-imported.types';
 import { scanFolderOf } from './watch-scan';
 import type { WatchCycleResult, WatchFolder } from './types/watch-cycle.types';
 
