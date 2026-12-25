@@ -68,7 +68,7 @@ import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { extractorOf } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
-import { systemPause } from '../src/adapters/pause-adapter';
+import { fakePause } from '@akasha/core/test-support';
 import { testRandom } from './system-random';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
@@ -1167,7 +1167,7 @@ describe('html text extraction', () => {
 
   it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {
     const ai = { toMarkdown: async () => Promise.reject(new Error('toMarkdown must not be called')) } as unknown as Ai;
-    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
+    const extractor = extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
     const bytes = new TextEncoder().encode('<p>Ola</p><script>x</script>').buffer as ArrayBuffer;
     const results = await Promise.all(
       ['text/html', 'application/xhtml+xml'].map((mime) => extractor.extract({ bytes, mime, kind: MediaKind.Document, name: 'page' })),
@@ -1219,7 +1219,7 @@ describe('pdf markdown extraction', () => {
   it('reports no text for a scanned PDF whose markdown holds only its metadata and page headings', async () => {
     const extractor = extractorOf({
       ai: pdfAiReturning({ data: SCANNED_MARKDOWN }),
-      pause: systemPause,
+      pause: fakePause,
       ownerLanguage: TEST_OWNER_LANGUAGE,
       visionPrompt: MEDIA_VISION_PROMPT,
     });
@@ -1230,7 +1230,7 @@ describe('pdf markdown extraction', () => {
     const data = SCANNED_MARKDOWN.replace('### Page 1\n', '### Page 1\n\nPrimeira pagina com texto.\n');
     const extractor = extractorOf({
       ai: pdfAiReturning({ data }),
-      pause: systemPause,
+      pause: fakePause,
       ownerLanguage: TEST_OWNER_LANGUAGE,
       visionPrompt: MEDIA_VISION_PROMPT,
     });
