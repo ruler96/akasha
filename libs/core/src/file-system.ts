@@ -38,6 +38,7 @@ export type FileSystem = {
     symlinkPolicy: SymlinkPolicy;
   }) => Promise<Uint8Array>;
   statOf: ({ path }: { path: string }) => Promise<FileStatus>;
+  existsOf: ({ path }: { path: string }) => Promise<boolean>;
   writeText: ({
     path,
     text,
