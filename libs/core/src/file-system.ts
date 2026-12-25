@@ -1,3 +1,4 @@
+import type { FileEntry } from './types/file-system.types';
 export enum SymlinkPolicy {
   Follow = 'follow',
   Refuse = 'refuse',
@@ -18,8 +19,6 @@ export enum FileEntryKind {
 export enum DigestAlgorithm {
   Sha256 = 'sha256',
 }
-
-export type FileEntry = { name: string; kind: FileEntryKind };
 
 type FileStatus = { size: number; modifiedMilliseconds: number };
 

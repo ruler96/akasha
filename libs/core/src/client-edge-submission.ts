@@ -1,8 +1,10 @@
+import type { SubmissionWindow, SubmittedWindow, SubmissionOutcome } from './types/client-edge-submission.types';
 import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind';
-import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgment } from './chunk-judgment';
-import { screenedEdgesOf, type ProposedEdge } from './edge-extraction';
+import { ChunkJudgmentStage, effectiveKindsOf } from './chunk-judgment';
+import type { ChunkJudgment } from './types/chunk-judgment.types';
+import { screenedEdgesOf } from './edge-extraction';
 import { acceptedEdgesOf } from './edge-response';
-import { EdgeRejectionReason, mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
+import { EdgeRejectionReason, mergeRejectionsOf } from './edge-extractor-port';
 import { EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES } from './constants';
 
 export enum SubmissionStatus {
@@ -17,22 +19,6 @@ export enum SubmissionRefusal {
   IgnoredKindWithEdges = 'A window of an ignored kind takes no edges',
   AllEdgesUngrounded = 'Every edge of the submission is ungrounded in its window, so nothing is saved',
 }
-
-export type SubmissionWindow = { windowIndex: number; window: string; windowSha256: string };
-
-export type SubmittedWindow = { index: number; kind: ChunkKind; edges: unknown[] };
-
-type SubmittedChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
-
-export type SubmissionOutcome =
-  | { status: SubmissionStatus.Refused; refusal: SubmissionRefusal }
-  | {
-      status: SubmissionStatus.Accepted;
-      isAllIgnored: boolean;
-      judgments: ChunkJudgment[];
-      chunks: SubmittedChunk[];
-      rejections: EdgeRejection[];
-    };
 
 type PairedWindow = { window: SubmissionWindow; submission: SubmittedWindow; isVisible: boolean };
 

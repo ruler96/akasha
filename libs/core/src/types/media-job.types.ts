@@ -1,5 +1,5 @@
-import type { Domain, Sensitivity } from './contract';
-import type { MediaJobStatus } from './media-extraction';
+import type { Domain, Sensitivity } from '../contract';
+import type { MediaJobStatus } from '../media-extraction';
 
 export type LinkableMedia = { sha256: string; mime: string; size: number };
 

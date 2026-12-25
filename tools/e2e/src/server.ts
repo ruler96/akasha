@@ -1,3 +1,4 @@
+import type { RunningServer } from './types/server.types';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { openSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,8 +25,6 @@ export enum AiMode {
   Local = 'local',
   Remote = 'remote',
 }
-
-export type RunningServer = { stop: () => Promise<void>; logPath: string };
 
 function localFlagOf({ ai }: { ai: AiMode }): string[] {
   if (ai === AiMode.Remote) return [];

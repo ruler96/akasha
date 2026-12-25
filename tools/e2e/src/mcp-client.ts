@@ -1,3 +1,4 @@
+import type { ToolOutcome } from './types/mcp-client.types';
 import {
   EVENT_DATA_PREFIX,
   EVENT_STREAM_TYPE,
@@ -11,8 +12,6 @@ import {
 const MCP_ROUTE = '/mcp';
 
 type ProtocolResponse = { result: { isError?: boolean; content: { text: string }[] } };
-
-export type ToolOutcome = { isError: boolean; texts: string[] };
 
 async function protocolBodyOf({ response }: { response: Response }): Promise<ProtocolResponse> {
   const text = await response.text();
