@@ -1,6 +1,4 @@
 import type { BrainConnection, BrainConnector, Environment, Fetcher, Random, SessionLog, UserLocale } from '@akasha/core';
-import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
-import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import type { FileSystem } from '@akasha/core';
@@ -115,7 +113,7 @@ export async function loginCommand({
     url,
     lock,
     keychain,
-    fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
+    fetcher: providerFetcher,
     openBrowser: browserOpenerOf({ environment }),
     announce,
     locale,
@@ -227,7 +225,7 @@ export async function setupCommand({
     keychain,
     lock,
     clock,
-    fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
+    fetcher: providerFetcher,
     environment,
     isInteractive: process.stdin.isTTY,
     openBrowser: browserOpenerOf({ environment }),

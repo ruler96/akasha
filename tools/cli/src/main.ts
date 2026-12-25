@@ -51,7 +51,7 @@ const keychain = createKeychain({
   runner: runCommand,
   service: keychainServiceOfEnvironment({ environment }),
 });
-const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory });
+const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
 const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
 const providerFetcher = providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() });
 const VERSION_FLAG = '--version';

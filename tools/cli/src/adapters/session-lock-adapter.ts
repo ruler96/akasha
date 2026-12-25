@@ -1,6 +1,8 @@
 import {
   DIRECTORY_MODE,
   FILE_MODE,
+  type Pause,
+  type Repeat,
   isMissingFile,
   requiredHomeDirectoryOf,
   SessionLockBusyError,
@@ -22,12 +24,13 @@ import {
   SESSION_LOCK_STALE_MILLISECONDS,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from '../auth-constants';
-import { nodeRepeatOf, nodePauseOf } from './node-adapters';
 import { NEVER_ABORTED_SIGNAL } from '../constants';
 
 type LockOptions = {
   path: string;
   fileSystem: FileSystem;
+  pause: Pause;
+  repeat: Repeat;
   staleMilliseconds: number;
   retryMilliseconds: number;
   timeoutMilliseconds: number;
@@ -103,26 +106,28 @@ async function waitForGuard({
   retryMilliseconds,
   clock,
   fileSystem,
+  pause,
 }: {
   guardPath: string;
+  pause: Pause;
   staleMilliseconds: number;
   retryMilliseconds: number;
   clock: () => number;
   fileSystem: FileSystem;
 }): Promise<void> {
   const deadGuard = await staleHolderOf({ path: guardPath, staleMilliseconds, clock, fileSystem });
-  if (deadGuard === null) return nodePauseOf()({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
+  if (deadGuard === null) return pause({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
   await fileSystem.remove({ path: guardPath });
 }
 
 async function takeOver({ options, staleHolder }: { options: LockOptions; staleHolder: string }): Promise<boolean> {
-  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock, random, fileSystem } = options;
+  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock, random, fileSystem, pause } = options;
   await beforeTakeOver();
   const guardPath = `${path}.${TAKEOVER_SUFFIX}`;
   const guardToken = random.uuid();
   const isGuarded = await tryCreate({ path: guardPath, token: guardToken, fileSystem });
   if (!isGuarded) {
-    await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds, clock, fileSystem });
+    await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds, clock, fileSystem, pause });
     return false;
   }
   let isRemoved = false;
@@ -149,13 +154,13 @@ async function acquire({
   startedAt: number;
   token: string;
 }): Promise<{ isTakenOver: boolean }> {
-  const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, clock, fileSystem } = options;
+  const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, clock, fileSystem, pause } = options;
   if (await tryCreate({ path, token, fileSystem })) return { isTakenOver: false };
   const isTimedOut = clock() - startedAt > timeoutMilliseconds;
   if (isTimedOut) throw new SessionLockBusyError();
   const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock, fileSystem });
   if (staleHolder === null) {
-    await nodePauseOf()({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
+    await pause({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
     return acquire({ options, startedAt, token });
   }
   const isRemoved = await takeOver({ options, staleHolder });
@@ -173,9 +178,13 @@ export function createFileLock({
   touchFile = (target) => touch({ ...target, fileSystem }),
   clock,
   random,
+  pause,
+  repeat,
 }: {
   path: string;
   fileSystem: FileSystem;
+  pause: Pause;
+  repeat: Repeat;
   staleMilliseconds?: number;
   retryMilliseconds?: number;
   timeoutMilliseconds?: number;
@@ -184,7 +193,19 @@ export function createFileLock({
   clock: () => number;
   random: Random;
 }): SessionLock {
-  const options = { path, fileSystem, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver, touchFile, clock, random };
+  const options = {
+    path,
+    fileSystem,
+    pause,
+    repeat,
+    staleMilliseconds,
+    retryMilliseconds,
+    timeoutMilliseconds,
+    beforeTakeOver,
+    touchFile,
+    clock,
+    random,
+  };
   return {
     async run(work) {
       await fileSystem.makeDirectory({ path: dirname(path), mode: DIRECTORY_MODE });
@@ -192,7 +213,7 @@ export function createFileLock({
       const startedAt = clock();
       const { isTakenOver } = await acquire({ options, startedAt, token });
       let heartbeatFailure: unknown = null;
-      const heartbeat = nodeRepeatOf()({
+      const heartbeat = repeat({
         milliseconds: staleMilliseconds / SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW,
         run: () => {
           touchFile({ path, at: new Date(clock()) }).catch((error: unknown) => {
@@ -222,15 +243,19 @@ export function createProcessLock({
   random,
   fileSystem,
   homeDirectory,
+  pause,
+  repeat,
 }: {
   clock: () => number;
   random: Random;
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
+  pause: Pause;
+  repeat: Repeat;
 }): SessionLock {
   return {
     async run(work) {
-      return createFileLock({ path: processLockPathOf({ homeDirectory }), fileSystem, clock, random }).run(work);
+      return createFileLock({ path: processLockPathOf({ homeDirectory }), fileSystem, clock, random, pause, repeat }).run(work);
     },
   };
 }
