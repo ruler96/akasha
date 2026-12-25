@@ -24,7 +24,7 @@ import type { TestOwner } from '../owners';
 
 type Row = Record<string, unknown>;
 
-function brainOf({ owner }: { owner: TestOwner }) {
+export function brainOf({ owner }: { owner: TestOwner }) {
   return testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId));
 }
 
