@@ -1,6 +1,6 @@
 import { EnvironmentVariable } from '@akasha/client';
 import type { Fetcher } from '@akasha/client';
-import type { Environment, FileSystem } from '@akasha/core';
+import type { Environment, FileSystem, ProtocolAnswerReader } from '@akasha/core';
 import { createGateway, type Gateway } from './gateway';
 import { fileTokenSource, staticTokenSource } from './token-source';
 
@@ -18,17 +18,19 @@ export function openGateway({
   fileSystem,
   fetcher,
   clock,
+  readAnswer,
 }: {
   environment: Environment;
   sessionPath: string | null;
   fileSystem: FileSystem;
   fetcher: Fetcher;
   clock: () => number;
+  readAnswer: ProtocolAnswerReader;
 }): Gateway {
   const origin = new URL(requiredVariable({ environment, variable: EnvironmentVariable.Url })).origin;
   const tokenSource =
     sessionPath === null
       ? staticTokenSource({ token: requiredVariable({ environment, variable: EnvironmentVariable.Token }) })
       : fileTokenSource({ fileSystem, path: sessionPath, origin, fetcher, clock });
-  return createGateway({ origin, tokenSource, fetcher });
+  return createGateway({ origin, tokenSource, fetcher, readAnswer });
 }

@@ -1,6 +1,8 @@
 import { Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createFakeMcp, FAKE_ORIGIN } from './fake-mcp';
+import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
+
 import { createGateway } from './gateway';
 import { GOLD, QUESTIONS, SOURCES } from './fixtures';
 import { markdownOf } from './report';
@@ -12,7 +14,12 @@ import { StrategyName } from './constants';
 
 function runnerOf({ isCompact = false, blindTerms = [] }: { isCompact?: boolean; blindTerms?: string[] }) {
   const fake = createFakeMcp({ sources: SOURCES, isCompact, blindTerms });
-  const gateway = createGateway({ origin: FAKE_ORIGIN, tokenSource: staticTokenSource({ token: 'stale' }), fetcher: fake.fetcher });
+  const gateway = createGateway({
+    origin: FAKE_ORIGIN,
+    tokenSource: staticTokenSource({ token: 'stale' }),
+    fetcher: fake.fetcher,
+    readAnswer: fakeAnswerReader,
+  });
   return { fake, runner: createSearchRunner({ gateway }) };
 }
 

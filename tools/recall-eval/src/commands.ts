@@ -1,4 +1,11 @@
-import { ListenerLifetime, PortBinding, type Environment, type FileSystem, type LoopbackListener } from '@akasha/core';
+import {
+  ListenerLifetime,
+  PortBinding,
+  type Environment,
+  type FileSystem,
+  type LoopbackListener,
+  type ProtocolAnswerReader,
+} from '@akasha/core';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Fetcher } from '@akasha/client';
@@ -26,7 +33,7 @@ export const USAGE = [
 const EVAL_JSON_FILE = 'eval.json';
 const EVAL_MARKDOWN_FILE = 'eval.md';
 
-type Network = { environment: Environment; fetcher: Fetcher; clock: () => number };
+type Network = { environment: Environment; fetcher: Fetcher; clock: () => number; readAnswer: ProtocolAnswerReader };
 
 function required({ value }: { value: string | undefined }): string {
   if (value === undefined) throw new Error(USAGE);
@@ -74,6 +81,7 @@ async function searchCommand({ argv, fileSystem, network }: { argv: string[]; fi
     fileSystem,
     sessionPath: values.session === undefined ? null : resolve(values.session),
     fetcher: network.fetcher,
+    readAnswer: network.readAnswer,
     clock: network.clock,
   });
   const report = await runSearchEval({ questions, gold, runner: createSearchRunner({ gateway }), strategies: BUILT_IN_STRATEGIES });
@@ -104,6 +112,7 @@ async function traceProxyCommand({
     fileSystem,
     sessionPath: resolve(required({ value: values.session })),
     fetcher: network.fetcher,
+    readAnswer: network.readAnswer,
     clock: network.clock,
   });
   const handler = createTraceProxy({

@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { runCommand, USAGE } from './commands';
+import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
+
 import { jsonLinesOf } from './json-files';
 import { QUESTIONS } from './fixtures';
 
@@ -65,6 +67,7 @@ const network = {
   environment: { valueOf: () => null },
   fetcher: () => Promise.reject(new Error('no network in this test')),
   clock: () => 0,
+  readAnswer: fakeAnswerReader,
 };
 
 describe('recall-eval commands', () => {
