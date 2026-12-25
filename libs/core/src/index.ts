@@ -57,6 +57,7 @@ export * from './verification-decision';
 export * from './verification-questions.prompt';
 export * from './verification-question-texts';
 export * from './pause';
+export * from './passkey-authenticator';
 export * from './environment';
 export * from './file-system';
 export * from './loopback-listener';
