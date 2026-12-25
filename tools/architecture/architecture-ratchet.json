@@ -1,27 +1,9 @@
 [
   {
-    "file": "apps/media-container/e2e/run.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 4
-  },
-  {
-    "file": "apps/media-container/e2e/tool-limits.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "apps/media-container/src/adapters/media-service.ts",
     "rule": "adapter-dependency",
     "owner": "N",
     "count": 1
-  },
-  {
-    "file": "apps/media-container/src/adapters/media-service.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 3
   },
   {
     "file": "apps/media-container/src/main.ts",
@@ -895,21 +877,9 @@
   },
   {
     "file": "tools/architecture/src/rules.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 8
-  },
-  {
-    "file": "tools/architecture/src/rules.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/adapters/model-gateway-adapter.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/benchmark/src/benchmark-arguments.ts",
@@ -928,12 +898,6 @@
     "rule": "type-file",
     "owner": "N",
     "count": 5
-  },
-  {
-    "file": "tools/benchmark/src/chunk-kind-summary.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/benchmark/src/chunk-kind-summary.ts",
@@ -961,12 +925,6 @@
   },
   {
     "file": "tools/benchmark/src/model-benchmark.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/model-benchmark.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 3
@@ -990,26 +948,8 @@
     "count": 1
   },
   {
-    "file": "tools/benchmark/src/run-chunk-kind-benchmark.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/scoring.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/benchmark/src/scoring.ts",
     "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/verifier-benchmark.ts",
-    "rule": "local-type-file",
     "owner": "N",
     "count": 2
   },
@@ -1056,18 +996,6 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/account-commands.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/adapters/session-lock-adapter.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/callback-server.ts",
     "rule": "type-file",
     "owner": "N",
@@ -1075,21 +1003,9 @@
   },
   {
     "file": "tools/cli/src/command-failure.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/command-failure.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 1
-  },
-  {
-    "file": "tools/cli/src/export-client.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 2
   },
   {
     "file": "tools/cli/src/export-client.ts",
@@ -1100,12 +1016,6 @@
   {
     "file": "tools/cli/src/export-command.ts",
     "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/export-directory.ts",
-    "rule": "local-type-file",
     "owner": "N",
     "count": 1
   },
@@ -1129,12 +1039,6 @@
   },
   {
     "file": "tools/cli/src/import-boxes.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/import-boxes.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 3
@@ -1148,12 +1052,6 @@
   {
     "file": "tools/cli/src/import-floor.ts",
     "rule": "type-file",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/cli/src/import-plan.ts",
-    "rule": "local-type-file",
     "owner": "N",
     "count": 3
   },
@@ -1183,19 +1081,7 @@
   },
   {
     "file": "tools/cli/src/media-file.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/media-file.ts",
     "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/move-command.ts",
-    "rule": "local-type-file",
     "owner": "N",
     "count": 1
   },
@@ -1210,12 +1096,6 @@
     "rule": "type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/cli/src/rendition-attach.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/cli/src/rendition-attach.ts",
@@ -1320,34 +1200,10 @@
     "count": 1
   },
   {
-    "file": "tools/docs-check/src/generated-blocks.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/docs-check/src/ports.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/e2e/src/mcp-client.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/oauth.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/test-owner.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/recall-eval/src/classify.ts",
@@ -1356,26 +1212,8 @@
     "count": 3
   },
   {
-    "file": "tools/recall-eval/src/commands.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/fake-mcp.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/recall-eval/src/fake-mcp.ts",
     "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/recall-eval/src/gateway.ts",
-    "rule": "local-type-file",
     "owner": "N",
     "count": 2
   },
@@ -1399,12 +1237,6 @@
   },
   {
     "file": "tools/recall-eval/src/metrics.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/metrics.ts",
     "rule": "type-file",
     "owner": "N",
     "count": 2
@@ -1414,12 +1246,6 @@
     "rule": "type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/recall-eval/src/search-eval.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 3
   },
   {
     "file": "tools/recall-eval/src/search-eval.ts",
