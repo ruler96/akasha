@@ -714,6 +714,24 @@ describe('network I/O rule', () => {
     expect(networkViolationsOf({ file: 'libs/client/src/planted.ts', text: 'export type Fetcher = typeof fetch;' })).toEqual([]);
   });
 
+  it('allows node:http in a file under src/adapters of an adapter package', () => {
+    const file = 'libs/planted-listener/src/adapters/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: ['libs/planted-listener'] })).toEqual([]);
+  });
+
+  it('flags node:http in a library file outside src/adapters', () => {
+    const file = 'libs/planted-listener/src/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: ['libs/planted-listener'] }).length).toBe(1);
+  });
+
+  it('flags node:http in an adapters folder of a package without the adapter role', () => {
+    const file = 'libs/planted-listener/src/adapters/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: [] }).length).toBe(1);
+  });
+
   it('allows fetch in a file that a registered processor declares', () => {
     expect(networkViolationsOf({ file: 'libs/jev-client/src/adapters/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
   });
