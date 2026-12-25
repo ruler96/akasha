@@ -1,11 +1,4 @@
-import {
-  TAG_LINE_END,
-  UNTRUSTED_CLOSING_TAG,
-  UNTRUSTED_NOTICE,
-  UNTRUSTED_OPENING_TAG,
-  type Fetcher,
-  type ExportedRecord,
-} from '@akasha/client';
+import { type Fetcher, type ExportedRecord } from '@akasha/client';
 import {
   CURRENT_EXPORT_FORMAT,
   CommitmentStatus,
@@ -17,8 +10,13 @@ import {
   RelationKind,
   Sensitivity,
   Tool,
+  TAG_LINE_END,
+  UNTRUSTED_CLOSING_TAG,
+  UNTRUSTED_NOTICE,
+  UNTRUSTED_OPENING_TAG,
 } from '@akasha/core';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
+import { brainConnectionOf } from '../adapters/brain-connection';
 import { toolRequestOf, type ToolRequest } from './tool-envelope';
 
 export const TOKEN = 'test-token';
@@ -239,5 +237,9 @@ export function createFakeServer({
       headers: { 'content-type': 'text/event-stream' },
     });
   };
-  return { fetcher, brain: createFakeBrainConnection({ answerTextOf }) };
+  const brain = createFakeBrainConnection({
+    answerTextOf,
+    media: brainConnectionOf({ session: { serverUrl: SERVER_URL, token: TOKEN }, fetcher }).media,
+  });
+  return { fetcher, brain };
 }

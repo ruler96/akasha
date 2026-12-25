@@ -1,8 +1,8 @@
 import { open } from 'node:fs/promises';
+import { MediaMime } from '@akasha/core';
 import {
   MEDIA_TYPE_CHECK_REASON_PREFIX,
   MEDIA_TYPE_CHECK_TOOL,
-  MediaMime,
   SIGNATURE_READ_BYTES,
   TRANSPORT_PACKET_BYTES,
   TRANSPORT_PACKETS_CHECKED,
