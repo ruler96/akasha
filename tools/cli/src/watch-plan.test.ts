@@ -4,6 +4,7 @@ import { readPlan } from './import-plan';
 import { WATCH_INTAKE_MODEL } from './constants';
 import { watchPlanLinesOf } from './watch-plan';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const DIRECTORY = '/watch-plan';
 const FILE_MODE_FOR_TEST = 0o600;
@@ -60,6 +61,6 @@ describe('watchPlanLinesOf', () => {
     });
     await writeTextOf({ fileSystem, path: planPath, text: lines.map((line) => JSON.stringify(line)).join('\n') });
 
-    await expect(readPlan({ path: planPath, fileSystem })).resolves.toBeDefined();
+    await expect(readPlan({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).resolves.toBeDefined();
   });
 });

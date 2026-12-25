@@ -4,9 +4,9 @@ import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import type { FileSystem } from '@akasha/core';
-import type { HomeDirectory } from '@akasha/core';
+import type { HomeDirectory, RecordDigestPort } from '@akasha/core';
 import type { Keychain } from './keychain';
-import type { startCallbackServer } from './callback-server';
+import type { StartCallbackServer } from './callback-server';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
 import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
@@ -78,9 +78,11 @@ export async function loginCommand({
   homeDirectory,
   connectBrain,
   startCallback,
+  digest,
 }: ProcessSessionInputs & {
   argv: string[];
-  startCallback: typeof startCallbackServer;
+  startCallback: StartCallbackServer;
+  digest: RecordDigestPort;
 }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
   const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
@@ -93,6 +95,8 @@ export async function loginCommand({
     openBrowser: browserOpenerOf({ environment }),
     announce,
     locale,
+    random,
+    digest,
   });
 }
 
@@ -155,12 +159,16 @@ export async function setupCommand({
   homeDirectory,
   connectBrain,
   startCallback,
+  digest,
 }: ProcessSessionInputs & {
   argv: string[];
-  startCallback: typeof startCallbackServer;
+  startCallback: StartCallbackServer;
+  digest: RecordDigestPort;
 }): Promise<void> {
   const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
   return runSetup({
+    random,
+    digest,
     arguments: parseSetupCommandLine({ argv }),
     runner: runCommand,
     keychain,

@@ -1,5 +1,5 @@
 import type { BrainConnector, Environment, Random } from '@akasha/core';
-import type { FileSystem } from '@akasha/core';
+import type { FileSystem, RecordDigestPort } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from './keychain';
 import type { VerifyCostEstimator } from './import-command';
@@ -130,6 +130,8 @@ function importFilesOf({
   platform,
   keychain,
   fileSystem,
+  digest,
+  temporaryParent,
   homeDirectory,
   connectBrain,
   random,
@@ -142,6 +144,8 @@ function importFilesOf({
   platform: string;
   keychain: Keychain;
   fileSystem: FileSystem;
+  digest: RecordDigestPort;
+  temporaryParent: string;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
   random: Random;
@@ -161,6 +165,8 @@ function importFilesOf({
       platform,
       keychain,
       fileSystem,
+      digest,
+      temporaryParent,
       homeDirectory,
       connectBrain,
       random,
@@ -205,6 +211,8 @@ async function watchCycleCommandOf({
   platform,
   keychain,
   fileSystem,
+  digest,
+  temporaryParent,
   homeDirectory,
   connectBrain,
   random,
@@ -217,6 +225,8 @@ async function watchCycleCommandOf({
   platform: string;
   keychain: Keychain;
   fileSystem: FileSystem;
+  digest: RecordDigestPort;
+  temporaryParent: string;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
   random: Random;
@@ -234,6 +244,8 @@ async function watchCycleCommandOf({
       platform,
       keychain,
       fileSystem,
+      digest,
+      temporaryParent,
       homeDirectory,
       connectBrain,
       random,
@@ -261,6 +273,8 @@ export async function watchCommand({
   keychain,
   random,
   fileSystem,
+  digest,
+  temporaryParent,
   homeDirectory,
   connectBrain,
 }: {
@@ -271,6 +285,8 @@ export async function watchCommand({
   platform: string;
   keychain: Keychain;
   fileSystem: FileSystem;
+  digest: RecordDigestPort;
+  temporaryParent: string;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
   random: Random;
@@ -307,6 +323,8 @@ export async function watchCommand({
       keychain,
       random,
       fileSystem,
+      digest,
+      temporaryParent,
       homeDirectory,
       connectBrain,
     });

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ExportRecordKind, OutputTextKey, type BrainConnection, type FileSystem, type Fetcher } from '@akasha/core';
+import { ExportRecordKind, OutputTextKey, type BrainConnection, type FileSystem, type Fetcher, type RecordDigestPort } from '@akasha/core';
 import { Command, EXPORT_FETCH_PHASE, EXPORT_WRITE_PHASE } from './constants';
 import { assertWithinAnnounced, brainOf, fetchRemainingPages, progressStateOf, receivedOf, tallyAfter, tallyOf } from './export-client';
 import { appendPartialPage, partialExportPathOf, readPartialPages, removePartialExport } from './export-partial';
@@ -47,6 +47,7 @@ export async function runExport({
   resume,
   progress,
   fileSystem,
+  digest,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -57,6 +58,7 @@ export async function runExport({
   resume: boolean;
   progress: ProgressReporter;
   fileSystem: FileSystem;
+  digest: RecordDigestPort;
 }): Promise<Manifest> {
   await assertWritable({ directory, force, fileSystem });
   const partialPath = partialExportPathOf({ directory });
@@ -80,7 +82,14 @@ export async function runExport({
     Object.values(ExportRecordKind).forEach((kind) =>
       assertCountsMatch({ received: records.filter((record) => record.record === kind).length, announced: counts[kind] }),
     );
-    const manifest = await writeExportDirectory({ directory, files: buildExportFiles({ format, records }), counts, force, fileSystem });
+    const manifest = await writeExportDirectory({
+      directory,
+      files: buildExportFiles({ format, records }),
+      counts,
+      force,
+      fileSystem,
+      digest,
+    });
     if (withMedia) await downloadExportMedia({ session, fetcher, directory, records, progress, fileSystem });
     return manifest;
   } finally {

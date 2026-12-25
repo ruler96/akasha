@@ -1,5 +1,4 @@
 import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
-import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import type { ExportRecordKind } from '@akasha/core';
 import { ExportFileName, TEMPORARY_DIRECTORY_PREFIX } from './constants';
@@ -7,7 +6,7 @@ import type { ExportFile } from './export-files';
 import { isMissingFile } from './file-errors';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort } from '@akasha/core';
 
 type ManifestFile = { path: string; sha256: string; bytes: number };
 export type Manifest = { counts: Record<ExportRecordKind, number>; files: ManifestFile[] };
@@ -36,14 +35,24 @@ export async function assertWritable({
   if (isBlocked) throw new CommandFailure({ key: OutputTextKey.ExportDirectoryNotEmpty, values: { directory } });
 }
 
-function manifestOf({ files, counts }: { files: ExportFile[]; counts: Record<ExportRecordKind, number> }): Manifest {
+async function manifestOf({
+  files,
+  counts,
+  digest,
+}: {
+  files: ExportFile[];
+  counts: Record<ExportRecordKind, number>;
+  digest: RecordDigestPort;
+}): Promise<Manifest> {
   return {
     counts,
-    files: files.map((file) => ({
-      path: file.path,
-      sha256: createHash('sha256').update(file.content).digest('hex'),
-      bytes: Buffer.byteLength(file.content),
-    })),
+    files: await Promise.all(
+      files.map(async (file) => ({
+        path: file.path,
+        sha256: await digest.digestOf({ text: file.content }),
+        bytes: Buffer.byteLength(file.content),
+      })),
+    ),
   };
 }
 
@@ -86,15 +95,17 @@ export async function writeExportDirectory({
   counts,
   force,
   fileSystem,
+  digest,
 }: {
   directory: string;
   files: ExportFile[];
   counts: Record<ExportRecordKind, number>;
   force: boolean;
   fileSystem: FileSystem;
+  digest: RecordDigestPort;
 }): Promise<Manifest> {
   await assertWritable({ directory, force, fileSystem });
-  const manifest = manifestOf({ files, counts });
+  const manifest = await manifestOf({ files, counts, digest });
   const manifestFile: ExportFile = { path: ExportFileName.Manifest, content: JSON.stringify(manifest, null, MANIFEST_INDENT) };
   const parent = dirname(directory);
   await fileSystem.makeDirectory({ path: parent, mode: null });

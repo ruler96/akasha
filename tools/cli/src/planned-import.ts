@@ -30,6 +30,7 @@ export async function runPlannedImport({
   homeDirectory,
   random,
   connectBrain,
+  temporaryParent,
 }: {
   preparation: Preparation;
   plan: ImportPlan;
@@ -47,6 +48,7 @@ export async function runPlannedImport({
   homeDirectory: HomeDirectory;
   random: Random;
   connectBrain: BrainConnector;
+  temporaryParent: string;
 }): Promise<ImportReport> {
   const { session, fetcher, brain } = await openProcessSession({
     clock,
@@ -73,5 +75,6 @@ export async function runPlannedImport({
     progress,
     fileSystem,
     lock: processLockOf({ environment, clock, random, fileSystem, homeDirectory }),
+    temporaryParent,
   });
 }

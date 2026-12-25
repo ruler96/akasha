@@ -32,6 +32,7 @@ import type { MediaPreparer } from '@akasha/media-preparer';
 import { SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { SILENT_PROGRESS } from './progress';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const ITEM_COUNT = 3_000;
@@ -94,7 +95,7 @@ async function runPlan({
   brain: BrainConnection;
   preparer?: MediaPreparer;
 }): Promise<ImportReport> {
-  const preparation = await prepareImport({ path: planPath, fileSystem });
+  const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
   const plan = await planImport({
     estimateCostUsd: fakeEstimateCostUsd,
@@ -117,6 +118,7 @@ async function runPlan({
     preparer,
     progress: SILENT_PROGRESS,
     fileSystem,
+    temporaryParent: tmpdir(),
   });
 }
 

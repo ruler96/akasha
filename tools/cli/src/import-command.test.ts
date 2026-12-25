@@ -48,6 +48,7 @@ import type { BoxDefinition } from './import-boxes';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { SILENT_PROGRESS } from './progress';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const FILE_PERMISSIONS = 0o600;
@@ -152,7 +153,7 @@ async function executeImport({
   floorPolicy?: FloorPolicy;
   preparer?: MediaPreparer;
 }): Promise<ImportReport> {
-  const preparation = await prepareImport({ path: planPath, fileSystem });
+  const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
   const plan = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd, fileSystem });
   return runImport({
@@ -168,6 +169,7 @@ async function executeImport({
     preparer,
     progress: SILENT_PROGRESS,
     fileSystem,
+    temporaryParent: tmpdir(),
   });
 }
 
@@ -237,7 +239,7 @@ describe('akasha import --plan', () => {
     await writeFileOf({ path: join(workspace, 'receipt.png'), content: MEDIA_BYTES });
     const mediaPath = { path: 'receipt.png', mime: 'image/png' };
     await writePlan({ lines: [lineOf({ reference: 'twice', extra: { mediaPaths: [mediaPath, mediaPath], media: [MEDIA_SHA] } })] });
-    const [prepared] = (await prepareImport({ path: planPath, fileSystem })).items;
+    const [prepared] = (await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).items;
     expect(prepared?.item.media).toEqual([MEDIA_SHA]);
   });
 
@@ -245,16 +247,20 @@ describe('akasha import --plan', () => {
     await writeFileOf({ path: join(workspace, 'page.md'), content: 'x' });
     const both = lineOf({ reference: 'a', extra: { path: 'page.md' } });
     await writePlan({ lines: [lineOf({ reference: 'ok' }), both] });
-    await expect(prepareImport({ path: planPath, fileSystem })).rejects.toThrow('Plan line 2: give either text or path');
+    await expect(prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).rejects.toThrow(
+      'Plan line 2: give either text or path',
+    );
     await writePlan({ lines: ['{"externalReference":"a"}'] });
-    await expect(prepareImport({ path: planPath, fileSystem })).rejects.toThrow('Plan line 1: give text or path');
+    await expect(prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).rejects.toThrow(
+      'Plan line 1: give text or path',
+    );
     await writePlan({ lines: ['not json'] });
-    await expect(prepareImport({ path: planPath, fileSystem })).rejects.toThrow('Plan line 1');
+    await expect(prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).rejects.toThrow('Plan line 1');
   });
 
   it('sends nothing on a dry run, writes no state and reports what it would do', async () => {
     await writePlan({ lines: [lineOf({ reference: 'a' }), lineOf({ reference: 'b' })] });
-    const preparation = await prepareImport({ path: planPath, fileSystem });
+    const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     const { report } = await planImport({
       estimateCostUsd: fakeEstimateCostUsd,
       preparation,
@@ -285,7 +291,7 @@ describe('akasha import --plan', () => {
     await expect(executeImport({ server, maxVerifyUsd: 0.04 })).rejects.toThrow('above --max-verify-usd 0.04; nothing was sent');
     expect(server.calls).toEqual([]);
     expect(await fileSystem.listNames({ path: workspace })).toEqual(['plan.jsonl']);
-    const preparation = await prepareImport({ path: planPath, fileSystem });
+    const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
     const { report } = await planImport({
       estimateCostUsd: fakeEstimateCostUsd,
@@ -387,7 +393,7 @@ describe('akasha import --plan', () => {
     await writeFileOf({ path: join(workspace, 'video.mp4'), content: bytes });
     await writePlan({ lines: [lineOf({ reference: 'clip', extra: { mediaPaths: [{ path: 'video.mp4', mime: 'video/mp4' }] } })] });
     const server = createFakeImportServer({ failPartNumberOnce: 2 });
-    const preparation = await prepareImport({ path: planPath, fileSystem });
+    const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
     const run = async (): Promise<ImportReport> =>
       runImport({
@@ -411,6 +417,7 @@ describe('akasha import --plan', () => {
         preparer: createFakeMediaPreparer({ fileSystem, renditions: new Map() }).preparer,
         progress: SILENT_PROGRESS,
         fileSystem,
+        temporaryParent: tmpdir(),
       });
     await expect(run()).rejects.toThrow('Server answered 500');
     const interrupted = JSON.parse(await readTextOf({ path: statePath }));
@@ -463,6 +470,7 @@ describe('akasha import --from-export', () => {
       resume: false,
       progress: SILENT_PROGRESS,
       fileSystem,
+      digest: SHA256_RECORD_DIGEST,
     });
     return directory;
   }
@@ -486,6 +494,7 @@ describe('akasha import --from-export', () => {
         resume: false,
         progress: SILENT_PROGRESS,
         fileSystem,
+        digest: SHA256_RECORD_DIGEST,
       }),
     ).rejects.toThrow('arrived altered');
   });
@@ -607,7 +616,7 @@ describe('akasha import of oversized text and renditions', () => {
         lineOf({ reference: 'bad:date', extra: { originalDate: 'yesterday' } }),
       ],
     });
-    const failure = prepareImport({ path: planPath, fileSystem });
+    const failure = prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     await expect(failure).rejects.toThrow('Plan line 2: sourceType');
     await expect(failure).rejects.toThrow('Plan line 3: originalDate');
     await expect(failure).rejects.not.toThrow('Plan line 1');
@@ -616,7 +625,9 @@ describe('akasha import of oversized text and renditions', () => {
   it('refuses a text file that is not UTF-8, naming the file, instead of re-encoding it', async () => {
     await writeFileOf({ path: join(workspace, 'latin1.txt'), content: Buffer.from([0x63, 0x61, 0x66, 0xe9]) });
     await writePlan({ lines: [JSON.stringify({ externalReference: 'file:latin1', path: 'latin1.txt' })] });
-    await expect(prepareImport({ path: planPath, fileSystem })).rejects.toThrow('latin1.txt is not UTF-8 text');
+    await expect(prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).rejects.toThrow(
+      'latin1.txt is not UTF-8 text',
+    );
   });
 });
 

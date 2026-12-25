@@ -10,6 +10,7 @@ import {
   type BrainConnection,
   type Fetcher,
   type FileSystem,
+  type RecordDigestPort,
 } from '@akasha/core';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
@@ -235,8 +236,16 @@ function failureLineOf({ failure, locale }: { failure: ImportFailure; locale: st
   }).text;
 }
 
-export function prepareImport({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<Preparation> {
-  return readPlan({ path, fileSystem });
+export function prepareImport({
+  path,
+  fileSystem,
+  digest,
+}: {
+  path: string;
+  fileSystem: FileSystem;
+  digest: RecordDigestPort;
+}): Promise<Preparation> {
+  return readPlan({ path, fileSystem, digest });
 }
 
 function isPending({ prepared, state }: { prepared: PreparedItem; state: ImportState }): boolean {
@@ -400,6 +409,7 @@ export async function runImport({
   progress,
   lock,
   fileSystem,
+  temporaryParent,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -414,6 +424,7 @@ export async function runImport({
   progress: ProgressReporter;
   lock: SessionLock;
   fileSystem: FileSystem;
+  temporaryParent: string;
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
   const boxesOutcome = await ensureBoxes({ brain, definitions: boxes });
@@ -447,6 +458,7 @@ export async function runImport({
     progress,
     lock,
     fileSystem,
+    temporaryParent,
   });
   return {
     ...report,

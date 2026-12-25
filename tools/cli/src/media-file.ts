@@ -1,10 +1,12 @@
-import { createHash } from 'node:crypto';
-import { MEDIA_MULTIPART_MAX_BYTES, OutputTextKey, SymlinkPolicy, type FileSystem } from '@akasha/core';
+import {
+  DigestAlgorithm,
+  MEDIA_MULTIPART_MAX_BYTES,
+  OutputTextKey,
+  SymlinkPolicy,
+  type FileSystem,
+  type RecordDigestPort,
+} from '@akasha/core';
 import { CommandFailure } from './command-failure';
-
-export const HASH_ALGORITHM = 'sha256';
-export const DIGEST_ENCODING = 'hex';
-const HASH_CHUNK_BYTES = 8 * 1024 * 1024;
 
 export enum MediaLocationKind {
   File = 'file',
@@ -27,24 +29,8 @@ export async function describeMediaFile({
   const { size } = await fileSystem.statOf({ path });
   if (size > MEDIA_MULTIPART_MAX_BYTES)
     throw new CommandFailure({ key: OutputTextKey.FileTooLarge, values: { path, bytes: MEDIA_MULTIPART_MAX_BYTES } });
-  const sha256 = await digestOfFile({ fileSystem, path, size });
+  const sha256 = await fileSystem.digestOf({ path, algorithm: DigestAlgorithm.Sha256 });
   return { sha256, mime, size, location: { kind: MediaLocationKind.File, path } };
-}
-
-async function digestOfFile({ fileSystem, path, size }: { fileSystem: FileSystem; path: string; size: number }): Promise<string> {
-  const hash = createHash(HASH_ALGORITHM);
-  const chunkStarts = Array.from({ length: Math.ceil(size / HASH_CHUNK_BYTES) }, (_, index) => index * HASH_CHUNK_BYTES);
-  await chunkStarts.reduce<Promise<void>>(async (previous, start) => {
-    await previous;
-    const chunk = await fileSystem.readRange({
-      path,
-      offset: start,
-      length: Math.min(HASH_CHUNK_BYTES, size - start),
-      symlinkPolicy: SymlinkPolicy.Follow,
-    });
-    hash.update(chunk);
-  }, Promise.resolve());
-  return hash.digest(DIGEST_ENCODING);
 }
 
 export function filePathOf({ file }: { file: MediaFile }): string {
@@ -54,8 +40,16 @@ export function filePathOf({ file }: { file: MediaFile }): string {
   return location.path;
 }
 
-export function describeMemoryFile({ bytes, mime }: { bytes: Buffer<ArrayBuffer>; mime: string }): MediaFile {
-  const sha256 = createHash(HASH_ALGORITHM).update(bytes).digest(DIGEST_ENCODING);
+export async function describeMemoryFile({
+  bytes,
+  mime,
+  digest,
+}: {
+  bytes: Buffer<ArrayBuffer>;
+  mime: string;
+  digest: RecordDigestPort;
+}): Promise<MediaFile> {
+  const sha256 = await digest.digestOfBytes({ bytes });
   return { sha256, mime, size: bytes.length, location: { kind: MediaLocationKind.Memory, bytes } };
 }
 
