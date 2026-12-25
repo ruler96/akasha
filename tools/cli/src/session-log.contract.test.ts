@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Clock } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createFakeSessionLog } from './fake-session-log';
+import { createFakeSessionLog } from '../test/fakes/fake-session-log';
 import { KeychainWriteOutcome, LockState, createSessionLog, type AttemptFacts, type SessionLog } from './session-log';
 
 const FIXED_MILLISECONDS = 1000;

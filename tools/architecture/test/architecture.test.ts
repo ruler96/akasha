@@ -1918,7 +1918,7 @@ describe('contract suite rule', () => {
   });
 
   it('skips a fake that is on the explicit exclusion list', () => {
-    const sources = sourcesOf({ 'tools/cli/src/fake-server.ts': 'export function createFakeServer() {}' });
+    const sources = sourcesOf({ 'tools/cli/test/fakes/fake-server.ts': 'export function createFakeServer() {}' });
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
   });
 });
