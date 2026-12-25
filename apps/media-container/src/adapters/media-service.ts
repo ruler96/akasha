@@ -13,6 +13,7 @@ import {
   INPUT_FILE_NAME,
   INPUT_LABEL,
   JSON_CONTENT_TYPE,
+  NOT_TCP_ADDRESS_MESSAGE,
   OFFSET_PARAMETER,
   PreparationStatus,
   RENDITIONS_DIRECTORY_NAME,
@@ -318,7 +319,16 @@ export function mediaServerOf({
 }): MediaServer {
   const server = createServer(mediaListenerOf({ preparer, tiler, workDirectory, uploadMaxBytes }));
   return {
-    listen: ({ port }) => new Promise<void>((resolve) => server.listen(port, resolve)),
+    listen: ({ port }) =>
+      new Promise<number>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, () => {
+          server.off('error', reject);
+          const address = server.address();
+          if (address === null || typeof address === 'string') return reject(new Error(NOT_TCP_ADDRESS_MESSAGE));
+          resolve(address.port);
+        });
+      }),
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.closeAllConnections();
