@@ -2,7 +2,7 @@ import { PasskeyCredentialType, type PasskeyAssertion, type PasskeyAuthenticator
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { encodeCbor } from './cbor-adapter';
 import type { CborValue } from '../types/cbor.types';
-import type { AuthenticatorFlaws, CeremonyInput } from '../types/software-authenticator.types';
+import type { CeremonyInput, ResolvedCeremony } from '../types/software-authenticator.types';
 
 export function userIdTextOf({ userId }: { userId: string }): string {
   return isoBase64URL.toUTF8String(userId);
@@ -31,8 +31,6 @@ const CREATE_TYPE = 'webauthn.create';
 const GET_TYPE = 'webauthn.get';
 const SIGNING_ALGORITHM = { name: 'ECDSA', hash: 'SHA-256' };
 const KEY_ALGORITHM = { name: 'ECDSA', namedCurve: 'P-256' };
-
-type ResolvedCeremony = { challenge: string; relyingPartyId: string; origin: string; userVerified: boolean };
 
 function bytesOf(...parts: (Uint8Array | number[])[]): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(parts.flatMap((part) => [...part]));

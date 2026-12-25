@@ -18,7 +18,7 @@ import {
   nodePauseOf,
   nodeRetryAdapters,
 } from './adapters/node-adapters';
-import { providerFetcherOf } from '@akasha/client';
+import { oauthClientOf, providerFetcherOf } from '@akasha/client';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dispatchCommand } from './command-dispatch';
 import type { CommandDependencies } from './types/command-dispatch.types';
@@ -44,6 +44,7 @@ const keychain = createKeychain({
 const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
 const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
 const newProviderFetcher = () => providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() });
+const oauthClient = oauthClientOf();
 
 const dependencies: CommandDependencies = {
   clock,
@@ -56,6 +57,7 @@ const dependencies: CommandDependencies = {
   lock: processLock,
   attempts: processSessionLog,
   newProviderFetcher,
+  oauthClient,
   digest: recordDigest,
   startCallback: startCallbackServer,
   temporaryParent,

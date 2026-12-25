@@ -9,6 +9,3 @@ export const questionSchema = z.looseObject({
 });
 
 export const goldSchema = z.object({ id: z.string(), goldSourceIds: z.array(z.string()), unmapped: z.array(z.string()) });
-
-export type Question = z.infer<typeof questionSchema>;
-export type GoldEntry = z.infer<typeof goldSchema>;

@@ -264,12 +264,6 @@
     "count": 2
   },
   {
-    "file": "libs/client/src/adapters/retry-fetcher.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/bounded-body.ts",
     "rule": "type-file",
     "owner": "R",
@@ -492,96 +486,6 @@
     "count": 3
   },
   {
-    "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 5
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/zip-archive.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/software-authenticator/src/adapters/software-authenticator-adapter.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/brain-schema.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/chunk-judgment-repository.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 2
-  },
-  {
-    "file": "libs/store-sqlite/src/edge-source-catalog.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/entity-merge-statements.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/export-repository.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/intake-duplicates.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 3
-  },
-  {
-    "file": "libs/store-sqlite/src/legacy-restore-statements.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/restore-repository.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/role-read-model.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/sql-lexical-index.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/sql-vector-index.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "tools/architecture/src/rules.ts",
     "rule": "local-type-file",
     "owner": "N",
@@ -600,82 +504,10 @@
     "count": 1
   },
   {
-    "file": "tools/benchmark/src/benchmark-arguments.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/budget.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/chunk-kind-metrics.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 5
-  },
-  {
-    "file": "tools/benchmark/src/chunk-kind-summary.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/chunk-kind-summary.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/benchmark/src/classification.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/benchmark/src/file-spend-ledger.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/input.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/benchmark/src/model-benchmark.ts",
     "rule": "local-type-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/model-benchmark.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/benchmark/src/model-cost.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/persona.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/rules-baseline.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/benchmark/src/run-chunk-kind-benchmark.ts",
@@ -690,20 +522,8 @@
     "count": 2
   },
   {
-    "file": "tools/benchmark/src/scoring.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/benchmark/src/verifier-benchmark.ts",
     "rule": "local-type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/verifier-benchmark.ts",
-    "rule": "type-file",
     "owner": "N",
     "count": 1
   },
@@ -1002,22 +822,10 @@
     "count": 1
   },
   {
-    "file": "tools/docs-check/src/decision-records.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/docs-check/src/generated-blocks.ts",
     "rule": "local-type-file",
     "owner": "N",
     "count": 1
-  },
-  {
-    "file": "tools/docs-check/src/ports.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
   },
   {
     "file": "tools/e2e/src/mcp-client.ts",
@@ -1038,110 +846,14 @@
     "count": 1
   },
   {
-    "file": "tools/recall-eval/src/classify.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 3
-  },
-  {
     "file": "tools/recall-eval/src/commands.ts",
     "rule": "local-type-file",
     "owner": "N",
     "count": 1
   },
   {
-    "file": "tools/recall-eval/src/fake-mcp.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/fake-mcp.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/recall-eval/src/gateway.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/recall-eval/src/gateway.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/gold.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/index-check.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/metrics.ts",
-    "rule": "local-type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/metrics.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/recall-eval/src/questions.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/recall-eval/src/search-eval.ts",
     "rule": "local-type-file",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/recall-eval/src/search-eval.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/recall-eval/src/search-runner.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/strategies.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/token-source.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/tool-results.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/trace-log.ts",
-    "rule": "type-file",
     "owner": "N",
     "count": 1
   }
