@@ -1,5 +1,5 @@
 import { withTimeoutSignal, type Fetcher, type RetryAdapters, type TimeoutSignal } from '@akasha/client';
-import { type Environment, type Pause, type Repeat, type Timer, systemClock } from '@akasha/core';
+import { type Clock, type Environment, type Pause, type Repeat, type Timer, systemClock } from '@akasha/core';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export function nodeEnvironmentOf(): Environment {
@@ -14,6 +14,10 @@ export function nodeEnvironmentOf(): Environment {
 
 export function nodePauseOf(): Pause {
   return ({ milliseconds, signal }) => delay(milliseconds, undefined, { signal });
+}
+
+export function nodeClockOf(): Clock {
+  return systemClock;
 }
 
 export function nodeTimerOf(): Timer {
