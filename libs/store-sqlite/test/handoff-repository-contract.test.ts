@@ -1,6 +1,6 @@
 import { describe } from 'vitest';
 import { runHandoffRepositoryContract } from '../../core/test/contract/handoff-repository-contract';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlHandoffRepository, sqlUnitOfWork, sqlWriteOperation } from '../src';
 import { seedContractBoxes } from './contract-boxes';
 

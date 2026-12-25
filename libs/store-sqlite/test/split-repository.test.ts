@@ -4,7 +4,7 @@ import { sqlSplitRepository } from '../src/split-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
 import { CLIENT_BOX, boxIdBySlug, seedBoxEntity, seedBoxes } from './box-fixture';
 import { sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const SHA256 = 'media-sha-1';
 const PROGRESS: SplitProgress = {

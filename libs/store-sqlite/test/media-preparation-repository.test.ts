@@ -5,7 +5,7 @@ import { sqlMediaPreparationRepository } from '../src/media-preparation-reposito
 import { sqlUnitOfWork } from '../src/unit-of-work';
 import { CLIENT_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
 import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const MEDIA = { sha256: 'media-sha-1', mime: 'application/pdf', size: 2048 };
 const RENDITION = { sha256: 'rendition-sha-1', mime: 'image/png', size: 64 };

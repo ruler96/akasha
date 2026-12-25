@@ -1,5 +1,5 @@
 import { afterEach } from 'vitest';
-import { openedNodeSqliteDatabases } from '../../core/test/node-sqlite-database';
+import { openedNodeSqliteDatabases } from './node-sqlite-database';
 import { expectNoOriginAcrossBoxes } from './edge-box-invariant';
 
 afterEach(async () => {

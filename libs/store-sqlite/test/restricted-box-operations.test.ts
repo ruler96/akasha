@@ -10,7 +10,7 @@ import {
   sqlVerificationRepository,
 } from '../src';
 import { NOW } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const RESTRICTED_SLUG = 'restricted-work';
 const SOURCE_ID = 'source-restricted';

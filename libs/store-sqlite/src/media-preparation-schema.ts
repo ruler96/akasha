@@ -1,5 +1,5 @@
 import { mediaJobsTableSql } from './media-jobs-schema';
-import { MediaPreparationStatus, MediaRenderer } from './media-preparation';
+import { MediaPreparationStatus, MediaRenderer } from '@akasha/core';
 
 function checkListOf({ values }: { values: string[] }): string {
   return values.map((value) => `'${value}'`).join(', ');
