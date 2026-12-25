@@ -5,7 +5,7 @@ import { MODEL_GATEWAY_API_KEY_VARIABLE, MODEL_GATEWAY_IDS } from './constants';
 import type { AccountUsage, ListedModel, ModelGatewayPort, ModelGatewayResponse } from '../model-gateway-port';
 import type { ChunkEdgeExtractorPort, ChunkKindJudgePort } from '../chunk-kind-port';
 import type { Environment } from '@akasha/core';
-import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter';
+import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter/adapters';
 
 const OPENROUTER_MAX_OUTPUT_TOKENS = 16_000;
 const OPENROUTER_VARIABLE_PRICE = -1;
