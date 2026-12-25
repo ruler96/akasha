@@ -21,7 +21,7 @@ import {
   VERIFIER_CHARACTER_LIMIT,
   VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
-import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
+import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 
 const JEV_RESPONSE = JSON.stringify({
@@ -196,8 +196,8 @@ describe('runJev Retry-After', () => {
 describe('typeSafeTransportOf', () => {
   it('points at the url and the fetcher it is given', () => {
     const fetcher: typeof fetch = async () => new Response(null);
-    const transport = typeSafeTransportOf({ clock: FIXED_CLOCK, fetcher, url: TYPESAFE_SYSTEM_ONE_URL });
-    expect(transport.url).toBe(TYPESAFE_SYSTEM_ONE_URL);
+    const transport = typeSafeTransportOf({ clock: FIXED_CLOCK, fetcher, url: VERIFIER_SYSTEM_ONE_URL });
+    expect(transport.url).toBe(VERIFIER_SYSTEM_ONE_URL);
     expect(transport.fetcher).toBe(fetcher);
   });
 

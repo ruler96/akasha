@@ -3,9 +3,9 @@ import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
 import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '../src/enums';
-import { d1BrainRecoveryEventsOf } from '../src/adapters/d1-brain-recovery-events';
-import { r2MediaBlobStoreOf } from '../src/adapters/media-blob-store';
-import { serverStoresOf } from '../src/composition/server-stores';
+import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
+import { mediaBlobStoreOf } from '../src/adapters/media-blob-store';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import type { ServerStores } from '../src/server-stores';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import { d1OwnerDeletionStoreOf } from '../src/adapters/d1-owner-deletion-store';
@@ -148,7 +148,7 @@ describe('owner deletion refusals', () => {
 describe('owner deletion with brain recovery events', () => {
   it('removes the owner recovery events with the owner', async () => {
     const owner = await suspendedStockOwner();
-    await d1BrainRecoveryEventsOf({ directory: env.DIRECTORY }).record({
+    await brainRecoveryEventsOf({ directory: env.DIRECTORY }).record({
       ownerId: owner.ownerId,
       kind: BrainRecoveryKind.Bookmark,
       status: BrainRecoveryStatus.Completed,
@@ -290,7 +290,7 @@ describe('owner deletion', () => {
 
   it('resumes after an interrupted run: the steps already done count as zero and the rest is removed', async () => {
     const owner = await suspendedStockOwner();
-    await r2MediaBlobStoreOf({ env, ownerId: owner.ownerId }).deleteAll();
+    await mediaBlobStoreOf({ env, ownerId: owner.ownerId }).deleteAll();
     await kvOauthStateStoreOf({ oauthNamespace: env.OAUTH_KV }).deleteAll({ ownerId: owner.ownerId });
     const resumed = await planOwnerDeletion({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
     expect(resumed.counts).toMatchObject({
@@ -329,7 +329,7 @@ describe('owner deletion stores', () => {
         deletedBatches.push(batch);
       },
     } as unknown as R2Bucket;
-    const deleted = await r2MediaBlobStoreOf({ env: { ...env, MEDIA: bucket }, ownerId: 'owner-paged' }).deleteAll();
+    const deleted = await mediaBlobStoreOf({ env: { ...env, MEDIA: bucket }, ownerId: 'owner-paged' }).deleteAll();
     expect(deleted).toBe(PAGED_OBJECT_COUNT);
     expect(deletedBatches.map((batch) => batch.length)).toEqual([OBJECT_DELETE_MAX_KEYS, 1]);
     expect(deletedBatches.flat()).toEqual(keys);
@@ -422,7 +422,7 @@ describe('owner deletion stores', () => {
   it('deletes only the objects under the owner prefix', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
-    const deleted = await r2MediaBlobStoreOf({ env, ownerId: owner.ownerId }).deleteAll();
+    const deleted = await mediaBlobStoreOf({ env, ownerId: owner.ownerId }).deleteAll();
     expect(deleted).toBe(2);
     expect(await mediaObjectKeysOf({ ownerId: rival.ownerId })).toHaveLength(2);
   });
@@ -463,7 +463,7 @@ describe('owner deletion stores', () => {
     const injected: ServerStores = {
       ...stores,
       mediaBlobStoreOf: ({ ownerId }) => {
-        const blobs = r2MediaBlobStoreOf({ env, ownerId });
+        const blobs = mediaBlobStoreOf({ env, ownerId });
         return {
           ...blobs,
           deleteAll: async () => {

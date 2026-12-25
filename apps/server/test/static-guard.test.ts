@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 const sources = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 const ROUTING_MODULE = '../src/brain-routing.ts';
-const BRAIN_STUB_MODULE = '../src/adapters/durable-object-stubs-adapter.ts';
+const BRAIN_STUB_MODULE = '../src/adapters/object-stubs-adapter.ts';
 const ENVIRONMENT_DECLARATION = '../src/env.d.ts';
 const BRAIN_BINDING = /\bBRAIN\b|\bBindingName\.Brain\b/;
-const CONFIGURATION_MODULE = '../src/configuration.ts';
+const ENVIRONMENT_MODULE = '../src/adapters/environment.ts';
+const SERVER_ENVIRONMENT_TYPE_MODULE = '../src/server-environment.ts';
+const BRAIN_BINDING_READ = /\.brainBinding\(\)/;
 const MEDIA_BUCKET = /\.MEDIA\b/;
 const BLOB_STORE_MODULE = '../src/adapters/media-blob-store.ts';
 const HANDOFF_BLOB_STORE_MODULE = '../src/adapters/handoff-attachment-blobs.ts';
@@ -13,7 +15,7 @@ const OBJECT_ID_FACTORIES = /\b(idFromName|idFromString|newUniqueId|getByName|ge
 const NAMESPACE_TYPE = /\bDurableObjectNamespace\b/;
 const REMOVED_SECRET = /OWNER_SECRET/;
 const ACCOUNT_CAPABILITY_CONSTRUCTION = /new AccountCapability\b/;
-const SERVER_STORES_MODULE = '../src/composition/server-stores.ts';
+const SERVER_STORES_MODULE = '../src/adapters/server-stores.ts';
 const ACCOUNT_CAPABILITY_FACTORY = /\baccountCapabilityOf\b/;
 const ACCOUNT_RESOURCES = /\b(DIRECTORY|OAUTH_KV|OAUTH_PROVIDER|getOAuthApi|OAuthHelpers)\b/;
 const BRAIN_SIDE_MODULES = [
@@ -21,7 +23,7 @@ const BRAIN_SIDE_MODULES = [
   'read-tools',
   'owner-tools',
   'brain-store',
-  'adapters/mcp/server',
+  'adapters/mcp/handler',
   'entities',
   'intake',
   'audit',
@@ -40,9 +42,12 @@ describe('static guard on the server source', () => {
   });
 
   it('only the stub module reaches the BRAIN binding', () => {
-    expect(filesMatching({ pattern: BRAIN_BINDING, allowed: [BRAIN_STUB_MODULE, ENVIRONMENT_DECLARATION, CONFIGURATION_MODULE] })).toEqual(
-      [],
-    );
+    expect(
+      filesMatching({
+        pattern: BRAIN_BINDING,
+        allowed: [BRAIN_STUB_MODULE, ENVIRONMENT_DECLARATION, ENVIRONMENT_MODULE, SERVER_ENVIRONMENT_TYPE_MODULE],
+      }),
+    ).toEqual([]);
   });
 
   it('only the blob store adapter reaches the MEDIA bucket', () => {
@@ -62,7 +67,7 @@ describe('static guard on the server source', () => {
   it('the stub module is the one that does those things', () => {
     const stub = sources[BRAIN_STUB_MODULE];
     if (stub === undefined) throw new Error('Stub module missing');
-    expect(BRAIN_BINDING.test(stub)).toBe(true);
+    expect(BRAIN_BINDING_READ.test(stub)).toBe(true);
     expect(OBJECT_ID_FACTORIES.test(stub)).toBe(true);
   });
 

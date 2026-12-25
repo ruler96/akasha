@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kvGrantStore } from '../../src/adapters/grant-store';
+import { grantStoreOf } from '../../src/adapters/grant-store';
 import { GrantStoreError, GrantStoreFailure } from '../../src/grants';
 
 const OWNER_ID = 'owner-1';
@@ -23,21 +23,21 @@ async function failureOf({ promise }: { promise: Promise<unknown> }): Promise<un
   }
 }
 
-describe('kvGrantStore', () => {
+describe('grantStoreOf', () => {
   it('returns the refresh token ids of a stored grant', async () => {
-    const store = kvGrantStore({ namespace: namespaceReturning({ value: WELL_FORMED }) });
+    const store = grantStoreOf({ namespace: namespaceReturning({ value: WELL_FORMED }) });
     expect(await store.refreshTokenIdsOf({ ownerId: OWNER_ID, grantId: GRANT_ID })).toEqual(WELL_FORMED);
   });
 
   it('returns null for a grant that is not stored', async () => {
-    const store = kvGrantStore({ namespace: namespaceReturning({ value: null }) });
+    const store = grantStoreOf({ namespace: namespaceReturning({ value: null }) });
     expect(await store.refreshTokenIdsOf({ ownerId: OWNER_ID, grantId: GRANT_ID })).toBeNull();
   });
 
   it.each([['a text'], [{ refreshTokenId: 5 }], [{ previousRefreshTokenId: [] }], [[WELL_FORMED]]])(
     'gives a Malformed failure for a stored grant of the wrong shape: %j',
     async (value) => {
-      const store = kvGrantStore({ namespace: namespaceReturning({ value }) });
+      const store = grantStoreOf({ namespace: namespaceReturning({ value }) });
       expect(await failureOf({ promise: store.refreshTokenIdsOf({ ownerId: OWNER_ID, grantId: GRANT_ID }) })).toBe(
         GrantStoreFailure.Malformed,
       );
@@ -45,7 +45,7 @@ describe('kvGrantStore', () => {
   );
 
   it('gives an Unavailable failure when the namespace fails', async () => {
-    const store = kvGrantStore({ namespace: namespaceFailing() });
+    const store = grantStoreOf({ namespace: namespaceFailing() });
     expect(await failureOf({ promise: store.refreshTokenIdsOf({ ownerId: OWNER_ID, grantId: GRANT_ID }) })).toBe(
       GrantStoreFailure.Unavailable,
     );

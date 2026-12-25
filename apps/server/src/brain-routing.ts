@@ -39,7 +39,7 @@ export function preparationInstanceNameOf({ ownerId, sha256 }: PreparationInstan
   return `${ownerId}${MEDIA_PREPARATION_INSTANCE_SEPARATOR}${sha256}`;
 }
 
-// NB ADR 0004: adapters/durable-object-stubs-adapter.ts is the only module that turns an owner id into a Durable Object stub; the id comes only from verified token props and the owner is re-checked in the directory on every call.
+// NB ADR 0004: adapters/object-stubs-adapter.ts is the only module that turns an owner id into a Durable Object stub; the id comes only from verified token props and the owner is re-checked in the directory on every call.
 // NB ADR 0009: the grant box set is read from the directory on every call, so a change applies at once; no row means unanswered and behaves as every non-restricted box.
 // NB ADR 0007: the only authority the brain receives over the directory and the grants is an account capability fixed to this owner, and only for the owner role.
 export async function openBrain({

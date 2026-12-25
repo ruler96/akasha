@@ -54,6 +54,7 @@ import type { JudgmentPolicyMemory } from './chunk-edge-runner';
 import type { MediaPreparationPort } from './media-preparation-port';
 
 type ChunkEdgeModels = { extractor: ChunkEdgeExtractor; judge: ChunkKindJudge };
+export type OptionalChunkEdgeModels = ChunkEdgeModels | null;
 
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
