@@ -2,7 +2,7 @@ import { AgentRole, Domain, FactStatus, RelationKind, ReviewOrigin, Sensitivity,
 import { SchemaMigrationKey } from '@akasha/store-sqlite';
 import { schemaMigrationOf } from './adapters/schema-migration';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { env, runInDurableObject, SELF } from 'cloudflare:test';
+import { testEnvironment, runInTestObject, testWorker } from './adapters/test-worker';
 import {
   AgentRole,
   CURRENT_EXPORT_FORMAT,
@@ -32,7 +32,7 @@ import { z } from 'zod';
 import { MEDIA_ROUTE } from '../src/constants';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { serverRecordDigest } from '../src/sha256-hex';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callProtocol, callTool, listTools, obtainToken, ORIGIN_ADDRESS, toolContent, toolError, type ProtocolResponse } from './client';
 import { defaultBoxIdOf } from './default-boxes';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
@@ -243,7 +243,7 @@ async function call({ token, name, args }: { token: string; name: string; args: 
 }
 
 async function uploadMedia({ token }: { token: string }): Promise<void> {
-  const response = await SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
+  const response = await testWorker.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
     method: 'PUT',
     headers: { authorization: `Bearer ${token}`, 'content-type': MEDIA_MIME, 'content-length': String(BYTES.length) },
     body: BYTES,
@@ -907,7 +907,7 @@ describe('restore_records', () => {
         throw new Error('extraction must not run');
       },
     };
-    await runInDurableObject(env.BRAIN.get(env.BRAIN.idFromName(target.ownerId)), (instance) =>
+    await runInTestObject(testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(target.ownerId)), (instance) =>
       instance.runMediaExtractionSlice({
         random: testRandom,
         clock: systemClock,

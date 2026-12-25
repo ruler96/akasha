@@ -50,7 +50,7 @@ export function describeSpendCapContract({ createLedger }: { createLedger: () =>
       const { ledger, spend } = await cappedSpend(createLedger);
       const record = vi.spyOn(ledger, 'record');
       const verify = vi.fn<Verifier['verify']>();
-      const verifier: Verifier = { verify, estimateCostUsd: () => 0 };
+      const verifier: Verifier = { verify, estimateCostUsd: () => 0, costOfUsage: () => 0 };
       const verdict = await withSpendCap({ verifier, spend }).verify({ text: TEXT, language: VerificationLanguage.Portuguese });
       expect(verdict).toEqual({
         status: VerificationVerdictStatus.Failed,

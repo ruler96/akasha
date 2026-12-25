@@ -11,10 +11,10 @@ import {
   type ExtractionInput,
   type MediaTextExtractor,
 } from '@akasha/core';
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { createOwner, type TestOwner } from './owners';
@@ -31,7 +31,7 @@ const MAX_STATUS_POLLS = 200;
 const NEGATIVE_WAIT_TIMEOUT_MILLISECONDS = 20_000;
 
 function brainOf({ owner }: { owner: TestOwner }) {
-  return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
+  return testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId));
 }
 
 async function setupOwner(): Promise<{ owner: TestOwner; token: string }> {
@@ -44,7 +44,7 @@ async function setupOwner(): Promise<{ owner: TestOwner; token: string }> {
 async function storeImage({ owner }: { owner: TestOwner }): Promise<string> {
   const bytes = new TextEncoder().encode('imagem de teste do alarme');
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  await env.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256 }), bytes, { httpMetadata: { contentType: PNG_MIME } });
+  await testEnvironment.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256 }), bytes, { httpMetadata: { contentType: PNG_MIME } });
   await brainOf({ owner }).registerMedia({ sha256, mime: PNG_MIME, size: bytes.byteLength });
   return sha256;
 }

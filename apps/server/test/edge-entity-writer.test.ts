@@ -34,7 +34,7 @@ import {
   type Embedder,
   type SqlDatabase,
 } from '@akasha/core';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 import { edgeWriterOf } from '../src/edge-entity-writer';
 import { rerunEdgeExtractionOf } from '../src/edge-rerun';

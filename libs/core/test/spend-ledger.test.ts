@@ -7,7 +7,14 @@ import { EmbedOutcomeKind, type Embedder, type EmbedOutcome } from '../src/embed
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from '../src/verifier-port';
 import { ProviderFailureKind } from '../src/provider-failure';
 import { memorySpendLedger } from './memory-spend-ledger';
-import { embeddingCostUsd, paidCallRecorderOf, SpendCapReachedError, withEmbeddingSpendCap, withSpendCap } from '../src/spend-ledger';
+import {
+  embeddingCostUsd,
+  paidCallRecorderOf,
+  SpendCapReachedError,
+  tokensCostUsd,
+  withEmbeddingSpendCap,
+  withSpendCap,
+} from '../src/spend-ledger';
 import { CHARACTERS_PER_TOKEN, EMBEDDING_PRICE_PER_MILLION_USD, TOKENS_PER_MILLION, EMBEDDING_SPEND_PROVIDER } from '../src/constants';
 
 const DAY = '2026-12-21';
@@ -58,6 +65,7 @@ describe('withSpendCap', () => {
           return verdict;
         },
         estimateCostUsd: () => 0,
+        costOfUsage: () => 0,
       },
     };
   }
@@ -243,6 +251,12 @@ describe('withEmbeddingSpendCap', () => {
       }),
     ).rejects.toBeInstanceOf(SpendCapReachedError);
     expect(embedder.embed).not.toHaveBeenCalled();
+  });
+});
+
+describe('tokensCostUsd', () => {
+  it('prices tokens at the given rate per million tokens', () => {
+    expect(tokensCostUsd({ tokenCount: 2000, pricePerMillionUsd: 0.5 })).toBe((2000 * 0.5) / TOKENS_PER_MILLION);
   });
 });
 

@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { withinBudget } from '../src/budget';
 import { PromptName } from '../src/harness-enums';
 import { callProtocol, callTool, obtainToken, readProtocolBody, toolContent, type ProtocolResponse } from './client';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 
 type Brief = {

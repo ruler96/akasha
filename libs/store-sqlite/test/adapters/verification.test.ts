@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AgentRole, sourceVerificationRequestedStatement, sourceVerifiedStatement } from '@akasha/core';
+import { AgentRole } from '@akasha/core';
 import { SCHEMA_MIGRATIONS } from '../../src/adapters/schema-migrations';
 import { VERIFICATION_SCHEMA_SQL } from '../../src/adapters/verification-schema';
 import { MEDIA_JOBS_SCHEMA_SQL } from '../../src/adapters/media-jobs-schema';
@@ -9,6 +9,7 @@ import { SOURCE_CHUNK_SCHEMA_SQL } from '../../src/adapters/source-chunk-schema'
 import { SOURCES_INDEX_SCHEMA_SQL } from '../../src/adapters/sources-index-schema';
 import { forgetSourceStatements } from '../../src/adapters/graph-statements';
 import { sqlVerificationRepository, unverifiedSourcesStatement } from '../../src/adapters/verification-repository';
+import { sourceVerificationRequestedStatement, sourceVerifiedStatement } from '../../src/adapters/verification-statements';
 import { sqlUnitOfWork } from '../../src/adapters/unit-of-work';
 import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';

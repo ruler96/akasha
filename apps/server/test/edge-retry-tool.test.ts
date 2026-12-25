@@ -2,7 +2,7 @@ import { AgentRole, defaultBoxSlug, Domain, EdgeJobState, Sensitivity, Tool, typ
 import { sqlEdgeJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, toolContent } from './client';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner, type TestOwner } from './owners';
 
 const FAILED_SOURCE_ID = 'source-retry-failed';

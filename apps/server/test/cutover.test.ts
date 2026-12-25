@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { SCHEMA_MIGRATIONS } from '@akasha/store-sqlite';
 import { storageSchemaOf } from './adapters/storage-schema';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { exportEverything, type ExportedRecord } from './export-everything';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError } from './client';

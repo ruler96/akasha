@@ -1,3 +1,4 @@
+import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   backoffMillisecondsOf,
   KeyRejectedVerificationError,
@@ -40,7 +41,6 @@ import {
   Divergence,
   MediaType,
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
-  sourceVerificationRequestedStatement,
   nextLocalMidnightMilliseconds,
   BudgetExhaustedError,
   CURRENT_EXPORT_FORMAT,
@@ -57,11 +57,11 @@ import {
   type VerificationDecision,
   systemClock,
 } from '@akasha/core';
-import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
-import { env, runInDurableObject } from 'cloudflare:test';
+import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork, sqlVerificationRepository } from '@akasha/store-sqlite';
+import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, listTools, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
@@ -151,12 +151,12 @@ async function setupOwner(): Promise<{ owner: TestOwner; token: string }> {
 }
 
 function brainOf({ owner }: { owner: TestOwner }) {
-  return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
+  return testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId));
 }
 
 async function storeMedia({ owner, mime, bytes }: { owner: TestOwner; mime: string; bytes: Uint8Array }): Promise<string> {
   const sha256 = shaOf({ bytes });
-  await env.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256 }), bytes, { httpMetadata: { contentType: mime } });
+  await testEnvironment.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256 }), bytes, { httpMetadata: { contentType: mime } });
   await brainOf({ owner }).registerMedia({ sha256, mime, size: bytes.byteLength });
   return sha256;
 }
@@ -256,7 +256,7 @@ function runSlice({
   verify?: MediaVerifier;
   random?: Random;
 }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) =>
+  return runInTestObject(brainOf({ owner }), (instance) =>
     instance.runMediaExtractionSlice({ extractor, port, verify, random, clock: systemClock }),
   );
 }
@@ -407,7 +407,7 @@ describe('media text extraction', () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print lido') });
     const sourceId = await importWithMedia({ token, externalReference: 'read-failure', media: [sha] });
-    const failingRead = vi.spyOn(env.MEDIA, 'get').mockRejectedValueOnce(new Error('get: connection reset'));
+    const failingRead = vi.spyOn(testEnvironment.MEDIA, 'get').mockRejectedValueOnce(new Error('get: connection reset'));
     await runSlice({ owner, extractor: echoExtractor().extractor });
     failingRead.mockRestore();
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 1 });
@@ -488,7 +488,10 @@ describe('media text extraction', () => {
         return {};
       },
     } as unknown as Ai;
-    await runSlice({ owner, extractor: extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }) });
+    await runSlice({
+      owner,
+      extractor: extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }),
+    });
     expect(requests).toEqual([]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,
@@ -616,7 +619,7 @@ describe('media text extraction', () => {
     async () => {
       const { owner, token } = await setupOwner();
       const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('stress body of 24 bytes') });
-      const sourceIds = await runInDurableObject(brainOf({ owner }), async (_instance, state) => {
+      const sourceIds = await runInTestObject(brainOf({ owner }), async (_instance, state) => {
         const boxRow = await state.storage.sql.exec<{ id: number }>("SELECT id FROM boxes WHERE slug = 'career'").one();
         const at = instantOf({ clock: systemClock });
         const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
@@ -720,7 +723,10 @@ describe('Jev on extracted text', () => {
   async function requestVerification({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
     await withBrain({
       owner,
-      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: instantOf({ clock: systemClock }) })),
+      work: (database) =>
+        sqlUnitOfWork({ database }).commit({
+          operations: [sqlVerificationRepository({ database }).requestedOperation({ sourceId, at: instantOf({ clock: systemClock }) })],
+        }),
     });
   }
 
@@ -743,7 +749,7 @@ describe('Jev on extracted text', () => {
     await requestVerification({ owner, sourceId });
     await makeDueNow({ owner, sourceId });
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
-    await runInDurableObject(brainOf({ owner }), (instance) =>
+    await runInTestObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
         random: testRandom,
         clock: systemClock,
@@ -778,7 +784,7 @@ describe('Jev on extracted text', () => {
       throw new TransientVerificationError(JEV_TRANSIENT_REASON);
     };
     const { extractor, calls } = echoExtractor();
-    await runInDurableObject(brainOf({ owner }), (instance) =>
+    await runInTestObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: unavailableVerify, port: null }),
     );
     expect(calls).toHaveLength(1);
@@ -795,7 +801,7 @@ describe('Jev on extracted text', () => {
     const rejectingVerify: MediaVerifier = async () => {
       throw new RejectedVerificationError(JEV_KEY_REJECTED_REASON);
     };
-    await runInDurableObject(brainOf({ owner }), (instance) =>
+    await runInTestObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
         random: testRandom,
         clock: systemClock,
@@ -819,7 +825,7 @@ describe('Jev on extracted text', () => {
     await holdJob({ owner, sourceId });
     await makeDueNow({ owner, sourceId });
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
-    await runInDurableObject(brainOf({ owner }), (instance) =>
+    await runInTestObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
         random: testRandom,
         clock: systemClock,
@@ -839,7 +845,7 @@ describe('Jev on extracted text', () => {
     await requestVerification({ owner, sourceId });
     await makeDueNow({ owner, sourceId });
     const { verify } = recordingVerifier(null);
-    await runInDurableObject(brainOf({ owner }), (instance) =>
+    await runInTestObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
         random: testRandom,
         clock: systemClock,
@@ -1282,10 +1288,13 @@ describe('held extracted text in an open box', () => {
     const sourceId = await importWithMedia({ token, externalReference: 'held-jev', media: [sha] });
     await withBrain({
       owner,
-      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: instantOf({ clock: systemClock }) })),
+      work: (database) =>
+        sqlUnitOfWork({ database }).commit({
+          operations: [sqlVerificationRepository({ database }).requestedOperation({ sourceId, at: instantOf({ clock: systemClock }) })],
+        }),
     });
     const calls: string[] = [];
-    await runInDurableObject(brainOf({ owner }), (instance) =>
+    await runInTestObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
         random: testRandom,
         clock: systemClock,
@@ -1688,7 +1697,7 @@ describe('provider error classification', () => {
     const failure = Promise.reject(error);
     failure.catch(() => undefined);
     const ai = { toMarkdown: () => failure } as unknown as Ai;
-    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
     return extractor
       .extract({ bytes: new ArrayBuffer(0), mime: PDF_MIME, kind: MediaKind.Document, name: 'a.pdf' })
       .catch((caught: unknown) => caught);
@@ -2036,7 +2045,7 @@ describe('splitting oversized text into linked parts', () => {
     const lines = Array.from({ length: LARGE_TEXT_LINE_COUNT }, (_, index) => `${index} ${LARGE_LINE}`);
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(lines.join('\n')) });
     const sourceId = await importWithMedia({ token, externalReference: 'text-window-reads', media: [sha] });
-    const reads = vi.spyOn(env.MEDIA, 'get');
+    const reads = vi.spyOn(testEnvironment.MEDIA, 'get');
     await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done });
     const textKey = mediaKeyOf({ ownerId: owner.ownerId, sha256: sha });
     const textReadRanges = reads.mock.calls.filter(([key]) => key === textKey).map(([, options]) => options?.range);

@@ -8,9 +8,9 @@ import {
   type OwnerLanguagePort,
   type UserLocale,
 } from '@akasha/core';
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { instantOf } from '../src/time';
-import { SoftwareAuthenticator } from './software-authenticator';
+import { SoftwareAuthenticator } from './adapters/software-authenticator';
 
 export type TestOwner = { ownerId: string; authenticator: SoftwareAuthenticator };
 
@@ -31,8 +31,8 @@ export async function createOwner(): Promise<TestOwner> {
   const ownerId = crypto.randomUUID();
   const authenticator = await SoftwareAuthenticator.create({ ownerId });
   const at = instantOf({ clock: systemClock });
-  await env.DIRECTORY.batch([
-    env.DIRECTORY.prepare(
+  await testEnvironment.DIRECTORY.batch([
+    testEnvironment.DIRECTORY.prepare(
       'INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source, edge_ceiling) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(
       ownerId,
@@ -44,7 +44,7 @@ export async function createOwner(): Promise<TestOwner> {
       TEST_USER_LOCALE.timeZoneSource,
       DEFAULT_OWNER_EDGE_CEILING,
     ),
-    env.DIRECTORY.prepare(
+    testEnvironment.DIRECTORY.prepare(
       'INSERT INTO passkeys (credential_id, owner_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     ).bind(authenticator.credentialIdText, ownerId, authenticator.publicKeyCose, INITIAL_COUNTER, TRANSPORTS, at),
   ]);
@@ -52,15 +52,15 @@ export async function createOwner(): Promise<TestOwner> {
 }
 
 export async function suspendOwner({ owner }: { owner: TestOwner }): Promise<void> {
-  await env.DIRECTORY.prepare('UPDATE owners SET suspended_at = ? WHERE id = ?')
+  await testEnvironment.DIRECTORY.prepare('UPDATE owners SET suspended_at = ? WHERE id = ?')
     .bind(instantOf({ clock: systemClock }), owner.ownerId)
     .run();
 }
 
 export async function removeOwnerRow({ owner }: { owner: TestOwner }): Promise<void> {
-  await env.DIRECTORY.batch([
-    env.DIRECTORY.prepare('DELETE FROM passkeys WHERE owner_id = ?').bind(owner.ownerId),
-    env.DIRECTORY.prepare('DELETE FROM owners WHERE id = ?').bind(owner.ownerId),
+  await testEnvironment.DIRECTORY.batch([
+    testEnvironment.DIRECTORY.prepare('DELETE FROM passkeys WHERE owner_id = ?').bind(owner.ownerId),
+    testEnvironment.DIRECTORY.prepare('DELETE FROM owners WHERE id = ?').bind(owner.ownerId),
   ]);
 }
 

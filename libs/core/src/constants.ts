@@ -1,4 +1,24 @@
+export const FILE_MODE = 0o600;
+
+export const DIRECTORY_MODE = 0o700;
+
 import { NotImportedReason } from './not-imported-reason';
+
+export enum ChunkKind {
+  Conversation = 'conversation',
+  PersonalNote = 'personal-note',
+  Legal = 'legal',
+  Financial = 'financial',
+  Code = 'code',
+  Template = 'template',
+  TechnicalSpec = 'technical-spec',
+  AgentPrompt = 'agent-prompt',
+  ManipulationAttempt = 'manipulation-attempt',
+  Other = 'other',
+  Unjudged = 'unjudged',
+}
+
+export const JUDGED_CHUNK_KINDS: ChunkKind[] = Object.values(ChunkKind).filter((kind) => kind !== ChunkKind.Unjudged);
 
 export const UNBOUNDED_DATE = '9999-12-31';
 export const DATABASE_MAX_BOUND_PARAMETERS = 100;
@@ -23,6 +43,10 @@ export const NOT_IMPORTED_LIFETIME_DAYS = 30;
 export const RETRY_AFTER_HEADER = 'retry-after';
 export const VERIFIER_RETRY_BASE_DELAY_MILLISECONDS = 1_000;
 export const VERIFIER_RETRY_AFTER_MAX_MILLISECONDS = 10_000;
+export const VERIFICATION_DOMAIN_THRESHOLD = 0.5;
+export const VERIFICATION_INJECTION_THRESHOLD = 0.5;
+export const VERIFICATION_COMMITMENT_THRESHOLD = 0.3;
+export const VERIFICATION_SENSITIVITY_FLOOR_THRESHOLD = 0.5;
 export const TOKENS_PER_MILLION = 1_000_000;
 export const CHARACTERS_PER_TOKEN = 3.5;
 export const AUTHORIZATION_HEADER = 'Authorization';
@@ -41,6 +65,7 @@ export const SERVER_ERROR_STATUS_MINIMUM = 500;
 export const HTTP_REQUEST_TIMEOUT_STATUS_CODE = 408;
 export const HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE = 413;
 export const HTTP_TOO_MANY_REQUESTS_STATUS_CODE = 429;
+export const HTTP_UNAUTHORIZED_STATUS_CODE = 401;
 export const IMPORT_BATCH_MAX_ITEMS = 50;
 export const IMPORT_BATCH_MAX_BYTES = 768 * 1024;
 export const TEXT_MAX_LENGTH = 200_000;
@@ -237,6 +262,10 @@ export const EDGE_RETRY_MAX_MILLISECONDS = 300_000;
 export const EDGE_JOB_STALE_MILLISECONDS = 900_000;
 export const CHUNK_EDGE_PROMPT_VERSION = 'v3';
 export const CHUNK_KIND_JUDGE_PROMPT_VERSION = 'v1';
+export const EDGE_RESPONSE_SCHEMA_NAME = 'edges';
+export const CHUNK_EDGE_RESPONSE_SCHEMA_NAME = 'chunk';
+export const CHUNK_KIND_RESPONSE_SCHEMA_NAME = 'chunk_kind';
+export const CLIENT_NO_IGNORED_KINDS_TEXT = 'nenhum';
 export const EDGE_SPEND_PROVIDER = 'Edge extraction';
 export const EDGE_JOB_RESERVATION_USD = 0.05;
 export const EDGE_RETRY_GROWTH_FACTOR = 2;

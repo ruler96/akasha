@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Clock } from '@akasha/core';
@@ -11,6 +12,8 @@ const FIXED_PID = 42;
 const FIXED_COMMAND = 'login';
 const CONTRACT_LINES = 5;
 const LOG_FILE_NAME = 'session.log';
+const OWNER_ONLY_MODE = 0o600;
+const PERMISSION_BITS = 0o777;
 
 const FIRST_ATTEMPT: AttemptFacts = {
   lockWaitMilliseconds: 0,
@@ -82,13 +85,36 @@ describeSessionLogContract({
 describeSessionLogContract({
   name: 'createSessionLog',
   createLog: (directory, clock) =>
-    createSessionLog({ path: join(directory, LOG_FILE_NAME), pid: FIXED_PID, command: FIXED_COMMAND, clock: clock.now }),
+    createSessionLog({
+      fileSystem: nodeFileSystemOf(),
+      path: join(directory, LOG_FILE_NAME),
+      pid: FIXED_PID,
+      command: FIXED_COMMAND,
+      clock: clock.now,
+    }),
+});
+
+describe('session log on the real disk', () => {
+  it('creates the log with an owner-only mode', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'session-log-mode-'));
+    const path = join(directory, LOG_FILE_NAME);
+    await createSessionLog({
+      fileSystem: nodeFileSystemOf(),
+      path,
+      pid: FIXED_PID,
+      command: FIXED_COMMAND,
+      clock: fixedClock().now,
+    }).append(FIRST_ATTEMPT);
+    expect((await stat(path)).mode & PERMISSION_BITS).toBe(OWNER_ONLY_MODE);
+    await rm(directory, { recursive: true, force: true });
+  });
 });
 
 describe('fake session log against the real log', () => {
   it('tails the same lines as the real log for the same attempts', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'session-log-agreement-'));
     const realLog = createSessionLog({
+      fileSystem: nodeFileSystemOf(),
       path: join(directory, LOG_FILE_NAME),
       pid: FIXED_PID,
       command: FIXED_COMMAND,

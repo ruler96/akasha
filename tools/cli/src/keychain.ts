@@ -13,7 +13,7 @@ import {
   SecurityCommand,
 } from './auth-constants';
 import { completedOf } from '@akasha/media-preparer';
-import type { CommandRunner } from '@akasha/media-preparer';
+import type { CommandRunner } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
 

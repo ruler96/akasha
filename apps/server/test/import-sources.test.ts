@@ -11,7 +11,7 @@ import {
   Tool,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
 

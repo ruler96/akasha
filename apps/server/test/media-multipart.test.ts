@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { env, SELF } from 'cloudflare:test';
+import { testEnvironment, testWorker } from './adapters/test-worker';
 import { AgentRole, MEDIA_MULTIPART_MAX_PARTS, MEDIA_PART_MAX_BYTES, Tool } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
 import { mediaKeyOf, stagingKeyOf } from '../src/media-key';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 
@@ -37,7 +37,7 @@ function authorized({ token }: { token: string }): Record<string, string> {
 }
 
 function create({ token, sha256 = SHA256, mime = VIDEO }: { token: string; sha256?: string; mime?: string }): Promise<Response> {
-  return SELF.fetch(route({ sha256 }), { method: 'POST', headers: { ...authorized({ token }), 'content-type': mime } });
+  return testWorker.fetch(route({ sha256 }), { method: 'POST', headers: { ...authorized({ token }), 'content-type': mime } });
 }
 
 async function createdUploadId({ token, sha256 = SHA256 }: { token: string; sha256?: string }): Promise<string> {
@@ -60,7 +60,7 @@ function putPart({
   sha256?: string;
 }): Promise<Response> {
   const path = `/${encodeURIComponent(uploadId)}/${partNumber}`;
-  return SELF.fetch(route({ sha256, path }), {
+  return testWorker.fetch(route({ sha256, path }), {
     method: 'PUT',
     headers: { ...authorized({ token }), 'content-length': String(bytes.length) },
     body: bytes,
@@ -96,7 +96,7 @@ function complete({
   parts: Part[];
   sha256?: string;
 }): Promise<Response> {
-  return SELF.fetch(route({ sha256, path: `/${encodeURIComponent(uploadId)}/complete` }), {
+  return testWorker.fetch(route({ sha256, path: `/${encodeURIComponent(uploadId)}/complete` }), {
     method: 'POST',
     headers: { ...authorized({ token }), 'content-type': 'application/json' },
     body: JSON.stringify({ parts }),
@@ -129,7 +129,7 @@ describe('multipart media upload', () => {
     expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT sha256, mime, size FROM media', params: [] })).toEqual([
       { sha256: SHA256, mime: VIDEO, size: FIRST_PART.length + LAST_PART.length },
     ]);
-    const served = await SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${SHA256}`, { headers: authorized({ token }) });
+    const served = await testWorker.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${SHA256}`, { headers: authorized({ token }) });
     expect(
       createHash('sha256')
         .update(new Uint8Array(await served.arrayBuffer()))
@@ -143,7 +143,7 @@ describe('multipart media upload', () => {
     const parts = await uploadBothParts({ token, uploadId, sha256: WRONG_SHA256 });
     const completed = await complete({ token, uploadId, parts, sha256: WRONG_SHA256 });
     expect(completed.status).toBe(STATUS.mismatch);
-    expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: WRONG_SHA256 }))).toBeNull();
+    expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: WRONG_SHA256 }))).toBeNull();
     expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM media', params: [] })).toEqual([{ total: 0 }]);
   });
 
@@ -151,7 +151,7 @@ describe('multipart media upload', () => {
     const token = await tokenOf({});
     const uploadId = await createdUploadId({ token });
     const parts = await uploadBothParts({ token, uploadId });
-    const failingPut = vi.spyOn(env.MEDIA, 'put').mockRejectedValueOnce(new Error('put: connection reset'));
+    const failingPut = vi.spyOn(testEnvironment.MEDIA, 'put').mockRejectedValueOnce(new Error('put: connection reset'));
     const completed = await complete({ token, uploadId, parts });
     failingPut.mockRestore();
     expect(completed.status).toBe(STATUS.unavailable);
@@ -162,12 +162,12 @@ describe('multipart media upload', () => {
     const token = await tokenOf({});
     const { ownerId } = primaryOwner();
     const original = 'verified bytes';
-    await env.MEDIA.put(mediaKeyOf({ ownerId, sha256: WRONG_SHA256 }), original, { httpMetadata: { contentType: VIDEO } });
+    await testEnvironment.MEDIA.put(mediaKeyOf({ ownerId, sha256: WRONG_SHA256 }), original, { httpMetadata: { contentType: VIDEO } });
     const uploadId = await createdUploadId({ token, sha256: WRONG_SHA256 });
     const parts = await uploadBothParts({ token, uploadId, sha256: WRONG_SHA256 });
     expect((await complete({ token, uploadId, parts, sha256: WRONG_SHA256 })).status).toBe(STATUS.mismatch);
-    expect(await (await env.MEDIA.get(mediaKeyOf({ ownerId, sha256: WRONG_SHA256 })))?.text()).toBe(original);
-    expect(await env.MEDIA.head(stagingKeyOf({ ownerId, sha256: WRONG_SHA256 }))).toBeNull();
+    expect(await (await testEnvironment.MEDIA.get(mediaKeyOf({ ownerId, sha256: WRONG_SHA256 })))?.text()).toBe(original);
+    expect(await testEnvironment.MEDIA.head(stagingKeyOf({ ownerId, sha256: WRONG_SHA256 }))).toBeNull();
   });
 
   it('reads the staging object once and lets the storage check the sha256 on write', async () => {
@@ -175,13 +175,13 @@ describe('multipart media upload', () => {
     const { ownerId } = primaryOwner();
     const uploadId = await createdUploadId({ token });
     const parts = await uploadBothParts({ token, uploadId });
-    const reads = vi.spyOn(env.MEDIA, 'get');
+    const reads = vi.spyOn(testEnvironment.MEDIA, 'get');
     const completed = await complete({ token, uploadId, parts });
     const stagingReads = reads.mock.calls.filter(([key]) => key === stagingKeyOf({ ownerId, sha256: SHA256 }));
     reads.mockRestore();
     expect(completed.status).toBe(STATUS.ok);
     expect(stagingReads).toHaveLength(1);
-    expect(await env.MEDIA.head(stagingKeyOf({ ownerId, sha256: SHA256 }))).toBeNull();
+    expect(await testEnvironment.MEDIA.head(stagingKeyOf({ ownerId, sha256: SHA256 }))).toBeNull();
   });
 
   it('refuses every role that is not the owner and an owner limited to some boxes', async () => {
@@ -213,7 +213,7 @@ describe('multipart media upload', () => {
     const uploadId = await createdUploadId({ token });
     const stranger = await tokenOf({ owner: await createOwner() });
     expect((await putPart({ token: stranger, uploadId, partNumber: 1, bytes: FIRST_PART })).status).toBe(STATUS.notFound);
-    const aborted = await SELF.fetch(route({ sha256: SHA256, path: `/${encodeURIComponent(uploadId)}` }), {
+    const aborted = await testWorker.fetch(route({ sha256: SHA256, path: `/${encodeURIComponent(uploadId)}` }), {
       method: 'DELETE',
       headers: authorized({ token }),
     });

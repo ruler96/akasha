@@ -1,6 +1,6 @@
 import { AgentRole, SEARCH_RATE_LIMIT, SEARCH_RATE_WINDOW_MS, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { primaryOwner } from './owners';
 import { callTool, obtainToken, toolError } from './client';
 import { embedEverySource } from './seed';
