@@ -1,5 +1,5 @@
-import { LINE_SEPARATOR, type ExportedRecordOf } from '@akasha/client';
-import { DATABASE_TRUE, type ExportRecordKind } from '@akasha/core';
+import { type ExportedRecordOf } from '@akasha/client';
+import { DATABASE_TRUE, type ExportRecordKind, LINE_SEPARATOR } from '@akasha/core';
 import { NO_END_DATE_LABEL } from './constants';
 
 type Box = ExportedRecordOf<ExportRecordKind.Box>;
