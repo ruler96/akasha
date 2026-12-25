@@ -136,6 +136,25 @@ describe('list_connections and revoke_connection', () => {
     expect(new Date(String(own?.createdAt)).toISOString()).toBe(own?.createdAt);
   });
 
+  it('lists a grant without a redirect URI with no redirect host', async () => {
+    const owner = await ownerToken();
+    const oauth = oauthPort();
+    const grantsWithoutRedirect: OAuthProviderPort = {
+      ...oauth,
+      listUserGrants: async (listing) => {
+        const result = await oauth.listUserGrants(listing);
+        return { ...result, items: result.items.map((grant) => ({ ...grant, redirectUri: undefined })) };
+      },
+    };
+    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+      ownerId: primaryOwner().ownerId,
+      oauth: grantsWithoutRedirect,
+      clock: systemClock,
+    });
+    const connections = await account.listConnections();
+    expect(connections.find((connection) => connection.clientId === owner.clientId)).toMatchObject({ redirectHost: null });
+  });
+
   it('shows a role per grant and never the grants of another owner', async () => {
     const mentor = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const other = await createOwner();
