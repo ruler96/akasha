@@ -1,5 +1,5 @@
 import { sqlList } from './boxes-schema';
-import { EdgeRejectionReason } from './edge-extractor-port';
+import { EdgeRejectionReason } from '@akasha/core';
 
 const REJECTION_REASON_VALUES = sqlList({ values: Object.values(EdgeRejectionReason) });
 

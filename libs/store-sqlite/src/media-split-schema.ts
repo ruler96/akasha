@@ -1,5 +1,5 @@
 import { sqlList } from './boxes-schema';
-import { SplitPhase } from './media-split-statements';
+import { SplitPhase } from '@akasha/core';
 
 export const MEDIA_SPLIT_SCHEMA_SQL = `ALTER TABLE sources ADD COLUMN part_of_source_id TEXT REFERENCES sources (id);
 ALTER TABLE sources ADD COLUMN part_index INTEGER;

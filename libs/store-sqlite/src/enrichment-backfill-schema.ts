@@ -1,4 +1,4 @@
-import { EnrichmentStatus, EvidenceKind } from './graph-enums';
+import { EnrichmentStatus, EvidenceKind } from '@akasha/core';
 
 // NB ADR 0028: an imported source with no enrichment output waits in the enrichment queue; a superseded or flagged source never does.
 export const ENRICHMENT_BACKFILL_SCHEMA_SQL = `UPDATE enrichment_queue SET status = '${EnrichmentStatus.Pending}'

@@ -42,7 +42,7 @@ import { intakeStatements, staleChunksStatement, forgetSourceStatements } from '
 import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './search-fixtures';
 import { NOW, scopeOf } from './search-fixtures';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { memorySpendLedger } from '../../core/test/memory-spend-ledger';
 
 const testStopwatch: Stopwatch = { monotonicMilliseconds: () => 0 };

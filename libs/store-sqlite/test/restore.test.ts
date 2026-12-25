@@ -13,7 +13,7 @@ import {
   type RestoreRecord,
 } from '@akasha/core';
 import { restoreBatchStatements } from '../src/restore-repository';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const AT = '2026-12-17T00:00:00.000Z';
 const SCOPE = { domain: Domain.Work, sensitivity: Sensitivity.Personal, boxId: 40 };

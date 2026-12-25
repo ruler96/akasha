@@ -1,7 +1,7 @@
 import { describe } from 'vitest';
 import { runUnitOfWorkContract } from '../../core/test/contract/unit-of-work-contract';
 import { sqlUnitOfWork, sqlWriteOperation } from '../src';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const CONTRACT_TABLE_SQL = 'CREATE TABLE contract_rows (key TEXT PRIMARY KEY NOT NULL)';
 const INSERT_SQL = 'INSERT INTO contract_rows (key) VALUES (?)';

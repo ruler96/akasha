@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { LEGACY_TABLES_DROP_SQL } from '../src/legacy-tables-drop-schema';
 import {
-  LEGACY_TABLES_DROP_SQL,
   RESTORE_BUFFER_IDENTITY_SQL,
   RESTORE_BUFFER_RECORD_IDENTITY_SQL,
   RESTORE_BUFFER_SCHEMA_SQL,
   RESTORE_SESSION_REFUSED_SQL,
-  SCHEMA_MIGRATIONS,
-  UNIFIED_ENTITIES_MIGRATION_SQL,
-} from '@akasha/core';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+} from '../src/restore-schema';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
+import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { forgetSourceStatements } from '../src/graph-statements';
 import { seedTwoBoxPeople, type TwoBoxPeople } from './unified-entities-fixture';
 

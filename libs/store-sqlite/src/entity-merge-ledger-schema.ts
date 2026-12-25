@@ -1,4 +1,4 @@
-import { MoveAction, MovedTable, ReservationReason } from './graph-enums';
+import { MoveAction, MovedTable, ReservationReason } from '@akasha/core';
 import { sqlList } from './boxes-schema';
 
 const MOVED_TABLE_IN = `CHECK (moved_table IN (${sqlList({ values: Object.values(MovedTable) })}))`;

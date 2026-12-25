@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AgentRole, boxScopeOf, Domain, SearchKind, Sensitivity, TermMatch, type GrantScope } from '@akasha/core';
 import { sqlLexicalIndex } from '../src';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { CAREER_BOX, CLIENT_BOX, scopeOf, seedBoxes, seedSource, type SearchBox } from './search-fixtures';
 
 const LIMIT = 50;

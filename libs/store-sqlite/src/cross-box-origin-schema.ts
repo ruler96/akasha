@@ -1,4 +1,4 @@
-import { FactStatus, ReviewOrigin } from './graph-enums';
+import { FactStatus, ReviewOrigin } from '@akasha/core';
 export function ownBoxTextSql({ column, groupBoxIdSql }: { column: string; groupBoxIdSql: string }): string {
   return `CASE WHEN (SELECT s.box_id FROM sources s WHERE s.id = e.source_id) = ${groupBoxIdSql} THEN e.${column} END`;
 }

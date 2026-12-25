@@ -1,7 +1,7 @@
-import { ChunkKind } from './chunk-kind';
-import { ChunkJudgmentStage } from './chunk-judgment';
+import { ChunkKind } from '@akasha/core';
+import { ChunkJudgmentStage } from '@akasha/core';
 import { sqlList } from './boxes-schema';
-import { DATABASE_FALSE } from './constants';
+import { DATABASE_FALSE } from '@akasha/core';
 
 const CHUNK_KIND_VALUES = sqlList({ values: Object.values(ChunkKind) });
 const CHUNK_JUDGMENT_STAGE_VALUES = sqlList({ values: Object.values(ChunkJudgmentStage) });

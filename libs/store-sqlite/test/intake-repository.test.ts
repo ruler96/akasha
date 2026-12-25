@@ -3,7 +3,7 @@ import { Domain, MediaType, segmentsOf, Sensitivity } from '@akasha/core';
 import { sqlIntakeRepository } from '../src/intake-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
 import { boxIdOf, NOW, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const NEW_SOURCE_ID = 'source-new';
 const NEW_TEXT = 'Maria prefers Tuesday calls';
