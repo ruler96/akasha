@@ -1,6 +1,6 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { callbackServerStarterOf } from './callback-server';
-import { nodeLoopbackListener } from './adapters/node-adapters';
+import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 import { describe, expect, it } from 'vitest';

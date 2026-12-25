@@ -288,3 +288,5 @@ export const PDF_MARKDOWN_PAGE_HEADING_PATTERN = /^### Page \d+$/gm;
 export const KEYFRAME_INTERVAL_SECONDS = 30;
 export const KEYFRAME_END_MARGIN_SECONDS = 1;
 export const KEYFRAME_MAX_COUNT = 40;
+
+export const LOOPBACK_HOST = '127.0.0.1';

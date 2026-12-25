@@ -10,8 +10,16 @@ export enum ListenerLifetime {
 export type LoopbackListenerLifetime =
   { kind: ListenerLifetime.UntilClosed } | { kind: ListenerLifetime.TimesOut; timeoutMilliseconds: number };
 
+export enum PortBinding {
+  AnyFree = 'any-free',
+  Fixed = 'fixed',
+}
+
+export type LoopbackPortBinding = { kind: PortBinding.AnyFree } | { kind: PortBinding.Fixed; port: number };
+
 export type LoopbackListener = (input: {
   lifetime: LoopbackListenerLifetime;
+  binding: LoopbackPortBinding;
   onRequest: (request: LoopbackRequest) => Promise<LoopbackReply>;
   onElapsed: () => void;
 }) => Promise<LoopbackServer>;
