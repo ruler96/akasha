@@ -12,6 +12,7 @@ import {
 
 export enum Rule {
   Import = 'import',
+  DeepImportAdaptersOnly = 'deep-import-adapters-only',
   ForbiddenApi = 'forbidden-api',
   SystemDefault = 'system-default',
   SqlNow = 'sql-now',
@@ -348,12 +349,122 @@ function isDeepWorkspaceImport({ specifier }: { specifier: string }): boolean {
   return specifier.startsWith(WORKSPACE_SCOPE) && specifier.slice(WORKSPACE_SCOPE.length).includes('/');
 }
 
+const ADAPTERS_SUBPATH = 'adapters';
+const TEST_SUPPORT_SUBPATH = 'test-support';
+
+function workspaceSubpathOf({ specifier }: { specifier: string }): string {
+  const rest = specifier.slice(WORKSPACE_SCOPE.length);
+  return rest.slice(rest.indexOf('/') + 1);
+}
+
+function isAllowedDeepImport({
+  file,
+  specifier,
+  compositionRoots,
+}: {
+  file: string;
+  specifier: string;
+  compositionRoots: string[];
+}): boolean {
+  const subpath = workspaceSubpathOf({ specifier });
+  if (subpath === TEST_SUPPORT_SUBPATH) return TEST_PATTERN.test(file);
+  return subpath === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
+}
+
+const SCRIPT_RUNNER_TARGET_PATTERN = /(?:tsx|esbuild|bun build)\s+(\S+\.ts)(?=\s|$)/g;
+const WRANGLER_MAIN_PATTERN = /^main\s*=\s*"([^"]+)"/m;
+
+type ManifestEntry = { file: string; text: string };
+
+function binTargetsOf({ bin }: { bin: string | Record<string, string> | undefined }): string[] {
+  if (bin === undefined) return [];
+  if (typeof bin === 'string') return [bin];
+  return Object.values(bin);
+}
+
+function scriptTargetsOf({ scripts }: { scripts: Record<string, string> | undefined }): string[] {
+  if (scripts === undefined) return [];
+  return Object.values(scripts).flatMap((command) =>
+    [...command.matchAll(SCRIPT_RUNNER_TARGET_PATTERN)].flatMap(([, target]) => (target === undefined ? [] : [target])),
+  );
+}
+
+function packageEntriesOf({ file, text }: ManifestEntry): string[] {
+  const manifest = JSON.parse(text) as { main?: string; bin?: string | Record<string, string>; scripts?: Record<string, string> };
+  const targets = [
+    ...(manifest.main === undefined ? [] : [manifest.main]),
+    ...binTargetsOf({ bin: manifest.bin }),
+    ...scriptTargetsOf({ scripts: manifest.scripts }),
+  ];
+  return targets.filter((target) => target.endsWith('.ts')).map((target) => posix.normalize(posix.join(dirname(file), target)));
+}
+
+function wranglerEntriesOf({ file, text }: ManifestEntry): string[] {
+  const { main } = parseToml(text) as { main?: string };
+  return main === undefined ? [] : [posix.normalize(posix.join(dirname(file), main))];
+}
+
+const BUNDLER_RUNNERS: string[] = ['esbuild', 'tsx'];
+
+function arrayLiteralsIn({ node }: { node: ts.Node }): ts.ArrayLiteralExpression[] {
+  const nested: ts.ArrayLiteralExpression[] = [];
+  node.forEachChild((child) => {
+    nested.push(...arrayLiteralsIn({ node: child }));
+  });
+  return ts.isArrayLiteralExpression(node) ? [node, ...nested] : nested;
+}
+
+function manifestDirectoryOf({ file, manifests }: { file: string; manifests: ManifestEntry[] }): string {
+  const directories = manifests.map((manifest) => dirname(manifest.file)).filter((directory) => file.startsWith(`${directory}/`));
+  return directories.reduce((longest, directory) => (directory.length > longest.length ? directory : longest), '');
+}
+
+function bundlerEntriesOf({ file, text, manifests }: ManifestEntry & { manifests: ManifestEntry[] }): string[] {
+  const packageDir = manifestDirectoryOf({ file, manifests });
+  return arrayLiteralsIn({ node: sourceOf({ file, text }) }).flatMap((array) => {
+    const values = array.elements.filter(ts.isStringLiteral).map((element) => element.text);
+    if (!values.some((value) => BUNDLER_RUNNERS.includes(value))) return [];
+    return values.filter((value) => value.endsWith('.ts')).map((target) => posix.normalize(posix.join(packageDir, target)));
+  });
+}
+
+export function compositionRootsOf({
+  manifests,
+  wranglerConfigs,
+  sourceFiles,
+}: {
+  manifests: ManifestEntry[];
+  wranglerConfigs: ManifestEntry[];
+  sourceFiles: ManifestEntry[];
+}): string[] {
+  const roots = [
+    ...manifests.flatMap(packageEntriesOf),
+    ...wranglerConfigs.flatMap(wranglerEntriesOf),
+    ...sourceFiles.flatMap((source) => bundlerEntriesOf({ ...source, manifests })),
+  ];
+  return [...new Set(roots)].sort();
+}
+
+export function deepImportViolationsOf({
+  file,
+  text,
+  compositionRoots,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+}): Violation[] {
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => isDeepWorkspaceImport({ specifier }) && !isAllowedDeepImport({ file, specifier, compositionRoots }))
+    .map((specifier) => ({ file, rule: Rule.DeepImportAdaptersOnly, detail: specifier }));
+}
+
 function importBreaksRule({ source, target, specifier }: { source: string; target: string; specifier: string }): boolean {
   if (source === target) return false;
   if (source === CORE_DIRECTORY) return true;
   if (source.startsWith(PRODUCT_LIB_PREFIX)) return target !== CORE_DIRECTORY;
   if (source.startsWith(APP_PREFIX)) return !target.startsWith(PRODUCT_LIB_PREFIX);
-  if (source.startsWith(TOOL_PREFIX)) return !target.startsWith(PRODUCT_LIB_PREFIX) || isDeepWorkspaceImport({ specifier });
+  if (source.startsWith(TOOL_PREFIX)) return !target.startsWith(PRODUCT_LIB_PREFIX);
   return true;
 }
 
@@ -1790,6 +1901,11 @@ export function checkRepository({ root }: { root: string }): Report {
   const systemNames = portSystemNamesOf({ sources });
   const constantNames = constantNamesOf({ sources: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)) });
   const manifests = packageManifestsOf({ root });
+  const compositionRoots = compositionRootsOf({
+    manifests,
+    wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
+    sourceFiles: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)),
+  });
   const adapterDirectories = adapterDirectoriesOf({ manifests });
   const siblingHelpers = siblingHelperNamesOf({ sources, domainPortNames });
   const violations = [
@@ -1821,6 +1937,7 @@ export function checkRepository({ root }: { root: string }): Report {
           domainPortNames,
           constantNames,
           siblingHelpers,
+          compositionRoots,
         }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
@@ -1854,6 +1971,7 @@ function typeScriptViolationsOf({
   domainPortNames,
   constantNames,
   siblingHelpers,
+  compositionRoots,
 }: {
   file: string;
   text: string;
@@ -1865,10 +1983,12 @@ function typeScriptViolationsOf({
   domainPortNames: string[];
   constantNames: string[];
   siblingHelpers: Map<string, string[]>;
+  compositionRoots: string[];
 }): Violation[] {
   const siblingHelperNames = helperNamesForFile({ file, siblingHelpers });
   return [
     ...importViolationsOf({ file, text, packageDirs }),
+    ...deepImportViolationsOf({ file, text, compositionRoots }),
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories }),
     ...sqlNowViolationsOf({ file, text }),
