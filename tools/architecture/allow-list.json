@@ -1,12 +1,5 @@
 [
   {
-    "file": "apps/server/e2e/worker.ts",
-    "rule": "cast",
-    "detail": "as unknown as",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/constants.ts",
     "rule": "host",
     "detail": "container",
