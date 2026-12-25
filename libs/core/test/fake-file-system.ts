@@ -1,6 +1,7 @@
 import { DigestAlgorithm, FileEntryKind, WriteDisposition, type FileEntry, type FileSystem } from '../src/file-system';
 
 const ROOT_DIRECTORY = '/';
+const TEMPORARY_PARENT = ROOT_DIRECTORY;
 const SEPARATOR = '/';
 const EXISTS_CODE = 'EEXIST';
 const MISSING_CODE = 'ENOENT';
@@ -9,6 +10,7 @@ type FakeFile = { bytes: Uint8Array; mode: number; modifiedMilliseconds: number 
 
 const ENCODER = new TextEncoder();
 const DECODER = new TextDecoder();
+const LINE_BREAK_PATTERN = /\r?\n/;
 const SUBTLE_DIGEST_NAMES: Record<DigestAlgorithm, string> = { [DigestAlgorithm.Sha256]: 'SHA-256' };
 const HEX_RADIX = 16;
 const HEX_WIDTH = 2;
@@ -36,6 +38,12 @@ function movedPathOf({ path, from, to }: { path: string; from: string; to: strin
 
 function requireDirectory({ directories, path }: { directories: Set<string>; path: string }): void {
   if (!directories.has(path)) throw errorWithCodeOf({ code: MISSING_CODE, message: `ENOENT: no such directory, '${path}'` });
+}
+
+async function* linesOfText({ text }: { text: string }): AsyncGenerator<string> {
+  const lines = text.split(LINE_BREAK_PATTERN);
+  if (lines.at(-1) === '') lines.pop();
+  yield* lines;
 }
 
 function requireFile({ files, path }: { files: Map<string, FakeFile>; path: string }): FakeFile {
@@ -95,6 +103,7 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
     readText: async ({ path }) => DECODER.decode(requireFile({ files, path }).bytes),
     readBytes: async ({ path }) => Uint8Array.from(requireFile({ files, path }).bytes),
     readRange: async ({ path, offset, length }) => Uint8Array.from(requireFile({ files, path }).bytes.subarray(offset, offset + length)),
+    linesOf: ({ path }) => linesOfText({ text: DECODER.decode(requireFile({ files, path }).bytes) }),
     statOf: async ({ path }) => {
       const file = files.get(path);
       if (file !== undefined) return { size: file.bytes.length, modifiedMilliseconds: file.modifiedMilliseconds };
@@ -120,6 +129,7 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
       directories.add(path);
       return path;
     },
+    temporaryParent: () => TEMPORARY_PARENT,
     listNames: async ({ path }) => {
       requireDirectory({ directories, path });
       return childrenOf({ path }).map((entry) => baseNameOf({ path: entry }));

@@ -38,6 +38,7 @@ export type FileSystem = {
     symlinkPolicy: SymlinkPolicy;
   }) => Promise<Uint8Array>;
   statOf: ({ path }: { path: string }) => Promise<FileStatus>;
+  linesOf: ({ path, symlinkPolicy }: { path: string; symlinkPolicy: SymlinkPolicy }) => AsyncIterable<string>;
   writeText: ({
     path,
     text,
@@ -68,6 +69,7 @@ export type FileSystem = {
   setModifiedTime: ({ path, at }: { path: string; at: Date }) => Promise<void>;
   makeDirectory: ({ path, mode }: { path: string; mode: number | null }) => Promise<void>;
   makeTemporaryDirectory: ({ parent, prefix }: { parent: string; prefix: string }) => Promise<string>;
+  temporaryParent: () => string;
   listNames: ({ path }: { path: string }) => Promise<string[]>;
   entriesOf: ({ path }: { path: string }) => Promise<FileEntry[]>;
   digestOf: ({ path, algorithm }: { path: string; algorithm: DigestAlgorithm }) => Promise<string>;
