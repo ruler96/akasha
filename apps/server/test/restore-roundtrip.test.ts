@@ -16,13 +16,11 @@ import {
   RelationKind,
   FactStatus,
   ReviewOrigin,
-  registerMediaStatement,
   restoreBatchesOf,
   restoreRecordSchema,
   SearchKind,
   segmentsOf,
   Sensitivity,
-  sourceMediaStatements,
   Tool,
   type MediaTextExtractor,
   type RestoreRecord,
@@ -330,8 +328,11 @@ async function seedRendition({ owner }: { owner: TestOwner }): Promise<void> {
     owner,
     work: async (database) => {
       await database.transaction([
-        registerMediaStatement({ sha256: RENDITION_SHA, mime: RENDITION_MIME, size: RENDITION_BYTES.byteLength, at: RENDITION_AT }),
-        ...sourceMediaStatements({ sourceId, sha256s: [RENDITION_SHA] }),
+        {
+          sql: 'INSERT OR IGNORE INTO media (sha256, mime, size, uploaded_at) VALUES (?, ?, ?, ?)',
+          params: [RENDITION_SHA, RENDITION_MIME, RENDITION_BYTES.byteLength, RENDITION_AT],
+        },
+        { sql: 'INSERT INTO source_media (source_id, sha256) VALUES (?, ?)', params: [sourceId, RENDITION_SHA] },
         {
           sql: 'INSERT OR IGNORE INTO media_renditions (original_sha256, rendition_sha256) VALUES (?, ?)',
           params: [MEDIA_SHA, RENDITION_SHA],

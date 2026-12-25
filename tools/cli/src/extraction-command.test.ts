@@ -1,9 +1,9 @@
 import { DEFAULT_LOCALE, MEDIA_ATTENTION_LIST_LIMIT, MEDIA_PENDING_LIST_LIMIT, MediaJobStatus, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { extractionReportLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
-import { createFakeImportServer, type FakeExtractionItem } from './fake-import-server';
+import { createFakeImportServer, type FakeExtractionItem } from '../test/fakes/fake-import-server';
 import { SILENT_PROGRESS, type ProgressState } from './progress';
-import { SERVER_URL, TOKEN } from './fake-server';
+import { SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const FAILED_SHA = 'a'.repeat(64);
