@@ -12,9 +12,8 @@ import {
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
-import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE } from '@akasha/core';
+import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, HTTP_OK_STATUS_CODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { HTTP_OK } from './auth-constants';
 
 const TARGET = 'https://akasha.example/mcp';
 const NO_PAUSE = async (): Promise<void> => undefined;
@@ -64,7 +63,7 @@ describe('jsonOf', () => {
   });
 
   it('names a body that is not JSON instead of the raw parser error', async () => {
-    await expect(jsonOf({ response: new Response('<html>', { status: HTTP_OK }) })).rejects.toThrow(NOT_JSON_MESSAGE);
+    await expect(jsonOf({ response: new Response('<html>', { status: HTTP_OK_STATUS_CODE }) })).rejects.toThrow(NOT_JSON_MESSAGE);
   });
 });
 
@@ -75,7 +74,7 @@ describe('providerFetcherOf', () => {
     const inner: Fetcher = async () => {
       calls += 1;
       if (calls === 1) return new Response('', { status: HTTP_TOO_MANY_REQUESTS, headers: { [RETRY_AFTER_HEADER]: '1' } });
-      return new Response('ok', { status: HTTP_OK });
+      return new Response('ok', { status: HTTP_OK_STATUS_CODE });
     };
     const fetcher = providerFetcherOf({
       ...nodeRetryAdapters(),
@@ -84,7 +83,7 @@ describe('providerFetcherOf', () => {
         pauses.push(milliseconds);
       },
     });
-    expect((await fetcher(TARGET)).status).toBe(HTTP_OK);
+    expect((await fetcher(TARGET)).status).toBe(HTTP_OK_STATUS_CODE);
     expect(calls).toBe(2);
     expect(pauses).toHaveLength(1);
   });
@@ -105,7 +104,7 @@ describe('providerFetcherOf circuit', () => {
     const inner: Fetcher = async () => {
       const outcome = outcomes[calls];
       calls += 1;
-      if (outcome === 'ok') return new Response('ok', { status: HTTP_OK });
+      if (outcome === 'ok') return new Response('ok', { status: HTTP_OK_STATUS_CODE });
       throw new TypeError('fetch failed');
     };
     return { fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
@@ -119,7 +118,7 @@ describe('providerFetcherOf circuit', () => {
     }, Promise.resolve());
     expect((await failureOf({ fetcher: opened.fetcher })).message).toBe(PROVIDER_UNAVAILABLE_MESSAGE);
     const later = scriptedFetcher({ outcomes: ['ok'] });
-    expect((await later.fetcher(TARGET)).status).toBe(HTTP_OK);
+    expect((await later.fetcher(TARGET)).status).toBe(HTTP_OK_STATUS_CODE);
   });
 
   it('stops sending after several failures in a row and names the stop', async () => {
@@ -140,7 +139,7 @@ describe('providerFetcherOf circuit', () => {
       const response = await fetcher(TARGET).catch(() => null);
       return [...collected, response === null ? 0 : response.status];
     }, Promise.resolve([]));
-    expect(statuses).toEqual([0, 0, HTTP_OK, 0, 0, HTTP_OK]);
+    expect(statuses).toEqual([0, 0, HTTP_OK_STATUS_CODE, 0, 0, HTTP_OK_STATUS_CODE]);
     expect(calls()).toBe(outcomes.length);
   });
 });

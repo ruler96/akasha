@@ -1,4 +1,4 @@
-import { KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
+import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
 import {
   REQUEST_TIMEOUT_MILLISECONDS,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createFakeSessionLog } from '../test/fakes/fake-session-log';
-import { SESSION_LOCK_TIMEOUT_MILLISECONDS, HTTP_OK } from './auth-constants';
+import { SESSION_LOCK_TIMEOUT_MILLISECONDS } from './auth-constants';
 import { createSerialLock } from '../test/fakes/fake-session-lock';
 import { createTemporaryLock } from '../test/adapters/temporary-lock';
 import {
@@ -367,7 +367,7 @@ describe('session attempts log and lost responses', () => {
       attempts,
     });
     expect(attempts.entries).toEqual([
-      expect.objectContaining({ answer: HTTP_OK, keychainWrite: KeychainWriteOutcome.Ok, lockState: LockState.Held }),
+      expect.objectContaining({ answer: HTTP_OK_STATUS_CODE, keychainWrite: KeychainWriteOutcome.Ok, lockState: LockState.Held }),
     ]);
     expect(JSON.stringify(attempts.entries)).not.toContain('refresh-');
   });
