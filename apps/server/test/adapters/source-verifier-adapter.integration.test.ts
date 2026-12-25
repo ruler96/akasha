@@ -13,11 +13,11 @@ import {
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from '../client';
-import { queryBrain } from '../brain';
+import { queryBrain } from './brain';
 import { primaryOwner } from '../owners';
 import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
 import { verifierKeyOf } from '../../src/verifier-key';
-import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../verifier-fake';
+import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
 
 type Registration = { sourceId: string; divergences: string[] };
 
