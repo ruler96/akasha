@@ -2,16 +2,16 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { FAKE_VERIFIER_ANSWERS } from './fake-verifier-answers';
 
 const LOOPBACK_HOST = '127.0.0.1';
-const JEV_PATH = '/v1/systemone';
+const VERIFIER_PATH = '/v1/systemone';
 const STATUS_OK = 200;
 const FAKE_INPUT_TOKENS = 100;
 const SCRIPTED_RETRY_AFTER_SECONDS = '0';
 
-type JevStubRequest = { authorization: string | undefined; body: string };
+type VerifierStubRequest = { authorization: string | undefined; body: string };
 
 export type VerifierStub = {
   url: string;
-  requests: JevStubRequest[];
+  requests: VerifierStubRequest[];
   script: ({ statuses }: { statuses: number[] }) => void;
   billInputTokens: ({ tokens }: { tokens: number }) => void;
   stop: () => Promise<void>;
@@ -33,7 +33,7 @@ function listen({ server }: { server: Server }): Promise<number> {
 }
 
 export async function startVerifierStub(): Promise<VerifierStub> {
-  const requests: JevStubRequest[] = [];
+  const requests: VerifierStubRequest[] = [];
   const scripted: number[] = [];
   let billedInputTokens = FAKE_INPUT_TOKENS;
   const server = createServer(async (request, response) => {
@@ -50,7 +50,7 @@ export async function startVerifierStub(): Promise<VerifierStub> {
   });
   const port = await listen({ server });
   return {
-    url: `http://${LOOPBACK_HOST}:${port}${JEV_PATH}`,
+    url: `http://${LOOPBACK_HOST}:${port}${VERIFIER_PATH}`,
     requests,
     script: ({ statuses }) => {
       scripted.push(...statuses);
