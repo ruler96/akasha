@@ -5,7 +5,10 @@ import {
   MILLISECONDS_PER_SECOND,
   OWNER_INVITE_TTL_SECONDS,
 } from '../src/constants';
+import type { Clock, Random } from '@akasha/core';
+import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
+import type { ServerConfiguration, ServerDatabase } from './script-ports';
 
 const LABEL_FLAG = '--label';
 const OWNER_FLAG = '--owner';
@@ -56,4 +59,30 @@ export function publicOriginOf({ configuration, isRemote }: { configuration: str
 
 export function inviteLink({ origin, token }: { origin: string; token: string }): string {
   return `${origin}${INVITE_ROUTE_PREFIX}${token}`;
+}
+
+export async function createInviteLinkOf({
+  args,
+  configuration,
+  database,
+  random,
+  clock,
+}: {
+  args: string[];
+  configuration: ServerConfiguration;
+  database: ServerDatabase;
+  random: Random;
+  clock: Clock;
+}): Promise<string> {
+  const { label, ownerId, isRemote, persistTo } = parseInviteArguments({ args });
+  const origin = publicOriginOf({ configuration: configuration.readText(), isRemote });
+  const token = generateInviteToken({ random });
+  const statement = inviteStatement({
+    tokenHash: await hashInviteToken({ token }),
+    label,
+    ownerId,
+    createdAt: new Date(clock.now()),
+  });
+  database.execute({ statement, isRemote, persistTo });
+  return inviteLink({ origin, token });
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { ChunkKind, JUDGED_CHUNK_KINDS } from './chunk-kind';
+import { ChunkKind } from './chunk-kind';
+import { JUDGED_CHUNK_KINDS } from './constants';
 import { EdgeConfidence } from './graph-enums';
 import { RelationKind } from './contract';
 import { EdgeRejectionReason, type EdgeRejection } from './edge-extractor-port';
