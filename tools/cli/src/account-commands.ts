@@ -6,7 +6,7 @@ import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory, RecordDigestPort } from '@akasha/core';
 import type { Keychain } from './keychain';
-import type { startCallbackServer } from './callback-server';
+import type { StartCallbackServer } from './callback-server';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
 import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
@@ -78,7 +78,7 @@ export async function loginCommand({
   digest,
 }: ProcessSessionInputs & {
   argv: string[];
-  startCallback: typeof startCallbackServer;
+  startCallback: StartCallbackServer;
   digest: RecordDigestPort;
 }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
@@ -163,7 +163,7 @@ export async function setupCommand({
   digest,
 }: ProcessSessionInputs & {
   argv: string[];
-  startCallback: typeof startCallbackServer;
+  startCallback: StartCallbackServer;
   digest: RecordDigestPort;
 }): Promise<void> {
   const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });

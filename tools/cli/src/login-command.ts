@@ -8,7 +8,7 @@ import {
 } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './auth-constants';
-import type { startCallbackServer } from './callback-server';
+import type { StartCallbackServer } from './callback-server';
 import { createCodeChallenge, createState } from './code-challenge';
 import { Command } from './constants';
 import type { Keychain } from './keychain';
@@ -45,7 +45,7 @@ export async function runLogin({
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
   locale: string;
-  startCallback: typeof startCallbackServer;
+  startCallback: StartCallbackServer;
   random: Random;
   digest: RecordDigestPort;
   timeoutMilliseconds?: number;

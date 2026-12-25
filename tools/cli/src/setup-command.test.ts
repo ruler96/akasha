@@ -1,5 +1,8 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
-import { startCallbackServer } from './callback-server';
+import { callbackServerStarterOf } from './callback-server';
+import { nodeLoopbackListener } from './adapters/node-adapters';
+
+const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';

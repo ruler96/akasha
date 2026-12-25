@@ -4,7 +4,8 @@ import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
 import { verifyCostEstimatorOf } from './adapters/verifier-cost-adapter';
-import { startCallbackServer } from './callback-server';
+import { callbackServerStarterOf } from './callback-server';
+import { nodeLoopbackListener } from './adapters/node-adapters';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { nodeEnvironmentOf, nodeHomeDirectoryOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
@@ -33,6 +34,7 @@ const fileSystem = nodeFileSystemOf();
 const homeDirectory = nodeHomeDirectoryOf();
 const recordDigest = nodeRecordDigest();
 const temporaryParent = tmpdir();
+const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 const environment = nodeEnvironmentOf();
 const keychain = createKeychain({
   platform: process.platform,

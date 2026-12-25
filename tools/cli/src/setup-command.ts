@@ -1,4 +1,4 @@
-import type { startCallbackServer } from './callback-server';
+import type { StartCallbackServer } from './callback-server';
 import { originOfAddress, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import {
@@ -121,7 +121,7 @@ export async function runSetup({
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
   locale: string;
-  startCallback: typeof startCallbackServer;
+  startCallback: StartCallbackServer;
   random: Random;
   digest: RecordDigestPort;
 }): Promise<void> {

@@ -7,7 +7,10 @@ import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } f
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createTemporaryLock } from '../test/fakes/fake-session-lock';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
-import { startCallbackServer } from './callback-server';
+import { callbackServerStarterOf } from './callback-server';
+import { nodeLoopbackListener } from './adapters/node-adapters';
+
+const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';
