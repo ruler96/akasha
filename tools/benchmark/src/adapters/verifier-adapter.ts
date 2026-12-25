@@ -27,7 +27,8 @@ export function verifierAdapterOf({
         transport: typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher: fetch }),
         recordPaidCall,
       }),
-    estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
+    estimateUsd: ({ text, language }) =>
+      verificationRequestCostUsd({ texts: [text], questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
     decide: decideByJev,
   };
 }
