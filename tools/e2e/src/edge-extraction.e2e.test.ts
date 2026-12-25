@@ -26,10 +26,10 @@ import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { OpenRouterSchemaName, requestsNamedOf, startOpenRouterStub, type OpenRouterStub } from './openrouter-stub';
+import { ModelSchemaName, requestsNamedOf, startModelStub, type ModelStub } from './model-stub';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
 
-const FAKE_OPENROUTER_KEY = 'e2e-openrouter-key';
+const FAKE_MODEL_KEY = 'e2e-openrouter-key';
 const EXTRACTION_TIMEOUT_MILLISECONDS = 120 * 1000;
 const EXTRACTION_POLL_INTERVAL_MILLISECONDS = 2 * 1000;
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -169,7 +169,7 @@ type BacklogOutcome = {
 
 let directory: string;
 let server: RunningServer;
-let stub: OpenRouterStub;
+let stub: ModelStub;
 let browser: SignedInBrowser;
 let owner: Connection;
 
@@ -206,10 +206,10 @@ async function proposedRelationshipsOf(): Promise<number> {
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  stub = await startOpenRouterStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
+  stub = await startModelStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
   server = await startServer({
     directory,
-    variables: { OPENROUTER_API_KEY: FAKE_OPENROUTER_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
+    variables: { OPENROUTER_API_KEY: FAKE_MODEL_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
     ai: AiMode.Local,
   });
   browser = await openBrowser();
@@ -226,7 +226,7 @@ afterAll(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-describe('edge extraction with a stubbed OpenRouter', () => {
+describe('edge extraction with a stubbed model', () => {
   it('extracts a remembered text once in the background and proposes the grounded relationship', async () => {
     const remembered = await rememberOf({ text: COLLEAGUES_TEXT });
     expect(remembered.alreadyRegistered).toBe(false);
@@ -236,9 +236,9 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       },
       { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
     );
-    const extractions = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk });
+    const extractions = requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk });
     expect(extractions).toHaveLength(1);
-    expect(extractions[0]?.authorization).toBe(`Bearer ${FAKE_OPENROUTER_KEY}`);
+    expect(extractions[0]?.authorization).toBe(`Bearer ${FAKE_MODEL_KEY}`);
     expect(extractions[0]?.body).toContain('Marta trabalha com João');
     const extraction = await contentOfCall<ExtractionOutcome>({
       token: owner.accessToken,
@@ -267,7 +267,7 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       byJudgedKind: { ...NO_JUDGED_KINDS, [ChunkKind.Conversation]: { [KindVisibility.Visible]: 1, [KindVisibility.Ignored]: 0 } },
     });
     expect(await proposedRelationshipsOf()).toBe(1);
-    expect(requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk })).toHaveLength(1);
+    expect(requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk })).toHaveLength(1);
   });
 
   it('extracts a different text once more', async () => {
@@ -280,13 +280,13 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       },
       { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
     );
-    expect(requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk })).toHaveLength(2);
+    expect(requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk })).toHaveLength(2);
   });
 
   it(
     'extracts once more when media text is attached to a source whose edges already ran',
     async () => {
-      const extractionsBefore = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk }).length;
+      const extractionsBefore = requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk }).length;
       stub.answer({ edges: [MEDIA_EDGE], kind: ChunkKind.Conversation });
       await contentOfCall({
         token: owner.accessToken,
@@ -308,7 +308,7 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       });
       await vi.waitFor(
         () => {
-          expect(requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk })).toHaveLength(extractionsBefore + 1);
+          expect(requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk })).toHaveLength(extractionsBefore + 1);
         },
         { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
       );
@@ -327,7 +327,7 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       });
       await vi.waitFor(
         () => {
-          const extractions = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk });
+          const extractions = requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk });
           expect(extractions.some((request) => request.body.includes(MEDIA_TEXT))).toBe(true);
         },
         { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
@@ -367,7 +367,7 @@ describe('edge extraction with a stubbed OpenRouter', () => {
     async () => {
       const proposedBefore = await proposedRelationshipsOf();
       const failedBefore = await failedJobCountOf();
-      const chunkRequestsBefore = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk }).length;
+      const chunkRequestsBefore = requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk }).length;
       stub.answer({ edges: [], kind: ChunkKind.Conversation });
       stub.respondTo({ marker: FIRST_MARKER, answer: { edges: [MARKED_FIRST_WINDOW_EDGE], kind: ChunkKind.Conversation } });
       stub.respondTo({ marker: SECOND_MARKER, answer: { edges: [], kind: ChunkKind.Conversation } });
@@ -393,7 +393,7 @@ describe('edge extraction with a stubbed OpenRouter', () => {
         },
         { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
       );
-      const chunkRequests = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk });
+      const chunkRequests = requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk });
       expect(chunkRequests).toHaveLength(chunkRequestsBefore + 5);
       expect(chunkRequests.filter((request) => request.body.includes(FIRST_MARKER))).toHaveLength(1);
     },
@@ -404,13 +404,13 @@ describe('edge extraction with a stubbed OpenRouter', () => {
     'keeps the edges of the window that extracted before a refused window, so the retry adds the other edge beside them',
     async () => {
       const proposedBefore = await proposedRelationshipsOf();
-      const chunkRequestsBefore = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk }).length;
+      const chunkRequestsBefore = requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk }).length;
       stub.answer({ edges: [FIRST_WINDOW_EDGE], kind: ChunkKind.Conversation });
       stub.refuseNextChunks({ count: 1 });
       await rememberOf({ text: TWO_WINDOW_TEXT });
       await vi.waitFor(
         () => {
-          expect(requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk })).toHaveLength(chunkRequestsBefore + 2);
+          expect(requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk })).toHaveLength(chunkRequestsBefore + 2);
         },
         { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
       );

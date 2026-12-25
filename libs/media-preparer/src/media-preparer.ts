@@ -2,26 +2,20 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import { MEDIA_AUDIO_MAX_BYTES, SPEECH_CONVERTED_MIMES, MEDIA_IMAGE_MAX_BYTES, MEDIA_VISION_TILE_OVERLAP_RATIO } from '@akasha/core';
+import { MEDIA_IMAGE_MAX_BYTES, PreparationKind, gifFrameIndicesOf, keyframeTimesOf, preparationKindOf, tileBandsOf } from '@akasha/core';
 import { type CommandRunner, scopedRunOf } from './command-runner';
 import {
-  AUDIO_MIME_PREFIX,
   STREAM_PROBE_ENTRY,
   BAND_IDENTIFY_FORMAT,
   BAND_NAME_DIGITS,
   BAND_NAME_PREFIX,
-  CONVERTIBLE_IMAGE_MIMES,
   CSV_VALUE_ONLY,
   VIDEO_DURATION_PROBE_ENTRY,
   FFMPEG_FLAGS,
   FFPROBE_FLAGS,
-  IMAGE_MIME_PREFIX,
   IMAGE_SIZE_PATTERN,
   IMAGE_STEPS,
   JPEG_NAME,
-  KEYFRAME_END_MARGIN_SECONDS,
-  KEYFRAME_INTERVAL_SECONDS,
-  KEYFRAME_MAX_COUNT,
   KEYFRAME_MAX_WIDTH,
   KEYFRAME_NAME_DIGITS,
   GIF_FRAME_COUNT_PROBE_ENTRY,
@@ -55,7 +49,6 @@ import {
   SPEECH_CHUNK_SECONDS,
   SPEECH_NAME_PREFIX,
   SPEECH_SAMPLE_RATE,
-  VIDEO_MIME_PREFIX,
   type ImageStep,
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
@@ -95,19 +88,7 @@ export type TilingInput = Omit<PreparationInput, 'extractText' | 'fromPage'> & {
 
 export type MediaTiler = (input: TilingInput) => Promise<PreparedRendition[]>;
 
-export type BandBounds = { top: number; bottom: number };
-
 const IMAGE_FIT_TOOL = 'image conversion';
-
-function isSpeechSource({ input }: { input: PreparationInput }): boolean {
-  if (input.mime.startsWith(VIDEO_MIME_PREFIX)) return true;
-  if (SPEECH_CONVERTED_MIMES.includes(input.mime.toLowerCase())) return true;
-  return input.mime.startsWith(AUDIO_MIME_PREFIX) && input.size > MEDIA_AUDIO_MAX_BYTES;
-}
-
-function isVideo({ input }: { input: PreparationInput }): boolean {
-  return input.mime.startsWith(VIDEO_MIME_PREFIX);
-}
 
 async function outputsOf({ directory, prefix, mime }: { directory: string; prefix: string; mime: string }): Promise<PreparedRendition[]> {
   const names = (await readdir(directory))
@@ -199,15 +180,6 @@ async function speechChunks({ run, input }: { run: CommandRunner; input: Prepara
   return outputsOf({ directory: input.directory, prefix: SPEECH_NAME_PREFIX, mime: MediaMime.Mp3 });
 }
 
-export function keyframeTimesOf({ durationSeconds }: { durationSeconds: number }): number[] {
-  const wantedCount = Math.ceil(durationSeconds / KEYFRAME_INTERVAL_SECONDS);
-  const times =
-    wantedCount <= KEYFRAME_MAX_COUNT
-      ? Array.from({ length: wantedCount }, (_, index) => index * KEYFRAME_INTERVAL_SECONDS)
-      : Array.from({ length: KEYFRAME_MAX_COUNT }, (_, index) => (index * durationSeconds) / KEYFRAME_MAX_COUNT);
-  return times.filter((seconds, index) => index === 0 || seconds < durationSeconds - KEYFRAME_END_MARGIN_SECONDS);
-}
-
 async function keyframeAt({
   run,
   input,
@@ -256,11 +228,6 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
   const renditions = await outputsOf({ directory: input.directory, prefix: KEYFRAME_NAME_PREFIX, mime: MediaMime.Jpeg });
   if (renditions.length === 0) throw failures[0];
   return renditions;
-}
-
-export function gifFrameIndicesOf({ frameCount, maxFrames }: { frameCount: number; maxFrames: number }): number[] {
-  if (frameCount <= maxFrames) return Array.from({ length: frameCount }, (_, index) => index);
-  return Array.from({ length: maxFrames }, (_, index) => Math.floor((index * frameCount) / maxFrames));
 }
 
 async function gifFrameCountOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
@@ -552,14 +519,6 @@ async function pdfRenditions({
   return pdfTextLayerRenditions({ run, input, ceilingBytes });
 }
 
-function isConvertibleImage({ input }: { input: PreparationInput }): boolean {
-  return CONVERTIBLE_IMAGE_MIMES.includes(input.mime);
-}
-
-function isOversizedImage({ input }: { input: PreparationInput }): boolean {
-  return input.mime.startsWith(IMAGE_MIME_PREFIX) && input.size > MEDIA_IMAGE_MAX_BYTES;
-}
-
 async function convertStep({
   imageConverter,
   input,
@@ -593,15 +552,6 @@ async function jpegOf({
   );
   if (!fits) throw new MediaToolFailedError({ tool: IMAGE_FIT_TOOL, label: input.label, reason: 'no size fits the image limit' });
   return [{ path: outputPath, mime: MediaMime.Jpeg }];
-}
-
-export function tileBandsOf({ height, bandCount }: { height: number; bandCount: number }): BandBounds[] {
-  const stride = height / bandCount;
-  const halfOverlap = Math.round((stride * MEDIA_VISION_TILE_OVERLAP_RATIO) / 2);
-  return Array.from({ length: bandCount }, (_, index) => ({
-    top: Math.max(0, Math.round(index * stride) - halfOverlap),
-    bottom: Math.min(height, Math.round((index + 1) * stride) + halfOverlap),
-  }));
 }
 
 async function imageSizeOf({ run, input }: { run: CommandRunner; input: TilingInput }): Promise<{ width: number; height: number }> {
@@ -717,13 +667,14 @@ export function createMediaPreparation({
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     const scoped = scopedRunOf({ run, signal: input.signal });
-    if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
-    if (input.mime === MediaMime.Gif) return gifPreparation({ run: scoped, input });
-    if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
-    if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input, ceilingBytes: textCeilingBytes });
-    if (input.mime === MediaMime.Zip) return archiveRenditions({ input });
-    if (isConvertibleImage({ input }) || isOversizedImage({ input }))
-      return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
+    const kind = preparationKindOf({ mime: input.mime, size: input.size });
+    if (kind === PreparationKind.Video) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
+    if (kind === PreparationKind.Gif) return gifPreparation({ run: scoped, input });
+    if (kind === PreparationKind.SpeechSource)
+      return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
+    if (kind === PreparationKind.Pdf) return pdfRenditions({ run: scoped, input, ceilingBytes: textCeilingBytes });
+    if (kind === PreparationKind.Archive) return archiveRenditions({ input });
+    if (kind === PreparationKind.Image) return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };
   };
 }

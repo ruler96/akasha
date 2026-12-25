@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
-import { FAKE_JEV_ANSWERS } from './fake-jev-answers';
+import { FAKE_VERIFIER_ANSWERS } from './fake-verifier-answers';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const JEV_PATH = '/v1/systemone';
@@ -9,7 +9,7 @@ const SCRIPTED_RETRY_AFTER_SECONDS = '0';
 
 type JevStubRequest = { authorization: string | undefined; body: string };
 
-export type JevStub = {
+export type VerifierStub = {
   url: string;
   requests: JevStubRequest[];
   script: ({ statuses }: { statuses: number[] }) => void;
@@ -32,7 +32,7 @@ function listen({ server }: { server: Server }): Promise<number> {
   });
 }
 
-export async function startJevStub(): Promise<JevStub> {
+export async function startVerifierStub(): Promise<VerifierStub> {
   const requests: JevStubRequest[] = [];
   const scripted: number[] = [];
   let billedInputTokens = FAKE_INPUT_TOKENS;
@@ -46,7 +46,7 @@ export async function startJevStub(): Promise<JevStub> {
       return;
     }
     response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: billedInputTokens, output_tokens: 0 } }));
+    response.end(JSON.stringify({ answers: FAKE_VERIFIER_ANSWERS, usage: { input_tokens: billedInputTokens, output_tokens: 0 } }));
   });
   const port = await listen({ server });
   return {

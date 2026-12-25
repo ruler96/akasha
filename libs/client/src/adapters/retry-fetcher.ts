@@ -6,11 +6,15 @@ import {
   RATE_LIMIT_MAX_DELAY_MILLISECONDS,
   RATE_LIMIT_MAX_RETRIES,
   SERVER_ERROR_MAX_RETRIES,
-} from './constants';
-import { RETRY_AFTER_HEADER, retryAfterMillisecondsOf, type Pause } from '@akasha/core';
-import { type Fetcher, type TimedRequestInit } from './protocol-client';
-
-export type RetryAdapters = { pause: Pause; jitter: () => number; clock: () => number };
+} from '../constants';
+import {
+  RETRY_AFTER_HEADER,
+  retryAfterMillisecondsOf,
+  type Fetcher,
+  type Pause,
+  type RetryAdapters,
+  type TimedRequestInit,
+} from '@akasha/core';
 
 type RetryOptions = RetryAdapters & { fetcher: Fetcher };
 
