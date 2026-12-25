@@ -1,9 +1,11 @@
 import { JEV_ERROR_EXCERPT_MAX_LENGTH } from '../constants';
-import { decisionWithRefusalRetry, runJev, type JevTransport } from './jev-client';
+import { decisionWithRefusalRetry, runJev } from './jev-client';
+import type { JevTransport } from '../types/jev-client.types';
 import { buildJevBody, decideByJev } from './jev';
 import { failureKindOfError } from './jev-failure';
 import { jevCostUsd, TypeSafeStatusError } from './typesafe';
-import { estimateVerifyUsd, verificationRequestCostUsd, type VerifiableItem } from './verification-cost';
+import { estimateVerifyUsd, verificationRequestCostUsd } from './verification-cost';
+import type { VerifiableItem } from '../types/verification-cost.types';
 import { z } from 'zod';
 import {
   VerificationVerdictStatus,

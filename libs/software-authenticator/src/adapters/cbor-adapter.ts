@@ -1,3 +1,4 @@
+import type { CborValue } from '../types/cbor.types';
 const MAJOR_UNSIGNED = 0;
 const MAJOR_NEGATIVE = 1;
 const MAJOR_BYTES = 2;
@@ -9,8 +10,6 @@ const TWO_BYTE_LIMIT = 256;
 const ONE_BYTE_MARKER = 24;
 const TWO_BYTE_MARKER = 25;
 const BYTE_RANGE = 256;
-
-export type CborValue = number | string | Uint8Array | Map<number | string, CborValue>;
 
 function head({ major, length }: { major: number; length: number }): number[] {
   const marker = major << MAJOR_SHIFT;

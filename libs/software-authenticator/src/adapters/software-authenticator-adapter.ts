@@ -1,7 +1,8 @@
 import { PasskeyCredentialType, type PasskeyAssertion, type PasskeyAuthenticator, type PasskeyCeremony } from '@akasha/core';
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
-import { encodeCbor, type CborValue } from './cbor-adapter';
+import { encodeCbor } from './cbor-adapter';
+import type { CborValue } from '../types/cbor.types';
 
 export type PasskeyRequestOptions = PublicKeyCredentialRequestOptionsJSON;
 export type PasskeyCreationOptions = PublicKeyCredentialCreationOptionsJSON;

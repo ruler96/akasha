@@ -1,4 +1,5 @@
 import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
+import type { ImageStep } from './types/constants.types';
 
 export enum MediaMime {
   Mp3 = 'audio/mpeg',
@@ -20,8 +21,6 @@ export enum MediaMime {
   Quicktime = 'video/quicktime',
   Mp4Video = 'video/mp4',
 }
-
-export type ImageStep = { maxWidth: number; quality: number };
 
 export const IMAGE_STEPS: ImageStep[] = [
   { maxWidth: 6000, quality: 90 },

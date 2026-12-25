@@ -22,8 +22,7 @@ import {
 import { jsonOf, timedInit } from './provider-fetch';
 import type { Fetcher } from '@akasha/core';
 import { z } from 'zod';
-
-export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
+import type { IssuedTokens } from '../types/oauth-client.types';
 
 export class TokenRequestRefusedError extends Error {
   readonly status: number;

@@ -1,5 +1,6 @@
 import type { BrainConnection, Fetcher } from '@akasha/core';
-import { answerTextOf, callToolText, type McpSession } from './protocol-client';
+import { answerTextOf, callToolText } from './protocol-client';
+import type { McpSession } from '../types/protocol-client.types';
 
 export function brainConnectionOf({ session, fetcher }: { session: McpSession; fetcher: Fetcher }): BrainConnection {
   return {

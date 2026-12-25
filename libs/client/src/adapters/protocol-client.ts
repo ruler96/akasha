@@ -19,9 +19,8 @@ import { bodyTextOf, parseJson } from './provider-fetch';
 import { Tool, ToolRefusedError } from '@akasha/core';
 import { z } from 'zod';
 
-export type McpSession = { serverUrl: string; token: string };
-
-import { AuthenticationExpiredError, type Fetcher, type TimedRequestInit } from '@akasha/core';
+import { AuthenticationExpiredError, type Fetcher } from '@akasha/core';
+import type { McpSession } from '../types/protocol-client.types';
 
 const BATCH_TOOLS: string[] = [Tool.ImportSources, Tool.RestoreRecords, Tool.ExportRecords, Tool.AttachMedia];
 
