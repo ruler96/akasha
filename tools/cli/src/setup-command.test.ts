@@ -4,9 +4,9 @@ import { nodeLoopbackListener } from './adapters/node-adapters';
 
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 import { describe, expect, it } from 'vitest';
-import { CommandOutcomeKind } from '@akasha/media-preparer';
-import type { CommandRunner } from '@akasha/media-preparer';
-import { AUTHORIZATION_CODE, createFakeAuthServer, ORIGIN } from '../test/fakes/fake-auth-server';
+import { CommandOutcomeKind } from '@akasha/core';
+import type { CommandRunner } from '@akasha/core';
+import { AUTHORIZATION_CODE, createFakeAuthServer, createFakeStatusBrain, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createTemporaryLock } from '../test/fakes/fake-session-lock';
 import { installPlugin, parseSetupCommandLine, runSetup } from './setup-command';
@@ -59,6 +59,7 @@ describe('setup', () => {
       announce: () => undefined,
       locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
+      connectBrain: createFakeStatusBrain,
     };
     await installPlugin(options);
     await installPlugin(options);
@@ -116,6 +117,7 @@ describe('setup', () => {
       announce: (line: string) => lines.push(line),
       locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
+      connectBrain: createFakeStatusBrain,
       random: fakeRandom,
       digest: SHA256_RECORD_DIGEST,
     };

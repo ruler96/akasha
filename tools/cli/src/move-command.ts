@@ -1,11 +1,17 @@
-import { callTool, type Fetcher } from '@akasha/client';
-import { MOVE_SOURCES_MAX_COUNT, MoveOutcome, outputTemplateOf, OutputTextKey, Tool, outputTextOf } from '@akasha/core';
+import {
+  MOVE_SOURCES_MAX_COUNT,
+  MoveOutcome,
+  outputTemplateOf,
+  OutputTextKey,
+  Tool,
+  outputTextOf,
+  type BrainConnection,
+} from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, MOVE_PHASE } from './constants';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
-import type { Session } from './session';
 import { CommandFailure } from './command-failure';
 
 export type MoveArguments = { toBox: string; sourceIds: string[]; externalReferences: string[] };
@@ -42,15 +48,13 @@ export function parseMoveCommandLine({ argv }: { argv: string[] }): MoveArgument
 }
 
 export async function runMove({
-  session,
-  fetcher,
+  brain,
   toBox,
   sourceIds,
   externalReferences,
   progress,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   toBox: string;
   sourceIds: string[];
   externalReferences: string[];
@@ -69,7 +73,7 @@ export async function runMove({
       ...(chunkSourceIds.length === 0 ? {} : { sourceIds: chunkSourceIds }),
       ...(chunkReferences.length === 0 ? {} : { externalReferences: chunkReferences }),
     };
-    const page = await callTool({ session, fetcher, name: Tool.MoveSources, toolArguments, answer: movePageSchema });
+    const page = await brain.callTool({ name: Tool.MoveSources, toolArguments, parse: (value) => movePageSchema.parse(value) });
     const next: MoveReport = {
       moved: report.moved + page.results.filter((result) => result.outcome === MoveOutcome.Moved).length,
       unchanged: report.unchanged + page.results.filter((result) => result.outcome === MoveOutcome.Unchanged).length,
