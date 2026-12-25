@@ -1,6 +1,6 @@
 import { nodeRetryAdapters } from './adapters/node-adapters';
 import { AuthenticationExpiredError, withRateLimitRetry, type ExportedRecord } from '@akasha/client';
-import { PASS_THROUGH_LOCK } from './fake-session-lock';
+import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -19,9 +19,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MediaMime } from '@akasha/core';
 import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
 import { runExport } from './export-command';
-import { createFakeImportServer, FLOOR_MARKER, REJECTED_MARKER, SUGGESTED_BOX, type FakeImportServer } from './fake-import-server';
-import { createFakeMediaPreparer, type FakeRendition } from './fake-media-preparer';
-import { createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
+import {
+  createFakeImportServer,
+  FLOOR_MARKER,
+  REJECTED_MARKER,
+  SUGGESTED_BOX,
+  type FakeImportServer,
+} from '../test/fakes/fake-import-server';
+import { createFakeMediaPreparer, type FakeRendition } from '../test/fakes/fake-media-preparer';
+import { createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import {
   ImportSourceKind,
   parseImportCommandLine,
