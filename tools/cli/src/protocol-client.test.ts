@@ -1,6 +1,6 @@
 import { SERVER_DETAIL_MAX_CHARACTERS, assertAnswered, callToolText, type Fetcher } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
-import type { Session } from './session';
+import type { Session } from './types/session.types';
 
 const SERVER_ERROR = 500;
 const PREFIX = 'Server answered 500: ';

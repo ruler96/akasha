@@ -13,8 +13,9 @@ import {
 import { CommandFailure } from './command-failure';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY, MEDIA_DOWNLOAD_PHASE } from './constants';
 import { authorization, DEFAULT_MEDIA_LIMITS, mediaAddress, transferTimeoutOf } from './media-client';
-import { ProgressUnit, type ProgressReporter } from './progress';
-import type { Session } from './session';
+import { ProgressUnit } from './progress';
+import type { ProgressReporter } from './types/progress.types';
+import type { Session } from './types/session.types';
 import { runWorkerPool } from './worker-pool';
 
 const PARTIAL_SUFFIX = '.partial';

@@ -16,7 +16,8 @@ import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaT
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
-import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
+import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
+import type { SpawnEnd } from '../src/types/spawn-outcome.types';
 import { MEDIA_DIRECTORY } from '../src/constants';
 import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
 

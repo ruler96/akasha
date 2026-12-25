@@ -4,8 +4,7 @@ import { ExportFileName, ISO_DATE_LENGTH, MARKDOWN_EXTENSION, SHORT_IDENTIFIER_L
 import { renderEntityDocument, renderSourceDocument } from './markdown';
 import { slugify, uniquePath } from './slug';
 import { CommandFailure } from './command-failure';
-
-export type ExportFile = { path: string; content: string };
+import type { ExportFile } from './types/export-files.types';
 
 function requiredBoxOf<Item>({ lookup, key }: { lookup: Map<number, Item>; key: number }): Item {
   const item = lookup.get(key);

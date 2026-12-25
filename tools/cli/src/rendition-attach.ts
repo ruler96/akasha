@@ -2,29 +2,20 @@ import { AttachmentOutcome, Tool, type BrainConnection, type Fetcher, type FileS
 import { z } from 'zod';
 import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
 import { MediaToolFailedError, PDF_FIRST_PAGE, type MediaPreparer } from '@akasha/media-preparer';
-import { MediaLocationKind, describeMediaFile, filePathOf, type MediaFile } from './media-file';
-import type { MediaLimits } from './media-client';
-import { renditionsOf, saveState, withAttached, withRenditions, type ImportState, type RenditionRecord } from './import-state';
+import { MediaLocationKind, describeMediaFile, filePathOf } from './media-file';
+import type { MediaFile } from './types/media-file.types';
+import type { MediaLimits } from './types/media-client.types';
+import { renditionsOf, saveState, withAttached, withRenditions } from './import-state';
+import type { ImportState, RenditionRecord } from './types/import-state.types';
 import { ATTACH_PHASE, RENDITION_PHASE } from './constants';
 import { uploadFiles } from './media-upload';
-import { ProgressUnit, type ProgressReporter } from './progress';
-import type { Session } from './session';
-import type { SessionLock } from './session-lock';
-
-export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
+import { ProgressUnit } from './progress';
+import type { ProgressReporter } from './types/progress.types';
+import type { Session } from './types/session.types';
+import type { SessionLock } from './types/session-lock.types';
+import type { AttachWork, RenditionFailure, RenditionOutcome } from './types/rendition-attach.types';
 
 type Attachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
-
-export type RenditionFailure = { sha256: string; reason: string };
-
-export type AttachFailure = { externalReference: string; reason: string };
-
-export type RenditionOutcome = {
-  state: ImportState;
-  attached: number;
-  renditionFailures: RenditionFailure[];
-  attachFailures: AttachFailure[];
-};
 
 const attachResultSchema = z.object({
   externalReference: z.string(),

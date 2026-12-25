@@ -1,6 +1,7 @@
 import { outputTemplateOf, OutputTextKey, type Repeat } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND } from '@akasha/client';
 import { CLOCK_DIGITS, MINUTES_PER_HOUR, PROGRESS_INTERVAL_MILLISECONDS, PROGRESS_START_PHASE, SECONDS_PER_MINUTE } from './constants';
+import type { ProgressState, ProgressReporter } from './types/progress.types';
 
 export enum ProgressUnit {
   Records = 'records',
@@ -9,16 +10,6 @@ export enum ProgressUnit {
   Pages = 'pages',
   Items = 'items',
 }
-
-export type ProgressState = {
-  phase: OutputTextKey;
-  phaseValues?: Record<string, string | number>;
-  unit: ProgressUnit;
-  done: number;
-  total: number | null;
-  alreadyDone: number;
-};
-export type ProgressReporter = { update: (state: ProgressState) => void };
 
 export const SILENT_PROGRESS: ProgressReporter = { update: () => undefined };
 

@@ -3,14 +3,10 @@ import { MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES, type FileSystem } from '@akasha/
 import { z } from 'zod';
 import { HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, JSON_CONTENT_TYPE, MEDIA_ROUTE_SEGMENT, UPLOADS_SEGMENT } from './constants';
 import { BEARER_SCHEME, MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND } from './auth-constants';
-import { readRange, type MediaFile } from './media-file';
-import type { Session } from './session';
-
-export type MediaLimits = { singleMaxBytes: number; partBytes: number; requestBaseMilliseconds: number };
-
-export type MultipartProgress = z.infer<typeof multipartProgressSchema>;
-
-export type Checkpoint = (progress: MultipartProgress | null) => Promise<void>;
+import { readRange } from './media-file';
+import type { MediaFile } from './types/media-file.types';
+import type { Session } from './types/session.types';
+import type { MediaLimits, MultipartProgress, Checkpoint } from './types/media-client.types';
 
 const partSchema = z.object({ partNumber: z.number().int(), etag: z.string() });
 export const multipartProgressSchema = z.object({ uploadId: z.string(), parts: z.array(partSchema) });

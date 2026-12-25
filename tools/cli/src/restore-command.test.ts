@@ -23,7 +23,8 @@ import { EXPORT_STATE_FILE } from './constants';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { ImportSourceKind, statePathOf } from './import-command';
-import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
+import { planRestore, readRestorePreparation, runRestore } from './restore-command';
+import type { RestoreReport } from './types/restore-command.types';
 import { SILENT_PROGRESS } from './progress';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 

@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
-import { uploadMedia, type MediaLimits } from './media-client';
-import type { Session } from './session';
+import { uploadMedia } from './media-client';
+import type { MediaLimits } from './types/media-client.types';
+import type { Session } from './types/session.types';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 

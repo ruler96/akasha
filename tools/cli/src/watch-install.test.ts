@@ -3,7 +3,8 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { installLaunchAgentOf, type LaunchctlResult } from './watch-install';
+import { installLaunchAgentOf } from './watch-install';
+import type { LaunchctlResult } from './types/watch-install.types';
 
 const PROGRAM_ARGUMENTS = ['/usr/local/bin/node', '/usr/local/bin/akasha', 'watch', 'run'];
 const USER_ID = 501;

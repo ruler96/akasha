@@ -12,6 +12,7 @@ import {
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { CommandFailure } from './command-failure';
+import type { Whoami, WhoamiArguments } from './types/whoami-command.types';
 
 const userLocaleSchema = z.object({
   locale: z.string(),
@@ -20,7 +21,7 @@ const userLocaleSchema = z.object({
   timeZoneSource: z.enum(LocaleSource),
 });
 
-const statusSchema = z.object({
+export const statusSchema = z.object({
   server: z.object({ name: z.string(), version: z.string() }),
   role: z.string(),
   scope: z.string(),
@@ -35,10 +36,6 @@ export const FALLBACK_USER_LOCALE: UserLocale = {
   localeSource: LocaleSource.Fallback,
   timeZoneSource: LocaleSource.Fallback,
 };
-
-export type Whoami = Omit<z.infer<typeof statusSchema>, 'userLocale'> & { userLocale: UserLocale };
-
-export type WhoamiArguments = { isVerbose: boolean };
 
 export function parseWhoamiCommandLine({ argv }: { argv: string[] }): WhoamiArguments {
   try {

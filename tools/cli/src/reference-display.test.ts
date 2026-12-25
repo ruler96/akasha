@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LOCALE } from '@akasha/core';
-import { importReportLines, type ImportReport } from './import-command';
+import { importReportLines } from './import-command';
+import type { ImportReport } from './types/import-command.types';
 import { moveReportLines } from './move-command';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 

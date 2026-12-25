@@ -1,7 +1,6 @@
 import { DEFAULT_LOCALE, OutputTextKey, outputTemplateOf, outputTextOf, type UserLocale } from '@akasha/core';
 import { EntityNotInExportError } from './markdown';
-
-export type FailureValues = Record<string, string | number>;
+import type { FailureValues } from './types/command-failure.types';
 
 export class CommandFailure extends Error {
   readonly key: OutputTextKey;

@@ -1,15 +1,4 @@
-export type WatchedFile = {
-  path: string;
-  sha256: string;
-  size: number;
-  mime: string | null;
-  modifiedDate: string;
-  modifiedAt: number;
-};
-
-export type SeenFile = { sha256: string; size: number; modifiedAt: number };
-
-export type IdentifiedFile = WatchedFile & { mime: string };
+import type { WatchedFile, SeenFile, IdentifiedFile } from './types/watch-changes.types';
 
 export function isIdentifiedFile(file: WatchedFile): file is IdentifiedFile {
   return file.mime !== null;

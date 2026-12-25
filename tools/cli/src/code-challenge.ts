@@ -1,10 +1,9 @@
 import type { Random, RecordDigestPort } from '@akasha/core';
 import { STATE_BYTES, VERIFIER_BYTES } from './auth-constants';
+import type { CodeChallenge } from './types/code-challenge.types';
 
 const ENCODING = 'base64url';
 const HEX_ENCODING = 'hex';
-
-export type CodeChallenge = { verifier: string; challenge: string };
 
 export async function createCodeChallenge({ random, digest }: { random: Random; digest: RecordDigestPort }): Promise<CodeChallenge> {
   const verifier = Buffer.from(random.bytes({ length: VERIFIER_BYTES })).toString(ENCODING);

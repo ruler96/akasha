@@ -6,6 +6,7 @@ import { isMissingFile } from './file-errors';
 import { homeDirectoryOrFailure } from './session-lock';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
+import type { SessionLog } from './types/session-log.types';
 
 export enum LockState {
   Held = 'held',
@@ -21,19 +22,6 @@ export enum KeychainWriteOutcome {
 export enum RefreshTimeout {
   Timeout = 'timeout',
 }
-
-export type AttemptFacts = {
-  lockWaitMilliseconds: number;
-  lockState: LockState;
-  answer: number | RefreshTimeout | null;
-  keychainWrite: KeychainWriteOutcome;
-  elapsedMilliseconds: number;
-};
-
-export type SessionLog = {
-  append: (facts: AttemptFacts) => Promise<void>;
-  tail: (target: { lines: number }) => Promise<string[]>;
-};
 
 const JSON_LINE_END = '\n';
 const ROTATED_SUFFIX = '.1';

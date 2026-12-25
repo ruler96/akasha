@@ -1,4 +1,4 @@
-import type { StartCallbackServer } from './callback-server';
+import type { StartCallbackServer } from './types/callback-server.types';
 import { originOfAddress, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import {
@@ -14,10 +14,10 @@ import { completedOf } from '@akasha/media-preparer';
 import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandRunner } from '@akasha/core';
 import { Command } from './constants';
-import type { Keychain } from './keychain';
+import type { Keychain } from './types/keychain.types';
 import { runLogin } from './login-command';
 import { hasSession, openSession } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from './types/session-lock.types';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 import { CommandFailure } from './command-failure';
 import {
@@ -29,11 +29,10 @@ import {
   type Random,
   type RecordDigestPort,
 } from '@akasha/core';
+import type { SetupArguments } from './types/setup-command.types';
 
 const SUCCESS_STATUS = 0;
 const MARKETPLACE_LINE = new RegExp(`^\\W*${MARKETPLACE_NAME}\\s*$`, 'm');
-
-export type SetupArguments = { marketplace: string; url: string };
 
 export function parseSetupCommandLine({ argv }: { argv: string[] }): SetupArguments {
   const [command, ...rest] = argv;

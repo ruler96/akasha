@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { Command, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';
 import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from '../test/fakes/fake-verify-server';
 import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
-import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
+import { ProgressUnit, SILENT_PROGRESS } from './progress';
+import type { ProgressState } from './types/progress.types';
 import { DEFAULT_LOCALE, Tool } from '@akasha/core';
 
 describe('verify command line', () => {

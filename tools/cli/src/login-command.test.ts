@@ -11,7 +11,7 @@ import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from './types/session-lock.types';
 
 const HOST = 'akasha.example';
 const SHORT_TIMEOUT_MILLISECONDS = 100;

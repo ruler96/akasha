@@ -20,9 +20,10 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Command, EXPORT_PAGE_LIMIT, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
 import { parseCommandLine, runExport } from './export-command';
-import type { Manifest } from './export-directory';
+import type { Manifest } from './types/export-directory.types';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from '../test/fakes/fake-server';
-import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
+import { ProgressUnit, SILENT_PROGRESS } from './progress';
+import type { ProgressState } from './types/progress.types';
 import { sessionFromEnvironment } from './session';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';

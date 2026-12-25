@@ -1,6 +1,7 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { callbackServerStarterOf, type CallbackServer } from './callback-server';
+import { callbackServerStarterOf } from './callback-server';
+import type { CallbackServer } from './types/callback-server.types';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });

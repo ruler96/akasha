@@ -1,12 +1,13 @@
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort, FILE_MODE } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import type { Keychain } from './keychain';
+import type { Keychain } from './types/keychain.types';
 import { FloorPolicy } from './import-floor';
-import { prepareImport, planImport, statePathOf, ImportSourceKind, type VerifyCostEstimator } from './import-command';
+import { prepareImport, planImport, statePathOf, ImportSourceKind } from './import-command';
+import type { VerifyCostEstimator } from './types/import-command.types';
 import { runPlannedImport } from './planned-import';
 import { SILENT_PROGRESS } from './progress';
-import type { IdentifiedFile } from './watch-changes';
+import type { IdentifiedFile } from './types/watch-changes.types';
 import { watchPlanLinesOf } from './watch-plan';
 
 const PLAN_LINE_SEPARATOR = '\n';

@@ -1,16 +1,17 @@
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import type { Keychain } from './keychain';
+import type { Keychain } from './types/keychain.types';
 import { runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
-import { type BoxDefinition } from './import-boxes';
+import type { BoxDefinition } from './types/import-boxes.types';
 import { FloorPolicy } from './import-floor';
-import { preparerOf, type ImportPlan, runImport } from './import-command';
-import type { ImportReport } from './import-command';
-import type { Preparation } from './import-plan';
+import { preparerOf, runImport } from './import-command';
+import type { ImportPlan } from './types/import-command.types';
+import type { ImportReport } from './types/import-command.types';
+import type { Preparation } from './types/import-plan.types';
 import { localPreparerOf } from './local-preparer';
-import { type ProgressReporter } from './progress';
+import type { ProgressReporter } from './types/progress.types';
 import { processLockOf } from './session';
 
 export async function runPlannedImport({

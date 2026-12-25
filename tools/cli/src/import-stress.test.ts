@@ -19,15 +19,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MediaMime } from '@akasha/media-preparer';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { createFakeMediaPreparer } from '../test/fakes/fake-media-preparer';
-import {
-  ImportSourceKind,
-  planImport,
-  prepareImport,
-  runImport,
-  statePathOf,
-  type ImportReport,
-  type VerifyCostEstimator,
-} from './import-command';
+import { ImportSourceKind, planImport, prepareImport, runImport, statePathOf } from './import-command';
+import type { ImportReport, VerifyCostEstimator } from './types/import-command.types';
 import { FloorPolicy } from './import-floor';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { SERVER_URL, TOKEN } from '../test/fakes/fake-server';

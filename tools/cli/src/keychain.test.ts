@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandResult, CommandRunner } from '@akasha/core';
-import { createKeychain, createMacosKeychain, type StoredCredentials } from './keychain';
+import { createKeychain, createMacosKeychain } from './keychain';
+import type { StoredCredentials } from './types/keychain.types';
 
 const CREDENTIALS: StoredCredentials = { url: 'https://akasha.example', clientId: 'client-1', refreshToken: 'secret-refresh-token' };
 const HOST = 'akasha.example';

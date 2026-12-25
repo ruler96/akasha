@@ -14,17 +14,16 @@ import {
   type Fetcher,
 } from '@akasha/client';
 import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
-import type { Keychain, StoredCredentials } from './keychain';
+import type { Keychain, StoredCredentials } from './types/keychain.types';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
-import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
+import { DISCARDING_SESSION_LOG, KeychainWriteOutcome, LockState, RefreshTimeout } from './session-log';
+import type { AttemptFacts, SessionLog } from './types/session-log.types';
+import { createProcessLock } from './session-lock';
+import type { LockAcquisition, SessionLock } from './types/session-lock.types';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
-
-export type Session = { serverUrl: string; token: string };
-
-export type OpenedSession = { session: Session; fetcher: Fetcher };
+import type { Session, OpenedSession } from './types/session.types';
 
 function requiredVariable({ environment, variable }: { environment: Environment; variable: EnvironmentVariable }): string {
   const value = environment.valueOf({ name: variable });

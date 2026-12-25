@@ -1,10 +1,8 @@
-import { changedFilesOf, removedPathsOf, seenFileOf, type SeenFile, type WatchedFile } from './watch-changes';
-import type { NotImportedItem } from './watch-not-imported';
+import { changedFilesOf, removedPathsOf, seenFileOf } from './watch-changes';
+import type { SeenFile, WatchedFile } from './types/watch-changes.types';
+import type { NotImportedItem } from './types/watch-not-imported.types';
 import { scanFolderOf } from './watch-scan';
-
-export type WatchFolder = { folder: string; box: string };
-
-export type WatchCycleResult = { seen: Record<string, SeenFile>; removed: string[]; notImported: NotImportedItem[] };
+import type { WatchFolder, WatchCycleResult } from './types/watch-cycle.types';
 
 export async function runWatchCycleOf({
   watch,

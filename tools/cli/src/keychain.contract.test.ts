@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createFakeSecurityCli } from '../test/fakes/fake-security-cli';
-import { createMacosKeychain, type Keychain, type StoredCredentials } from './keychain';
+import { createMacosKeychain } from './keychain';
+import type { Keychain, StoredCredentials } from './types/keychain.types';
 
 const HOST = 'api.example.test';
 const CREDENTIALS: StoredCredentials = { url: 'https://api.example.test', clientId: 'client-1', refreshToken: 'refresh-1' };

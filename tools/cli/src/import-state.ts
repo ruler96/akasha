@@ -3,14 +3,13 @@ import { z } from 'zod';
 import { STATE_INDENT, STATE_SEPARATOR } from './constants';
 import { isMissingFile } from './file-errors';
 import { boxMoveSchema } from './import-floor';
-import { multipartProgressSchema, type MultipartProgress } from './media-client';
-import type { SessionLock } from './session-lock';
+import { multipartProgressSchema } from './media-client';
+import type { MultipartProgress } from './types/media-client.types';
+import type { SessionLock } from './types/session-lock.types';
+import type { ImportState, RenditionRecord } from './types/import-state.types';
 
-export type ImportState = z.infer<typeof stateSchema>;
-
-const renditionSchema = z.object({ sha256: z.string(), mime: z.string() });
-export type RenditionRecord = z.infer<typeof renditionSchema>;
-const stateSchema = z.object({
+export const renditionSchema = z.object({ sha256: z.string(), mime: z.string() });
+export const stateSchema = z.object({
   completed: z.array(z.string()),
   uploadedMedia: z.array(z.string()),
   moves: z.array(boxMoveSchema).default([]),

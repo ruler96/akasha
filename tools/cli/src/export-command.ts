@@ -4,14 +4,14 @@ import { ExportRecordKind, OutputTextKey, type BrainConnection, type FileSystem,
 import { Command, EXPORT_FETCH_PHASE, EXPORT_WRITE_PHASE } from './constants';
 import { assertWithinAnnounced, brainOf, fetchRemainingPages, progressStateOf, receivedOf, tallyAfter, tallyOf } from './export-client';
 import { appendPartialPage, partialExportPathOf, readPartialPages, removePartialExport } from './export-partial';
-import { assertWritable, writeExportDirectory, type Manifest } from './export-directory';
+import { assertWritable, writeExportDirectory } from './export-directory';
+import type { Manifest } from './types/export-directory.types';
 import { buildExportFiles } from './export-files';
 import { downloadExportMedia } from './media-download';
-import type { ProgressReporter } from './progress';
-import type { Session } from './session';
+import type { ProgressReporter } from './types/progress.types';
+import type { Session } from './types/session.types';
 import { CommandFailure } from './command-failure';
-
-export type ExportArguments = { directory: string; force: boolean; withMedia: boolean; resume: boolean };
+import type { ExportArguments } from './types/export-command.types';
 
 export function parseCommandLine({ argv }: { argv: string[] }): { command: Command; arguments: ExportArguments } {
   const [command, ...rest] = argv;

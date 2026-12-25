@@ -15,10 +15,7 @@ import { NEVER_ABORTED_SIGNAL } from './constants';
 import { CommandFailure } from './command-failure';
 import type { HomeDirectory } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
-
-export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
-
-export type SessionLock = { run: <Result>(work: (acquisition: LockAcquisition) => Promise<Result>) => Promise<Result> };
+import type { SessionLock } from './types/session-lock.types';
 
 type LockOptions = {
   path: string;

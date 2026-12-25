@@ -1,6 +1,7 @@
 import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { CommandFailure, errorTextOf, type FailureValues } from './command-failure';
+import { CommandFailure, errorTextOf } from './command-failure';
+import type { FailureValues } from './types/command-failure.types';
 import { ImportPlanFailure } from './import-plan';
 import { EntityNotInExportError } from './markdown';
 
