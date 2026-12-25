@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../src/adapters/record-digest';
+import { fakeRecordDigest } from './fake-record-digest';
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import { serverPortsOf } from '../src/index';
 import { AgentRole, RE_ENROLL_USER_NAME, systemClock, Tool } from '@akasha/core';
@@ -64,7 +64,7 @@ describe('the invite clock', () => {
     const pastExpiry = Date.now() + INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND + MINUTE_MS;
     const page = (clock: { now: () => number }): Promise<Response> =>
       handleInvite({
-        digest: serverRecordDigest,
+        digest: fakeRecordDigest,
         request: new Request(inviteUrl({ token: invite.token, step: '' })),
         ports: serverPortsOf({ env: testEnvironment }),
         clock,
@@ -305,7 +305,7 @@ describe('the invite random source', () => {
     const invite = await seedOpenInvite({ ownerId: null });
     const newOwnerId = 'random-owner-id';
     const response = await handleInvite({
-      digest: serverRecordDigest,
+      digest: fakeRecordDigest,
       ports: serverPortsOf({ env: testEnvironment }),
       clock: systemClock,
       request: new Request(inviteUrl({ token: invite.token, step: '/options' }), {

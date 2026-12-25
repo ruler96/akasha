@@ -1,5 +1,6 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { createHash } from 'node:crypto';
-import { testEnvironment, runInTestObject, testWorker } from './adapters/test-worker';
+import { testEnvironment, runInTestObject, runTestObjectAlarm, testWorker } from './adapters/test-worker';
 import {
   AgentRole,
   CURRENT_EXPORT_FORMAT,
@@ -31,8 +32,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MEDIA_ROUTE } from '../src/constants';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
-import { serverRecordDigest } from '../src/adapters/record-digest';
-import { queryBrain, withBrain } from './adapters/brain';
+import { brainOf, queryBrain, withBrain } from './adapters/brain';
 import { callProtocol, callTool, listTools, obtainToken, ORIGIN_ADDRESS, toolContent, toolError, type ProtocolResponse } from './client';
 import { defaultBoxIdOf } from './default-boxes';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
@@ -524,6 +524,13 @@ function restoreRecordsOf({ exported }: { exported: ExportedRecord[] }): Restore
   return z.array(restoreRecordSchema).parse(exported);
 }
 
+async function pendingSourcesOf({ token }: { token: string }): Promise<number> {
+  const status = toolContent(await callTool({ token, name: Tool.Status, args: {} })) as {
+    vectorBackfill: { pendingSources: number };
+  };
+  return status.vectorBackfill.pendingSources;
+}
+
 async function restoreAll({
   token,
   records,
@@ -533,7 +540,7 @@ async function restoreAll({
   records: RestoreRecord[];
   batchSize?: number;
 }): Promise<Restored[]> {
-  const batches = await restoreBatchesOf({ records, maxRecords: batchSize, digest: serverRecordDigest });
+  const batches = await restoreBatchesOf({ records, maxRecords: batchSize, digest: fakeRecordDigest });
   return batches.reduce<Promise<Restored[]>>(async (previous, batch, index) => {
     const done = await previous;
     const isLastBatch = index === batches.length - 1;
@@ -625,10 +632,8 @@ describe('restore_records', () => {
     const targetToken = await tokenOf({ owner: target });
     await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
 
-    const status = toolContent(await callTool({ token: targetToken, name: Tool.Status, args: {} })) as {
-      vectorBackfill: { pendingSources: number };
-    };
-    expect(status.vectorBackfill.pendingSources).toBe(0);
+    await runTestObjectAlarm(brainOf({ owner: target }));
+    expect(await pendingSourcesOf({ token: targetToken })).toBe(0);
   });
 
   it('restores merge redirects and candidates to the same survivor, and never reuses a dead entity id', async () => {
@@ -736,7 +741,7 @@ describe('restore_records', () => {
     const batches = await restoreBatchesOf({
       records: restoreRecordsOf({ exported: tampered }),
       maxRecords: BATCH_SIZE,
-      digest: serverRecordDigest,
+      digest: fakeRecordDigest,
     });
     const errors = await batches.reduce<Promise<(string | null)[]>>(async (previous, batch, index) => {
       const done = await previous;
@@ -1063,7 +1068,7 @@ describe('restore_records', () => {
     const records = restoreRecordsOf({ exported: await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT }) });
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const batches = await restoreBatchesOf({ records, digest: fakeRecordDigest, maxRecords: BATCH_SIZE });
     const [firstBatch] = batches;
     if (firstBatch === undefined) throw new Error('The export has no batch');
     const facts = records.filter((record) => record.record === ExportRecordKind.Fact);
@@ -1127,7 +1132,7 @@ describe('restore_records', () => {
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
     const withoutTarget = records.filter((record) => !(record.record === ExportRecordKind.Fact && record.id === factIds[0]));
-    const batches = await restoreBatchesOf({ records: withoutTarget, digest: serverRecordDigest });
+    const batches = await restoreBatchesOf({ records: withoutTarget, digest: fakeRecordDigest });
     const closing = await batches.reduce<Promise<string | null>>(async (previous, batch, index) => {
       await previous;
       const response = await callTool({
@@ -1332,7 +1337,7 @@ describe('restore_records of records above one request', () => {
       await seedBrain({ owner: source, token: sourceToken });
       const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
       const { records, sourceId } = withLargeTextOf({ records: exported });
-      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: records }), digest: serverRecordDigest });
+      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: records }), digest: fakeRecordDigest });
       const withGap = batches.map((batch) =>
         batch.filter((record) => !(record.record === ExportRecordKind.Source && record.id === sourceId && isLaterPartOf({ record }))),
       );
@@ -1367,7 +1372,7 @@ describe('restore_records of records above one request', () => {
       await seedBrain({ owner: source, token: sourceToken });
       const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
       const { records, sourceText } = withLargeTextOf({ records: exported });
-      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: records }), digest: serverRecordDigest });
+      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: records }), digest: fakeRecordDigest });
       const retried = batches.flatMap((batch) => (batch.every((record) => 'textPart' in record) ? [batch, batch] : [batch]));
 
       const target = await createOwner();
@@ -1398,7 +1403,7 @@ describe('restore_records of records above one request', () => {
       const subset = records.filter(
         (record) => record.record === ExportRecordKind.Box || (record.record === ExportRecordKind.Source && record.id === sourceId),
       );
-      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }), digest: serverRecordDigest });
+      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }), digest: fakeRecordDigest });
       const tampered = batches.map((batch) =>
         batch.map((record) => (partOffsetOf({ record }) === 0 ? withTamperedText({ record }) : record)),
       );
@@ -1427,7 +1432,7 @@ describe('restore_records of records above one request', () => {
       const subset = records.filter(
         (record) => record.record === ExportRecordKind.Box || (record.record === ExportRecordKind.Source && record.id === sourceId),
       );
-      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }), digest: serverRecordDigest });
+      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }), digest: fakeRecordDigest });
       const partBatches = partBatchesOf({ batches });
       const divergentBatches = partBatches.slice(0, 1).map((batch) => batch.map((record) => withTamperedText({ record })));
 
@@ -1456,7 +1461,7 @@ describe('restore_records of a record sent again under the same id', () => {
 
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const batches = await restoreBatchesOf({ records, digest: fakeRecordDigest, maxRecords: BATCH_SIZE });
     const [firstBatch] = batches;
     if (firstBatch === undefined) throw new Error('The export has no batch');
     const first = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: firstBatch, isLastBatch: false } });
@@ -1481,7 +1486,7 @@ describe('restore_records of a source sent again under the same id', () => {
 
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const batches = await restoreBatchesOf({ records, digest: fakeRecordDigest, maxRecords: BATCH_SIZE });
     const sourceBatchIndex = batches.findIndex((batch) => batch.some((record) => record.record === ExportRecordKind.Source));
     const sourceBatch = batches[sourceBatchIndex];
     if (sourceBatch === undefined || sourceBatchIndex === batches.length - 1)
@@ -1519,7 +1524,7 @@ describe('restore_records whose final commit fails', () => {
 
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const batches = await restoreBatchesOf({ records, digest: fakeRecordDigest, maxRecords: BATCH_SIZE });
     const sendAll = async (sent: RestoreRecord[][]): Promise<ProtocolResponse[]> => sendSequence({ token: targetToken, batches: sent });
 
     const failed = await sendAll([...batches, [copy]]);

@@ -1,4 +1,4 @@
-import { Domain, Sensitivity } from './contract';
+import { Domain, Sensitivity } from '../contract';
 
 export type VerificationQuestionTexts = {
   domains: Record<Domain, string>;

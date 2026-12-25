@@ -1,5 +1,5 @@
 import { AgentRole } from './contract';
-import { ALL_BOXES_OPTION, OWNER_ALL_BOXES_OPTION } from './connection-box.prompt';
+import { ALL_BOXES_OPTION, OWNER_ALL_BOXES_OPTION } from './prompts/connection-box.prompt';
 
 export enum ConnectionBoxMode {
   All = 'all',

@@ -1,4 +1,5 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { Deadline, Pause, RecordDigestPort, SqlDatabase, Stopwatch } from '@akasha/core';
+import type { Fetcher } from '@akasha/client';
 
 export type FileRunner = {
   run: ({ command, args, directory }: { command: string; args: string[]; directory: string }) => Promise<{ stdout: string }>;
@@ -22,12 +23,24 @@ export type RehearsalFiles = {
   namesIn: ({ directory }: { directory: string }) => string[];
   textOf: ({ path }: { path: string }) => string;
   isDirectory: ({ path }: { path: string }) => boolean;
-  makeTemporaryDirectory: () => string;
+  makeTemporaryDirectory: ({ parent, prefix }: { parent: string | null; prefix: string }) => string;
   openReadOnlyDatabase: ({ path }: { path: string }) => ReadOnlyDatabase;
 };
 
-type DevServer = { pid: number | undefined; stop: () => Promise<void> };
+export type DevServer = { pid: number | undefined; stop: () => Promise<void> };
 
 export type DevServerLauncher = {
   start: ({ command, args, directory, logPath }: { command: string; args: string[]; directory: string; logPath: string }) => DevServer;
+};
+
+export type ServerScriptPorts = {
+  httpFetch: Fetcher;
+  deadline: Deadline;
+  pause: Pause;
+  stopwatch: Stopwatch;
+  fileRunner: FileRunner;
+  freePort: () => Promise<number>;
+  devServers: DevServerLauncher;
+  files: RehearsalFiles;
+  digest: RecordDigestPort;
 };

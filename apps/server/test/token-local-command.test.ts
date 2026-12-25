@@ -1,9 +1,9 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { describe, expect, it } from 'vitest';
 import { systemClock, AgentRole } from '@akasha/core';
 import { systemPasskeyAuthenticator } from '@akasha/software-authenticator';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { issueLocalTokenOf, type LocalTokenPorts } from '../scripts/token-local-command';
-import { serverRecordDigest } from '../src/adapters/record-digest';
 import { testRandom } from './system-random';
 
 const ORIGIN = 'http://localhost:8787';
@@ -37,7 +37,7 @@ function portsWithStatements(statements: { statement: string; isRemote: boolean;
       },
     },
     random: testRandom,
-    digest: serverRecordDigest,
+    digest: fakeRecordDigest,
     clock: systemClock,
     authenticators: { create: systemPasskeyAuthenticator },
   };
