@@ -13,7 +13,9 @@ import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
-import { keychainServiceOfEnvironment, processLockOf } from './session';
+import { environmentLockOf, keychainServiceOfEnvironment } from './session';
+import { createProcessLock } from './adapters/session-lock-adapter';
+import type { SessionLock } from '@akasha/core';
 import { createKeychain } from './keychain';
 import { parseCommandLine, runExport } from './export-command';
 import { watchCommand } from './watch-run';
@@ -42,12 +44,22 @@ const keychain = createKeychain({
   runner: runCommand,
   service: keychainServiceOfEnvironment({ environment }),
 });
+const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory });
 const VERSION_FLAG = '--version';
 
 const FAILURE_EXIT_CODE = 1;
 
 async function announceUsageOf({ command }: { command: string | undefined }): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({
+    clock,
+    random,
+    environment,
+    keychain,
+    fileSystem,
+    homeDirectory,
+    connectBrain,
+    lock: processLock,
+  });
   process.stdout.write(`${usageOfCommand({ command, locale })}\n`);
 }
 
@@ -79,7 +91,16 @@ function restoreReportLines({ report, locale }: { report: RestoreReport; locale:
 }
 
 async function restoreCommand({ directory, dryRun }: { directory: string; dryRun: boolean }): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({
+    clock,
+    random,
+    environment,
+    keychain,
+    fileSystem,
+    homeDirectory,
+    connectBrain,
+    lock: processLock,
+  });
   const finished = await runWithProgress({
     locale,
     clock,
@@ -91,14 +112,24 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
       const planned = await planRestore({ preparation, statePath, dryRun, fileSystem });
       if (dryRun) return planned.report;
       return runRestore({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, locale })),
+        ...(await openProcessSession({
+          clock,
+          random,
+          environment,
+          keychain,
+          fileSystem,
+          homeDirectory,
+          connectBrain,
+          lock: processLock,
+          locale,
+        })),
         preparation,
         state: planned.state,
         report: planned.report,
         statePath,
         progress,
         fileSystem,
-        lock: processLockOf({ environment: environment, clock, random, fileSystem, homeDirectory }),
+        lock: environmentLockOf({ environment, processLock }),
       });
     },
   });
@@ -107,7 +138,16 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
 
 async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: exportArguments } = parseCommandLine({ argv });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({
+    clock,
+    random,
+    environment,
+    keychain,
+    fileSystem,
+    homeDirectory,
+    connectBrain,
+    lock: processLock,
+  });
   const manifest = await runWithProgress({
     locale,
     clock,
@@ -115,7 +155,17 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
     label: Command.Export,
     run: async (progress) =>
       runExport({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, locale })),
+        ...(await openProcessSession({
+          clock,
+          random,
+          environment,
+          keychain,
+          fileSystem,
+          homeDirectory,
+          connectBrain,
+          lock: processLock,
+          locale,
+        })),
         ...exportArguments,
         progress,
         fileSystem,
@@ -138,7 +188,16 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: importArguments } = parseImportCommandLine({ argv });
   const { kind, path, dryRun, maxVerifyUsd, boxesPath, floorPolicy, prepareLocally } = importArguments;
   if (kind === ImportSourceKind.Export) return restoreCommand({ directory: path, dryRun });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({
+    clock,
+    random,
+    environment,
+    keychain,
+    fileSystem,
+    homeDirectory,
+    connectBrain,
+    lock: processLock,
+  });
   const report = await runWithProgress({
     locale,
     clock,
@@ -168,6 +227,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
             fileSystem,
             homeDirectory,
             connectBrain,
+            lock: processLock,
             temporaryParent,
           });
     },
@@ -177,7 +237,16 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
 }
 
 async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({
+    clock,
+    random,
+    environment,
+    keychain,
+    fileSystem,
+    homeDirectory,
+    connectBrain,
+    lock: processLock,
+  });
   if (argv.includes(RETRY_FAILED_FLAG)) {
     const { retried } = await runWithProgress({
       locale,
@@ -186,7 +255,17 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
       label: Command.Extraction,
       run: async (progress) =>
         runExtractionRetryFailed({
-          ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, locale })),
+          ...(await openProcessSession({
+            clock,
+            random,
+            environment,
+            keychain,
+            fileSystem,
+            homeDirectory,
+            connectBrain,
+            lock: processLock,
+            locale,
+          })),
           progress,
         }),
     });
@@ -200,7 +279,17 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
     label: Command.Extraction,
     run: async (progress) =>
       runExtractionStatus({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, locale })),
+        ...(await openProcessSession({
+          clock,
+          random,
+          environment,
+          keychain,
+          fileSystem,
+          homeDirectory,
+          connectBrain,
+          lock: processLock,
+          locale,
+        })),
         progress,
       }),
   });
@@ -209,7 +298,16 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
 
 async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
   const { boxSlug, dryRun, includeUnrecorded } = parseVerifyCommandLine({ argv });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({
+    clock,
+    random,
+    environment,
+    keychain,
+    fileSystem,
+    homeDirectory,
+    connectBrain,
+    lock: processLock,
+  });
   const report = await runWithProgress({
     locale,
     clock,
@@ -217,7 +315,17 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
     label: Command.Verify,
     run: async (progress) =>
       runVerify({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, locale })),
+        ...(await openProcessSession({
+          clock,
+          random,
+          environment,
+          keychain,
+          fileSystem,
+          homeDirectory,
+          connectBrain,
+          lock: processLock,
+          locale,
+        })),
         boxSlug,
         dryRun,
         includeUnrecorded,
@@ -230,7 +338,16 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
 
 async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
   const { toBox, sourceIds, externalReferences } = parseMoveCommandLine({ argv });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({
+    clock,
+    random,
+    environment,
+    keychain,
+    fileSystem,
+    homeDirectory,
+    connectBrain,
+    lock: processLock,
+  });
   const report = await runWithProgress({
     locale,
     clock,
@@ -238,7 +355,17 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
     label: Command.Move,
     run: async (progress) =>
       runMove({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, locale })),
+        ...(await openProcessSession({
+          clock,
+          random,
+          environment,
+          keychain,
+          fileSystem,
+          homeDirectory,
+          connectBrain,
+          lock: processLock,
+          locale,
+        })),
         toBox,
         sourceIds,
         externalReferences,
@@ -271,6 +398,7 @@ async function main(): Promise<void> {
       digest: recordDigest,
       homeDirectory,
       connectBrain,
+      lock: processLock,
       temporaryParent,
     });
   if (command === Command.Login)
@@ -283,12 +411,14 @@ async function main(): Promise<void> {
       fileSystem,
       homeDirectory,
       connectBrain,
+      lock: processLock,
       startCallback: startCallbackServer,
       digest: recordDigest,
     });
-  if (command === Command.Logout) return logoutCommand({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  if (command === Command.Logout)
+    return logoutCommand({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock: processLock });
   if (command === Command.Whoami)
-    return whoamiCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+    return whoamiCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock: processLock });
   if (command === Command.Setup)
     return setupCommand({
       argv,
@@ -299,6 +429,7 @@ async function main(): Promise<void> {
       fileSystem,
       homeDirectory,
       connectBrain,
+      lock: processLock,
       startCallback: startCallbackServer,
       digest: recordDigest,
     });
@@ -307,7 +438,7 @@ async function main(): Promise<void> {
 
 main().catch(async (error: unknown) => {
   process.stderr.write(
-    `${await failureOutputOf({ error, userLocaleOf: () => processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain }) })}\n`,
+    `${await failureOutputOf({ error, userLocaleOf: () => processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock: processLock }) })}\n`,
   );
   process.exit(FAILURE_EXIT_CODE);
 });

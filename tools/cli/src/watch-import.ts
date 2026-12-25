@@ -1,6 +1,6 @@
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort, FILE_MODE } from '@akasha/core';
-import type { HomeDirectory } from '@akasha/core';
+import type { HomeDirectory, SessionLock } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
 import { FloorPolicy } from './import-floor';
 import { prepareImport, planImport, statePathOf, ImportSourceKind, type VerifyCostEstimator } from './import-command';
@@ -26,6 +26,7 @@ export async function importWatchedFilesOf({
   temporaryParent,
   homeDirectory,
   connectBrain,
+  lock,
   random,
 }: {
   box: string;
@@ -42,6 +43,7 @@ export async function importWatchedFilesOf({
   temporaryParent: string;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
@@ -72,6 +74,7 @@ export async function importWatchedFilesOf({
     temporaryParent,
     homeDirectory,
     connectBrain,
+    lock,
     random,
   });
 }

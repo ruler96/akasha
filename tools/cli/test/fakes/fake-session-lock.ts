@@ -2,7 +2,7 @@ import { systemClock, type Random } from '@akasha/core';
 import { dirname, join, sep } from 'node:path';
 import { SESSION_LOCK_FILE } from '../../src/auth-constants';
 import type { FileSystem } from '@akasha/core';
-import { createFileLock } from '../../src/adapters/session-lock';
+import { createFileLock } from '../adapters/session-lock';
 import type { SessionLock } from '@akasha/core';
 import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';
 

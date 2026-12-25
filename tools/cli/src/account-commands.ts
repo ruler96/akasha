@@ -11,10 +11,9 @@ import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
 import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
 import { createProcessSessionLog } from './session-log';
-import { createProcessLock } from './adapters/session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
-import { FALLBACK_USER_LOCALE, fetchWhoami } from '@akasha/core';
+import { FALLBACK_USER_LOCALE, fetchWhoami, type SessionLock } from '@akasha/core';
 
 function announce(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -32,6 +31,7 @@ type ProcessSessionInputs = {
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
 };
 
 async function processUserLocale(inputs: ProcessSessionInputs): Promise<UserLocale> {
@@ -56,13 +56,14 @@ export function openProcessSession({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
   locale,
 }: ProcessSessionInputs & { locale: string }): Promise<OpenedSession & { brain: BrainConnection }> {
   return openSession({
     environment,
     origin: originOfEnvironment({ environment }),
     keychain,
-    lock: createProcessLock({ clock, random, fileSystem, homeDirectory }),
+    lock,
     fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     attempts: createProcessSessionLog({ clock, locale, fileSystem, homeDirectory }),
     clock,
@@ -78,6 +79,7 @@ export async function loginCommand({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
   startCallback,
   digest,
 }: ProcessSessionInputs & {
@@ -86,11 +88,11 @@ export async function loginCommand({
   digest: RecordDigestPort;
 }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock });
   return runLogin({
     startCallback,
     url,
-    lock: createProcessLock({ clock, random, fileSystem, homeDirectory }),
+    lock,
     keychain,
     fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     openBrowser: browserOpenerOf({ environment }),
@@ -109,8 +111,9 @@ export async function logoutCommand({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
 }: ProcessSessionInputs): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock });
   return runLogout({ url: originOfEnvironment({ environment }), keychain, announce, locale });
 }
 
@@ -123,6 +126,7 @@ export async function whoamiCommand({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
 }: ProcessSessionInputs & { argv: string[] }): Promise<void> {
   const { isVerbose } = parseWhoamiCommandLine({ argv });
   const { brain } = await openProcessSession({
@@ -133,6 +137,7 @@ export async function whoamiCommand({
     fileSystem,
     homeDirectory,
     connectBrain,
+    lock,
     locale: FALLBACK_USER_LOCALE.locale,
   });
   const whoami = await fetchWhoami({ brain });
@@ -159,6 +164,7 @@ export async function setupCommand({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
   startCallback,
   digest,
 }: ProcessSessionInputs & {
@@ -166,14 +172,14 @@ export async function setupCommand({
   startCallback: StartCallbackServer;
   digest: RecordDigestPort;
 }): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock });
   return runSetup({
     random,
     digest,
     arguments: parseSetupCommandLine({ argv }),
     runner: runCommand,
     keychain,
-    lock: createProcessLock({ clock, random, fileSystem, homeDirectory }),
+    lock,
     clock,
     fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     environment,

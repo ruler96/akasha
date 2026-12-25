@@ -12,6 +12,7 @@ import { requiredHomeDirectoryOf } from '@akasha/core';
 import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession, processLocaleOrFallback } from './account-commands';
+import type { SessionLock } from '@akasha/core';
 import { nodePauseOf } from './adapters/node-adapters';
 import { installLaunchAgentOf, runLaunchctl } from './watch-install';
 import { importReportLines } from './import-command';
@@ -134,6 +135,7 @@ function importFilesOf({
   temporaryParent,
   homeDirectory,
   connectBrain,
+  lock,
   random,
 }: {
   planDirectory: string;
@@ -148,6 +150,7 @@ function importFilesOf({
   temporaryParent: string;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
   random: Random;
 }): ImportFiles {
   return async ({ box, files }) => {
@@ -169,6 +172,7 @@ function importFilesOf({
       temporaryParent,
       homeDirectory,
       connectBrain,
+      lock,
       random,
     });
     writeReportOf({ lines: importReportLines({ report, locale }), locale });
@@ -184,6 +188,7 @@ function recordItemsOf({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
   random,
 }: {
   locale: string;
@@ -193,11 +198,12 @@ function recordItemsOf({
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
   random: Random;
 }): RecordItems {
   return async ({ items }) =>
     recordNotImportedOf({
-      ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, locale })),
+      ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock, locale })),
       items,
     });
 }
@@ -215,6 +221,7 @@ async function watchCycleCommandOf({
   temporaryParent,
   homeDirectory,
   connectBrain,
+  lock,
   random,
 }: {
   storePath: string;
@@ -229,9 +236,10 @@ async function watchCycleCommandOf({
   temporaryParent: string;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
   random: Random;
 }): Promise<WatchCycleOutcome> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock });
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
@@ -248,9 +256,10 @@ async function watchCycleCommandOf({
       temporaryParent,
       homeDirectory,
       connectBrain,
+      lock,
       random,
     }),
-    recordItems: recordItemsOf({ locale, clock, environment, keychain, fileSystem, homeDirectory, connectBrain, random }),
+    recordItems: recordItemsOf({ locale, clock, environment, keychain, fileSystem, homeDirectory, connectBrain, lock, random }),
     locale,
   });
   process.stdout.write(
@@ -277,6 +286,7 @@ export async function watchCommand({
   temporaryParent,
   homeDirectory,
   connectBrain,
+  lock,
 }: {
   argv: string[];
   estimateCostUsd: VerifyCostEstimator;
@@ -289,6 +299,7 @@ export async function watchCommand({
   temporaryParent: string;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
   random: Random;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
@@ -296,9 +307,9 @@ export async function watchCommand({
   const { storePath, planDirectory } = watchPathsOf({ homeDirectory: homePath });
   await mkdir(planDirectory, { recursive: true });
   if (parsed.action === WatchAction.Install)
-    return installWatchAgentCommand({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+    return installWatchAgentCommand({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock });
   if (parsed.action === WatchAction.Status)
-    return statusWatchCommand({ storePath, clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+    return statusWatchCommand({ storePath, clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock });
   if (parsed.action === WatchAction.Add)
     return addWatchFolderCommand({
       storePath,
@@ -311,6 +322,7 @@ export async function watchCommand({
       fileSystem,
       homeDirectory,
       connectBrain,
+      lock,
     });
   const runCycle = () =>
     watchCycleCommandOf({
@@ -327,9 +339,10 @@ export async function watchCommand({
       temporaryParent,
       homeDirectory,
       connectBrain,
+      lock,
     });
   if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
-  return runLoopCommand({ runCycle, clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  return runLoopCommand({ runCycle, clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock });
 }
 
 async function installWatchAgentCommand({
@@ -340,6 +353,7 @@ async function installWatchAgentCommand({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
 }: {
   clock: () => number;
   random: Random;
@@ -348,6 +362,7 @@ async function installWatchAgentCommand({
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
 }): Promise<void> {
   const invokedPath = process.argv[1];
   if (invokedPath === undefined) throw new CommandFailure({ key: OutputTextKey.WatchScriptPathMissing, values: {} });
@@ -359,7 +374,7 @@ async function installWatchAgentCommand({
     userId,
     programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
     runLaunchctl,
-    locale: (await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain })).locale,
+    locale: (await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock })).locale,
   });
   process.stdout.write(`${outcome.steps.join('\n')}\n`);
 }
@@ -373,6 +388,7 @@ async function statusWatchCommand({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
 }: {
   storePath: string;
   clock: () => number;
@@ -382,9 +398,10 @@ async function statusWatchCommand({
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
 }): Promise<void> {
   const store = await loadWatchStore({ path: storePath });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock });
   writeReportOf({ lines: watchStatusLinesOf({ store, locale }), locale });
 }
 
@@ -399,6 +416,7 @@ async function addWatchFolderCommand({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
 }: {
   storePath: string;
   folder: string;
@@ -410,10 +428,11 @@ async function addWatchFolderCommand({
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
 }): Promise<void> {
   const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder, box });
   await saveWatchStore({ path: storePath, store });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock });
   process.stdout.write(`${outputTemplateOf({ key: OutputTextKey.WatchAdded, locale, values: { folder, box } }).text}\n`);
 }
 
@@ -431,6 +450,7 @@ async function runLoopCommand({
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock,
 }: {
   runCycle: () => Promise<WatchCycleOutcome>;
   clock: () => number;
@@ -440,12 +460,14 @@ async function runLoopCommand({
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
+  lock: SessionLock;
 }): Promise<void> {
   while (true) {
     await watchCycleLoopOf({
       runCycle,
       reportFailure: (message) => process.stderr.write(`${message}\n`),
-      locale: (await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain })).locale,
+      locale: (await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock }))
+        .locale,
     });
     await nodePauseOf()({ milliseconds: WATCH_INTERVAL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
   }

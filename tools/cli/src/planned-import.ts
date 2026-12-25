@@ -11,7 +11,8 @@ import type { ImportReport } from './import-command';
 import type { Preparation } from './import-plan';
 import { localPreparerOf } from './local-preparer';
 import { type ProgressReporter } from './progress';
-import { processLockOf } from './session';
+import { environmentLockOf } from './session';
+import type { SessionLock } from '@akasha/core';
 
 export async function runPlannedImport({
   preparation,
@@ -30,6 +31,7 @@ export async function runPlannedImport({
   homeDirectory,
   random,
   connectBrain,
+  lock,
   temporaryParent,
 }: {
   preparation: Preparation;
@@ -48,6 +50,7 @@ export async function runPlannedImport({
   homeDirectory: HomeDirectory;
   random: Random;
   connectBrain: BrainConnector;
+  lock: SessionLock;
   temporaryParent: string;
 }): Promise<ImportReport> {
   const { session, fetcher, brain } = await openProcessSession({
@@ -58,6 +61,7 @@ export async function runPlannedImport({
     fileSystem,
     homeDirectory,
     connectBrain,
+    lock,
     locale,
   });
   const localPreparer = await localPreparerOf({ run: runCommand, platform });
@@ -74,7 +78,7 @@ export async function runPlannedImport({
     preparer,
     progress,
     fileSystem,
-    lock: processLockOf({ environment, clock, random, fileSystem, homeDirectory }),
+    lock: environmentLockOf({ environment, processLock: lock }),
     temporaryParent,
   });
 }

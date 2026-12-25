@@ -1,7 +1,8 @@
 import { systemClock } from '@akasha/core';
 import { homedir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
-import { processLockOf } from './session';
+import { environmentLockOf } from './session';
+import { createProcessLock } from '../test/adapters/session-lock';
 import { fakeRandom } from '../test/fakes/fake-random';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
@@ -13,20 +14,18 @@ vi.mock('node:os', async (importOriginal) => {
 
 const TOKEN_ENVIRONMENT = fakeEnvironmentOf({ values: { AKASHA_URL: 'https://akasha.example', AKASHA_TOKEN: 'token-for-tests' } });
 
-describe('processLockOf', () => {
+describe('environmentLockOf', () => {
   it('runs the work without touching the home directory when the token comes from the environment', async () => {
     vi.mocked(homedir).mockImplementationOnce(() => {
       throw new Error('uv_os_homedir ENOENT');
     });
-    await expect(
-      processLockOf({
-        clock: systemClock.now,
-        random: fakeRandom,
-        environment: TOKEN_ENVIRONMENT,
-        fileSystem: createFakeFileSystem({ clock: systemClock.now }),
-        homeDirectory: { path: () => null },
-      }).run(async () => 'written'),
-    ).resolves.toBe('written');
+    const processLock = createProcessLock({
+      clock: systemClock.now,
+      random: fakeRandom,
+      fileSystem: createFakeFileSystem({ clock: systemClock.now }),
+      homeDirectory: { path: () => null },
+    });
+    await expect(environmentLockOf({ environment: TOKEN_ENVIRONMENT, processLock }).run(async () => 'written')).resolves.toBe('written');
     expect(vi.mocked(homedir)).not.toHaveBeenCalled();
   });
 });
