@@ -19,6 +19,7 @@ import type {
   ModuleUse,
   PromptScope,
 } from './types/rules.types';
+import type { BarrelOrigins } from './types/barrel-origins.types';
 
 export enum Rule {
   Import = 'import',
@@ -30,6 +31,7 @@ export enum Rule {
   Host = 'host',
   Processor = 'processor',
   AdapterFolderImport = 'adapter-folder-import',
+  AdapterBarrelImport = 'adapter-barrel-import',
   AdapterFile = 'adapter-file',
   InfraRole = 'infra-role',
   CompositionNeutrality = 'composition-neutrality',
@@ -2392,6 +2394,7 @@ export function checkRepository({ root }: { root: string }): Report {
     sourceFiles: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)),
   });
   const packageEntries = manifests.flatMap(packageEntryFilesOf);
+  const barrelOrigins = barrelOriginsOf({ sources, manifests });
   const durableObjectClassNames = durableObjectClassNamesOf({
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
   });
@@ -2432,6 +2435,11 @@ export function checkRepository({ root }: { root: string }): Report {
           typesSpecifiers,
           packageEntries,
         }),
+      ),
+    ...sources
+      .filter(({ file }) => SOURCE_PATTERN.test(file))
+      .flatMap(({ file, text }) =>
+        adapterBarrelImportViolationsOf({ file, text, origins: barrelOrigins, compositionRoots, packageEntries }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
   ];
@@ -2784,4 +2792,147 @@ export function ratchetEntriesOf({ violations }: { violations: Violation[] }): R
   return [...entriesByKey.values()].sort(
     (left, right) => compareText({ left: left.file, right: right.file }) || compareText({ left: left.rule, right: right.rule }),
   );
+}
+
+const ADAPTER_BARREL_IMPORT_DETAIL = 'imports a name of another package adapters folder through its barrel';
+const END_TO_END_FOLDER_PATTERN = /(^|\/)e2e\//;
+
+function exportedNameOf({ statement }: { statement: ts.Statement }): string | null {
+  if (ts.isEnumDeclaration(statement) || ts.isInterfaceDeclaration(statement)) return statement.name.text;
+  return declaredNameOf({ statement });
+}
+
+function relativeSourceOf({
+  file,
+  specifier,
+  sourcesByFile,
+}: {
+  file: string;
+  specifier: string;
+  sourcesByFile: Map<string, string>;
+}): { file: string; text: string } | null {
+  const base = posix.normalize(posix.join(posix.dirname(file), specifier));
+  const candidates = [`${base}.ts`, `${base}/index.ts`].flatMap((candidate) => {
+    const text = sourcesByFile.get(candidate);
+    return text === undefined ? [] : [{ file: candidate, text }];
+  });
+  const [found] = candidates;
+  return found === undefined ? null : found;
+}
+
+function relativeSpecifierOf({ statement }: { statement: ts.ExportDeclaration }): string | null {
+  const { moduleSpecifier } = statement;
+  if (moduleSpecifier === undefined || !ts.isStringLiteral(moduleSpecifier)) return null;
+  return moduleSpecifier.text.startsWith('.') ? moduleSpecifier.text : null;
+}
+
+function exportOriginsOf({
+  file,
+  text,
+  sourcesByFile,
+  seen,
+}: {
+  file: string;
+  text: string;
+  sourcesByFile: Map<string, string>;
+  seen: Set<string>;
+}): Map<string, string> {
+  if (seen.has(file)) return new Map();
+  const nextSeen = new Set([...seen, file]);
+  const statements = sourceOf({ file, text }).statements;
+  const declared = statements
+    .filter((statement) => isExportedStatement({ statement }))
+    .flatMap((statement): [string, string][] => {
+      const name = exportedNameOf({ statement });
+      return name === null ? [] : [[name, file]];
+    });
+  const reExported = statements.filter(ts.isExportDeclaration).flatMap((statement): [string, string][] => {
+    const specifier = relativeSpecifierOf({ statement });
+    const target = specifier === null ? null : relativeSourceOf({ file, specifier, sourcesByFile });
+    if (target === null) return [];
+    const targetOrigins = exportOriginsOf({ file: target.file, text: target.text, sourcesByFile, seen: nextSeen });
+    if (statement.exportClause === undefined) return [...targetOrigins.entries()];
+    if (!ts.isNamedExports(statement.exportClause)) return [];
+    return statement.exportClause.elements.flatMap((element): [string, string][] => {
+      const origin = targetOrigins.get(element.propertyName === undefined ? element.name.text : element.propertyName.text);
+      return origin === undefined ? [] : [[element.name.text, origin]];
+    });
+  });
+  return new Map([...reExported, ...declared]);
+}
+
+export function barrelOriginsOf({
+  sources,
+  manifests,
+}: {
+  sources: { file: string; text: string }[];
+  manifests: { file: string; text: string }[];
+}): BarrelOrigins {
+  const sourcesByFile = new Map(sources.map(({ file, text }) => [file, text]));
+  return new Map(
+    manifests.flatMap(({ file, text }): [string, Map<string, string>][] => {
+      const barrel = `${posix.dirname(file)}/src/index.ts`;
+      const barrelText = sourcesByFile.get(barrel);
+      if (barrelText === undefined) return [];
+      const packageName = JSON.parse(text).name as string;
+      return [[packageName, exportOriginsOf({ file: barrel, text: barrelText, sourcesByFile, seen: new Set() })]];
+    }),
+  );
+}
+
+function isSameNameBarrelTest({ file, origin }: { file: string; origin: string }): boolean {
+  return (
+    TEST_PATTERN.test(file) && basename(origin).replace(TS_EXTENSION_PATTERN, '') === basename(file).replace(TEST_KIND_SUFFIX_PATTERN, '')
+  );
+}
+
+function barrelAdapterNamesOf({
+  file,
+  statement,
+  origins,
+}: {
+  file: string;
+  statement: ts.ImportDeclaration;
+  origins: BarrelOrigins;
+}): string[] {
+  if (!ts.isStringLiteral(statement.moduleSpecifier)) return [];
+  if (statement.importClause === undefined || statement.importClause.isTypeOnly) return [];
+  const bindings = statement.importClause.namedBindings;
+  if (bindings === undefined || !ts.isNamedImports(bindings)) return [];
+  const specifier = statement.moduleSpecifier.text;
+  const exported = origins.get(specifier);
+  if (exported === undefined) return [];
+  return bindings.elements
+    .filter((element) => !element.isTypeOnly)
+    .map((element) => (element.propertyName === undefined ? element.name.text : element.propertyName.text))
+    .filter((name) => {
+      const origin = exported.get(name);
+      if (origin === undefined) return false;
+      if (!ADAPTERS_IN_PATH_PATTERN.test(origin) || topPackageOf({ file: origin }) === topPackageOf({ file })) return false;
+      return !isSameNameBarrelTest({ file, origin });
+    })
+    .map((name) => `${specifier} ${name}`);
+}
+
+export function adapterBarrelImportViolationsOf({
+  file,
+  text,
+  origins,
+  compositionRoots,
+  packageEntries = [],
+}: {
+  file: string;
+  text: string;
+  origins: BarrelOrigins;
+  compositionRoots: string[];
+  packageEntries?: string[];
+}): Violation[] {
+  if (!isWorkspaceSource({ file })) return [];
+  if (compositionRoots.includes(file) || ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_HELPER_PATTERN.test(file)) return [];
+  if (packageEntries.includes(file) && isReExportOnly({ file, text })) return [];
+  if (CONTRACT_TEST_PATTERN.test(file) || END_TO_END_FOLDER_PATTERN.test(file)) return [];
+  return sourceOf({ file, text })
+    .statements.filter(ts.isImportDeclaration)
+    .flatMap((statement) => barrelAdapterNamesOf({ file, statement, origins }))
+    .map((importedName) => ({ file, rule: Rule.AdapterBarrelImport, detail: `${importedName}: ${ADAPTER_BARREL_IMPORT_DETAIL}` }));
 }
