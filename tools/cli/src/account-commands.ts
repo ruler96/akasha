@@ -118,6 +118,7 @@ export async function loginCommand({
     url,
     lock,
     keychain,
+    oauthClient,
     fetcher: newProviderFetcher(),
     openBrowser: browserOpenerOf({ environment }),
     announce,
@@ -153,7 +154,7 @@ export async function logoutCommand({
     newProviderFetcher,
     oauthClient,
   });
-  return runLogout({ url: originOfEnvironment({ environment, oauthClient }), keychain, announce, locale });
+  return runLogout({ url: originOfEnvironment({ environment, oauthClient }), keychain, oauthClient, announce, locale });
 }
 
 export async function whoamiCommand({

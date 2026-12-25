@@ -1,5 +1,5 @@
 import type { StartCallbackServer } from './callback-server';
-import { oauthClientOf, type Fetcher } from '@akasha/client';
+import type { Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import {
   CLAUDE_PRODUCT_NAME,
@@ -141,9 +141,9 @@ export async function runSetup({
   digest: RecordDigestPort;
 }): Promise<void> {
   await installPlugin({ runner, marketplace, isInteractive, announce, locale });
-  const origin = oauthClientOf().originOfAddress({ address: url });
+  const origin = oauthClient.originOfAddress({ address: url });
   if (!(await hasSession({ environment, origin, keychain })))
-    await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, locale, startCallback, random, digest });
+    await runLogin({ url, lock, keychain, oauthClient, fetcher, openBrowser, announce, locale, startCallback, random, digest });
   const opened = await openSession({ environment, origin, keychain, lock, oauthClient, fetcher, clock });
   whoamiLines({ whoami: await fetchWhoami({ brain: connectBrain(opened) }) }).forEach(announce);
 }
