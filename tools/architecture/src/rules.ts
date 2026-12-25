@@ -10,6 +10,7 @@ import {
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
 import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
+import type { Violation, Report, AllowEntry, RatchetEntry } from './types/rules.types';
 
 export enum Rule {
   Import = 'import',
@@ -42,6 +43,7 @@ export enum Rule {
   PromptFile = 'prompt-file',
   TypeFile = 'type-file',
   LocalTypeFile = 'local-type-file',
+  HttpStatusConstant = 'http-status-constant',
   AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
   Locale = 'locale',
@@ -73,16 +75,8 @@ enum LoopbackHost {
   Localhost = 'localhost',
   Ipv4Loopback = '127.0.0.1',
 }
-
-export type Violation = { file: string; rule: Rule; detail: string };
-
-type AllowEntry = { file: string; rule: Rule; detail: string; area: string; adr: string };
-
-type RatchetEntry = { file: string; rule: Rule; owner: RatchetOwner; count: number };
 export const RATCHET_STALE_MESSAGE =
   'a ratchet count is above the real count: run `npm run ratchet` in tools/architecture to regenerate it';
-
-export type Report = { unallowed: Violation[]; staleEntries: AllowEntry[]; ratchetStale: RatchetEntry[] };
 
 export enum RatchetOwner {
   Server = 'T',
@@ -463,6 +457,28 @@ function bundlerEntriesOf({ file, text, manifests }: ManifestEntry & { manifests
   });
 }
 
+const ESBUILD_ENTRY_POINTS_PROPERTY = 'entryPoints';
+const PATH_JOIN_FUNCTION = 'join';
+
+function entryPointFileOf({ element, file, packageDir }: { element: ts.Expression; file: string; packageDir: string }): string[] {
+  if (ts.isStringLiteral(element)) return [posix.normalize(posix.join(packageDir, element.text))];
+  if (!ts.isCallExpression(element) || !ts.isIdentifier(element.expression) || element.expression.text !== PATH_JOIN_FUNCTION) return [];
+  const target = element.arguments.at(-1);
+  if (target === undefined || !ts.isStringLiteral(target)) return [];
+  return [posix.normalize(posix.join(dirname(file), target.text))];
+}
+
+function esbuildEntryPointsOf({ file, text, manifests }: ManifestEntry & { manifests: ManifestEntry[] }): string[] {
+  const packageDir = manifestDirectoryOf({ file, manifests });
+  return descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => {
+    if (!ts.isPropertyAssignment(node) || !ts.isIdentifier(node.name) || node.name.text !== ESBUILD_ENTRY_POINTS_PROPERTY) return [];
+    if (!ts.isArrayLiteralExpression(node.initializer)) return [];
+    return node.initializer.elements
+      .flatMap((element) => entryPointFileOf({ element, file, packageDir }))
+      .filter((target) => target.endsWith('.ts'));
+  });
+}
+
 export function compositionRootsOf({
   manifests,
   wranglerConfigs,
@@ -476,6 +492,7 @@ export function compositionRootsOf({
     ...manifests.flatMap(packageEntriesOf),
     ...wranglerConfigs.flatMap(wranglerEntriesOf),
     ...sourceFiles.flatMap((source) => bundlerEntriesOf({ ...source, manifests })),
+    ...sourceFiles.flatMap((source) => esbuildEntryPointsOf({ ...source, manifests })),
   ];
   return [...new Set(roots)].sort();
 }
@@ -2061,6 +2078,31 @@ function isObjectShapeOf({ node }: { node: ts.TypeNode }): boolean {
   return false;
 }
 
+const RESPONSE_CODE_RANGE_MINIMUM = 100;
+const RESPONSE_CODE_RANGE_MAXIMUM = 599;
+const HTTP_STATUS_NAME_PATTERN = /STATUS|HTTP_/;
+const HTTP_STATUS_CONSTANTS_FILE = 'libs/core/src/constants.ts';
+const HTTP_STATUS_CONSTANT_DETAIL = 'HTTP status code declared as a local constant; use the one defined in libs/core/src/constants.ts';
+
+export function httpStatusConstantViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (file === HTTP_STATUS_CONSTANTS_FILE) return [];
+  return sourceOf({ file, text })
+    .statements.filter((statement) => ts.isVariableStatement(statement) && isHttpStatusConstantDeclaration({ statement }))
+    .map(() => ({ file, rule: Rule.HttpStatusConstant, detail: HTTP_STATUS_CONSTANT_DETAIL }));
+}
+
+function isHttpStatusConstantDeclaration({ statement }: { statement: ts.VariableStatement }): boolean {
+  if (!(statement.declarationList.flags & ts.NodeFlags.Const)) return false;
+  return statement.declarationList.declarations.some((declaration) => isHttpStatusValueOf({ declaration }));
+}
+
+function isHttpStatusValueOf({ declaration }: { declaration: ts.VariableDeclaration }): boolean {
+  const { name, initializer } = declaration;
+  if (!ts.isIdentifier(name) || !initializer || !ts.isNumericLiteral(initializer)) return false;
+  const value = Number(initializer.text);
+  return HTTP_STATUS_NAME_PATTERN.test(name.text) && value >= RESPONSE_CODE_RANGE_MINIMUM && value <= RESPONSE_CODE_RANGE_MAXIMUM;
+}
+
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file)) return [];
   const source = sourceOf({ file, text });
@@ -2405,6 +2447,7 @@ function typeScriptViolationsOf({
     ...promptFileViolationsOf({ file, text }),
     ...typeFileViolationsOf({ file, text }),
     ...localTypeFileViolationsOf({ file, text }),
+    ...httpStatusConstantViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),
     ...userTextViolationsOf({ file, text }),
