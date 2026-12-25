@@ -1280,7 +1280,12 @@ export function rootContentViolationsOf({ file, text }: { file: string; text: st
 const ADAPTER_PACKAGE_SHAPE_DETAIL = 'business source in an adapter package: keep it under src/adapters/';
 const ADAPTER_PACKAGE_PROMPT_OR_SCHEMA_DETAIL = 'prompt or schema in an adapter package: it is business code';
 const ADAPTER_PACKAGE_SHAPE_ROOT_NAMES: string[] = ['index.ts', 'constants.ts', 'enums.ts'];
-const PROMPT_OR_SCHEMA_FILE_PATTERN = /\.prompt\.ts$|-schema\.ts$/;
+const PROMPT_FILE_PATTERN = /\.prompt\.ts$/;
+const SCHEMA_FILE_PATTERN = /-schema\.ts$/;
+const ZOD_NAMESPACE = 'z';
+const JSON_SCHEMA_KEYWORDS: string[] = ['$schema', 'properties'];
+const JSON_SCHEMA_TYPE_KEY = 'type';
+const JSON_SCHEMA_TYPE_NAMES: string[] = ['object', 'array', 'string', 'number', 'integer', 'boolean'];
 const COMPOSITION_BRANCH_DETAIL = 'branching logic in a composition root: map domain errors in an adapter, roots only wire';
 const COMPOSITION_FUNCTION_DETAIL = 'non-exported function in a composition root has too many statements: roots only wire';
 const MAX_COMPOSITION_FUNCTION_STATEMENTS = 5;
@@ -1306,6 +1311,37 @@ function isReExportOnlyModule({ sourceFile }: { sourceFile: ts.SourceFile }): bo
   return sourceFile.statements.every((statement) => ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement));
 }
 
+function isZodChain({ expression }: { expression: ts.Expression }): boolean {
+  if (ts.isIdentifier(expression)) return expression.text === ZOD_NAMESPACE;
+  if (ts.isCallExpression(expression) || ts.isPropertyAccessExpression(expression))
+    return isZodChain({ expression: expression.expression });
+  return false;
+}
+
+function isJsonSchemaProperty({ property }: { property: ts.ObjectLiteralElementLike }): boolean {
+  if (!ts.isPropertyAssignment(property)) return false;
+  const { name, initializer } = property;
+  if (!ts.isIdentifier(name) && !ts.isStringLiteral(name)) return false;
+  if (JSON_SCHEMA_KEYWORDS.includes(name.text)) return true;
+  return name.text === JSON_SCHEMA_TYPE_KEY && ts.isStringLiteral(initializer) && JSON_SCHEMA_TYPE_NAMES.includes(initializer.text);
+}
+
+function isJsonSchemaObject({ expression }: { expression: ts.Expression }): boolean {
+  return ts.isObjectLiteralExpression(expression) && expression.properties.some((property) => isJsonSchemaProperty({ property }));
+}
+
+function exportsDomainSchemaOf({ file, text }: { file: string; text: string }): boolean {
+  return sourceOf({ file, text })
+    .statements.filter(ts.isVariableStatement)
+    .filter((statement) => isExportedStatement({ statement }))
+    .flatMap((statement) => statement.declarationList.declarations)
+    .some(
+      (declaration) =>
+        declaration.initializer !== undefined &&
+        (isZodChain({ expression: declaration.initializer }) || isJsonSchemaObject({ expression: declaration.initializer })),
+    );
+}
+
 export function adapterPackageShapeViolationsOf({
   file,
   text,
@@ -1316,7 +1352,7 @@ export function adapterPackageShapeViolationsOf({
   adapterDirectories: string[];
 }): Violation[] {
   if (!isAdapterPackageSource({ file, adapterDirectories })) return [];
-  if (PROMPT_OR_SCHEMA_FILE_PATTERN.test(file))
+  if (PROMPT_FILE_PATTERN.test(file) || (SCHEMA_FILE_PATTERN.test(file) && exportsDomainSchemaOf({ file, text })))
     return [{ file, rule: Rule.AdapterPackageShape, detail: ADAPTER_PACKAGE_PROMPT_OR_SCHEMA_DETAIL }];
   if (SRC_ADAPTERS_FOLDER_PATTERN.test(file)) return [];
   if (!isAdapterPackageRootFile({ file, adapterDirectories }))

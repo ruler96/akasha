@@ -2171,13 +2171,46 @@ describe('adapter package shape', () => {
       adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/planted.prompt.ts', text: 'export const p = "";', adapterDirectories })
         .length,
     ).toBe(1);
+  });
+
+  it('flags a zod schema in an adapter package', () => {
     expect(
       adapterPackageShapeViolationsOf({
         file: 'libs/jev-client/src/adapters/planted-schema.ts',
-        text: 'export const s = 1;',
+        text: "import { z } from 'zod';\nexport const planted = z.object({ name: z.string() });",
         adapterDirectories,
       }).length,
     ).toBe(1);
+  });
+
+  it('flags a JSON Schema object in an adapter package', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-schema.ts',
+        text: "export const planted = { type: 'object', properties: {} };",
+        adapterDirectories,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a JSON Schema object written with quoted keys in an adapter package', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-schema.ts',
+        text: "export const planted = { 'type': 'object', 'properties': {} };",
+        adapterDirectories,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows SQL DDL in a -schema file inside an adapters folder', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-schema.ts',
+        text: "export const PLANTED_DDL = 'CREATE TABLE planted (id TEXT PRIMARY KEY);';",
+        adapterDirectories,
+      }),
+    ).toEqual([]);
   });
 
   it('ignores test roots and packages that are not adapters', () => {
