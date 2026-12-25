@@ -1,6 +1,7 @@
 import { cliUsageText } from './cli-usage';
 import {
   ATTACH_MEDIA_MAX_ATTACHMENTS,
+  DEFAULT_LOCALE,
   ExportRecordKind,
   IMPORT_BATCH_MAX_BYTES,
   IMPORT_BATCH_MAX_ITEMS,
@@ -20,7 +21,7 @@ import {
   VERIFY_SOURCES_MAX_COUNT,
 } from '@akasha/core';
 import { EXTERNAL_PROCESSOR_DISCLOSURES, ExternalProcessor, SIGN_IN_REDIRECT_HOSTS } from '@akasha/processors';
-import { GeneratedBlock, LOCALE, LimitUnit, MARKDOWN_FENCE, UNIT_DIVISORS } from './constants';
+import { GeneratedBlock, LimitUnit, MARKDOWN_FENCE, UNIT_DIVISORS } from './constants';
 
 type LimitRow = { label: string; value: number; unit: LimitUnit };
 
@@ -49,7 +50,7 @@ function processorLineOf({ processor }: { processor: ExternalProcessor }): strin
 }
 
 function limitRowOf({ row }: { row: LimitRow }): [string, string] {
-  const displayed = (row.value / UNIT_DIVISORS[row.unit]).toLocaleString(LOCALE);
+  const displayed = (row.value / UNIT_DIVISORS[row.unit]).toLocaleString(DEFAULT_LOCALE);
   return [row.label, `${displayed} ${row.unit}`];
 }
 
