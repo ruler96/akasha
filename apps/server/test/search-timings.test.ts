@@ -1,6 +1,6 @@
 import { AgentRole, Tool, type HybridSearchOutcome } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { primaryOwner } from './owners';
 import { callTool, obtainToken, toolContent } from './client';
 import { embedEverySource } from './seed';

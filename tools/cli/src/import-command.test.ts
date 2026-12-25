@@ -2,7 +2,6 @@ import { nodeRetryAdapters } from './adapters/node-adapters';
 import { AuthenticationExpiredError, withRateLimitRetry, type ExportedRecord } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -12,10 +11,14 @@ import {
   OVERSIZED_TEXT_POINTER_PREFIX,
   OutputTextKey,
   PORTUGUESE_LOCALE,
+  SymlinkPolicy,
+  systemClock,
   Tool,
   TEXT_MAX_LENGTH,
+  WriteDisposition,
+  type FileSystem,
 } from '@akasha/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { MediaMime } from '@akasha/media-preparer';
 import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
 import { runExport } from './export-command';
@@ -45,9 +48,10 @@ import { FloorPolicy } from './import-floor';
 import type { BoxDefinition } from './import-boxes';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { SILENT_PROGRESS } from './progress';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
-const PERMISSION_MASK = 0o777;
 const FILE_PERMISSIONS = 0o600;
 const VERIFIED_TEXT_LENGTH = 90_000;
 const VERIFIED_COUNT = 40;
@@ -69,17 +73,48 @@ const REPLAYABLE_RECORDS: ExportedRecord[] = [
   MEDIA_RECORD,
 ];
 
+const WORKSPACE_PATH = '/akasha-import';
+
+type ModeRequest = Parameters<FileSystem['setMode']>[0];
+
+let fileSystem: FileSystem;
+let modeRequests: ModeRequest[] = [];
 let workspace: string;
 let planPath: string;
 
 beforeEach(async () => {
-  workspace = await mkdtemp(join(tmpdir(), 'akasha-import-'));
+  modeRequests = [];
+  const fake = createFakeFileSystem({ clock: systemClock.now });
+  fileSystem = {
+    ...fake,
+    setMode: async (request) => {
+      modeRequests.push(request);
+      return fake.setMode(request);
+    },
+  };
+  workspace = WORKSPACE_PATH;
   planPath = join(workspace, 'plan.jsonl');
+  await fileSystem.makeDirectory({ path: workspace, mode: null });
+  await fileSystem.makeDirectory({ path: tmpdir(), mode: null });
 });
 
-afterEach(async () => {
-  await rm(workspace, { recursive: true, force: true });
-});
+async function writeFileOf({ path, content }: { path: string; content: string | Buffer }): Promise<void> {
+  await fileSystem.writeBytes({
+    path,
+    bytes: Buffer.from(content),
+    mode: FILE_PERMISSIONS,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
+}
+
+async function readTextOf({ path }: { path: string }): Promise<string> {
+  return fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
+}
+
+async function readBytesOf({ path }: { path: string }): Promise<Buffer> {
+  return Buffer.from(await fileSystem.readBytes({ path, symlinkPolicy: SymlinkPolicy.Follow }));
+}
 
 function lineOf({
   reference,
@@ -103,7 +138,7 @@ function lineOf({
 }
 
 async function writePlan({ lines }: { lines: string[] }): Promise<void> {
-  await writeFile(planPath, `${lines.join('\n')}\n`);
+  await writeFileOf({ path: planPath, content: `${lines.join('\n')}\n` });
 }
 
 async function executeImport({
@@ -111,7 +146,7 @@ async function executeImport({
   maxVerifyUsd = null,
   boxes = [],
   floorPolicy = FloorPolicy.Suggested,
-  preparer = createFakeMediaPreparer({ renditions: new Map() }).preparer,
+  preparer = createFakeMediaPreparer({ fileSystem, renditions: new Map() }).preparer,
 }: {
   server: FakeImportServer;
   maxVerifyUsd?: number | null;
@@ -119,9 +154,9 @@ async function executeImport({
   floorPolicy?: FloorPolicy;
   preparer?: MediaPreparer;
 }): Promise<ImportReport> {
-  const preparation = await prepareImport({ path: planPath });
+  const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-  const plan = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd });
+  const plan = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd, fileSystem });
   return runImport({
     lock: PASS_THROUGH_LOCK,
     session: SESSION,
@@ -133,6 +168,8 @@ async function executeImport({
     floorPolicy,
     preparer,
     progress: SILENT_PROGRESS,
+    fileSystem,
+    temporaryParent: tmpdir(),
   });
 }
 
@@ -182,9 +219,9 @@ describe('akasha import command line', () => {
 
 describe('akasha import --plan', () => {
   it('reads the text from a file beside the plan and uploads the media before the items', async () => {
-    await mkdir(join(workspace, 'notes'));
-    await writeFile(join(workspace, 'notes', 'page.md'), 'text kept in a file');
-    await writeFile(join(workspace, 'receipt.png'), MEDIA_BYTES);
+    await fileSystem.makeDirectory({ path: join(workspace, 'notes'), mode: null });
+    await writeFileOf({ path: join(workspace, 'notes', 'page.md'), content: 'text kept in a file' });
+    await writeFileOf({ path: join(workspace, 'receipt.png'), content: MEDIA_BYTES });
     const withFile = JSON.parse(lineOf({ reference: 'drive:page' })) as Record<string, unknown>;
     const { text: ignored, ...withoutText } = withFile;
     expect(ignored).toBeDefined();
@@ -199,36 +236,41 @@ describe('akasha import --plan', () => {
   });
 
   it('sends a file named twice in one item once', async () => {
-    await writeFile(join(workspace, 'receipt.png'), MEDIA_BYTES);
+    await writeFileOf({ path: join(workspace, 'receipt.png'), content: MEDIA_BYTES });
     const mediaPath = { path: 'receipt.png', mime: 'image/png' };
     await writePlan({ lines: [lineOf({ reference: 'twice', extra: { mediaPaths: [mediaPath, mediaPath], media: [MEDIA_SHA] } })] });
-    const [prepared] = (await prepareImport({ path: planPath })).items;
+    const [prepared] = (await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).items;
     expect(prepared?.item.media).toEqual([MEDIA_SHA]);
   });
 
   it('refuses a line with both text and path, with neither, and with broken JSON, naming the line', async () => {
-    await writeFile(join(workspace, 'page.md'), 'x');
+    await writeFileOf({ path: join(workspace, 'page.md'), content: 'x' });
     const both = lineOf({ reference: 'a', extra: { path: 'page.md' } });
     await writePlan({ lines: [lineOf({ reference: 'ok' }), both] });
-    await expect(prepareImport({ path: planPath })).rejects.toThrow('Plan line 2: give either text or path');
+    await expect(prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).rejects.toThrow(
+      'Plan line 2: give either text or path',
+    );
     await writePlan({ lines: ['{"externalReference":"a"}'] });
-    await expect(prepareImport({ path: planPath })).rejects.toThrow('Plan line 1: give text or path');
+    await expect(prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).rejects.toThrow(
+      'Plan line 1: give text or path',
+    );
     await writePlan({ lines: ['not json'] });
-    await expect(prepareImport({ path: planPath })).rejects.toThrow('Plan line 1');
+    await expect(prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).rejects.toThrow('Plan line 1');
   });
 
   it('sends nothing on a dry run, writes no state and reports what it would do', async () => {
     await writePlan({ lines: [lineOf({ reference: 'a' }), lineOf({ reference: 'b' })] });
-    const preparation = await prepareImport({ path: planPath });
+    const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     const { report } = await planImport({
       estimateCostUsd: fakeEstimateCostUsd,
       preparation,
       statePath: statePathOf({ kind: ImportSourceKind.Plan, path: planPath }),
       dryRun: true,
       maxVerifyUsd: null,
+      fileSystem,
     });
     expect(report).toMatchObject({ dryRun: true, planned: 2, alreadyDone: 0, batches: 1, created: 0 });
-    expect(await readdir(workspace)).toEqual(['plan.jsonl']);
+    expect(await fileSystem.listNames({ path: workspace })).toEqual(['plan.jsonl']);
   });
 
   it('splits the plan into batches that respect the count of one call', async () => {
@@ -248,10 +290,17 @@ describe('akasha import --plan', () => {
     const server = createFakeImportServer({});
     await expect(executeImport({ server, maxVerifyUsd: 0.04 })).rejects.toThrow('above --max-verify-usd 0.04; nothing was sent');
     expect(server.calls).toEqual([]);
-    expect(await readdir(workspace)).toEqual(['plan.jsonl']);
-    const preparation = await prepareImport({ path: planPath });
+    expect(await fileSystem.listNames({ path: workspace })).toEqual(['plan.jsonl']);
+    const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-    const { report } = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: true, maxVerifyUsd: 0.05 });
+    const { report } = await planImport({
+      estimateCostUsd: fakeEstimateCostUsd,
+      preparation,
+      statePath,
+      dryRun: true,
+      maxVerifyUsd: 0.05,
+      fileSystem,
+    });
     expect(report.estimatedVerifyUsd).toBeCloseTo(0.0432, 3);
   });
 
@@ -262,8 +311,8 @@ describe('akasha import --plan', () => {
     await expect(executeImport({ server: expiring })).rejects.toThrow(AuthenticationExpiredError);
     expect(importCalls({ server: expiring })).toEqual([IMPORT_BATCH_MAX_ITEMS, 5]);
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-    expect((await stat(statePath)).mode & PERMISSION_MASK).toBe(FILE_PERMISSIONS);
-    expect(JSON.parse(await readFile(statePath, 'utf8')).completed).toHaveLength(IMPORT_BATCH_MAX_ITEMS);
+    expect(modeRequests).toContainEqual({ path: `${statePath}.tmp`, mode: FILE_PERMISSIONS });
+    expect(JSON.parse(await readTextOf({ path: statePath })).completed).toHaveLength(IMPORT_BATCH_MAX_ITEMS);
     const fresh = createFakeImportServer({});
     const report = await executeImport({ server: fresh });
     expect(importCalls({ server: fresh })).toEqual([5]);
@@ -284,9 +333,16 @@ describe('akasha import --plan', () => {
         pauses.push(milliseconds);
       },
     });
-    const preparation = await prepareImport({ path: planPath });
+    const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-    const plan = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });
+    const plan = await planImport({
+      estimateCostUsd: fakeEstimateCostUsd,
+      preparation,
+      statePath,
+      dryRun: false,
+      maxVerifyUsd: null,
+      fileSystem,
+    });
     const report = await runImport({
       lock: PASS_THROUGH_LOCK,
       session: SESSION,
@@ -296,8 +352,10 @@ describe('akasha import --plan', () => {
       statePath,
       boxes: [],
       floorPolicy: FloorPolicy.Suggested,
-      preparer: createFakeMediaPreparer({ renditions: new Map() }).preparer,
+      preparer: createFakeMediaPreparer({ fileSystem, renditions: new Map() }).preparer,
       progress: SILENT_PROGRESS,
+      fileSystem,
+      temporaryParent: tmpdir(),
     });
     expect(report).toMatchObject({ created: 2, failures: [] });
     expect(pauses).toEqual([1000, 1000, 1000]);
@@ -346,7 +404,7 @@ describe('akasha import --plan', () => {
     expect(server.itemBoxes.get('raised')).toBe(SUGGESTED_BOX);
     expect(server.itemBoxes.get('plain')).toBe('work-personal');
     expect(importCalls({ server })).toEqual([2, 1]);
-    const state = JSON.parse(await readFile(statePathOf({ kind: ImportSourceKind.Plan, path: planPath }), 'utf8'));
+    const state = JSON.parse(await readTextOf({ path: statePathOf({ kind: ImportSourceKind.Plan, path: planPath }) }));
     expect(state.moves).toEqual([move]);
     expect(state.completed).toHaveLength(2);
   });
@@ -364,10 +422,10 @@ describe('akasha import --plan', () => {
     const bytes = Buffer.from('0123456789');
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const limits = { ...DEFAULT_MEDIA_LIMITS, singleMaxBytes: 5, partBytes: 4 };
-    await writeFile(join(workspace, 'video.mp4'), bytes);
+    await writeFileOf({ path: join(workspace, 'video.mp4'), content: bytes });
     await writePlan({ lines: [lineOf({ reference: 'clip', extra: { mediaPaths: [{ path: 'video.mp4', mime: 'video/mp4' }] } })] });
     const server = createFakeImportServer({ failPartNumberOnce: 2 });
-    const preparation = await prepareImport({ path: planPath });
+    const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
     const run = async (): Promise<ImportReport> =>
       runImport({
@@ -375,22 +433,31 @@ describe('akasha import --plan', () => {
         session: SESSION,
         fetcher: server.fetcher,
         preparation,
-        plan: await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null }),
+        plan: await planImport({
+          estimateCostUsd: fakeEstimateCostUsd,
+          preparation,
+          statePath,
+          dryRun: false,
+          maxVerifyUsd: null,
+          fileSystem,
+        }),
         statePath,
         boxes: [],
         floorPolicy: FloorPolicy.Suggested,
         limits,
-        preparer: createFakeMediaPreparer({ renditions: new Map() }).preparer,
+        preparer: createFakeMediaPreparer({ fileSystem, renditions: new Map() }).preparer,
         progress: SILENT_PROGRESS,
+        fileSystem,
+        temporaryParent: tmpdir(),
       });
     await expect(run()).rejects.toThrow('Server answered 500');
-    const interrupted = JSON.parse(await readFile(statePath, 'utf8'));
+    const interrupted = JSON.parse(await readTextOf({ path: statePath }));
     expect(interrupted.multipart[sha256].parts).toEqual([{ partNumber: 1, etag: 'etag-1' }]);
     expect(interrupted.uploadedMedia).toEqual([]);
     expect(await run()).toMatchObject({ created: 1, failures: [] });
     expect(server.partUploads).toEqual([1, 2, 2, 3]);
     expect(server.media.get(sha256)).toEqual({ mime: 'video/mp4', size: bytes.length, authorization: `Bearer ${TOKEN}` });
-    const finished = JSON.parse(await readFile(statePath, 'utf8'));
+    const finished = JSON.parse(await readTextOf({ path: statePath }));
     expect(finished).toMatchObject({ multipart: {}, uploadedMedia: [sha256] });
   });
 
@@ -402,7 +469,7 @@ describe('akasha import --plan', () => {
   });
 
   it('reports the items the server refused, retries only those next time, and uploads media once', async () => {
-    await writeFile(join(workspace, 'receipt.png'), MEDIA_BYTES);
+    await writeFileOf({ path: join(workspace, 'receipt.png'), content: MEDIA_BYTES });
     await writePlan({
       lines: [
         lineOf({ reference: 'good', extra: { mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] } }),
@@ -439,14 +506,16 @@ describe('akasha import --from-export', () => {
       withMedia,
       resume: false,
       progress: SILENT_PROGRESS,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
     });
     return directory;
   }
 
   it('downloads the media into the export when asked, with the files private', async () => {
     const directory = await exportedDirectory({ withMedia: true });
-    expect(await readFile(join(directory, 'media', MEDIA_SHA))).toEqual(MEDIA_BYTES);
-    expect((await stat(join(directory, 'media', MEDIA_SHA))).mode & PERMISSION_MASK).toBe(FILE_PERMISSIONS);
+    expect(await readBytesOf({ path: join(directory, 'media', MEDIA_SHA) })).toEqual(MEDIA_BYTES);
+    expect(modeRequests).toContainEqual({ path: join(directory, 'media', MEDIA_SHA), mode: FILE_PERMISSIONS });
   });
 
   it('refuses media that arrives altered', async () => {
@@ -460,13 +529,15 @@ describe('akasha import --from-export', () => {
         withMedia: true,
         resume: false,
         progress: SILENT_PROGRESS,
+        fileSystem,
+        digest: SHA256_RECORD_DIGEST,
       }),
     ).rejects.toThrow('arrived altered');
   });
 
   it('leaves the media alone when it is not asked for', async () => {
     const directory = await exportedDirectory({ withMedia: false });
-    expect(await readdir(directory)).not.toContain('media');
+    expect(await fileSystem.listNames({ path: directory })).not.toContain('media');
   });
 });
 
@@ -480,10 +551,10 @@ describe('akasha import of oversized text and renditions', () => {
   const videoLine = (): string =>
     lineOf({ reference: VIDEO_REFERENCE, text: 'dinner video', extra: { mediaPaths: [{ path: 'clip.mp4', mime: 'video/mp4' }] } });
   const speechPreparer = (renditions: Map<string, FakeRendition[]>, failing: string[] = []): MediaPreparer =>
-    createFakeMediaPreparer({ renditions, failingSha256s: failing }).preparer;
+    createFakeMediaPreparer({ fileSystem, renditions, failingSha256s: failing }).preparer;
 
   beforeEach(async () => {
-    await writeFile(join(workspace, 'clip.mp4'), VIDEO_BYTES);
+    await writeFileOf({ path: join(workspace, 'clip.mp4'), content: VIDEO_BYTES });
   });
 
   it('sends an oversized text as a pointer and uploads the full text as a text attachment', async () => {
@@ -503,7 +574,7 @@ describe('akasha import of oversized text and renditions', () => {
     const server = createFakeImportServer({});
     expect(await executeImport({ server })).toMatchObject({ created: 1, mediaToUpload: 0 });
     const photo = Buffer.from('fake png bytes for a receipt');
-    await writeFile(join(workspace, 'receipt.png'), photo);
+    await writeFileOf({ path: join(workspace, 'receipt.png'), content: photo });
     await writePlan({ lines: [lineOf({ reference: 'diary:photo', extra: { mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] } })] });
     const backfilled = await executeImport({ server });
     expect(backfilled).toMatchObject({ created: 0, alreadyDone: 1, mediaToUpload: 1, attachable: 1, attached: 1, attachFailures: [] });
@@ -521,7 +592,7 @@ describe('akasha import of oversized text and renditions', () => {
     await writePlan({ lines: [lineOf({ reference: 'diary:first', text: 'same note' })] });
     const server = createFakeImportServer({});
     expect(await executeImport({ server })).toMatchObject({ created: 1 });
-    await writeFile(join(workspace, 'receipt.png'), MEDIA_BYTES);
+    await writeFileOf({ path: join(workspace, 'receipt.png'), content: MEDIA_BYTES });
     await writePlan({
       lines: [
         lineOf({ reference: 'diary:second', text: 'same note', extra: { mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] } }),
@@ -551,7 +622,7 @@ describe('akasha import of oversized text and renditions', () => {
 
   it('stops naming the tool when ffmpeg is missing, then finishes once it is installed', async () => {
     await writePlan({ lines: [videoLine()] });
-    const missing = createFakeMediaPreparer({ renditions: new Map(), isToolMissing: true }).preparer;
+    const missing = createFakeMediaPreparer({ fileSystem, renditions: new Map(), isToolMissing: true }).preparer;
     const server = createFakeImportServer({});
     await expect(executeImport({ server, preparer: missing })).rejects.toThrow('ffmpeg is not installed');
     const renditions = new Map([[VIDEO_SHA, [{ mime: MediaMime.Mp3, content: SPEECH_BYTES }]]]);
@@ -561,7 +632,7 @@ describe('akasha import of oversized text and renditions', () => {
 
   it('attaches the page images of a scanned PDF in groups of twenty and keeps every page', async () => {
     const PAGE_COUNT = 25;
-    await writeFile(join(workspace, 'scan.pdf'), 'scanned pages');
+    await writeFileOf({ path: join(workspace, 'scan.pdf'), content: 'scanned pages' });
     const pdfSha = createHash('sha256').update('scanned pages').digest('hex');
     await writePlan({
       lines: [lineOf({ reference: 'scan:letter', extra: { mediaPaths: [{ path: 'scan.pdf', mime: MediaMime.Pdf }] } })],
@@ -581,16 +652,18 @@ describe('akasha import of oversized text and renditions', () => {
         lineOf({ reference: 'bad:date', extra: { originalDate: 'yesterday' } }),
       ],
     });
-    const failure = prepareImport({ path: planPath });
+    const failure = prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     await expect(failure).rejects.toThrow('Plan line 2: sourceType');
     await expect(failure).rejects.toThrow('Plan line 3: originalDate');
     await expect(failure).rejects.not.toThrow('Plan line 1');
   });
 
   it('refuses a text file that is not UTF-8, naming the file, instead of re-encoding it', async () => {
-    await writeFile(join(workspace, 'latin1.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe9]));
+    await writeFileOf({ path: join(workspace, 'latin1.txt'), content: Buffer.from([0x63, 0x61, 0x66, 0xe9]) });
     await writePlan({ lines: [JSON.stringify({ externalReference: 'file:latin1', path: 'latin1.txt' })] });
-    await expect(prepareImport({ path: planPath })).rejects.toThrow('latin1.txt is not UTF-8 text');
+    await expect(prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).rejects.toThrow(
+      'latin1.txt is not UTF-8 text',
+    );
   });
 });
 
@@ -603,7 +676,7 @@ describe('akasha import with the server preparing media', () => {
   const SPEECH_RENDITIONS = new Map([[VIDEO_SHA, [{ mime: MediaMime.Mp3, content: SPEECH_BYTES }]]]);
 
   beforeEach(async () => {
-    await writeFile(join(workspace, 'clip.mp4'), VIDEO_BYTES);
+    await writeFileOf({ path: join(workspace, 'clip.mp4'), content: VIDEO_BYTES });
     await writePlan({
       lines: [
         lineOf({ reference: VIDEO_REFERENCE, text: 'dinner video', extra: { mediaPaths: [{ path: 'clip.mp4', mime: 'video/mp4' }] } }),
@@ -613,7 +686,7 @@ describe('akasha import with the server preparing media', () => {
 
   it('sends the rendition of an original as renditionOf the original hash, in its own attachment', async () => {
     const server = createFakeImportServer({});
-    const prepared = createFakeMediaPreparer({ renditions: SPEECH_RENDITIONS });
+    const prepared = createFakeMediaPreparer({ fileSystem, renditions: SPEECH_RENDITIONS });
     await executeImport({ server, preparer: prepared.preparer });
     expect(server.attachments).toEqual([{ externalReference: VIDEO_REFERENCE, sha256s: [SPEECH_SHA], renditionOf: VIDEO_SHA }]);
     expect(server.linked.get(VIDEO_REFERENCE)).toEqual(new Set([VIDEO_SHA, SPEECH_SHA]));
@@ -628,7 +701,7 @@ describe('akasha import with the server preparing media', () => {
 
   it('uploads and attaches the originals only when the server prepares media', async () => {
     const server = createFakeImportServer({ preparesMedia: true });
-    const local = createFakeMediaPreparer({ renditions: SPEECH_RENDITIONS });
+    const local = createFakeMediaPreparer({ fileSystem, renditions: SPEECH_RENDITIONS });
     const preparer = await preparerOf({ session: SESSION, fetcher: server.fetcher, prepareLocally: false, localPreparer: local.preparer });
     expect(await executeImport({ server, preparer })).toMatchObject({ attached: 1, renditionFailures: [] });
     expect(local.calls).toEqual([]);
@@ -638,7 +711,7 @@ describe('akasha import with the server preparing media', () => {
 
   it('prepares locally when --prepare-locally is passed, without asking the server', async () => {
     const server = createFakeImportServer({ preparesMedia: true });
-    const local = createFakeMediaPreparer({ renditions: SPEECH_RENDITIONS });
+    const local = createFakeMediaPreparer({ fileSystem, renditions: SPEECH_RENDITIONS });
     const preparer = await preparerOf({ session: SESSION, fetcher: server.fetcher, prepareLocally: true, localPreparer: local.preparer });
     expect(server.calls.map((call) => call.name)).not.toContain(Tool.ExtractionStatus);
     await executeImport({ server, preparer });
@@ -648,7 +721,7 @@ describe('akasha import with the server preparing media', () => {
 
   it('falls back to preparing locally when the server cannot prepare media', async () => {
     const server = createFakeImportServer({ preparesMedia: false });
-    const local = createFakeMediaPreparer({ renditions: SPEECH_RENDITIONS });
+    const local = createFakeMediaPreparer({ fileSystem, renditions: SPEECH_RENDITIONS });
     const preparer = await preparerOf({ session: SESSION, fetcher: server.fetcher, prepareLocally: false, localPreparer: local.preparer });
     await executeImport({ server, preparer });
     expect(local.calls).toEqual([VIDEO_SHA]);

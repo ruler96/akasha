@@ -2,7 +2,7 @@ import { AgentRole, type GrantScope } from '@akasha/core';
 import { sqlUnifiedEntityRepository } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { resolveEntity } from '../src/entities';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 import { seedBrain } from './seed';
 

@@ -1,13 +1,23 @@
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { systemClock, type FileSystem, FILE_MODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_STATE, loadState, saveState } from './import-state';
 import type { SessionLock } from './session-lock';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+
+const STATE_PATH = '/state/state.json';
 
 describe('saveState', () => {
   it('writes the import state while holding the session lock', async () => {
-    const path = join(await mkdtemp(join(tmpdir(), 'akasha-state-')), 'state.json');
+    const fileSystem = createFakeFileSystem({ clock: systemClock.now });
+    await fileSystem.makeDirectory({ path: '/state', mode: null });
+    const modeRequests: Parameters<FileSystem['setMode']>[0][] = [];
+    const recordingFileSystem: FileSystem = {
+      ...fileSystem,
+      setMode: async (request) => {
+        modeRequests.push(request);
+        return fileSystem.setMode(request);
+      },
+    };
     const events: string[] = [];
     const lock: SessionLock = {
       run: async (work) => {
@@ -17,8 +27,9 @@ describe('saveState', () => {
         return result;
       },
     };
-    await saveState({ lock, path, state: { ...EMPTY_STATE, completed: ['one'] } });
+    await saveState({ lock, path: STATE_PATH, state: { ...EMPTY_STATE, completed: ['one'] }, fileSystem: recordingFileSystem });
     expect(events).toEqual(['lock', 'unlock']);
-    expect(await loadState({ path })).toEqual({ ...EMPTY_STATE, completed: ['one'] });
+    expect(modeRequests).toEqual([{ path: `${STATE_PATH}.tmp`, mode: FILE_MODE }]);
+    expect(await loadState({ path: STATE_PATH, fileSystem })).toEqual({ ...EMPTY_STATE, completed: ['one'] });
   });
 });

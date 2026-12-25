@@ -1,7 +1,6 @@
 import { dirname, join } from 'node:path';
-import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from './auth-constants';
-import { outputTemplateOf, OutputTextKey } from '@akasha/core';
+import { outputTemplateOf, OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
 import { errorTextOf } from './command-failure';
 import { isMissingFile } from './file-errors';
 import { homeDirectoryOrFailure } from './session-lock';

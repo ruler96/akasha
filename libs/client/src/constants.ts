@@ -5,10 +5,6 @@ export enum EnvironmentVariable {
   OpenProgram = 'AKASHA_OPEN_PROGRAM',
 }
 
-export const FILE_MODE = 0o600;
-
-export const DIRECTORY_MODE = 0o700;
-
 export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';
 
 export const EVENT_STREAM_TYPE = 'text/event-stream';

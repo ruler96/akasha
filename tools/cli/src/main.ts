@@ -1,13 +1,15 @@
+import { tmpdir } from 'node:os';
 import { systemClock } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
 import { verifyCostEstimatorOf } from './adapters/verifier-cost-adapter';
-import { startCallbackServer } from './callback-server';
+import { callbackServerStarterOf } from './callback-server';
+import { nodeLoopbackListener } from './adapters/node-adapters';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { nodeEnvironmentOf, nodeHomeDirectoryOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
-import { nodeFileSystemOf } from './adapters/file-system-adapter';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
@@ -31,6 +33,8 @@ const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
 const homeDirectory = nodeHomeDirectoryOf();
 const recordDigest = nodeRecordDigest();
+const temporaryParent = tmpdir();
+const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 const environment = nodeEnvironmentOf();
 const keychain = createKeychain({
   platform: process.platform,
@@ -81,9 +85,9 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
     repeat: nodeRepeatOf(),
     label: Command.Import,
     run: async (progress) => {
-      const preparation = await readRestorePreparation({ directory, digest: recordDigest });
+      const preparation = await readRestorePreparation({ directory, digest: recordDigest, fileSystem });
       const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
-      const planned = await planRestore({ preparation, statePath, dryRun });
+      const planned = await planRestore({ preparation, statePath, dryRun, fileSystem });
       if (dryRun) return planned.report;
       return runRestore({
         ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
@@ -92,6 +96,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
         report: planned.report,
         statePath,
         progress,
+        fileSystem,
         lock: processLockOf({ environment: environment, clock, random, fileSystem, homeDirectory }),
       });
     },
@@ -112,6 +117,8 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
         ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
         ...exportArguments,
         progress,
+        fileSystem,
+        digest: recordDigest,
       }),
   });
   writeReportOf({
@@ -137,10 +144,10 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
     repeat: nodeRepeatOf(),
     label: Command.Import,
     run: async (progress) => {
-      const preparation = await prepareImport({ path });
+      const preparation = await prepareImport({ path, fileSystem, digest: recordDigest });
       const statePath = statePathOf({ kind, path });
-      const plan = await planImport({ estimateCostUsd: verifyCostEstimatorOf(), preparation, statePath, dryRun, maxVerifyUsd });
-      const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
+      const plan = await planImport({ estimateCostUsd: verifyCostEstimatorOf(), preparation, statePath, dryRun, maxVerifyUsd, fileSystem });
+      const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath, fileSystem });
       return dryRun
         ? plan.report
         : runPlannedImport({
@@ -159,6 +166,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
             keychain,
             fileSystem,
             homeDirectory,
+            temporaryParent,
           });
     },
   });
@@ -258,14 +266,36 @@ async function main(): Promise<void> {
       random,
       keychain,
       fileSystem,
+      digest: recordDigest,
       homeDirectory,
+      temporaryParent,
     });
   if (command === Command.Login)
-    return loginCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory, startCallback: startCallbackServer });
+    return loginCommand({
+      argv,
+      clock,
+      random,
+      environment,
+      keychain,
+      fileSystem,
+      homeDirectory,
+      startCallback: startCallbackServer,
+      digest: recordDigest,
+    });
   if (command === Command.Logout) return logoutCommand({ clock, random, environment, keychain, fileSystem, homeDirectory });
   if (command === Command.Whoami) return whoamiCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory });
   if (command === Command.Setup)
-    return setupCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory, startCallback: startCallbackServer });
+    return setupCommand({
+      argv,
+      clock,
+      random,
+      environment,
+      keychain,
+      fileSystem,
+      homeDirectory,
+      startCallback: startCallbackServer,
+      digest: recordDigest,
+    });
   return exportCommand({ argv });
 }
 

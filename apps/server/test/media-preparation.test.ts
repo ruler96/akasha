@@ -1,4 +1,5 @@
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
@@ -23,7 +24,6 @@ import {
   type MediaTextExtractor,
   type WriteOperation,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -36,7 +36,7 @@ import {
   sqlNotImportedRepository,
   sqlUnitOfWork,
 } from '@akasha/store-sqlite';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { preparationInstanceNameOf } from '../src/brain-routing';
@@ -1083,19 +1083,7 @@ describe('extraction_status preparesMedia', () => {
         notImportedOffset: number;
       }) => Promise<{ content: { text: string }[] }>
     >();
-    const server = {
-      registerTool: (
-        name: string,
-        _config: unknown,
-        handler: (args: {
-          offset: number;
-          awaitingOffset: number;
-          pendingOffset: number;
-          unsupportedOffset: number;
-          notImportedOffset: number;
-        }) => Promise<{ content: { text: string }[] }>,
-      ) => handlers.set(name, handler),
-    } as unknown as McpServer;
+    const server = recordingToolServerOf({ handlers });
     registerOwnerMediaTools({
       server,
       context: {
