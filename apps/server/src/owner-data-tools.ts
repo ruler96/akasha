@@ -1,4 +1,4 @@
-import { AuditedTable, factIndexText, FactStatus, descendantSourcesStatement, invalidateChunkCache, Tool } from '@akasha/core';
+import { AuditedTable, factIndexText, FactStatus, invalidateChunkCache, Tool } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -20,12 +20,24 @@ type OwnerDataToolsContext = Pick<
   | 'graphRepository'
   | 'roleReadModel'
   | 'scope'
+  | 'splitRepository'
   | 'unitOfWork'
   | 'vectorCache'
 >;
 
 export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: OwnerDataToolsContext }): void {
-  const { database, scope, vectorCache, roleReadModel, auditLog, edgeJobs, entityRepository, graphRepository, unitOfWork } = context;
+  const {
+    database,
+    scope,
+    vectorCache,
+    roleReadModel,
+    auditLog,
+    edgeJobs,
+    entityRepository,
+    graphRepository,
+    splitRepository,
+    unitOfWork,
+  } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -38,8 +50,8 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
     async ({ sourceId }) => {
       const source = await roleReadModel.source({ scope, sourceId });
       if (source === null) throw new Error('Source not found in this scope');
-      const descendants = await database.all<{ id: string }>(descendantSourcesStatement({ sourceId }));
-      const forgottenIds = [...descendants.map(({ id }) => id).reverse(), sourceId];
+      const descendantIds = await splitRepository.descendantIds({ sourceId });
+      const forgottenIds = [...descendantIds.reverse(), sourceId];
       await unitOfWork.commit({
         operations: [
           ...forgottenIds.map((forgottenId) => edgeJobs.deleteForSourceOperation({ sourceId: forgottenId })),
