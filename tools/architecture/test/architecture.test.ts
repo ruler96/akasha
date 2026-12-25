@@ -11,6 +11,7 @@ import {
   constantNamesOf,
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
+  infraImportViolationsOf,
   infraRoleViolationsOf,
   adapterFileViolationsOf,
   adapterPlacementViolationsOf,
@@ -70,6 +71,61 @@ type RatchetEntryFile = { file: string; rule: string; owner: string; count: numb
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
 }
+
+describe('infra import rule', () => {
+  const ADAPTER_PACKAGE_DIRECTORIES = ['libs/jev-client'];
+
+  it('flags a node, cloudflare or agent-sdk import in business code of an app, a lib or a tool', () => {
+    expect(
+      infraImportViolationsOf({
+        file: 'libs/client/src/planted.ts',
+        text: "import { readFileSync } from 'node:fs';",
+        adapterDirectories: [],
+      }).length,
+    ).toBe(1);
+    expect(
+      infraImportViolationsOf({
+        file: 'tools/cli/src/planted.ts',
+        text: "import { env } from 'cloudflare:workers';",
+        adapterDirectories: [],
+      }).length,
+    ).toBe(1);
+    expect(
+      infraImportViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { Agent } from 'agents/mcp';", adapterDirectories: [] })
+        .length,
+    ).toBe(1);
+    expect(
+      infraImportViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: "import { createHash } from '@simplewebauthn/server';",
+        adapterDirectories: [],
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows infrastructure imports inside adapters folders and adapter packages', () => {
+    const text = "import { readFileSync } from 'node:fs';";
+    expect(infraImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text, adapterDirectories: [] })).toEqual([]);
+    expect(
+      infraImportViolationsOf({ file: 'libs/jev-client/src/planted.ts', text, adapterDirectories: ADAPTER_PACKAGE_DIRECTORIES }),
+    ).toEqual([]);
+  });
+
+  it('allows infrastructure imports in test roots only', () => {
+    const text = "import { spawn } from 'node:child_process';";
+    expect(infraImportViolationsOf({ file: 'tools/e2e/src/planted.ts', text, adapterDirectories: [] })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'apps/server/e2e/planted.ts', text, adapterDirectories: [] })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'tools/cli/docker/planted.ts', text, adapterDirectories: [] })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text, adapterDirectories: [] }).length).toBe(1);
+    expect(infraImportViolationsOf({ file: 'libs/client/src/planted.test.ts', text, adapterDirectories: [] })).toEqual([]);
+  });
+});
+
+describe('no SQL in core is wired into the report', () => {
+  it('flags a SQL statement in a core source file', () => {
+    expect(noSqlInCoreViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const q = 'SELECT id FROM boxes';" }).length).toBe(1);
+  });
+});
 
 describe('import direction rule', () => {
   it('flags libs/core importing another workspace package', () => {
@@ -1415,11 +1471,27 @@ function raisedRatchetEntriesOf({
   baseEntries: RatchetEntryFile[];
   currentEntries: RatchetEntryFile[];
 }): RatchetEntryFile[] {
+  const baseRules = new Set(baseEntries.map((entry) => entry.rule));
   return currentEntries.filter((entry) => {
     const base = baseEntries.find((candidate) => candidate.rule === entry.rule && candidate.file === entry.file);
-    return base === undefined || base.count < entry.count;
+    if (base !== undefined) return base.count < entry.count;
+    return baseRules.has(entry.rule);
   });
 }
+
+describe('the ratchet over the merge base, for a rule that enters in this change', () => {
+  const existingEntry: RatchetEntryFile = { file: 'libs/a.ts', rule: 'import', owner: 'P', count: 1 };
+  const newRuleEntry: RatchetEntryFile = { file: 'libs/b.ts', rule: 'infra-import', owner: 'P', count: 1 };
+
+  it('lets a rule that is new to the ratchet enter with its violations', () => {
+    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [existingEntry, newRuleEntry] })).toEqual([]);
+  });
+
+  it('flags a new file for a rule the base already ratchets', () => {
+    const newFileEntry: RatchetEntryFile = { ...existingEntry, file: 'libs/c.ts' };
+    expect(raisedRatchetEntriesOf({ baseEntries: [existingEntry], currentEntries: [existingEntry, newFileEntry] })).toEqual([newFileEntry]);
+  });
+});
 
 describe('the architecture ratchet owners', () => {
   it('tags the server app, the gate, libs and core by path', () => {

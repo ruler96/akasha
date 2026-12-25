@@ -21,6 +21,7 @@ export enum Rule {
   AdapterFile = 'adapter-file',
   InfraRole = 'infra-role',
   CloudflareImport = 'cloudflare-import',
+  InfraImport = 'infra-import',
   AdapterPackageImport = 'adapter-package-import',
   AdapterImportDirection = 'adapter-import-direction',
   Dependency = 'dependency',
@@ -422,6 +423,33 @@ export function infraRoleViolationsOf({ file, text }: { file: string; text: stri
     .flatMap((statement) => [statement, ...descendantsOf({ node: statement })])
     .flatMap((node) => infraUsesOf({ node }));
   return [...new Set(details)].map((detail) => ({ file, rule: Rule.InfraRole, detail: `${detail}: ${INFRA_ROLE_DETAIL}` }));
+}
+
+const INFRA_IMPORT_PREFIXES: string[] = ['node:', 'cloudflare:', '@cloudflare/', 'agents/', '@modelcontextprotocol/', '@simplewebauthn/'];
+const INFRA_IMPORT_DETAIL = 'infrastructure import outside an adapters folder or adapter package';
+
+function isInfraImportScope({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
+  return (
+    isWorkspaceSource({ file }) &&
+    !TEST_ROOT_PATTERN.test(file) &&
+    !ADAPTERS_IN_PATH_PATTERN.test(file) &&
+    !isInAdapterDirectory({ file, adapterDirectories })
+  );
+}
+
+export function infraImportViolationsOf({
+  file,
+  text,
+  adapterDirectories,
+}: {
+  file: string;
+  text: string;
+  adapterDirectories: string[];
+}): Violation[] {
+  if (!isInfraImportScope({ file, adapterDirectories })) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => INFRA_IMPORT_PREFIXES.some((prefix) => specifier.startsWith(prefix)))
+    .map((specifier) => ({ file, rule: Rule.InfraImport, detail: `${specifier}: ${INFRA_IMPORT_DETAIL}` }));
 }
 
 export function cloudflareImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
@@ -1650,6 +1678,8 @@ export function checkRepository({ root }: { root: string }): Report {
       .flatMap(({ file, text }) => [
         ...vendorVocabularyViolationsOf({ file, text, adapterDirectories }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
+        ...infraImportViolationsOf({ file, text, adapterDirectories }),
+        ...noSqlInCoreViolationsOf({ file, text }),
       ]),
     ...sources.flatMap(({ file, text }) => [
       ...hostViolationsOf({ file, text }),
