@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkKind } from '@akasha/core';
-import { chunkKindSummaryOf, judgeAgreementOf, type ChunkKindCorpusRow, type ChunkPrediction } from './chunk-kind-summary';
+import { chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
+import type { ChunkKindCorpusRow, ChunkPrediction } from './types/chunk-kind-summary.types';
 
 const SAMPLE_CHUNK_COUNT = 5;
 

@@ -1,15 +1,14 @@
 import { Tool, UNTRUSTED_OPENING_TAG, untrustedContentOf } from '@akasha/core';
 import { z } from 'zod';
 import { COMPACT_FOOTER_PREFIX, COMPACT_HEADER_SEPARATOR, LINE_SEPARATOR } from './constants';
+import type { SourcePage } from './types/tool-results.types';
 
 const structuredSearchSchema = z.object({ sources: z.array(z.object({ sourceId: z.string() })) });
-const sourcePageSchema = z.object({ sourceId: z.string(), text: z.string(), nextOffset: z.number().nullable() });
+export const sourcePageSchema = z.object({ sourceId: z.string(), text: z.string(), nextOffset: z.number().nullable() });
 const readSourceSchema = z.object({ sourceId: z.string() });
 const readSourcesSchema = z.object({ sources: z.array(z.object({ sourceId: z.string(), error: z.string().optional() })) });
 const INDENTATION = /^\s/;
 const SINGLE_WORD = /^\S+$/;
-
-export type SourcePage = z.infer<typeof sourcePageSchema>;
 
 function contentOf({ text }: { text: string }): string {
   return text.includes(UNTRUSTED_OPENING_TAG) ? untrustedContentOf({ text }) : text;

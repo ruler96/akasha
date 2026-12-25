@@ -15,13 +15,14 @@ import { ANSWERED_ARM, Command, PASSING_SCORE, SHOWN_RANK_CUTOFF } from './const
 import { openGateway } from './environment';
 import { buildGold, readSourceTexts } from './gold';
 import { jsonLinesOf, prettyJsonOf, readJsonLines, writePrivateFile } from './json-files';
-import { goldSchema, questionSchema, type Question } from './questions';
+import { goldSchema, questionSchema } from './questions';
 import { markdownOf } from './report';
 import { runSearchEval } from './search-eval';
 import { createSearchRunner } from './search-runner';
 import { BUILT_IN_STRATEGIES } from './strategies';
 import { traceEntrySchema } from './trace-log';
 import { createTraceProxy } from './trace-proxy';
+import type { Question } from './types/questions.types';
 
 export const USAGE = [
   'usage: recall-eval gold --questions <file>... --records <records.jsonl> --out <gold.jsonl>',

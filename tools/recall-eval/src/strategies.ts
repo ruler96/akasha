@@ -1,7 +1,6 @@
 import { contentTerms } from '@akasha/core';
 import { StrategyName } from './constants';
-
-export type SearchStrategy = { name: string; queriesOf: (input: { question: string }) => string[][] };
+import type { SearchStrategy } from './types/strategies.types';
 
 const SENTENCE_END = /[.!?]$/;
 const UPPERCASE_START = /^\p{Lu}/u;
