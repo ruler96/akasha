@@ -104,6 +104,7 @@ export * from './hybrid-sources';
 export * from './search-sources';
 export * from './source-chunks';
 export * from './clock';
+export * from './redirect-host';
 export * from './output-text';
 export * from './random';
 export * from './timing';

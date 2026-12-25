@@ -1,6 +1,6 @@
 import type { DurableBrainStore } from './durable-brain-store';
 import type { BrainStub } from '../brain-stub';
-import { preparationInstanceNameOf } from '../brain-routing';
+import { preparationInstanceNameOf } from '@akasha/core';
 import { serverEnvironmentOf } from './environment';
 import type { BrainRouter } from '../server-ports';
 import type { PreparationDestroyer, PreparationInstance, PreparationRequester } from '../media-preparation-port';

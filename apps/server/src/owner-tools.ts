@@ -4,6 +4,7 @@ import {
   canonicalLocaleOf,
   canonicalTimeZoneOf,
   ChunkKind,
+  instantOf,
   RelationshipReview,
   Sensitivity,
   Tool,
@@ -16,7 +17,6 @@ import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH, RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { instantOf } from './time';
 import { acceptProposedRelationships } from './relationship-review';
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';

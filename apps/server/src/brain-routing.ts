@@ -16,9 +16,7 @@ import type { BrainGrant } from './brain-core';
 import type { BrainStub } from './brain-stub';
 import { propsSchema } from './token-props';
 import type { ServerStores } from './server-stores';
-import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
 import type { ServerPorts } from './server-ports';
-import type { PreparationInstance } from './media-preparation-port';
 
 const DIRECTORY_UNAVAILABLE_MESSAGE = 'The directory cannot be read';
 
@@ -33,11 +31,6 @@ export type OpenBrain = {
   account: AccountCapabilityPort | null;
   connection: ConnectionCapabilityPort;
 };
-
-// NB ADR 0018: a preparation container is named by its owner and original, so no container is ever shared across owners.
-export function preparationInstanceNameOf({ ownerId, sha256 }: PreparationInstance): string {
-  return `${ownerId}${MEDIA_PREPARATION_INSTANCE_SEPARATOR}${sha256}`;
-}
 
 // NB ADR 0004: adapters/object-stubs-adapter.ts is the only module that turns an owner id into a Durable Object stub; the id comes only from verified token props and the owner is re-checked in the directory on every call.
 // NB ADR 0009: the grant box set is read from the directory on every call, so a change applies at once; no row means unanswered and behaves as every non-restricted box.

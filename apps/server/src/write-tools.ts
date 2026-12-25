@@ -4,6 +4,7 @@ import {
   DEFAULT_LIMIT,
   Domain,
   EnrichmentStatus,
+  instantOf,
   MediaType,
   Sensitivity,
   targetOfEntity,
@@ -20,7 +21,6 @@ import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { proposedRelationshipOf } from './intake';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
-import { instantOf } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);

@@ -1,8 +1,8 @@
+import { instantOf } from '@akasha/core';
 import type { Clock } from '@akasha/core';
 import { type OwnerRecord } from './directory';
 import { OwnerDeletionRefusal } from './enums';
 import type { ServerStores } from './server-stores';
-import { instantOf } from './time';
 
 const NOTHING_LEFT = 0;
 const BRAIN_NOT_ERASED_MESSAGE = 'Owner brain still holds sources after the erase; run the deletion again';

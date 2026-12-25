@@ -1,8 +1,9 @@
 import {
   AgentRole,
   ConnectionBoxMode,
-  outputTextOf,
+  instantOf,
   OutputTextKey,
+  outputTextOf,
   type Clock,
   type ConnectionBoxSelection,
   type OAuthProviderPort,
@@ -21,7 +22,6 @@ import { authenticationResponseSchema } from './passkey-schemas';
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { instantOf } from './time';
 import type { ServerPorts } from './server-ports';
 import type { ServerStores } from './server-stores';
 

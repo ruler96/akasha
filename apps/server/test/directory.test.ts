@@ -1,8 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { LocaleSource, systemClock, userLocaleOf } from '@akasha/core';
+import { instantOf, LocaleSource, systemClock, userLocaleOf } from '@akasha/core';
 import { type NewPasskey } from '../src/directory';
-import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 import { d1DirectoryStoreOf } from '../src/adapters/d1-directory-store';
 

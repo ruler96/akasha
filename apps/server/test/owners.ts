@@ -2,6 +2,7 @@ import {
   DEFAULT_LOCALE,
   DEFAULT_OWNER_EDGE_CEILING,
   DEFAULT_TIME_ZONE,
+  instantOf,
   LocaleSource,
   ownerLanguageOf,
   systemClock,
@@ -9,7 +10,6 @@ import {
   type UserLocale,
 } from '@akasha/core';
 import { env } from 'cloudflare:test';
-import { instantOf } from '../src/time';
 import { SoftwareAuthenticator } from './software-authenticator';
 
 export type TestOwner = { ownerId: string; authenticator: SoftwareAuthenticator };

@@ -2,17 +2,18 @@ import {
   addDays,
   AgentRole,
   boxScopeOf,
+  connectionBoxStateOf,
+  DEFAULT_LOCALE,
+  EMBEDDING_SPEND_CAP_REASON,
+  instantOf,
   localDayOf,
   nextLocalMidnightMilliseconds,
-  EMBEDDING_SPEND_CAP_REASON,
-  unembeddedSourceCount,
-  type SqlDatabase,
-  connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
   roleDescription,
   subtractDays,
-  DEFAULT_LOCALE,
   Tool,
+  type SqlDatabase,
+  unembeddedSourceCount,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -35,7 +36,7 @@ import {
 import { handoffBriefLineOf, handoffLiveSinceOf } from './handoffs';
 import { sweepExpiredAttachmentsOf } from './handoff-attachments';
 import { notImportedBriefLineOf, notImportedLiveSinceOf } from './not-imported';
-import { instantOf, todayIsoDate } from './time';
+import { todayIsoDate } from './time';
 
 function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);

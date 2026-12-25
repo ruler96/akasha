@@ -1,5 +1,4 @@
-import { MILLISECONDS_PER_DAY, NOT_IMPORTED_LIFETIME_DAYS, type Clock } from '@akasha/core';
-import { instantBefore } from './time';
+import { instantBefore, MILLISECONDS_PER_DAY, NOT_IMPORTED_LIFETIME_DAYS, type Clock } from '@akasha/core';
 import { NOT_IMPORTED_LINE_PREFIX, NOT_IMPORTED_PLURAL_NOUN, NOT_IMPORTED_SINGULAR_NOUN } from './constants';
 
 export function notImportedLiveSinceOf({ clock }: { clock: Clock }): string {

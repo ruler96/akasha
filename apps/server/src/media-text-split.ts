@@ -1,27 +1,28 @@
 import {
   assessIntake,
-  isCsvOf,
   completeUtf8LengthOf,
   Divergence,
   holdReasonOf,
+  instantOf,
+  isCsvOf,
   KeyRejectedVerificationError,
   MediaJobStatus,
   RejectedVerificationError,
+  sanitizeTextOf,
   segmentsOf,
   SENSITIVITY_ORDER,
   SplitPhase,
-  type SplitProgress,
-  sanitizeTextOf,
   takeTextPartsOf,
   TEXT_LINE_BREAK,
   textPartTitleOf,
-  verifierDivergences,
-  type DueMediaJob,
-  type SourceTextRow,
   type Clock,
+  type DueMediaJob,
   type Random,
+  type SourceTextRow,
+  type SplitProgress,
   type VerificationDecision,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  verifierDivergences,
 } from '@akasha/core';
 import type { RoleContext } from './context';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
@@ -39,7 +40,6 @@ import {
   MEDIA_TEXT_WINDOW_BYTES,
 } from './constants';
 import { sha256Hex } from './sha256-hex';
-import { instantOf } from './time';
 
 export enum SplitOutcome {
   Continued = 'continued',

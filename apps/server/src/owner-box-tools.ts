@@ -1,4 +1,4 @@
-import { boxSlugSchema, AuditedTable, BOX_EXISTS_MESSAGE, Domain, Sensitivity, Tool } from '@akasha/core';
+import { AuditedTable, BOX_EXISTS_MESSAGE, boxSlugSchema, Domain, instantOf, Sensitivity, Tool } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -7,7 +7,6 @@ import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { boxView } from './box-tools';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { instantOf } from './time';
 
 const BOX_CREATED_DETAIL = 'box created';
 const BOX_RENAMED_DETAIL = 'box renamed';

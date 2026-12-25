@@ -3,9 +3,10 @@ import {
   CHUNK_KIND_JUDGE_PROMPT_VERSION,
   EdgeJobEvent,
   EdgeJobState,
+  instantOf,
+  nextEdgeJobStateOf,
   SubmissionRefusal,
   SubmissionStatus,
-  nextEdgeJobStateOf,
   submittedWindowsOf,
   type ChunkJudgment,
   type ChunkJudgmentRepository,
@@ -20,7 +21,6 @@ import {
 import type { ChunkEdgeSourceReader, EdgeWriter } from './chunk-edge-runner';
 import { submissionWindowsOf } from './edge-client-claim';
 import { EdgeClientRefusal, activeLeaseOf, leaseRefusalOf, leasedSourceOf } from './edge-client-lease';
-import { instantOf } from './time';
 
 export type EdgeClientSubmission = { jobId: number; leaseId: string; model: string; windows: SubmittedWindow[] };
 

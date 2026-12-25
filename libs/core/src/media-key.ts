@@ -17,3 +17,9 @@ export function ownerObjectsPrefixOf({ ownerId }: { ownerId: string }): string {
 export function handoffAttachmentKeyOf({ ownerId, handoffId, sha256 }: { ownerId: string; handoffId: number; sha256: string }): string {
   return `owners/${ownerId}/handoff/${handoffId}/${sha256}`;
 }
+
+const MEDIA_PREPARATION_INSTANCE_SEPARATOR = ':';
+
+export function preparationInstanceNameOf({ ownerId, sha256 }: { ownerId: string; sha256: string }): string {
+  return `${ownerId}${MEDIA_PREPARATION_INSTANCE_SEPARATOR}${sha256}`;
+}

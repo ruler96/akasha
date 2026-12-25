@@ -1,8 +1,7 @@
-import { SubmissionRefusal, SubmissionStatus, type Clock, type EdgeJobRepository, type OwnerEdgeCeiling } from '@akasha/core';
+import { instantOf, SubmissionRefusal, SubmissionStatus, type Clock, type EdgeJobRepository, type OwnerEdgeCeiling } from '@akasha/core';
 import { activeLeaseOf, leasedSourceOf, type EdgeClientRefusal } from './edge-client-lease';
 import { submissionWindowsOf, type ClaimedEdgeWindow } from './edge-client-claim';
 import type { ChunkEdgeSourceReader } from './chunk-edge-runner';
-import { instantOf } from './time';
 
 export type EdgeClientWindowOutcome =
   | { status: SubmissionStatus.Refused; refusal: EdgeClientRefusal | SubmissionRefusal }

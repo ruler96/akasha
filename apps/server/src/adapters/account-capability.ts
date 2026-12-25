@@ -1,12 +1,14 @@
 import {
   connectionBoxStateOf,
+  instantOf,
+  redirectHostOf,
   type AgentRole,
+  type ChunkKind,
   type Clock,
   type ConnectionBoxSelection,
   type ConnectionBoxState,
   type OAuthGrant,
   type OAuthProviderPort,
-  type ChunkKind,
   type RelationshipReview,
   type Sensitivity,
 } from '@akasha/core';
@@ -17,8 +19,6 @@ import type { DirectoryStore } from '../directory';
 import { type AccountCapabilityPort, type Connection, type PasskeyListing, PasskeyRevocation } from '../capabilities';
 
 import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from '../grants';
-import { redirectHostOf } from '../redirect-confirmation';
-import { instantOf } from '../time';
 
 type AccountContext = {
   ownerId: string;

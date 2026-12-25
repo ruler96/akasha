@@ -4,9 +4,8 @@ import {
   constantOwnerTimeZoneOf,
   DEFAULT_OWNER_EDGE_CEILING,
   Domain,
-  type ExtractedText,
   ExtractionOutcome,
-  type LinkableMedia,
+  instantOf,
   MEDIA_DOCUMENT_MAX_BYTES,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_PDF_TEXT_CEILING_BYTES,
@@ -15,12 +14,14 @@ import {
   MediaKind,
   MediaPreparationStatus,
   MediaRenderer,
-  type MediaTextExtractor,
   MediaType,
   Sensitivity,
   systemClock,
   textPartTitleOf,
   Tool,
+  type ExtractedText,
+  type LinkableMedia,
+  type MediaTextExtractor,
   type WriteOperation,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -39,7 +40,7 @@ import {
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
-import { preparationInstanceNameOf } from '../src/brain-routing';
+import { preparationInstanceNameOf } from '@akasha/core';
 import type { RoleContext } from '../src/context';
 import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
@@ -64,7 +65,6 @@ import {
 } from '../src/media-preparation-port';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { extractorOf } from '../src/index';
-import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
 import { systemPause } from '../src/adapters/pause-adapter';
 import { testRandom } from './system-random';

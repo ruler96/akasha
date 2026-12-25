@@ -1,15 +1,15 @@
 import { sha256Hex } from './sha256-hex';
 import {
   assessIntake,
-  decisionOf,
   AuditedTable,
   DATABASE_FALSE,
+  decisionOf,
+  instantOf,
   isEligibleForChunkJudgment,
-  restrictedBoxFloorDivergence,
   queuedTextOf,
+  restrictedBoxFloorDivergence,
   segmentsOf,
   SENSITIVITY_ORDER,
-  verifierDivergences,
   type BoxRecord,
   type BoxRepository,
   type Domain,
@@ -18,11 +18,11 @@ import {
   type Sensitivity,
   type Tool,
   type WriteOperation,
+  verifierDivergences,
 } from '@akasha/core';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import type { RoleContext } from './context';
 import { classificationOperations, type ClassificationOutcome, type ReviewedClassification } from './intake';
-import { instantOf } from './time';
 
 export enum IntakeStatus {
   Rejected = 'rejected',

@@ -6,15 +6,16 @@ import {
   ExportRecordKind,
   IMPORT_BATCH_MAX_BYTES,
   importBatchBytes,
+  instantOf,
   joinExportTextParts,
   LEGACY_EXPORT_FORMAT_VERSION,
   recordSha256Of,
+  RESTORE_BATCH_MAX_RECORDS,
   restoreExternalReferences,
   restoreLegacyRecordSchema,
+  RestoreRecordConflictError,
   restoreRecordSchema,
   restoreTextPartSchema,
-  RESTORE_BATCH_MAX_RECORDS,
-  RestoreRecordConflictError,
   Tool,
   type AnyRestoreRecord,
   type ExportRecord,
@@ -30,7 +31,6 @@ import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { serverRecordDigest } from './sha256-hex';
-import { instantOf } from './time';
 
 const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has sources';
 const SUPPORTED_FORMAT_VERSIONS = [LEGACY_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION];

@@ -1,4 +1,13 @@
-import { AgentRole, DATABASE_TRUE, type BoxRecord, type Clock, type ConnectionBoxSelection, type Random } from '@akasha/core';
+import {
+  AgentRole,
+  DATABASE_TRUE,
+  instantAfter,
+  instantOf,
+  type BoxRecord,
+  type Clock,
+  type ConnectionBoxSelection,
+  type Random,
+} from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { APPROVAL_ROUTE_PREFIX, APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../constants';
 import type { ConnectionCapabilityPort } from '../capabilities';
@@ -12,7 +21,6 @@ import {
   type ConnectionSelectionStore,
   type SelectionResult,
 } from '../connection-selection';
-import { instantAfter, instantOf } from '../time';
 
 type ConnectionContext = {
   ownerId: string;
