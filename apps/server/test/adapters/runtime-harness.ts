@@ -1,5 +1,9 @@
 import { applyD1Migrations, createExecutionContext, env, runInDurableObject, SELF, waitOnExecutionContext } from 'cloudflare:test';
+import type { VerificationLanguage } from '@akasha/core';
 import type { BrainStore } from '../../src/brain-store';
+import { edgeExtractionIdentityOf } from '../../src/adapters/edge-extraction-adapter';
+import { systemPause } from '../../src/adapters/pause-adapter';
+import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
 import { d1ChallengeStoreOf } from '../../src/adapters/d1-challenge-store';
 import { d1DirectoryStoreOf } from '../../src/adapters/d1-directory-store';
 import { d1OwnerDeletionStoreOf } from '../../src/adapters/d1-owner-deletion-store';
@@ -8,7 +12,20 @@ import type { TestOwner } from '../owners';
 
 type BrainRun<Result> = (instance: BrainStore, state: DurableObjectState) => Result | Promise<Result>;
 
-export { createExecutionContext, env, waitOnExecutionContext };
+export { createExecutionContext, edgeExtractionIdentityOf, env, waitOnExecutionContext };
+
+function transportNeverCalledOf(): never {
+  throw new Error('estimating a cost never calls the transport');
+}
+
+export function estimatedVerificationCostUsd({ text, language }: { text: string; language: VerificationLanguage }): number {
+  return sourceVerifierOf({
+    key: null,
+    transportOf: transportNeverCalledOf,
+    pause: systemPause,
+    recordPaidCall: async () => undefined,
+  }).estimateCostUsd({ texts: [text], language });
+}
 
 export function workerFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   return SELF.fetch(input, init);

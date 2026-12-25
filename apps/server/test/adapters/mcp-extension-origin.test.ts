@@ -1,12 +1,12 @@
 import { AgentRole } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { describe, expect, it, vi } from 'vitest';
-import { ExtensionOrigin } from '../src/configuration';
-import { RESOURCE_ROUTE } from '../src/constants';
-import { HttpHeader, HttpStatus } from '../src/enums';
-import { obtainToken, ORIGIN_ADDRESS, PROTOCOL_HEADERS, RESOURCE_ADDRESS } from './client';
-import { primaryOwner } from './owners';
-import { workerFetch } from './adapters/runtime-harness';
+import { ExtensionOrigin } from '../../src/configuration';
+import { RESOURCE_ROUTE } from '../../src/constants';
+import { HttpHeader, HttpStatus } from '../../src/enums';
+import { obtainToken, ORIGIN_ADDRESS, PROTOCOL_HEADERS, RESOURCE_ADDRESS } from '../client';
+import { primaryOwner } from '../owners';
+import { workerFetch } from './runtime-harness';
 
 const EXTENSION_ORIGIN = `${ExtensionOrigin.Prefix}abcdefghijklmnopabcdefghijklmnop`;
 const LOCALHOST_ORIGIN = 'http://localhost:8787';

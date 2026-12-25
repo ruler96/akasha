@@ -1,5 +1,5 @@
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+
 import {
   ownerLanguageOf,
   constantOwnerEdgeCeilingOf,
@@ -59,6 +59,7 @@ import {
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { TEST_USER_LOCALE } from './owners';
+import { edgeExtractionIdentityOf } from './adapters/runtime-harness';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -93,7 +94,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     splitRepository: sqlSplitRepository({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
-    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
+    edgeJobIdentity: edgeExtractionIdentityOf(),
     edgeSources: sqlEdgeSourceCatalog({ database }),
     entityRepository: sqlEntityRepository({ database }),
     unifiedEntityRepository: sqlUnifiedEntityRepository({ database }),

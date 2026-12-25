@@ -5,7 +5,7 @@ import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError,
 import { queryBrain, withBrain } from './brain';
 import { defaultBoxIdOf } from './default-boxes';
 import { primaryOwner } from './owners';
-import { RENDEZVOUS_MARKER } from './typesafe-fake';
+import { RENDEZVOUS_MARKER } from './adapters/verifier-fake';
 import { armSqlErrorCause } from './worker-entry';
 
 type Row = Record<string, unknown>;

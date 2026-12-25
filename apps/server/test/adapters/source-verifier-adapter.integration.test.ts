@@ -18,7 +18,7 @@ import { queryBrain } from '../brain';
 import { primaryOwner } from '../owners';
 import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
 import { verifierKeyOf } from '../../src/verifier-key';
-import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../typesafe-fake';
+import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
 
 type Registration = { sourceId: string; divergences: string[] };
 

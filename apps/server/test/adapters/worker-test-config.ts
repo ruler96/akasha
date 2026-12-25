@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
-import { answerFakeTypeSafe } from '../typesafe-fake';
+import { answerFakeTypeSafe } from './verifier-fake';
 
 const MIGRATIONS_PATH = fileURLToPath(new URL('../../migrations', import.meta.url));
 

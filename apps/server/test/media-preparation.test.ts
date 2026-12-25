@@ -22,7 +22,7 @@ import {
   type MediaTextExtractor,
   type WriteOperation,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from '../src/tool-registrar';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -1092,7 +1092,7 @@ describe('extraction_status preparesMedia', () => {
           notImportedOffset: number;
         }) => Promise<{ content: { text: string }[] }>,
       ) => handlers.set(name, handler),
-    } as unknown as McpServer;
+    } as unknown as ToolServer;
     registerOwnerMediaTools({
       server,
       context: {

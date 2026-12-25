@@ -1,5 +1,5 @@
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,
@@ -46,6 +46,7 @@ import type { ConnectionCapability } from '../src/adapters/connection-capability
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import type { TestRepositories } from './brain';
 import { TEST_USER_LOCALE } from './owners';
+import { edgeExtractionIdentityOf } from './adapters/runtime-harness';
 
 export const INTAKE_MODEL = 'test-model';
 
@@ -92,7 +93,7 @@ export function intakeRoleContextOf({
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
-    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
+    edgeJobIdentity: edgeExtractionIdentityOf(),
     edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     handoffAttachmentRepository: sqlHandoffAttachmentRepository({ database }),
