@@ -19,6 +19,8 @@ export function oversizedRegistrationDescriptionOf({ clientMetadata }: { clientM
   return REGISTRATION_LIMITS_TEXT;
 }
 
+export type RegistrationRejectionOf = typeof oversizedRegistrationDescriptionOf;
+
 function limiterFor({ request, limiters }: { request: Request; limiters: ServerLimiters }): RateLimiter | null {
   if (request.method !== HttpMethod.Post) return null;
   const pathname = new URL(request.url).pathname;
