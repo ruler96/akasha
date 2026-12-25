@@ -1,4 +1,4 @@
-import { JEV_CALL_ESTIMATED_COST_USD, JEV_INPUT_PRICE_PER_MILLION_USD } from '@akasha/jev-client';
+import { JEV_CALL_ESTIMATED_COST_USD } from '@akasha/jev-client';
 import { JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import {
   constantOwnerTimeZoneOf,
@@ -11,7 +11,6 @@ import {
   ProviderFailureKind,
   systemClock,
   VERIFIER_UNAVAILABLE_MESSAGE,
-  tokensCostUsd,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledger';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
@@ -124,7 +123,7 @@ describe('sourceVerifierOf', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }))
       .mockResolvedValueOnce(new Response('{}', { status: STATUS_RATE_LIMITED }))
       .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK })) as unknown as typeof fetch;
-    const verdict = await sourceVerifierOf({
+    const verifier = sourceVerifierOf({
       pause: noPause,
       key: 'key',
       clock: systemClock,
@@ -133,13 +132,10 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async ({ costUsd }) => {
         recordedCosts.push(costUsd);
       },
-    }).verify({ text: TEXT, language: VerificationLanguage.Portuguese });
+    });
+    const verdict = await verifier.verify({ text: TEXT, language: VerificationLanguage.Portuguese });
     expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
-    expect(recordedCosts).toEqual([
-      JEV_CALL_ESTIMATED_COST_USD,
-      JEV_CALL_ESTIMATED_COST_USD,
-      tokensCostUsd({ tokenCount: 1, pricePerMillionUsd: JEV_INPUT_PRICE_PER_MILLION_USD }),
-    ]);
+    expect(recordedCosts).toEqual([JEV_CALL_ESTIMATED_COST_USD, JEV_CALL_ESTIMATED_COST_USD, verifier.costOfUsage({ inputTokens: 1 })]);
   });
 
   it('decides from the answers of a successful call', async () => {
