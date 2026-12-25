@@ -1,3 +1,4 @@
+import type { OAuthClientPort } from '@akasha/core';
 import {
   DISCARDING_SESSION_LOG,
   NotSignedInError,
@@ -16,7 +17,7 @@ import {
   type SessionLog,
   type StoredCredentials,
 } from '@akasha/core';
-import { MCP_ROUTE, EnvironmentVariable, HTTP_UNAUTHORIZED, oauthClientOf, TIMEOUT_ERROR_NAME, type Fetcher } from '@akasha/client';
+import { MCP_ROUTE, EnvironmentVariable, HTTP_UNAUTHORIZED, TIMEOUT_ERROR_NAME, type Fetcher } from '@akasha/client';
 import { BEARER_SCHEME, DEFAULT_URL, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
@@ -62,18 +63,18 @@ export async function hasSession({
   return (await keychain.read({ host: new URL(origin).host })) !== null;
 }
 
-export function sessionFromEnvironment({ environment }: { environment: Environment }): Session {
+export function sessionFromEnvironment({ environment, oauthClient }: { environment: Environment; oauthClient: OAuthClientPort }): Session {
   return {
-    serverUrl: oauthClientOf().resourceOf({
-      origin: oauthClientOf().originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }),
+    serverUrl: oauthClient.resourceOf({
+      origin: oauthClient.originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }),
     }),
     token: requiredVariable({ environment, variable: EnvironmentVariable.Token }),
   };
 }
 
-export function originOfEnvironment({ environment }: { environment: Environment }): string {
+export function originOfEnvironment({ environment, oauthClient }: { environment: Environment; oauthClient: OAuthClientPort }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.Url })) return DEFAULT_URL;
-  return oauthClientOf().originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
+  return oauthClient.originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
 }
 
 export function keychainServiceOfEnvironment({ environment }: { environment: Environment }): string {
@@ -90,15 +91,13 @@ function isRequestTimeout({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.name === TIMEOUT_ERROR_NAME;
 }
 
-function transportOf({ fetcher }: { fetcher: Fetcher }): SessionTransport {
+function transportOf({ oauthClient, fetcher }: { oauthClient: OAuthClientPort; fetcher: Fetcher }): SessionTransport {
   return {
     refreshTokens: (input) =>
-      oauthClientOf()
-        .refreshTokens({ ...input, fetcher })
-        .catch((error: unknown) => {
-          if (!isRequestTimeout({ error })) throw error;
-          throw new RequestTimedOutError({ cause: error });
-        }),
+      oauthClient.refreshTokens({ ...input, fetcher }).catch((error: unknown) => {
+        if (!isRequestTimeout({ error })) throw error;
+        throw new RequestTimedOutError({ cause: error });
+      }),
   };
 }
 
@@ -121,6 +120,7 @@ export async function authorizedSession({
   credentials,
   keychain,
   lock,
+  oauthClient,
   fetcher,
   clock,
   attempts = DISCARDING_SESSION_LOG,
@@ -128,12 +128,13 @@ export async function authorizedSession({
   credentials: StoredCredentials;
   keychain: Keychain;
   lock: SessionLock;
+  oauthClient: OAuthClientPort;
   fetcher: Fetcher;
   clock: () => number;
   attempts?: SessionLog;
 }): Promise<OpenedSession> {
   const authorization = await withFailuresOf(
-    openAuthorizedSession({ credentials, keychain, lock, transport: transportOf({ fetcher }), clock, attempts }),
+    openAuthorizedSession({ credentials, keychain, lock, transport: transportOf({ oauthClient, fetcher }), clock, attempts }),
   );
 
   function send({
@@ -164,6 +165,7 @@ export async function openSession({
   origin,
   keychain,
   lock,
+  oauthClient,
   fetcher,
   clock,
   attempts = DISCARDING_SESSION_LOG,
@@ -172,14 +174,15 @@ export async function openSession({
   origin: string;
   keychain: Keychain;
   lock: SessionLock;
+  oauthClient: OAuthClientPort;
   fetcher: Fetcher;
   clock: () => number;
   attempts?: SessionLog;
 }): Promise<OpenedSession> {
   if (hasEnvironmentToken({ environment })) {
-    return { session: sessionFromEnvironment({ environment }), fetcher };
+    return { session: sessionFromEnvironment({ environment, oauthClient }), fetcher };
   }
   const credentials = await keychain.read({ host: new URL(origin).host });
   if (credentials === null) throw new CommandFailure({ key: OutputTextKey.NotSignedIn, values: {} });
-  return authorizedSession({ credentials, keychain, lock, fetcher, clock, attempts });
+  return authorizedSession({ credentials, keychain, lock, oauthClient, fetcher, clock, attempts });
 }

@@ -1,4 +1,4 @@
-import { EnvironmentVariable, recordsOfKind, type Fetcher, type ExportedRecord } from '@akasha/client';
+import { EnvironmentVariable, recordsOfKind, type Fetcher, type ExportedRecord, oauthClientOf } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
@@ -605,13 +605,19 @@ describe('command line and session', () => {
 
   it('takes the server address and token from the environment and refuses a missing one', () => {
     const environment = fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL, [EnvironmentVariable.Token]: TOKEN } });
-    expect(sessionFromEnvironment({ environment })).toEqual(SESSION);
-    expect(() => sessionFromEnvironment({ environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL } }) })).toThrow(
-      'AKASHA_TOKEN is not set',
-    );
-    expect(() => sessionFromEnvironment({ environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Token]: TOKEN } }) })).toThrow(
-      'AKASHA_URL is not set',
-    );
+    expect(sessionFromEnvironment({ environment, oauthClient: oauthClientOf() })).toEqual(SESSION);
+    expect(() =>
+      sessionFromEnvironment({
+        environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL } }),
+        oauthClient: oauthClientOf(),
+      }),
+    ).toThrow('AKASHA_TOKEN is not set');
+    expect(() =>
+      sessionFromEnvironment({
+        environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Token]: TOKEN } }),
+        oauthClient: oauthClientOf(),
+      }),
+    ).toThrow('AKASHA_URL is not set');
   });
 });
 

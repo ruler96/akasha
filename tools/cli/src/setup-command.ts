@@ -15,6 +15,7 @@ import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandRunner } from '@akasha/core';
 import { Command } from './constants';
 import type { Keychain } from '@akasha/core';
+import type { OAuthClientPort } from '@akasha/core';
 import { runLogin } from './login-command';
 import { hasSession, openSession } from './session';
 import type { SessionLock } from '@akasha/core';
@@ -111,6 +112,7 @@ export async function runSetup({
   lock,
   clock,
   fetcher,
+  oauthClient,
   environment,
   isInteractive,
   openBrowser,
@@ -127,6 +129,7 @@ export async function runSetup({
   lock: SessionLock;
   clock: () => number;
   fetcher: Fetcher;
+  oauthClient: OAuthClientPort;
   environment: Environment;
   isInteractive: boolean;
   openBrowser: (target: { address: string }) => Promise<void>;
@@ -141,6 +144,6 @@ export async function runSetup({
   const origin = oauthClientOf().originOfAddress({ address: url });
   if (!(await hasSession({ environment, origin, keychain })))
     await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, locale, startCallback, random, digest });
-  const opened = await openSession({ environment, origin, keychain, lock, fetcher, clock });
+  const opened = await openSession({ environment, origin, keychain, lock, oauthClient, fetcher, clock });
   whoamiLines({ whoami: await fetchWhoami({ brain: connectBrain(opened) }) }).forEach(announce);
 }

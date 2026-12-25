@@ -16,7 +16,7 @@ import {
   nodePauseOf,
   nodeRetryAdapters,
 } from './adapters/node-adapters';
-import { providerFetcherOf } from '@akasha/client';
+import { oauthClientOf, providerFetcherOf } from '@akasha/client';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
@@ -53,6 +53,7 @@ const keychain = createKeychain({
 });
 const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
 const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
+const oauthClient = oauthClientOf();
 const newProviderFetcher = () => providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() });
 const VERSION_FLAG = '--version';
 
@@ -70,6 +71,7 @@ async function announceUsageOf({ command }: { command: string | undefined }): Pr
     lock: processLock,
     attempts: processSessionLog,
     newProviderFetcher,
+    oauthClient,
   });
   process.stdout.write(`${usageOfCommand({ command, locale })}\n`);
 }
@@ -113,6 +115,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
     lock: processLock,
     attempts: processSessionLog,
     newProviderFetcher,
+    oauthClient,
   });
   const finished = await runWithProgress({
     locale,
@@ -136,6 +139,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
           lock: processLock,
           attempts: processSessionLog,
           newProviderFetcher,
+          oauthClient,
           locale,
         })),
         preparation,
@@ -164,6 +168,7 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
     lock: processLock,
     attempts: processSessionLog,
     newProviderFetcher,
+    oauthClient,
   });
   const manifest = await runWithProgress({
     locale,
@@ -183,6 +188,7 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
           lock: processLock,
           attempts: processSessionLog,
           newProviderFetcher,
+          oauthClient,
           locale,
         })),
         ...exportArguments,
@@ -218,6 +224,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
     lock: processLock,
     attempts: processSessionLog,
     newProviderFetcher,
+    oauthClient,
   });
   const report = await runWithProgress({
     locale,
@@ -251,6 +258,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
             lock: processLock,
             attempts: processSessionLog,
             newProviderFetcher,
+            oauthClient,
             temporaryParent,
           });
     },
@@ -271,6 +279,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
     lock: processLock,
     attempts: processSessionLog,
     newProviderFetcher,
+    oauthClient,
   });
   if (argv.includes(RETRY_FAILED_FLAG)) {
     const { retried } = await runWithProgress({
@@ -291,6 +300,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
             lock: processLock,
             attempts: processSessionLog,
             newProviderFetcher,
+            oauthClient,
             locale,
           })),
           progress,
@@ -317,6 +327,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
           lock: processLock,
           attempts: processSessionLog,
           newProviderFetcher,
+          oauthClient,
           locale,
         })),
         progress,
@@ -338,6 +349,7 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
     lock: processLock,
     attempts: processSessionLog,
     newProviderFetcher,
+    oauthClient,
   });
   const report = await runWithProgress({
     locale,
@@ -357,6 +369,7 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
           lock: processLock,
           attempts: processSessionLog,
           newProviderFetcher,
+          oauthClient,
           locale,
         })),
         boxSlug,
@@ -382,6 +395,7 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
     lock: processLock,
     attempts: processSessionLog,
     newProviderFetcher,
+    oauthClient,
   });
   const report = await runWithProgress({
     locale,
@@ -401,6 +415,7 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
           lock: processLock,
           attempts: processSessionLog,
           newProviderFetcher,
+          oauthClient,
           locale,
         })),
         toBox,
@@ -438,6 +453,7 @@ async function main(): Promise<void> {
       lock: processLock,
       attempts: processSessionLog,
       newProviderFetcher,
+      oauthClient,
       temporaryParent,
       pause: nodePauseOf(),
     });
@@ -454,6 +470,7 @@ async function main(): Promise<void> {
       lock: processLock,
       attempts: processSessionLog,
       newProviderFetcher,
+      oauthClient,
       startCallback: startCallbackServer,
       digest: recordDigest,
     });
@@ -469,6 +486,7 @@ async function main(): Promise<void> {
       lock: processLock,
       attempts: processSessionLog,
       newProviderFetcher,
+      oauthClient,
     });
   if (command === Command.Whoami)
     return whoamiCommand({
@@ -483,6 +501,7 @@ async function main(): Promise<void> {
       lock: processLock,
       attempts: processSessionLog,
       newProviderFetcher,
+      oauthClient,
     });
   if (command === Command.Setup)
     return setupCommand({
@@ -497,6 +516,7 @@ async function main(): Promise<void> {
       lock: processLock,
       attempts: processSessionLog,
       newProviderFetcher,
+      oauthClient,
       startCallback: startCallbackServer,
       digest: recordDigest,
     });
@@ -505,7 +525,7 @@ async function main(): Promise<void> {
 
 main().catch(async (error: unknown) => {
   process.stderr.write(
-    `${await failureOutputOf({ error, userLocaleOf: () => processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock: processLock, attempts: processSessionLog, newProviderFetcher }) })}\n`,
+    `${await failureOutputOf({ error, userLocaleOf: () => processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock: processLock, attempts: processSessionLog, newProviderFetcher, oauthClient }) })}\n`,
   );
   process.exit(FAILURE_EXIT_CODE);
 });
