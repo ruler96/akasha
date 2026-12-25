@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import type { ServerConfiguration, ServerDatabase } from '../script-ports';
+import type { ServerConfiguration, ServerDatabase } from '../../src/types/script-ports.types';
 
 const CONFIGURATION_PATH = 'wrangler.toml';
 const DIRECTORY_BINDING = 'DIRECTORY';

@@ -9,12 +9,12 @@ import {
   targetOfEntity,
   Tool,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import type { ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { MAX_RESULTS_LIMIT, MODEL_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH, URL_MAX_LENGTH } from './constants';
-import type { RoleContext } from './context';
+import type { RoleContext } from './types/context.types';
 import { resolveEntity } from './entities';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { proposedRelationshipOf } from './intake';

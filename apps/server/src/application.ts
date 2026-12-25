@@ -1,6 +1,7 @@
 import { type Clock, type OAuthProviderPort, type Random, type TimingSafeComparer } from '@akasha/core';
 import { handleAuthorization } from './authorization';
-import { openBrain, type OpenBrain } from './brain-routing';
+import { openBrain } from './brain-routing';
+import type { OpenBrain } from './types/brain-routing.types';
 import { handleConnectionApproval } from './connection-approval';
 import {
   APPROVAL_ROUTE_PREFIX,
@@ -25,7 +26,8 @@ import { admitRegistration } from './registration';
 import { boundedRequestOf } from './request-body';
 import { isOwnerRateLimited } from './request-guards';
 import { textResponse } from './responses';
-import type { ServerPorts } from './server-ports';
+import type { ServerPorts } from './types/server-ports.types';
+import type { OAuthRouteInput, OAuthRoutes, OAuthServer, OAuthServerInput } from './types/application.types';
 
 const UNAUTHORIZED_TEXT = 'Unauthorized';
 const BEARER_CHALLENGE = 'Bearer';
@@ -33,21 +35,6 @@ const NOT_FOUND_TEXT = 'Not found';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const MCP_RATE_LIMIT_WINDOW_SECONDS = 60;
 const PAYLOAD_TOO_LARGE_TEXT = 'Payload too large';
-
-type OAuthRouteInput = { request: Request; oauth: OAuthProviderPort; props: unknown };
-
-type OAuthRoutes = {
-  resource: (input: OAuthRouteInput) => Promise<Response>;
-  media: (input: OAuthRouteInput) => Promise<Response>;
-  defaultRoute: (input: { request: Request; oauth: OAuthProviderPort }) => Promise<Response>;
-};
-
-export type OAuthServerInput = { resource: string; origin: string; routes: OAuthRoutes };
-
-export type OAuthServer = {
-  oauth: OAuthProviderPort;
-  serve: (request: Request, executionContext: ExecutionContext) => Promise<Response>;
-};
 
 type RouteContext = { ports: ServerPorts; clock: Clock; random: Random; timingSafeComparer: TimingSafeComparer };
 

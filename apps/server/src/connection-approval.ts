@@ -10,20 +10,21 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import type { ApprovalRecord } from './connection-selection';
+import type { ApprovalRecord } from './types/connection-selection.types';
 import { APPROVAL_ROUTE_PREFIX } from './constants';
 
 import { requestLocaleOf } from './request-locale';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
-import { grantIdentityOf, type GrantIdentity } from './grants';
+import { grantIdentityOf } from './grants';
+import type { GrantIdentity } from './types/grants.types';
 import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
 import { authenticationResponseSchema } from './passkey-schemas';
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
-import type { ServerPorts } from './server-ports';
-import type { ServerStores } from './server-stores';
+import type { ServerPorts } from './types/server-ports.types';
+import type { ServerStores } from './types/server-stores.types';
 
 enum ApprovalStep {
   Options = 'options',

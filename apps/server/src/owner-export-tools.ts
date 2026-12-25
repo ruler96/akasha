@@ -1,10 +1,10 @@
 import { CURRENT_EXPORT_FORMAT, exportPage, Tool } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import type { ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { EXPORT_CURSOR_MAX_LENGTH, EXPORT_DEFAULT_LIMIT, EXPORT_MAX_LIMIT, EXPORT_PAGE_BYTE_BUDGET } from './constants';
-import type { RoleContext } from './context';
+import type { RoleContext } from './types/context.types';
 import { compactResultWithSource } from './envelope';
 
 type OwnerExportToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'exportRepository' | 'scope'>;

@@ -40,7 +40,7 @@ import {
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
-import type { RoleContext } from '../src/context';
+import type { RoleContext } from '../src/types/context.types';
 import type { ConnectionCapability } from '../src/adapters/connection-capability';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import type { TestRepositories } from './adapters/brain';

@@ -1,5 +1,5 @@
 import { ChunkKind, constantOwnerIgnoredChunkKindsOf, DEFAULT_IGNORED_CHUNK_KINDS, type OwnerIgnoredChunkKinds } from '@akasha/core';
-import type { JudgmentPolicyMemory } from '../src/chunk-edge-runner';
+import type { JudgmentPolicyMemory } from '../src/types/chunk-edge-runner.types';
 import { EDGE_JUDGMENT_POLICY_KEY, OWNER_IGNORED_CHUNK_KINDS_KEY, OWNER_IGNORED_CHUNK_KINDS_UNKNOWN_MESSAGE } from '../src/constants';
 
 export const FAKE_PROMPT_VERSION = 'v1';

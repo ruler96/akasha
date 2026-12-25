@@ -25,6 +25,7 @@ import {
   type UnifiedEntityNames,
   type WriteOperation,
 } from '@akasha/core';
+import type { EnsuredEntities } from './types/entities.types';
 
 function preferredNameOf({ names, boxId }: { names: UnifiedEntityName[]; boxId: number | null }): UnifiedEntityName | undefined {
   const [best] = [...names].sort((left, right) => {
@@ -180,8 +181,6 @@ async function aliasMatchesOf({
     .flat()
     .filter((match, index, all) => all.findIndex((other) => other.entityId === match.entityId && other.boxId === match.boxId) === index);
 }
-
-export type EnsuredEntities = { operations: WriteOperation[]; targets: Map<string, EntityTarget> };
 
 export async function ensureEntities({
   entities,

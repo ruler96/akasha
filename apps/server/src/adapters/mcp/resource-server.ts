@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/server';
-import type { ResourceServer } from '../../resources';
+import type { ResourceServer } from '../../types/resources.types';
 
 export function mcpResourceServerOf({ server }: { server: McpServer }): ResourceServer {
   return {

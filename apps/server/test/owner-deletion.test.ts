@@ -6,7 +6,7 @@ import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '..
 import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
 import { mediaBlobStoreOf } from '../src/adapters/media-blob-store';
 import { serverStoresOf } from '../src/adapters/server-stores';
-import type { ServerStores } from '../src/server-stores';
+import type { ServerStores } from '../src/types/server-stores.types';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import { ownerDeletionStoreOf } from '../src/adapters/owner-deletion-store';
 import { oauthStateStoreOf } from '../src/adapters/owner-deletion-stores';

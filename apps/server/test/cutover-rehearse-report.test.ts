@@ -13,11 +13,8 @@ import {
   relationsOf,
   reportLinesOf,
   windowedOriginsWithoutVersionOf,
-  type ExportCounts,
-  type KindCounts,
-  type RehearsalDatabase,
-  type RehearsalResult,
 } from '../scripts/cutover-rehearse-report';
+import type { ExportCounts, KindCounts, RehearsalDatabase, RehearsalResult } from '../src/types/cutover-rehearse-report.types';
 
 const MAIN_COUNTS: ExportCounts = {
   [ExportRecordKind.Entity]: 4,

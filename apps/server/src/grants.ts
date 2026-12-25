@@ -1,9 +1,8 @@
 import { AgentRole, OAuthErrorKind, OAuthPortError, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
 import { z } from 'zod';
 import { CONNECTIONS_LIMIT } from './constants';
-import type { ConnectionSelectionStore } from './connection-selection';
-
-export type GrantIdentity = { clientName: string | null; role: AgentRole };
+import type { ConnectionSelectionStore } from './types/connection-selection.types';
+import type { GrantIdentity } from './types/grants.types';
 
 const grantMetadataSchema = z.object({ role: z.enum(AgentRole) });
 
@@ -65,9 +64,3 @@ export class GrantStoreError extends Error {
     this.failure = failure;
   }
 }
-
-type GrantTokenIds = { refreshTokenId?: string; previousRefreshTokenId?: string };
-
-export type GrantStore = {
-  refreshTokenIdsOf: (input: { ownerId: string; grantId: string }) => Promise<GrantTokenIds | null>;
-};

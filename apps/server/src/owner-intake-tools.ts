@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { INTAKE_DUPLICATE_DEFAULT_LIMIT, INTAKE_DUPLICATE_MAX_LIMIT } from './constants';
-import type { RoleContext } from './context';
+import type { RoleContext } from './types/context.types';
 import { simpleResult } from './envelope';
-import type { ToolServer } from './tool-registrar';
+import type { ToolServer } from './types/tool-registrar.types';
 
 function sourceMembersOf({ groups }: { groups: DuplicateSourceGroup[] }): number {
   return groups.reduce((total, group) => total + group.sourceIds.length, 0);

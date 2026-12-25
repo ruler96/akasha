@@ -1,4 +1,4 @@
-import type { ServerEnvironment } from '../server-environment';
+import type { ServerEnvironment } from '../types/server-environment.types';
 
 enum ConfigKey {
   PublicOrigin = 'PUBLIC_ORIGIN',

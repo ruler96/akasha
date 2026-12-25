@@ -1,5 +1,5 @@
 import type { DueMediaJob, LinkableMedia, WriteOperation } from '@akasha/core';
-import type { RenditionRepositories } from './media-renditions';
+import type { RenditionRepositories } from './types/media-renditions.types';
 
 export async function linkAttachmentOperationsOf({
   repositories,

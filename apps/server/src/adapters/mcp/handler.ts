@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { createMcpHandler } from 'agents/mcp/server';
 import { SERVER_INSTRUCTIONS, TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from '../../constants';
-import type { ToolsServerPorts } from '../../tools-server';
+import type { ToolsServerPorts } from '../../types/tools-server.types';
 import { mcpPromptServerOf } from './prompt-server';
 import { mcpResourceServerOf } from './resource-server';
 import { mcpToolServerOf } from './tool-server';

@@ -56,11 +56,11 @@ import {
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   testSupportViolationsOf,
-  type Violation,
   vendorNameViolationsOf,
   ratchetOwnerOf,
   vendorVocabularyViolationsOf,
 } from '../src/rules';
+import type { Violation } from '../src/types/rules.types';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');

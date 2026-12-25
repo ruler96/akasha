@@ -32,7 +32,8 @@ import {
   sendWithRefreshOf,
   UnauthorizedRequestError,
 } from './cutover-rehearse-input';
-import { issueOwnerTokens, refreshOwnerTokensInto, type OwnerTokens } from './owner-tokens';
+import { issueOwnerTokens, refreshOwnerTokensInto } from './owner-tokens';
+import type { OwnerTokens } from '../src/types/owner-tokens.types';
 
 enum ScriptFlag {
   Export = '--export',

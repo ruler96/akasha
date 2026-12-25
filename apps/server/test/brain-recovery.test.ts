@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bookmarkBrainOf, restoreBrainOf, type RecoveryBrain, type RecoveryEvent, type RecoveryEvents } from '../src/brain-recovery';
+import { bookmarkBrainOf, restoreBrainOf } from '../src/brain-recovery';
+import type { RecoveryBrain, RecoveryEvent, RecoveryEvents } from '../src/types/brain-recovery.types';
 import { BRAIN_RESTART_REASON } from '../src/constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus } from '../src/enums';
 

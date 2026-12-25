@@ -18,16 +18,7 @@ import {
 } from '@akasha/core';
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
 import { sha256Hex } from './sha256-hex';
-
-export type EdgeBacklog = {
-  enqueued: number;
-  alreadyQueued: number;
-  ineligible: number;
-  ineligibleByReason: Record<EdgeIneligibility, number>;
-  rejectedByReason: Record<EdgeRejectionReason, number>;
-  remaining: number;
-  byJudgedKind: Record<ChunkKind, KindVisibilityCounts>;
-};
+import type { EdgeBacklog } from './types/edge-backlog.types';
 
 type PendingBacklogSource = { sourceId: string; contentSha256: string };
 

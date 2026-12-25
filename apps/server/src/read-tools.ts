@@ -22,12 +22,12 @@ import {
   QUESTION_MAX_LENGTH,
   boxScopeOf,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import type { ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, SOURCE_NOT_FOUND_MESSAGE, TERM_MAX_LENGTH } from './constants';
-import type { RoleContext } from './context';
+import type { RoleContext } from './types/context.types';
 import { enrichmentHintsOf } from './enrichment-hints';
 import { ENTITY_NOT_FOUND_MESSAGE, resolveReadEntity } from './entities';
 import { searchRetryAfterSeconds } from './search-rate-limit';

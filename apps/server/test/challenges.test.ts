@@ -1,7 +1,8 @@
 import { testEnvironment } from './adapters/test-worker';
 import { AgentRole, systemClock } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { consumeChallenge, saveChallenge, type ChallengeRecord } from '../src/challenges';
+import { consumeChallenge, saveChallenge } from '../src/challenges';
+import type { ChallengeRecord } from '../src/types/challenges.types';
 import { challengeStoreOf } from '../src/adapters/challenge-store';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { ChallengeKind } from '../src/enums';

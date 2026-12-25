@@ -1,8 +1,8 @@
 import type { DurableBrainStore } from './durable-brain-store';
-import type { BrainStub } from '../brain-stub';
+import type { BrainStub } from '../types/brain-stub.types';
 import { preparationInstanceNameOf } from '../brain-routing';
 import { serverEnvironmentOf } from './environment';
-import type { BrainRouter } from '../server-ports';
+import type { BrainRouter } from '../types/server-ports.types';
 import type { PreparationDestroyer, PreparationInstance, PreparationRequester } from '../media-preparation-port';
 
 type PreparationNamespace = NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;

@@ -6,12 +6,8 @@ import {
   MEDIA_PREPARATION_IMAGE_MISSING_MESSAGE,
   MEDIA_PREPARATION_INSTANCE_SIZE,
 } from '../constants';
-import type {
-  MediaPreparationContainerPort,
-  MediaPreparationCore,
-  MediaPreparationCoreInput,
-  PreparationContainer,
-} from '../media-preparation-core';
+import type { MediaPreparationCore } from '../media-preparation-core';
+import type { MediaPreparationContainerPort, MediaPreparationCoreInput, PreparationContainer } from '../types/media-preparation-core.types';
 
 export function systemPreparationContainerOf({ container }: { container: Container }): PreparationContainer {
   return {

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { MediaType } from '@akasha/core';
+import type { TotalityEntry } from '../src/types/totality-fixtures.types';
 
 const MEBIBYTE = 1024 * 1024;
 const MARKER = 'EXTRATO DE TESTE';
@@ -23,8 +24,6 @@ const ANIMATED_GIF_SIZE = '320x240';
 const ANIMATED_GIF_RATE = 1;
 const COLORS_GIF_SECONDS = 1;
 const AAC_SECONDS = 20;
-
-export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
 
 function run({ directory, program, args }: { directory: string; program: string; args: string[] }): void {
   execFileSync(program, args, { cwd: directory, stdio: 'ignore' });

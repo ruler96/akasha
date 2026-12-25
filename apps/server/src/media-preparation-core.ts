@@ -9,18 +9,7 @@ import {
   MEDIA_PREPARATION_STATUS_PATH,
 } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
-
-export type PreparationContainer = {
-  readonly running: boolean;
-  start(): void;
-  setInactivityTimeout(milliseconds: number): Promise<void>;
-  destroy(): Promise<void>;
-  fetchPort(input: Request | string): Promise<Response>;
-};
-
-export type MediaPreparationCoreInput = { container: () => PreparationContainer | undefined; pause: Pause };
-
-export type MediaPreparationContainerPort = Pick<MediaPreparationCore, 'destroyInstance' | 'fetch'>;
+import type { MediaPreparationCoreInput, PreparationContainer } from './types/media-preparation-core.types';
 
 export class MediaPreparationCore {
   private readonly currentContainer: () => PreparationContainer | undefined;

@@ -23,8 +23,8 @@ import {
   type VerificationDecision,
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
-import type { RoleContext } from './context';
-import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
+import type { RoleContext } from './types/context.types';
+import type { MediaVerifier, ReadMedia } from './types/media-extraction-runner.types';
 import {
   MEDIA_CSV_HEADER_MAX_BYTES,
   MEDIA_CSV_HEADER_TOO_LONG_REASON,
@@ -40,6 +40,7 @@ import {
 } from './constants';
 import { sha256Hex } from './sha256-hex';
 import { instantOf } from './time';
+import type { TextSplitRepositories } from './types/media-text-split.types';
 
 export enum SplitOutcome {
   Continued = 'continued',
@@ -104,11 +105,6 @@ async function partVerificationOf({
 function nextAttemptAtOf({ clock }: { clock: Clock }): string {
   return new Date(clock.now() + MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS).toISOString();
 }
-
-export type TextSplitRepositories = Pick<
-  RoleContext,
-  'intakeRepository' | 'mediaJobRepository' | 'splitRepository' | 'unitOfWork' | 'verificationRepository'
->;
 
 export async function runTextSplitStep({
   repositories,

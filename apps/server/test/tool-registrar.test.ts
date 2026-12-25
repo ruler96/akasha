@@ -2,8 +2,10 @@ import { CONNECTION_SETUP_HINT } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { OWNER_SELECTION_LIMITED_MESSAGE, TEXT_RESPONSE_TYPE } from '../src/constants';
-import { errorResult, type ToolResult } from '../src/envelope';
-import { hintingToolServerOf, refusingToolServerOf, type ToolServer } from '../src/tool-registrar';
+import { errorResult } from '../src/envelope';
+import type { ToolResult } from '../src/types/envelope.types';
+import { hintingToolServerOf, refusingToolServerOf } from '../src/tool-registrar';
+import type { ToolServer } from '../src/types/tool-registrar.types';
 
 type RecordedHandler = (...parameters: never[]) => unknown;
 

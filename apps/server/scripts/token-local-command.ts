@@ -13,7 +13,7 @@ import { base64UrlOf } from '../src/base64-url';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { readFlagValue } from './flags';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
-import type { ServerDatabase } from './script-ports';
+import type { ServerDatabase } from '../src/types/script-ports.types';
 
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';

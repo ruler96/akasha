@@ -37,37 +37,14 @@ import {
 } from './constants';
 import { MEDIA_WRITE_FAILED_MESSAGE } from './constants';
 import { PreparationInstanceStatus } from './enums';
-import type { RoleContext } from './context';
+import type { RoleContext } from './types/context.types';
 import { linkAttachmentOperationsOf } from './media-attachments';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
 import { batchLinkOperationsOf, renditionPlanOf } from './media-renditions';
 import { bytesSha256Hex } from './sha256-hex';
 import { instantOf } from './time';
-
-export type PreparationRepositories = Pick<
-  RoleContext,
-  'intakeRepository' | 'mediaJobRepository' | 'mediaPreparationRepository' | 'splitRepository' | 'unitOfWork'
->;
-
-export type ReadMediaRange = ({
-  sha256,
-  offset,
-  length,
-}: {
-  sha256: string;
-  offset: number;
-  length: number;
-}) => Promise<ArrayBuffer | null>;
-
-export type WriteMedia = ({ sha256, mime, bytes }: { sha256: string; mime: string; bytes: ArrayBuffer }) => Promise<void>;
-
-export type PreparationEnvironment = {
-  port: MediaPreparationPort;
-  ownerId: string;
-  readRange: ReadMediaRange;
-  writeMedia: WriteMedia;
-};
+import type { PreparationEnvironment, PreparationRepositories, ReadMediaRange, WriteMedia } from './types/media-preparation-runner.types';
 
 export function readMediaRangeOf({ blobs }: { blobs: MediaBlobReader }): ReadMediaRange {
   return ({ sha256, offset, length }) => blobs.readRange({ sha256, offset, length });

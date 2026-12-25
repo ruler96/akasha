@@ -1,11 +1,14 @@
 import { ChunkKind, ExportRecordKind, KindVisibility, judgedKindCountsOf, type ChunkJudgmentTally } from '@akasha/core';
 import { z } from 'zod';
+import type {
+  ExportCounts,
+  KindCounts,
+  RehearsalDatabase,
+  RehearsalKind,
+  RehearsalResult,
+} from '../src/types/cutover-rehearse-report.types';
 
-export type RehearsalDatabase = { prepare(statement: string): { all(): unknown[]; get(): unknown } };
-
-export type ExportCounts = Partial<Record<ExportRecordKind, number>>;
-
-const REHEARSAL_KINDS = [
+export const REHEARSAL_KINDS = [
   ExportRecordKind.Entity,
   ExportRecordKind.EntityName,
   ExportRecordKind.EntityRedirect,
@@ -14,10 +17,6 @@ const REHEARSAL_KINDS = [
   ExportRecordKind.Fact,
   ExportRecordKind.Commitment,
 ] as const;
-
-type RehearsalKind = (typeof REHEARSAL_KINDS)[number];
-
-export type KindCounts = Record<RehearsalKind, number>;
 
 export enum RehearsalRelation {
   Entity = 'entity',
@@ -30,19 +29,6 @@ export enum RehearsalRelation {
   SharedEvidenceAcrossBoxes = 'shared_evidence_across_boxes',
   IgnoredEdges = 'ignored_edges',
 }
-
-export type RehearsalResult = {
-  before: KindCounts;
-  after: KindCounts;
-  crossBoxBefore: number;
-  crossBoxAfter: number;
-  ignoredBefore: number;
-  ignoredAfter: number;
-  ownedAcrossBoxesAfter: number;
-  sharedEvidenceAfter: number;
-  sameLabelAfter: number;
-  windowedWithoutVersion: number | null;
-};
 
 export const LEGACY_CROSS_BOX_STATEMENT = `SELECT (SELECT COUNT(*) FROM edge_origins e JOIN edges e2 ON e2.id = e.edge_id JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e2.box_id)
   + (SELECT COUNT(*) FROM edges e3 JOIN sources s3 ON s3.id = e3.source_id WHERE s3.box_id <> e3.box_id) AS total`;

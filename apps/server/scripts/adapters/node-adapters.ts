@@ -1,4 +1,4 @@
-import type { FileRunner } from '../script-ports';
+import type { FileRunner } from '../../src/types/script-ports.types';
 import { systemRandom } from '../../src/adapters/random-adapter';
 import { systemPasskeyAuthenticator } from '@akasha/software-authenticator';
 import type { Deadline, Environment, Pause, PasskeyAuthenticatorFactory, Random, Stopwatch } from '@akasha/core';

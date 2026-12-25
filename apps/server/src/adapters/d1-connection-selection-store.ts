@@ -7,7 +7,7 @@ import type {
   ConnectionSelectionStore,
   GrantSelection,
   SelectionSave,
-} from '../connection-selection';
+} from '../types/connection-selection.types';
 
 const SINGLE_CHANGE = 1;
 const UNCONSUMED = 0;

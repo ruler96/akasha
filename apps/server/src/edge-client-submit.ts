@@ -17,16 +17,11 @@ import {
   type SubmittedWindow,
   type UnitOfWork,
 } from '@akasha/core';
-import type { ChunkEdgeSourceReader, EdgeWriter } from './chunk-edge-runner';
+import type { ChunkEdgeSourceReader, EdgeWriter } from './types/chunk-edge-runner.types';
 import { submissionWindowsOf } from './edge-client-claim';
 import { EdgeClientRefusal, activeLeaseOf, leaseRefusalOf, leasedSourceOf } from './edge-client-lease';
 import { instantOf } from './time';
-
-export type EdgeClientSubmission = { jobId: number; leaseId: string; model: string; windows: SubmittedWindow[] };
-
-export type EdgeClientSubmitOutcome =
-  | { status: SubmissionStatus.Refused; refusal: EdgeClientRefusal | SubmissionRefusal }
-  | { status: SubmissionStatus.Accepted; state: EdgeJobState; savedEdgeCount: number; rejections: EdgeRejection[] };
+import type { EdgeClientSubmission, EdgeClientSubmitOutcome } from './types/edge-client-submit.types';
 
 function refusedOf({ refusal }: { refusal: EdgeClientRefusal | SubmissionRefusal }): EdgeClientSubmitOutcome {
   return { status: SubmissionStatus.Refused, refusal };

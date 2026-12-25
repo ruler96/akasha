@@ -25,11 +25,12 @@ import {
   type VerificationLanguage,
   type RelationshipReview,
 } from '@akasha/core';
-import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
-import type { VerificationFlight } from './context';
-import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
+import type { AccountCapabilityPort, ConnectionCapabilityPort } from './types/capabilities.types';
+import type { VerificationFlight } from './types/context.types';
+import type { BrainDependencies, MediaAlarmDependencies } from './types/brain-dependencies.types';
 import { edgeWriterOf } from './edge-entity-writer';
-import { runChunkEdgeSlice, type EdgeWriter } from './chunk-edge-runner';
+import { runChunkEdgeSlice } from './chunk-edge-runner';
+import type { EdgeWriter } from './types/chunk-edge-runner.types';
 import { edgeSourceReaderOf } from './edge-source-reader';
 import { sha256Hex } from './sha256-hex';
 import {
@@ -47,30 +48,14 @@ import {
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { mediaVerifierOf } from './media-verifier';
-import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
+import { readMediaOf, runExtractionSlice } from './media-extraction-runner';
+import type { MediaVerifier } from './types/media-extraction-runner.types';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
 import { registerToolsOf } from './tools-server';
 import { instantOf } from './time';
-
-export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
-
-type BrainStorage = {
-  getCurrentBookmark(): Promise<string>;
-  onNextSessionRestoreBookmark(bookmark: string): Promise<unknown>;
-  deleteAlarm(): Promise<void>;
-  deleteAll(): Promise<void>;
-  get<Value>(key: string): Promise<Value | undefined>;
-  put<Value>(key: string, value: Value): Promise<void>;
-  setAlarm(scheduledTimeMilliseconds: number): Promise<void>;
-};
-
-export type BrainRuntime = {
-  storage: BrainStorage;
-  abort(reason: string): void;
-  applySchema(): Promise<void>;
-};
+import type { BrainGrant, BrainRuntime } from './types/brain-core.types';
 
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
   return wakes.reduce<string | null>((earliest, wake) => {
@@ -95,24 +80,6 @@ function nextAlarmWakeOf({
   const retryWake = retryAtMilliseconds === null ? null : new Date(retryAtMilliseconds).toISOString();
   return earliestWakeOf({ wakes: [extractionWake, retryWake] });
 }
-
-export type BrainPort = Pick<
-  BrainCore,
-  | 'reachableSlugs'
-  | 'bookmark'
-  | 'armRestore'
-  | 'restart'
-  | 'deleteAll'
-  | 'countSources'
-  | 'mediaSha256s'
-  | 'registerMedia'
-  | 'scheduleMediaExtraction'
-  | 'runMediaExtractionSlice'
-  | 'runEdgeExtractionSlice'
-  | 'scheduleSourceVectors'
-  | 'alarm'
-  | 'serveMcp'
->;
 
 export class BrainCore {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };

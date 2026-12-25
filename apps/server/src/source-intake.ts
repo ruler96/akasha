@@ -20,24 +20,17 @@ import {
   type WriteOperation,
 } from '@akasha/core';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
-import type { RoleContext } from './context';
-import { classificationOperations, type ClassificationOutcome, type ReviewedClassification } from './intake';
+import type { RoleContext } from './types/context.types';
+import { classificationOperations } from './intake';
+import type { ClassificationOutcome, ReviewedClassification } from './types/intake.types';
 import { instantOf } from './time';
+import type { BoxChoice, IntakeOutcome, Provenance } from './types/source-intake.types';
 
 export enum IntakeStatus {
   Rejected = 'rejected',
   Duplicate = 'duplicate',
   Created = 'created',
 }
-
-export type Provenance = { originalDate: string; externalReference: string; supersedes: string | null; media: string[] };
-
-export type IntakeOutcome =
-  | { status: IntakeStatus.Rejected; message: string; suggestedBox: string | null }
-  | { status: IntakeStatus.Duplicate; sourceId: string }
-  | { status: IntakeStatus.Created; sourceId: string; sensitivity: Sensitivity; injectionSuspected: boolean; divergences: string[] };
-
-export type BoxChoice = { box: BoxRecord; message: null } | { box: null; message: string };
 
 const ARCHIVED_BOX_MESSAGE = 'Box is archived';
 const NO_CLASSIFICATION: ClassificationOutcome = { operations: [], divergences: [] };

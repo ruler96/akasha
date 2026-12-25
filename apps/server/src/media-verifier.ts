@@ -11,7 +11,7 @@ import {
   type VerificationDecision,
   VERIFIER_FAILED_MESSAGE,
 } from '@akasha/core';
-import type { MediaVerifier } from './media-extraction-runner';
+import type { MediaVerifier } from './types/media-extraction-runner.types';
 
 const TRANSIENT_FAILURE_KINDS: ProviderFailureKind[] = [
   ProviderFailureKind.RateLimited,

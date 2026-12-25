@@ -4,7 +4,8 @@ import type { Fetcher } from '@akasha/client';
 import type { Environment } from '@akasha/core';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
 import { publicOriginOf } from './invite-command';
-import type { ServerConfiguration } from './script-ports';
+import type { ServerConfiguration } from '../src/types/script-ports.types';
+import type { OwnerDeletionArguments } from '../src/types/delete-owner-command.types';
 
 const OWNER_FLAG = '--owner';
 const CONFIRM_FLAG = '--confirm';
@@ -14,8 +15,6 @@ const VALUE_FLAGS = [OWNER_FLAG, CONFIRM_FLAG];
 const SWITCH_FLAGS = [DRY_RUN_FLAG, REMOTE_FLAG];
 
 export const OPERATOR_TOKEN_VARIABLE = 'AKASHA_OPERATOR_TOKEN';
-
-export type OwnerDeletionArguments = { ownerId: string; confirmation: string; mode: OwnerDeletionMode; isRemote: boolean };
 
 export function parseOwnerDeletionArguments({ args }: { args: string[] }): OwnerDeletionArguments {
   const cleaned = argumentsAfterSeparator({ args });

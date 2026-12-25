@@ -19,5 +19,3 @@ export const intakeClassificationSchema = classificationSchema.extend({
   dates: z.array(dateSchema).max(CLASSIFICATION_LIST_MAX_COUNT),
   commitments: z.array(commitmentSchema).max(CLASSIFICATION_LIST_MAX_COUNT),
 });
-
-export type IntakeClassification = z.infer<typeof intakeClassificationSchema>;

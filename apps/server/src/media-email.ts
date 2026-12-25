@@ -11,10 +11,11 @@ import {
 } from '@akasha/core';
 import { linkAttachmentOperationsOf } from './media-attachments';
 import { MEDIA_EMAIL_BLOCK_SEPARATOR, MEDIA_EMAIL_HEADER_LABELS, MEDIA_EMAIL_TEXT_MIME, MEDIA_HTML_MIMES } from './constants';
-import type { RoleContext } from './context';
+import type { RoleContext } from './types/context.types';
 import { htmlTextOf } from './html-text';
-import type { WriteMedia } from './media-preparation-runner';
+import type { WriteMedia } from './types/media-preparation-runner.types';
 import { bytesSha256Hex } from './sha256-hex';
+import type { EmailAttachmentRepositories } from './types/media-email.types';
 
 function headerLinesOf({ email }: { email: ParsedEmail }): string[] {
   return MEDIA_EMAIL_HEADER_LABELS.flatMap(([name, label]) => {
@@ -41,11 +42,6 @@ export async function emailExtractionOf({ email }: { email: ParsedEmail }): Prom
   if (text.length === 0) return { outcome: ExtractionOutcome.NoText };
   return { outcome: ExtractionOutcome.Text, text };
 }
-
-export type EmailAttachmentRepositories = Pick<
-  RoleContext,
-  'intakeRepository' | 'mediaJobRepository' | 'mediaPreparationRepository' | 'unitOfWork'
->;
 
 export async function linkEmailAttachmentsOf({
   repositories,

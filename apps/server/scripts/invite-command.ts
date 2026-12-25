@@ -8,7 +8,8 @@ import {
 import type { Clock, Random } from '@akasha/core';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
-import type { ServerConfiguration, ServerDatabase } from './script-ports';
+import type { ServerConfiguration, ServerDatabase } from '../src/types/script-ports.types';
+import type { InviteArguments, InviteRecordInput } from '../src/types/invite-command.types';
 
 const LABEL_FLAG = '--label';
 const OWNER_FLAG = '--owner';
@@ -19,10 +20,6 @@ const CONTROL_CHARACTERS = /\p{Cc}/u;
 const LOCAL_ORIGIN_PATTERN = /^\[vars\][^[]*?PUBLIC_ORIGIN\s*=\s*"([^"]+)"/m;
 const PRODUCTION_ORIGIN_PATTERN = /^\[env\.production\.vars\][^[]*?PUBLIC_ORIGIN\s*=\s*"([^"]+)"/m;
 const ORIGIN_CAPTURE_INDEX = 1;
-
-export type InviteArguments = { label: string; ownerId: string | null; isRemote: boolean; persistTo: string | null };
-
-export type InviteRecordInput = { tokenHash: string; label: string; ownerId: string | null; createdAt: Date };
 
 function sqlLiteral({ value }: { value: string | null }): string {
   if (value === null) return 'NULL';
