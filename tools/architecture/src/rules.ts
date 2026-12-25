@@ -2062,8 +2062,8 @@ function isObjectShapeOf({ node }: { node: ts.TypeNode }): boolean {
   return false;
 }
 
-const VALID_CODE_MIN = 100;
-const VALID_CODE_MAX = 599;
+const RESPONSE_CODE_RANGE_MINIMUM = 100;
+const RESPONSE_CODE_RANGE_MAXIMUM = 599;
 const HTTP_STATUS_NAME_PATTERN = /STATUS|HTTP_/;
 const HTTP_STATUS_CONSTANTS_FILE = 'libs/core/src/constants.ts';
 const HTTP_STATUS_CONSTANT_DETAIL = 'HTTP status code declared as a local constant; use the one defined in libs/core/src/constants.ts';
@@ -2084,7 +2084,7 @@ function isHttpStatusValueOf({ declaration }: { declaration: ts.VariableDeclarat
   const { name, initializer } = declaration;
   if (!ts.isIdentifier(name) || !initializer || !ts.isNumericLiteral(initializer)) return false;
   const value = Number(initializer.text);
-  return HTTP_STATUS_NAME_PATTERN.test(name.text) && value >= VALID_CODE_MIN && value <= VALID_CODE_MAX;
+  return HTTP_STATUS_NAME_PATTERN.test(name.text) && value >= RESPONSE_CODE_RANGE_MINIMUM && value <= RESPONSE_CODE_RANGE_MAXIMUM;
 }
 
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
