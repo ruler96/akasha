@@ -8,19 +8,18 @@ import {
   chunkEdgePromptOf,
   chunkKindPromptOf,
 } from '@akasha/core';
-import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter';
 import { type Budget, loadBudget, recordSpend, requireBalance } from './budget';
 import { type ChunkKindCorpusRow, type ChunkPrediction, chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
-import { JSON_INDENT, OPENROUTER_SAFETY_MARGIN_USD, OPENROUTER_SPEND_CAP_USD } from './constants';
-import { durationRecordingFetcherOf, loadOpenRouterKey } from './openrouter';
-import { nodeFetcher } from './adapters/node-adapters';
-import { openRouterAdapterOf } from './adapters/openrouter-adapter';
+import { JSON_INDENT, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD } from './constants';
+import { environmentOf } from './adapters/env';
+import { durationRecordingFetcherOf, nodeFetcher } from './adapters/node-adapters';
+import { chunkEdgeExtractorOf, chunkKindJudgeOf } from './adapters/model-gateway-adapter';
 import {
   CHUNK_KIND_ANSWER_KEY_PATH,
   CHUNK_KIND_CORPUS_PATH,
   CHUNK_KIND_EXTRACTOR_PREDICTIONS_PATH,
   CHUNK_KIND_PREDICTIONS_PATH,
-  OPENROUTER_SPEND_PATH,
+  MODEL_SPEND_PATH,
 } from './paths';
 
 enum RunMode {
@@ -73,17 +72,13 @@ function sumOf({ values }: { values: number[] }): number {
 }
 
 function budgetOf(): Budget {
-  return loadBudget({ path: OPENROUTER_SPEND_PATH, capUsd: OPENROUTER_SPEND_CAP_USD, marginUsd: OPENROUTER_SAFETY_MARGIN_USD });
+  return loadBudget({ path: MODEL_SPEND_PATH, capUsd: MODEL_SPEND_CAP_USD, marginUsd: MODEL_SAFETY_MARGIN_USD });
 }
 
 async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; budget: Budget }): Promise<ChunkPrediction[]> {
   const durations: number[] = [];
   const fetcher = durationRecordingFetcherOf({ fetcher: nodeFetcher(), durations });
-  const judge = openRouterChunkKindJudgeOf({
-    apiKey: loadOpenRouterKey(),
-    baseUrl: openRouterAdapterOf({ fetcher }).baseUrl,
-    fetcher,
-  });
+  const judge = chunkKindJudgeOf({ environment: environmentOf(), fetcher });
   return corpus.reduce<Promise<ChunkPrediction[]>>(async (previous, row) => {
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_JUDGE_ESTIMATE_USD });
@@ -105,11 +100,7 @@ async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; b
 async function extractCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; budget: Budget }): Promise<ExtractorPrediction[]> {
   const durations: number[] = [];
   const fetcher = durationRecordingFetcherOf({ fetcher: nodeFetcher(), durations });
-  const extractor = openRouterChunkEdgeExtractorOf({
-    apiKey: loadOpenRouterKey(),
-    baseUrl: openRouterAdapterOf({ fetcher }).baseUrl,
-    fetcher,
-  });
+  const extractor = chunkEdgeExtractorOf({ environment: environmentOf(), fetcher });
   return corpus.reduce<Promise<ExtractorPrediction[]>>(async (previous, row) => {
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_EXTRACT_ESTIMATE_USD });

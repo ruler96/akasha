@@ -2,16 +2,16 @@ import { OPERATOR_ROUTE } from '../src/constants';
 import { HttpHeader } from '../src/enums';
 import { operatorBodyOf, OPERATOR_TOKEN_VARIABLE, operatorTokenOf, parseOwnerDeletionArguments } from './delete-owner-command';
 import { publicOriginOf } from './invite-command';
-import { environmentOf, httpFetchOf, textFileReaderOf } from './adapters/node-adapters';
+import { environmentOf, httpFetchOf } from './adapters/node-adapters';
+import { serverConfigurationOf } from './adapters/server-tooling';
 
 const httpFetch = httpFetchOf();
 const environment = environmentOf();
-const textFileReader = textFileReaderOf();
-const CONFIGURATION_PATH = 'wrangler.toml';
+const serverConfiguration = serverConfigurationOf();
 
 async function main(): Promise<void> {
   const { ownerId, confirmation, mode, isRemote } = parseOwnerDeletionArguments({ args: process.argv.slice(2) });
-  const origin = publicOriginOf({ configuration: textFileReader.readText({ path: CONFIGURATION_PATH }), isRemote });
+  const origin = publicOriginOf({ configuration: serverConfiguration.readText(), isRemote });
   const operatorToken = operatorTokenOf({ value: environment.valueOf({ name: OPERATOR_TOKEN_VARIABLE }) });
   const response = await httpFetch(`${origin}${OPERATOR_ROUTE}`, {
     method: 'POST',

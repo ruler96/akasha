@@ -2,7 +2,7 @@ import { DATABASE_FALSE } from './constants';
 import { AgentRole, type Domain, type Sensitivity } from './contract';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
 import { jsonInSql, type SqlParameter, type SqlStatement } from './sql-database';
-import type { auditStatement } from './role-queries';
+import type { AuditEntry } from './audit-log';
 
 export type GrantScope = { role: AgentRole; allowedBoxes: string[] | null };
 
@@ -37,29 +37,8 @@ export type BoxRecord = {
   archivedAt: string | null;
 };
 
-function placeholders({ values }: { values: SqlParameter[] }): string {
-  return values.map(() => '?').join(', ');
-}
-
 export function defaultBoxSlug({ domain, sensitivity }: { domain: Domain; sensitivity: Sensitivity }): string {
   return `${domain}-${sensitivity}`;
-}
-
-// NB ADR 0008: a box is visible when the role allows its domain and sensitivity, the grant box set (when present) names it, and a restricted box is reached only through a named grant box set or by the owner.
-export function boxVisibility({ scope, alias }: { scope: GrantScope; alias: string }): SqlStatement {
-  const { role, allowedBoxes } = scope;
-  const domains = domainsAllowedFor({ role });
-  const sensitivities = sensitivitiesAllowedFor({ role });
-  const isOwner = role === AgentRole.Owner;
-  const hidesRestricted = !isOwner && allowedBoxes === null;
-  const conditions: SqlStatement[] = [
-    { sql: `${alias}domain IN (${placeholders({ values: domains })})`, params: domains },
-    { sql: `${alias}sensitivity IN (${placeholders({ values: sensitivities })})`, params: sensitivities },
-  ];
-  if (allowedBoxes !== null) conditions.push(jsonInSql({ column: `${alias}slug`, values: allowedBoxes }));
-  if (hidesRestricted) conditions.push({ sql: `${alias}restricted = ${DATABASE_FALSE}`, params: [] });
-  if (!isOwner) conditions.push({ sql: `${alias}archived_at IS NULL`, params: [] });
-  return { sql: conditions.map((condition) => condition.sql).join(' AND '), params: conditions.flatMap((condition) => condition.params) };
 }
 
 export type NewBox = {
@@ -72,7 +51,7 @@ export type NewBox = {
   at: string;
 };
 
-type BoxAudit = Parameters<typeof auditStatement>[0];
+type BoxAudit = AuditEntry;
 
 export type BoxRepository = {
   visibleBoxes({ scope }: { scope: GrantScope }): Promise<BoxRecord[]>;

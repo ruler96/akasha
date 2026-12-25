@@ -23,7 +23,7 @@ export const CLIENT_METADATA_NAME = 'Claude from metadata';
 export const VERIFIER_CONFIRMED_DOMAIN = Domain.Home;
 export const VERIFIER_SENSITIVITY = Sensitivity.Personal;
 
-export const FAKE_JEV_ANSWERS = {
+export const FAKE_VERIFIER_ANSWERS = {
   ...Object.fromEntries(
     Object.values(Domain).map((domain) => [
       `${DOMAIN_QUESTION_PREFIX}${domain}`,
@@ -57,7 +57,7 @@ async function waitForSecondArrival(): Promise<void> {
   });
 }
 
-export async function answerFakeTypeSafe(request: Request): Promise<Response> {
+export async function answerFakeVerifier(request: Request): Promise<Response> {
   const body = await request.text();
   if (body.includes(RENDEZVOUS_MARKER)) await waitForSecondArrival();
   if (request.url === CLIENT_METADATA_ADDRESS) {
@@ -69,5 +69,5 @@ export async function answerFakeTypeSafe(request: Request): Promise<Response> {
     });
   }
   if (request.url !== VERIFIER_SYSTEM_ONE_URL) return new Response(null, { status: STATUS_NOT_FOUND });
-  return Response.json({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } });
+  return Response.json({ answers: FAKE_VERIFIER_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } });
 }

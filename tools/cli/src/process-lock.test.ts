@@ -2,8 +2,8 @@ import { systemClock } from '@akasha/core';
 import { homedir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import { processLockOf } from './session';
-import { fakeRandom } from './fake-random';
-import { fakeEnvironmentOf } from './fake-environment';
+import { fakeRandom } from '../test/fakes/fake-random';
+import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
 vi.mock('node:os', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:os')>();

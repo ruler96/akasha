@@ -8,12 +8,12 @@ import {
   type Fetcher,
 } from '@akasha/client';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from './fake-auth-server';
-import { createFakeKeychain } from './fake-keychain';
-import { createFakeSessionLog } from './fake-session-log';
+import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';
+import { createFakeKeychain } from '../test/fakes/fake-keychain';
+import { createFakeSessionLog } from '../test/fakes/fake-session-log';
 import { SESSION_LOCK_TIMEOUT_MILLISECONDS, HTTP_OK } from './auth-constants';
 import { KeychainWriteOutcome, LockState } from './session-log';
-import { createTemporaryLock } from './fake-session-lock';
+import { createTemporaryLock } from '../test/fakes/fake-session-lock';
 import {
   hasEnvironmentToken,
   hasSession,
@@ -24,8 +24,8 @@ import {
   sessionFromEnvironment,
 } from './session';
 import type { SessionLock } from './session-lock';
-import { fakeRandom } from './fake-random';
-import { fakeEnvironmentOf } from './fake-environment';
+import { fakeRandom } from '../test/fakes/fake-random';
+import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
 const HOST = 'akasha.example';
 const NO_PAUSE = async (): Promise<void> => undefined;
