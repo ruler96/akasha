@@ -1,7 +1,9 @@
 export * from './constants';
-export * from './protocol-client';
+export type { Fetcher, TimedRequestInit } from '@akasha/core';
+export type { RetryAdapters } from '@akasha/core';
+export * from './adapters/protocol-client';
 export * from './oauth-client';
-export * from './retry-fetcher';
-export * from './request-signal';
+export * from './adapters/retry-fetcher';
+export * from './adapters/request-signal';
 export * from './records';
-export * from './provider-fetch';
+export * from './adapters/provider-fetch';

@@ -1,10 +1,5 @@
-import {
-  registerMediaStatement,
-  supersedeSourceStatements,
-  type IntakeRepository,
-  type SourceTextRow,
-  type SqlDatabase,
-} from '@akasha/core';
+import { type IntakeRepository, type SourceTextRow, type SqlDatabase } from '@akasha/core';
+import { registerMediaStatement, supersedeSourceStatements } from './import-statements';
 import { excerptStatements, intakeStatements, staleChunksStatement } from './graph-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
