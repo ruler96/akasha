@@ -1,4 +1,4 @@
-import type { AgentRole, SqlStatement, Tool } from '@akasha/core';
+import type { AgentRole, AuditEntry, SqlStatement, Tool } from '@akasha/core';
 
 export function readAuditStatement({
   role,
@@ -23,5 +23,12 @@ export function recentReadsStatement({ tool, since, limit }: { tool: Tool; since
   return {
     sql: 'SELECT happened_at AS happenedAt FROM read_audit WHERE tool = ? AND happened_at >= ? ORDER BY happened_at LIMIT ?',
     params: [tool, since, limit],
+  };
+}
+
+export function auditStatement({ role, action, table, target, detail, domain, sensitivity, boxId, at }: AuditEntry): SqlStatement {
+  return {
+    sql: 'INSERT INTO audit (happened_at, actor, action, target_table, target_id, detail, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    params: [at, role, action, table, target, detail, domain, sensitivity, boxId],
   };
 }
