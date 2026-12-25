@@ -1048,7 +1048,17 @@ describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg'
 
   it('extracts every frame of a long gif with one ffmpeg process', async () => {
     const path = join(workspace, 'spawn.gif');
-    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=duration=3:size=64x64:rate=10', '-y', path]);
+    execFileSync('ffmpeg', [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=duration=3:size=64x64:rate=10',
+      '-y',
+      path,
+    ]);
     const programs: string[] = [];
     const countingRun: CommandRunner = (invocation) => {
       programs.push(invocation.program);
