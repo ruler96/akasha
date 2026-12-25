@@ -264,12 +264,6 @@
     "count": 2
   },
   {
-    "file": "libs/client/src/adapters/retry-fetcher.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/chunk-judgment-run.ts",
     "rule": "local-type-file",
     "owner": "R",
@@ -388,96 +382,6 @@
     "rule": "local-type-file",
     "owner": "R",
     "count": 5
-  },
-  {
-    "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 5
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/zip-archive.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/software-authenticator/src/adapters/software-authenticator-adapter.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/brain-schema.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/chunk-judgment-repository.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 2
-  },
-  {
-    "file": "libs/store-sqlite/src/edge-source-catalog.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/entity-merge-statements.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/export-repository.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/intake-duplicates.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 3
-  },
-  {
-    "file": "libs/store-sqlite/src/legacy-restore-statements.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/restore-repository.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/role-read-model.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/sql-lexical-index.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/store-sqlite/src/sql-vector-index.ts",
-    "rule": "local-type-file",
-    "owner": "P",
-    "count": 1
   },
   {
     "file": "tools/architecture/src/rules.ts",

@@ -22,3 +22,5 @@ export type PasskeyCreationOptions = {
   excludeCredentials: { id: string }[];
   user: { id: string; name: string; displayName: string };
 };
+
+export type ResolvedCeremony = { challenge: string; relyingPartyId: string; origin: string; userVerified: boolean };
