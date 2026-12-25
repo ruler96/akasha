@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { SCHEMA_MIGRATIONS } from '../../src/adapters/schema-migrations';
+import { SCHEMA_MIGRATION_ENTRIES, SCHEMA_MIGRATIONS } from '../../src/adapters/schema-migrations';
 
 const MIGRATION_SHA256 = [
   'ce95bd94185415e3bc1ae4f2e589d6f28e95c0474d046065a2419be63effc045',
@@ -49,5 +49,9 @@ describe('migration pin', () => {
   it('keeps the same number of entries in the same order with the same text', () => {
     expect(SCHEMA_MIGRATIONS).toHaveLength(MIGRATION_COUNT);
     expect(SCHEMA_MIGRATIONS.map((migration) => createHash('sha256').update(migration).digest('hex'))).toEqual(MIGRATION_SHA256);
+  });
+
+  it('lists the keyed entries in the same order', () => {
+    expect(SCHEMA_MIGRATIONS).toEqual(SCHEMA_MIGRATION_ENTRIES.map((entry) => entry.sql));
   });
 });

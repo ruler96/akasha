@@ -1,5 +1,6 @@
 import { AgentRole, Domain, FactStatus, RelationKind, ReviewOrigin, Sensitivity, Tool, ValidFromOrigin } from '@akasha/core';
-import { SCHEMA_MIGRATIONS } from '@akasha/store-sqlite';
+import { SchemaMigrationKey } from '@akasha/store-sqlite';
+import { schemaMigrationOf } from './adapters/schema-migration';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError, type ProtocolResponse } from './client';
@@ -403,9 +404,7 @@ const SHARED_EDGE_VALID_FROM = '2023-06-01';
 const SHARED_WINDOW_SHA256 = 'a'.repeat(64);
 const STATEMENT_END = ';\n';
 function crossBoxNormalizationOf(): string {
-  const migration = SCHEMA_MIGRATIONS.find((statements) => statements.startsWith('CREATE TABLE cross_box_edge_ids'));
-  if (migration === undefined) throw new Error('cross-box normalization migration is missing');
-  return migration;
+  return schemaMigrationOf({ key: SchemaMigrationKey.CrossBoxOriginNormalization });
 }
 
 async function boxIdOf({ slug }: { slug: string }): Promise<number> {

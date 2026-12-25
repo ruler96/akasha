@@ -29,6 +29,6 @@ export { sqlEmbeddingBackfill } from './adapters/sql-embedding-backfill';
 export { sqlIntakeRepository } from './adapters/intake-repository';
 export { sqlUnitOfWork, sqlWriteOperation } from './adapters/unit-of-work';
 export { sqlGraphReadModel } from './adapters/sql-graph-read-model';
-export { SCHEMA_MIGRATIONS } from './adapters/schema-migrations';
+export { SCHEMA_MIGRATIONS, SCHEMA_MIGRATION_ENTRIES, SchemaMigrationKey } from './adapters/schema-migrations';
 export { sqliteBrainSchemaOf } from './adapters/brain-schema';
 export { sqliteBrainStorageOf } from './adapters/sqlite-brain-storage';
