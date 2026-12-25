@@ -1,4 +1,4 @@
-import type { LinkableMedia } from './media-job-statements';
+import type { LinkableMedia } from './media-job';
 import type { MediaPreparationStatus } from './media-preparation';
 import type { InProgressPreparation, MediaPreparationRow, PageBatchProgress } from './media-preparation-statements';
 import type { WriteOperation } from './unit-of-work';
