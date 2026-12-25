@@ -811,13 +811,81 @@ export function systemDefaultViolationsOf({
     .map((detail) => ({ file, rule: Rule.SystemDefault, detail }));
 }
 
-export function sqlNowViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+type TopLevelDeclaration = { name: string; file: string; initializer: ts.Expression };
+
+const MIGRATIONS_NAME_PATTERN = /MIGRATIONS$/;
+
+function topLevelDeclarationsOf({ file, text }: { file: string; text: string }): TopLevelDeclaration[] {
+  return sourceOf({ file, text })
+    .statements.filter(ts.isVariableStatement)
+    .flatMap((statement) => statement.declarationList.declarations)
+    .flatMap((declaration) =>
+      ts.isIdentifier(declaration.name) && declaration.initializer !== undefined
+        ? [{ name: declaration.name.text, file, initializer: declaration.initializer }]
+        : [],
+    );
+}
+
+function identifierNamesOf({ node }: { node: ts.Node }): string[] {
+  return descendantsOf({ node })
+    .filter(ts.isIdentifier)
+    .map((identifier) => identifier.text);
+}
+
+function reachedNamesOf({ declarations, names }: { declarations: TopLevelDeclaration[]; names: string[] }): string[] {
+  const nextNames = declarations
+    .filter(({ name }) => names.includes(name))
+    .flatMap(({ initializer }) => identifierNamesOf({ node: initializer }))
+    .filter((name) => declarations.some((declaration) => declaration.name === name));
+  const allNames = [...new Set([...names, ...nextNames])];
+  return allNames.length === names.length ? names : reachedNamesOf({ declarations, names: allNames });
+}
+
+export function migrationNamesOf({ sources }: { sources: { file: string; text: string }[] }): Map<string, Set<string>> {
+  const declarations = sources.flatMap(({ file, text }) => topLevelDeclarationsOf({ file, text }));
+  const rootNames = declarations
+    .filter(({ name, initializer }) => MIGRATIONS_NAME_PATTERN.test(name) && ts.isArrayLiteralExpression(initializer))
+    .map(({ name }) => name);
+  const reachedNames = reachedNamesOf({ declarations, names: rootNames });
+  return declarations
+    .filter(({ name }) => reachedNames.includes(name))
+    .reduce((namesByFile, { name, file }) => {
+      const names = namesByFile.get(file);
+      if (names === undefined) return namesByFile.set(file, new Set([name]));
+      return namesByFile.set(file, names.add(name));
+    }, new Map<string, Set<string>>());
+}
+
+function isTextLiteralNode(
+  node: ts.Node,
+): node is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.TemplateHead | ts.TemplateMiddle | ts.TemplateTail {
+  return (
+    ts.isStringLiteral(node) ||
+    ts.isNoSubstitutionTemplateLiteral(node) ||
+    ts.isTemplateHead(node) ||
+    ts.isTemplateMiddle(node) ||
+    ts.isTemplateTail(node)
+  );
+}
+
+export function sqlNowViolationsOf({
+  file,
+  text,
+  migrationNames = new Set<string>(),
+}: {
+  file: string;
+  text: string;
+  migrationNames?: Set<string>;
+}): Violation[] {
   if (!isSqlNowScope({ file })) return [];
-  const codeText = text
-    .split('\n')
-    .filter((line) => !COMMENT_PATTERN.test(line))
-    .join('\n');
-  return codeText.includes(SQL_NOW_LITERAL) ? [{ file, rule: Rule.SqlNow, detail: SQL_NOW_LITERAL }] : [];
+  const migrationRanges = topLevelDeclarationsOf({ file, text })
+    .filter(({ name }) => migrationNames.has(name))
+    .map(({ initializer }) => initializer);
+  const clockLiterals = descendantsOf({ node: sourceOf({ file, text }) })
+    .filter(isTextLiteralNode)
+    .filter((node) => node.text.includes(SQL_NOW_LITERAL))
+    .filter((node) => !migrationRanges.some((range) => node.pos >= range.pos && node.end <= range.end));
+  return clockLiterals.length > 0 ? [{ file, rule: Rule.SqlNow, detail: SQL_NOW_LITERAL }] : [];
 }
 
 const SQL_UPPERCASE_PATTERN = /\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE (TABLE|VIRTUAL|INDEX)|ALTER TABLE|WITH RECURSIVE|PRAGMA)\b/;
@@ -2300,6 +2368,7 @@ export function checkRepository({ root }: { root: string }): Report {
   const adapterDirectories = adapterDirectoriesOf({ manifests });
   const adapterEntries = adapterPackageEntriesOf({ manifests });
   const siblingHelpers = siblingHelperNamesOf({ sources, domainPortNames });
+  const migrationNames = migrationNamesOf({ sources: sources.filter(({ file }) => SOURCE_PATTERN.test(file)) });
   const violations = [
     ...helperImportViolationsOf({ sources, domainPortNames }),
     ...sources
@@ -2333,6 +2402,7 @@ export function checkRepository({ root }: { root: string }): Report {
           siblingHelpers,
           compositionRoots,
           durableObjectClassNames,
+          migrationNames,
         }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
@@ -2369,6 +2439,7 @@ function typeScriptViolationsOf({
   siblingHelpers,
   compositionRoots,
   durableObjectClassNames,
+  migrationNames,
 }: {
   file: string;
   text: string;
@@ -2383,6 +2454,7 @@ function typeScriptViolationsOf({
   siblingHelpers: Map<string, string[]>;
   durableObjectClassNames: string[];
   compositionRoots: string[];
+  migrationNames: Map<string, Set<string>>;
 }): Violation[] {
   const siblingHelperNames = helperNamesForFile({ file, siblingHelpers });
   return [
@@ -2390,7 +2462,7 @@ function typeScriptViolationsOf({
     ...deepImportViolationsOf({ file, text, compositionRoots }),
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
-    ...sqlNowViolationsOf({ file, text }),
+    ...sqlNowViolationsOf({ file, text, migrationNames: migrationNames.get(file) }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
     ...processorImportViolationsOf({ file, text, adapterDirectories, adapterEntries, compositionRoots }),
     ...infraRoleViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),

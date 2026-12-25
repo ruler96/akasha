@@ -105,24 +105,10 @@
     "adr": "0030"
   },
   {
-    "file": "libs/store-sqlite/src/boxes-schema.ts",
-    "rule": "sql-now",
-    "detail": "'now'",
-    "area": "store-sqlite",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/clock.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
     "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/store-sqlite/src/media-jobs-schema.ts",
-    "rule": "sql-now",
-    "detail": "'now'",
-    "area": "store-sqlite",
     "adr": "0030"
   },
   {

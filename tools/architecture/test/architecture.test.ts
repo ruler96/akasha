@@ -57,6 +57,7 @@ import {
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
+  migrationNamesOf,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   testSupportViolationsOf,
@@ -706,6 +707,37 @@ describe('sql now rule', () => {
   it('does not flag a test file or a JavaScript clock read', () => {
     expect(sqlNowViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "strftime('now')" })).toEqual([]);
     expect(sqlNowViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const now = clock.now();' })).toEqual([]);
+  });
+
+  it('allows a clock read inside a migration reachable from the typed migrations list', () => {
+    const text = [
+      'export const MIGRATION_SQL = `INSERT INTO boxes (created_at) VALUES (${SEED}) ;`;',
+      "const SEED = \"strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\";",
+      'export const SCHEMA_MIGRATIONS: string[] = [MIGRATION_SQL];',
+    ].join('\n');
+    const migrationNames = new Set(['MIGRATION_SQL', 'SEED']);
+    expect(sqlNowViolationsOf({ file: 'libs/store-sqlite/src/planted-schema.ts', text, migrationNames })).toEqual([]);
+  });
+
+  it('flags a clock read in a query string that is not part of a migration', () => {
+    const text = "export const QUERY_SQL = `SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM boxes`;";
+    const migrationNames = new Set(['MIGRATION_SQL']);
+    expect(sqlNowViolationsOf({ file: 'libs/store-sqlite/src/planted-query.ts', text, migrationNames })).toEqual([
+      { file: 'libs/store-sqlite/src/planted-query.ts', rule: Rule.SqlNow, detail: "'now'" },
+    ]);
+  });
+
+  it('finds the declarations a typed migrations list reaches through identifiers', () => {
+    const schemaText = 'export const SCHEMA_MIGRATIONS: string[] = [MIGRATION_SQL, OTHER_SQL];';
+    const migrationText =
+      "export const MIGRATION_SQL = `CREATE TABLE a (x TEXT) ${SEED};`;\nconst SEED = \"'now'\";\nexport const OTHER_SQL = 'SELECT 1';";
+    const names = migrationNamesOf({
+      sources: [
+        { file: 'libs/store-sqlite/src/schema-migrations.ts', text: schemaText },
+        { file: 'libs/store-sqlite/src/planted-migration.ts', text: migrationText },
+      ],
+    });
+    expect(names.get('libs/store-sqlite/src/planted-migration.ts')).toEqual(new Set(['MIGRATION_SQL', 'OTHER_SQL', 'SEED']));
   });
 });
 
