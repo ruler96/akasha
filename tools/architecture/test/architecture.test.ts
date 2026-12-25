@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   adapterDirectoriesOf,
+  adapterPackageShapeViolationsOf,
+  compositionNeutralityViolationsOf,
   adapterImportDirectionViolationsOf,
   adapterDependencyViolationsOf,
   constantNamesOf,
@@ -2122,5 +2124,95 @@ describe('adapter dependency on another adapter package', () => {
     expect(
       adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/edge-adapter.ts', text, constantNames: [], adapterDirectories }),
     ).toEqual([]);
+  });
+});
+
+describe('adapter package shape', () => {
+  const adapterDirectories = ['libs/jev-client'];
+
+  it('allows business source only inside src/adapters of an adapter package, and its constants, enums and re-export index', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-adapter.ts',
+        text: 'export function x() {}',
+        adapterDirectories,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/constants.ts', text: 'export const LIMIT = 1;', adapterDirectories }),
+    ).toEqual([]);
+    expect(
+      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/enums.ts', text: 'export enum Kind { A = "a" }', adapterDirectories }),
+    ).toEqual([]);
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/index.ts',
+        text: "export { x } from './adapters/planted-adapter';",
+        adapterDirectories,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags business source of an adapter package outside src/adapters', () => {
+    expect(
+      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/planted.ts', text: 'export const x = 1;', adapterDirectories }).length,
+    ).toBe(1);
+    expect(
+      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/constants.ts', text: 'export function f() {}', adapterDirectories })
+        .length,
+    ).toBe(1);
+    expect(
+      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/index.ts', text: 'export const y = 1;', adapterDirectories }).length,
+    ).toBe(1);
+  });
+
+  it('flags a prompt or a schema anywhere in an adapter package', () => {
+    expect(
+      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/planted.prompt.ts', text: 'export const p = "";', adapterDirectories })
+        .length,
+    ).toBe(1);
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-schema.ts',
+        text: 'export const s = 1;',
+        adapterDirectories,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('ignores test roots and packages that are not adapters', () => {
+    expect(
+      adapterPackageShapeViolationsOf({ file: 'libs/jev-client/test/planted.test.ts', text: 'export const x = 1;', adapterDirectories }),
+    ).toEqual([]);
+    expect(adapterPackageShapeViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const x = 1;', adapterDirectories })).toEqual(
+      [],
+    );
+  });
+});
+
+describe('composition neutrality', () => {
+  it('flags branching logic in a composition root', () => {
+    const text = 'export const run = () => 1;\ntry { run(); } catch (error) { run(); }';
+    expect(compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text }).length).toBe(1);
+    expect(compositionNeutralityViolationsOf({ file: 'apps/server/src/composition/planted.ts', text: 'if (true) { run(); }' }).length).toBe(
+      1,
+    );
+  });
+
+  it('flags a non-exported function with more statements than the limit, and allows exported ones and short ones', () => {
+    const longBody = 'const a = 1;\nconst b = 2;\nconst c = 3;\nconst d = 4;\nconst e = 5;\nconst f = 6;';
+    expect(
+      compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text: `function helper() {\n${longBody}\n}` }).length,
+    ).toBe(1);
+    expect(
+      compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text: `export function make() {\n${longBody}\n}` }),
+    ).toEqual([]);
+    expect(compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text: 'function helper() {\nconst a = 1;\n}' })).toEqual(
+      [],
+    );
+  });
+
+  it('ignores files that are not composition roots', () => {
+    expect(compositionNeutralityViolationsOf({ file: 'apps/server/src/planted.ts', text: 'if (true) { run(); }' })).toEqual([]);
   });
 });

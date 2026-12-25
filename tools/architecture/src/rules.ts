@@ -37,6 +37,8 @@ export enum Rule {
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
   RootContent = 'root-content',
+  AdapterPackageShape = 'adapter-package-shape',
+  CompositionNeutrality = 'composition-neutrality',
   Locale = 'locale',
   StatementImport = 'statement-import',
   UserText = 'user-text',
@@ -1272,6 +1274,84 @@ export function rootContentViolationsOf({ file, text }: { file: string; text: st
     .map(() => ({ file, rule: Rule.RootContent, detail: ROOT_CONTENT_DETAIL }));
 }
 
+const ADAPTER_PACKAGE_SHAPE_DETAIL = 'business source in an adapter package: keep it under src/adapters/';
+const ADAPTER_PACKAGE_PROMPT_OR_SCHEMA_DETAIL = 'prompt or schema in an adapter package: it is business code';
+const ADAPTER_PACKAGE_SHAPE_ROOT_NAMES: string[] = ['index.ts', 'constants.ts', 'enums.ts'];
+const PROMPT_OR_SCHEMA_FILE_PATTERN = /\.prompt\.ts$|-schema\.ts$/;
+const COMPOSITION_BRANCH_DETAIL = 'branching logic in a composition root: map domain errors in an adapter, roots only wire';
+const COMPOSITION_FUNCTION_DETAIL = 'non-exported function in a composition root has too many statements: roots only wire';
+const MAX_COMPOSITION_FUNCTION_STATEMENTS = 5;
+const COMPOSITION_FOLDER_PATTERN = /\/src\/composition\//;
+
+function isAdapterPackageSource({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
+  return (
+    isProductionSource({ file }) &&
+    !TEST_ROOT_PATTERN.test(file) &&
+    adapterDirectories.some((directory) => file.startsWith(`${directory}/src/`))
+  );
+}
+
+function isAdapterPackageRootFile({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
+  return adapterDirectories.some((directory) => ADAPTER_PACKAGE_SHAPE_ROOT_NAMES.some((name) => file === `${directory}/src/${name}`));
+}
+
+function isValueOnlyModule({ sourceFile }: { sourceFile: ts.SourceFile }): boolean {
+  return sourceFile.statements.every((statement) => !ts.isFunctionDeclaration(statement) && !ts.isClassDeclaration(statement));
+}
+
+function isReExportOnlyModule({ sourceFile }: { sourceFile: ts.SourceFile }): boolean {
+  return sourceFile.statements.every((statement) => ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement));
+}
+
+export function adapterPackageShapeViolationsOf({
+  file,
+  text,
+  adapterDirectories,
+}: {
+  file: string;
+  text: string;
+  adapterDirectories: string[];
+}): Violation[] {
+  if (!isAdapterPackageSource({ file, adapterDirectories })) return [];
+  if (PROMPT_OR_SCHEMA_FILE_PATTERN.test(file))
+    return [{ file, rule: Rule.AdapterPackageShape, detail: ADAPTER_PACKAGE_PROMPT_OR_SCHEMA_DETAIL }];
+  if (SRC_ADAPTERS_FOLDER_PATTERN.test(file)) return [];
+  if (!isAdapterPackageRootFile({ file, adapterDirectories }))
+    return [{ file, rule: Rule.AdapterPackageShape, detail: ADAPTER_PACKAGE_SHAPE_DETAIL }];
+  const sourceFile = sourceOf({ file, text });
+  const isAllowedRoot = basename(file) === 'index.ts' ? isReExportOnlyModule({ sourceFile }) : isValueOnlyModule({ sourceFile });
+  return isAllowedRoot ? [] : [{ file, rule: Rule.AdapterPackageShape, detail: ADAPTER_PACKAGE_SHAPE_DETAIL }];
+}
+
+function isCompositionScope({ file }: { file: string }): boolean {
+  return ADAPTER_IMPORT_ROOTS.includes(file) || COMPOSITION_FOLDER_PATTERN.test(file);
+}
+
+function isBranchNode(node: ts.Node): boolean {
+  return ts.isIfStatement(node) || ts.isSwitchStatement(node) || ts.isCatchClause(node);
+}
+
+function containsBranch({ node }: { node: ts.Node }): boolean {
+  return isBranchNode(node) || ts.forEachChild(node, (child) => (containsBranch({ node: child }) ? true : undefined)) === true;
+}
+
+function isLongFunctionBody({ declaration }: { declaration: ts.FunctionDeclaration }): boolean {
+  const body = declaration.body;
+  if (body === undefined) return false;
+  return body.statements.length > MAX_COMPOSITION_FUNCTION_STATEMENTS;
+}
+
+export function compositionNeutralityViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isCompositionScope({ file })) return [];
+  const sourceFile = sourceOf({ file, text });
+  const longFunctions = sourceFile.statements
+    .filter((statement): statement is ts.FunctionDeclaration => ts.isFunctionDeclaration(statement))
+    .filter((declaration) => !isExportedStatement({ statement: declaration }) && isLongFunctionBody({ declaration }))
+    .map(() => ({ file, rule: Rule.CompositionNeutrality, detail: COMPOSITION_FUNCTION_DETAIL }));
+  const hasBranch = containsBranch({ node: sourceFile });
+  return hasBranch ? [{ file, rule: Rule.CompositionNeutrality, detail: COMPOSITION_BRANCH_DETAIL }, ...longFunctions] : longFunctions;
+}
+
 const PROMPT_FILE_SUFFIX = '.prompt.ts';
 const PROMPT_MODULE_SUFFIX = '.prompt';
 const PROMPT_XML_TAG_PATTERN = /<(role|task|rules|examples|output)>/;
@@ -1740,6 +1820,8 @@ function typeScriptViolationsOf({
     ...environmentViolationsOf({ file, text, adapterDirectories }),
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text }),
+    ...adapterPackageShapeViolationsOf({ file, text, adapterDirectories }),
+    ...compositionNeutralityViolationsOf({ file, text }),
     ...promptFileViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),
