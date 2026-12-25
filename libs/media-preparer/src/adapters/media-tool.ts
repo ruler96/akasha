@@ -1,7 +1,7 @@
 import { isMissingFile } from './file-errors';
 import { CommandOutcomeKind, stoppedReasonOf } from './command-runner';
 import type { CommandResult, CommandRunner } from './command-runner';
-import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from './constants';
+import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from '../constants';
 
 export enum MediaTool {
   Ffmpeg = 'ffmpeg',
