@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import { processLockOf } from './session';
 import { fakeRandom } from '../test/fakes/fake-random';
+import { createFakeFileSystem } from '../test/fakes/fake-file-system';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
 vi.mock('node:os', async (importOriginal) => {
@@ -18,7 +19,13 @@ describe('processLockOf', () => {
       throw new Error('uv_os_homedir ENOENT');
     });
     await expect(
-      processLockOf({ clock: systemClock.now, random: fakeRandom, environment: TOKEN_ENVIRONMENT }).run(async () => 'written'),
+      processLockOf({
+        clock: systemClock.now,
+        random: fakeRandom,
+        environment: TOKEN_ENVIRONMENT,
+        fileSystem: createFakeFileSystem(),
+        homeDirectory: { path: () => null },
+      }).run(async () => 'written'),
     ).resolves.toBe('written');
     expect(vi.mocked(homedir)).not.toHaveBeenCalled();
   });

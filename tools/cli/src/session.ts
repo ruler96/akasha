@@ -15,6 +15,8 @@ import {
 } from '@akasha/client';
 import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import type { Keychain, StoredCredentials } from './keychain';
+import type { FileSystem } from './file-system-port';
+import type { HomeDirectory } from './home-directory-port';
 import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
 import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
 import { CommandFailure } from './command-failure';
@@ -46,13 +48,17 @@ export function processLockOf({
   environment,
   clock,
   random,
+  fileSystem,
+  homeDirectory,
 }: {
   environment: Environment;
   clock: () => number;
   random: Random;
+  fileSystem: FileSystem;
+  homeDirectory: HomeDirectory;
 }): SessionLock {
   if (hasEnvironmentToken({ environment })) return UNLOCKED;
-  return createProcessLock({ clock, random });
+  return createProcessLock({ clock, random, fileSystem, homeDirectory });
 }
 
 export async function hasSession({

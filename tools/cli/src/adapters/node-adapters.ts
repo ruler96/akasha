@@ -1,6 +1,20 @@
 import { withTimeoutSignal, type Fetcher, type RetryAdapters, type TimeoutSignal } from '@akasha/client';
 import { type Environment, type Pause, type Repeat, type Timer, systemClock } from '@akasha/core';
+import { homedir } from 'node:os';
+import type { HomeDirectory } from '../home-directory-port';
 import { setTimeout as delay } from 'node:timers/promises';
+
+export function nodeHomeDirectoryOf(): HomeDirectory {
+  return {
+    path: () => {
+      try {
+        return homedir();
+      } catch {
+        return null;
+      }
+    },
+  };
+}
 
 export function nodeEnvironmentOf(): Environment {
   return {

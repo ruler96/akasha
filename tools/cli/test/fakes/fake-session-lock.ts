@@ -1,20 +1,24 @@
 import type { Random } from '@akasha/core';
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { SESSION_LOCK_FILE } from '../../src/auth-constants';
+import type { FileSystem } from '../../src/file-system-port';
 import { createFileLock, type SessionLock } from '../../src/session-lock';
+import { createFakeFileSystem } from './fake-file-system';
 
 export const PASS_THROUGH_LOCK: SessionLock = {
   run: async (work) => work({ waitedMilliseconds: 0, isTakenOver: false }),
 };
 
-const TEMPORARY_PREFIX = 'akasha-lock-';
+const LOCK_DIRECTORY = join(sep, 'akasha-lock');
 
-export async function lockPathInTemporaryDirectory(): Promise<string> {
-  return join(await mkdtemp(join(tmpdir(), TEMPORARY_PREFIX)), SESSION_LOCK_FILE);
+export async function createLockWorkspace(): Promise<{ fileSystem: FileSystem; path: string }> {
+  const fileSystem = createFakeFileSystem();
+  const path = join(LOCK_DIRECTORY, SESSION_LOCK_FILE);
+  await fileSystem.makeDirectory({ path: dirname(path), mode: null });
+  return { fileSystem, path };
 }
 
 export async function createTemporaryLock({ clock, random }: { clock: () => number; random: Random }): Promise<SessionLock> {
-  return createFileLock({ path: await lockPathInTemporaryDirectory(), clock, random });
+  const { fileSystem, path } = await createLockWorkspace();
+  return createFileLock({ path, fileSystem, clock, random });
 }
