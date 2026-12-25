@@ -1,3 +1,4 @@
+import type { OwnerLanguage } from './types/verification-language.types';
 import { VerificationLocale } from './locale';
 
 export enum VerificationLanguage {
@@ -18,13 +19,6 @@ export enum LanguageSource {
 export enum LanguageFallbackReason {
   NoTextForLocale = 'no-text-for-locale',
 }
-
-export type OwnerLanguage = {
-  verification: VerificationLanguage;
-  transcription: TranscriptionLanguage;
-  source: LanguageSource;
-  reason: LanguageFallbackReason | null;
-};
 
 const OWNER_LANGUAGE_BY_LOCALE: Record<VerificationLocale, Omit<OwnerLanguage, 'source' | 'reason'>> = {
   [VerificationLocale.PortugueseBrazil]: {

@@ -8,6 +8,7 @@ import {
   open,
   readdir,
   readFile,
+  realpath,
   rename,
   rm,
   stat,
@@ -77,6 +78,7 @@ export function nodeFileSystemOf(): FileSystem {
       const { size, mtimeMs } = await stat(path);
       return { size, modifiedMilliseconds: mtimeMs };
     },
+    realPathOf: ({ path }) => realpath(path),
     existsOf: ({ path }) =>
       access(path).then(
         () => true,

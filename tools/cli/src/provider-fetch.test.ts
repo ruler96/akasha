@@ -1,4 +1,3 @@
-import { nodeRetryAdapters } from './adapters/node-adapters';
 import {
   PROVIDER_TIMEOUT_MESSAGE,
   PROVIDER_UNREACHABLE_MESSAGE,
@@ -11,7 +10,7 @@ import {
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
-import { HTTP_OK_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE, RETRY_AFTER_HEADER, NOT_JSON_MESSAGE } from '@akasha/core';
+import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, HTTP_OK_STATUS_CODE, systemClock, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 
 const TARGET = 'https://akasha.example/mcp';
@@ -76,7 +75,8 @@ describe('providerFetcherOf', () => {
       return new Response('ok', { status: HTTP_OK_STATUS_CODE });
     };
     const fetcher = providerFetcherOf({
-      ...nodeRetryAdapters(),
+      clock: systemClock.now,
+      jitter: () => 0,
       fetcher: inner,
       pause: async ({ milliseconds }) => {
         pauses.push(milliseconds);
@@ -89,7 +89,8 @@ describe('providerFetcherOf', () => {
 
   it('names an unreachable server after the retry wrapper', async () => {
     const fetcher = providerFetcherOf({
-      ...nodeRetryAdapters(),
+      clock: systemClock.now,
+      jitter: () => 0,
       fetcher: rejecting({ error: new TypeError('fetch failed') }),
       pause: NO_PAUSE,
     });
@@ -106,8 +107,19 @@ describe('providerFetcherOf circuit', () => {
       if (outcome === 'ok') return new Response('ok', { status: HTTP_OK_STATUS_CODE });
       throw new TypeError('fetch failed');
     };
-    return { fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
+    return { fetcher: providerFetcherOf({ clock: systemClock.now, jitter: () => 0, fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
   }
+
+  it('a fetcher built for a later call starts with a closed circuit, even when an earlier one opened it', async () => {
+    const opened = scriptedFetcher({ outcomes: Array.from({ length: PROVIDER_FAILURE_LIMIT }, () => 'fail') });
+    await Array.from({ length: PROVIDER_FAILURE_LIMIT }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await failureOf({ fetcher: opened.fetcher });
+    }, Promise.resolve());
+    expect((await failureOf({ fetcher: opened.fetcher })).message).toBe(PROVIDER_UNAVAILABLE_MESSAGE);
+    const later = scriptedFetcher({ outcomes: ['ok'] });
+    expect((await later.fetcher(TARGET)).status).toBe(HTTP_OK_STATUS_CODE);
+  });
 
   it('stops sending after several failures in a row and names the stop', async () => {
     const { fetcher, calls } = scriptedFetcher({ outcomes: Array.from({ length: PROVIDER_FAILURE_LIMIT }, () => 'fail') });

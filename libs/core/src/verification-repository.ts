@@ -1,18 +1,7 @@
-import type { GrantScope } from './boxes';
-import type { Domain, Sensitivity } from './contract';
-import type { WriteOperation } from './unit-of-work';
+import type { UnverifiedSource, RecentVerification } from './types/verification-repository.types';
+import type { GrantScope } from './types/boxes.types';
 
-export type UnverifiedSource = {
-  sourceId: string;
-  text: string;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  divergences: string;
-  injectionSuspected: number;
-};
-
-export type RecentVerification = { happenedAt: string };
+import type { WriteOperation } from './types/unit-of-work.types';
 
 export type VerificationRepository = {
   unverifiedSources({

@@ -23,7 +23,7 @@ import {
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { ConnectionCapability } from '../src/adapters/connection-capability';
-import type { RoleContext } from '../src/context';
+import { type RoleContext } from '../src/types/context.types';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
   sqlExportRepository,

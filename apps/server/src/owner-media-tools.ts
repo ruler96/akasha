@@ -30,7 +30,7 @@ import {
   NotImportedReason,
   NOT_IMPORTED_LIST_LIMIT,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import {
@@ -46,7 +46,7 @@ import {
   MEDIA_SOURCE_AMBIGUOUS_REASON,
   MEDIA_SOURCE_NOT_FOUND_REASON,
 } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { notImportedLiveSinceOf } from './not-imported';
 import { chooseBox } from './source-intake';

@@ -16,11 +16,12 @@ import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { bytesSha256Hex, serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
-import { issueOwnerTokens, refreshOwnerTokensInto, type OwnerTokens } from './owner-tokens';
+import { issueOwnerTokens, refreshOwnerTokensInto } from './owner-tokens';
+import { type OwnerTokens } from './types/owner-tokens.types';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFlagValue } from './flags';
-import type { ReadOnlyDatabase, ServerScriptPorts } from './script-ports';
+import { type ReadOnlyDatabase, type ServerScriptPorts } from './types/script-ports.types';
 import { applyMigrations, pauseSignal, runCommand, stopServerOf, waitUntilServing, LOCAL_SERVER_BINARY } from './server-harness';
 import {
   ExportInputFile,
@@ -35,8 +36,8 @@ import {
   sendWithRefreshOf,
   sendWithRetriesOf,
   UnauthorizedRequestError,
-  type ExportManifest,
 } from './cutover-rehearse-input';
+import { type ExportManifest } from './types/cutover-rehearse-input.types';
 import {
   SAME_LABEL_ACROSS_BOXES_STATEMENT,
   SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT,
@@ -50,9 +51,8 @@ import {
   relationsOf,
   reportLinesOf,
   windowedOriginsWithoutVersionOf,
-  type ExportCounts,
-  type RehearsalResult,
 } from './cutover-rehearse-report';
+import { type ExportCounts, type RehearsalResult } from './types/cutover-rehearse-report.types';
 
 export const FAILING_EXIT_CODE = 1;
 

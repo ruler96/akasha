@@ -67,6 +67,7 @@ describe('CLI session against the worker', () => {
     keychain.items.set(HOST, { url: ORIGIN_ADDRESS, clientId, refreshToken: tokens.refreshToken });
     let now = 0;
     const { session, fetcher } = await authorizedSession({
+      oauthClient: oauthClientOf(),
       credentials: { url: ORIGIN_ADDRESS, clientId, refreshToken: tokens.refreshToken },
       keychain,
       lock: passThroughLock,
@@ -89,7 +90,14 @@ describe('CLI session against the worker', () => {
     const keychain = createFakeKeychain();
     const credentials = { url: ORIGIN_ADDRESS, clientId, refreshToken: tokens.refreshToken };
     keychain.items.set(HOST, credentials);
-    await authorizedSession({ credentials, keychain, lock: passThroughLock, fetcher: workerFetcher, clock: () => 0 });
+    await authorizedSession({
+      credentials,
+      keychain,
+      lock: passThroughLock,
+      oauthClient: oauthClientOf(),
+      fetcher: workerFetcher,
+      clock: () => 0,
+    });
     const reuse = await refreshToken({ clientId, refreshToken: tokens.refreshToken });
     expect(reuse.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
   });

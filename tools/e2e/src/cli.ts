@@ -1,3 +1,4 @@
+import type { CliResult } from './types/cli.types';
 import { spawn, spawnSync } from 'node:child_process';
 import type { Page } from 'playwright-core';
 import { signInWithRole } from './browser';
@@ -14,8 +15,6 @@ import {
 const KEYCHAIN_ITEM_NOT_FOUND_STATUS = 44;
 const ADDRESS_PATTERN = /Opening (\S+)/;
 const ADDRESS_CAPTURE_INDEX = 1;
-
-export type CliResult = { status: number; output: string };
 
 function cliEnvironment({ keychainService }: { keychainService: string }): NodeJS.ProcessEnv {
   const { AKASHA_TOKEN: ignoredToken, ...inherited } = process.env;

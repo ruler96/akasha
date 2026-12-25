@@ -1,10 +1,5 @@
-import {
-  type ChunkJudgment,
-  type ChunkJudgmentKey,
-  type ChunkJudgmentRepository,
-  type ChunkJudgmentTally,
-  winningJudgmentOf,
-} from './chunk-judgment';
+import { type ChunkJudgmentRepository, winningJudgmentOf } from './chunk-judgment';
+import type { ChunkJudgment, ChunkJudgmentKey, ChunkJudgmentTally } from './types/chunk-judgment.types';
 import { memoryWriteOperationOf } from './unit-of-work';
 
 function keyTextOf({ key }: { key: ChunkJudgmentKey }): string {

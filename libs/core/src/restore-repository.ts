@@ -1,12 +1,7 @@
-import { EXPORT_FORMAT_VERSION, LEGACY_EXPORT_FORMAT_VERSION } from './constants';
+import type { StagedRestore, RestoreTextPartKey } from './types/restore-repository.types';
+
 import type { ExportRecordKind } from './export-records';
-import type { AnyRestoreRecord, LegacyRestoreRecord, RestoreRecord, RestoreTextPart } from './restore-records';
-
-export type StagedRestore =
-  | { formatVersion: typeof LEGACY_EXPORT_FORMAT_VERSION; records: LegacyRestoreRecord[] }
-  | { formatVersion: typeof EXPORT_FORMAT_VERSION; records: RestoreRecord[] };
-
-export type RestoreTextPartKey = { kind: ExportRecordKind; oldId: string };
+import type { AnyRestoreRecord, RestoreTextPart } from './types/restore-records.types';
 
 export class RestoreRecordConflictError extends Error {}
 

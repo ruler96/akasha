@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HTTP_SERVICE_UNAVAILABLE_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
-import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const TOKEN_ROUTE = '/token';
 const FLOOD_ATTEMPTS = 80;

@@ -1,4 +1,3 @@
-import { nodeRetryAdapters } from './adapters/node-adapters';
 import { type Fetcher, withRateLimitRetry } from '@akasha/client';
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
@@ -85,7 +84,7 @@ function limitedServer({ media }: { media: Record<string, string> }) {
     state.isPaused = false;
     state.served = 0;
   }
-  return { state, fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher, pause }) };
+  return { state, fetcher: withRateLimitRetry({ clock: systemClock.now, jitter: () => 0, fetcher, pause }) };
 }
 
 describe('export media download', () => {

@@ -3,11 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
-import { connect, presentRefreshToken, refresh, type Connection } from './oauth';
-import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { connect, presentRefreshToken, refresh } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const INVALID_GRANT = 'invalid_grant';
 

@@ -1,9 +1,8 @@
-import { RelationKind } from './contract';
+import type { EntityCandidateName, EntityDecision, ExistingEdge } from './types/edge-resolution.types';
+
 import { EDGE_OWNER_ALIAS, EDGE_ENTITY_SIMILARITY_THRESHOLD } from './constants';
 import { isSymmetricRelation } from './relations';
 import { normalizeText } from './text';
-
-export type EntityCandidateName = { entityId: number; names: string[]; similarity: number };
 
 export function isOwnerAliasOf({ name }: { name: string }): boolean {
   return normalizeText({ text: name }) === EDGE_OWNER_ALIAS;
@@ -14,13 +13,6 @@ export enum EntityDecisionKind {
   Propose = 'Propose',
   Create = 'Create',
 }
-
-export type EntityDecision =
-  | { kind: EntityDecisionKind.Attach; entityId: number }
-  | { kind: EntityDecisionKind.Propose; entityIds: number[] }
-  | { kind: EntityDecisionKind.Create };
-
-export type ExistingEdge = { id: number; fromEntityId: number; toEntityId: number; relation: RelationKind };
 
 function isNamedAs({ candidate, normalizedName }: { candidate: EntityCandidateName; normalizedName: string }): boolean {
   return candidate.names.some((name) => normalizeText({ text: name }) === normalizedName);
