@@ -50,7 +50,6 @@ export * from './role-read-model';
 export * from './import-item-schema';
 export * from './import-items';
 export * from './import-repository';
-export * from './import-statements';
 export { assessIntake, restrictedBoxFloorDivergence } from './intake-floor';
 export * from './verification-language';
 export * from './verifier-port';
