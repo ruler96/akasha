@@ -1,13 +1,14 @@
+import type { Fetcher } from '@akasha/client';
 import type {
-  Random,
+  BrainConnector,
   Environment,
-  Keychain,
   FileSystem,
   HomeDirectory,
-  BrainConnector,
+  Keychain,
+  Pause,
+  Random,
   RecordDigestPort,
   Repeat,
-  Pause,
   SessionLock,
   SessionLog,
 } from '@akasha/core';
@@ -31,4 +32,5 @@ export type CommandDependencies = {
   pause: Pause;
   lock: SessionLock;
   attempts: SessionLog;
+  newProviderFetcher: () => Fetcher;
 };

@@ -1,5 +1,20 @@
-import { outputTemplateOf, OutputTextKey } from '@akasha/core';
-
+import type { Fetcher } from '@akasha/client';
+import {
+  outputTemplateOf,
+  OutputTextKey,
+  type BrainConnector,
+  type Environment,
+  type FileSystem,
+  type HomeDirectory,
+  type Pause,
+  type Random,
+  type RecordDigestPort,
+  type Keychain,
+  type Repeat,
+  type SessionLock,
+  type SessionLog,
+} from '@akasha/core';
+import type { StartCallbackServer } from './types/callback-server.types';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG, VERSION_FLAG } from './constants';
 import { runWithProgress } from './progress';
