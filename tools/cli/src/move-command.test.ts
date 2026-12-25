@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, MOVE_SOURCES_MAX_COUNT, PORTUGUESE_LOCALE } from '@akasha/core';
+import { DEFAULT_LOCALE, MOVE_SOURCES_MAX_COUNT, PORTUGUESE_LOCALE, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { Command } from './constants';
 import { createFakeMoveServer } from '../test/fakes/fake-move-server';
@@ -31,8 +31,11 @@ describe('runMove', () => {
       externalReferences: ['notion:1', 'already-there', 'missing'],
       progress: SILENT_PROGRESS,
     });
-    expect(server.requests).toEqual([
-      { toBox: 'work-vault', sourceIds: ['a'], externalReferences: ['notion:1', 'already-there', 'missing'] },
+    expect(server.brain.calls).toEqual([
+      {
+        tool: Tool.MoveSources,
+        arguments: { toBox: 'work-vault', sourceIds: ['a'], externalReferences: ['notion:1', 'already-there', 'missing'] },
+      },
     ]);
     expect(report).toEqual({ moved: 2, unchanged: 1, failures: [{ requested: 'missing', reason: 'Source not found' }] });
     expect(moveReportLines({ report, locale: DEFAULT_LOCALE })).toEqual([
@@ -51,8 +54,8 @@ describe('runMove', () => {
       externalReferences: [],
       progress: SILENT_PROGRESS,
     });
-    expect(server.requests.map((request) => request.sourceIds.length)).toEqual([MOVE_SOURCES_MAX_COUNT, 5]);
-    expect(server.requests.every((request) => request.externalReferences.length === 0)).toBe(true);
+    expect(server.brain.calls.map((call) => (call.arguments.sourceIds as string[]).length)).toEqual([MOVE_SOURCES_MAX_COUNT, 5]);
+    expect(server.brain.calls.every((call) => call.arguments.externalReferences === undefined)).toBe(true);
     expect(report.moved).toBe(MOVE_SOURCES_MAX_COUNT + 5);
   });
 });
