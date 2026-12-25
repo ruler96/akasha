@@ -1,4 +1,4 @@
-import type { Fetcher } from '@akasha/core';
+import type { Fetcher, Pause } from '@akasha/core';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem, RecordDigestPort } from '@akasha/core';
@@ -15,7 +15,6 @@ import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession, processLocaleOrFallback } from './account-commands';
 import type { SessionLock } from '@akasha/core';
-import { nodePauseOf } from './adapters/node-adapters';
 import { installLaunchAgentOf, runLaunchctl } from './watch-install';
 import { importReportLines } from './import-command';
 import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf, type NotImportedItem } from './watch-not-imported';
@@ -328,6 +327,7 @@ function watchPathsOf({ homeDirectory }: { homeDirectory: string }): { storePath
 
 export async function watchCommand({
   argv,
+  pause,
   estimateCostUsd,
   clock,
   environment,
@@ -358,6 +358,7 @@ export async function watchCommand({
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
   random: Random;
+  pause: Pause;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
   const homePath = requiredHomeDirectoryOf({ homeDirectory });
@@ -428,6 +429,7 @@ export async function watchCommand({
   if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
   return runLoopCommand({
     runCycle,
+    pause,
     clock,
     random,
     environment,
@@ -586,6 +588,7 @@ export async function runOnceCommand({ runCycle }: { runCycle: () => Promise<Wat
 
 async function runLoopCommand({
   runCycle,
+  pause,
   clock,
   random,
   environment,
@@ -598,6 +601,7 @@ async function runLoopCommand({
   newProviderFetcher,
 }: {
   runCycle: () => Promise<WatchCycleOutcome>;
+  pause: Pause;
   clock: () => number;
   random: Random;
   environment: Environment;
@@ -628,6 +632,6 @@ async function runLoopCommand({
         })
       ).locale,
     });
-    await nodePauseOf()({ milliseconds: WATCH_INTERVAL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
+    await pause({ milliseconds: WATCH_INTERVAL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
   }
 }

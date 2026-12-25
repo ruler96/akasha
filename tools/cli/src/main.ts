@@ -439,6 +439,7 @@ async function main(): Promise<void> {
       attempts: processSessionLog,
       newProviderFetcher,
       temporaryParent,
+      pause: nodePauseOf(),
     });
   if (command === Command.Login)
     return loginCommand({
