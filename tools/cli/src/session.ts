@@ -20,7 +20,7 @@ import type { HomeDirectory } from '@akasha/core';
 import { DISCARDING_SESSION_LOG, KeychainWriteOutcome, LockState, RefreshTimeout } from './session-log';
 import type { AttemptFacts, SessionLog } from './types/session-log.types';
 import { createProcessLock } from './session-lock';
-import type { LockAcquisition, SessionLock } from './types/session-lock.types';
+import type { LockAcquisition, SessionLock } from './session-lock';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
 import type { Session, OpenedSession } from './types/session.types';

@@ -4,13 +4,8 @@ import { assertAnswered, protocolBodyOf, type Fetcher } from '@akasha/client';
 import { HTTP_UNAUTHORIZED } from '@akasha/client';
 import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
 import { JSON_CONTENT_TYPE } from './constants';
-import type { TokenSource } from './token-source';
-
-type ToolCall = { tool: string; args: Record<string, unknown> };
-
-type ToolReply = { body: unknown; text: string | null; isError: boolean };
-
-export type Gateway = { callTool: (call: ToolCall) => Promise<ToolReply>; listTools: () => Promise<unknown> };
+import type { Gateway, ToolReply } from './types/gateway.types';
+import type { TokenSource } from './types/token-source.types';
 
 const replySchema = z.object({
   result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })) }),

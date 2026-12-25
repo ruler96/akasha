@@ -28,7 +28,7 @@ import { uploadFiles } from './media-upload';
 import { ProgressUnit } from './progress';
 import type { ProgressReporter } from './types/progress.types';
 import type { Session } from './types/session.types';
-import type { SessionLock } from './types/session-lock.types';
+import type { SessionLock } from './session-lock';
 import type { RestorePreparation, RestoreReport } from './types/restore-command.types';
 
 const restoreAnswerSchema = z.object({ restored: z.number(), finished: z.boolean() });

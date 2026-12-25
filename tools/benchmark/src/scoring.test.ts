@@ -1,7 +1,7 @@
 import { Domain, MediaType, Sensitivity, type GoldItem } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import type { ClassificationResult } from './classification';
 import { scorePredictions, tokenizeForMatching } from './scoring';
+import type { ClassificationResult } from './types/classification.types';
 
 function createGold({ overrides }: { overrides: Partial<GoldItem> }): GoldItem {
   return {

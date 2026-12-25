@@ -23,7 +23,7 @@ import {
   originOfEnvironment,
   sessionFromEnvironment,
 } from './session';
-import type { SessionLock } from './types/session-lock.types';
+import type { SessionLock } from './session-lock';
 import { fakeRandom } from '../test/fakes/fake-random';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 

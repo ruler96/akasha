@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { BAD_REQUEST_STATUS, OK_STATUS, ProxyRoute, SERVER_ERROR_STATUS, TraceHeader } from './constants';
 import type { FileSystem, LoopbackReply, LoopbackRequest } from '@akasha/core';
-import type { Gateway } from './gateway';
+import type { Gateway } from './types/gateway.types';
 import { sourceIdsOfCall } from './tool-results';
 import { createTraceLog } from './trace-log';
 

@@ -1,8 +1,7 @@
 import { ExportRecordKind, SymlinkPolicy, type FileSystem } from '@akasha/core';
 import { exportRecordSchema } from '@akasha/client';
-import type { GoldEntry, Question } from './questions';
-
-export type SourceTexts = { referenceToIds: Map<string, string[]>; idToText: Map<string, string> };
+import type { SourceTexts } from './types/gold.types';
+import type { GoldEntry, Question } from './types/questions.types';
 
 function referenceOf({ repo, path }: { repo: string; path: string }): string {
   return `${repo}:${path}`;

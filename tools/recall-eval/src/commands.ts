@@ -9,7 +9,8 @@ import { ANSWERED_ARM, Command, PASSING_SCORE, SHOWN_RANK_CUTOFF } from './const
 import { openGateway } from './environment';
 import { buildGold, readSourceTexts } from './gold';
 import { jsonLinesOf, prettyJsonOf, readJsonLines, writePrivateFile } from './json-files';
-import { goldSchema, questionSchema, type Question } from './questions';
+import { goldSchema, questionSchema } from './questions';
+import type { Question } from './types/questions.types';
 import { markdownOf } from './report';
 import { runSearchEval } from './search-eval';
 import { createSearchRunner } from './search-runner';

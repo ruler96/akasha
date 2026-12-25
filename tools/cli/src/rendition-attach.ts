@@ -12,7 +12,7 @@ import { uploadFiles } from './media-upload';
 import { ProgressUnit } from './progress';
 import type { ProgressReporter } from './types/progress.types';
 import type { Session } from './types/session.types';
-import type { SessionLock } from './types/session-lock.types';
+import type { SessionLock } from './session-lock';
 import type { AttachWork, RenditionFailure, RenditionOutcome } from './types/rendition-attach.types';
 
 type Attachment = { externalReference: string; sha256s: string[]; renditionOf?: string };

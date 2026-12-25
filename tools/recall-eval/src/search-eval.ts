@@ -1,42 +1,13 @@
 import { RestrictionGroup } from './constants';
-import { checkQuestionIndex, type QuestionIndexCheck } from './index-check';
-import { fuseRankings, goldRankOf, summarizeQuestions, type Metrics, type RankedQuestion } from './metrics';
-import type { GoldEntry, Question } from './questions';
-import type { SearchRunner } from './search-runner';
+import { checkQuestionIndex } from './index-check';
+import { fuseRankings, goldRankOf, summarizeQuestions } from './metrics';
+import type { QuestionIndexCheck } from './types/index-check.types';
+import type { Metrics, RankedQuestion } from './types/metrics.types';
+import type { GoldEntry, Question } from './types/questions.types';
+import type { EvalReport, IndexReport, QuestionOutcome, StrategyReport } from './types/search-eval.types';
+import type { SearchRunner } from './types/search-runner.types';
 import { mapSequentially } from './sequence';
-import type { SearchStrategy } from './strategies';
-
-type QuestionOutcome = { id: string; category: string; restricted: boolean; queries: number; goldRank: number | null; gold: number };
-
-export type StrategyReport = {
-  name: string;
-  applicable: number;
-  overall: Metrics;
-  byCategory: Record<string, Metrics>;
-  byRestriction: Record<RestrictionGroup, Metrics>;
-  questions: QuestionOutcome[];
-};
-
-type IndexReport = {
-  questions: number;
-  terms: number;
-  termSourcePairs: number;
-  inTextMatched: number;
-  inTextMissed: number;
-  inTextCapped: number;
-  absentFromText: number;
-  absentMatched: number;
-  absentInflected: number;
-  questionsWithMissedTerms: number;
-  perQuestion: QuestionIndexCheck[];
-};
-
-export type EvalReport = {
-  evaluated: number;
-  withoutGold: number;
-  strategies: StrategyReport[];
-  index: IndexReport;
-};
+import type { SearchStrategy } from './types/strategies.types';
 
 type Entry = { outcome: QuestionOutcome; ranked: RankedQuestion };
 

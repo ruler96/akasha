@@ -17,7 +17,7 @@ import { Command } from './constants';
 import type { Keychain } from './types/keychain.types';
 import { runLogin } from './login-command';
 import { hasSession, openSession } from './session';
-import type { SessionLock } from './types/session-lock.types';
+import type { SessionLock } from './session-lock';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 import { CommandFailure } from './command-failure';
 import {

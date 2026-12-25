@@ -1,5 +1,4 @@
-export type RecurringPerson = { canonical: string; role: string; aliases: string[] };
-
+import type { RecurringPerson } from './types/persona.types';
 export const PERSONA = {
   owner: 'Rafael Lima',
   company: 'Mapa Criativo Ltda',

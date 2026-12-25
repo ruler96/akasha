@@ -1,8 +1,7 @@
 import { parseArgs } from 'node:util';
 import { MODEL_GATEWAY_IDS } from './adapters/constants';
 import { ARGUMENT_LIST_SEPARATOR, DEFAULT_BENCHMARK_RUNS, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD, BenchmarkModel } from './constants';
-
-export type BenchmarkArguments = { runs: number; capUsd: number; only: BenchmarkModel[] | undefined };
+import type { BenchmarkArguments } from './types/benchmark-arguments.types';
 
 export function toModels({ value }: { value: string }): BenchmarkModel[] {
   return value.split(ARGUMENT_LIST_SEPARATOR).map((id) => {

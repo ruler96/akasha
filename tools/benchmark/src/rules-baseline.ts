@@ -1,31 +1,12 @@
 import type { GoldItem } from '@akasha/core';
 import { BenchmarkStrategy, ZERO_COST_USD } from './constants';
-import type { ClassificationResult } from './classification';
 import { toInputItem } from './input';
 import { round } from './round';
 import { classifyByRules } from './rules';
-import { scorePredictions, type ScoringSummary } from './scoring';
-
-export type RulesBaselineReport = {
-  strategy: BenchmarkStrategy;
-  model: null;
-  items: number;
-  batchSize: null;
-  calls: number;
-  totalDurationMs: number;
-  averageDurationPerItemMs: number;
-  averageDurationPerCallMs: null;
-  tokenUsage: null;
-  tokensPerItem: null;
-  reportedListCostUsd: null;
-  computedListCostUsd: number;
-  listCostPerThousandItemsUsd: number;
-  batchApiCostPerThousandItemsUsd: number;
-  outputFailures: never[];
-  rawOutputs: { ids: string[]; text: null }[];
-  metrics: ScoringSummary;
-  predictions: ClassificationResult[];
-};
+import { scorePredictions } from './scoring';
+import type { ClassificationResult } from './types/classification.types';
+import type { ScoringSummary } from './types/scoring.types';
+import type { RulesBaselineReport } from './types/rules-baseline.types';
 
 export function buildRulesBaselineReport({ golds }: { golds: GoldItem[] }): RulesBaselineReport {
   const startedAt = performance.now();

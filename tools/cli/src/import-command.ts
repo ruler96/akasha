@@ -34,7 +34,7 @@ import type { ProgressReporter } from './types/progress.types';
 import { attachRenditions } from './rendition-attach';
 import type { AttachWork } from './types/rendition-attach.types';
 import type { Session } from './types/session.types';
-import type { SessionLock } from './types/session-lock.types';
+import type { SessionLock } from './session-lock';
 import { CommandFailure } from './command-failure';
 import type {
   ImportArguments,

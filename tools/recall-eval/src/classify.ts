@@ -1,36 +1,11 @@
 import { containsTerm, normalizeText, tokenize, Tool } from '@akasha/core';
 import { z } from 'zod';
 import { FailureCause, MILLISECONDS_PER_SECOND } from './constants';
-import type { GoldEntry } from './questions';
-import type { TraceEntry } from './trace-log';
+import type { ClassificationSummary, ClassifiedQuestion, Score } from './types/classify.types';
+import type { GoldEntry } from './types/questions.types';
+import type { TraceEntry } from './types/trace-log.types';
 
 export const scoreSchema = z.looseObject({ id: z.string(), arm: z.string(), score: z.number(), category: z.string() });
-
-export type Score = z.infer<typeof scoreSchema>;
-
-export type ClassifiedQuestion = {
-  id: string;
-  category: string;
-  score: number;
-  cause: FailureCause;
-  goldRank: number | null;
-  opened: boolean;
-  calls: number;
-  searches: number;
-  reads: number;
-  queriesTried: number;
-  queriesFullyInGoldText: number;
-  wallSeconds: number;
-  queries?: string[][];
-};
-
-export type ClassificationSummary = {
-  failed: number;
-  byCause: Record<string, number>;
-  byCategory: Record<string, Record<string, number>>;
-  meanCalls: number;
-  meanWallSeconds: number;
-};
 
 function queriesOf({ args }: { args: Record<string, unknown> }): string[][] {
   const { terms, query, queries } = args;

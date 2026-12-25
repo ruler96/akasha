@@ -9,7 +9,7 @@ import type { MediaFile } from './types/media-file.types';
 import { ProgressUnit } from './progress';
 import type { ProgressReporter } from './types/progress.types';
 import type { Session } from './types/session.types';
-import type { SessionLock } from './types/session-lock.types';
+import type { SessionLock } from './session-lock';
 
 export function uploadFiles({
   session,

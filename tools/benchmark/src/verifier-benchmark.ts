@@ -2,17 +2,16 @@ import { VERIFIER_STRATEGY_NAME } from './adapters/constants';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { VerificationDecodeStatus, type GoldItem, type VerificationAnswerCaller, type VerificationLanguage } from '@akasha/core';
-import { requireBalance, recordSpend, type Budget } from './budget';
-import type { ClassificationResult } from './classification';
+import { requireBalance, recordSpend } from './budget';
 import { COST_DECIMALS, ITEMS_PER_THOUSAND, VERIFIER_COMPARISON_MODELS, ModelOrigin, REPORT_DECIMALS } from './constants';
 import { classifyHybrid } from './hybrid';
 import { toInputItem } from './input';
-import { keyMetrics, median, qualityOf, type BenchmarkRow } from './model-benchmark';
+import { keyMetrics, median, qualityOf } from './model-benchmark';
 import { scorePredictions } from './scoring';
-
-type VerifierItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
-
-export type VerifierRun = { row: BenchmarkRow; items: VerifierItem[] };
+import type { Budget } from './types/budget.types';
+import type { ClassificationResult } from './types/classification.types';
+import type { BenchmarkRow } from './types/model-benchmark.types';
+import type { VerifierRun } from './types/verifier-benchmark.types';
 
 type ExecutedItem = {
   id: string;

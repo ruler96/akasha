@@ -5,7 +5,7 @@ import { isMissingFile } from './file-errors';
 import { boxMoveSchema } from './import-floor';
 import { multipartProgressSchema } from './media-client';
 import type { MultipartProgress } from './types/media-client.types';
-import type { SessionLock } from './types/session-lock.types';
+import type { SessionLock } from './session-lock';
 import type { ImportState, RenditionRecord } from './types/import-state.types';
 
 export const renditionSchema = z.object({ sha256: z.string(), mime: z.string() });

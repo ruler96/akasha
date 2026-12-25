@@ -44,6 +44,13 @@
   {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
+    "detail": "../../../tools/cli/src/session-lock",
+    "area": "server",
+    "adr": "0030"
+  },
+  {
+    "file": "apps/server/test/cli-session.test.ts",
+    "rule": "import",
     "detail": "../../../tools/cli/src/whoami-command",
     "area": "server",
     "adr": "0030"

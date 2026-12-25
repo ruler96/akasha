@@ -7,6 +7,7 @@ import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
+import type { SessionLock } from '../../../tools/cli/src/session-lock';
 import { fetchWhoami } from '../../../tools/cli/src/whoami-command';
 import { CALLBACK_ADDRESS, nextClientAddress, ORIGIN_ADDRESS, refreshToken, signIn } from './client';
 import { primaryOwner } from './owners';
@@ -21,9 +22,7 @@ const webCryptoRandom: Random = {
   fraction: () => Math.random(),
   bytes: ({ length }) => crypto.getRandomValues(new Uint8Array(length)),
 };
-const passThroughLock: Parameters<typeof authorizedSession>[0]['lock'] = {
-  run: (work) => work({ waitedMilliseconds: 0, isTakenOver: false }),
-};
+const passThroughLock: SessionLock = { run: (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
 const workerFetcher: Fetcher = (input, init) => {
   const headers = new Headers(init?.headers);

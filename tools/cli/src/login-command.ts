@@ -12,7 +12,7 @@ import type { StartCallbackServer } from './types/callback-server.types';
 import { createCodeChallenge, createState } from './code-challenge';
 import { Command } from './constants';
 import type { Keychain } from './types/keychain.types';
-import type { SessionLock } from './types/session-lock.types';
+import type { SessionLock } from './session-lock';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, outputTemplateOf, type Random, type RecordDigestPort } from '@akasha/core';
 import type { LoginArguments } from './types/login-command.types';

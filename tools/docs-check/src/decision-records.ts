@@ -1,14 +1,13 @@
 import { readdirSync } from 'node:fs';
 import { DECISION_RECORD_TEMPLATE_NAME } from './constants';
 import { captureOf } from './documents';
+import type { DecisionRecordIndexRow } from './types/decision-records.types';
 
 const RECORD_FILE_PATTERN = /^(\d{4})-.+\.md$/;
 const INDEX_ROW_PATTERN = /^\| \[(\d{4})\]\(/;
 const STATUS_KIND_PATTERN = /^(\w+)/;
 const STATUS_LINE_PREFIX = '- Status: ';
 const INDEX_STATUS_CELL = 3;
-
-export type DecisionRecordIndexRow = { number: string; statusKind: string };
 
 export function decisionRecordNumbersOf({ directory }: { directory: string }): string[] {
   return readdirSync(directory).flatMap((name) => {
