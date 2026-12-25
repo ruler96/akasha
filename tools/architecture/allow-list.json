@@ -184,14 +184,6 @@
     "removedBy": "L6"
   },
   {
-    "file": "tools/architecture/src/rules.ts",
-    "rule": "locale",
-    "detail": "UTC",
-    "area": "architecture",
-    "adr": "0038",
-    "removedBy": "none: the rule constant"
-  },
-  {
     "file": "tools/benchmark/src/rules-baseline.ts",
     "rule": "forbidden-api",
     "detail": "performance.now",
