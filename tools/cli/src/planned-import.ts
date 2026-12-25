@@ -1,4 +1,4 @@
-import type { Fetcher } from '@akasha/core';
+import type { Fetcher, OAuthClientPort } from '@akasha/core';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
@@ -38,6 +38,7 @@ export async function runPlannedImport({
   lock,
   attempts,
   newProviderFetcher,
+  oauthClient,
   temporaryParent,
 }: {
   preparation: Preparation;
@@ -59,6 +60,7 @@ export async function runPlannedImport({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  oauthClient: OAuthClientPort;
   temporaryParent: string;
 }): Promise<ImportReport> {
   const { session, fetcher, brain } = await openProcessSession({
@@ -72,6 +74,7 @@ export async function runPlannedImport({
     lock,
     attempts,
     newProviderFetcher,
+    oauthClient,
     locale,
   });
   const localPreparer = await localPreparerOf({ run: runCommand, prefersSips: platform === Platform.Macos });

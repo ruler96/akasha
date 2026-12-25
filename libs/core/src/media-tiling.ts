@@ -5,8 +5,8 @@ import {
   type ExtractedText,
   type ExtractionInput,
   type MediaTextExtractor,
-  type MediaTiler,
 } from './media-extraction';
+import type { MediaTiler } from './types/media-extraction.types';
 
 function significantIndexesOf({ lines }: { lines: string[] }): number[] {
   return lines.flatMap((line, index) => (line.trim().length === 0 ? [] : [index]));

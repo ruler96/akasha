@@ -1,4 +1,4 @@
-import type { Fetcher } from '@akasha/core';
+import type { Fetcher, OAuthClientPort } from '@akasha/core';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort, FILE_MODE } from '@akasha/core';
@@ -33,6 +33,7 @@ export async function importWatchedFilesOf({
   lock,
   attempts,
   newProviderFetcher,
+  oauthClient,
   random,
 }: {
   box: string;
@@ -52,6 +53,7 @@ export async function importWatchedFilesOf({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  oauthClient: OAuthClientPort;
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
@@ -85,6 +87,7 @@ export async function importWatchedFilesOf({
     lock,
     attempts,
     newProviderFetcher,
+    oauthClient,
     random,
   });
 }

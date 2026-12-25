@@ -1,3 +1,4 @@
+import type { FileEntry } from './types/file-system.types';
 export enum SymlinkPolicy {
   Follow = 'follow',
   Refuse = 'refuse',
@@ -19,8 +20,6 @@ export enum DigestAlgorithm {
   Sha256 = 'sha256',
 }
 
-export type FileEntry = { name: string; kind: FileEntryKind };
-
 type FileStatus = { size: number; modifiedMilliseconds: number };
 
 export type FileSystem = {
@@ -38,6 +37,7 @@ export type FileSystem = {
     symlinkPolicy: SymlinkPolicy;
   }) => Promise<Uint8Array>;
   statOf: ({ path }: { path: string }) => Promise<FileStatus>;
+  realPathOf: ({ path }: { path: string }) => Promise<string>;
   existsOf: ({ path }: { path: string }) => Promise<boolean>;
   linesOf: ({ path, symlinkPolicy }: { path: string; symlinkPolicy: SymlinkPolicy }) => AsyncIterable<string>;
   writeText: ({

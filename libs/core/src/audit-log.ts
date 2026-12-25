@@ -1,22 +1,8 @@
-import type { AgentRole, Domain, Sensitivity } from './contract';
-import type { AuditedTable } from './graph-enums';
-import type { MediaExtractionAction } from './media-extraction';
+import type { RecentRead, AuditEntry } from './types/audit-log.types';
+import type { AgentRole } from './contract';
+
 import type { Tool } from './tool';
-import type { WriteOperation } from './unit-of-work';
-
-export type RecentRead = { happenedAt: string };
-
-export type AuditEntry = {
-  role: AgentRole;
-  action: Tool | MediaExtractionAction;
-  table: AuditedTable;
-  target: string;
-  detail: string;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  at: string;
-};
+import type { WriteOperation } from './types/unit-of-work.types';
 
 export type AuditLog = {
   recordRead({

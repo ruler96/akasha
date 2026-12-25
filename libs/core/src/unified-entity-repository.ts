@@ -1,36 +1,8 @@
-import type { GrantScope } from './boxes';
-import type { Domain, Sensitivity } from './contract';
-import type { CandidateReason, EntityKind, MergeOrigin, ReviewState } from './graph-enums';
-import type { WriteOperation } from './unit-of-work';
+import type { UnifiedEntityName, AttachEntityNameRequest, EntityAliasMatch } from './types/unified-entity-repository.types';
+import type { GrantScope } from './types/boxes.types';
 
-export type UnifiedEntityName = {
-  entityId: number;
-  boxId: number;
-  boxSlug: string;
-  name: string;
-  normalizedName: string;
-  kind: EntityKind;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  mentionCount: number;
-  createdAt: string;
-};
-
-export type AttachEntityNameRequest = {
-  entityId: number;
-  boxId: number;
-  name: string;
-  normalizedName: string;
-  kind: EntityKind;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  originSourceId: string;
-  at: string;
-};
-
-export type EntityAliasMatch = { entityId: number; boxId: number };
-
-export type MergeCandidateMatch = EntityAliasMatch & { reason: CandidateReason };
+import type { MergeOrigin, ReviewState } from './graph-enums';
+import type { WriteOperation } from './types/unit-of-work.types';
 
 type UnifiedMergeRequest = {
   survivorEntityId: number;
@@ -40,7 +12,7 @@ type UnifiedMergeRequest = {
   at: string;
 };
 
-type UnifiedEntityRepository = {
+export type UnifiedEntityRepository = {
   visibleNamesOf({ grant, entityId }: { grant: GrantScope; entityId: number }): Promise<UnifiedEntityName[]>;
   visibleNamesByNormalizedName({ grant, normalizedName }: { grant: GrantScope; normalizedName: string }): Promise<UnifiedEntityName[]>;
   visibleAliasMatchesByNormalizedAlias({
@@ -54,13 +26,3 @@ type UnifiedEntityRepository = {
   mergeOperation(request: UnifiedMergeRequest): WriteOperation;
   unmergeOperation({ mergedEntityId }: { mergedEntityId: number }): WriteOperation;
 };
-
-export type UnifiedEntityNames = Pick<
-  UnifiedEntityRepository,
-  | 'visibleNamesOf'
-  | 'visibleNamesByNormalizedName'
-  | 'visibleAliasMatchesByNormalizedAlias'
-  | 'attachNameOperation'
-  | 'mergeOperation'
-  | 'unmergeOperation'
->;

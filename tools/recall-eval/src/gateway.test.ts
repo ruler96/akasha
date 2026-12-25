@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGateway } from './gateway';
+import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
+
 import { staticTokenSource } from './token-source';
 import type { Fetcher } from '@akasha/client';
 
@@ -13,7 +15,12 @@ function failingFetcher(): Fetcher {
 
 describe('createGateway', () => {
   it('refuses a server answer that is not ok instead of returning its body', async () => {
-    const gateway = createGateway({ origin: FAKE_ORIGIN, tokenSource: staticTokenSource({ token: 'token' }), fetcher: failingFetcher() });
+    const gateway = createGateway({
+      origin: FAKE_ORIGIN,
+      tokenSource: staticTokenSource({ token: 'token' }),
+      fetcher: failingFetcher(),
+      readAnswer: fakeAnswerReader,
+    });
     await expect(gateway.listTools()).rejects.toThrow('Server answered 500');
   });
 });
