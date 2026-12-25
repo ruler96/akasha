@@ -1,5 +1,5 @@
 import { EdgeJobState } from './edge-job';
-import { mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
+import { EdgeRejectionReason, mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
 import type {
   DueEdgeJob,
   EdgeJobCount,
@@ -9,6 +9,7 @@ import type {
   FinishEdgeJob,
   LeasedEdgeJob,
   NewEdgeJob,
+  UngroundedClientJob,
 } from './edge-job-repository';
 import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
 
@@ -232,6 +233,31 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
                 }
               : job,
           );
+        },
+        revert: () => {
+          jobs = previousJobs;
+        },
+      });
+    },
+    ungroundedClientCandidates: async ({ identity, limit }): Promise<UngroundedClientJob[]> =>
+      jobs
+        .filter(
+          (job) =>
+            job.state === EdgeJobState.Done &&
+            job.costUsd === 0 &&
+            job.model === identity.model &&
+            job.promptVersion === identity.promptVersion &&
+            job.rejections.length > 0 &&
+            job.rejections.every(({ reason }) => reason === EdgeRejectionReason.Ungrounded),
+        )
+        .slice(0, limit)
+        .map((job) => ({ id: job.id, sourceId: job.sourceId, contentSha256: job.contentSha256 })),
+    deleteJobOperation: ({ id }): WriteOperation => {
+      let previousJobs: StoredEdgeJob[] = [];
+      return memoryWriteOperationOf({
+        apply: () => {
+          previousJobs = jobs;
+          jobs = jobs.filter((job) => job.id !== id);
         },
         revert: () => {
           jobs = previousJobs;

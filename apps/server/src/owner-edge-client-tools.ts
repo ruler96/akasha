@@ -1,10 +1,11 @@
 import { SubmissionStatus, Tool, judgedKindSchema } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
-import { WRITE_ANNOTATIONS } from './annotations';
+import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { EDGE_CLIENT_CLAIM_MAX_LIMIT } from './constants';
 import type { RoleContext } from './context';
 import { claimEdgeJobsOf } from './edge-client-claim';
+import { edgeJobWindowOf } from './edge-client-window';
 import { submitEdgeJobOf } from './edge-client-submit';
 import { errorResult, simpleResult } from './envelope';
 import { instantOf } from './time';
@@ -28,7 +29,7 @@ export function registerOwnerEdgeClientTools({ server, context }: { server: Tool
   server.registerTool(
     Tool.EdgeJobsClaim,
     {
-      description: `Leases up to limit (1 to ${EDGE_CLIENT_CLAIM_MAX_LIMIT}) pending edge extraction jobs, oldest first, so this client can extract them with its own model at no cost. Each job returns its windows as untrusted text, the instructions and the ignored kinds. The lease expires after the edge job lease window: send the result with edge_jobs_submit before it does.`,
+      description: `Leases up to limit (1 to ${EDGE_CLIENT_CLAIM_MAX_LIMIT}) pending edge extraction jobs, oldest first, so this client can extract them with its own model at no cost. Each job returns its window count, the instructions and the ignored kinds; read the windows with edge_jobs_window. The lease expires after the edge job lease window: send the result with edge_jobs_submit before it does.`,
       inputSchema: z.object({ limit: z.number().int().min(1).max(EDGE_CLIENT_CLAIM_MAX_LIMIT) }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -46,6 +47,33 @@ export function registerOwnerEdgeClientTools({ server, context }: { server: Tool
           clientPromptOf: context.clientEdgePromptOf,
         }),
       }),
+  );
+
+  server.registerTool(
+    Tool.EdgeJobsWindow,
+    {
+      description:
+        'Reads one window of a leased edge job, by its index (0 to windowCount minus 1 from edge_jobs_claim), as untrusted text. Read every window before answering. A job that is not leased by this lease, or whose lease expired, is refused.',
+      inputSchema: z.object({
+        jobId: z.number().int().positive(),
+        leaseId: z.string().min(1),
+        index: z.number().int().min(0),
+      }),
+      annotations: READ_ANNOTATIONS,
+    },
+    async ({ jobId, leaseId, index }) => {
+      const outcome = await edgeJobWindowOf({
+        jobId,
+        leaseId,
+        index,
+        edgeJobs: context.edgeJobs,
+        sources: context.edgeSourceReader,
+        ownerEdgeCeiling: context.ownerEdgeCeiling,
+        clock: context.clock,
+      });
+      if (outcome.status === SubmissionStatus.Refused) return errorResult({ message: outcome.refusal });
+      return simpleResult({ content: outcome.window });
+    },
   );
 
   server.registerTool(

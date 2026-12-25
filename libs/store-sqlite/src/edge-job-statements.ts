@@ -1,4 +1,4 @@
-import { EdgeJobState, type ChunkJudgmentIdentity, type EdgeRejection, type SqlStatement } from '@akasha/core';
+import { EdgeJobState, EdgeRejectionReason, type ChunkJudgmentIdentity, type EdgeRejection, type SqlStatement } from '@akasha/core';
 
 export function rerunCandidatesStatement({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }): SqlStatement {
   return {
@@ -208,4 +208,27 @@ export function releaseEdgeJobLeaseStatement({ id, at }: { id: number; at: strin
     sql: 'UPDATE edge_jobs SET state = ?, lease_id = NULL, updated_at = ? WHERE id = ? AND state = ?',
     params: [EdgeJobState.Pending, at, id, EdgeJobState.Running],
   };
+}
+
+export function ungroundedClientJobsStatement({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }): SqlStatement {
+  return {
+    sql: `SELECT j.id AS id, j.source_id AS sourceId, j.content_sha256 AS contentSha256 FROM edge_jobs j
+      WHERE j.state = ? AND j.cost_usd = 0 AND j.model = ? AND j.prompt_version = ?
+        AND EXISTS (SELECT 1 FROM edge_job_rejections r WHERE r.edge_job_id = j.id AND r.reason = ?)
+        AND NOT EXISTS (SELECT 1 FROM edge_job_rejections r WHERE r.edge_job_id = j.id AND r.reason <> ?)
+        AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.source_id = j.source_id AND o.prompt_version = j.prompt_version)
+      ORDER BY j.id LIMIT ?`,
+    params: [
+      EdgeJobState.Done,
+      identity.model,
+      identity.promptVersion,
+      EdgeRejectionReason.Ungrounded,
+      EdgeRejectionReason.Ungrounded,
+      limit,
+    ],
+  };
+}
+
+export function deleteEdgeJobStatement({ id }: { id: number }): SqlStatement {
+  return { sql: 'DELETE FROM edge_jobs WHERE id = ?', params: [id] };
 }

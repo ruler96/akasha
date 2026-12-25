@@ -26,7 +26,12 @@ import { AiMode, migrateDatabase, startServer, type RunningServer } from './serv
 const FAKE_OPENROUTER_KEY = 'e2e-fake-openrouter-key';
 const IDLE_RUNNER_DAILY_CAP_USD = '0';
 const CLIENT_MODEL = 'client-e2e';
-const NOTE_TEXT = 'Helena é sócia da Brisa Tecnologia desde 2024';
+const REGISTRY_SENTENCE_COUNT = 2_500;
+const NOTE_TEXT = Array.from(
+  { length: REGISTRY_SENTENCE_COUNT },
+  (_, sentence) => `Registro ${sentence}: Helena é sócia da Brisa Tecnologia desde 2024. `,
+).join('');
+const WINDOW_SENTENCE_PATTERN = /Registro \d+: Helena é sócia da Brisa Tecnologia desde 2024\./;
 const EDGE = {
   from: 'Helena',
   relation: RelationKind.MemberOf,
@@ -38,7 +43,8 @@ const EDGE = {
 };
 const HOUSE = { slug: 'house', name: 'House', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 
-type ClaimedJob = { jobId: number; leaseId: string; windows: { index: number; text: string }[] };
+type ClaimedJob = { jobId: number; leaseId: string; windowCount: number };
+type ClaimedWindow = { index: number; text: string };
 type SubmitResult = { state: EdgeJobState; savedEdgeCount: number; rejections: unknown[] };
 
 let directory: string;
@@ -100,14 +106,32 @@ afterAll(async () => {
 });
 
 describe('client edge extraction over MCP', () => {
-  it('leases the job, saves the client extraction once, and keeps the stubbed OpenRouter out of it', async () => {
+  it('leases a multi-window job, reads each window, saves the middle window extraction once, and keeps the stubbed OpenRouter out of it', async () => {
     const job = onlyJobOf(await contentOfCall<ClaimedJob[]>({ token: owner.accessToken, name: Tool.EdgeJobsClaim, args: { limit: 1 } }));
-    expect(job.windows).toEqual([expect.objectContaining({ index: 0, text: NOTE_TEXT })]);
+    expect(job.windowCount).toBeGreaterThan(2);
+    const windows = await Promise.all(
+      Array.from({ length: job.windowCount }, (_, index) =>
+        contentOfCall<ClaimedWindow>({
+          token: owner.accessToken,
+          name: Tool.EdgeJobsWindow,
+          args: { jobId: job.jobId, leaseId: job.leaseId, index },
+        }),
+      ),
+    );
+    const middle = windows[Math.floor(job.windowCount / 2)];
+    if (middle === undefined) throw new Error('Expected the middle window');
+    const match = WINDOW_SENTENCE_PATTERN.exec(middle.text);
+    if (match === null) throw new Error('Expected a sentence in the middle window');
+    const edge = { ...EDGE, evidence: match[0] };
     const submission = {
       jobId: job.jobId,
       leaseId: job.leaseId,
       model: CLIENT_MODEL,
-      windows: [{ index: 0, kind: ChunkKind.PersonalNote, edges: [EDGE] }],
+      windows: windows.map(({ index }) => ({
+        index,
+        kind: ChunkKind.PersonalNote,
+        edges: index === middle.index ? [edge] : [],
+      })),
     };
     expect(await contentOfCall<SubmitResult>({ token: owner.accessToken, name: Tool.EdgeJobsSubmit, args: submission })).toEqual({
       state: EdgeJobState.Done,

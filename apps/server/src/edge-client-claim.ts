@@ -17,7 +17,7 @@ import { isJobTextCurrentOf, type ChunkEdgeSourceReader } from './chunk-edge-run
 import { EDGE_SOURCE_MISSING_ERROR } from './constants';
 import { sha256Hex } from './sha256-hex';
 
-type ClaimedEdgeWindow = { index: number; text: string };
+export type ClaimedEdgeWindow = { index: number; text: string };
 
 export type ClaimedEdgeJob = {
   jobId: number;
@@ -25,7 +25,7 @@ export type ClaimedEdgeJob = {
   sourceId: string;
   language: VerificationLanguage;
   ignoredKinds: ChunkKind[];
-  windows: ClaimedEdgeWindow[];
+  windowCount: number;
   instructions: string;
 };
 
@@ -100,7 +100,7 @@ async function claimedJobOf({
     sourceId: job.sourceId,
     language,
     ignoredKinds,
-    windows: windows.map(({ windowIndex, window }) => ({ index: windowIndex, text: window })),
+    windowCount: windows.length,
     instructions: clientPromptOf({ ignoredKinds }),
   };
 }
