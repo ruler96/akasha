@@ -21,6 +21,7 @@ apps/media-container @akasha/media-container: the Cloudflare Container image (ff
 libs/media-preparer  @akasha/media-preparer: the Node-only preparer that turns video, long audio, scanned PDFs, HEIC/TIFF and oversized images into renditions; used by the CLI and the media container
 libs/file-system-adapters  @akasha/file-system-adapters: the Node FileSystem adapter (the file system port's node implementation), shared by the CLI and the e2e and recall tools
 libs/loopback-listener-adapters  @akasha/loopback-listener-adapters: the Node loopback listener (the listener port's node implementation) that the CLI callback server and the recall trace proxy share
+libs/software-authenticator  @akasha/software-authenticator: the software passkey authenticator for the local token and the test clients (the passkey authenticator port's node-free software implementation)
 libs/free-port    @akasha/free-port: the free loopback ports the e2e runs use, picked at startup so two runs at once do not share one
 libs/edge-extractor-openrouter  @akasha/edge-extractor-openrouter: the OpenRouter adapter behind the EdgeExtractor port for server-side edge extraction; one bounded call per window, strict JSON schema, validated with zod
 libs/jev-client  @akasha/jev-client: the TypeSafe HTTP client for the Jev verifier; posts through an injected transport (url and fetch) and bounds the response
@@ -81,7 +82,7 @@ A change without tests is not done. Vitest for unit and request-level tests, red
 
 ## Prompts
 
-- Every model-facing text lives in a `*.prompt.ts` file next to its consumer: system and user prompts, instructions served to clients, and vision, extraction or classification prompts. Values inside a prompt come from constants with `${CONSTANT}` interpolation, never hard-coded.
+- Every model-facing text lives in a `*.prompt.ts` file inside the `src/prompts/` folder of its package, and no prompt file lives anywhere else: system and user prompts, instructions served to clients, and vision, extraction or classification prompts. Values inside a prompt come from constants with `${CONSTANT}` interpolation, never hard-coded.
 - A prompt file exports only text (strings, templates, objects or arrays of text, and functions that return text). It imports only constants, enums and types, and never the network.
 - The `prompt-file` rule of the `architecture` gate fails a prompt XML tag (`<role>`, `<task>`, `<rules>`, `<examples>`, `<output>`) outside a prompt file, a `system` message whose content is not from a prompt file, and a prompt file that breaks the limits above. The `adapter-prompt-content` rule fails an adapter (`adapters/`) that writes a `system` or `user` message whose content is a literal, a template or an imported prompt: an adapter receives its content as a port parameter, and the business side builds it from the `*.prompt.ts` file.
 

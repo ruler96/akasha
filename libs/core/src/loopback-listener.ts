@@ -1,4 +1,4 @@
-type LoopbackRequest = { url: URL; headerOf: (name: string) => string | null; text: string };
+export type LoopbackRequest = { url: URL; headerOf: (name: string) => string | null; text: string };
 export type LoopbackReply = { status: number; text: string };
 type LoopbackServer = { port: number; close: () => void };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MediaMime } from './constants';
+import { MediaMime } from '@akasha/core';
 
 const PARAMETER_SEPARATOR = ';';
 

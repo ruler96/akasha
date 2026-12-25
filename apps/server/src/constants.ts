@@ -120,7 +120,6 @@ export const MEDIA_SOURCE_MISSING_REASON = 'Source is missing its text';
 export const MEDIA_PREPARATION_PART_BYTES = 32 * 1024 * 1024;
 export const MEDIA_PREPARATION_POLL_MILLISECONDS = 5000;
 export const MEDIA_PREPARATION_CONTAINER_PORT = 8080;
-export const MEDIA_PREPARATION_CONTAINER_ORIGIN = 'http://container';
 export const MEDIA_PREPARATION_INACTIVITY_MILLISECONDS = 15 * 60 * 1000;
 export const MEDIA_PREPARATION_PORT_ATTEMPTS = 30;
 export const MEDIA_PREPARATION_PORT_DELAY_MILLISECONDS = 1000;
@@ -229,3 +228,5 @@ export const HANDOFF_AGE_UNIT = 'h ago';
 export const HANDOFF_NOT_FOUND_MESSAGE = 'Handoff not found';
 
 export const EDGE_JUDGMENT_POLICY_KEY = 'edgeJudgmentPolicyKey';
+
+export const SERVICE_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
