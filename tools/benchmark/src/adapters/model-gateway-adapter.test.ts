@@ -1,7 +1,6 @@
 import type { Environment } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BenchmarkModel, ReasoningEffort } from '../constants';
-import { MODEL_GATEWAY_IDS } from './constants';
+import { BenchmarkModel, MODEL_GATEWAY_IDS, ReasoningEffort } from '../constants';
 import { parseBatchOutput } from '../batch-output';
 import { buildSystemInstruction } from '../classification.prompt';
 import { ChatRole, type ChatMessage } from '../model-gateway-port';
