@@ -7,7 +7,7 @@ import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX, MediaMime } from './constants';
 import { createMediaPreparation } from './media-preparer';
 import { sipsImageConverter } from './image-converters';
 import { zipOf, STORED } from './zip-fixture';
-import { ArchiveSkipReason } from './zip-archive';
+import { ArchiveSkipReason } from '@akasha/core';
 
 const CHAT = '01/12/2026, 10:00 - Maria: Oi\nisso é um teste\n01/12/2026, 10:01 - João: Certo\n';
 const JPEG_BYTES = Buffer.from('ffd8ffe0', 'hex');

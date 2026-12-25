@@ -73,7 +73,8 @@ import {
 } from './constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
-import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
+import { ArchiveRejectedError, ArchiveSkipReason, type ArchiveReading, type ArchiveSkip } from '@akasha/core';
+import { readArchive } from './zip-archive';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = {
