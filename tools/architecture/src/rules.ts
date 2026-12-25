@@ -41,7 +41,6 @@ export enum Rule {
   PromptFile = 'prompt-file',
   RootContent = 'root-content',
   AdapterPackageShape = 'adapter-package-shape',
-  CompositionNeutrality = 'composition-neutrality',
   Locale = 'locale',
   StatementImport = 'statement-import',
   UserText = 'user-text',
@@ -1775,29 +1774,8 @@ export function adapterPackageShapeViolationsOf({
   return isAllowedRoot ? [] : [{ file, rule: Rule.AdapterPackageShape, detail: ADAPTER_PACKAGE_SHAPE_DETAIL }];
 }
 
-function isCompositionScope({ file }: { file: string }): boolean {
-  return ADAPTER_IMPORT_ROOTS.includes(file) || COMPOSITION_FOLDER_PATTERN.test(file);
-}
-
-const LOGICAL_CONTROL_OPERATORS: ts.SyntaxKind[] = [
-  ts.SyntaxKind.AmpersandAmpersandToken,
-  ts.SyntaxKind.BarBarToken,
-  ts.SyntaxKind.QuestionQuestionToken,
-];
-
-function isBranchNode(node: ts.Node): boolean {
-  return (
-    ts.isIfStatement(node) ||
-    ts.isSwitchStatement(node) ||
-    ts.isCatchClause(node) ||
-    ts.isTryStatement(node) ||
-    ts.isConditionalExpression(node) ||
-    (ts.isBinaryExpression(node) && LOGICAL_CONTROL_OPERATORS.includes(node.operatorToken.kind))
-  );
-}
-
-function containsBranch({ node }: { node: ts.Node }): boolean {
-  return isBranchNode(node) || ts.forEachChild(node, (child) => (containsBranch({ node: child }) ? true : undefined)) === true;
+function isCompositionScope({ file, compositionRoots }: { file: string; compositionRoots: string[] }): boolean {
+  return compositionRoots.includes(file) || COMPOSITION_FOLDER_PATTERN.test(file);
 }
 
 function isLongFunctionBody({ declaration }: { declaration: ts.FunctionDeclaration }): boolean {
@@ -1806,8 +1784,16 @@ function isLongFunctionBody({ declaration }: { declaration: ts.FunctionDeclarati
   return body.statements.length > MAX_COMPOSITION_FUNCTION_STATEMENTS;
 }
 
-export function compositionNeutralityViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  if (!isCompositionScope({ file })) return [];
+export function compositionNeutralityViolationsOf({
+  file,
+  text,
+  compositionRoots,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+}): Violation[] {
+  if (!isCompositionScope({ file, compositionRoots })) return [];
   const sourceFile = sourceOf({ file, text });
   const longFunctions = sourceFile.statements
     .filter((statement): statement is ts.FunctionDeclaration => ts.isFunctionDeclaration(statement))
@@ -2324,6 +2310,8 @@ function typeScriptViolationsOf({
     ...environmentViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text, compositionRoots }),
+    ...adapterPackageShapeViolationsOf({ file, text, adapterDirectories }),
+    ...compositionNeutralityViolationsOf({ file, text, compositionRoots }),
     ...promptFileViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),

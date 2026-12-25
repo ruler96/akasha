@@ -1295,7 +1295,7 @@ describe('no SQL in the core rule', () => {
 describe('SQL inventory by storage PR', () => {
   it('names the storage PR that removes a core SQL module, and the schema PR for a schema', () => {
     expect(storagePrLabelOf({ file: 'libs/core/src/graph-writes.ts' })).toBe('PR 4');
-    expect(storagePrLabelOf({ file: 'libs/core/src/boxes-schema.ts' })).toBe('PR 9');
+    expect(storagePrLabelOf({ file: 'libs/store-sqlite/src/boxes-schema.ts' })).toBe('PR 9');
     expect(storagePrLabelOf({ file: 'libs/core/src/schema-migrations.ts' })).toBe('PR 9');
     expect(storagePrLabelOf({ file: 'libs/core/src/brand-new-statements.ts' })).toBe('unassigned');
   });
@@ -3114,10 +3114,16 @@ describe('adapter package shape', () => {
 describe('composition neutrality', () => {
   it('flags branching logic in a composition root', () => {
     const text = 'export const run = () => 1;\ntry { run(); } catch (error) { run(); }';
-    expect(compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text }).length).toBe(1);
-    expect(compositionNeutralityViolationsOf({ file: 'apps/server/src/composition/planted.ts', text: 'if (true) { run(); }' }).length).toBe(
-      1,
-    );
+    expect(
+      compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+    expect(
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/composition/planted.ts',
+        text: 'if (true) { run(); }',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
   });
 
   it('flags a ternary, a logical operator used as control flow, or a try block in a composition root', () => {
@@ -3127,24 +3133,44 @@ describe('composition neutrality', () => {
     const nullish = 'export const run = (value?: number) => value ?? 2;';
     const tryBlock = 'export const run = () => {\n  try {\n    return 1;\n  } finally {\n    return 2;\n  }\n};';
     [ternary, logical, fallback, nullish, tryBlock].forEach((text) => {
-      expect(compositionNeutralityViolationsOf({ file: 'apps/server/e2e/worker.ts', text }).length).toBe(1);
+      expect(
+        compositionNeutralityViolationsOf({ file: 'apps/server/e2e/worker.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+      ).toBe(1);
     });
   });
 
   it('flags a non-exported function with more statements than the limit, and allows exported ones and short ones', () => {
     const longBody = 'const a = 1;\nconst b = 2;\nconst c = 3;\nconst d = 4;\nconst e = 5;\nconst f = 6;';
     expect(
-      compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text: `function helper() {\n${longBody}\n}` }).length,
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: `function helper() {\n${longBody}\n}`,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
     ).toBe(1);
     expect(
-      compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text: `export function make() {\n${longBody}\n}` }),
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: `export function make() {\n${longBody}\n}`,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
     ).toEqual([]);
-    expect(compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text: 'function helper() {\nconst a = 1;\n}' })).toEqual(
-      [],
-    );
+    expect(
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'function helper() {\nconst a = 1;\n}',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 
   it('ignores files that are not composition roots', () => {
-    expect(compositionNeutralityViolationsOf({ file: 'apps/server/src/planted.ts', text: 'if (true) { run(); }' })).toEqual([]);
+    expect(
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: 'if (true) { run(); }',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 });
