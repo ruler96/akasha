@@ -310,7 +310,7 @@ async function releaseRefreshToken({ directory, tokenHash }: { directory: D1Data
   await directory.prepare('DELETE FROM spent_refresh_tokens WHERE token_hash = ?').bind(tokenHash).run();
 }
 
-export function d1DirectoryStoreOf({ directory }: { directory: D1Database }): DirectoryStore {
+export function directoryStoreOf({ directory }: { directory: D1Database }): DirectoryStore {
   return {
     findOwner: ({ ownerId }) => findOwner({ directory, ownerId }),
     refreshUserLocale: ({ ownerId, userLocale }) => refreshUserLocale({ directory, ownerId, userLocale }),

@@ -1,7 +1,7 @@
 import type { GrantScope } from './boxes';
 import type { NewEdgeReview } from './owner-relationship-review';
 import type { Domain, Sensitivity } from './contract';
-import type { auditStatement } from './role-queries';
+import type { AuditEntry } from './audit-log';
 
 export enum MoveOutcome {
   Moved = 'moved',
@@ -51,7 +51,7 @@ export type SourceMoveRepository = {
   }: {
     sources: MoveSource[];
     target: MoveTarget;
-    audits: Parameters<typeof auditStatement>[0][];
+    audits: AuditEntry[];
     newEdgeReview: NewEdgeReview;
   }): Promise<void>;
 };
