@@ -1,6 +1,7 @@
 import { DigestAlgorithm, FileEntryKind, WriteDisposition, type FileEntry, type FileSystem } from '../src/file-system';
 
 const ROOT_DIRECTORY = '/';
+const TEMPORARY_PARENT = ROOT_DIRECTORY;
 const SEPARATOR = '/';
 const EXISTS_CODE = 'EEXIST';
 const MISSING_CODE = 'ENOENT';
@@ -121,6 +122,7 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
       directories.add(path);
       return path;
     },
+    temporaryParent: () => TEMPORARY_PARENT,
     listNames: async ({ path }) => {
       requireDirectory({ directories, path });
       return childrenOf({ path }).map((entry) => baseNameOf({ path: entry }));

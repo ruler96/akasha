@@ -15,6 +15,7 @@ import {
   writeFile,
   type FileHandle,
 } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 
@@ -81,6 +82,7 @@ export function nodeFileSystemOf(): FileSystem {
       await mkdir(path, mode === null ? { recursive: true } : { recursive: true, mode });
     },
     makeTemporaryDirectory: ({ parent, prefix }) => mkdtemp(join(parent, prefix)),
+    temporaryParent: () => tmpdir(),
     listNames: ({ path }) => readdir(path),
     entriesOf: async ({ path }) =>
       (await readdir(path, { withFileTypes: true })).map((entry) => ({

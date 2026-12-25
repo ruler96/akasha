@@ -1,5 +1,6 @@
 import type { Embedder, Verifier } from '@akasha/core';
-import { BrainStore as CoreBrainStore } from '../src/brain-store';
+import { BrainCore } from '../src/brain-core';
+import { DurableBrainStore } from '../src/index';
 import type { MediaAlarmDependencies } from '../src/brain-dependencies';
 import { brainDependenciesOf } from '../src/index';
 import { HASHING_EMBEDDER } from './hashing-embedder';
@@ -28,21 +29,30 @@ export function armSqlErrorCause({ exposed }: { exposed: boolean }): void {
   armedExposeSqlErrorCause = exposed;
 }
 
-export class BrainStore extends CoreBrainStore {
+export class BrainStore extends DurableBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
-    const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause: () => armedExposeSqlErrorCause });
+    const exposeSqlErrorCause = () => armedExposeSqlErrorCause;
+    const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause });
     super(state, env, {
-      ...production,
-      get mediaAlarm() {
-        return armedDependencies;
-      },
-      get sourceEmbedder() {
-        return armedSourceEmbedder;
-      },
-      get sourceVerifier() {
-        if (armedJevVerifier === null) return production.sourceVerifier;
-        return armedJevVerifier;
-      },
+      exposeSqlErrorCause,
+      brainOf: ({ runtime, database }) =>
+        new BrainCore({
+          runtime,
+          database,
+          dependencies: {
+            ...production,
+            get mediaAlarm() {
+              return armedDependencies;
+            },
+            get sourceEmbedder() {
+              return armedSourceEmbedder;
+            },
+            get sourceVerifier() {
+              if (armedJevVerifier === null) return production.sourceVerifier;
+              return armedJevVerifier;
+            },
+          },
+        }),
     });
   }
 }

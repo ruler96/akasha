@@ -1,3 +1,4 @@
+import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
@@ -1144,7 +1145,7 @@ describe('html text extraction', () => {
 
   it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {
     const ai = { toMarkdown: async () => Promise.reject(new Error('toMarkdown must not be called')) } as unknown as Ai;
-    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
     const bytes = new TextEncoder().encode('<p>Ola</p><script>x</script>').buffer as ArrayBuffer;
     const results = await Promise.all(
       ['text/html', 'application/xhtml+xml'].map((mime) => extractor.extract({ bytes, mime, kind: MediaKind.Document, name: 'page' })),
@@ -1198,13 +1199,19 @@ describe('pdf markdown extraction', () => {
       ai: pdfAiReturning({ data: SCANNED_MARKDOWN }),
       pause: systemPause,
       ownerLanguage: TEST_OWNER_LANGUAGE,
+      visionPrompt: MEDIA_VISION_PROMPT,
     });
     expect(await extractor.extract(pdfInput())).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 
   it('keeps the page body of a PDF with a text layer and drops its metadata and page headings', async () => {
     const data = SCANNED_MARKDOWN.replace('### Page 1\n', '### Page 1\n\nPrimeira pagina com texto.\n');
-    const extractor = extractorOf({ ai: pdfAiReturning({ data }), pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({
+      ai: pdfAiReturning({ data }),
+      pause: systemPause,
+      ownerLanguage: TEST_OWNER_LANGUAGE,
+      visionPrompt: MEDIA_VISION_PROMPT,
+    });
     const extracted = await extractor.extract(pdfInput());
     expect(extracted.outcome).toBe(ExtractionOutcome.Text);
     expect(extracted.outcome === ExtractionOutcome.Text && extracted.text.trim()).toBe('Primeira pagina com texto.');

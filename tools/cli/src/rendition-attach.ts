@@ -1,5 +1,4 @@
-import { callTool, type Fetcher } from '@akasha/client';
-import { AttachmentOutcome, Tool, type FileSystem } from '@akasha/core';
+import { AttachmentOutcome, Tool, type BrainConnection, type Fetcher, type FileSystem } from '@akasha/core';
 import { z } from 'zod';
 import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
 import { MediaToolFailedError, PDF_FIRST_PAGE, type MediaPreparer } from '@akasha/media-preparer';
@@ -134,21 +133,11 @@ function attachmentsOf({ works, state }: { works: AttachWork[]; state: ImportSta
   });
 }
 
-async function attachResultsOf({
-  session,
-  fetcher,
-  attachments,
-}: {
-  session: Session;
-  fetcher: Fetcher;
-  attachments: Attachment[];
-}): Promise<AttachResult[]> {
-  const { results } = await callTool({
-    session,
-    fetcher,
+async function attachResultsOf({ brain, attachments }: { brain: BrainConnection; attachments: Attachment[] }): Promise<AttachResult[]> {
+  const { results } = await brain.callTool({
     name: Tool.AttachMedia,
     toolArguments: { attachments },
-    answer: attachAnswerSchema,
+    parse: (value) => attachAnswerSchema.parse(value),
   });
   return results;
 }
@@ -156,6 +145,7 @@ async function attachResultsOf({
 export async function attachRenditions({
   session,
   fetcher,
+  brain,
   works,
   state,
   statePath,
@@ -168,6 +158,7 @@ export async function attachRenditions({
 }: {
   session: Session;
   fetcher: Fetcher;
+  brain: BrainConnection;
   works: AttachWork[];
   state: ImportState;
   statePath: string;
@@ -204,7 +195,7 @@ export async function attachRenditions({
   const calls = chunksOf({ items: attachments, size: ATTACH_ATTACHMENTS_MAX_COUNT });
   const results = await calls.reduce<Promise<AttachResult[]>>(async (previous, batch, index) => {
     const current = await previous;
-    const batchResults = await attachResultsOf({ session, fetcher, attachments: batch });
+    const batchResults = await attachResultsOf({ brain, attachments: batch });
     progress.update({ phase: ATTACH_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: calls.length, alreadyDone: 0 });
     return [...current, ...batchResults];
   }, Promise.resolve([]));

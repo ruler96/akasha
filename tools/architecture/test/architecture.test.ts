@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, sqlInventoryTableOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
+  RATCHET_STALE_MESSAGE,
+  ratchetEntriesOf,
   compositionRootsOf,
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
@@ -13,6 +15,8 @@ import {
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
   infraRoleViolationsOf,
+  durableObjectClassNamesOf,
+  durableObjectNeutralityViolationsOf,
   adapterFileViolationsOf,
   helperImportViolationsOf,
   adapterPlacementViolationsOf,
@@ -43,6 +47,7 @@ import {
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
+  productionTestImportViolationsOf,
   promptFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
@@ -74,6 +79,20 @@ function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
 }
 
+const TEST_COMPOSITION_ROOTS = [
+  'apps/server/src/index.ts',
+  'apps/server/src/composition/server-stores.ts',
+  'apps/server/e2e/worker.ts',
+  'apps/server/e2e/run.ts',
+  'apps/media-container/e2e/run.ts',
+  'apps/media-container/e2e/tool-limits.ts',
+  'apps/media-container/e2e/tool-limits-probe.ts',
+  'tools/cli/src/main.ts',
+  'tools/benchmark/src/estimate-cost.ts',
+  'tools/benchmark/src/run-model-benchmark.ts',
+  'tools/benchmark/src/run-chunk-kind-benchmark.ts',
+  'tools/benchmark/src/run-verifier-benchmark.ts',
+];
 describe('deep import adapters only rule', () => {
   const ADAPTERS_SUBPATH = "import { x } from '@akasha/jev-client/adapters';";
   const SOURCE_SUBPATH = "import { z } from '@akasha/jev-client/src/z';";
@@ -164,13 +183,12 @@ describe('deep import adapters only rule', () => {
         text: JSON.stringify({ scripts: { build: 'esbuild src/main.ts --bundle --outfile=dist/server.mjs' } }),
       },
       { file: 'apps/server/package.json', text: JSON.stringify({ scripts: { test: 'vitest run --config vitest.live.config.ts' } }) },
-      { file: 'libs/planted/package.json', text: JSON.stringify({ main: 'src/index.ts' }) },
+      { file: 'libs/planted/package.json', text: JSON.stringify({ main: 'src/adapters/planted-adapter.ts' }) },
     ];
     const wranglerConfigs = [{ file: 'apps/server/e2e/wrangler.toml', text: 'main = "./worker.ts"' }];
     expect(compositionRootsOf({ manifests, wranglerConfigs, sourceFiles: [] })).toEqual([
       'apps/media-container/src/main.ts',
       'apps/server/e2e/worker.ts',
-      'libs/planted/src/index.ts',
       'tools/cli/src/main.ts',
     ]);
   });
@@ -295,11 +313,19 @@ describe('forbidden API rule', () => {
     ['performance.now', 'const started = performance.now();'],
     ['env.X', 'const db = env.DIRECTORY;'],
   ])('flags %s in a plain libs file', (_name, line) => {
-    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text: line }).length).toBe(1);
+    expect(
+      forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text: line, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
   });
 
   it('flags a forbidden call in a plain apps/server file', () => {
-    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const at = Date.now();' }).length).toBe(1);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: 'const at = Date.now();',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
   });
 
   it.each([
@@ -309,7 +335,7 @@ describe('forbidden API rule', () => {
     'apps/media-container/src/planted.ts',
     'apps/future-app/src/planted.ts',
   ])('flags a forbidden call in a plain file under %s', (file) => {
-    expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();' }).length).toBe(1);
+    expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();', compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(1);
   });
 
   it('allows the same calls in a node adapters file', () => {
@@ -318,6 +344,7 @@ describe('forbidden API rule', () => {
         file: 'tools/cli/src/adapters/node-adapters.ts',
         text: 'const at = Date.now();',
         adapterDirectories: ADAPTER_DIRECTORIES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
   });
@@ -328,6 +355,7 @@ describe('forbidden API rule', () => {
         file: 'libs/jev-client/src/adapters/planted-adapter.ts',
         text: 'await fetch(url);',
         adapterDirectories: ADAPTER_DIRECTORIES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
     expect(
@@ -335,26 +363,80 @@ describe('forbidden API rule', () => {
         file: 'apps/server/src/adapters/media-blob-adapter.ts',
         text: 'const db = env.MEDIA;',
         adapterDirectories: ADAPTER_DIRECTORIES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
   });
 
-  it('allows the same calls in the composition root', () => {
-    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/index.ts', text: 'await fetch(url); const db = env.DIRECTORY;' })).toEqual([]);
+  it('flags a raw forbidden API in the composition root, which must compose an adapter instead', () => {
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'await fetch(url);',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a raw forbidden API in the recall evaluation entry point, a detected root', () => {
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'tools/recall-eval/src/main.ts',
+        text: 'const at = Date.now();',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a raw forbidden API in the rules baseline script, a detected root', () => {
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'tools/benchmark/src/run-rules-baseline.ts',
+        text: 'await fetch(url);',
+        compositionRoots: ['tools/benchmark/src/run-rules-baseline.ts'],
+      }).length,
+    ).toBe(1);
+  });
+
+  it('lets a composition root call a system default, which is not a raw API', () => {
+    expect(
+      systemDefaultViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export const clock = systemClock();',
+        systemNames: ['systemClock'],
+        compositionRoots: ['apps/server/src/index.ts'],
+      }),
+    ).toEqual([]);
   });
 
   it('ignores commented-out code', () => {
-    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text: '// const at = Date.now();' })).toEqual([]);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: '// const at = Date.now();',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 
   it('flags an env binding read through a property', () => {
-    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const db = this.env.DIRECTORY;' })).toEqual([
-      { file: 'apps/server/src/planted.ts', rule: Rule.ForbiddenApi, detail: 'env binding' },
-    ]);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: 'const db = this.env.DIRECTORY;',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([{ file: 'apps/server/src/planted.ts', rule: Rule.ForbiddenApi, detail: 'env binding' }]);
   });
 
   it('ignores the test files', () => {
-    expect(forbiddenApiViolationsOf({ file: 'libs/core/test/planted.test.ts', text: 'const at = Date.now();' })).toEqual([]);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'libs/core/test/planted.test.ts',
+        text: 'const at = Date.now();',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -371,7 +453,7 @@ describe('forbidden API rule, by syntax tree', () => {
     ['a lowercase env binding', 'const db = env.media;', 'env binding'],
     ['window.fetch as a value', 'const send = window.fetch;', 'fetch'],
   ])('flags %s', (_name, text, detail) => {
-    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text })).toEqual([
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([
       { file: 'libs/core/src/planted.ts', rule: Rule.ForbiddenApi, detail },
     ]);
   });
@@ -380,11 +462,11 @@ describe('forbidden API rule, by syntax tree', () => {
     ['new Date with an argument', 'const at = new Date(input);'],
     ['a property named like a forbidden call', 'const fetched = response.fetch;'],
   ])('allows %s', (_name, text) => {
-    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text })).toEqual([]);
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
   });
 
   it.each(['tools/benchmark/src/planted.ts', 'tools/recall-eval/src/planted.ts'])('flags a forbidden call in %s', (file) => {
-    expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();' }).length).toBe(1);
+    expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();', compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(1);
   });
 
   it('allows the adapters of the benchmark and the recall evaluation', () => {
@@ -393,6 +475,7 @@ describe('forbidden API rule, by syntax tree', () => {
         file: 'tools/benchmark/src/adapters/jev-adapter.ts',
         text: 'await fetch(url);',
         adapterDirectories: ADAPTER_DIRECTORIES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
   });
@@ -403,6 +486,7 @@ describe('forbidden API rule, by syntax tree', () => {
         file: 'libs/core/src/planted-adapter.ts',
         text: 'const at = Date.now();',
         adapterDirectories: ADAPTER_DIRECTORIES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }).length,
     ).toBe(1);
   });
@@ -413,13 +497,25 @@ const SYSTEM_NAMES = ['systemClock', 'systemRandom'];
 describe('system default rule', () => {
   it('ignores an identifier that only looks like a system implementation', () => {
     expect(
-      systemDefaultViolationsOf({ file: 'tools/docs-check/src/planted.ts', text: 'const systemName = "x";', systemNames: SYSTEM_NAMES }),
+      systemDefaultViolationsOf({
+        file: 'tools/docs-check/src/planted.ts',
+        text: 'const systemName = "x";',
+        systemNames: SYSTEM_NAMES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
     ).toEqual([]);
   });
 
   it('flags a parameter that defaults to a system implementation outside the composition root', () => {
     const text = 'export function saveChallenge({ clock = systemClock, random = systemRandom }: { clock?: Clock; random?: Random }) {}';
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/challenges.ts', text, systemNames: SYSTEM_NAMES })).toEqual([
+    expect(
+      systemDefaultViolationsOf({
+        file: 'apps/server/src/challenges.ts',
+        text,
+        systemNames: SYSTEM_NAMES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([
       { file: 'apps/server/src/challenges.ts', rule: Rule.SystemDefault, detail: 'systemClock' },
       { file: 'apps/server/src/challenges.ts', rule: Rule.SystemDefault, detail: 'systemRandom' },
     ]);
@@ -427,14 +523,32 @@ describe('system default rule', () => {
 
   it('allows the default in the composition roots', () => {
     const text = 'export function build({ clock = systemClock }: { clock?: Clock }) {}';
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/index.ts', text, systemNames: SYSTEM_NAMES })).toEqual([]);
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text, systemNames: SYSTEM_NAMES }).length).toBe(1);
+    expect(
+      systemDefaultViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text,
+        systemNames: SYSTEM_NAMES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      systemDefaultViolationsOf({
+        file: 'apps/server/src/brain-store.ts',
+        text,
+        systemNames: SYSTEM_NAMES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
   });
 
   it('flags a system implementation assigned to a constant, and allows the export that defines it', () => {
     expect(
-      systemDefaultViolationsOf({ file: 'apps/server/src/challenges.ts', text: 'const clock = systemClock;', systemNames: SYSTEM_NAMES })
-        .length,
+      systemDefaultViolationsOf({
+        file: 'apps/server/src/challenges.ts',
+        text: 'const clock = systemClock;',
+        systemNames: SYSTEM_NAMES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
     ).toBe(1);
     expect(
       systemDefaultViolationsOf({
@@ -442,6 +556,7 @@ describe('system default rule', () => {
         text: 'const clock = systemClock;',
         systemNames: SYSTEM_NAMES,
         adapterDirectories: ADAPTER_DIRECTORIES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
     expect(
@@ -449,6 +564,7 @@ describe('system default rule', () => {
         file: 'libs/core/src/clock.ts',
         text: 'export const systemClock: Clock = { now: () => 1 };',
         systemNames: SYSTEM_NAMES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
   });
@@ -486,6 +602,24 @@ describe('network I/O rule', () => {
 
   it('allows a type that names fetch', () => {
     expect(networkViolationsOf({ file: 'libs/client/src/planted.ts', text: 'export type Fetcher = typeof fetch;' })).toEqual([]);
+  });
+
+  it('allows node:http in a file under src/adapters of an adapter package', () => {
+    const file = 'libs/planted-listener/src/adapters/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: ['libs/planted-listener'] })).toEqual([]);
+  });
+
+  it('flags node:http in a library file outside src/adapters', () => {
+    const file = 'libs/planted-listener/src/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: ['libs/planted-listener'] }).length).toBe(1);
+  });
+
+  it('flags node:http in an adapters folder of a package without the adapter role', () => {
+    const file = 'libs/planted-listener/src/adapters/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: [] }).length).toBe(1);
   });
 
   it('allows fetch in a file that a registered processor declares', () => {
@@ -692,7 +826,13 @@ describe('mcp sdk isolation rule', () => {
 
   it('treats a nested folder of the adapters folder as adapter code', () => {
     const text = "import { mcpToolServerOf } from './tool-server';";
-    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/adapters/mcp/server.ts', text })).toEqual([]);
+    expect(
+      adapterImportDirectionViolationsOf({
+        file: 'apps/server/src/adapters/mcp/server.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 
   it('allows the MCP SDK inside the mcp adapter, in tests and outside the server', () => {
@@ -702,50 +842,105 @@ describe('mcp sdk isolation rule', () => {
   });
 });
 
+describe('production test import rule', () => {
+  it('flags production code that imports a test folder or a test-support module', () => {
+    expect(
+      productionTestImportViolationsOf({
+        file: 'apps/server/scripts/planted.ts',
+        text: "import { testRandom } from '../test/system-random';",
+      }),
+    ).toEqual([{ file: 'apps/server/scripts/planted.ts', rule: Rule.ProductionTestImport, detail: '../test/system-random' }]);
+    expect(
+      productionTestImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { fakeClock } from './clock.test-support';",
+      }),
+    ).toEqual([{ file: 'apps/server/src/planted.ts', rule: Rule.ProductionTestImport, detail: './clock.test-support' }]);
+  });
+
+  it('allows test code to import test folders and test-support modules', () => {
+    const text = "import { testRandom } from '../test/system-random';";
+    expect(productionTestImportViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
+    expect(productionTestImportViolationsOf({ file: 'apps/server/e2e/planted.ts', text })).toEqual([]);
+    expect(productionTestImportViolationsOf({ file: 'libs/core/test-support/index.ts', text })).toEqual([]);
+    expect(productionTestImportViolationsOf({ file: 'apps/server/vitest.config.ts', text })).toEqual([]);
+  });
+
+  it('ignores specifiers that only contain the word test', () => {
+    expect(
+      productionTestImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { rules } from './contest/rules';\nimport { tester } from './tester';",
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe('processor import rule', () => {
   it('flags the TypeSafe client imported outside the composition root', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
-    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(
+      1,
+    );
   });
 
   it('flags the TypeSafe client imported from a library or a tool', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
-    expect(processorImportViolationsOf({ file: 'libs/client/src/planted.ts', text }).length).toBe(1);
-    expect(processorImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'libs/client/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(
+      1,
+    );
+    expect(
+      processorImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
   });
 
   it('allows the TypeSafe client in the composition root and in the processor adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
-    expect(processorImportViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
+    expect(
+      processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
     expect(
       processorImportViolationsOf({
         file: 'apps/server/src/adapters/source-verifier-adapter.ts',
         text,
         adapterDirectories: ADAPTER_DIRECTORIES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
   });
 
   it('flags an adapter imported from anything but a composition root', () => {
     const text = "import { estimateVerifyUsd } from './import-cost-adapter';";
-    expect(processorImportViolationsOf({ file: 'tools/cli/src/move-command.ts', text }).length).toBe(1);
-    expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
+    expect(
+      processorImportViolationsOf({ file: 'tools/cli/src/move-command.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
   });
 
   it('flags the TypeSafe client imported from a test file outside the adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
-    expect(processorImportViolationsOf({ file: 'tools/e2e/src/planted.test.ts', text }).length).toBe(1);
+    expect(
+      processorImportViolationsOf({ file: 'tools/e2e/src/planted.test.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
   });
 
   it('flags a processor import from a file that is only named like an adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
-    expect(processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text }).length).toBe(1);
+    expect(
+      processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
   });
 
   it('lets an adapter be imported by its own unit test of the same basename', () => {
     const text = "import { pauseOf } from '../src/pause-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/test/adapters/pause-adapter.test.ts', text })).toEqual([]);
+    expect(
+      processorImportViolationsOf({
+        file: 'apps/server/test/adapters/pause-adapter.test.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 
   it('lets an adapter be imported by its own test of another kind, such as a live test', () => {
@@ -754,59 +949,158 @@ describe('processor import rule', () => {
       processorImportViolationsOf({
         file: 'libs/edge-extractor-openrouter/live/adapters/openrouter-edge-extractor-adapter.live.test.ts',
         text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
   });
 
   it('flags an adapter imported by a live test of another adapter name', () => {
     const text = "import { randomOf } from '../src/random-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.live.test.ts', text }).length).toBe(1);
+    expect(
+      processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.live.test.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })
+        .length,
+    ).toBe(1);
   });
 
   it('lets an adapter be imported by any contract test', () => {
     const text = "import { randomOf } from '../src/random-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/test/random.contract.test.ts', text })).toEqual([]);
+    expect(
+      processorImportViolationsOf({ file: 'apps/server/test/random.contract.test.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
   });
 
   it('flags an adapter imported by a test of another name', () => {
     const text = "import { pauseOf } from '../src/pause-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/test/verifier.test.ts', text }).length).toBe(1);
+    expect(
+      processorImportViolationsOf({ file: 'apps/server/test/verifier.test.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
   });
 
   it('flags an adapter imported by its own unit test under a different adapter name', () => {
     const text = "import { randomOf } from '../src/random-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/test/pause.test.ts', text }).length).toBe(1);
+    expect(
+      processorImportViolationsOf({ file: 'apps/server/test/pause.test.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
   });
 
   it('flags an adapter imported from a source file, even one named after it', () => {
     const text = "import { pauseOf } from './pause-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(
+      1,
+    );
   });
 
   it('flags an adapter imported from a file named like a contract test without the contract suffix', () => {
     const text = "import { randomOf } from '../src/random-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/test/random.test.ts', text }).length).toBe(1);
+    expect(
+      processorImportViolationsOf({ file: 'apps/server/test/random.test.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+});
+
+describe('composition roots come from entry points only', () => {
+  const DOMAIN_EXPORT = 'export function build() {}';
+
+  it('treats a file as a root only when it is detected as an entry point', () => {
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: DOMAIN_EXPORT, compositionRoots: [] })).toEqual([]);
+  });
+
+  it('treats the recall evaluation entry and the rules baseline script as roots once detected', () => {
+    expect(
+      rootContentViolationsOf({
+        file: 'tools/recall-eval/src/main.ts',
+        text: DOMAIN_EXPORT,
+        compositionRoots: ['tools/recall-eval/src/main.ts'],
+      }).length,
+    ).toBe(1);
+    expect(
+      rootContentViolationsOf({
+        file: 'tools/benchmark/src/run-rules-baseline.ts',
+        text: DOMAIN_EXPORT,
+        compositionRoots: ['tools/benchmark/src/run-rules-baseline.ts'],
+      }).length,
+    ).toBe(1);
+  });
+
+  it('detects the recall evaluation entry and the rules baseline script from their package scripts', () => {
+    const manifests = [
+      { file: 'tools/recall-eval/package.json', text: JSON.stringify({ scripts: { 'recall-eval': 'tsx src/main.ts' } }) },
+      { file: 'tools/benchmark/package.json', text: JSON.stringify({ scripts: { 'baseline:rules': 'tsx src/run-rules-baseline.ts' } }) },
+    ];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles: [] })).toEqual([
+      'tools/benchmark/src/run-rules-baseline.ts',
+      'tools/recall-eval/src/main.ts',
+    ]);
+  });
+
+  it('does not treat a library main field as an entry point', () => {
+    const manifests = [{ file: 'libs/free-port/package.json', text: JSON.stringify({ main: './src/adapters/free-port-adapter.ts' }) }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles: [] })).toEqual([]);
   });
 });
 
 describe('composition root content', () => {
   it('flags a function, an enum, a value or a plain class exported from a root', () => {
-    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export function build() {}' }).length).toBe(1);
-    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export enum Planted { A = "a" }' }).length).toBe(1);
-    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export const planted = 1;' }).length).toBe(1);
-    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export class Planted extends Error {}' }).length).toBe(1);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export function build() {}',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export enum Planted { A = "a" }',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export const planted = 1;',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export class Planted extends Error {}',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
   });
 
   it('allows the Durable Object and worker classes, re-exports, default exports and types', () => {
     const durable = 'export class BrainStore extends DurableObject<Cloudflare.Env> {}';
     const subclass = 'export class BrainStore extends CoreBrainStore {}';
-    expect(rootContentViolationsOf({ file: 'apps/server/e2e/worker.ts', text: durable })).toEqual([]);
-    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: subclass })).toEqual([]);
+    expect(rootContentViolationsOf({ file: 'apps/server/e2e/worker.ts', text: durable, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: subclass, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
     expect(
-      rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: "export { createApplication } from './application';" }),
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: "export { createApplication } from './application';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
     ).toEqual([]);
-    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export default { fetch() {} };' })).toEqual([]);
-    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export type Grant = { role: string };' })).toEqual([]);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export default { fetch() {} };',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export type Grant = { role: string };',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 
   it('allows a function that takes the binding environment, and only that', () => {
@@ -815,12 +1109,19 @@ describe('composition root content', () => {
       rootContentViolationsOf({
         file: 'apps/server/src/index.ts',
         text: 'export function createApplication({ origin }: { origin: string }) {}',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }).length,
     ).toBe(1);
   });
 
   it('checks no file outside the composition roots', () => {
-    expect(rootContentViolationsOf({ file: 'apps/server/src/planted.ts', text: 'export function build() {}' })).toEqual([]);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: 'export function build() {}',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -975,24 +1276,49 @@ describe('SQL inventory by storage PR', () => {
 
 describe('exemptions per rule', () => {
   it('never exempts a libs/core file from forbidden APIs by its filename', () => {
-    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/clock-adapter.ts', text: 'const at = Date.now();' }).length).toBe(1);
-    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted-client.ts', text: "await fetch('https://example.com');" }).length).toBe(
-      1,
-    );
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'libs/core/src/clock-adapter.ts',
+        text: 'const at = Date.now();',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'libs/core/src/planted-client.ts',
+        text: "await fetch('https://example.com');",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
   });
 
   it('keeps brain-store and the CLI entry point out of the forbidden-API exemption', () => {
-    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/brain-store.ts', text: 'const at = Date.now();' }).length).toBe(1);
-    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/brain-store.ts', text: "await fetch('https://example.com');" }).length).toBe(
-      1,
-    );
-    expect(forbiddenApiViolationsOf({ file: 'tools/cli/src/main.ts', text: 'const at = Date.now();' }).length).toBe(1);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'apps/server/src/brain-store.ts',
+        text: 'const at = Date.now();',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'apps/server/src/brain-store.ts',
+        text: "await fetch('https://example.com');",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      forbiddenApiViolationsOf({ file: 'tools/cli/src/main.ts', text: 'const at = Date.now();', compositionRoots: TEST_COMPOSITION_ROOTS })
+        .length,
+    ).toBe(1);
   });
 
   it('lets only the CLI entry point import an adapter outside the composition roots', () => {
     const text = "import { estimateVerifyUsd } from './import-cost-adapter';";
-    expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
-    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
+    expect(
+      processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
   });
 });
 
@@ -1223,7 +1549,7 @@ describe('node shims', () => {
   it.each(['apps/server/scripts/planted-shim.ts', 'apps/server/e2e/planted-shim.ts'])(
     'flags setTimeout in %s, which must go through a port',
     (file) => {
-      expect(forbiddenApiViolationsOf({ file, text: 'setTimeout(run, 10);' }).length).toBe(1);
+      expect(forbiddenApiViolationsOf({ file, text: 'setTimeout(run, 10);', compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(1);
     },
   );
 
@@ -1295,19 +1621,30 @@ describe('environment binding rule', () => {
     ['Cloudflare.Env', 'export function read(env: Cloudflare.Env) {}'],
     ['Env', 'export function read(env: Env) {}'],
   ])('flags a parameter typed %s outside the composition root and the adapters', (_name, text) => {
-    expect(environmentViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+    expect(environmentViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(1);
   });
 
   it('allows the whole environment in the composition root and in an adapter', () => {
     const text = 'export function read(env: Cloudflare.Env) {}';
-    expect(environmentViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+    expect(environmentViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
     expect(
-      environmentViolationsOf({ file: 'apps/server/src/adapters/media-blob-adapter.ts', text, adapterDirectories: ADAPTER_DIRECTORIES }),
+      environmentViolationsOf({
+        file: 'apps/server/src/adapters/media-blob-adapter.ts',
+        text,
+        adapterDirectories: ADAPTER_DIRECTORIES,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
     ).toEqual([]);
   });
 
   it('allows a parameter typed with one binding', () => {
-    expect(environmentViolationsOf({ file: 'apps/server/src/planted.ts', text: 'export function read(bucket: R2Bucket) {}' })).toEqual([]);
+    expect(
+      environmentViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: 'export function read(bucket: R2Bucket) {}',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -1403,7 +1740,12 @@ describe('adapter role', () => {
   it('gives no exemption to an adapter-named file in a library that does not declare the role', () => {
     const text = 'const at = Date.now();';
     expect(
-      forbiddenApiViolationsOf({ file: 'libs/new-lib/src/planted-adapter.ts', text, adapterDirectories: ['libs/store-sqlite'] }).length,
+      forbiddenApiViolationsOf({
+        file: 'libs/new-lib/src/planted-adapter.ts',
+        text,
+        adapterDirectories: ['libs/store-sqlite'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
     ).toBe(1);
   });
 
@@ -1414,13 +1756,21 @@ describe('adapter role', () => {
         file: 'libs/store-sqlite/src/adapters/planted-adapter.ts',
         text,
         adapterDirectories: ['libs/store-sqlite'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
   });
 
   it('never exempts libs/core, even when it declares the role', () => {
     const text = 'const at = Date.now();';
-    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted-adapter.ts', text, adapterDirectories: ['libs/core'] }).length).toBe(1);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'libs/core/src/planted-adapter.ts',
+        text,
+        adapterDirectories: ['libs/core'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
   });
 
   it('flags an adapter-named file placed in a library that does not declare the role', () => {
@@ -1450,12 +1800,26 @@ describe('adapter role', () => {
 describe('cli composition root', () => {
   it('may reference the system clock, since main.ts wires the ports for the whole CLI', () => {
     const text = 'const clock = systemClock.now;';
-    expect(systemDefaultViolationsOf({ file: 'tools/cli/src/main.ts', text, systemNames: ['systemClock'] })).toEqual([]);
+    expect(
+      systemDefaultViolationsOf({
+        file: 'tools/cli/src/main.ts',
+        text,
+        systemNames: ['systemClock'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 
   it('still flags the system clock in a non-root CLI module', () => {
     const text = 'const clock = systemClock.now;';
-    expect(systemDefaultViolationsOf({ file: 'tools/cli/src/progress.ts', text, systemNames: ['systemClock'] })).toHaveLength(1);
+    expect(
+      systemDefaultViolationsOf({
+        file: 'tools/cli/src/progress.ts',
+        text,
+        systemNames: ['systemClock'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toHaveLength(1);
   });
 });
 
@@ -1523,8 +1887,13 @@ describe('the repository', () => {
     expect(unapprovedEntriesOf({ baseEntries, currentEntries, newAdrNumbers })).toEqual([]);
   });
 
+  it('names the regeneration command when a ratchet count is stale', () => {
+    const staleEntry = { file: 'apps/server/src/brain-store.ts', rule: 'import', owner: 'T', count: 1 };
+    expect(failureMessageOf(() => expectNoStaleRatchet({ ratchetStale: [staleEntry] }))).toContain('npm run ratchet');
+  });
+
   it('keeps every ratchet entry at the count it has now, so a resolved violation leaves the list', () => {
-    expect(violations.ratchetStale).toEqual([]);
+    expectNoStaleRatchet({ ratchetStale: violations.ratchetStale });
   });
 
   it('tags every ratchet entry with the owner of its path', () => {
@@ -1550,6 +1919,19 @@ describe('the repository', () => {
     expect(missing).toEqual([]);
   });
 });
+
+function failureMessageOf(assertion: () => void): string {
+  try {
+    assertion();
+    return '';
+  } catch (error: unknown) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+function expectNoStaleRatchet({ ratchetStale }: { ratchetStale: { file: string; rule: string; owner: string; count: number }[] }): void {
+  expect(ratchetStale, RATCHET_STALE_MESSAGE).toEqual([]);
+}
 
 function gitOf({ args }: { args: string[] }): string {
   return execFileSync('git', args, { cwd: REPOSITORY_ROOT, encoding: 'utf8' });
@@ -1720,48 +2102,102 @@ function existsAdr({ adr }: { adr: string }): boolean {
 
 describe('vendor names in the core', () => {
   it('flags a registered processor name in an identifier of libs/core', () => {
-    const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const client = new TypeSafeClient();' });
+    const violations = vendorNameViolationsOf({
+      file: 'libs/core/src/planted.ts',
+      text: 'export const client = new TypeSafeClient();',
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
     expect(violations.length).toBe(1);
   });
 
   it('flags a vendor name in a core test file', () => {
-    const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.test.ts', text: "const label = 'Cloudflare Workers AI';" });
+    const violations = vendorNameViolationsOf({
+      file: 'libs/core/src/planted.test.ts',
+      text: "const label = 'Cloudflare Workers AI';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
     expect(violations.length).toBe(1);
   });
 
   it('flags a registered processor name in a string of libs/core', () => {
-    const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const label = 'Cloudflare Workers AI';" });
+    const violations = vendorNameViolationsOf({
+      file: 'libs/core/src/planted.ts',
+      text: "export const label = 'Cloudflare Workers AI';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
     expect(violations.length).toBe(1);
   });
 
   it('flags a registered processor host in a string of libs/core', () => {
-    const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const host = 'api.typesafe.ai';" });
+    const violations = vendorNameViolationsOf({
+      file: 'libs/core/src/planted.ts',
+      text: "export const host = 'api.typesafe.ai';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
     expect(violations.length).toBe(1);
   });
 
   it('flags the registered container host only when it is the whole string', () => {
-    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const host = 'container';" }).length).toBe(1);
-    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const containerId = 1;' })).toEqual([]);
+    expect(
+      vendorNameViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: "export const host = 'container';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      vendorNameViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: 'export const containerId = 1;',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 
   it('flags a vendor or model name from the token list in libs/core', () => {
     expect(
-      vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const example = 'for example claude-app';" }).length,
+      vendorNameViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: "export const example = 'for example claude-app';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
     ).toBe(1);
     expect(
-      vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const provider = new OpenRouterClient();' }).length,
+      vendorNameViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: 'export const provider = new OpenRouterClient();',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
     ).toBe(1);
-    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const label = 'Durable Object';" }).length).toBe(1);
+    expect(
+      vendorNameViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: "export const label = 'Durable Object';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
   });
 
   it('flags the container identifier only when it is the whole name', () => {
-    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const container = 1;' }).length).toBe(1);
-    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const containerId = 1;' })).toEqual([]);
+    expect(
+      vendorNameViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: 'export const container = 1;',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      vendorNameViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: 'export const containerId = 1;',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 
   it('ignores other packages', () => {
     const text = 'export const client = new TypeSafeClient();';
-    expect(vendorNameViolationsOf({ file: 'libs/client/src/planted.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'libs/client/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
   });
 });
 
@@ -1781,11 +2217,15 @@ describe('adapter placement rule', () => {
   });
 });
 
+const LEDGER_WRANGLER_FIXTURE = ['[[durable_objects.bindings]]', 'name = "LEDGER"', 'class_name = "LedgerShell"'].join('\n');
+
 describe('infra role rule', () => {
   it('flags an infrastructure type in business code of an app', () => {
     const violations = infraRoleViolationsOf({
       file: 'apps/server/src/planted.ts',
       text: 'export function open({ directory }: { directory: D1Database }): void {}',
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+      durableObjectClassNames: [],
     });
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('D1Database')]);
   });
@@ -1794,19 +2234,49 @@ describe('infra role rule', () => {
     const violations = infraRoleViolationsOf({
       file: 'apps/media-container/src/planted.ts',
       text: "import { createServer } from 'node:http';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+      durableObjectClassNames: [],
     });
     expect(violations.length).toBe(1);
   });
 
   it('allows infrastructure inside an adapters folder and in tests, and flags it in the Durable Object file', () => {
     const text = "import { RpcTarget } from 'cloudflare:workers';\nexport type Store = { directory: D1Database };";
-    expect(infraRoleViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
-    expect(infraRoleViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBeGreaterThan(0);
-    expect(infraRoleViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/src/adapters/planted.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }),
+    ).toEqual([]);
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/src/brain-store.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/test/planted.test.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }),
+    ).toEqual([]);
   });
 
   it('ignores libraries, whose adapter role is checked by the import direction rule', () => {
-    expect(infraRoleViolationsOf({ file: 'libs/core/src/planted.ts', text: 'const x: D1Database = y;' })).toEqual([]);
+    expect(
+      infraRoleViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: 'const x: D1Database = y;',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }),
+    ).toEqual([]);
   });
 
   it('flags the rate limit binding, the durable object stub and the Cloudflare env in any position, destructured included', () => {
@@ -1816,7 +2286,12 @@ describe('infra role rule', () => {
       'export function env({ env }: { env: Cloudflare.Env }): void {}',
       'const { MCP_LIMITER } = env;',
     ].join('\n');
-    const details = infraRoleViolationsOf({ file: 'apps/server/src/planted.ts', text }).map(({ detail }) => detail);
+    const details = infraRoleViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text,
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+      durableObjectClassNames: [],
+    }).map(({ detail }) => detail);
     expect(details).toEqual([
       expect.stringContaining('RateLimit'),
       expect.stringContaining('DurableObjectStub'),
@@ -1824,13 +2299,95 @@ describe('infra role rule', () => {
     ]);
   });
 
-  it('exempts a composition root by symbol, so only the symbol that is not exempt is flagged', () => {
-    const text = [
-      'export function brainDependenciesOf({ env }: { env: Cloudflare.Env }): string { return env.TRUSTED_REDIRECT_URIS; }',
-      'export function plantedLeak({ directory }: { directory: D1Database }): void {}',
-    ].join('\n');
-    const violations = infraRoleViolationsOf({ file: 'apps/server/src/index.ts', text });
-    expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('D1Database')]);
+  it('lets a composition root use infrastructure types as wiring', () => {
+    const text = 'export function serverPortsOf({ env }: { env: Cloudflare.Env }): string { return env.OAUTH_KV; }';
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      }),
+    ).toEqual([]);
+  });
+
+  it('lets a composition root declare a Durable Object class that its fixture wrangler binds', () => {
+    const wranglerConfigs = [{ file: 'apps/server/wrangler.toml', text: LEDGER_WRANGLER_FIXTURE }];
+    const text = 'export class LedgerShell extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
+    expect(
+      infraRoleViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: durableObjectClassNamesOf({ wranglerConfigs }),
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags a Durable Object class named like a bound one but not bound by the fixture wrangler', () => {
+    const wranglerConfigs = [{ file: 'apps/server/wrangler.toml', text: LEDGER_WRANGLER_FIXTURE }];
+    const text = 'export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { super(state); } }';
+    const violations = infraRoleViolationsOf({
+      file: 'apps/server/src/index.ts',
+      text,
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+      durableObjectClassNames: durableObjectClassNamesOf({ wranglerConfigs }),
+    });
+    expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('DurableObjectState')]);
+  });
+});
+
+describe('durable object shells', () => {
+  it('reads the Durable Object and container class names that wrangler declares', () => {
+    const wranglerConfigs = [
+      {
+        file: 'apps/server/wrangler.toml',
+        text: [
+          '[[durable_objects.bindings]]',
+          'name = "BRAIN"',
+          'class_name = "BrainStore"',
+          '[[containers]]',
+          'class_name = "MediaPreparationDurableContainer"',
+        ].join('\n'),
+      },
+    ];
+    expect(durableObjectClassNamesOf({ wranglerConfigs })).toEqual(['BrainStore', 'MediaPreparationDurableContainer']);
+  });
+
+  it('flags a branch in a declared Durable Object class', () => {
+    const text =
+      'export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { if (state) super(state); } }';
+    const violations = durableObjectNeutralityViolationsOf({
+      file: 'apps/server/src/index.ts',
+      text,
+      durableObjectClassNames: ['BrainStore'],
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.map(({ rule }) => rule)).toEqual([Rule.CompositionNeutrality]);
+  });
+
+  it('flags a method of a declared Durable Object class with more than five statements', () => {
+    const body = Array.from({ length: 6 }, (_, index) => `const value${index} = ${index};`).join(' ');
+    const text = `export class BrainStore extends DurableBrainStore { constructor(state: DurableObjectState) { ${body} super(state); } }`;
+    const violations = durableObjectNeutralityViolationsOf({
+      file: 'apps/server/src/index.ts',
+      text,
+      durableObjectClassNames: ['BrainStore'],
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('ignores a branch in a declared class outside the composition roots', () => {
+    const text = 'export class BrainStore { constructor(state: DurableObjectState) { if (state) super(state); } }';
+    expect(
+      durableObjectNeutralityViolationsOf({
+        file: 'apps/server/test/worker-entry.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: ['BrainStore'],
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -1864,15 +2421,30 @@ describe('adapter package import rule', () => {
       text: "import { sqlGraphRepository } from '@akasha/store-sqlite';",
       packageDirs,
       adapterDirectories,
+      compositionRoots: TEST_COMPOSITION_ROOTS,
     });
     expect(violations.length).toBe(1);
   });
 
   it('allows the adapter package in composition roots, adapters folders and relative imports', () => {
     const text = "import { sqlGraphRepository } from '@akasha/store-sqlite';\nimport { x } from './y';";
-    expect(adapterPackageImportViolationsOf({ file: 'apps/server/src/index.ts', text, packageDirs, adapterDirectories })).toEqual([]);
     expect(
-      adapterPackageImportViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text, packageDirs, adapterDirectories }),
+      adapterPackageImportViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text,
+        packageDirs,
+        adapterDirectories,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterPackageImportViolationsOf({
+        file: 'apps/server/src/adapters/planted.ts',
+        text,
+        packageDirs,
+        adapterDirectories,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
     ).toEqual([]);
     expect(
       adapterPackageImportViolationsOf({
@@ -1880,6 +2452,7 @@ describe('adapter package import rule', () => {
         text: "import { x } from './y';",
         packageDirs,
         adapterDirectories,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
   });
@@ -1890,26 +2463,45 @@ describe('adapter import direction rule', () => {
     const violations = adapterImportDirectionViolationsOf({
       file: 'apps/server/src/planted.ts',
       text: "import { d1DirectoryStoreOf } from './adapters/d1-directory-store';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
     });
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('./adapters/d1-directory-store')]);
   });
 
   it('allows the adapters folder in composition roots, adapters and tests, and flags a business file that reaches it', () => {
     const text = "import { d1DirectoryStoreOf } from './adapters/d1-directory-store';";
-    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBeGreaterThan(0);
-    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
-    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
+    expect(
+      adapterImportDirectionViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+    expect(
+      adapterImportDirectionViolationsOf({ file: 'apps/server/src/brain-store.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      adapterImportDirectionViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+    expect(
+      adapterImportDirectionViolationsOf({ file: 'apps/server/test/planted.test.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
   });
 
   it('ignores business imports that do not reach an adapters folder', () => {
-    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { x } from './time';" })).toEqual([]);
+    expect(
+      adapterImportDirectionViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { x } from './time';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 });
 
 describe('vendor names in the server business code', () => {
   it('flags a verifier vendor name in an identifier of apps/server', () => {
-    const violations = vendorNameViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const jevVerifier = 1;' });
+    const violations = vendorNameViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: 'const jevVerifier = 1;',
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
     expect(violations.length).toBe(1);
   });
 
@@ -1917,40 +2509,71 @@ describe('vendor names in the server business code', () => {
     const violations = vendorNameViolationsOf({
       file: 'apps/server/src/planted.ts',
       text: "export const label = 'verified by Jev after storage';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
     });
     expect(violations.length).toBe(1);
   });
 
   it('ignores a server test file, whose fixtures may name a provider', () => {
-    const violations = vendorNameViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "const model = 'whisper-large-v3';" });
+    const violations = vendorNameViolationsOf({
+      file: 'apps/server/test/planted.test.ts',
+      text: "const model = 'whisper-large-v3';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
     expect(violations).toEqual([]);
   });
 
   it('ignores the container identifier outside libs/core', () => {
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const container = 1;' })).toEqual([]);
+    expect(
+      vendorNameViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: 'const container = 1;',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
   });
 
   it('flags a vendor name in a server source file that is not an adapter', () => {
-    const violations = vendorNameViolationsOf({ file: 'apps/server/src/owner-tools.ts', text: "const provider = 'qwen';" });
+    const violations = vendorNameViolationsOf({
+      file: 'apps/server/src/owner-tools.ts',
+      text: "const provider = 'qwen';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
     expect(violations.length).toBe(1);
   });
 
   it('allows vendor names in a file of an adapters folder', () => {
     const text = 'export const client = new TypeSafeClient(); const jevVerifier = 1;';
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
   });
 
   it('allows vendor names in an adapter file, its tests and the composition roots', () => {
     const text = 'export const client = new TypeSafeClient(); const jevVerifier = 1;';
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/source-verifier-adapter.ts', text })).toEqual([]);
-    expect(vendorNameViolationsOf({ file: 'apps/server/test/adapters/source-verifier-adapter.test.ts', text })).toEqual([]);
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+    expect(
+      vendorNameViolationsOf({
+        file: 'apps/server/src/adapters/source-verifier-adapter.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      vendorNameViolationsOf({
+        file: 'apps/server/test/adapters/source-verifier-adapter.test.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
   });
 
   it('allows vendor names in the configuration and the environment declaration', () => {
     const text = "JevSystemOneUrl = 'JEV_SYSTEM_ONE_URL', TYPESAFE_API_KEY?: string;";
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/configuration.ts', text })).toEqual([]);
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/env.d.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/configuration.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/env.d.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
   });
 });
 
@@ -2354,8 +2977,47 @@ describe('adapter dependency on another adapter package', () => {
   });
 });
 
+describe('the ratchet regeneration', () => {
+  it('counts the violations of each rule in each file, owned by path, sorted by file then rule', () => {
+    const violations = [
+      { file: 'libs/b.ts', rule: Rule.Import, detail: 'x' },
+      { file: 'apps/server/src/a.ts', rule: Rule.Processor, detail: 'y' },
+      { file: 'libs/b.ts', rule: Rule.Import, detail: 'z' },
+      { file: 'libs/b.ts', rule: Rule.Cast, detail: 'w' },
+    ];
+    expect(ratchetEntriesOf({ violations })).toEqual([
+      { file: 'apps/server/src/a.ts', rule: Rule.Processor, owner: 'T', count: 1 },
+      { file: 'libs/b.ts', rule: Rule.Cast, owner: 'P', count: 1 },
+      { file: 'libs/b.ts', rule: Rule.Import, owner: 'P', count: 2 },
+    ]);
+  });
+});
+
 describe('prompt content in adapters comes from a port parameter', () => {
   const adapterFile = 'apps/server/src/adapters/planted-adapter.ts';
+  const visionParameters = 'export function build({ instructions, dataUrl }: { instructions: string; dataUrl: string }) {\n';
+
+  it('allows a multi-part user content whose text parts all come from parameters, with the image part ignored', () => {
+    const text = `${visionParameters}  return [{ role: 'user', content: [{ type: 'text', text: instructions }, { type: 'image_url', image_url: { url: dataUrl } }] }];\n}`;
+    expect(promptFileViolationsOf({ file: adapterFile, text })).toEqual([]);
+  });
+
+  it('flags a multi-part user content with any literal text part, even beside a parameter', () => {
+    const text = `${visionParameters}  return [{ role: 'user', content: [{ type: 'text', text: instructions }, { type: 'text', text: 'literal' }] }];\n}`;
+    expect(promptFileViolationsOf({ file: adapterFile, text }).length).toBe(1);
+  });
+
+  it('flags a multi-part user content whose text part is a template with literal text', () => {
+    const text = `${visionParameters}  return [{ role: 'user', content: [{ type: 'text', text: \`literal \${instructions}\` }, { type: 'image_url', image_url: { url: dataUrl } }] }];\n}`;
+    expect(promptFileViolationsOf({ file: adapterFile, text }).length).toBe(1);
+  });
+
+  it('flags a multi-part user content with a nested array part, and one without any text part', () => {
+    const nested = `${visionParameters}  return [{ role: 'user', content: [[{ type: 'text', text: instructions }]] }];\n}`;
+    const imageOnly = `${visionParameters}  return [{ role: 'user', content: [{ type: 'image_url', image_url: { url: dataUrl } }] }];\n}`;
+    expect(promptFileViolationsOf({ file: adapterFile, text: nested }).length).toBe(1);
+    expect(promptFileViolationsOf({ file: adapterFile, text: imageOnly }).length).toBe(1);
+  });
 
   it('flags a literal system or user message content in an adapter', () => {
     const systemText = "export function build() {\n  return [{ role: 'system', content: 'literal' }];\n}";
