@@ -1,4 +1,5 @@
 import { crc32, inflateRawSync } from 'node:zlib';
+import type { ArchiveLimits, ArchiveReading } from '../types/zip-archive.types';
 
 const LOCAL_HEADER_SIGNATURE = 0x04034b50;
 const CENTRAL_HEADER_SIGNATURE = 0x02014b50;
@@ -27,14 +28,6 @@ export enum ArchiveSkipReason {
 }
 
 export class ArchiveRejectedError extends Error {}
-
-export type ArchiveLimits = { maxEntries: number; maxUncompressedBytes: number };
-
-type ArchiveEntry = { name: string; bytes: Buffer };
-
-export type ArchiveSkip = { name: string; reason: string };
-
-export type ArchiveReading = { entries: ArchiveEntry[]; skipped: ArchiveSkip[] };
 
 type CentralRecord = {
   name: string;
