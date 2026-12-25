@@ -38,6 +38,7 @@ export enum Rule {
   Environment = 'environment',
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
+  TypeFile = 'type-file',
   AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
   Locale = 'locale',
@@ -1894,6 +1895,42 @@ function adapterContentViolationsOf({
     .map(() => ({ file, rule: Rule.AdapterPromptContent, detail: ADAPTER_CONTENT_DETAIL }));
 }
 
+const TYPES_FOLDER_PATTERN = /(^|\/)src\/types\//;
+const TYPES_FILE_SUFFIX = '.types.ts';
+const PORT_FILE_SUFFIX = '-port.ts';
+const DECLARATION_FILE_SUFFIX = '.d.ts';
+const TYPE_LOCATION_DETAIL = 'data types live only in src/types/*.types.ts';
+const TYPE_RUNTIME_DETAIL = 'src/types exports a value that is not a type';
+const TYPE_DECLARATION_DETAIL = 'exported type outside src/types and the port files';
+
+export function typeFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (TEST_PATTERN.test(file)) return [];
+  const exportedStatements = sourceOf({ file, text }).statements.filter((statement) => isExportedStatement({ statement }));
+  const isTypesFolder = TYPES_FOLDER_PATTERN.test(file);
+  const locationViolations =
+    file.endsWith(TYPES_FILE_SUFFIX) && !isTypesFolder ? [{ file, rule: Rule.TypeFile, detail: TYPE_LOCATION_DETAIL }] : [];
+  const runtimeViolations = isTypesFolder
+    ? exportedStatements
+        .filter((statement) => !isTypeDeclaration({ statement }))
+        .map(() => ({ file, rule: Rule.TypeFile, detail: TYPE_RUNTIME_DETAIL }))
+    : [];
+  const declarationViolations =
+    isTypesFolder || isTypeOwnerFile({ file })
+      ? []
+      : exportedStatements
+          .filter((statement) => isTypeDeclaration({ statement }))
+          .map(() => ({ file, rule: Rule.TypeFile, detail: TYPE_DECLARATION_DETAIL }));
+  return [...locationViolations, ...runtimeViolations, ...declarationViolations];
+}
+
+function isTypeDeclaration({ statement }: { statement: ts.Statement }): boolean {
+  return ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement);
+}
+
+function isTypeOwnerFile({ file }: { file: string }): boolean {
+  return file.endsWith(TYPES_FILE_SUFFIX) || file.endsWith(PORT_FILE_SUFFIX) || file.endsWith(DECLARATION_FILE_SUFFIX);
+}
+
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file)) return [];
   const source = sourceOf({ file, text });
@@ -2227,6 +2264,7 @@ function typeScriptViolationsOf({
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text, compositionRoots }),
     ...promptFileViolationsOf({ file, text }),
+    ...typeFileViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),
     ...userTextViolationsOf({ file, text }),

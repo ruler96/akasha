@@ -49,6 +49,7 @@ import {
   rootContentViolationsOf,
   productionTestImportViolationsOf,
   promptFileViolationsOf,
+  typeFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
@@ -2678,6 +2679,49 @@ describe('prompt file rule', () => {
       text: "export const first = 'x';\nexport const second = { label: 'y' };\nexport function third({ name }: { name: string }): string { return `${name}`; }",
     });
     expect(violations).toEqual([]);
+  });
+});
+
+describe('type file rule', () => {
+  it('flags a types file outside a types folder', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.types.ts', text: 'export type Planted = { id: string };' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a runtime value exported from a types folder', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text: 'export const LIMIT = 5;' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an enum exported from a types folder', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text: "export enum Kind { Plain = 'plain' }" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported type outside the types folder and the port files', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export type Planted = { id: string };' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported interface outside the types folder and the port files', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export interface Planted { id: string }' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows types exported from a types folder', () => {
+    const text = 'export type Planted = { id: string };\nexport interface Other { id: string }';
+    expect(typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text })).toEqual([]);
+  });
+
+  it('allows an exported type in a port file', () => {
+    expect(
+      typeFileViolationsOf({ file: 'libs/core/src/planted-port.ts', text: 'export interface PlantedPort { read(): string }' }),
+    ).toEqual([]);
+  });
+
+  it('allows a non-exported type and a test file', () => {
+    expect(typeFileViolationsOf({ file: 'libs/core/src/planted.ts', text: 'type Local = { id: string };' })).toEqual([]);
+    expect(typeFileViolationsOf({ file: 'libs/core/src/planted.test.ts', text: 'export type Planted = { id: string };' })).toEqual([]);
   });
 });
 
