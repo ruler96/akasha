@@ -15,6 +15,7 @@ import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
 import { environmentLockOf, keychainServiceOfEnvironment } from './session';
 import { createProcessLock } from './adapters/session-lock-adapter';
+import { createProcessSessionLog } from './adapters/session-log-adapter';
 import type { SessionLock } from '@akasha/core';
 import { createKeychain } from './keychain';
 import { parseCommandLine, runExport } from './export-command';
@@ -45,6 +46,7 @@ const keychain = createKeychain({
   service: keychainServiceOfEnvironment({ environment }),
 });
 const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory });
+const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
 const VERSION_FLAG = '--version';
 
 const FAILURE_EXIT_CODE = 1;
@@ -59,6 +61,7 @@ async function announceUsageOf({ command }: { command: string | undefined }): Pr
     homeDirectory,
     connectBrain,
     lock: processLock,
+    attempts: processSessionLog,
   });
   process.stdout.write(`${usageOfCommand({ command, locale })}\n`);
 }
@@ -100,6 +103,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
     homeDirectory,
     connectBrain,
     lock: processLock,
+    attempts: processSessionLog,
   });
   const finished = await runWithProgress({
     locale,
@@ -121,6 +125,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
           homeDirectory,
           connectBrain,
           lock: processLock,
+          attempts: processSessionLog,
           locale,
         })),
         preparation,
@@ -147,6 +152,7 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
     homeDirectory,
     connectBrain,
     lock: processLock,
+    attempts: processSessionLog,
   });
   const manifest = await runWithProgress({
     locale,
@@ -164,6 +170,7 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
           homeDirectory,
           connectBrain,
           lock: processLock,
+          attempts: processSessionLog,
           locale,
         })),
         ...exportArguments,
@@ -197,6 +204,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
     homeDirectory,
     connectBrain,
     lock: processLock,
+    attempts: processSessionLog,
   });
   const report = await runWithProgress({
     locale,
@@ -228,6 +236,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
             homeDirectory,
             connectBrain,
             lock: processLock,
+            attempts: processSessionLog,
             temporaryParent,
           });
     },
@@ -246,6 +255,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
     homeDirectory,
     connectBrain,
     lock: processLock,
+    attempts: processSessionLog,
   });
   if (argv.includes(RETRY_FAILED_FLAG)) {
     const { retried } = await runWithProgress({
@@ -264,6 +274,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
             homeDirectory,
             connectBrain,
             lock: processLock,
+            attempts: processSessionLog,
             locale,
           })),
           progress,
@@ -288,6 +299,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
           homeDirectory,
           connectBrain,
           lock: processLock,
+          attempts: processSessionLog,
           locale,
         })),
         progress,
@@ -307,6 +319,7 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
     homeDirectory,
     connectBrain,
     lock: processLock,
+    attempts: processSessionLog,
   });
   const report = await runWithProgress({
     locale,
@@ -324,6 +337,7 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
           homeDirectory,
           connectBrain,
           lock: processLock,
+          attempts: processSessionLog,
           locale,
         })),
         boxSlug,
@@ -347,6 +361,7 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
     homeDirectory,
     connectBrain,
     lock: processLock,
+    attempts: processSessionLog,
   });
   const report = await runWithProgress({
     locale,
@@ -364,6 +379,7 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
           homeDirectory,
           connectBrain,
           lock: processLock,
+          attempts: processSessionLog,
           locale,
         })),
         toBox,
@@ -399,6 +415,7 @@ async function main(): Promise<void> {
       homeDirectory,
       connectBrain,
       lock: processLock,
+      attempts: processSessionLog,
       temporaryParent,
     });
   if (command === Command.Login)
@@ -412,13 +429,35 @@ async function main(): Promise<void> {
       homeDirectory,
       connectBrain,
       lock: processLock,
+      attempts: processSessionLog,
       startCallback: startCallbackServer,
       digest: recordDigest,
     });
   if (command === Command.Logout)
-    return logoutCommand({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock: processLock });
+    return logoutCommand({
+      clock,
+      random,
+      environment,
+      keychain,
+      fileSystem,
+      homeDirectory,
+      connectBrain,
+      lock: processLock,
+      attempts: processSessionLog,
+    });
   if (command === Command.Whoami)
-    return whoamiCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock: processLock });
+    return whoamiCommand({
+      argv,
+      clock,
+      random,
+      environment,
+      keychain,
+      fileSystem,
+      homeDirectory,
+      connectBrain,
+      lock: processLock,
+      attempts: processSessionLog,
+    });
   if (command === Command.Setup)
     return setupCommand({
       argv,
@@ -430,6 +469,7 @@ async function main(): Promise<void> {
       homeDirectory,
       connectBrain,
       lock: processLock,
+      attempts: processSessionLog,
       startCallback: startCallbackServer,
       digest: recordDigest,
     });
@@ -438,7 +478,7 @@ async function main(): Promise<void> {
 
 main().catch(async (error: unknown) => {
   process.stderr.write(
-    `${await failureOutputOf({ error, userLocaleOf: () => processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock: processLock }) })}\n`,
+    `${await failureOutputOf({ error, userLocaleOf: () => processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain, lock: processLock, attempts: processSessionLog }) })}\n`,
   );
   process.exit(FAILURE_EXIT_CODE);
 });

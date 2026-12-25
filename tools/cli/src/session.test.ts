@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
 import { nodeRetryAdapters } from './adapters/node-adapters';
 import {
   REQUEST_TIMEOUT_MILLISECONDS,
@@ -12,7 +12,6 @@ import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGI
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createFakeSessionLog } from '../test/fakes/fake-session-log';
 import { SESSION_LOCK_TIMEOUT_MILLISECONDS, HTTP_OK } from './auth-constants';
-import { KeychainWriteOutcome, LockState } from './session-log';
 import { createSerialLock } from '../test/fakes/fake-session-lock';
 import {
   hasEnvironmentToken,

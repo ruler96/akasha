@@ -100,6 +100,7 @@ export * from './keychain-port';
 export * from './byte-text';
 export * from './code-challenge';
 export * from './session-lock-port';
+export * from './session-log-port';
 export * from './whoami';
 export * from './file-errors';
 export * from './rate-limiter-port';

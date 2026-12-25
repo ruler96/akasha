@@ -1,3 +1,4 @@
+import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort, FILE_MODE } from '@akasha/core';
 import type { HomeDirectory, SessionLock } from '@akasha/core';
@@ -27,6 +28,7 @@ export async function importWatchedFilesOf({
   homeDirectory,
   connectBrain,
   lock,
+  attempts,
   random,
 }: {
   box: string;
@@ -44,6 +46,7 @@ export async function importWatchedFilesOf({
   homeDirectory: HomeDirectory;
   connectBrain: BrainConnector;
   lock: SessionLock;
+  attempts: SessionLog;
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
@@ -75,6 +78,7 @@ export async function importWatchedFilesOf({
     homeDirectory,
     connectBrain,
     lock,
+    attempts,
     random,
   });
 }

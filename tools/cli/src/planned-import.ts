@@ -1,3 +1,4 @@
+import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
@@ -32,6 +33,7 @@ export async function runPlannedImport({
   random,
   connectBrain,
   lock,
+  attempts,
   temporaryParent,
 }: {
   preparation: Preparation;
@@ -51,6 +53,7 @@ export async function runPlannedImport({
   random: Random;
   connectBrain: BrainConnector;
   lock: SessionLock;
+  attempts: SessionLog;
   temporaryParent: string;
 }): Promise<ImportReport> {
   const { session, fetcher, brain } = await openProcessSession({
@@ -62,6 +65,7 @@ export async function runPlannedImport({
     homeDirectory,
     connectBrain,
     lock,
+    attempts,
     locale,
   });
   const localPreparer = await localPreparerOf({ run: runCommand, platform });
