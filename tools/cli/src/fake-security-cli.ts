@@ -1,4 +1,4 @@
-import { CommandOutcomeKind, type CommandResult, type CommandRunner } from '@akasha/media-preparer';
+import { CommandOutcomeKind, type CommandResult, type CommandRunner } from '@akasha/core';
 import {
   SECURITY_ACCOUNT_FLAG,
   SECURITY_HEXADECIMAL_DATA_FLAG,

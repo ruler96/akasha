@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { CommandOutcomeKind, type CommandOutcome, type CommandResult, type CommandRunner, type CommandStop } from '@akasha/core';
 import {
   COMMAND_ABORTED_REASON,
   COMMAND_ERROR_OUTPUT_MAX_BYTES,
@@ -13,31 +14,6 @@ export enum CommandSignal {
   Terminate = 'SIGTERM',
   Kill = 'SIGKILL',
 }
-
-export enum CommandOutcomeKind {
-  Completed = 'completed',
-  TimedOut = 'timed-out',
-  Killed = 'killed',
-  OutputTooLarge = 'output-too-large',
-  Aborted = 'aborted',
-}
-
-export type CommandResult = { kind: CommandOutcomeKind.Completed; status: number; output: string; errorOutput: string };
-
-export type CommandStop =
-  | { kind: CommandOutcomeKind.TimedOut }
-  | { kind: CommandOutcomeKind.Killed; signal: string }
-  | { kind: CommandOutcomeKind.OutputTooLarge }
-  | { kind: CommandOutcomeKind.Aborted };
-
-export type CommandOutcome = CommandResult | CommandStop;
-
-export type CommandRunner = (invocation: {
-  program: string;
-  args: string[];
-  input: string | null;
-  signal?: AbortSignal;
-}) => Promise<CommandOutcome>;
 
 export function stoppedReasonOf({ outcome }: { outcome: CommandStop }): string {
   if (outcome.kind === CommandOutcomeKind.TimedOut) return COMMAND_TIMED_OUT_REASON;

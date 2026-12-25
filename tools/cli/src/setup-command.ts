@@ -10,8 +10,9 @@ import {
   MARKETPLACE_SOURCE,
   PLUGIN_NAME,
 } from './auth-constants';
-import { CommandOutcomeKind, completedOf } from '@akasha/media-preparer';
-import type { CommandRunner } from '@akasha/media-preparer';
+import { CommandOutcomeKind } from '@akasha/core';
+import { completedOf } from '@akasha/media-preparer';
+import { type CommandRunner } from '@akasha/core';
 import { Command } from './constants';
 import type { Keychain } from './keychain';
 import { runLogin } from './login-command';

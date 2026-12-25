@@ -11,7 +11,8 @@ import {
   tileBandsOf,
   type BandBounds,
 } from '@akasha/core';
-import { type CommandRunner, scopedRunOf } from './command-runner';
+import { type CommandRunner } from '@akasha/core';
+import { scopedRunOf } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
   STREAM_PROBE_ENTRY,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CommandOutcomeKind, commandRunnerOf } from './command-runner';
-import type { CommandOutcome } from './command-runner';
+import { CommandOutcomeKind } from '@akasha/core';
+import { commandRunnerOf } from './command-runner';
+import { type CommandOutcome } from '@akasha/core';
 import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_OUTPUT_MAX_BYTES } from './constants';
 
 const SHORT_TIMEOUT_MILLISECONDS = 100;
