@@ -1811,12 +1811,13 @@ describe('the repository', () => {
     expect(unapprovedEntriesOf({ baseEntries, currentEntries, newAdrNumbers })).toEqual([]);
   });
 
-  it('names the regeneration command in the stale ratchet message', () => {
-    expect(RATCHET_STALE_MESSAGE).toContain('npm run ratchet');
+  it('names the regeneration command when a ratchet count is stale', () => {
+    const staleEntry = { file: 'apps/server/src/brain-store.ts', rule: 'import', owner: 'T', count: 1 };
+    expect(failureMessageOf(() => expectNoStaleRatchet({ ratchetStale: [staleEntry] }))).toContain('npm run ratchet');
   });
 
   it('keeps every ratchet entry at the count it has now, so a resolved violation leaves the list', () => {
-    expect(violations.ratchetStale, RATCHET_STALE_MESSAGE).toEqual([]);
+    expectNoStaleRatchet({ ratchetStale: violations.ratchetStale });
   });
 
   it('tags every ratchet entry with the owner of its path', () => {
@@ -1842,6 +1843,19 @@ describe('the repository', () => {
     expect(missing).toEqual([]);
   });
 });
+
+function failureMessageOf(assertion: () => void): string {
+  try {
+    assertion();
+    return '';
+  } catch (error: unknown) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+function expectNoStaleRatchet({ ratchetStale }: { ratchetStale: { file: string; rule: string; owner: string; count: number }[] }): void {
+  expect(ratchetStale, RATCHET_STALE_MESSAGE).toEqual([]);
+}
 
 function gitOf({ args }: { args: string[] }): string {
   return execFileSync('git', args, { cwd: REPOSITORY_ROOT, encoding: 'utf8' });
