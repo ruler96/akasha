@@ -1,24 +1,23 @@
-import { DISCARDING_SESSION_LOG, KeychainWriteOutcome, LockState, RefreshTimeout, type AttemptFacts, type SessionLog } from '@akasha/core';
-import type { Environment, Random } from '@akasha/core';
 import {
-  MCP_ROUTE,
-  MILLISECONDS_PER_SECOND,
-  REFRESH_MARGIN_MILLISECONDS,
-  TIMEOUT_ERROR_NAME,
-  EnvironmentVariable,
-  HTTP_UNAUTHORIZED,
-  type IssuedTokens,
-  originOfAddress,
-  refreshTokens,
-  resourceOf,
-  TokenRequestRefusedError,
-  type Fetcher,
-} from '@akasha/client';
-import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
-import type { Keychain, StoredCredentials } from '@akasha/core';
-import type { FileSystem } from '@akasha/core';
-import type { HomeDirectory } from '@akasha/core';
-import type { LockAcquisition, SessionLock } from '@akasha/core';
+  DISCARDING_SESSION_LOG,
+  NotSignedInError,
+  openAuthorizedSession,
+  RequestTimedOutError,
+  SessionEndedError,
+  SessionLostResponseError,
+  type Environment,
+  type SessionTransport,
+  type FileSystem,
+  type HomeDirectory,
+  type Keychain,
+  type LockAcquisition,
+  type Random,
+  type SessionLock,
+  type SessionLog,
+  type StoredCredentials,
+} from '@akasha/core';
+import { MCP_ROUTE, EnvironmentVariable, HTTP_UNAUTHORIZED, oauthClientOf, TIMEOUT_ERROR_NAME, type Fetcher } from '@akasha/client';
+import { BEARER_SCHEME, DEFAULT_URL, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
 
@@ -65,14 +64,16 @@ export async function hasSession({
 
 export function sessionFromEnvironment({ environment }: { environment: Environment }): Session {
   return {
-    serverUrl: resourceOf({ origin: originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }) }),
+    serverUrl: oauthClientOf().resourceOf({
+      origin: oauthClientOf().originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }),
+    }),
     token: requiredVariable({ environment, variable: EnvironmentVariable.Token }),
   };
 }
 
 export function originOfEnvironment({ environment }: { environment: Environment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.Url })) return DEFAULT_URL;
-  return originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
+  return oauthClientOf().originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
 }
 
 export function keychainServiceOfEnvironment({ environment }: { environment: Environment }): string {
@@ -89,29 +90,30 @@ function isRequestTimeout({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.name === TIMEOUT_ERROR_NAME;
 }
 
-function answerOf({ error }: { error: unknown }): number | RefreshTimeout | null {
-  if (error instanceof TokenRequestRefusedError) return error.status;
-  if (isRequestTimeout({ error })) return RefreshTimeout.Timeout;
-  return null;
+function transportOf({ fetcher }: { fetcher: Fetcher }): SessionTransport {
+  return {
+    refreshTokens: (input) =>
+      oauthClientOf()
+        .refreshTokens({ ...input, fetcher })
+        .catch((error: unknown) => {
+          if (!isRequestTimeout({ error })) throw error;
+          throw new RequestTimedOutError({ cause: error });
+        }),
+  };
 }
 
-function sessionErrorOf({ error }: { error: unknown }): unknown {
-  if (!(error instanceof TokenRequestRefusedError)) return error;
-  const key = error.isAfterLostResponse ? OutputTextKey.SessionLostResponse : OutputTextKey.SessionEnded;
-  return new CommandFailure({ key, values: {}, cause: error });
+function failureOf({ error }: { error: unknown }): unknown {
+  if (error instanceof RequestTimedOutError) return error.cause;
+  if (error instanceof NotSignedInError) return new CommandFailure({ key: OutputTextKey.NotSignedIn, values: {} });
+  if (error instanceof SessionLostResponseError)
+    return new CommandFailure({ key: OutputTextKey.SessionLostResponse, values: {}, cause: error.cause });
+  if (error instanceof SessionEndedError) return new CommandFailure({ key: OutputTextKey.SessionEnded, values: {}, cause: error.cause });
+  return error;
 }
 
-function markAfterLostResponse(error: unknown): never {
-  if (error instanceof TokenRequestRefusedError) throw new TokenRequestRefusedError({ status: error.status, isAfterLostResponse: true });
-  throw error;
-}
-
-async function refreshAfterLostResponse({ stored, fetcher }: { stored: StoredCredentials; fetcher: Fetcher }): Promise<IssuedTokens> {
-  const request = (): Promise<IssuedTokens> =>
-    refreshTokens({ origin: stored.url, clientId: stored.clientId, refreshToken: stored.refreshToken, fetcher });
-  return request().catch(async (error: unknown) => {
-    if (!isRequestTimeout({ error })) throw error;
-    return request().catch(markAfterLostResponse);
+async function withFailuresOf<Result>(work: Promise<Result>): Promise<Result> {
+  return work.catch((error: unknown) => {
+    throw failureOf({ error });
   });
 }
 
@@ -130,61 +132,9 @@ export async function authorizedSession({
   clock: () => number;
   attempts?: SessionLog;
 }): Promise<OpenedSession> {
-  const { host } = new URL(credentials.url);
-  let current = credentials;
-  let accessToken = '';
-  let expiresAt = 0;
-  let refreshing: Promise<string> | null = null;
-
-  async function rotate({ acquisition }: { acquisition: LockAcquisition }): Promise<string> {
-    const startedAt = clock();
-    const facts: AttemptFacts = {
-      lockWaitMilliseconds: acquisition.waitedMilliseconds,
-      lockState: acquisition.isTakenOver ? LockState.TakenOver : LockState.Held,
-      answer: null,
-      keychainWrite: KeychainWriteOutcome.Skipped,
-      elapsedMilliseconds: 0,
-    };
-    try {
-      const stored = await keychain.read({ host });
-      if (stored === null) throw new CommandFailure({ key: OutputTextKey.NotSignedIn, values: {} });
-      const tokens = await refreshAfterLostResponse({ stored, fetcher });
-      facts.answer = HTTP_OK;
-      const rotated = { ...stored, refreshToken: tokens.refreshToken };
-      facts.keychainWrite = KeychainWriteOutcome.Failed;
-      await keychain.write({ host, credentials: rotated }).catch((error: unknown) => {
-        throw new CommandFailure({ key: OutputTextKey.SessionEnded, values: {}, cause: error });
-      });
-      facts.keychainWrite = KeychainWriteOutcome.Ok;
-      current = rotated;
-      accessToken = tokens.accessToken;
-      expiresAt = clock() + tokens.expiresInSeconds * MILLISECONDS_PER_SECOND;
-      return accessToken;
-    } catch (error) {
-      if (facts.answer === null) facts.answer = answerOf({ error });
-      throw sessionErrorOf({ error });
-    } finally {
-      await attempts.append({ ...facts, elapsedMilliseconds: clock() - startedAt });
-    }
-  }
-
-  function refresh(): Promise<string> {
-    return lock.run((acquisition) => rotate({ acquisition }));
-  }
-
-  function refreshOnce(): Promise<string> {
-    if (refreshing !== null) return refreshing;
-    refreshing = refresh().finally(() => {
-      refreshing = null;
-    });
-    return refreshing;
-  }
-
-  async function validAccessToken(): Promise<string> {
-    const isFresh = accessToken.length > 0 && clock() < expiresAt - REFRESH_MARGIN_MILLISECONDS;
-    if (isFresh) return accessToken;
-    return refreshOnce();
-  }
+  const authorization = await withFailuresOf(
+    openAuthorizedSession({ credentials, keychain, lock, transport: transportOf({ fetcher }), clock, attempts }),
+  );
 
   function send({
     input,
@@ -201,13 +151,12 @@ export async function authorizedSession({
   }
 
   const authorizedFetcher: Fetcher = async (input, init) => {
-    const response = await send({ input, init, token: await validAccessToken() });
+    const response = await send({ input, init, token: await withFailuresOf(authorization.freshAccessToken()) });
     if (response.status !== HTTP_UNAUTHORIZED) return response;
-    return send({ input, init, token: await refreshOnce() });
+    return send({ input, init, token: await withFailuresOf(authorization.renewedAccessToken()) });
   };
 
-  const token = await refreshOnce();
-  return { session: { serverUrl: `${current.url}${MCP_ROUTE}`, token }, fetcher: authorizedFetcher };
+  return { session: { serverUrl: `${authorization.url}${MCP_ROUTE}`, token: authorization.token }, fetcher: authorizedFetcher };
 }
 
 export async function openSession({
