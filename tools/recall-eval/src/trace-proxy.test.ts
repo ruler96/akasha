@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Server } from 'node:http';
 import { Tool } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeMcp, FAKE_ORIGIN } from './fake-mcp';
 import { createGateway } from './gateway';
@@ -22,7 +23,7 @@ let base: string;
 async function startProxy({ isCompact = false, token = 'stale' }: { isCompact?: boolean; token?: string }): Promise<void> {
   const fake = createFakeMcp({ sources: SOURCES, isCompact });
   const gateway = createGateway({ origin: FAKE_ORIGIN, tokenSource: staticTokenSource({ token }), fetcher: fake.fetcher });
-  server = createTraceProxy({ gateway, logPath, clock: Date.now });
+  server = createTraceProxy({ fileSystem, gateway, logPath, clock: Date.now });
   base = `http://127.0.0.1:${await listenOnLoopback({ server, port: 0 })}`;
 }
 
@@ -55,6 +56,8 @@ afterEach(async () => {
   await new Promise((resolve) => server.close(resolve));
   await rm(workspace, { recursive: true, force: true });
 });
+
+const fileSystem = nodeFileSystemOf();
 
 describe('trace proxy', () => {
   it('forwards a call, answers the protocol body and logs the labels, the args and the sources in order', async () => {

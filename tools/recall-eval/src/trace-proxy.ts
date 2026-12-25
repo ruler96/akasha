@@ -9,6 +9,7 @@ import {
   SERVER_ERROR_STATUS,
   TraceHeader,
 } from './constants';
+import type { FileSystem } from '@akasha/core';
 import type { Gateway } from './gateway';
 import { sourceIdsOfCall } from './tool-results';
 import { createTraceLog } from './trace-log';
@@ -44,8 +45,18 @@ function parseRequest({ text }: { text: string }): z.infer<typeof proxyRequestSc
   }
 }
 
-export function createTraceProxy({ gateway, logPath, clock }: { gateway: Gateway; logPath: string; clock: () => number }): Server {
-  const log = createTraceLog({ path: logPath });
+export function createTraceProxy({
+  fileSystem,
+  gateway,
+  logPath,
+  clock,
+}: {
+  fileSystem: FileSystem;
+  gateway: Gateway;
+  logPath: string;
+  clock: () => number;
+}): Server {
+  const log = createTraceLog({ fileSystem, path: logPath });
 
   async function handleTools({ response }: { response: ServerResponse }): Promise<void> {
     answer({ response, status: OK_STATUS, body: JSON.stringify(await gateway.listTools()) });

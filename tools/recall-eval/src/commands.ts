@@ -1,4 +1,5 @@
 import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { withRateLimitRetry } from '@akasha/client';
@@ -25,14 +26,19 @@ export const USAGE = [
 
 const EVAL_JSON_FILE = 'eval.json';
 const EVAL_MARKDOWN_FILE = 'eval.md';
+const fileSystem = nodeFileSystemOf();
 
 function required({ value }: { value: string | undefined }): string {
   if (value === undefined) throw new Error(USAGE);
   return value;
 }
 
+export function errorMessageOf({ error }: { error: unknown }): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function questionsOf({ paths }: { paths: string[] }): Promise<Question[]> {
-  return Promise.all(paths.map((path) => readJsonLines({ path, schema: questionSchema }))).then((sets) => sets.flat());
+  return Promise.all(paths.map((path) => readJsonLines({ fileSystem, path, schema: questionSchema }))).then((sets) => sets.flat());
 }
 
 async function goldCommand({ argv }: { argv: string[] }): Promise<string> {
@@ -42,9 +48,9 @@ async function goldCommand({ argv }: { argv: string[] }): Promise<string> {
     strict: true,
   });
   const questions = await questionsOf({ paths: values.questions === undefined ? [] : values.questions });
-  const { referenceToIds } = await readSourceTexts({ recordsPath: resolve(required({ value: values.records })) });
+  const { referenceToIds } = await readSourceTexts({ fileSystem, recordsPath: resolve(required({ value: values.records })) });
   const gold = buildGold({ questions, referenceToIds });
-  await writePrivateFile({ path: resolve(required({ value: values.out })), content: jsonLinesOf({ items: gold }) });
+  await writePrivateFile({ fileSystem, path: resolve(required({ value: values.out })), content: jsonLinesOf({ items: gold }) });
   const unmapped = gold.reduce((total, entry) => total + entry.unmapped.length, 0);
   const mapped = gold.reduce((total, entry) => total + entry.goldSourceIds.length, 0);
   return `questions ${gold.length}, gold sources mapped ${mapped}, unmapped ${unmapped}, questions without gold ${gold.filter((entry) => entry.goldSourceIds.length === 0).length}`;
@@ -62,21 +68,22 @@ async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
     strict: true,
   });
   const questions = await questionsOf({ paths: values.questions === undefined ? [] : values.questions });
-  const gold = await readJsonLines({ path: resolve(required({ value: values.gold })), schema: goldSchema });
+  const gold = await readJsonLines({ fileSystem, path: resolve(required({ value: values.gold })), schema: goldSchema });
   const gateway = openGateway({
     environment: process.env,
+    fileSystem,
     sessionPath: values.session === undefined ? null : resolve(values.session),
     fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     clock: nodeRetryAdapters().clock,
   });
   const report = await runSearchEval({ questions, gold, runner: createSearchRunner({ gateway }), strategies: BUILT_IN_STRATEGIES });
   const directory = resolve(required({ value: values.out }));
-  await writePrivateFile({ path: resolve(directory, EVAL_JSON_FILE), content: prettyJsonOf({ value: report }) });
-  await writePrivateFile({ path: resolve(directory, EVAL_MARKDOWN_FILE), content: markdownOf({ report }) });
+  await writePrivateFile({ fileSystem, path: resolve(directory, EVAL_JSON_FILE), content: prettyJsonOf({ value: report }) });
+  await writePrivateFile({ fileSystem, path: resolve(directory, EVAL_MARKDOWN_FILE), content: markdownOf({ report }) });
   return `evaluated ${report.evaluated} questions, wrote ${EVAL_JSON_FILE} and ${EVAL_MARKDOWN_FILE} to ${directory}`;
 }
 
-async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string | null> {
+async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string> {
   const { values } = parseArgs({
     args: argv,
     options: { port: { type: 'string' }, log: { type: 'string' }, session: { type: 'string' } },
@@ -84,11 +91,17 @@ async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string |
   });
   const gateway = openGateway({
     environment: process.env,
+    fileSystem,
     sessionPath: resolve(required({ value: values.session })),
     fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     clock: nodeRetryAdapters().clock,
   });
-  const server = createTraceProxy({ gateway, logPath: resolve(required({ value: values.log })), clock: nodeRetryAdapters().clock });
+  const server = createTraceProxy({
+    fileSystem,
+    gateway,
+    logPath: resolve(required({ value: values.log })),
+    clock: nodeRetryAdapters().clock,
+  });
   const port = await listenOnLoopback({
     server,
     port: z.coerce
@@ -97,8 +110,7 @@ async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string |
       .min(0)
       .parse(required({ value: values.port })),
   });
-  process.stdout.write(`trace proxy listening on 127.0.0.1:${port}\n`);
-  return null;
+  return `trace proxy listening on 127.0.0.1:${port}`;
 }
 
 async function classifyCommand({ argv }: { argv: string[] }): Promise<string> {
@@ -117,24 +129,26 @@ async function classifyCommand({ argv }: { argv: string[] }): Promise<string> {
     strict: true,
   });
   const scoreSets = await Promise.all(
-    (values.scores === undefined ? [] : values.scores).map((path) => readJsonLines({ path: resolve(path), schema: scoreSchema })),
+    (values.scores === undefined ? [] : values.scores).map((path) =>
+      readJsonLines({ fileSystem, path: resolve(path), schema: scoreSchema }),
+    ),
   );
-  const { idToText } = await readSourceTexts({ recordsPath: resolve(required({ value: values.records })) });
+  const { idToText } = await readSourceTexts({ fileSystem, recordsPath: resolve(required({ value: values.records })) });
   const classified = classifyFailures({
     scores: scoreSets.flat(),
-    gold: await readJsonLines({ path: resolve(required({ value: values.gold })), schema: goldSchema }),
-    trace: await readJsonLines({ path: resolve(required({ value: values.trace })), schema: traceEntrySchema }),
+    gold: await readJsonLines({ fileSystem, path: resolve(required({ value: values.gold })), schema: goldSchema }),
+    trace: await readJsonLines({ fileSystem, path: resolve(required({ value: values.trace })), schema: traceEntrySchema }),
     goldTexts: idToText,
     arm: values.arm === undefined ? ANSWERED_ARM : values.arm,
     passingScore: PASSING_SCORE,
     shownRankCutoff: values.cutoff === undefined ? SHOWN_RANK_CUTOFF : Number(values.cutoff),
     includeQueries: values['include-queries'] === true,
   });
-  await writePrivateFile({ path: resolve(required({ value: values.out })), content: jsonLinesOf({ items: classified }) });
+  await writePrivateFile({ fileSystem, path: resolve(required({ value: values.out })), content: jsonLinesOf({ items: classified }) });
   return prettyJsonOf({ value: summarizeClassification({ classified }) });
 }
 
-export async function runCommand({ argv }: { argv: string[] }): Promise<string | null> {
+export async function runCommand({ argv }: { argv: string[] }): Promise<string> {
   const [command, ...rest] = argv;
   if (command === Command.Gold) return goldCommand({ argv: rest });
   if (command === Command.Search) return searchCommand({ argv: rest });

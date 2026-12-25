@@ -1,12 +1,12 @@
-import { runCommand } from './commands';
+import { errorMessageOf, runCommand } from './commands';
 
 const FAILURE_EXIT_CODE = 1;
 
 runCommand({ argv: process.argv.slice(2) })
   .then((output) => {
-    if (output !== null) process.stdout.write(`${output}\n`);
+    process.stdout.write(`${output}\n`);
   })
   .catch((error: unknown) => {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(`${errorMessageOf({ error })}\n`);
     process.exit(FAILURE_EXIT_CODE);
   });

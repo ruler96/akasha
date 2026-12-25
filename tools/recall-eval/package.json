@@ -10,6 +10,7 @@
   "dependencies": {
     "@akasha/client": "workspace:*",
     "@akasha/core": "workspace:*",
+    "@akasha/file-system-adapters": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {
