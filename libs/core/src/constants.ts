@@ -282,3 +282,6 @@ export const LOOPBACK_HOSTNAMES = ['localhost', LOOPBACK_HOST, '[::1]'];
 export const SECURE_PROTOCOL = 'https:';
 export const INSECURE_ADDRESS_MESSAGE = 'The address must use https, except for a loopback address';
 export const MALFORMED_ADDRESS_MESSAGE = 'The address is not a valid URL: pass it in full, for example https://akasha.example';
+export const KEYFRAME_INTERVAL_SECONDS = 30;
+export const KEYFRAME_END_MARGIN_SECONDS = 1;
+export const KEYFRAME_MAX_COUNT = 40;

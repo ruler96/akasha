@@ -11,8 +11,7 @@ import {
 } from '../constants';
 
 import { jsonOf, timedInit } from './provider-fetch';
-import { OAuthParameter, RESPONSE_TYPE_CODE } from '@akasha/core';
-import { resourceOf } from '@akasha/core';
+import { OAuthParameter, RESPONSE_TYPE_CODE, resourceOf } from '@akasha/core';
 import type { Fetcher } from '@akasha/core';
 import { z } from 'zod';
 
