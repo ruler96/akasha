@@ -1,6 +1,5 @@
-import type { Deadline, Environment, FreePortFinder, Pause, Stopwatch } from '@akasha/core';
+import type { Deadline, Environment, Pause, Stopwatch } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
-import { createServer } from 'node:net';
 
 export function httpFetchOf(): Fetcher {
   return (input, init) => fetch(input, init);
@@ -32,23 +31,6 @@ export function environmentOf(): Environment {
       const value = process.env[name];
       return value === undefined ? null : value;
     },
-  };
-}
-
-export function freePortFinderOf(): FreePortFinder {
-  return {
-    freePort: () =>
-      new Promise((resolvePort, rejectPort) => {
-        const probe = createServer();
-        probe.once('error', rejectPort);
-        probe.listen(0, '127.0.0.1', () => {
-          const address = probe.address();
-          probe.close(() => {
-            if (address === null || typeof address === 'string') return rejectPort(new Error('No free local port'));
-            resolvePort(address.port);
-          });
-        });
-      }),
   };
 }
 
