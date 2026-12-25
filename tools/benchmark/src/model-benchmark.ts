@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { GoldItem } from '@akasha/core';
 import { BudgetExhaustedError, recordSpend, requireBalance, type Budget } from './budget';
-import { buildSystemInstruction } from './classification.prompt';
+import { buildSystemInstruction } from './prompts/classification.prompt';
 import type { BatchResult, ClassificationResult } from './classification';
 import {
   BATCH_SIZE,
@@ -21,7 +21,7 @@ import { parseBatchOutput } from './batch-output';
 import { estimateBatchCost, type ModelEstimate } from './model-cost';
 import { ChatRole, type ModelGatewayPort } from './model-gateway-port';
 import { toInputItem, type InputItem } from './input';
-import { buildUserMessage } from './classification.prompt';
+import { buildUserMessage } from './prompts/classification.prompt';
 import { PERSONA } from './persona';
 import { round } from './round';
 import { scorePredictions, type MicroMetrics, type ScoringSummary } from './scoring';

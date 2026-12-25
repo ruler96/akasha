@@ -11,7 +11,7 @@ import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH } from '../constants';
 import type { ConnectionSelectionStore, GrantSelection } from '../connection-selection';
 import type { DirectoryStore } from '../directory';
-import { type AccountCapabilityPort, type ConnectionRecord, type PasskeyListing } from '../capabilities';
+import { type AccountCapabilityPort, type ConnectionRecord, type GrantIdPage, type PasskeyListing } from '../capabilities';
 
 import { clientNameOf } from '../grants';
 import { instantOf } from '../time';
@@ -38,20 +38,14 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     return items;
   }
 
-  async #allGrantsFrom({ cursor }: { cursor: string | undefined }): Promise<OAuthGrant[]> {
+  async grantIdPage({ cursor }: { cursor: string | undefined }): Promise<GrantIdPage> {
     const { oauth, ownerId } = this.#context;
     const { items, cursor: nextCursor } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT, cursor });
-    if (nextCursor === undefined) return items;
-    return [...items, ...(await this.#allGrantsFrom({ cursor: nextCursor }))];
+    return { grantIds: items.map((grant) => grant.id), nextCursor };
   }
 
   async grantIds(): Promise<string[]> {
     const grants = await this.#grants();
-    return grants.map((grant) => grant.id);
-  }
-
-  async allGrantIds(): Promise<string[]> {
-    const grants = await this.#allGrantsFrom({ cursor: undefined });
     return grants.map((grant) => grant.id);
   }
 

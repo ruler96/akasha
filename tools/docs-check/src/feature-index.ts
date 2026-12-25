@@ -1,13 +1,14 @@
-import { readdirSync } from 'node:fs';
+import { FileEntryKind, type FileSystem } from '@akasha/core';
 import { TEMPLATE_DIRECTORY_NAME } from './constants';
 import { captureOf } from './documents';
 
 const FEATURE_INDEX_ROW_PATTERN = /^\| \[[^\]]*\]\(([^/)]+)\/spec\.md\)/;
 const EXPECTED_ROWS_PER_FOLDER = 1;
 
-export function featureFolderNamesOf({ directory }: { directory: string }): string[] {
-  return readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== TEMPLATE_DIRECTORY_NAME)
+export async function featureFolderNamesOf({ fileSystem, directory }: { fileSystem: FileSystem; directory: string }): Promise<string[]> {
+  const entries = await fileSystem.entriesOf({ path: directory });
+  return entries
+    .filter((entry) => entry.kind === FileEntryKind.Directory && entry.name !== TEMPLATE_DIRECTORY_NAME)
     .map((entry) => entry.name);
 }
 
