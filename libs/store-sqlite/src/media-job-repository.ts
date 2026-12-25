@@ -19,6 +19,8 @@ import {
   type SqlParameter,
   type SqlStatement,
   type UnsupportedMediaJob,
+} from '@akasha/core';
+import {
   finishMediaJobStatement,
   holdMediaJobStatement,
   linkMediaStatements,
@@ -28,7 +30,7 @@ import {
   retryFailedMediaJobsStatement,
   retryableFailedMediaJobCountStatement,
   retryMediaJobStatement,
-} from '@akasha/core';
+} from './media-job-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 const MISSING_COUNT_MESSAGE = 'Media job count missing';

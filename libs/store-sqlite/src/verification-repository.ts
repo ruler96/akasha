@@ -1,6 +1,5 @@
 import {
   jsonInSql,
-  scopeClause,
   Tool,
   type GrantScope,
   type RecentVerification,
@@ -16,6 +15,7 @@ import {
   sourceVerifiedStatement,
   verifiedSourceStatements,
 } from './verification-statements';
+import { scopeClause } from './graph-queries';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function unverifiedSourcesStatement({
