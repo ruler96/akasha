@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Page } from 'playwright-core';
 import { signInWithRole } from './browser';
 import { CALLBACK_ADDRESS, CALLBACK_PATTERN, CLIENT_NAME, OAUTH_STATE, SERVER_ORIGIN, VERIFIER_BYTES } from './constants';
+import type { TokenBody } from './types/oauth.types';
 
 const REGISTER_ROUTE = '/register';
 const AUTHORIZE_ROUTE = '/authorize';
@@ -11,8 +12,6 @@ const RESOURCE_ADDRESS = `${SERVER_ORIGIN}/mcp`;
 const CALLBACK_RESPONSE = { status: 200, contentType: 'text/html', body: 'ok' };
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
-
-type TokenBody = { access_token: string; refresh_token: string };
 
 async function readJson<Shape>({ response }: { response: Response }): Promise<Shape> {
   if (!response.ok) throw new Error(`${response.url} answered ${response.status}: ${await response.text()}`);
