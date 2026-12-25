@@ -1,12 +1,19 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DIRECTORY_PREFIX, RATE_LIMIT_WINDOWS_SPANNED, SERVER_ORIGIN, TOKEN_REQUESTS_PER_WINDOW } from './constants';
+import { DIRECTORY_PREFIX, RATE_LIMIT_WINDOWS_SPANNED, SERVER_ORIGIN, SERVER_WRANGLER_CONFIG, TOKEN_LIMITER_PATTERN } from './constants';
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const TOKEN_ROUTE = '/token';
-const FLOOD_ATTEMPTS = RATE_LIMIT_WINDOWS_SPANNED * TOKEN_REQUESTS_PER_WINDOW + 1;
+async function tokenRequestsPerWindow(): Promise<number> {
+  const config = await readFile(SERVER_WRANGLER_CONFIG, 'utf8');
+  const match = TOKEN_LIMITER_PATTERN.exec(config);
+  if (match === null) throw new Error('TOKEN_LIMITER has no simple limit in the server wrangler.toml');
+  return Number(match[1]);
+}
+
+const FLOOD_ATTEMPTS = RATE_LIMIT_WINDOWS_SPANNED * (await tokenRequestsPerWindow()) + 1;
 const STATUS_TOO_MANY_REQUESTS = 429;
 const STATUS_SERVICE_UNAVAILABLE = 503;
 const JUNK_FORM = 'grant_type=refresh_token&refresh_token=junk';
