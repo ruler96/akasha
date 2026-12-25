@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { AgentRole, Domain, Sensitivity } from '../../src/contract';
 import { EntityKind, EntityRole } from '../../src/graph-enums';
 import type { GrantScope } from '../../src/types/boxes.types';
-import type { EntityRepository } from '../../src/entity-repository';
+import type { EntityRepository } from '../../src/entity-repository-port';
 import { normalizeText } from '../../src/text';
 import type { UnitOfWork, WriteOperation } from '../../src/types/unit-of-work.types';
 

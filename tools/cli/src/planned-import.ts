@@ -6,15 +6,17 @@ import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
 import { localPreparerOf, runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
-import { type BoxDefinition } from './import-boxes';
+import type { BoxDefinition } from './types/import-boxes.types';
 import { FloorPolicy } from './import-floor';
-import { preparerOf, type ImportPlan, runImport } from './import-command';
-import type { ImportReport } from './import-command';
-import type { Preparation } from './import-plan';
+import { preparerOf, runImport } from './import-command';
+
 import { Platform } from './auth-constants';
-import { type ProgressReporter } from './progress';
+
 import { environmentLockOf } from './session';
 import type { SessionLock } from '@akasha/core';
+import type { ImportPlan, ImportReport } from './types/import-command.types';
+import type { Preparation } from './types/import-plan.types';
+import type { ProgressReporter } from './types/progress.types';
 
 export async function runPlannedImport({
   preparation,

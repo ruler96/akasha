@@ -11,12 +11,9 @@ import {
   RETRY_AFTER_HEADER,
   retryAfterMillisecondsOf,
   type Fetcher,
-  type Pause,
-  type RetryAdapters,
   type TimedRequestInit,
 } from '@akasha/core';
-
-type RetryOptions = RetryAdapters & { fetcher: Fetcher };
+import type { RetryOptions } from '../types/retry-fetcher.types';
 
 function delayOf({
   response,

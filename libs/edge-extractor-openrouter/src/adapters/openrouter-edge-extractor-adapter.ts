@@ -16,7 +16,6 @@ import {
   type EdgeExtraction,
   type EdgeExtractionFailure,
   type EdgeExtractor,
-  type JsonResponseSchema,
 } from '@akasha/core';
 import {
   INVALID_JSON_PATH,
@@ -36,20 +35,20 @@ import {
   OpenRouterReasoningEffort,
   OpenRouterResponseFormatType,
 } from '../openrouter-enums';
+import type {
+  OpenRouterCompletion,
+  EmptyChoicesReply,
+  OpenRouterMessage,
+  ParseResult,
+  OpenRouterCallInput,
+  OpenRouterResponseFormat,
+} from '../types/openrouter-edge-extractor.types';
 
 const billingSchema = z.object({ usage: z.object({ cost: z.number() }) });
 
 const completionSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }), finish_reason: z.string().nullish() })),
 });
-
-type OpenRouterCompletion = { content: string; costUsd: number };
-
-type EmptyChoicesReply = { emptyChoicesCostUsd: number };
-
-type OpenRouterMessage = { role: string; content: string };
-
-type OpenRouterResponseFormat = JsonResponseSchema;
 
 function requestBodyOf({
   model,
@@ -77,8 +76,6 @@ function failureReasonOfError({ error }: { error: unknown }): EdgeExtractionFail
   if (error instanceof Error && OPENROUTER_TIMEOUT_ERROR_NAMES.includes(error.name)) return EdgeExtractionFailureReason.Timeout;
   return EdgeExtractionFailureReason.Unavailable;
 }
-
-type ParseResult<T> = { value: T } | { invalidPath: string };
 
 function unpaidFailureOf({ reason }: { reason: EdgeExtractionFailureReason }): EdgeExtractionFailure {
   return { reason, costUsd: 0, invalidPath: null };
@@ -109,16 +106,6 @@ function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: st
   if (parsed.success) return { value: parsed.data };
   return { invalidPath: firstFieldOf({ error: parsed.error, fallback: ROOT_INVALID_PATH }) };
 }
-
-type OpenRouterCallInput = {
-  apiKey: string;
-  baseUrl: string;
-  fetcher: typeof fetch;
-  model: string;
-  maxTokens: number;
-  messages: OpenRouterMessage[];
-  responseFormat: OpenRouterResponseFormat;
-};
 
 async function singleCompletionOf(input: OpenRouterCallInput): Promise<OpenRouterCompletion | EdgeExtractionFailure | EmptyChoicesReply> {
   const { apiKey, baseUrl, fetcher, model, maxTokens, messages, responseFormat } = input;

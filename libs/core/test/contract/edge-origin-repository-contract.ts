@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { Domain, RelationKind, Sensitivity } from '../../src/contract';
-import type { EdgeOriginRepository } from '../../src/edge-origin';
+import type { EdgeOriginRepository } from '../../src/edge-origin-port';
 import type { EdgeKey } from '../../src/types/edge-origin.types';
 import { FactStatus, ReviewOrigin } from '../../src/graph-enums';
-import type { GraphRepository } from '../../src/graph-repository';
+import type { GraphRepository } from '../../src/graph-repository-port';
 import type { NewEdgeRequest } from '../../src/types/graph-repository.types';
 import type { EntityReference } from '../../src/types/graph-writes.types';
 import type { UnitOfWork } from '../../src/types/unit-of-work.types';

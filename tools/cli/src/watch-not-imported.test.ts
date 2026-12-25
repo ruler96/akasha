@@ -1,7 +1,7 @@
 import { MEDIA_NOTHING_SUPPORTED_REASON, MEDIA_NOT_SUPPORTED_YET_REASON, NotImportedReason, DEFAULT_LOCALE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { notImportedItemsOf, unknownBinaryItemsOf } from './watch-not-imported';
-import type { WatchedFile } from './watch-changes';
+import type { WatchedFile } from './types/watch-changes.types';
 
 const FONT: WatchedFile = {
   path: '/Receipts/font.ttf',

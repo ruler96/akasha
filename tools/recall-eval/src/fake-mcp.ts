@@ -11,24 +11,13 @@ import {
 } from '@akasha/core';
 import { TOKEN_ROUTE } from '@akasha/client';
 import type { Fetcher } from '@akasha/client';
+import type { FakeSource, FakeMcp, FakeMcpCall } from './types/fake-mcp.types';
 
 export const FAKE_ORIGIN = 'https://akasha.example';
 export const FAKE_CLIENT_IDENTIFIER = 'client-1';
 const FAKE_PAGE_CHARACTERS = 40;
 const ACCESS_LIFETIME_SECONDS = 900;
 const STALE_ACCESS_TOKEN = 'stale';
-
-export type FakeSource = { sourceId: string; title: string; text: string };
-
-type FakeMcpCall = { tool: string; args: Record<string, unknown>; authorization: string | null };
-
-export type FakeMcp = {
-  fetcher: Fetcher;
-  calls: FakeMcpCall[];
-  refreshes: { refreshToken: string }[];
-  latestRefreshToken: () => string;
-  invalidateAccessToken: () => void;
-};
 
 function wrapped({ tool, content }: { tool: string; content: string }): string {
   return [UNTRUSTED_NOTICE, `${UNTRUSTED_OPENING_TAG} tool="${tool}"${TAG_LINE_END}${content}\n${UNTRUSTED_CLOSING_TAG}`].join('\n');

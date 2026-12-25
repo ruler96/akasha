@@ -1,12 +1,9 @@
 import { SOURCE_PAGE_MAX_CHARACTERS, Tool } from '@akasha/core';
 import { FIRST_PAGE_OFFSET, SEARCH_LIMIT } from './constants';
-import type { Gateway } from './gateway';
-import { parseSourcePage, searchSourceIds } from './tool-results';
 
-export type SearchRunner = {
-  search: (input: { terms: string[]; question?: string }) => Promise<string[]>;
-  readText: (input: { sourceId: string }) => Promise<string>;
-};
+import { parseSourcePage, searchSourceIds } from './tool-results';
+import type { Gateway } from './types/gateway.types';
+import type { SearchRunner } from './types/search-runner.types';
 
 function textOrFailure({ tool, text, isError }: { tool: string; text: string | null; isError: boolean }): string {
   if (text === null || isError) throw new Error(`Tool ${tool} answered with an error`);
