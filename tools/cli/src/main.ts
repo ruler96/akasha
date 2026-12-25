@@ -259,6 +259,7 @@ async function main(): Promise<void> {
   if (command === Command.Watch)
     return watchCommand({
       argv,
+      runner: runCommand,
       estimateCostUsd: verifyCostEstimatorOf(),
       clock,
       environment,
