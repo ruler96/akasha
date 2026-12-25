@@ -27,6 +27,7 @@ import { sha256Hex } from './sha256-hex';
 import { type TokenProps } from './types/token-props.types';
 import { type ServerPorts } from './types/server-ports.types';
 import { utf8OfBase64Url } from './base64-url';
+import type { AuthorizationContext } from './types/authorization.types';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
@@ -48,15 +49,6 @@ const UNVERIFIED_APP_WARNING = 'Unverified app — only continue if you started 
 const UNKNOWN_HOST_WARNING =
   'This app is not on the list of known AI apps. Check that you started this from your own app before you confirm.';
 const LOOPBACK_WARNING = 'This address is an app on this device. Any program on this device could be listening there.';
-
-type AuthorizationContext = {
-  request: Request;
-  ports: ServerPorts;
-  oauth: OAuthProviderPort;
-  authRequest: OAuthAuthRequest;
-  clock: Clock;
-  random: Random;
-};
 
 function isValidRequest({ request, resource }: { request: OAuthAuthRequest; resource: string }): boolean {
   return request.codeChallenge !== undefined && request.codeChallengeMethod === CodeChallengeMethod.S256 && request.resource === resource;

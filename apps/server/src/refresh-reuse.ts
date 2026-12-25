@@ -8,14 +8,13 @@ import { jsonResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { instantBefore, instantOf } from './time';
 import { type ServerStores } from './types/server-stores.types';
+import type { PresentedToken } from './types/refresh-reuse.types';
 
 const REFRESH_GRANT_TYPE = 'refresh_token';
 const GRANT_TYPE_FIELD = 'grant_type';
 const REFRESH_TOKEN_FIELD = 'refresh_token';
 const REUSE_BODY = { error: 'invalid_grant', error_description: 'Refresh token already used' };
 const UNAVAILABLE_BODY = { error: 'temporarily_unavailable', error_description: 'The grant could not be read, try again' };
-
-type PresentedToken = { tokenHash: string; ownerId: string; grantId: string };
 
 async function formOf({ request }: { request: Request }): Promise<FormData | null> {
   try {

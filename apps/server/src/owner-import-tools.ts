@@ -5,14 +5,11 @@ import {
   IMPORT_DUPLICATE_REASON,
   importBatchBytes,
   ImportOutcome,
-  type LinkableMedia,
   refusedMediaOf,
   type RefusedMedia,
   Tool,
   EXTERNAL_REFERENCE_MAX_LENGTH,
   type AcceptSelection,
-  type CurrentSource,
-  type ProposedBySource,
   importItemSchema,
   type ImportItem,
 } from '@akasha/core';
@@ -26,16 +23,8 @@ import { identifierSchema } from './schemas';
 import { sha256Hex } from './sha256-hex';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { instantOf } from './time';
+import type { ImportResult } from './types/owner-import-tools.types';
 
-type ImportResult = {
-  index: number;
-  externalReference: string | null;
-  outcome: ImportOutcome;
-  sourceId: string | null;
-  reason: string | null;
-  suggestedBox: string | null;
-  refusedMedia: RefusedMedia[];
-};
 type ItemVerdict = Pick<ImportResult, 'outcome' | 'sourceId' | 'reason' | 'refusedMedia'> & Partial<Pick<ImportResult, 'suggestedBox'>>;
 
 const UNCHANGED_REASON = 'Same external reference and same content';
