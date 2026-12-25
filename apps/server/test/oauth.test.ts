@@ -1,4 +1,4 @@
-import { createExecutionContext, env, SELF, waitOnExecutionContext } from 'cloudflare:test';
+import { createTestExecutionContext, testEnvironment, testWorker, waitOnTestExecutionContext } from './adapters/test-worker';
 import { AgentRole } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -74,7 +74,7 @@ describe('owner authorization', () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
     const url = authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS });
-    const options = await SELF.fetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
+    const options = await testWorker.fetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
       method: 'POST',
       headers: browserHeaders({ origin: ORIGIN_ADDRESS }),
       body: JSON.stringify({ role: 'invented_role' }),
@@ -100,7 +100,7 @@ describe('owner authorization', () => {
   it('a token issued for another audience is refused by this server resource', async () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const otherServer = unusedOAuthServerOf({ resource: 'https://other.example/mcp' });
-    const executionContext = createExecutionContext();
+    const executionContext = createTestExecutionContext();
     const response = await otherServer.serve(
       new Request(RESOURCE_ADDRESS, {
         method: 'POST',
@@ -109,7 +109,7 @@ describe('owner authorization', () => {
       }),
       executionContext,
     );
-    await waitOnExecutionContext(executionContext);
+    await waitOnTestExecutionContext(executionContext);
     expect(response.status).toBe(STATUS_UNAUTHORIZED);
     expect(await response.text()).toContain('not bound to the configured resource');
   });
@@ -129,7 +129,7 @@ describe('owner authorization', () => {
 
   it('the grant of a connection lives for thirty days', async () => {
     await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
-    const { keys } = await env.OAUTH_KV.list({ prefix: 'grant:' });
+    const { keys } = await testEnvironment.OAUTH_KV.list({ prefix: 'grant:' });
     const nowSeconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
     const lifetimes = keys.map(({ expiration }) => {
       if (expiration === undefined) throw new Error('Grant without expiration');
@@ -159,9 +159,9 @@ describe('owner authorization', () => {
     vi.setSystemTime(Date.now() + 10 * SECONDS_PER_DAY * MILLISECONDS_PER_SECOND);
     const refresh = await refreshToken({ clientId: issued.clientId, refreshToken: issued.refresh_token });
     expect(refresh.status).toBe(200);
-    const { keys } = await env.OAUTH_KV.list({ prefix: `grant:${owner.ownerId}:` });
+    const { keys } = await testEnvironment.OAUTH_KV.list({ prefix: `grant:${owner.ownerId}:` });
     const [grantKey] = keys;
-    const grant = await env.OAUTH_KV.get<{ expiresAt: number }>(grantKey!.name, 'json');
+    const grant = await testEnvironment.OAUTH_KV.get<{ expiresAt: number }>(grantKey!.name, 'json');
     const nowSeconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
     expect(grant?.expiresAt).toBeGreaterThan(nowSeconds + REFRESH_TOKEN_IDLE_SECONDS - MINUTE_MS / MILLISECONDS_PER_SECOND);
     expect(grant?.expiresAt).toBeLessThanOrEqual(nowSeconds + REFRESH_TOKEN_IDLE_SECONDS);
@@ -187,7 +187,7 @@ describe('owner authorization', () => {
   });
 
   it('the MCP without a token answers 401 with the resource metadata', async () => {
-    const response = await SELF.fetch(RESOURCE_ADDRESS, {
+    const response = await testWorker.fetch(RESOURCE_ADDRESS, {
       method: 'POST',
       headers: { 'content-type': 'application/json', host: 'localhost:8787' },
       body: '{}',
