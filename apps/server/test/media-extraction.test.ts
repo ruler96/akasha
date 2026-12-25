@@ -1,3 +1,4 @@
+import { unavailablePreparationOf } from './adapters/unavailable-preparation';
 import {
   backoffMillisecondsOf,
   KeyRejectedVerificationError,
@@ -246,13 +247,13 @@ async function unsupportedLegacyImport({
 function runSlice({
   owner,
   extractor,
-  port = null,
+  port = unavailablePreparationOf(),
   verify = cleanVerifier,
   random = testRandom,
 }: {
   owner: TestOwner;
   extractor: MediaTextExtractor;
-  port?: MediaPreparationPort | null;
+  port?: MediaPreparationPort;
   verify?: MediaVerifier;
   random?: Random;
 }): Promise<string | null> {
@@ -749,7 +750,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(calls).toHaveLength(1);
@@ -779,7 +780,13 @@ describe('Jev on extracted text', () => {
     };
     const { extractor, calls } = echoExtractor();
     await runInDurableObject(brainOf({ owner }), (instance) =>
-      instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: unavailableVerify, port: null }),
+      instance.runMediaExtractionSlice({
+        random: testRandom,
+        clock: systemClock,
+        extractor,
+        verify: unavailableVerify,
+        port: unavailablePreparationOf(),
+      }),
     );
     expect(calls).toHaveLength(1);
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -801,7 +808,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify: rejectingVerify,
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -825,7 +832,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(calls).toEqual([]);
@@ -845,7 +852,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -1294,7 +1301,7 @@ describe('held extracted text in an open box', () => {
           calls.push(text);
           return HEALTH_DECISION;
         },
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held });
@@ -1404,6 +1411,7 @@ function denseExtractor(): { extractor: MediaTextExtractor; calls: ExtractionInp
 function tilingPortOf({ bands }: { bands: string[] }): { port: MediaPreparationPort; tileCalls: { bandCount: number }[] } {
   const tileCalls: { bandCount: number }[] = [];
   const port: MediaPreparationPort = {
+    isAvailable: true,
     upload: async () => ({ receivedBytes: 0 }),
     start: async () => {},
     status: async () => null,
