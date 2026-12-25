@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
-import { SoftwareAuthenticator } from '../test/software-authenticator';
+import { SoftwareAuthenticator } from '../test/adapters/software-authenticator';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
 import { serverDatabaseOf } from './adapters/server-tooling';
 import { readFlagValue } from './flags';

@@ -17,7 +17,7 @@ import {
   boxScopeOf,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner, primaryOwner } from './owners';
 import { callTool, obtainToken, toolContent } from './client';
 import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlLexicalIndex, sqlUnitOfWork, sqlVectorIndex } from '@akasha/store-sqlite';

@@ -1,7 +1,7 @@
 import { MediaType, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { intakeRoleContextOf, INTAKE_MODEL } from './intake-role-context';
 import { primaryOwner } from './owners';
 

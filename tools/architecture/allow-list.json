@@ -126,13 +126,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/verify-sources.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "libs/store-sqlite/src/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",

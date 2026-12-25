@@ -99,6 +99,7 @@ import {
 
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
+export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
 const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 

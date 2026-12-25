@@ -9,13 +9,13 @@ import {
   VERIFY_SOURCES_MAX_COUNT,
   VERIFY_SOURCES_RATE_LIMIT,
 } from '@akasha/core';
-import { estimateJevCostUsd, buildJevBody } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
-import { RENDEZVOUS_MARKER } from './typesafe-fake';
+import { estimatedVerificationCostUsd } from './adapters/verification-cost';
+import { RENDEZVOUS_MARKER } from './adapters/verifier-fake';
 
 const FIFTY_SECONDS_MILLISECONDS = 50_000;
 
@@ -222,7 +222,7 @@ describe('verify_sources', () => {
     const item = { ...itemOf({ reference: 'short', box: WORK_BOX }), text };
     expect(toolError(await callTool({ token, name: Tool.ImportSources, args: { items: [item] } }))).toBeNull();
     const result = await verify({ token, args: { maxSources: 1, dryRun: true, includeUnrecorded: true } });
-    const expected = estimateJevCostUsd({ body: buildJevBody({ text, language: VerificationLanguage.Portuguese }) });
+    const expected = estimatedVerificationCostUsd({ text, language: VerificationLanguage.Portuguese });
     expect(result.estimatedUsd).toBeCloseTo(expected, 10);
   });
 
@@ -232,10 +232,7 @@ describe('verify_sources', () => {
     expect(toolError(await callTool({ token, name: Tool.ImportSources, args: { items: [item] } }))).toBeNull();
     const result = await verify({ token, args: { maxSources: 1, dryRun: true, includeUnrecorded: true } });
     const stored = 'First line\nSecond line';
-    expect(result.estimatedUsd).toBeCloseTo(
-      estimateJevCostUsd({ body: buildJevBody({ text: stored, language: VerificationLanguage.Portuguese }) }),
-      10,
-    );
+    expect(result.estimatedUsd).toBeCloseTo(estimatedVerificationCostUsd({ text: stored, language: VerificationLanguage.Portuguese }), 10);
   });
 
   it('answers that a verification is already running to a concurrent call', async () => {
