@@ -1,23 +1,10 @@
+import { ChunkKind, JUDGED_CHUNK_KINDS } from './constants';
 import { INJECTION_PATTERNS } from './rule-keywords';
 import { normalizeText } from './text';
 
-export enum ChunkKind {
-  Conversation = 'conversation',
-  PersonalNote = 'personal-note',
-  Legal = 'legal',
-  Financial = 'financial',
-  Code = 'code',
-  Template = 'template',
-  TechnicalSpec = 'technical-spec',
-  AgentPrompt = 'agent-prompt',
-  ManipulationAttempt = 'manipulation-attempt',
-  Other = 'other',
-  Unjudged = 'unjudged',
-}
+export { ChunkKind, JUDGED_CHUNK_KINDS };
 
 export const DEFAULT_IGNORED_CHUNK_KINDS: ChunkKind[] = [ChunkKind.Code, ChunkKind.Template, ChunkKind.TechnicalSpec];
-
-export const JUDGED_CHUNK_KINDS: ChunkKind[] = Object.values(ChunkKind).filter((kind) => kind !== ChunkKind.Unjudged);
 
 export function isChunkKindIgnored({ kind, ignoredKinds }: { kind: ChunkKind; ignoredKinds: ChunkKind[] }): boolean {
   return ignoredKinds.includes(kind);

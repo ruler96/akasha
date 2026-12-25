@@ -1,6 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
-import { ChunkKind, VerificationLanguage } from '@akasha/core';
+import {
+  CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+  CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+  ChunkKind,
+  VerificationLanguage,
+  chunkEdgePromptOf,
+  chunkKindPromptOf,
+} from '@akasha/core';
 import { type Budget, loadBudget, recordSpend, requireBalance } from './budget';
 import { type ChunkKindCorpusRow, type ChunkPrediction, chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
 import { JSON_INDENT, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD } from './constants';
@@ -76,7 +83,11 @@ async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; b
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_JUDGE_ESTIMATE_USD });
     const durationsBefore = durations.length;
-    const outcome = await judge.judge({ text: row.text });
+    const outcome = await judge.judge({
+      text: row.text,
+      instructions: chunkKindPromptOf(),
+      responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+    });
     const latencyMs = sumOf({ values: durations.slice(durationsBefore) });
     if ('reason' in outcome) {
       return [...predictions, { id: row.id, kind: null, costUsd: NO_COST, latencyMs, failureReason: outcome.reason }];
@@ -94,7 +105,12 @@ async function extractCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[];
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_EXTRACT_ESTIMATE_USD });
     const durationsBefore = durations.length;
-    const outcome = await extractor.extract({ text: row.text, language: EXTRACT_LANGUAGE });
+    const outcome = await extractor.extract({
+      text: row.text,
+      language: EXTRACT_LANGUAGE,
+      instructions: chunkEdgePromptOf(),
+      responseSchema: CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+    });
     const latencyMs = sumOf({ values: durations.slice(durationsBefore) });
     if ('reason' in outcome) {
       return [...predictions, { id: row.id, kind: null, costUsd: NO_COST, latencyMs, failureReason: outcome.reason, edgeCount: NO_EDGES }];
