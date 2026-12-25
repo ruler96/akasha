@@ -1,5 +1,4 @@
-import { FactStatus } from './graph-enums';
-import { jsonInSql, type SqlStatement } from './sql-database';
+import { FactStatus, jsonInSql, type SqlStatement } from '@akasha/core';
 
 export function supersedeSourceStatements({ previousSourceId, sourceId }: { previousSourceId: string; sourceId: string }): SqlStatement[] {
   return [
