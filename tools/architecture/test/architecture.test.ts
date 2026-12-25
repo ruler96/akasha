@@ -10,6 +10,9 @@ import {
   ratchetEntriesOf,
   compositionRootsOf,
   adapterDirectoriesOf,
+  adapterPackageEntriesOf,
+  adapterPackageShapeViolationsOf,
+  compositionNeutralityViolationsOf,
   adapterImportDirectionViolationsOf,
   adapterDependencyViolationsOf,
   NODE_IO_BUILT_IN_NAMES,
@@ -54,6 +57,7 @@ import {
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
+  migrationNamesOf,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   testSupportViolationsOf,
@@ -409,6 +413,20 @@ describe('import direction rule', () => {
 });
 
 describe('forbidden API rule', () => {
+  it('allows fetch and performance.now inside an adapters folder of a package with no adapter role', () => {
+    const text = 'export async function load(url: string) { return fetch(url) && performance.now(); }';
+    expect(
+      forbiddenApiViolationsOf({ file: 'tools/benchmark/src/adapters/planted.ts', text, adapterDirectories: [], compositionRoots: [] }),
+    ).toEqual([]);
+  });
+
+  it('flags fetch and performance.now outside an adapters folder of a package with no adapter role', () => {
+    const text = 'export async function load(url: string) { return fetch(url) && performance.now(); }';
+    expect(
+      forbiddenApiViolationsOf({ file: 'tools/benchmark/src/planted.ts', text, adapterDirectories: [], compositionRoots: [] }).length,
+    ).toBe(2);
+  });
+
   it.each([
     ['Date.now()', 'const at = Date.now();'],
     ['new Date()', 'const at = new Date();'],
@@ -690,6 +708,89 @@ describe('sql now rule', () => {
     expect(sqlNowViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "strftime('now')" })).toEqual([]);
     expect(sqlNowViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const now = clock.now();' })).toEqual([]);
   });
+
+  it('allows a clock read inside a migration reachable from the typed migrations list', () => {
+    const text = [
+      'export const MIGRATION_SQL = `INSERT INTO boxes (created_at) VALUES (${SEED}) ;`;',
+      "const SEED = \"strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\";",
+      'export const SCHEMA_MIGRATIONS: string[] = [MIGRATION_SQL];',
+    ].join('\n');
+    const migrationNames = new Set(['MIGRATION_SQL', 'SEED']);
+    expect(sqlNowViolationsOf({ file: 'libs/store-sqlite/src/planted-schema.ts', text, migrationNames })).toEqual([]);
+  });
+
+  it('flags a clock read in a query string that is not part of a migration', () => {
+    const text = "export const QUERY_SQL = `SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM boxes`;";
+    const migrationNames = new Set(['MIGRATION_SQL']);
+    expect(sqlNowViolationsOf({ file: 'libs/store-sqlite/src/planted-query.ts', text, migrationNames })).toEqual([
+      { file: 'libs/store-sqlite/src/planted-query.ts', rule: Rule.SqlNow, detail: "'now'" },
+    ]);
+  });
+
+  it('finds the declarations a typed migrations list reaches through imports', () => {
+    const sources = [
+      {
+        file: 'libs/store-sqlite/src/schema-migrations.ts',
+        text: "import { BOXES_SQL } from './boxes';\nexport type SchemaMigration = string;\nexport const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [BOXES_SQL];",
+      },
+      { file: 'libs/store-sqlite/src/boxes.ts', text: "import { SEED } from './seed';\nexport const BOXES_SQL = `CREATE ${SEED};`;" },
+      { file: 'libs/store-sqlite/src/seed.ts', text: "export const SEED = \"strftime('%s', 'now')\";" },
+    ];
+    const names = migrationNamesOf({ sources });
+    expect(names.get('libs/store-sqlite/src/boxes.ts')).toEqual(new Set(['BOXES_SQL']));
+    expect(names.get('libs/store-sqlite/src/seed.ts')).toEqual(new Set(['SEED']));
+  });
+
+  it('does not open the exemption for a migration type that the list does not declare or import', () => {
+    const sources = [
+      {
+        file: 'libs/store-sqlite/src/schema-migrations.ts',
+        text: "import { BOXES_SQL } from './boxes';\nexport const SCHEMA_MIGRATIONS: SchemaMigration[] = [BOXES_SQL];",
+      },
+      { file: 'libs/store-sqlite/src/boxes.ts', text: "export const BOXES_SQL = \"strftime('%s', 'now')\";" },
+      { file: 'libs/store-sqlite/src/other.ts', text: 'export type SchemaMigration = string;' },
+    ];
+    const names = migrationNamesOf({ sources });
+    const boxes = 'libs/store-sqlite/src/boxes.ts';
+    expect(sqlNowViolationsOf({ file: boxes, text: sources[1].text, migrationNames: names.get(boxes) }).length).toBe(1);
+  });
+
+  it('does not treat an array named like a migrations list as one without the migration type', () => {
+    const sources = [
+      {
+        file: 'libs/store-sqlite/src/planted-untyped.ts',
+        text: "const MIG = \"strftime('%s', 'now')\";\nexport const FOO_MIGRATIONS: string[] = [MIG];",
+      },
+    ];
+    const names = migrationNamesOf({ sources });
+    expect(
+      sqlNowViolationsOf({
+        file: 'libs/store-sqlite/src/planted-untyped.ts',
+        text: sources[0].text,
+        migrationNames: names.get(sources[0].file),
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a same-named clock constant in a module the migrations list does not import', () => {
+    const sources = [
+      {
+        file: 'libs/store-sqlite/src/schema-migrations.ts',
+        text: "import { BOXES_SQL } from './boxes';\nexport type SchemaMigration = string;\nexport const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [BOXES_SQL];",
+      },
+      {
+        file: 'libs/store-sqlite/src/boxes.ts',
+        text: "import { SEED_BOXES } from './seed';\nexport const BOXES_SQL = `CREATE TABLE boxes ${SEED_BOXES};`;",
+      },
+      { file: 'libs/store-sqlite/src/seed.ts', text: "export const SEED_BOXES = \"strftime('%s', 'now')\";" },
+      { file: 'libs/store-sqlite/src/unrelated.ts', text: "export const SEED_BOXES = \"strftime('%s', 'now')\";" },
+    ];
+    const names = migrationNamesOf({ sources });
+    const unrelated = 'libs/store-sqlite/src/unrelated.ts';
+    expect(names.get('libs/store-sqlite/src/seed.ts')).toEqual(new Set(['SEED_BOXES']));
+    expect(names.get(unrelated)).toBeUndefined();
+    expect(sqlNowViolationsOf({ file: unrelated, text: sources[3].text, migrationNames: names.get(unrelated) }).length).toBe(1);
+  });
 });
 
 describe('network I/O rule', () => {
@@ -712,8 +813,31 @@ describe('network I/O rule', () => {
     expect(networkViolationsOf({ file: 'libs/client/src/planted.ts', text: 'export type Fetcher = typeof fetch;' })).toEqual([]);
   });
 
-  it('allows fetch in a file that a registered processor declares', () => {
-    expect(networkViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
+  it('allows node:http in a file under src/adapters of an adapter package', () => {
+    const file = 'libs/planted-listener/src/adapters/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: ['libs/planted-listener'] })).toEqual([]);
+  });
+
+  it('flags node:http in a library file outside src/adapters', () => {
+    const file = 'libs/planted-listener/src/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: ['libs/planted-listener'] }).length).toBe(1);
+  });
+
+  it('flags node:http in an adapters folder of a package without the adapter role', () => {
+    const file = 'libs/planted-listener/src/adapters/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: [] }).length).toBe(1);
+  });
+
+  it('allows fetch in an adapters folder', () => {
+    expect(networkViolationsOf({ file: 'libs/jev-client/src/adapters/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
+    expect(networkViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts', text: 'await fetch(url);' })).toEqual([]);
+  });
+
+  it('flags fetch in a registered processor file outside an adapters folder', () => {
+    expect(networkViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' }).length).toBe(1);
   });
 
   it('flags fetch in a file that no registered processor declares, even by its name', () => {
@@ -800,6 +924,20 @@ describe('vendor host rule', () => {
     ).toBe(1);
     expect(vendorHostViolationsOf({ file: 'libs/core/src/planted.ts', text: OPENROUTER_TEXT, adapterDirectories: [] }).length).toBe(1);
   });
+  it('allows the vendor host as a value of a disclosure registry entry', () => {
+    const text = [
+      'export const DISCLOSURES: Record<ExternalProcessor, ExternalProcessorDisclosure> = {',
+      "  [ExternalProcessor.OpenRouter]: { where: 'openrouter.ai', hosts: ['https://openrouter.ai/api/v1'] },",
+      '};',
+    ].join('\n');
+    expect(vendorHostViolationsOf({ file: 'libs/processors/src/planted-registry.ts', text, adapterDirectories: [] })).toEqual([]);
+  });
+
+  it('flags the vendor host in a typed record that is not the disclosure registry', () => {
+    const text = ['export const OTHER: Record<string, string> = {', "  url: 'https://openrouter.ai/api/v1',", '};'].join('\n');
+    expect(vendorHostViolationsOf({ file: 'libs/processors/src/planted-other.ts', text, adapterDirectories: [] }).length).toBe(1);
+  });
+
   it('allows the vendor host inside an adapters folder', () => {
     expect(
       vendorHostViolationsOf({ file: 'tools/benchmark/src/adapters/planted-adapter.ts', text: OPENROUTER_TEXT, adapterDirectories: [] }),
@@ -947,6 +1085,42 @@ describe('processor import rule', () => {
     );
     expect(
       processorImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows a re-export-only manifest entry that re-exports its own adapter', () => {
+    const text = "export * from './constants';\nexport * from './adapters/openrouter-edge-extractor-adapter';";
+    expect(
+      processorImportViolationsOf({
+        file: 'libs/edge-extractor-openrouter/src/index.ts',
+        text,
+        adapterEntries: ['libs/edge-extractor-openrouter/src/index.ts'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter re-export in a manifest entry that also declares code', () => {
+    const text = "export * from './adapters/openrouter-edge-extractor-adapter';\nexport const planted = 1;";
+    expect(
+      processorImportViolationsOf({
+        file: 'libs/edge-extractor-openrouter/src/index.ts',
+        text,
+        adapterEntries: ['libs/edge-extractor-openrouter/src/index.ts'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags an adapter re-export in a file that is not the manifest entry', () => {
+    const text = "export * from './adapters/openrouter-edge-extractor-adapter';";
+    expect(
+      processorImportViolationsOf({
+        file: 'libs/edge-extractor-openrouter/src/other.ts',
+        text,
+        adapterEntries: ['libs/edge-extractor-openrouter/src/index.ts'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
     ).toBe(1);
   });
 
@@ -1233,6 +1407,22 @@ describe('user-facing text in the command line', () => {
     expect(userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const line = `${status}: ${sourceId}`;' })).toEqual([]);
   });
 
+  it('allows a machine format in an adapters folder of the command line', () => {
+    expect(
+      userTextViolationsOf({
+        file: 'tools/cli/src/adapters/launchd-plist.ts',
+        text: 'const header = \'<?xml version="1.0" encoding="UTF-8"?>\';',
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags the same machine format outside an adapters folder', () => {
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/launchd-plist.ts', text: 'const header = \'<?xml version="1.0" encoding="UTF-8"?>\';' })
+        .length,
+    ).toBe(1);
+  });
+
   it('ignores type literals, test files, test doubles, markdown export content and the launchd plist', () => {
     expect(userTextViolationsOf({ file: 'tools/cli/src/setup-command.ts', text: "type Mode = 'Plugin install failed';" })).toEqual([]);
     expect(
@@ -1296,7 +1486,7 @@ describe('no SQL in the core rule', () => {
 describe('SQL inventory by storage PR', () => {
   it('names the storage PR that removes a core SQL module, and the schema PR for a schema', () => {
     expect(storagePrLabelOf({ file: 'libs/core/src/graph-writes.ts' })).toBe('PR 4');
-    expect(storagePrLabelOf({ file: 'libs/core/src/boxes-schema.ts' })).toBe('PR 9');
+    expect(storagePrLabelOf({ file: 'libs/store-sqlite/src/boxes-schema.ts' })).toBe('PR 9');
     expect(storagePrLabelOf({ file: 'libs/core/src/schema-migrations.ts' })).toBe('PR 9');
     expect(storagePrLabelOf({ file: 'libs/core/src/brand-new-statements.ts' })).toBe('unassigned');
   });
@@ -3075,6 +3265,281 @@ describe('adapter dependency on another adapter package', () => {
     const adapterDirectories = ['libs/edge-extractor-openrouter'];
     expect(
       adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/edge-adapter.ts', text, constantNames: [], adapterDirectories }),
+    ).toEqual([]);
+  });
+});
+
+describe('adapter package shape', () => {
+  const adapterDirectories = ['libs/jev-client'];
+  const adapterEntries = ['libs/jev-client/src/index.ts'];
+
+  it('allows business source only inside src/adapters of an adapter package, and its constants, enums and re-export index', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-adapter.ts',
+        text: 'export function x() {}',
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/constants.ts',
+        text: 'export const LIMIT = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/enums.ts',
+        text: 'export enum Kind { A = "a" }',
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/index.ts',
+        text: "export { x } from './adapters/planted-adapter';",
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags business source of an adapter package outside src/adapters', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/planted.ts',
+        text: 'export function x() {}',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/constants.ts',
+        text: 'export function f() {}',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/index.ts',
+        text: 'export const y = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a prompt or a schema anywhere in an adapter package', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/planted.prompt.ts',
+        text: 'export const p = "";',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a zod schema in an adapter package', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-schema.ts',
+        text: "import { z } from 'zod';\nexport const planted = z.object({ name: z.string() });",
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a zod schema in any file of an adapter package, not only in a -schema file', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/response.ts',
+        text: "import { z } from 'zod';\nexport const planted = z.object({ name: z.string() });",
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a JSON Schema object in an adapter package', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-schema.ts',
+        text: "export const planted = { type: 'object', properties: {} };",
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a JSON Schema object written with quoted keys in an adapter package', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-schema.ts',
+        text: "export const planted = { 'type': 'object', 'properties': {} };",
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows SQL DDL in a -schema file inside an adapters folder', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/adapters/planted-schema.ts',
+        text: "export const PLANTED_DDL = 'CREATE TABLE planted (id TEXT PRIMARY KEY);';",
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a root file of an adapter package that only declares values, whatever its name', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/limits.ts',
+        text: 'export const LIMIT = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags a root file of an adapter package that declares a function, whatever its name', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/src/constants.ts',
+        text: 'export function f() {}',
+        adapterDirectories,
+        adapterEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a root file that declares a function through a const, an expression or an object method', () => {
+    const forms = [
+      'export const run = () => 1;',
+      'export const run = function () { return 1; };',
+      'export const api = { run() { return 1; } };',
+      'export const api = { run: () => 1 };',
+    ];
+    expect(
+      forms.map(
+        (text) =>
+          adapterPackageShapeViolationsOf({ file: 'libs/jev-client/src/limits.ts', text, adapterDirectories, adapterEntries }).length,
+      ),
+    ).toEqual([1, 1, 1, 1]);
+  });
+
+  it('ignores test roots and packages that are not adapters', () => {
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/jev-client/test/planted.test.ts',
+        text: 'export const x = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterPackageShapeViolationsOf({
+        file: 'libs/core/src/planted.ts',
+        text: 'export const x = 1;',
+        adapterDirectories,
+        adapterEntries,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('adapter package entries', () => {
+  it('reads the entry of an adapter package from its main field, not from a file name', () => {
+    const manifests = [
+      { file: 'libs/jev-client/package.json', text: JSON.stringify({ akasha: { role: 'adapter' }, main: './src/api.ts' }) },
+    ];
+    expect(adapterPackageEntriesOf({ manifests })).toEqual(['libs/jev-client/src/api.ts']);
+  });
+
+  it('fails explicitly for an adapter package without a main field instead of assuming index.ts', () => {
+    const manifests = [{ file: 'libs/jev-client/package.json', text: JSON.stringify({ akasha: { role: 'adapter' } }) }];
+    expect(() => adapterPackageEntriesOf({ manifests })).toThrow('libs/jev-client/package.json');
+  });
+
+  it('ignores packages that are not adapters, with or without a main field', () => {
+    const manifests = [
+      { file: 'libs/core/package.json', text: JSON.stringify({ main: './src/index.ts' }) },
+      { file: 'libs/tooling/package.json', text: JSON.stringify({}) },
+    ];
+    expect(adapterPackageEntriesOf({ manifests })).toEqual([]);
+  });
+});
+
+describe('composition neutrality', () => {
+  it('flags branching logic in a composition root', () => {
+    const text = 'export const run = () => 1;\ntry { run(); } catch (error) { run(); }';
+    expect(
+      compositionNeutralityViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+    expect(
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/composition/planted.ts',
+        text: 'if (true) { run(); }',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a ternary, a logical operator used as control flow, or a try block in a composition root', () => {
+    const ternary = 'export const run = (flag: boolean) => (flag ? 1 : 2);';
+    const logical = 'export const run = (flag: boolean) => flag && run(true);';
+    const fallback = 'export const run = (value?: number) => value || 2;';
+    const nullish = 'export const run = (value?: number) => value ?? 2;';
+    const tryBlock = 'export const run = () => {\n  try {\n    return 1;\n  } finally {\n    return 2;\n  }\n};';
+    [ternary, logical, fallback, nullish, tryBlock].forEach((text) => {
+      expect(
+        compositionNeutralityViolationsOf({ file: 'apps/server/e2e/worker.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+      ).toBe(1);
+    });
+  });
+
+  it('flags a non-exported function with more statements than the limit, and allows exported ones and short ones', () => {
+    const longBody = 'const a = 1;\nconst b = 2;\nconst c = 3;\nconst d = 4;\nconst e = 5;\nconst f = 6;';
+    expect(
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: `function helper() {\n${longBody}\n}`,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: `export function make() {\n${longBody}\n}`,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'function helper() {\nconst a = 1;\n}',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('ignores files that are not composition roots', () => {
+    expect(
+      compositionNeutralityViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: 'if (true) { run(); }',
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
     ).toEqual([]);
   });
 });

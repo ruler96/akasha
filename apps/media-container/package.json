@@ -18,8 +18,5 @@
     "esbuild": "0.28.2",
     "tsx": "4.23.15",
     "vitest": "5.0.5"
-  },
-  "akasha": {
-    "role": "adapter"
   }
 }

@@ -42,7 +42,9 @@ const SPEND_LEDGER_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS spend_ledger (
   PRIMARY KEY (provider, day)
 ) STRICT`;
 
-export const SCHEMA_MIGRATIONS: string[] = [
+export type SchemaMigration = string;
+
+export const SCHEMA_MIGRATIONS: SchemaMigration[] = [
   GRAPH_SCHEMA_SQL,
   SERVER_SCHEMA_SQL,
   BOXES_SCHEMA_SQL,
