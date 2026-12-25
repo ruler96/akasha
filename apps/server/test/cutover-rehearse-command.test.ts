@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { rehearsalFailureMessageOf, rehearseCutoverOf, type RehearsalPorts } from '../scripts/cutover-rehearse-command';
+import { rehearsalFailureMessageOf, rehearseCutoverOf } from '../scripts/cutover-rehearse-command';
+import type { RehearsalPorts } from '../scripts/types/cutover-rehearse-command.types';
 import { ExportInputFile } from '../scripts/cutover-rehearse-input';
 import v1ExportFixture from './fixtures/v1-export-marta.json';
 import recordsText from './fixtures/v1-export-marta-cli/records.jsonl?raw';

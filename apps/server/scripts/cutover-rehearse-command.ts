@@ -51,22 +51,12 @@ import {
   windowedOriginsWithoutVersionOf,
 } from './cutover-rehearse-report';
 import type { ExportCounts, RehearsalResult } from '../src/types/cutover-rehearse-report.types';
+import type { RehearsalPorts } from './types/cutover-rehearse-command.types';
 
 export const FAILING_EXIT_CODE = 1;
 
 const PASSING_EXIT_CODE = 0;
 const REHEARSAL_FAILED_MESSAGE = 'Rehearsal failed';
-
-export type RehearsalPorts = {
-  httpFetch: Fetcher;
-  deadline: Deadline;
-  pause: Pause;
-  stopwatch: Stopwatch;
-  fileRunner: FileRunner;
-  freePort: () => Promise<number>;
-  devServers: DevServerLauncher;
-  files: RehearsalFiles;
-};
 
 enum RehearsalPhase {
   Main = 'main',

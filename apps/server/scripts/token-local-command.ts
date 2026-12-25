@@ -14,6 +14,7 @@ import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUT
 import { readFlagValue } from './flags';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
 import type { ServerDatabase } from '../src/types/script-ports.types';
+import type { IssuedToken, LocalTokenPorts } from './types/token-local-command.types';
 
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
@@ -31,25 +32,6 @@ const VERIFIER_BYTES = 32;
 const ORIGIN_FLAG = '--origin';
 const PERSIST_TO_FLAG = '--persist-to';
 const OWNER_ID_FLAG = '--owner-id';
-
-export type LocalTokenPorts = {
-  httpFetch: Fetcher;
-  database: ServerDatabase;
-  random: Random;
-  digest: RecordDigestPort;
-  clock: Clock;
-  authenticators: PasskeyAuthenticatorFactory;
-};
-
-export type IssuedToken = {
-  role: AgentRole;
-  ownerId: string;
-  clientId: string;
-  resource: string;
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-};
 
 type VerifierPair = { verifier: string; challenge: string };
 
