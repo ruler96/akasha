@@ -1,6 +1,10 @@
-import type { Deadline, Environment, FreePortFinder, Pause, Stopwatch } from '@akasha/core';
+import type { FileRunner } from '../script-ports';
+import type { Deadline, Environment, Pause, Stopwatch } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
-import { createServer } from 'node:net';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 export function httpFetchOf(): Fetcher {
   return (input, init) => fetch(input, init);
@@ -35,23 +39,10 @@ export function environmentOf(): Environment {
   };
 }
 
-export function freePortFinderOf(): FreePortFinder {
-  return {
-    freePort: () =>
-      new Promise((resolvePort, rejectPort) => {
-        const probe = createServer();
-        probe.once('error', rejectPort);
-        probe.listen(0, '127.0.0.1', () => {
-          const address = probe.address();
-          probe.close(() => {
-            if (address === null || typeof address === 'string') return rejectPort(new Error('No free local port'));
-            resolvePort(address.port);
-          });
-        });
-      }),
-  };
-}
-
 export function deadlineOf(): Deadline {
   return { signalAfter: ({ milliseconds }) => AbortSignal.timeout(milliseconds) };
+}
+
+export function fileRunnerOf(): FileRunner {
+  return { run: ({ command, args, directory }) => execFileAsync(command, args, { cwd: directory }) };
 }

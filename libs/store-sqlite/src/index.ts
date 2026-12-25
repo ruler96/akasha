@@ -31,3 +31,6 @@ export { sqlIntakeRepository } from './intake-repository';
 export { sqlUnitOfWork, sqlWriteOperation } from './unit-of-work';
 export { sqlGraphReadModel } from './sql-graph-read-model';
 export { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from './brain-schema';
+export { CROSS_BOX_ORIGIN_NORMALIZATION_SQL } from './cross-box-origin-schema';
+export { GRAPH_SCHEMA_SQL } from './graph-schema';
+export { SERVER_SCHEMA_SQL } from './server-schema';

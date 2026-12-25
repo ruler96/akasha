@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   LIVE_LEGACY_TABLE_NAMES,
-  SCHEMA_MIGRATIONS,
   unifiedEntitiesMigrationSql,
   UNIFIED_ENTITIES_MIGRATION_SQL,
   type LegacyTableNames,
-} from '@akasha/core';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+} from '../src/unified-entities-migration-schema';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { seedTwoBoxPeople, type TwoBoxPeople } from './unified-entities-fixture';
 
 async function entityRows({ database, name }: { database: NodeSqliteDatabase; name: string }) {

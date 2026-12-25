@@ -1,4 +1,4 @@
-import { boxSlugSchema, auditStatement, AuditedTable, BOX_EXISTS_MESSAGE, Domain, Sensitivity, Tool } from '@akasha/core';
+import { boxSlugSchema, AuditedTable, BOX_EXISTS_MESSAGE, Domain, Sensitivity, Tool } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -17,10 +17,10 @@ const BOX_ARCHIVED_DETAIL = 'box archived';
 
 const boxNameSchema = z.string().min(1).max(BOX_NAME_MAX_LENGTH);
 
-type OwnerBoxToolsContext = Pick<RoleContext, 'boxRepository' | 'clock' | 'database' | 'scope'>;
+type OwnerBoxToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clock' | 'scope'>;
 
 export function registerOwnerBoxTools({ server, context }: { server: ToolServer; context: OwnerBoxToolsContext }): void {
-  const { database, scope, boxRepository } = context;
+  const { auditLog, scope, boxRepository } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -53,8 +53,8 @@ export function registerOwnerBoxTools({ server, context }: { server: ToolServer;
       });
       const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) throw new Error(`Box was not stored: ${slug}`);
-      await database.run(
-        auditStatement({
+      await auditLog.recordEntry({
+        entry: {
           role,
           action: Tool.CreateBox,
           table: AuditedTable.Boxes,
@@ -64,8 +64,8 @@ export function registerOwnerBoxTools({ server, context }: { server: ToolServer;
           sensitivity,
           boxId: box.id,
           at,
-        }),
-      );
+        },
+      });
       return simpleResult({ content: boxView({ box }) });
     },
   );

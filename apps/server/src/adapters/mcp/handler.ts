@@ -6,7 +6,7 @@ import { mcpPromptServerOf } from './prompt-server';
 import { mcpResourceServerOf } from './resource-server';
 import { mcpToolServerOf } from './tool-server';
 
-export function mcpHandlerOf({ register, route }: { register: (ports: ToolsServerPorts) => void; route: string }) {
+function mcpHandlerOf({ register, route }: { register: (ports: ToolsServerPorts) => void; route: string }) {
   return createMcpHandler(
     () => {
       const server = new McpServer({ name: TOOLS_SERVER_NAME, version: TOOLS_SERVER_VERSION }, { instructions: SERVER_INSTRUCTIONS });
@@ -15,4 +15,12 @@ export function mcpHandlerOf({ register, route }: { register: (ports: ToolsServe
     },
     { route },
   );
+}
+
+export function mcpRequestHandlerOf(input: {
+  register: (ports: ToolsServerPorts) => void;
+  route: string;
+}): (request: Request) => Promise<Response> {
+  const handler = mcpHandlerOf(input);
+  return (request) => handler.fetch(request);
 }

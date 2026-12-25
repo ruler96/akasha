@@ -1,4 +1,4 @@
-import type { BrainStore } from '../brain-store';
+import type { DurableBrainStore } from './durable-brain-store';
 import type { BrainStub } from '../brain-stub';
 import { preparationInstanceNameOf } from '../brain-routing';
 import { serverEnvironmentOf } from './environment';
@@ -7,7 +7,7 @@ import type { PreparationDestroyer, PreparationInstance, PreparationRequester } 
 
 type PreparationNamespace = NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
 
-function brainStubOf({ namespace, ownerId }: { namespace: DurableObjectNamespace<BrainStore>; ownerId: string }): BrainStub {
+function brainStubOf({ namespace, ownerId }: { namespace: DurableObjectNamespace<DurableBrainStore>; ownerId: string }): BrainStub {
   return namespace.get(namespace.idFromName(ownerId));
 }
 

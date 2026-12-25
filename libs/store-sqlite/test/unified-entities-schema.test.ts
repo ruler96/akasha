@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CandidateReason, EntityKind, MergeOrigin, ReviewState } from '@akasha/core';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const NEW_TABLES = ['entity_names', 'entity_redirects', 'entity_merge_candidates', 'merged_edge_archive'];
 

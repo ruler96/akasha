@@ -7,30 +7,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/scripts/invite.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/scripts/token-local.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "environment",
-    "detail": "Cloudflare.Env",
     "area": "server",
     "adr": "0030"
   },
@@ -58,7 +37,7 @@
   {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
-    "detail": "../../../tools/cli/src/fake-keychain",
+    "detail": "../../../tools/cli/test/fakes/fake-keychain",
     "area": "server",
     "adr": "0030"
   },
@@ -133,10 +112,10 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/boxes-schema.ts",
+    "file": "libs/store-sqlite/src/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
-    "area": "core",
+    "area": "store-sqlite",
     "adr": "0030"
   },
   {
@@ -147,10 +126,10 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/media-jobs-schema.ts",
+    "file": "libs/store-sqlite/src/media-jobs-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
-    "area": "core",
+    "area": "store-sqlite",
     "adr": "0030"
   },
   {
@@ -204,20 +183,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/migration-pin.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/node-sqlite-database.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/edge-extractor-openrouter/src/index.ts",
     "rule": "processor",
     "detail": "./adapters/openrouter-edge-extractor-adapter",
@@ -240,13 +205,6 @@
   },
   {
     "file": "libs/jev-client/test/jev-client.test.ts",
-    "rule": "import",
-    "detail": "@akasha/processors",
-    "area": "jev-client",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/test/jev-stored-values.test.ts",
     "rule": "import",
     "detail": "@akasha/processors",
     "area": "jev-client",
@@ -284,31 +242,10 @@
     "removedBy": "none: the rule constant"
   },
   {
-    "file": "tools/benchmark/src/jev-benchmark.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/benchmark/src/openrouter.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
     "file": "tools/benchmark/src/rules-baseline.ts",
     "rule": "forbidden-api",
     "detail": "performance.now",
     "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/docker/run-matrix.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
     "adr": "0030"
   },
   {

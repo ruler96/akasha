@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE_ORIGIN_PROMPT_VERSION_SQL, SCHEMA_MIGRATIONS } from '@akasha/core';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { EDGE_ORIGIN_PROMPT_VERSION_SQL } from '../src/chunk-judgment-schema';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const SOURCE_ID = 'source-prompt-version';
 const WINDOW_SHA256 = 'c'.repeat(64);
