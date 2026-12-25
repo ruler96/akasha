@@ -1,3 +1,4 @@
+import type { SpendCap } from './types/spend-ledger.types';
 import {
   CHARACTERS_PER_TOKEN,
   EMBEDDING_PRICE_PER_MILLION_USD,
@@ -22,8 +23,6 @@ export type SpendLedger = {
   totalSpentOn: ({ provider }: { provider: SpendProvider }) => Promise<number>;
   record: ({ provider, day, costUsd }: { provider: SpendProvider; day: string; costUsd: number }) => Promise<void>;
 };
-
-export type SpendCap = { ledger: SpendLedger; provider: SpendProvider; capUsd: number; clock: Clock; ownerTimeZone: OwnerTimeZone };
 
 export const SPEND_LEDGER_ROW_MISSING = 0;
 

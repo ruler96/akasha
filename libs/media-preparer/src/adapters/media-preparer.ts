@@ -58,7 +58,6 @@ import {
   SPEECH_CHUNK_SECONDS,
   SPEECH_NAME_PREFIX,
   SPEECH_SAMPLE_RATE,
-  type ImageStep,
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
   ARCHIVE_ENTRY_NAME_PREFIX,
@@ -66,35 +65,14 @@ import {
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
 } from '../constants';
-import type { ImageConverter } from './image-converters';
+import type { ImageConverter } from '../image-converters-port';
 import { assertDeclaredMedia } from './media-signature';
-import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
+import { ArchiveRejectedError, ArchiveSkipReason, readArchive } from './zip-archive';
+import type { ArchiveReading, ArchiveSkip } from '../types/zip-archive.types';
+import type { PreparationInput, PreparedMedia, PreparedRendition, TilingInput } from '../types/media-preparer.types';
+import type { ImageStep } from '../types/constants.types';
+import type { MediaPreparation, MediaPreparer, MediaTiler } from '../media-preparer-port';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
-
-export type PreparationInput = {
-  inputPath: string;
-  mime: string;
-  size: number;
-  label: string;
-  directory: string;
-  extractText: boolean;
-  fromPage: number;
-  signal?: AbortSignal;
-};
-
-export type PreparedRendition = { path: string; mime: string };
-
-export type PageBatch = { nextPage: number | null; pageTotal: number };
-
-export type PreparedMedia = { renditions: PreparedRendition[]; note: string | null; pageBatch: PageBatch | null };
-
-export type MediaPreparation = (input: PreparationInput) => Promise<PreparedMedia>;
-
-export type MediaPreparer = (input: PreparationInput) => Promise<PreparedRendition[]>;
-
-export type TilingInput = Omit<PreparationInput, 'extractText' | 'fromPage'> & { bandCount: number };
-
-export type MediaTiler = (input: TilingInput) => Promise<PreparedRendition[]>;
 
 const IMAGE_FIT_TOOL = 'image conversion';
 

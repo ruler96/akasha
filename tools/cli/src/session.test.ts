@@ -1,5 +1,4 @@
 import { KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
-import { nodeRetryAdapters } from './adapters/node-adapters';
 import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, providerFetcherOf, type Fetcher } from '@akasha/client';
 import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -378,7 +377,8 @@ describe('session attempts log and lost responses', () => {
       origin: ORIGIN,
       keychain,
       fetcher: providerFetcherOf({
-        ...nodeRetryAdapters(),
+        clock: systemClock.now,
+        jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
         pause: NO_PAUSE,
       }),
@@ -397,7 +397,8 @@ describe('session attempts log and lost responses', () => {
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: providerFetcherOf({
-        ...nodeRetryAdapters(),
+        clock: systemClock.now,
+        jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
         pause: NO_PAUSE,
       }),

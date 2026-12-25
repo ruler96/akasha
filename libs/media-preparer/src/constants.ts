@@ -1,6 +1,5 @@
 import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
-
-export type ImageStep = { maxWidth: number; quality: number };
+import type { ImageStep } from './types/constants.types';
 
 export const IMAGE_STEPS: ImageStep[] = [
   { maxWidth: 6000, quality: 90 },

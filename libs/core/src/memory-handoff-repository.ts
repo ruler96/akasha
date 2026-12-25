@@ -1,7 +1,10 @@
-import type { BoxRecord, GrantScope } from './boxes';
+import type { BoxRecord } from './boxes';
+import type { GrantScope } from './types/boxes.types';
 import { isRowInScope } from './memory-box-visibility';
-import type { HandoffListRecord, HandoffPickupRecord, HandoffRecord, HandoffRepository, NewHandoff } from './handoff-repository';
-import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
+import type { HandoffRepository } from './handoff-repository';
+import type { HandoffListRecord, HandoffPickupRecord, HandoffRecord, NewHandoff } from './types/handoff-repository.types';
+import { memoryWriteOperationOf } from './unit-of-work';
+import type { WriteOperation } from './types/unit-of-work.types';
 
 type MemoryHandoff = NewHandoff & { id: number; closedAt: string | null; boxSlug: string; pickups: HandoffPickupRecord[] };
 
