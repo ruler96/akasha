@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allowedBoxesOf, connectionBoxStateOf, ConnectionBoxMode, ConnectionBoxState } from './connection-boxes';
-import { CONNECTION_BOX_PROTOCOL } from './connection-box.prompt';
+import { CONNECTION_BOX_PROTOCOL } from './prompts/connection-box.prompt';
 
 describe('connection box selection', () => {
   it('an unanswered connection reaches every non-restricted box and reports the unanswered state', () => {

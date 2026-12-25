@@ -1,6 +1,5 @@
 export enum Platform {
   Macos = 'darwin',
-  Linux = 'linux',
 }
 
 export enum SecurityCommand {

@@ -3,14 +3,14 @@ import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
-import { runCommand } from '@akasha/media-preparer';
+import { localPreparerOf, runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
 import { type BoxDefinition } from './import-boxes';
 import { FloorPolicy } from './import-floor';
 import { preparerOf, type ImportPlan, runImport } from './import-command';
 import type { ImportReport } from './import-command';
 import type { Preparation } from './import-plan';
-import { localPreparerOf } from './local-preparer';
+import { Platform } from './auth-constants';
 import { type ProgressReporter } from './progress';
 import { environmentLockOf } from './session';
 import type { SessionLock } from '@akasha/core';
@@ -68,7 +68,7 @@ export async function runPlannedImport({
     attempts,
     locale,
   });
-  const localPreparer = await localPreparerOf({ run: runCommand, platform });
+  const localPreparer = await localPreparerOf({ run: runCommand, prefersSips: platform === Platform.Macos });
   const preparer = await preparerOf({ brain, prepareLocally, localPreparer });
   return runImport({
     brain,
