@@ -57,7 +57,10 @@ async function exportedRecordsOf({ token }: { token: string }): Promise<unknown[
 async function restoreInto({ token, exported }: { token: string; exported: unknown[] }): Promise<void> {
   const records = await restoreBatchesOf({
     records: exported.map((record) => restoreRecordSchema.parse(record)),
-    digest: { digestOf: async ({ text }) => createHash('sha256').update(text).digest('hex') },
+    digest: {
+      digestOf: async ({ text }) => createHash('sha256').update(text).digest('hex'),
+      digestOfBytes: async ({ bytes }) => createHash('sha256').update(bytes).digest('hex'),
+    },
   });
   const lastIndex = records.length - 1;
   await records.reduce<Promise<void>>(async (previous, batch, index) => {

@@ -8,6 +8,7 @@ import type { RestoreRecord } from '../src/restore-records';
 
 const LENGTH_DIGEST: RecordDigestPort = {
   digestOf: async ({ text }) => String(text.length).padStart(SHA256_HEX_LENGTH, '0'),
+  digestOfBytes: async ({ bytes }) => String(bytes.length).padStart(SHA256_HEX_LENGTH, '0'),
 };
 
 const LARGE_TEXT_UNIT = 'extrato ação 🙂 ';
