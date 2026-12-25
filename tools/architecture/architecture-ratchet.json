@@ -60,18 +60,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/challenges.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/config.test.ts",
-    "rule": "adapter-folder-import",
-    "owner": "T",
-    "count": 2
-  },
-  {
     "file": "apps/server/test/connection-approval-clock.test.ts",
     "rule": "adapter-folder-import",
     "owner": "T",
