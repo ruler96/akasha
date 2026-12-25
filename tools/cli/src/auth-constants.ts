@@ -22,7 +22,6 @@ export const CALLBACK_PATH = '/callback';
 export const LOGIN_TIMEOUT_MILLISECONDS = 5 * 60 * 1000;
 export const SESSION_LOCK_STALE_MILLISECONDS = 30 * 1000;
 export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 180 * 1000;
-export const HTTP_OK = 200;
 export const SESSION_LOG_FILE = 'session.log';
 export const SESSION_LOG_MAX_BYTES = 256 * 1024;
 export const SESSION_LOG_TAIL_LINES = 20;

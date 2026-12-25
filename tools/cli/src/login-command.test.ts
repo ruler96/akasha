@@ -34,6 +34,7 @@ describe('login', () => {
     const { opened, openBrowser } = browserThat({ server });
     const lines: string[] = [];
     await runLogin({
+      oauthClient: oauthClientOf(),
       random: fakeRandom,
       digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
@@ -65,6 +66,7 @@ describe('login', () => {
     const keychain = createFakeKeychain();
     const { opened, openBrowser } = browserThat({ server });
     await runLogin({
+      oauthClient: oauthClientOf(),
       random: fakeRandom,
       digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
@@ -84,6 +86,7 @@ describe('login', () => {
     const server = createFakeAuthServer();
     const keychain = createFakeKeychain();
     await runLogin({
+      oauthClient: oauthClientOf(),
       random: fakeRandom,
       digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
@@ -104,6 +107,7 @@ describe('login', () => {
     const keychain = createFakeKeychain();
     await expect(
       runLogin({
+        oauthClient: oauthClientOf(),
         random: fakeRandom,
         digest: SHA256_RECORD_DIGEST,
         locale: DEFAULT_LOCALE,
@@ -126,6 +130,7 @@ describe('login', () => {
     const keychain = { ...createFakeKeychain(), isAvailable: false };
     await expect(
       runLogin({
+        oauthClient: oauthClientOf(),
         random: fakeRandom,
         digest: SHA256_RECORD_DIGEST,
         locale: DEFAULT_LOCALE,
@@ -147,6 +152,7 @@ describe('login', () => {
     const started: string[] = [];
     await expect(
       runLogin({
+        oauthClient: oauthClientOf(),
         random: fakeRandom,
         digest: SHA256_RECORD_DIGEST,
         locale: DEFAULT_LOCALE,
@@ -182,8 +188,8 @@ describe('logout', () => {
   it('deletes the keychain item and is repeatable', async () => {
     const keychain = createFakeKeychain();
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: 'refresh-1' });
-    await runLogout({ locale: DEFAULT_LOCALE, url: ORIGIN, keychain, announce: () => undefined });
-    await runLogout({ locale: DEFAULT_LOCALE, url: ORIGIN, keychain, announce: () => undefined });
+    await runLogout({ oauthClient: oauthClientOf(), locale: DEFAULT_LOCALE, url: ORIGIN, keychain, announce: () => undefined });
+    await runLogout({ oauthClient: oauthClientOf(), locale: DEFAULT_LOCALE, url: ORIGIN, keychain, announce: () => undefined });
     expect(keychain.items.size).toBe(0);
     expect(keychain.events).toEqual(['remove', 'remove']);
   });
@@ -209,6 +215,7 @@ describe('login under the session lock', () => {
     };
     const { openBrowser } = browserThat({ server });
     await runLogin({
+      oauthClient: oauthClientOf(),
       random: fakeRandom,
       digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
@@ -230,6 +237,7 @@ describe('login under the session lock', () => {
     };
     await expect(
       runLogin({
+        oauthClient: oauthClientOf(),
         random: fakeRandom,
         digest: SHA256_RECORD_DIGEST,
         locale: DEFAULT_LOCALE,
@@ -253,6 +261,7 @@ describe('login and logout in Portuguese', () => {
     const keychain = createFakeKeychain();
     const lines: string[] = [];
     await runLogin({
+      oauthClient: oauthClientOf(),
       random: fakeRandom,
       digest: SHA256_RECORD_DIGEST,
       locale: PORTUGUESE_LOCALE,
@@ -267,7 +276,13 @@ describe('login and logout in Portuguese', () => {
     expect(lines[0]).toMatch(/^Abrindo .+ \(PKCE S256\); entre com sua chave de acesso e escolha o papel$/);
     expect(lines[1]).toBe(`Conectado a ${ORIGIN}; o token de renovação está no Keychain do macOS`);
     const signedOut: string[] = [];
-    await runLogout({ locale: PORTUGUESE_LOCALE, url: ORIGIN, keychain, announce: (line) => signedOut.push(line) });
+    await runLogout({
+      oauthClient: oauthClientOf(),
+      locale: PORTUGUESE_LOCALE,
+      url: ORIGIN,
+      keychain,
+      announce: (line) => signedOut.push(line),
+    });
     expect(signedOut).toEqual([`Desconectado de ${ORIGIN}: o item do Keychain foi apagado`]);
   });
 
@@ -276,6 +291,7 @@ describe('login and logout in Portuguese', () => {
     const keychain = createFakeKeychain();
     const lines: string[] = [];
     await runLogin({
+      oauthClient: oauthClientOf(),
       random: fakeRandom,
       digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
@@ -289,7 +305,13 @@ describe('login and logout in Portuguese', () => {
     });
     expect(lines[1]).toBe(`Signed in to ${ORIGIN}; the refresh token is in the macOS Keychain`);
     const signedOut: string[] = [];
-    await runLogout({ locale: DEFAULT_LOCALE, url: ORIGIN, keychain, announce: (line) => signedOut.push(line) });
+    await runLogout({
+      oauthClient: oauthClientOf(),
+      locale: DEFAULT_LOCALE,
+      url: ORIGIN,
+      keychain,
+      announce: (line) => signedOut.push(line),
+    });
     expect(signedOut).toEqual([`Signed out of ${ORIGIN}: the Keychain item was deleted`]);
   });
 });

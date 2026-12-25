@@ -1,3 +1,4 @@
+import { oauthClientOf } from '@akasha/client';
 import { systemClock } from '@akasha/core';
 import { dirname } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -473,6 +474,7 @@ describe('the session lock shared by two processes', () => {
     const sessions = await Promise.all(
       [1, 2].map(() =>
         openSession({
+          oauthClient: oauthClientOf(),
           clock: systemClock.now,
           lock,
           environment: fakeEnvironmentOf({ values: {} }),
@@ -494,6 +496,7 @@ describe('the session lock shared by two processes', () => {
     const opened = await Promise.all(
       [1, 2].map(() =>
         openSession({
+          oauthClient: oauthClientOf(),
           clock: systemClock.now,
           lock,
           environment: fakeEnvironmentOf({ values: {} }),

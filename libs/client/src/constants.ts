@@ -70,8 +70,6 @@ export const TOKEN_ROUTE = '/token';
 
 export { LOOPBACK_HOST };
 
-export const REFRESH_MARGIN_MILLISECONDS = 60 * 1000;
-
 export const REQUEST_TIMEOUT_MILLISECONDS = 20 * 1000;
 
 export const BATCH_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
