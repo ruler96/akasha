@@ -13,6 +13,7 @@ import {
   cloudflareImportViolationsOf,
   infraRoleViolationsOf,
   adapterFileViolationsOf,
+  helperImportViolationsOf,
   adapterPlacementViolationsOf,
   adapterPortViolationsOf,
   castViolationsOf,
@@ -1026,6 +1027,38 @@ describe('adapter files', () => {
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text, adapterDirectories: ADAPTER_DIRECTORIES })).toEqual(
       [],
     );
+  });
+});
+
+describe('adapter helpers shared only among siblings', () => {
+  const HELPER_FILE = 'apps/server/src/adapters/whatever.ts';
+  const HELPER_TEXT = 'export function computeTotal() {\n  return 1;\n}';
+
+  it('flags a helper of an adapters file that business code imports', () => {
+    const sources = [
+      { file: HELPER_FILE, text: HELPER_TEXT },
+      { file: 'apps/server/src/business.ts', text: "import { computeTotal } from './adapters/whatever';" },
+    ];
+    expect(helperImportViolationsOf({ sources, domainPortNames: [] }).length).toBe(1);
+  });
+
+  it('allows a helper that only a sibling adapters file imports', () => {
+    const sources = [
+      { file: HELPER_FILE, text: HELPER_TEXT },
+      { file: 'apps/server/src/adapters/caller.ts', text: "import { computeTotal } from './whatever';" },
+    ];
+    expect(helperImportViolationsOf({ sources, domainPortNames: [] })).toEqual([]);
+  });
+
+  it('exempts a sibling-only helper from the export rule', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted.ts',
+        text: 'export const rate = () => 0.2;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+        siblingHelperNames: ['rate'],
+      }),
+    ).toEqual([]);
   });
 });
 

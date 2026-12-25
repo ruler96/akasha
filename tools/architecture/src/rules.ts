@@ -870,11 +870,13 @@ export function adapterFileViolationsOf({
   text,
   adapterDirectories = [],
   constantNames = [],
+  siblingHelperNames = [],
 }: {
   file: string;
   text: string;
   adapterDirectories?: string[];
   constantNames?: string[];
+  siblingHelperNames?: string[];
 }): Violation[] {
   if (file.startsWith(`${CORE_DIRECTORY}/`)) {
     return ADAPTER_FILE_PATTERN.test(file) ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_CORE_NAME_DETAIL }] : [];
@@ -887,7 +889,7 @@ export function adapterFileViolationsOf({
   const statements = sourceOf({ file, text }).statements;
   const knownConstantNames = [...constantNames, ...localConstantNamesOf({ statements, constantNames })];
   const hasRuntimeExport = statements
-    .filter((statement) => isExportedValueStatement({ statement }))
+    .filter((statement) => isExportedValueStatement({ statement }) && !isNamedIn({ statement, names: siblingHelperNames }))
     .some((statement) => !isConstantStatement({ statement, constantNames: knownConstantNames }));
   const exportViolations: Violation[] = hasRuntimeExport ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }] : [];
   return [...placementViolations, ...exportViolations];
@@ -926,22 +928,138 @@ export function adapterPortViolationsOf({
   text,
   domainPortNames,
   adapterDirectories = [],
+  siblingHelperNames = [],
 }: {
   file: string;
   text: string;
   domainPortNames: string[];
   adapterDirectories?: string[];
+  siblingHelperNames?: string[];
 }): Violation[] {
   if (!isAdapterCandidate({ file }) || !isInAdapterDirectory({ file, adapterDirectories })) return [];
   if (!PORT_ENFORCED_ADAPTER_ROOTS.some((root) => file.startsWith(root))) return [];
   return sourceOf({ file, text })
-    .statements.filter((statement) => isExportedStatement({ statement }))
+    .statements.filter((statement) => isExportedStatement({ statement }) && !isNamedIn({ statement, names: siblingHelperNames }))
     .flatMap((statement): ts.Statement[] => {
       if (ts.isFunctionDeclaration(statement)) return isPortFunction({ declaration: statement, domainPortNames }) ? [] : [statement];
       if (ts.isClassDeclaration(statement)) return implementsPortOf({ declaration: statement, domainPortNames }) ? [] : [statement];
       return [];
     })
     .map(() => ({ file, rule: Rule.AdapterFile, detail: ADAPTER_PORT_DETAIL }));
+}
+
+function isNamedIn({ statement, names }: { statement: ts.Statement; names: string[] }): boolean {
+  const name = declaredNameOf({ statement });
+  return name !== null && names.includes(name);
+}
+
+const ADAPTER_HELPER_DETAIL = 'exports a helper that code outside the adapters folder imports';
+const ALL_IMPORTED_NAMES = '*';
+const TOP_PACKAGE_SEGMENTS = 2;
+const TS_EXTENSION_PATTERN = /\.ts$/;
+const INDEX_SUFFIX_PATTERN = /\/index$/;
+
+type ModuleUse = { importer: string; module: string; name: string };
+
+function moduleOf({ file }: { file: string }): string {
+  return file.replace(TS_EXTENSION_PATTERN, '').replace(INDEX_SUFFIX_PATTERN, '');
+}
+
+function topPackageOf({ file }: { file: string }): string {
+  return file.split('/').slice(0, TOP_PACKAGE_SEGMENTS).join('/');
+}
+
+function bindingNamesOf({ bindings }: { bindings: ts.NamedImportBindings | ts.NamedExportBindings | undefined }): string[] {
+  if (bindings === undefined) return [];
+  if (ts.isNamespaceImport(bindings) || ts.isNamespaceExport(bindings)) return [ALL_IMPORTED_NAMES];
+  return bindings.elements.map((element) => (element.propertyName === undefined ? element.name.text : element.propertyName.text));
+}
+
+function moduleUsesOf({ file, specifier, names }: { file: string; specifier: string; names: string[] }): ModuleUse[] {
+  if (!specifier.startsWith('.')) return [];
+  const module = moduleOf({ file: posix.normalize(posix.join(posix.dirname(file), specifier)) });
+  return names.map((name) => ({ importer: file, module, name }));
+}
+
+function moduleUsesInFileOf({ file, text }: { file: string; text: string }): ModuleUse[] {
+  return sourceOf({ file, text }).statements.flatMap((statement) => {
+    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+      return moduleUsesOf({
+        file,
+        specifier: statement.moduleSpecifier.text,
+        names: bindingNamesOf({ bindings: statement.importClause?.namedBindings }),
+      });
+    }
+    if (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined && ts.isStringLiteral(statement.moduleSpecifier)) {
+      return moduleUsesOf({ file, specifier: statement.moduleSpecifier.text, names: bindingNamesOf({ bindings: statement.exportClause }) });
+    }
+    return [];
+  });
+}
+
+function isSiblingUse({ use, file }: { use: ModuleUse; file: string }): boolean {
+  return ADAPTERS_IN_PATH_PATTERN.test(use.importer) && topPackageOf({ file: use.importer }) === topPackageOf({ file });
+}
+
+function isHelperStatement({ statement, domainPortNames }: { statement: ts.Statement; domainPortNames: string[] }): boolean {
+  if (ts.isFunctionDeclaration(statement)) return !isPortFunction({ declaration: statement, domainPortNames });
+  if (ts.isClassDeclaration(statement)) return !implementsPortOf({ declaration: statement, domainPortNames });
+  return ts.isVariableStatement(statement);
+}
+
+function helperNamesOf({ file, text, domainPortNames }: { file: string; text: string; domainPortNames: string[] }): string[] {
+  return sourceOf({ file, text })
+    .statements.filter((statement) => isExportedStatement({ statement }) && isHelperStatement({ statement, domainPortNames }))
+    .filter((statement) => !isConstantStatement({ statement, constantNames: [] }))
+    .map((statement) => declaredNameOf({ statement }))
+    .filter((name): name is string => name !== null);
+}
+
+function adapterFolderSourcesOf({ sources }: { sources: { file: string; text: string }[] }): { file: string; text: string }[] {
+  return sources.filter(({ file }) => SOURCE_PATTERN.test(file) && isAdapterCandidate({ file }));
+}
+
+function siblingHelperNamesOf({
+  sources,
+  domainPortNames,
+}: {
+  sources: { file: string; text: string }[];
+  domainPortNames: string[];
+}): Map<string, string[]> {
+  const uses = sources.filter(({ file }) => SOURCE_PATTERN.test(file)).flatMap(moduleUsesInFileOf);
+  return new Map(
+    adapterFolderSourcesOf({ sources }).map(({ file, text }): [string, string[]] => {
+      const module = moduleOf({ file });
+      const sharedNames = helperNamesOf({ file, text, domainPortNames }).filter((name) => {
+        const namedUses = uses.filter((use) => use.module === module && (use.name === name || use.name === ALL_IMPORTED_NAMES));
+        return namedUses.length > 0 && namedUses.every((use) => isSiblingUse({ use, file }));
+      });
+      return [file, sharedNames];
+    }),
+  );
+}
+
+export function helperImportViolationsOf({
+  sources,
+  domainPortNames,
+}: {
+  sources: { file: string; text: string }[];
+  domainPortNames: string[];
+}): Violation[] {
+  const uses = sources.filter(({ file }) => SOURCE_PATTERN.test(file)).flatMap(moduleUsesInFileOf);
+  return adapterFolderSourcesOf({ sources }).flatMap(({ file, text }) => {
+    const module = moduleOf({ file });
+    return helperNamesOf({ file, text, domainPortNames })
+      .filter((name) =>
+        uses.some((use) => use.module === module && (use.name === name || use.name === ALL_IMPORTED_NAMES) && !isSiblingUse({ use, file })),
+      )
+      .map(() => ({ file, rule: Rule.AdapterFile, detail: ADAPTER_HELPER_DETAIL }));
+  });
+}
+
+function helperNamesForFile({ file, siblingHelpers }: { file: string; siblingHelpers: Map<string, string[]> }): string[] {
+  const names = siblingHelpers.get(file);
+  return names === undefined ? [] : names;
 }
 
 export function processorImportViolationsOf({
@@ -1673,7 +1791,9 @@ export function checkRepository({ root }: { root: string }): Report {
   const constantNames = constantNamesOf({ sources: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)) });
   const manifests = packageManifestsOf({ root });
   const adapterDirectories = adapterDirectoriesOf({ manifests });
+  const siblingHelpers = siblingHelperNamesOf({ sources, domainPortNames });
   const violations = [
+    ...helperImportViolationsOf({ sources, domainPortNames }),
     ...sources
       .filter(({ file }) => SOURCE_PATTERN.test(file))
       .flatMap(({ file, text }) => [
@@ -1700,6 +1820,7 @@ export function checkRepository({ root }: { root: string }): Report {
           adapterDirectories,
           domainPortNames,
           constantNames,
+          siblingHelpers,
         }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
@@ -1732,6 +1853,7 @@ function typeScriptViolationsOf({
   adapterDirectories,
   domainPortNames,
   constantNames,
+  siblingHelpers,
 }: {
   file: string;
   text: string;
@@ -1742,7 +1864,9 @@ function typeScriptViolationsOf({
   adapterDirectories: string[];
   domainPortNames: string[];
   constantNames: string[];
+  siblingHelpers: Map<string, string[]>;
 }): Violation[] {
+  const siblingHelperNames = helperNamesForFile({ file, siblingHelpers });
   return [
     ...importViolationsOf({ file, text, packageDirs }),
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories }),
@@ -1754,8 +1878,8 @@ function typeScriptViolationsOf({
     ...cloudflareImportViolationsOf({ file, text }),
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories }),
     ...adapterImportDirectionViolationsOf({ file, text }),
-    ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames }),
-    ...adapterPortViolationsOf({ file, text, domainPortNames, adapterDirectories }),
+    ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames, siblingHelperNames }),
+    ...adapterPortViolationsOf({ file, text, domainPortNames, adapterDirectories, siblingHelperNames }),
     ...adapterPlacementViolationsOf({ file }),
     ...vendorNameViolationsOf({ file, text }),
     ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
