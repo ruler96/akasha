@@ -1,4 +1,4 @@
-import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { appendFile, chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
@@ -19,6 +19,16 @@ export function nodeFileSystemOf(): FileSystem {
       readFile(path, { encoding: 'utf8', flag: constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }) }),
     readBytes: async ({ path, symlinkPolicy }) =>
       new Uint8Array(await readFile(path, { flag: constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }) })),
+    readRange: async ({ path, offset, length, symlinkPolicy }) => {
+      const handle = await open(path, constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }));
+      try {
+        const buffer = Buffer.alloc(length);
+        const { bytesRead } = await handle.read(buffer, 0, length, offset);
+        return new Uint8Array(buffer.subarray(0, bytesRead));
+      } finally {
+        await handle.close();
+      }
+    },
     statOf: async ({ path }) => {
       const { size, mtimeMs } = await stat(path);
       return { size, modifiedMilliseconds: mtimeMs };

@@ -179,7 +179,7 @@ describe('stress: plans, slow servers and big files', () => {
   );
 
   it(
-    'uploads a file over the single upload cap in parts',
+    'uploads a file over the single upload cap in parts, reading no more than one part at a time',
     async () => {
       const path = join(workspace, 'recording.mp3');
       const bytes = new Uint8Array(LARGE_FILE_BYTES);
@@ -196,16 +196,37 @@ describe('stress: plans, slow servers and big files', () => {
       });
       const expectedSha = createHash('sha256').update(bytes).digest('hex');
       const streamed = streamingMediaFetcher({ expectedSha, base: createFakeImportServer({}).fetcher });
+      const measured = readLengthsRecordingOf({ fileSystem });
+      fileSystem = measured.fileSystem;
       const startedAt = performance.now();
       const report = await runPlan({ fetcher: streamed.fetcher });
       const seconds = secondsOf({ startedAt });
       console.info(`multipart upload of ${LARGE_FILE_BYTES} bytes: ${seconds.toFixed(2)} s`);
       expect(report).toMatchObject({ created: 1, failures: [], mediaToUpload: 1 });
       expect(streamed.completedParts()).toBe(Math.ceil(LARGE_FILE_BYTES / MEDIA_PART_MAX_BYTES));
+      expect(measured.readLengths().length).toBeGreaterThan(0);
+      expect(Math.max(...measured.readLengths())).toBeLessThanOrEqual(MEDIA_PART_MAX_BYTES);
     },
     TIMEOUT_MILLISECONDS,
   );
 });
+
+function readLengthsRecordingOf({ fileSystem: port }: { fileSystem: FileSystem }): {
+  fileSystem: FileSystem;
+  readLengths: () => number[];
+} {
+  const lengths: number[] = [];
+  return {
+    fileSystem: {
+      ...port,
+      readRange: async (request) => {
+        lengths.push(request.length);
+        return port.readRange(request);
+      },
+    },
+    readLengths: () => lengths,
+  };
+}
 
 function streamingMediaFetcher({ expectedSha, base }: { expectedSha: string; base: Fetcher }): {
   fetcher: Fetcher;
