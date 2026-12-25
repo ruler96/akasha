@@ -9,7 +9,7 @@ import { nodeLoopbackListener } from './adapters/node-adapters';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { nodeEnvironmentOf, nodeHomeDirectoryOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
-import { nodeFileSystemOf } from './adapters/file-system-adapter';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';

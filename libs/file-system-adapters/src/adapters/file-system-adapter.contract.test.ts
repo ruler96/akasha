@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach } from 'vitest';
 import { nodeFileSystemOf } from './file-system-adapter';
-import { describeFileSystemContract, type FileSystemWorkspace } from '../../../../libs/core/test/file-system-contract';
+import { describeFileSystemContract, type FileSystemWorkspace } from '@akasha/core/test-support';
 
 const WORKSPACE_PREFIX = 'file-system-contract-';
 let roots: string[] = [];
