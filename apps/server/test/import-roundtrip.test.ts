@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { SELF } from 'cloudflare:test';
+import { testWorker } from './adapters/test-worker';
 import {
   AgentRole,
   defaultBoxSlug,
@@ -117,7 +117,7 @@ async function call({ token, name, args }: { token: string; name: string; args: 
 }
 
 async function uploadMedia({ token }: { token: string }): Promise<void> {
-  const response = await SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
+  const response = await testWorker.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
     method: 'PUT',
     headers: { authorization: `Bearer ${token}`, 'content-type': MEDIA_MIME, 'content-length': String(BYTES.length) },
     body: BYTES,

@@ -1,4 +1,4 @@
-import { env, SELF } from 'cloudflare:test';
+import { testEnvironment, testWorker } from './adapters/test-worker';
 import { serverPortsOf } from '../src/index';
 import { AgentRole, RE_ENROLL_USER_NAME, systemClock, Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -42,7 +42,7 @@ async function ownerCount(): Promise<number> {
 }
 
 async function passkeyCountOf({ ownerId }: { ownerId: string }): Promise<number> {
-  const row = await env.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
+  const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
     .bind(ownerId)
     .first<{ total: number }>();
   if (row === null) throw new Error('Count unavailable');
@@ -50,7 +50,7 @@ async function passkeyCountOf({ ownerId }: { ownerId: string }): Promise<number>
 }
 
 async function isInviteUsed({ tokenHash }: { tokenHash: string }): Promise<boolean> {
-  const row = await env.DIRECTORY.prepare('SELECT used_at FROM invites WHERE token_hash = ?')
+  const row = await testEnvironment.DIRECTORY.prepare('SELECT used_at FROM invites WHERE token_hash = ?')
     .bind(tokenHash)
     .first<{ used_at: string | null }>();
   if (row === null) throw new Error('Invite missing');
@@ -64,7 +64,7 @@ describe('the invite clock', () => {
     const page = (clock: { now: () => number }): Promise<Response> =>
       handleInvite({
         request: new Request(inviteUrl({ token: invite.token, step: '' })),
-        ports: serverPortsOf({ env }),
+        ports: serverPortsOf({ env: testEnvironment }),
         clock,
         random: testRandom,
       });
@@ -89,7 +89,7 @@ describe('invite redemption', () => {
     expect(await ownerCount()).toBe(before + 1);
     expect(await passkeyCountOf({ ownerId: owner.ownerId })).toBe(1);
     expect(await isInviteUsed({ tokenHash })).toBe(true);
-    const row = await env.DIRECTORY.prepare('SELECT display_name FROM owners WHERE id = ?').bind(owner.ownerId).first();
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT display_name FROM owners WHERE id = ?').bind(owner.ownerId).first();
     expect(row).toEqual({ display_name: TEST_DISPLAY_NAME });
     const accessToken = await obtainToken({ owner, role: AgentRole.Owner });
     const found = sourcesOf({
@@ -207,7 +207,9 @@ describe('invite redemption', () => {
 
   it('a re-enroll registration reveals neither the owner name nor the credentials the owner already holds', async () => {
     const existing = await createOwner();
-    await env.DIRECTORY.prepare('UPDATE owners SET display_name = ? WHERE id = ?').bind('Dhyego Private Name', existing.ownerId).run();
+    await testEnvironment.DIRECTORY.prepare('UPDATE owners SET display_name = ? WHERE id = ?')
+      .bind('Dhyego Private Name', existing.ownerId)
+      .run();
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { options } = await openRegistration({ token });
     expect(options.excludeCredentials).toEqual([]);
@@ -264,7 +266,7 @@ describe('invite redemption', () => {
     const { token } = await seedOpenInvite({ ownerId: null });
     const crossOrigin = await requestRegistrationOptions({ token, displayName: TEST_DISPLAY_NAME, origin: 'https://evil.example' });
     expect(crossOrigin.status).toBe(STATUS_FORBIDDEN);
-    const originless = await SELF.fetch(inviteUrl({ token, step: '/options' }), {
+    const originless = await testWorker.fetch(inviteUrl({ token, step: '/options' }), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': nextClientAddress() },
       body: JSON.stringify({ displayName: TEST_DISPLAY_NAME }),
@@ -283,7 +285,7 @@ describe('invite redemption', () => {
     const address = nextClientAddress();
     const statuses = await Promise.all(
       Array.from({ length: RATE_LIMIT_ATTEMPTS }, async () => {
-        const response = await SELF.fetch(inviteUrl({ token, step: '/options' }), {
+        const response = await testWorker.fetch(inviteUrl({ token, step: '/options' }), {
           method: 'POST',
           headers: { 'content-type': 'application/json', origin: ORIGIN_ADDRESS, 'cf-connecting-ip': address },
           body: JSON.stringify({ displayName: TEST_DISPLAY_NAME }),
@@ -301,7 +303,7 @@ describe('the invite random source', () => {
     const invite = await seedOpenInvite({ ownerId: null });
     const newOwnerId = 'random-owner-id';
     const response = await handleInvite({
-      ports: serverPortsOf({ env }),
+      ports: serverPortsOf({ env: testEnvironment }),
       clock: systemClock,
       request: new Request(inviteUrl({ token: invite.token, step: '/options' }), {
         method: 'POST',
@@ -311,7 +313,7 @@ describe('the invite random source', () => {
       random: { uuid: () => newOwnerId, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     });
     expect(response.status).toBe(STATUS_OK);
-    const row = await env.DIRECTORY.prepare('SELECT owner_id AS ownerId FROM challenges WHERE binding = ?')
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT owner_id AS ownerId FROM challenges WHERE binding = ?')
       .bind(invite.tokenHash)
       .first<{ ownerId: string }>();
     expect(row?.ownerId).toBe(newOwnerId);
