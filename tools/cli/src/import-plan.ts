@@ -14,20 +14,11 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, JsonFileExtension } from './constants';
-import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-file';
+import { describeMediaFile, describeMemoryFile } from './media-file';
 import { CommandFailure, errorTextOf } from './command-failure';
+import type { MediaFile } from './types/media-file.types';
+import type { PreparedItem, Preparation } from './types/import-plan.types';
 import type { PlanProblem, NumberedLine, LineOutcome } from './types/import-plan.types';
-
-export type PreparedItem = {
-  item: Record<string, unknown>;
-  externalReference: string;
-  contentHash: string;
-  verify: boolean;
-  textLength: number;
-  mediaFiles: MediaFile[];
-};
-
-export type Preparation = { items: PreparedItem[] };
 
 const mediaPathSchema = z.object({ path: z.string().min(1), mime: z.string().min(1) });
 const planLineSchema = z.looseObject({

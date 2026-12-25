@@ -7,14 +7,12 @@ import {
   type RecordDigestPort,
 } from '@akasha/core';
 import { CommandFailure } from './command-failure';
-import type { MediaLocation } from './types/media-file.types';
+import type { MediaFile } from './types/media-file.types';
 
 export enum MediaLocationKind {
   File = 'file',
   Memory = 'memory',
 }
-
-export type MediaFile = { sha256: string; mime: string; size: number; location: MediaLocation };
 
 export async function describeMediaFile({
   fileSystem,

@@ -1,4 +1,5 @@
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
+import type { SchemaStorage } from './types/brain-schema.types';
 
 const SCHEMA_VERSION_TABLE = 'CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL) STRICT';
 const SCHEMA_VERSION_ROW = 'INSERT INTO schema_version (version) SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM schema_version)';
@@ -10,11 +11,6 @@ const SCHEMA_FAILED_MESSAGE = 'Brain schema could not be applied';
 export const BRAIN_MIGRATIONS: string[] = SCHEMA_MIGRATIONS;
 
 export class BrainSchemaError extends Error {}
-
-type SchemaStorage = {
-  transactionSync: (closure: () => void) => void;
-  sql: { exec: (query: string, ...bindings: unknown[]) => { one: () => Record<string, unknown> } };
-};
 
 export function applyBrainSchema({ storage, migrations }: { storage: SchemaStorage; migrations: string[] }): void {
   try {

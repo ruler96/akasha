@@ -1,6 +1,9 @@
-import type { ClassificationResult } from '../classification';
+import type { BenchmarkRow } from './model-benchmark.types';
 
-export type VerifierItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
+type VerifierItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
+export type VerifierRun = { row: BenchmarkRow; items: VerifierItem[] };
+
+import type { ClassificationResult } from './classification.types';
 
 export type ExecutedItem = {
   id: string;

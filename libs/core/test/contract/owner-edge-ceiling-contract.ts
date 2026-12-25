@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Sensitivity } from '../../src/contract';
-import type { OwnerEdgeCeiling } from '../../src/owner-edge-ceiling';
+import type { OwnerEdgeCeiling } from '../../src/owner-edge-ceiling-port';
 
 export function describeOwnerEdgeCeilingContract({
   ceilingOf,

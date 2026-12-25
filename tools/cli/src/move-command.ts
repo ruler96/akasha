@@ -10,14 +10,11 @@ import {
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, MOVE_PHASE } from './constants';
-import { ProgressUnit, type ProgressReporter } from './progress';
+import { ProgressUnit } from './progress';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import { CommandFailure } from './command-failure';
-import type { MoveFailure } from './types/move-command.types';
-
-export type MoveArguments = { toBox: string; sourceIds: string[]; externalReferences: string[] };
-
-export type MoveReport = { moved: number; unchanged: number; failures: MoveFailure[] };
+import type { ProgressReporter } from './types/progress.types';
+import type { MoveReport, MoveArguments, MoveFailure } from './types/move-command.types';
 
 const movePageSchema = z.object({
   results: z.array(

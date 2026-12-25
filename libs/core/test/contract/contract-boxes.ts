@@ -1,4 +1,4 @@
-import type { BoxRecord } from '../../src/boxes';
+import type { BoxRecord } from '../../src/types/boxes.types';
 import { Domain, Sensitivity } from '../../src/contract';
 import { DATABASE_FALSE, DATABASE_TRUE } from '../../src/constants';
 import type { ContractBox } from './entity-repository-contract';

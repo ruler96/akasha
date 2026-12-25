@@ -1,27 +1,15 @@
 import { RestrictionGroup } from './constants';
-import { checkQuestionIndex, type QuestionIndexCheck } from './index-check';
-import { fuseRankings, goldRankOf, summarizeQuestions, type Metrics } from './metrics';
-import type { GoldEntry, Question } from './questions';
-import type { SearchRunner } from './search-runner';
+import { checkQuestionIndex } from './index-check';
+import { fuseRankings, goldRankOf, summarizeQuestions } from './metrics';
+
 import { mapSequentially } from './sequence';
-import type { SearchStrategy } from './strategies';
-import type { QuestionOutcome, IndexReport, Entry } from './types/search-eval.types';
-
-export type StrategyReport = {
-  name: string;
-  applicable: number;
-  overall: Metrics;
-  byCategory: Record<string, Metrics>;
-  byRestriction: Record<RestrictionGroup, Metrics>;
-  questions: QuestionOutcome[];
-};
-
-export type EvalReport = {
-  evaluated: number;
-  withoutGold: number;
-  strategies: StrategyReport[];
-  index: IndexReport;
-};
+import type { QuestionIndexCheck } from './types/index-check.types';
+import type { Metrics } from './types/metrics.types';
+import type { GoldEntry, Question } from './types/questions.types';
+import type { SearchRunner } from './types/search-runner.types';
+import type { SearchStrategy } from './types/strategies.types';
+import type { StrategyReport, IndexReport, EvalReport } from './types/search-eval.types';
+import type { Entry } from './types/search-eval.types';
 
 function metricsOf({ entries }: { entries: Entry[] }): Metrics {
   return summarizeQuestions({ questions: entries.map(({ ranked }) => ranked) });

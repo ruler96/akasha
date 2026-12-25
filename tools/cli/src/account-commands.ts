@@ -4,14 +4,15 @@ import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 
 import type { RecordDigestPort } from '@akasha/core';
 
-import type { StartCallbackServer } from './callback-server';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
-import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
+import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession } from './session';
 import { reportingFailures } from './session-log';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
 import { FALLBACK_USER_LOCALE, fetchWhoami } from '@akasha/core';
+import type { StartCallbackServer } from './types/callback-server.types';
+import type { OpenedSession } from './types/session.types';
 import type { ProcessSessionInputs } from './types/account-commands.types';
 
 function announce(line: string): void {
@@ -29,7 +30,7 @@ async function processUserLocale(inputs: ProcessSessionInputs): Promise<UserLoca
 export async function processLocaleOrFallback(inputs: ProcessSessionInputs): Promise<UserLocale> {
   const isSignedIn = await hasSession({
     environment: inputs.environment,
-    origin: originOfEnvironment({ environment: inputs.environment }),
+    origin: originOfEnvironment({ environment: inputs.environment, oauthClient: inputs.oauthClient }),
     keychain: inputs.keychain,
   });
   if (!isSignedIn) return FALLBACK_USER_LOCALE;
@@ -47,13 +48,15 @@ export function openProcessSession({
   lock,
   attempts,
   newProviderFetcher,
+  oauthClient,
   locale,
 }: ProcessSessionInputs & { locale: string }): Promise<OpenedSession & { brain: BrainConnection }> {
   return openSession({
     environment,
-    origin: originOfEnvironment({ environment }),
+    origin: originOfEnvironment({ environment, oauthClient }),
     keychain,
     lock,
+    oauthClient,
     fetcher: newProviderFetcher(),
     attempts: reportingFailures({
       log: attempts,
@@ -76,6 +79,7 @@ export async function loginCommand({
   lock,
   attempts,
   newProviderFetcher,
+  oauthClient,
   startCallback,
   digest,
 }: ProcessSessionInputs & {
@@ -95,12 +99,14 @@ export async function loginCommand({
     lock,
     attempts,
     newProviderFetcher,
+    oauthClient,
   });
   return runLogin({
     startCallback,
     url,
     lock,
     keychain,
+    oauthClient,
     fetcher: newProviderFetcher(),
     openBrowser: browserOpenerOf({ environment }),
     announce,
@@ -121,6 +127,7 @@ export async function logoutCommand({
   lock,
   attempts,
   newProviderFetcher,
+  oauthClient,
 }: ProcessSessionInputs): Promise<void> {
   const { locale } = await processLocaleOrFallback({
     clock,
@@ -133,8 +140,9 @@ export async function logoutCommand({
     lock,
     attempts,
     newProviderFetcher,
+    oauthClient,
   });
-  return runLogout({ url: originOfEnvironment({ environment }), keychain, announce, locale });
+  return runLogout({ url: originOfEnvironment({ environment, oauthClient }), keychain, oauthClient, announce, locale });
 }
 
 export async function whoamiCommand({
@@ -149,6 +157,7 @@ export async function whoamiCommand({
   lock,
   attempts,
   newProviderFetcher,
+  oauthClient,
 }: ProcessSessionInputs & { argv: string[] }): Promise<void> {
   const { isVerbose } = parseWhoamiCommandLine({ argv });
   const { brain } = await openProcessSession({
@@ -162,6 +171,7 @@ export async function whoamiCommand({
     lock,
     attempts,
     newProviderFetcher,
+    oauthClient,
     locale: FALLBACK_USER_LOCALE.locale,
   });
   const whoami = await fetchWhoami({ brain });
@@ -186,6 +196,7 @@ export async function setupCommand({
   lock,
   attempts,
   newProviderFetcher,
+  oauthClient,
   startCallback,
   digest,
 }: ProcessSessionInputs & {
@@ -204,6 +215,7 @@ export async function setupCommand({
     lock,
     attempts,
     newProviderFetcher,
+    oauthClient,
   });
   return runSetup({
     random,
@@ -213,6 +225,7 @@ export async function setupCommand({
     keychain,
     lock,
     clock,
+    oauthClient,
     fetcher: newProviderFetcher(),
     environment,
     isInteractive: process.stdin.isTTY,

@@ -7,17 +7,15 @@ import {
   Tool,
   OutputTextKey,
   type BrainConnection,
-  type ExportFormat,
 } from '@akasha/core';
 import { EXPORT_MIN_PAGE_LIMIT, EXPORT_PAGE_LIMIT } from './constants';
-import { ProgressUnit, type ProgressState } from './progress';
+import { ProgressUnit } from './progress';
 import { CommandFailure } from './command-failure';
-import type { KindCounts, FetchedPage } from './types/export-client.types';
+import type { ProgressState } from './types/progress.types';
+import type { ExportedBrain, KindCounts, ExportTally } from './types/export-client.types';
+import type { FetchedPage } from './types/export-client.types';
 
-export type ExportedBrain = { format: ExportFormat; records: ExportedRecord[]; counts: Record<ExportRecordKind, number> };
 const KIND_SEPARATOR = ', ';
-
-export type ExportTally = { announced: KindCounts; received: KindCounts };
 
 function isOutputTooLarge({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.message.endsWith(OUTPUT_TOO_LARGE_TEXT);

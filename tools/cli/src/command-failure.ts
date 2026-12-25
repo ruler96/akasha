@@ -9,9 +9,8 @@ import {
   type UserLocale,
 } from '@akasha/core';
 import { EntityNotInExportError } from './markdown';
+import type { FailureValues } from './types/command-failure.types';
 import type { FailureLocale } from './types/command-failure.types';
-
-export type FailureValues = Record<string, string | number>;
 
 export class CommandFailure extends Error {
   readonly key: OutputTextKey;

@@ -15,8 +15,7 @@ import { LEGACY_STAGING_SCHEMA_SQL } from '../src/legacy-staging-schema';
 import { LEGACY_STAGING_TABLE_NAMES } from '../src/restore-legacy-tables';
 import { unifiedEntitiesMigrationSql } from '../src/unified-entities-migration-schema';
 import type { LegacyTableNames } from './types/unified-entities-migration-schema.types';
-
-type Scope = { domain: string; sensitivity: string; boxId: number };
+import type { Scope } from './types/legacy-restore-statements.types';
 
 const STAGED_KEYS: (keyof LegacyTableNames)[] = [
   'entities',

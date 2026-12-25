@@ -1,14 +1,11 @@
 import { z } from 'zod';
 import { MCP_ACCEPT_HEADER } from '@akasha/client';
 import type { Fetcher } from '@akasha/client';
-import type { ProtocolAnswerReader } from '@akasha/core';
-import { HTTP_UNAUTHORIZED } from '@akasha/client';
+import { HTTP_UNAUTHORIZED_STATUS_CODE, type ProtocolAnswerReader } from '@akasha/core';
 import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
 import { JSON_CONTENT_TYPE } from './constants';
-import type { TokenSource } from './token-source';
-import type { ToolCall, ToolReply } from './types/gateway.types';
-
-export type Gateway = { callTool: (call: ToolCall) => Promise<ToolReply>; listTools: () => Promise<unknown> };
+import type { TokenSource } from './types/token-source.types';
+import type { ToolReply, Gateway } from './types/gateway.types';
 
 const replySchema = z.object({
   result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })) }),
@@ -46,7 +43,8 @@ export function createGateway({
 
   async function request({ method, params }: { method: string; params: unknown }): Promise<unknown> {
     const first = await send({ method, params, token: await tokenSource.token() });
-    const response = first.status === HTTP_UNAUTHORIZED ? await send({ method, params, token: await tokenSource.renew() }) : first;
+    const response =
+      first.status === HTTP_UNAUTHORIZED_STATUS_CODE ? await send({ method, params, token: await tokenSource.renew() }) : first;
     return readAnswer({ response });
   }
 

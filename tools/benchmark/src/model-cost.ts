@@ -14,20 +14,7 @@ import { buildSystemInstruction, buildUserMessage } from './prompts/classificati
 import { PERSONA } from './persona';
 import { required } from './required';
 import type { ListedModel, PricePerToken } from './model-gateway-port';
-
-export type ModelEstimate = {
-  model: BenchmarkModel;
-  name: string;
-  variablePrice: boolean;
-  supportsReasoning: boolean;
-  inputPricePerMillion: number;
-  outputPricePerMillion: number;
-  inputTokensPerRun: number;
-  outputTokensPerRun: number;
-  costPerRunUsd: number;
-  totalCostUsd: number;
-  costPerThousandItemsUsd: number;
-};
+import type { ModelEstimate } from './types/model-cost.types';
 
 const TABLE_HEADER = [
   'model',

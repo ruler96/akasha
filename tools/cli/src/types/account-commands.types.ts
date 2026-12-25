@@ -1,4 +1,4 @@
-import type { BrainConnector, Environment, Fetcher, Random, SessionLog } from '@akasha/core';
+import type { BrainConnector, Environment, Fetcher, Random, SessionLog, OAuthClientPort } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
@@ -15,4 +15,5 @@ export type ProcessSessionInputs = {
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  oauthClient: OAuthClientPort;
 };
