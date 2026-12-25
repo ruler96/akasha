@@ -1,5 +1,4 @@
 import {
-  MEDIA_PREPARATION_CONTAINER_ORIGIN,
   MEDIA_PREPARATION_INPUT_PATH,
   MEDIA_PREPARATION_RENDITIONS_PATH,
   MEDIA_PREPARATION_ROOT_PATH,
@@ -51,6 +50,8 @@ function failureOf({ response }: { response: Response }): Error {
   if (response.status >= SERVER_ERROR_FLOOR) return new TransientPreparationError(message);
   return new Error(message);
 }
+
+export const MEDIA_PREPARATION_CONTAINER_ORIGIN = 'http://container';
 
 export function containerPreparationPort({ requester }: { requester: PreparationRequester }): MediaPreparationPort {
   async function send({
