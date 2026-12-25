@@ -25,12 +25,14 @@ export type Connection = {
   boxes: { state: ConnectionBoxState; boxes: string[] };
 };
 
+export type GrantIdPage = { grantIds: string[]; nextCursor: string | undefined };
+
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
 export type AccountCapabilityPort = {
   listConnections: () => Promise<Connection[]>;
   grantIds: () => Promise<string[]>;
-  allGrantIds: () => Promise<string[]>;
+  grantIdPage: ({ cursor }: { cursor: string | undefined }) => Promise<GrantIdPage>;
   revokeGrants: ({ grantIds }: { grantIds: string[] }) => Promise<void>;
   setUserLocale: ({ locale, timeZone }: { locale: string; timeZone: string }) => Promise<void>;
   setEdgeExtractionCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;

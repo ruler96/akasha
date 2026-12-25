@@ -17,9 +17,9 @@ function fakeAccountOf({
       calls.push('grantIds');
       return grantIds;
     },
-    allGrantIds: async () => {
-      calls.push('allGrantIds');
-      return grantIds;
+    grantIdPage: async ({ cursor }) => {
+      calls.push(`page:${cursor ?? 'first'}`);
+      return { grantIds, nextCursor: undefined };
     },
     revokeGrants: async ({ grantIds: revoked }) => {
       calls.push(`revoke:${revoked.join(',')}`);
@@ -69,7 +69,26 @@ describe('revokePasskeyOf', () => {
   it('revokes every grant before and after deleting the matched passkey', async () => {
     const { account, calls } = fakeAccountOf({ grantIds: ['g1', 'g2'], credentialIds: ['abc123', 'def456'] });
     expect(await revokePasskeyOf({ account, credentialIdPrefix: 'abc' })).toBe(PasskeyRevocation.Revoked);
-    expect(calls).toEqual(['allGrantIds', 'revoke:g1,g2', 'delete:abc123', 'allGrantIds', 'revoke:g1,g2']);
+    expect(calls).toEqual(['page:first', 'revoke:g1,g2', 'delete:abc123', 'page:first', 'revoke:g1,g2']);
+  });
+
+  it('revokes page by page, so a failure on the second page leaves the first page revoked', async () => {
+    const calls: string[] = [];
+    const account: AccountRevocationPort = {
+      grantIds: async () => [],
+      grantIdPage: async ({ cursor }) => {
+        calls.push(`page:${cursor ?? 'first'}`);
+        if (cursor === undefined) return { grantIds: ['g1', 'g2'], nextCursor: 'next' };
+        throw new Error('second page failed');
+      },
+      revokeGrants: async ({ grantIds }) => {
+        calls.push(`revoke:${grantIds.join(',')}`);
+      },
+      passkeyCredentialIds: async () => ['abc123', 'def456'],
+      deletePasskey: async () => true,
+    };
+    await expect(revokePasskeyOf({ account, credentialIdPrefix: 'abc' })).rejects.toThrow('second page failed');
+    expect(calls).toEqual(['page:first', 'revoke:g1,g2', 'page:next']);
   });
 
   it('reports the last passkey when the directory does not delete it', async () => {
