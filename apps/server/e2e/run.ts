@@ -14,13 +14,7 @@ import {
   E2E_DIRECTORY,
   FIXTURES_FLAG,
   type FileReport,
-  INTAKE_BLANK_BYTES,
-  INTAKE_BLANK_MIME,
-  INTAKE_BLANK_REFERENCE,
-  INTAKE_UNSUPPORTED_BYTES,
   INTAKE_UNSUPPORTED_MIME,
-  INTAKE_UNSUPPORTED_REFERENCE,
-  type IntakeContract,
   JPEG_MIME,
   KEEP_FLAG,
   MIXED_FIXTURE,
@@ -42,54 +36,15 @@ import {
   STATE_PREFIX,
   TEXT_LAYER_FIXTURE,
   TEXT_LAYER_MIN_PARTS,
-  type Toolbox,
   VOICE_NOTE_FIXTURE,
   VOICE_NOTE_SPEECH_CHUNK_COUNT,
 } from './run-constants';
 import { issueToken, startServer, stopServer, waitForServer } from './run-environment';
 import { flagValue, loadFixtures, sha256Of } from './run-fixtures';
+import { intakeContractOf } from './run-intake';
 import { execute, runningContainers, workerMebibytes } from './run-processes';
-import {
-  lastPageFoundOf,
-  processFixture,
-  processInlineFixture,
-  renditionShasOf,
-  sourceIdOf,
-  sourceTextOf,
-  waitUntilSettled,
-} from './run-settle';
-import { importOneItem, putBytes, queryRows, toolboxOf } from './run-toolbox';
-
-async function intakeContractOf({ toolbox, accessToken }: { toolbox: Toolbox; accessToken: string }): Promise<IntakeContract> {
-  const unsupportedSha = await putBytes({ bytes: INTAKE_UNSUPPORTED_BYTES, mime: INTAKE_UNSUPPORTED_MIME, accessToken });
-  const refusal = await importOneItem({
-    toolbox,
-    externalReference: INTAKE_UNSUPPORTED_REFERENCE,
-    text: 'Nota de teste intake com anexo',
-    media: [unsupportedSha],
-  });
-  const blankSha = await putBytes({ bytes: INTAKE_BLANK_BYTES, mime: INTAKE_BLANK_MIME, accessToken });
-  const blank = await importOneItem({
-    toolbox,
-    externalReference: INTAKE_BLANK_REFERENCE,
-    text: 'Nota de teste intake vazio',
-    media: [blankSha],
-  });
-  if (blank.sourceId === null) throw new Error(`Import of the blank text failed: ${blank.reason}`);
-  await waitUntilSettled({ ownerId: toolbox.ownerId, sourceId: blank.sourceId, sha256: blankSha });
-  const blankJobs = await queryRows({
-    ownerId: toolbox.ownerId,
-    sql: 'SELECT status, last_error AS reason FROM media_jobs WHERE source_id = ?',
-    params: [blank.sourceId],
-  });
-  return {
-    unsupportedSha256: unsupportedSha,
-    outcome: refusal.outcome,
-    sourceId: refusal.sourceId,
-    refusedMedia: refusal.refusedMedia,
-    blankJobs: blankJobs.map((job) => ({ status: String(job.status), reason: job.reason === null ? null : String(job.reason) })),
-  };
-}
+import { lastPageFoundOf, processFixture, processInlineFixture, renditionShasOf, sourceIdOf, sourceTextOf } from './run-settle';
+import { toolboxOf } from './run-toolbox';
 
 async function main(): Promise<void> {
   const directory = resolve(flagValue({ flag: FIXTURES_FLAG }));
