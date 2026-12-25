@@ -9,6 +9,17 @@ export const PASS_THROUGH_LOCK: SessionLock = {
   run: async (work) => work({ waitedMilliseconds: 0, isTakenOver: false }),
 };
 
+export function createSerialLock(): SessionLock {
+  let queue: Promise<unknown> = Promise.resolve();
+  return {
+    run: (work) => {
+      const result = queue.then(() => work({ waitedMilliseconds: 0, isTakenOver: false }));
+      queue = result.catch(() => undefined);
+      return result;
+    },
+  };
+}
+
 const LOCK_DIRECTORY = join(sep, 'akasha-lock');
 
 export async function createLockWorkspace(): Promise<{ fileSystem: FileSystem; path: string }> {
