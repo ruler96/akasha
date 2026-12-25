@@ -123,7 +123,7 @@ async function runPlan({
 }
 
 function importCallCount({ server }: { server: FakeImportServer }): number {
-  return server.calls.filter((call) => call.name === Tool.ImportSources).length;
+  return server.brain.calls.filter((call) => call.tool === Tool.ImportSources).length;
 }
 
 describe('stress: plans, slow servers and big files', () => {

@@ -162,7 +162,7 @@ describe('akasha import --from-export', () => {
     const report = await executeRestore({ server });
     expect(report).toMatchObject({ records: RECORDS.length, batches: 2, restored: RECORDS.length, mediaToUpload: 1, mediaMissing: 0 });
     expect(server.media.get(MEDIA_SHA)).toEqual({ mime: 'image/png', size: MEDIA_BYTES.length, authorization: `Bearer ${TOKEN}` });
-    expect(server.calls.map((call) => call.name)).toEqual([Tool.RestoreRecords, Tool.RestoreRecords]);
+    expect(server.brain.calls.map((call) => call.tool)).toEqual([Tool.RestoreRecords, Tool.RestoreRecords]);
     expect(server.restoreBatches.map((batch) => [batch.records.length, batch.isLastBatch])).toEqual([
       [RESTORE_BATCH_MAX_RECORDS, false],
       [RECORDS.length - RESTORE_BATCH_MAX_RECORDS, true],
@@ -268,6 +268,6 @@ describe('akasha import --from-export', () => {
     await writeExport({ records: [BOX, { ...SOURCE, surprise: 1 }], withMedia: false });
     const server = createFakeImportServer({});
     await expect(executeRestore({ server })).rejects.toThrow();
-    expect(server.calls).toEqual([]);
+    expect(server.brain.calls).toEqual([]);
   });
 });

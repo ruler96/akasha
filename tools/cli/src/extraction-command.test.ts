@@ -82,7 +82,7 @@ describe('akasha extraction', () => {
     });
     expect(report.items).toHaveLength(PAGED_HELD_COUNT);
     expect(report.counts.held).toBe(PAGED_HELD_COUNT);
-    expect(server.calls.filter((call) => call.name === Tool.ExtractionStatus)).toHaveLength(2);
+    expect(server.brain.calls.filter((call) => call.tool === Tool.ExtractionStatus)).toHaveLength(2);
   });
 
   it('reports the items read against the total while it pages', async () => {
@@ -193,6 +193,6 @@ describe('akasha extraction', () => {
       progress: SILENT_PROGRESS,
     });
     expect(report).toEqual({ retried: 1 });
-    expect(server.calls.filter((call) => call.name === Tool.ExtractionRetryFailed)).toHaveLength(1);
+    expect(server.brain.calls.filter((call) => call.tool === Tool.ExtractionRetryFailed)).toHaveLength(1);
   });
 });

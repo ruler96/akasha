@@ -174,7 +174,7 @@ async function executeImport({
 }
 
 function importCalls({ server }: { server: FakeImportServer }): number[] {
-  return server.calls.filter((call) => call.name === Tool.ImportSources).map((call) => call.itemCount);
+  return server.brain.calls.filter((call) => call.tool === Tool.ImportSources).map((call) => (call.arguments.items as unknown[]).length);
 }
 
 describe('akasha import command line', () => {
@@ -289,7 +289,7 @@ describe('akasha import --plan', () => {
     await writePlan({ lines: [...verified, lineOf({ reference: 'quiet', text: `quiet${text}` })] });
     const server = createFakeImportServer({});
     await expect(executeImport({ server, maxVerifyUsd: 0.04 })).rejects.toThrow('above --max-verify-usd 0.04; nothing was sent');
-    expect(server.calls).toEqual([]);
+    expect(server.brain.calls).toEqual([]);
     expect(await fileSystem.listNames({ path: workspace })).toEqual(['plan.jsonl']);
     const preparation = await prepareImport({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
@@ -326,7 +326,7 @@ describe('akasha import --plan', () => {
     expect(report).toMatchObject({ alreadyDone: IMPORT_BATCH_MAX_ITEMS, created: 5 });
     const nothing = createFakeImportServer({});
     expect(await executeImport({ server: nothing })).toMatchObject({ alreadyDone: IMPORT_BATCH_MAX_ITEMS + 5, batches: 0 });
-    expect(nothing.calls).toEqual([]);
+    expect(nothing.brain.calls).toEqual([]);
   });
 
   it('creates the missing boxes before the items, reports the different ones and changes nothing else', async () => {
@@ -356,11 +356,11 @@ describe('akasha import --plan', () => {
     );
     expect(first.boxes.get('family')).toEqual(family);
     expect(first.boxes.get('vault')).toEqual(existing);
-    expect(first.calls.map((call) => call.name)).toEqual([Tool.ListBoxes, Tool.CreateBox, Tool.ImportSources]);
+    expect(first.brain.calls.map((call) => call.tool)).toEqual([Tool.ListBoxes, Tool.CreateBox, Tool.ImportSources]);
     await writePlan({ lines: [lineOf({ reference: 'b' })] });
     const again = createFakeImportServer({ existingBoxes: [...first.boxes.values()] });
     expect(await executeImport({ server: again, boxes: [family, vault] as BoxDefinition[] })).toMatchObject({ boxesCreated: [] });
-    expect(again.calls.map((call) => call.name)).toEqual([Tool.ListBoxes, Tool.ImportSources]);
+    expect(again.brain.calls.map((call) => call.tool)).toEqual([Tool.ListBoxes, Tool.ImportSources]);
   });
 
   it('resends an item the floor lifted above its box to the suggested box and records the move', async () => {
@@ -574,14 +574,14 @@ describe('akasha import of oversized text and renditions', () => {
     const failed = await executeImport({ server, preparer: speechPreparer(renditions, [VIDEO_SHA]) });
     expect(failed).toMatchObject({ created: 1, attached: 0 });
     expect(failed.renditionFailures).toEqual([{ sha256: VIDEO_SHA, reason: expect.stringContaining('failed on media') }]);
-    const callsBefore = server.calls.length;
+    const callsBefore = server.brain.calls.length;
     const backfilled = await executeImport({ server, preparer: speechPreparer(renditions) });
-    expect(server.calls.slice(callsBefore).map((call) => call.name)).toEqual([Tool.AttachMedia]);
+    expect(server.brain.calls.slice(callsBefore).map((call) => call.tool)).toEqual([Tool.AttachMedia]);
     expect(backfilled).toMatchObject({ created: 0, alreadyDone: 1, attachable: 1, attached: 1, renditionFailures: [] });
     expect(server.linked.get(VIDEO_REFERENCE)).toEqual(new Set([VIDEO_SHA, SPEECH_SHA]));
-    const callsAfterBackfill = server.calls.length;
+    const callsAfterBackfill = server.brain.calls.length;
     expect(await executeImport({ server, preparer: speechPreparer(renditions) })).toMatchObject({ attachable: 0, attached: 0 });
-    expect(server.calls.slice(callsAfterBackfill)).toEqual([]);
+    expect(server.brain.calls.slice(callsAfterBackfill)).toEqual([]);
   });
 
   it('stops naming the tool when ffmpeg is missing, then finishes once it is installed', async () => {
@@ -605,7 +605,7 @@ describe('akasha import of oversized text and renditions', () => {
     const server = createFakeImportServer({});
     expect(await executeImport({ server, preparer: speechPreparer(new Map([[pdfSha, pages]])) })).toMatchObject({ attached: 1 });
     expect(server.linked.get('scan:letter')?.size).toBe(PAGE_COUNT + 1);
-    expect(server.calls.filter((call) => call.name === Tool.AttachMedia)).toHaveLength(1);
+    expect(server.brain.calls.filter((call) => call.tool === Tool.AttachMedia)).toHaveLength(1);
   });
 
   it('reports every plan line the server would refuse, by number and field, before anything is sent', async () => {
@@ -685,7 +685,7 @@ describe('akasha import with the server preparing media', () => {
       prepareLocally: true,
       localPreparer: local.preparer,
     });
-    expect(server.calls.map((call) => call.name)).not.toContain(Tool.ExtractionStatus);
+    expect(server.brain.calls.map((call) => call.tool)).not.toContain(Tool.ExtractionStatus);
     await executeImport({ server, preparer });
     expect(local.calls).toEqual([VIDEO_SHA]);
     expect(server.media.has(SPEECH_SHA)).toBe(true);

@@ -4,7 +4,6 @@ import {
   AuthenticationExpiredError,
   AttachmentOutcome,
   ToolRefusedError,
-  type BrainConnection,
   IMPORT_DUPLICATE_REASON,
   ImportOutcome,
   MEDIA_ATTENTION_LIST_LIMIT,
@@ -18,12 +17,9 @@ import { NEVER_ABORTED_SIGNAL } from '../../src/constants';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
 import { answeredResponseOf, toolRequestOf, type ToolRequest } from './tool-envelope';
 
-type FakeImportCall = { name: string; itemCount: number };
-
 export type FakeImportServer = {
   fetcher: Fetcher;
-  brain: BrainConnection;
-  calls: FakeImportCall[];
+  brain: ReturnType<typeof createFakeBrainConnection>;
   boxes: Map<string, Record<string, unknown>>;
   itemBoxes: Map<string, string>;
   references: Map<string, string>;
@@ -98,7 +94,6 @@ export function createFakeImportServer({
   let pendingFailure = failPartNumberOnce;
   const partUploads: number[] = [];
   const uploads = new Map<string, { mime: string; parts: Map<number, Buffer> }>();
-  const calls: FakeImportCall[] = [];
   const references = new Map<string, string>();
   const restoreBatches: FakeImportServer['restoreBatches'] = [];
   const media: FakeImportServer['media'] = new Map();
@@ -166,14 +161,8 @@ export function createFakeImportServer({
     if (delayMilliseconds > 0) await nodePauseOf()({ milliseconds: delayMilliseconds, signal: NEVER_ABORTED_SIGNAL });
   }
 
-  function recordCall({ name, toolArguments }: ToolRequest): void {
-    const items = Array.isArray(toolArguments.items) ? toolArguments.items : [];
-    const records = Array.isArray(toolArguments.records) ? toolArguments.records : [];
-    calls.push({ name, itemCount: items.length + records.length });
-  }
-
   function isExpired({ name }: { name: string }): boolean {
-    const toolCalls = calls.filter((call) => call.name === name).length;
+    const toolCalls = brain.calls.filter((call) => call.tool === name).length;
     return expireAfterBatches !== null && EXPIRING_TOOLS.includes(name) && toolCalls > expireAfterBatches;
   }
 
@@ -234,11 +223,12 @@ export function createFakeImportServer({
   }
 
   async function answerTextOf(request: ToolRequest): Promise<string> {
-    recordCall(request);
     await pauseOf();
     if (isExpired({ name: request.name })) throw new AuthenticationExpiredError();
     return toolAnswerOf(request);
   }
+
+  const brain = createFakeBrainConnection({ answerTextOf });
 
   const fetcher: Fetcher = async (input, init) => {
     answered += 1;
@@ -283,15 +273,16 @@ export function createFakeImportServer({
       media.set(sha256, { mime: String(headers.get('content-type')), size: bytes.length, authorization: headers.get('authorization') });
       return Response.json({ sha256, size: bytes.length });
     }
-    const request = toolRequestOf({ init });
-    recordCall(request);
-    if (isExpired({ name: request.name })) return new Response('expired', { status: UNAUTHORIZED });
-    return answeredResponseOf({ answerTextOf: toolAnswerOf, request });
+    try {
+      return await answeredResponseOf({ answerTextOf: brain.callToolText, request: toolRequestOf({ init }) });
+    } catch (error) {
+      if (!(error instanceof AuthenticationExpiredError)) throw error;
+      return new Response('expired', { status: UNAUTHORIZED });
+    }
   };
   return {
     fetcher,
-    brain: createFakeBrainConnection({ answerTextOf }),
-    calls,
+    brain,
     boxes,
     itemBoxes,
     references,
