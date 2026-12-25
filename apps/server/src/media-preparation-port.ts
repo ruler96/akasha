@@ -19,6 +19,7 @@ export type PreparationStatus = {
 export class TransientPreparationError extends Error {}
 
 export interface MediaPreparationPort {
+  readonly isAvailable: boolean;
   upload(input: { instance: PreparationInstance; offset: number; mime: string; bytes: ArrayBuffer }): Promise<{ receivedBytes: number }>;
   start(input: { instance: PreparationInstance; mime: string; size: number; extractText: boolean; fromPage: number }): Promise<void>;
   status(input: { instance: PreparationInstance }): Promise<PreparationStatus | null>;
@@ -36,14 +37,3 @@ export type PreparationRequester = {
     headers?: HeadersInit;
   }) => Promise<Response>;
 };
-
-export function mediaPreparationPortOf<Namespace>({
-  namespace,
-  bindPort,
-}: {
-  namespace: Namespace | undefined;
-  bindPort: (input: { namespace: Namespace }) => MediaPreparationPort;
-}): MediaPreparationPort | null {
-  if (namespace === undefined) return null;
-  return bindPort({ namespace });
-}

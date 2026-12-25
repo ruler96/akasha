@@ -1,3 +1,4 @@
+import { unavailablePreparationOf } from './adapters/unavailable-preparation';
 import {
   AgentRole,
   Domain,
@@ -122,7 +123,7 @@ describe('media alarm', () => {
     const { extractor, calls } = recordingExtractor();
 
     armSourceEmbedder({ embedder: FAILING_EMBEDDER });
-    armMediaAlarm({ dependencies: { extractor, port: null } });
+    armMediaAlarm({ dependencies: { extractor, port: unavailablePreparationOf() } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);
@@ -134,7 +135,7 @@ describe('media alarm', () => {
     const sha256 = await storeImage({ owner });
     const { extractor, calls } = recordingExtractor();
 
-    armMediaAlarm({ dependencies: { extractor, port: null } });
+    armMediaAlarm({ dependencies: { extractor, port: unavailablePreparationOf() } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);
