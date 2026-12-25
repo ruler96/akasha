@@ -2,15 +2,18 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DIRECTORY_PREFIX, RATE_LIMIT_WINDOWS_SPANNED, SERVER_ORIGIN, SERVER_WRANGLER_CONFIG, TOKEN_LIMITER_PATTERN } from './constants';
+import { parse } from 'smol-toml';
+import { DIRECTORY_PREFIX, RATE_LIMIT_WINDOWS_SPANNED, SERVER_ORIGIN, SERVER_WRANGLER_CONFIG, TOKEN_LIMITER_NAME } from './constants';
 import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const TOKEN_ROUTE = '/token';
+type WranglerRatelimit = { name: string; simple: { limit: number } };
+
 async function tokenRequestsPerWindow(): Promise<number> {
-  const config = await readFile(SERVER_WRANGLER_CONFIG, 'utf8');
-  const match = TOKEN_LIMITER_PATTERN.exec(config);
-  if (match === null) throw new Error('TOKEN_LIMITER has no simple limit in the server wrangler.toml');
-  return Number(match[1]);
+  const config = parse(await readFile(SERVER_WRANGLER_CONFIG, 'utf8')) as { ratelimits: WranglerRatelimit[] };
+  const tokenLimiter = config.ratelimits.find((binding) => binding.name === TOKEN_LIMITER_NAME);
+  if (tokenLimiter === undefined) throw new Error(`${TOKEN_LIMITER_NAME} has no ratelimits entry in the server wrangler.toml`);
+  return tokenLimiter.simple.limit;
 }
 
 const FLOOD_ATTEMPTS = RATE_LIMIT_WINDOWS_SPANNED * (await tokenRequestsPerWindow()) + 1;

@@ -29,7 +29,7 @@ export const PASSKEY_HOLDER_NAME = 'E2E Owner';
 export const BROWSER_CHANNEL = 'chrome';
 export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';
 export const SERVER_WRANGLER_CONFIG = fileURLToPath(new URL('../../../apps/server/wrangler.toml', import.meta.url));
-export const TOKEN_LIMITER_PATTERN = /name = "TOKEN_LIMITER"\s+namespace_id = "\d+"\s+simple = \{ limit = (\d+)/;
+export const TOKEN_LIMITER_NAME = 'TOKEN_LIMITER';
 export const RATE_LIMIT_WINDOWS_SPANNED = 2;
 export const EVENT_DATA_PREFIX = 'data: ';
 export const EVENT_STREAM_TYPE = 'text/event-stream';
