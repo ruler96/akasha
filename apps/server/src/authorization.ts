@@ -10,7 +10,6 @@ import {
   type OAuthProviderPort,
   type Random,
 } from '@akasha/core';
-import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
@@ -28,6 +27,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
 import type { ServerPorts } from './server-ports';
+import { utf8OfBase64Url } from './base64-url';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
@@ -201,7 +201,7 @@ async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: 
   if (passkey === null) return refusal();
   if (passkey.ownerSuspendedAt !== null) return refusal();
   const { userHandle } = body.response.response;
-  const isOtherOwnerHandle = userHandle !== undefined && isoBase64URL.toUTF8String(userHandle) !== passkey.ownerId;
+  const isOtherOwnerHandle = userHandle !== undefined && utf8OfBase64Url({ text: userHandle }) !== passkey.ownerId;
   if (isOtherOwnerHandle) return refusal();
   const counter = await verifyAuthentication({
     publicOrigin: ports.publicOrigin,
