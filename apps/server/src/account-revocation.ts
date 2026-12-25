@@ -1,11 +1,14 @@
 import { PasskeyRevocation, type AccountCapabilityPort } from './capabilities';
 
-export type AccountRevocationPort = Pick<AccountCapabilityPort, 'grantIds' | 'revokeGrants' | 'passkeyCredentialIds' | 'deletePasskey'>;
+export type AccountRevocationPort = Pick<
+  AccountCapabilityPort,
+  'grantIds' | 'allGrantIds' | 'revokeGrants' | 'passkeyCredentialIds' | 'deletePasskey'
+>;
 
 const SOLE_PASSKEY_COUNT = 1;
 
 async function revokeEveryGrantOf({ account }: { account: AccountRevocationPort }): Promise<void> {
-  await account.revokeGrants({ grantIds: await account.grantIds() });
+  await account.revokeGrants({ grantIds: await account.allGrantIds() });
 }
 
 export async function revokeConnectionOf({ account, grantId }: { account: AccountRevocationPort; grantId: string }): Promise<boolean> {

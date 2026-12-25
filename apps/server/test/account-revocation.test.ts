@@ -17,6 +17,10 @@ function fakeAccountOf({
       calls.push('grantIds');
       return grantIds;
     },
+    allGrantIds: async () => {
+      calls.push('allGrantIds');
+      return grantIds;
+    },
     revokeGrants: async ({ grantIds: revoked }) => {
       calls.push(`revoke:${revoked.join(',')}`);
     },
@@ -65,7 +69,7 @@ describe('revokePasskeyOf', () => {
   it('revokes every grant before and after deleting the matched passkey', async () => {
     const { account, calls } = fakeAccountOf({ grantIds: ['g1', 'g2'], credentialIds: ['abc123', 'def456'] });
     expect(await revokePasskeyOf({ account, credentialIdPrefix: 'abc' })).toBe(PasskeyRevocation.Revoked);
-    expect(calls).toEqual(['grantIds', 'revoke:g1,g2', 'delete:abc123', 'grantIds', 'revoke:g1,g2']);
+    expect(calls).toEqual(['allGrantIds', 'revoke:g1,g2', 'delete:abc123', 'allGrantIds', 'revoke:g1,g2']);
   });
 
   it('reports the last passkey when the directory does not delete it', async () => {

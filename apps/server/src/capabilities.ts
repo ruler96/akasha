@@ -30,6 +30,7 @@ export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; la
 export type AccountCapabilityPort = {
   listConnections: () => Promise<Connection[]>;
   grantIds: () => Promise<string[]>;
+  allGrantIds: () => Promise<string[]>;
   revokeGrants: ({ grantIds }: { grantIds: string[] }) => Promise<void>;
   setUserLocale: ({ locale, timeZone }: { locale: string; timeZone: string }) => Promise<void>;
   setEdgeExtractionCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
