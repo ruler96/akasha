@@ -1,11 +1,11 @@
-import { appendFile, chmod, mkdir, readFile, rename, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from './auth-constants';
-import { outputTemplateOf, OutputTextKey } from '@akasha/core';
+import { outputTemplateOf, OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
 import { errorTextOf } from './command-failure';
 import { isMissingFile } from './file-errors';
-import { homeDirectoryOf } from './session-lock';
+import { homeDirectoryOrFailure } from './session-lock';
+import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import type { HomeDirectory } from '@akasha/core';
 
 export enum LockState {
   Held = 'held',
@@ -38,9 +38,9 @@ export type SessionLog = {
 const JSON_LINE_END = '\n';
 const ROTATED_SUFFIX = '.1';
 
-async function rotateWhenOver({ path, maxBytes }: { path: string; maxBytes: number }): Promise<void> {
-  const { size } = await stat(path);
-  if (size > maxBytes) await rename(path, `${path}${ROTATED_SUFFIX}`);
+async function rotateWhenOver({ path, maxBytes, fileSystem }: { path: string; maxBytes: number; fileSystem: FileSystem }): Promise<void> {
+  const { size } = await fileSystem.statOf({ path });
+  if (size > maxBytes) await fileSystem.rename({ from: path, to: `${path}${ROTATED_SUFFIX}` });
 }
 
 export function createSessionLog({
@@ -48,24 +48,32 @@ export function createSessionLog({
   pid,
   command,
   clock,
+  fileSystem,
   maxBytes = SESSION_LOG_MAX_BYTES,
 }: {
   path: string;
   pid: number;
   command: string;
   clock: () => number;
+  fileSystem: FileSystem;
   maxBytes?: number;
 }): SessionLog {
   return {
     async append(facts) {
-      await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
+      await fileSystem.makeDirectory({ path: dirname(path), mode: DIRECTORY_MODE });
       const line = JSON.stringify({ at: new Date(clock()).toISOString(), pid, command, ...facts });
-      await appendFile(path, `${line}${JSON_LINE_END}`, { mode: FILE_MODE });
-      await chmod(path, FILE_MODE);
-      await rotateWhenOver({ path, maxBytes });
+      await fileSystem.writeText({
+        path,
+        text: `${line}${JSON_LINE_END}`,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Append,
+        symlinkPolicy: SymlinkPolicy.Follow,
+      });
+      await fileSystem.setMode({ path, mode: FILE_MODE });
+      await rotateWhenOver({ path, maxBytes, fileSystem });
     },
     async tail({ lines }) {
-      const text = await readFile(path, 'utf8').catch((error: unknown) => {
+      const text = await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow }).catch((error: unknown) => {
         if (isMissingFile({ error })) return '';
         throw error;
       });
@@ -97,20 +105,39 @@ export function reportingFailures({
   };
 }
 
-function processSessionLogOf({ clock }: { clock: () => number }): SessionLog {
+function processSessionLogOf({
+  clock,
+  fileSystem,
+  homeDirectory,
+}: {
+  clock: () => number;
+  fileSystem: FileSystem;
+  homeDirectory: HomeDirectory;
+}): SessionLog {
   return createSessionLog({
-    path: join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
+    path: join(homeDirectoryOrFailure({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
     pid: process.pid,
     command: process.argv.slice(2, 3).join(''),
     clock,
+    fileSystem,
   });
 }
 
-export function createProcessSessionLog({ clock, locale }: { clock: () => number; locale: string }): SessionLog {
+export function createProcessSessionLog({
+  clock,
+  locale,
+  fileSystem,
+  homeDirectory,
+}: {
+  clock: () => number;
+  locale: string;
+  fileSystem: FileSystem;
+  homeDirectory: HomeDirectory;
+}): SessionLog {
   return reportingFailures({
     log: {
-      append: async (facts) => processSessionLogOf({ clock }).append(facts),
-      tail: async (target) => processSessionLogOf({ clock }).tail(target),
+      append: async (facts) => processSessionLogOf({ clock, fileSystem, homeDirectory }).append(facts),
+      tail: async (target) => processSessionLogOf({ clock, fileSystem, homeDirectory }).tail(target),
     },
     report: (message) => process.stderr.write(`${message}\n`),
     locale,

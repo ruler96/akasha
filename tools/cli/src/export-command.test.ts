@@ -1,17 +1,23 @@
 import { EnvironmentVariable, recordsOfKind, type Fetcher, type ExportedRecord } from '@akasha/client';
 import { createHash } from 'node:crypto';
-import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  AuthenticationExpiredError,
   CURRENT_EXPORT_FORMAT,
   ExportRecordKind,
   MediaPreparationStatus,
   MediaRenderer,
   OUTPUT_TOO_LARGE_TEXT,
   OutputTextKey,
+  SymlinkPolicy,
+  systemClock,
+  ToolRefusedError,
+  WriteDisposition,
+  type FileSystem,
+  DIRECTORY_MODE,
+  FILE_MODE,
 } from '@akasha/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { Command, EXPORT_PAGE_LIMIT, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
@@ -19,6 +25,13 @@ import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from '../
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 import { sessionFromEnvironment } from './session';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { createFakeBrainConnection } from '@akasha/core/test-support';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
+
+type WriteTextRequest = Parameters<FileSystem['writeText']>[0];
+type ModeRequest = Parameters<FileSystem['setMode']>[0];
+type DirectoryRequest = Parameters<FileSystem['makeDirectory']>[0];
 
 const FORMAT_LINE_COUNT = 1;
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
@@ -31,36 +44,103 @@ const EXPORTED_FILES = [
   'vault/2026-12-02-vault-memo.md',
   'work-personal/2026-11-30-roadmap-review-q1.md',
 ];
-const FILE_PERMISSIONS = 0o600;
-const DIRECTORY_PERMISSIONS = 0o700;
-const PERMISSION_MASK = 0o777;
+const WORKSPACE_PATH = '/akasha-export-workspace';
 
+let fileSystem: FileSystem;
+let writeRequests: WriteTextRequest[] = [];
+let modeRequests: ModeRequest[] = [];
+let directoryRequests: DirectoryRequest[] = [];
 let workspace: string;
 let target: string;
 
 beforeEach(async () => {
-  workspace = await mkdtemp(join(tmpdir(), 'akasha-cli-'));
+  writeRequests = [];
+  modeRequests = [];
+  directoryRequests = [];
+  fileSystem = recordingFileSystemOf({ fileSystem: createFakeFileSystem({ clock: systemClock.now }) });
+  workspace = WORKSPACE_PATH;
   target = join(workspace, 'export');
+  await fileSystem.makeDirectory({ path: workspace, mode: DIRECTORY_MODE });
 });
 
-afterEach(async () => {
-  await rm(workspace, { recursive: true, force: true });
-});
-
-async function filesUnder({ directory }: { directory: string }): Promise<string[]> {
-  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
-  return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(directory.length + 1));
+function recordingFileSystemOf({ fileSystem }: { fileSystem: FileSystem }): FileSystem {
+  return {
+    ...fileSystem,
+    writeText: async (request) => {
+      writeRequests.push(request);
+      return fileSystem.writeText(request);
+    },
+    setMode: async (request) => {
+      modeRequests.push(request);
+      return fileSystem.setMode(request);
+    },
+    makeDirectory: async (request) => {
+      directoryRequests.push(request);
+      return fileSystem.makeDirectory(request);
+    },
+  };
 }
 
-async function permissionsOf({ path }: { path: string }): Promise<number> {
-  return (await stat(path)).mode & PERMISSION_MASK;
+async function readTextOf({ path }: { path: string }): Promise<string> {
+  return fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
+}
+
+async function bytesOf({ path }: { path: string }): Promise<Buffer> {
+  return Buffer.from(await readTextOf({ path }), 'utf8');
+}
+
+async function writeTextOf({ path, text }: { path: string; text: string }): Promise<void> {
+  await fileSystem.writeText({
+    path,
+    text,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Refuse,
+  });
+}
+
+async function appendTextOf({ path, text }: { path: string; text: string }): Promise<void> {
+  await fileSystem.writeText({
+    path,
+    text,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Append,
+    symlinkPolicy: SymlinkPolicy.Refuse,
+  });
+}
+
+async function listNamesOf({ path }: { path: string }): Promise<string[]> {
+  return fileSystem.listNames({ path });
+}
+
+async function isDirectoryOf({ path }: { path: string }): Promise<boolean> {
+  return fileSystem.listNames({ path }).then(
+    () => true,
+    () => false,
+  );
+}
+
+async function filesUnder({ directory }: { directory: string }): Promise<string[]> {
+  const names = await listNamesOf({ path: directory });
+  const nested = await Promise.all(
+    names.map(async (name) => {
+      const path = join(directory, name);
+      if (await isDirectoryOf({ path })) return (await filesUnder({ directory: path })).map((child) => join(name, child));
+      return [name];
+    }),
+  );
+  return nested.flat();
 }
 
 async function exportBrain({ force = false }: { force?: boolean } = {}): Promise<Manifest> {
+  const server = createFakeServer({});
   return runExport({
     session: SESSION,
-    fetcher: createFakeServer({}).fetcher,
+    fetcher: server.fetcher,
+    brain: server.brain,
     directory: target,
+    fileSystem,
+    digest: SHA256_RECORD_DIGEST,
     force,
     withMedia: false,
     resume: false,
@@ -71,16 +151,21 @@ async function exportBrain({ force = false }: { force?: boolean } = {}): Promise
 async function runUntilRequest({ requestNumber, resume }: { requestNumber: number; resume: boolean }): Promise<void> {
   const server = createFakeServer({});
   let requestCount = 0;
-  const failsOnRequest: Fetcher = async (input, init) => {
-    requestCount += 1;
-    if (requestCount === requestNumber) throw new Error('connection reset');
-    return server.fetcher(input, init);
-  };
+  const failsOnRequest = createFakeBrainConnection({
+    answerTextOf: async (request) => {
+      requestCount += 1;
+      if (requestCount === requestNumber) throw new Error('connection reset');
+      return server.brain.callToolText(request);
+    },
+  });
   await expect(
     runExport({
       session: SESSION,
-      fetcher: failsOnRequest,
+      fetcher: server.fetcher,
+      brain: failsOnRequest,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume,
@@ -104,7 +189,7 @@ describe('akasha export', () => {
 
   it('renders a source with its frontmatter, text, facts and relationships', async () => {
     await exportBrain();
-    const document = await readFile(join(target, 'work-personal/2026-11-30-roadmap-review-q1.md'), 'utf8');
+    const document = await readTextOf({ path: join(target, 'work-personal/2026-11-30-roadmap-review-q1.md') });
     expect(document).toContain('source_id: "source-roadmap-0001"');
     expect(document).toContain(`content_hash: "${'a'.repeat(64)}"`);
     expect(document).toContain('occurred_at: "2026-11-30"');
@@ -122,7 +207,7 @@ describe('akasha export', () => {
 
   it('marks a restricted box and dates a source without an event date by its ingestion', async () => {
     await exportBrain();
-    const document = await readFile(join(target, 'vault/2026-12-02-vault-memo.md'), 'utf8');
+    const document = await readTextOf({ path: join(target, 'vault/2026-12-02-vault-memo.md') });
     expect(document).toContain('restricted: true');
     expect(document).toContain('occurred_at: null');
     expect(document).toContain('url: "https://example.com/memo"');
@@ -130,7 +215,7 @@ describe('akasha export', () => {
 
   it('renders an entity with its aliases, facts, relationships and commitments', async () => {
     await exportBrain();
-    const document = await readFile(join(target, 'entities/work-personal/marta-dias.md'), 'utf8');
+    const document = await readTextOf({ path: join(target, 'entities/work-personal/marta-dias.md') });
     expect(document).toContain('aliases: ["Marta"]');
     expect(document).toContain('# Marta Dias');
     expect(document).toContain('role = product lead');
@@ -140,14 +225,14 @@ describe('akasha export', () => {
 
   it('writes a manifest whose counts equal the record counts and whose hashes match the files', async () => {
     await exportBrain();
-    const manifest = JSON.parse(await readFile(join(target, ExportFileName.Manifest), 'utf8')) as Manifest;
+    const manifest = JSON.parse(await readTextOf({ path: join(target, ExportFileName.Manifest) })) as Manifest;
     expect(manifest.counts).toEqual(countsOf({ records: FAKE_RECORDS }));
-    const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
+    const rawLines = (await readTextOf({ path: join(target, ExportFileName.Records) })).trim().split('\n');
     expect(rawLines).toHaveLength(FAKE_RECORDS.length + FORMAT_LINE_COUNT);
     expect(Object.values(manifest.counts).reduce((sum, total) => sum + total, 0)).toBe(rawLines.length - FORMAT_LINE_COUNT);
     expect(manifest.files.map((file) => file.path)).toContain(ExportFileName.Records);
     for (const file of manifest.files) {
-      const content = await readFile(join(target, file.path));
+      const content = await bytesOf({ path: join(target, file.path) });
       expect(createHash('sha256').update(content).digest('hex')).toBe(file.sha256);
       expect(content.length).toBe(file.bytes);
     }
@@ -155,7 +240,7 @@ describe('akasha export', () => {
 
   it('keeps the raw records lossless and in order', async () => {
     await exportBrain();
-    const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
+    const rawLines = (await readTextOf({ path: join(target, ExportFileName.Records) })).trim().split('\n');
     expect(rawLines.map((line) => JSON.parse(line))).toEqual([CURRENT_EXPORT_FORMAT, ...FAKE_RECORDS]);
   });
 
@@ -174,58 +259,66 @@ describe('akasha export', () => {
     };
     const rendition: ExportedRecord = { record: ExportRecordKind.MediaRendition, originalSha256, renditionSha256: 'b'.repeat(64) };
     const records = [...FAKE_RECORDS, preparation, rendition];
+    const server = createFakeServer({ records });
     const manifest = await runExport({
       session: SESSION,
-      fetcher: createFakeServer({ records }).fetcher,
+      fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: false,
       progress: SILENT_PROGRESS,
     });
-    const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
+    const rawLines = (await readTextOf({ path: join(target, ExportFileName.Records) })).trim().split('\n');
     expect(rawLines.map((line) => JSON.parse(line))).toEqual([CURRENT_EXPORT_FORMAT, ...records]);
     expect(manifest.counts).toMatchObject({ [ExportRecordKind.MediaPreparation]: 1, [ExportRecordKind.MediaRendition]: 1 });
   });
 
-  it('pages through the server with the bearer token and the cursor it was given', async () => {
+  it('pages through the server with the cursor it was given', async () => {
     const server = createFakeServer({});
     await runExport({
       session: SESSION,
       fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: false,
       progress: SILENT_PROGRESS,
     });
-    expect(server.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
-    server.requests.forEach((request) => expect(request.authorization).toBe(`Bearer ${TOKEN}`));
+    expect(server.brain.calls.map((call) => call.arguments.cursor)).toEqual([undefined, '4', '8', '12']);
   });
 
-  it('sets 600 on every file and 700 on every directory', async () => {
+  it('asks the port for 600 on every file and 700 on every directory', async () => {
     await exportBrain();
-    const files = await filesUnder({ directory: target });
-    for (const file of files) expect(await permissionsOf({ path: join(target, file) })).toBe(FILE_PERMISSIONS);
-    const directories = ['', 'entities', 'entities/work-personal', 'vault', 'work-personal'];
-    for (const directory of directories) expect(await permissionsOf({ path: join(target, directory) })).toBe(DIRECTORY_PERMISSIONS);
+    expect(writeRequests.length).toBeGreaterThan(0);
+    expect(writeRequests.every((request) => request.mode === FILE_MODE)).toBe(true);
+    const ownedDirectoryRequests = directoryRequests.filter((request) => request.mode !== null);
+    expect(ownedDirectoryRequests.length).toBeGreaterThan(0);
+    expect(ownedDirectoryRequests.every((request) => request.mode === DIRECTORY_MODE)).toBe(true);
+    expect(modeRequests.every((request) => request.mode === FILE_MODE || request.mode === DIRECTORY_MODE)).toBe(true);
   });
 
   it('refuses a non-empty directory without --force and leaves it untouched', async () => {
-    await mkdir(target);
-    await writeFile(join(target, 'keep.txt'), 'mine');
+    await fileSystem.makeDirectory({ path: target, mode: null });
+    await writeTextOf({ path: join(target, 'keep.txt'), text: 'mine' });
     await expect(exportBrain()).rejects.toThrow('is not empty');
-    expect(await readdir(target)).toEqual(['keep.txt']);
-    expect((await readdir(workspace)).filter((name) => name.startsWith('.akasha-export-'))).toEqual([]);
+    expect(await listNamesOf({ path: target })).toEqual(['keep.txt']);
+    expect((await listNamesOf({ path: workspace })).filter((name) => name.startsWith('.akasha-export-'))).toEqual([]);
   });
 
   it('replaces a non-empty directory with --force and accepts an empty one', async () => {
-    await mkdir(target);
-    await writeFile(join(target, 'old.txt'), 'old');
+    await fileSystem.makeDirectory({ path: target, mode: null });
+    await writeTextOf({ path: join(target, 'old.txt'), text: 'old' });
     await exportBrain({ force: true });
     expect(await filesUnder({ directory: target })).not.toContain('old.txt');
-    await rm(target, { recursive: true });
-    await mkdir(target);
+    await fileSystem.removeTree({ path: target });
+    await fileSystem.makeDirectory({ path: target, mode: null });
     await expect(exportBrain()).resolves.toBeDefined();
   });
 
@@ -235,32 +328,38 @@ describe('akasha export', () => {
       runExport({
         session: SESSION,
         fetcher: server.fetcher,
+        brain: server.brain,
         directory: target,
+        fileSystem,
+        digest: SHA256_RECORD_DIGEST,
         force: false,
         withMedia: false,
         resume: false,
         progress: SILENT_PROGRESS,
       }),
     ).rejects.toThrow('incomplete');
-    expect(await readdir(workspace)).toEqual([]);
+    expect(await listNamesOf({ path: workspace })).toEqual([]);
   });
 
   it('keeps every page it received on disk and resumes from the last one after a failed page', async () => {
     await runUntilRequest({ requestNumber: 2, resume: false });
-    expect(await readdir(workspace)).toEqual([PARTIAL_NAME]);
+    expect(await listNamesOf({ path: workspace })).toEqual([PARTIAL_NAME]);
     const resumed = createFakeServer({});
     await runExport({
       session: SESSION,
       fetcher: resumed.fetcher,
+      brain: resumed.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: true,
       progress: SILENT_PROGRESS,
     });
-    expect(resumed.requests.map((request) => request.cursor)).toEqual(['4', '8', '12']);
+    expect(resumed.brain.calls.map((call) => call.arguments.cursor)).toEqual(['4', '8', '12']);
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
-    expect(await readdir(workspace)).toEqual(['export']);
+    expect(await listNamesOf({ path: workspace })).toEqual(['export']);
   });
 
   it('starts over and removes an earlier partial file when it is not asked to resume', async () => {
@@ -269,25 +368,31 @@ describe('akasha export', () => {
     await runExport({
       session: SESSION,
       fetcher: fresh.fetcher,
+      brain: fresh.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: false,
       progress: SILENT_PROGRESS,
     });
-    expect(fresh.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
-    expect(await readdir(workspace)).toEqual(['export']);
+    expect(fresh.brain.calls.map((call) => call.arguments.cursor)).toEqual([undefined, '4', '8', '12']);
+    expect(await listNamesOf({ path: workspace })).toEqual(['export']);
   });
 
   it('repairs a torn last line so that the next resume reads every page it wrote', async () => {
     await runUntilRequest({ requestNumber: 2, resume: false });
-    await appendFile(join(workspace, PARTIAL_NAME), '{"records":[');
+    await appendTextOf({ path: join(workspace, PARTIAL_NAME), text: '{"records":[' });
     await runUntilRequest({ requestNumber: 2, resume: true });
     const resumed = createFakeServer({});
     await runExport({
       session: SESSION,
       fetcher: resumed.fetcher,
+      brain: resumed.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: true,
@@ -302,23 +407,30 @@ describe('akasha export', () => {
     await runExport({
       session: SESSION,
       fetcher: resumed.fetcher,
+      brain: resumed.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: true,
       progress: SILENT_PROGRESS,
     });
-    expect(resumed.requests.map((request) => request.cursor)).toEqual(['12']);
+    expect(resumed.brain.calls.map((call) => call.arguments.cursor)).toEqual(['12']);
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
   });
 
   it('refuses a partial file it cannot read without echoing its content', async () => {
     await runUntilRequest({ requestNumber: 2, resume: false });
-    await appendFile(join(workspace, PARTIAL_NAME), '{"records":[{"sha256":"secret-note-text"}]}\n');
+    await appendTextOf({ path: join(workspace, PARTIAL_NAME), text: '{"records":[{"sha256":"secret-note-text"}]}\n' });
+    const server = createFakeServer({});
     const error = await runExport({
       session: SESSION,
-      fetcher: createFakeServer({}).fetcher,
+      fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: true,
@@ -337,39 +449,35 @@ describe('akasha export', () => {
     await runExport({
       session: SESSION,
       fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: false,
       progress: SILENT_PROGRESS,
     });
-    expect(await readdir(workspace)).toEqual(['export']);
+    expect(await listNamesOf({ path: workspace })).toEqual(['export']);
   });
 
-  it('never follows a symbolic link at the partial path when it resumes', async () => {
-    const victim = join(workspace, 'victim.txt');
-    await writeFile(victim, '');
-    await symlink(victim, join(workspace, PARTIAL_NAME));
-    await expect(
-      runExport({
-        session: SESSION,
-        fetcher: createFakeServer({}).fetcher,
-        directory: target,
-        force: false,
-        withMedia: false,
-        resume: true,
-        progress: SILENT_PROGRESS,
-      }),
-    ).rejects.toThrow();
-    expect(await readFile(victim, 'utf8')).toBe('');
+  it('asks the port to refuse a symbolic link at the partial path', async () => {
+    await runUntilRequest({ requestNumber: 2, resume: false });
+    const partialWrites = writeRequests.filter((request) => request.path === join(workspace, PARTIAL_NAME));
+    expect(partialWrites.length).toBeGreaterThan(0);
+    expect(partialWrites.every((request) => request.symlinkPolicy === SymlinkPolicy.Refuse)).toBe(true);
   });
 
   it('reports the records so far over the announced total while it pages', async () => {
     const updates: ProgressState[] = [];
+    const server = createFakeServer({});
     await runExport({
       session: SESSION,
-      fetcher: createFakeServer({}).fetcher,
+      fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: false,
@@ -382,10 +490,14 @@ describe('akasha export', () => {
     const FIRST_PAGE_RECORDS = 4;
     await runUntilRequest({ requestNumber: 2, resume: false });
     const updates: ProgressState[] = [];
+    const server = createFakeServer({});
     await runExport({
       session: SESSION,
-      fetcher: createFakeServer({}).fetcher,
+      fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: true,
@@ -404,15 +516,18 @@ describe('akasha export', () => {
       runExport({
         session: SESSION,
         fetcher: server.fetcher,
+        brain: server.brain,
         directory: target,
+        fileSystem,
+        digest: SHA256_RECORD_DIGEST,
         force: false,
         withMedia: false,
         resume: false,
         progress: SILENT_PROGRESS,
       }),
     ).rejects.toThrow('more records of a kind than the server announced');
-    expect(server.requests).toHaveLength(1);
-    expect(await readdir(workspace)).toEqual([]);
+    expect(server.brain.calls).toHaveLength(1);
+    expect(await listNamesOf({ path: workspace })).toEqual([]);
   });
 
   it('refuses a box slug that would leave the export directory before writing anything', async () => {
@@ -422,14 +537,17 @@ describe('akasha export', () => {
       runExport({
         session: SESSION,
         fetcher: server.fetcher,
+        brain: server.brain,
         directory: target,
+        fileSystem,
+        digest: SHA256_RECORD_DIGEST,
         force: false,
         withMedia: false,
         resume: false,
         progress: SILENT_PROGRESS,
       }),
     ).rejects.toThrow();
-    expect(await readdir(workspace)).toEqual([]);
+    expect(await listNamesOf({ path: workspace })).toEqual([]);
   });
 
   it('refuses a media hash that is not a sha256 before building a path from it', async () => {
@@ -445,30 +563,60 @@ describe('akasha export', () => {
       runExport({
         session: SESSION,
         fetcher: server.fetcher,
+        brain: server.brain,
         directory: target,
+        fileSystem,
+        digest: SHA256_RECORD_DIGEST,
         force: false,
         withMedia: true,
         resume: false,
         progress: SILENT_PROGRESS,
       }),
     ).rejects.toThrow();
-    expect(await readdir(workspace)).toEqual([PARTIAL_NAME]);
+    expect(await listNamesOf({ path: workspace })).toEqual([PARTIAL_NAME]);
   });
 
   it('fails with the server message when the tool answers an error', async () => {
-    const fetcher = async () =>
-      new Response(JSON.stringify({ result: { isError: true, content: [{ type: 'text', text: 'Invalid export cursor' }] } }), {
-        headers: { 'content-type': 'application/json' },
-      });
+    const refusing = createFakeBrainConnection({
+      answerTextOf: async () => {
+        throw new ToolRefusedError('Invalid export cursor');
+      },
+    });
     await expect(
-      runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false, resume: false, progress: SILENT_PROGRESS }),
+      runExport({
+        session: SESSION,
+        fetcher: createFakeServer({}).fetcher,
+        brain: refusing,
+        directory: target,
+        fileSystem,
+        digest: SHA256_RECORD_DIGEST,
+        force: false,
+        withMedia: false,
+        resume: false,
+        progress: SILENT_PROGRESS,
+      }),
     ).rejects.toThrow('Invalid export cursor');
   });
 
   it('fails on a rejected token without echoing the body', async () => {
-    const fetcher = async () => new Response('secret detail', { status: 401 });
+    const rejecting = createFakeBrainConnection({
+      answerTextOf: async () => {
+        throw new AuthenticationExpiredError();
+      },
+    });
     await expect(
-      runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false, resume: false, progress: SILENT_PROGRESS }),
+      runExport({
+        session: SESSION,
+        fetcher: async () => new Response('secret detail', { status: 401 }),
+        brain: rejecting,
+        directory: target,
+        fileSystem,
+        digest: SHA256_RECORD_DIGEST,
+        force: false,
+        withMedia: false,
+        resume: false,
+        progress: SILENT_PROGRESS,
+      }),
     ).rejects.toThrow('Server answered 401');
   });
 });
@@ -505,7 +653,6 @@ describe('command line and session', () => {
 
 const SPLIT_SOURCE_TEXT = 'Contrato com "cláusulas" e quebras de linha\n'.repeat(40);
 const MAX_ACCEPTED_PAGE_LIMIT = 4;
-const OUTPUT_TOO_LARGE_STATUS = 500;
 
 describe('akasha export reads split sources back and adapts an oversized page', () => {
   it('joins a source split across pages back whole, and counts it once', async () => {
@@ -522,16 +669,20 @@ describe('akasha export reads split sources back and adapts an oversized page', 
         ? [splitBy({ text: SPLIT_SOURCE_TEXT.slice(0, cut), offset: 0 }), splitBy({ text: SPLIT_SOURCE_TEXT.slice(cut), offset: cut })]
         : [record],
     );
+    const server = createFakeServer({ records, announced: FAKE_RECORDS });
     await runExport({
       session: SESSION,
-      fetcher: createFakeServer({ records, announced: FAKE_RECORDS }).fetcher,
+      fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: false,
       progress: SILENT_PROGRESS,
     });
-    const exported = (await readFile(join(target, 'records.jsonl'), 'utf8'))
+    const exported = (await readTextOf({ path: join(target, 'records.jsonl') }))
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line) as ExportedRecord);
@@ -543,17 +694,21 @@ describe('akasha export reads split sources back and adapts an oversized page', 
   it('halves the page limit when the server answers that the output is too large, and finishes the export', async () => {
     const server = createFakeServer({});
     const requestedLimits: number[] = [];
-    const fetcher: Fetcher = async (input, init) => {
-      const body = JSON.parse(String(init?.body)) as { params: { arguments: { limit: number } } };
-      const limit = body.params.arguments.limit;
-      requestedLimits.push(limit);
-      if (limit > MAX_ACCEPTED_PAGE_LIMIT) return new Response(OUTPUT_TOO_LARGE_TEXT, { status: OUTPUT_TOO_LARGE_STATUS });
-      return server.fetcher(input, init);
-    };
+    const brain = createFakeBrainConnection({
+      answerTextOf: async (request) => {
+        const limit = Number(request.toolArguments.limit);
+        requestedLimits.push(limit);
+        if (limit > MAX_ACCEPTED_PAGE_LIMIT) throw new Error(OUTPUT_TOO_LARGE_TEXT);
+        return server.brain.callToolText(request);
+      },
+    });
     const manifest = await runExport({
       session: SESSION,
-      fetcher,
+      fetcher: server.fetcher,
+      brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: false,
@@ -582,16 +737,21 @@ describe('akasha export reads split sources back and adapts an oversized page', 
     ];
     const server = createFakeServer({ records, announced: FAKE_RECORDS });
     let requestCount = 0;
-    const failsOnSecondPage: Fetcher = async (input, init) => {
-      requestCount += 1;
-      if (requestCount === 2) throw new Error('connection reset');
-      return server.fetcher(input, init);
-    };
+    const failsOnSecondPage = createFakeBrainConnection({
+      answerTextOf: async (request) => {
+        requestCount += 1;
+        if (requestCount === 2) throw new Error('connection reset');
+        return server.brain.callToolText(request);
+      },
+    });
     await expect(
       runExport({
         session: SESSION,
-        fetcher: failsOnSecondPage,
+        fetcher: server.fetcher,
+        brain: failsOnSecondPage,
         directory: target,
+        fileSystem,
+        digest: SHA256_RECORD_DIGEST,
         force: false,
         withMedia: false,
         resume: false,
@@ -600,14 +760,17 @@ describe('akasha export reads split sources back and adapts an oversized page', 
     ).rejects.toThrow('connection reset');
     await runExport({
       session: SESSION,
-      fetcher: createFakeServer({ records, announced: FAKE_RECORDS }).fetcher,
+      fetcher: server.fetcher,
+      brain: server.brain,
       directory: target,
+      fileSystem,
+      digest: SHA256_RECORD_DIGEST,
       force: false,
       withMedia: false,
       resume: true,
       progress: SILENT_PROGRESS,
     });
-    const exported = (await readFile(join(target, 'records.jsonl'), 'utf8'))
+    const exported = (await readTextOf({ path: join(target, 'records.jsonl') }))
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line) as ExportedRecord);

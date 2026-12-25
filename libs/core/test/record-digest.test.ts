@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalJsonOf, recordSha256Of, type RecordDigestPort } from '../src/record-digest';
 
-const TEXT_DIGEST: RecordDigestPort = { digestOf: async ({ text }) => text };
+const TEXT_DIGEST: RecordDigestPort = { digestOf: async ({ text }) => text, digestOfBytes: async ({ bytes }) => String(bytes.length) };
 
 describe('recordSha256Of', () => {
   it('does not depend on the order of the keys', async () => {

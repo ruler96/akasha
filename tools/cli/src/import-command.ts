@@ -1,7 +1,17 @@
-import { callTool, type Fetcher } from '@akasha/client';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { IMPORT_DUPLICATE_REASON, importBatchesOf, ImportOutcome, outputTemplateOf, OutputTextKey, Tool } from '@akasha/core';
+import {
+  IMPORT_DUPLICATE_REASON,
+  importBatchesOf,
+  ImportOutcome,
+  outputTemplateOf,
+  OutputTextKey,
+  Tool,
+  type BrainConnection,
+  type Fetcher,
+  type FileSystem,
+  type RecordDigestPort,
+} from '@akasha/core';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
 import { dryRunPrefixOf } from './report-output';
@@ -128,18 +138,16 @@ export function parseImportCommandLine({ argv }: { argv: string[] }): { command:
 }
 
 export async function preparerOf({
-  session,
-  fetcher,
+  brain,
   prepareLocally,
   localPreparer,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   prepareLocally: boolean;
   localPreparer: MediaPreparer;
 }): Promise<MediaPreparer> {
   if (prepareLocally) return localPreparer;
-  const { preparesMedia } = await runExtractionStatus({ session, fetcher, progress: SILENT_PROGRESS });
+  const { preparesMedia } = await runExtractionStatus({ brain, progress: SILENT_PROGRESS });
   return preparesMedia === true ? SERVER_PREPARES_MEDIA : localPreparer;
 }
 
@@ -228,8 +236,16 @@ function failureLineOf({ failure, locale }: { failure: ImportFailure; locale: st
   }).text;
 }
 
-export function prepareImport({ path }: { path: string }): Promise<Preparation> {
-  return readPlan({ path });
+export function prepareImport({
+  path,
+  fileSystem,
+  digest,
+}: {
+  path: string;
+  fileSystem: FileSystem;
+  digest: RecordDigestPort;
+}): Promise<Preparation> {
+  return readPlan({ path, fileSystem, digest });
 }
 
 function isPending({ prepared, state }: { prepared: PreparedItem; state: ImportState }): boolean {
@@ -260,39 +276,27 @@ function mediaToUpload({ items, state }: { items: PreparedItem[]; state: ImportS
   return [...new Map(files.map((file) => [file.sha256, file])).values()];
 }
 
-async function answersOf({
-  session,
-  fetcher,
-  items,
-}: {
-  session: Session;
-  fetcher: Fetcher;
-  items: PreparedItem[];
-}): Promise<ItemAnswer[]> {
-  const { results } = await callTool({
-    session,
-    fetcher,
+async function answersOf({ brain, items }: { brain: BrainConnection; items: PreparedItem[] }): Promise<ItemAnswer[]> {
+  const { results } = await brain.callTool({
     name: Tool.ImportSources,
     toolArguments: { items: items.map(({ item }) => item) },
-    answer: importAnswerSchema,
+    parse: (value) => importAnswerSchema.parse(value),
   });
   return results;
 }
 
 async function sendBatch({
-  session,
-  fetcher,
+  brain,
   batch,
   floorPolicy,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   batch: PreparedItem[];
   floorPolicy: FloorPolicy;
 }): Promise<{ completed: PreparedItem[]; duplicates: PreparedItem[]; totals: Totals }> {
-  const sent = await answersOf({ session, fetcher, items: batch });
+  const sent = await answersOf({ brain, items: batch });
   const reroutes = floorPolicy === FloorPolicy.Suggested ? reroutesOf({ batch, answers: sent }) : [];
-  const resent = reroutes.length === 0 ? [] : await answersOf({ session, fetcher, items: reroutes.map((reroute) => reroute.prepared) });
+  const resent = reroutes.length === 0 ? [] : await answersOf({ brain, items: reroutes.map((reroute) => reroute.prepared) });
   const resentAnswers = new Map(reroutes.map((reroute, position) => [reroute.index, resent[position]]));
   const results = sent.map((answer) => {
     const replacement = resentAnswers.get(answer.index);
@@ -354,14 +358,16 @@ export async function planImport({
   dryRun,
   maxVerifyUsd,
   estimateCostUsd,
+  fileSystem,
 }: {
   preparation: Preparation;
   statePath: string;
   dryRun: boolean;
   maxVerifyUsd: number | null;
   estimateCostUsd: VerifyCostEstimator;
+  fileSystem: FileSystem;
 }): Promise<ImportPlan> {
-  const state = await loadState({ path: statePath });
+  const state = await loadState({ path: statePath, fileSystem });
   const pending = preparation.items.filter((prepared) => isPending({ prepared, state }));
   const estimatedVerifyUsd = estimateCostUsd({ items: pending });
   if (maxVerifyUsd !== null && estimatedVerifyUsd > maxVerifyUsd) {
@@ -392,6 +398,7 @@ export async function planImport({
 export async function runImport({
   session,
   fetcher,
+  brain,
   preparation,
   plan,
   statePath,
@@ -401,9 +408,12 @@ export async function runImport({
   preparer,
   progress,
   lock,
+  fileSystem,
+  temporaryParent,
 }: {
   session: Session;
   fetcher: Fetcher;
+  brain: BrainConnection;
   preparation: Preparation;
   plan: ImportPlan;
   statePath: string;
@@ -413,28 +423,43 @@ export async function runImport({
   preparer: MediaPreparer;
   progress: ProgressReporter;
   lock: SessionLock;
+  fileSystem: FileSystem;
+  temporaryParent: string;
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
-  const boxesOutcome = await ensureBoxes({ session, fetcher, definitions: boxes });
-  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits, progress, lock });
+  const boxesOutcome = await ensureBoxes({ brain, definitions: boxes });
+  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits, progress, lock, fileSystem });
   const outcome = await batches.reduce<Promise<{ state: ImportState; totals: Totals }>>(
     async (previous, batch, index) => {
       const current = await previous;
-      const { completed, duplicates, totals } = await sendBatch({ session, fetcher, batch, floorPolicy });
+      const { completed, duplicates, totals } = await sendBatch({ brain, batch, floorPolicy });
       const next = {
         ...current.state,
         completed: [...current.state.completed, ...completed.map((prepared) => completionKey(prepared))],
         duplicates: [...current.state.duplicates, ...duplicates.map((prepared) => completionKey(prepared))],
         moves: [...current.state.moves, ...totals.moved],
       };
-      await saveState({ lock, path: statePath, state: next });
+      await saveState({ lock, path: statePath, state: next, fileSystem });
       progress.update({ phase: SEND_BATCHES_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: batches.length, alreadyDone: 0 });
       return { state: next, totals: addTotals({ first: current.totals, second: totals }) };
     },
     Promise.resolve({ state: uploaded, totals: NO_TOTALS }),
   );
   const works = attachWorksOf({ preparation, state: outcome.state });
-  const attachment = await attachRenditions({ session, fetcher, works, state: outcome.state, statePath, limits, preparer, progress, lock });
+  const attachment = await attachRenditions({
+    session,
+    fetcher,
+    brain,
+    works,
+    state: outcome.state,
+    statePath,
+    limits,
+    preparer,
+    progress,
+    lock,
+    fileSystem,
+    temporaryParent,
+  });
   return {
     ...report,
     ...outcome.totals,

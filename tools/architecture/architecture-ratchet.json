@@ -12,16 +12,16 @@
     "count": 1
   },
   {
-    "file": "apps/server/scripts/cutover-rehearse.ts",
-    "rule": "infra-import",
-    "owner": "R",
-    "count": 5
-  },
-  {
     "file": "apps/server/scripts/restore-bisect.ts",
     "rule": "infra-import",
     "owner": "R",
     "count": 4
+  },
+  {
+    "file": "apps/server/scripts/token-local-command.ts",
+    "rule": "production-test-import",
+    "owner": "R",
+    "count": 1
   },
   {
     "file": "apps/server/src/adapters/account-capability.ts",
@@ -38,12 +38,6 @@
   {
     "file": "apps/server/src/adapters/extractor-adapter.ts",
     "rule": "adapter-dependency",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/extractor-adapter.ts",
-    "rule": "adapter-prompt-content",
     "owner": "T",
     "count": 1
   },
@@ -70,114 +64,6 @@
     "rule": "adapter-dependency",
     "owner": "T",
     "count": 1
-  },
-  {
-    "file": "apps/server/test/approval-client.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/client-metadata.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/client.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/directory.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/edge-intake-helpers.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/edge-intake-trigger.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/entities.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/env.d.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/extension-origin.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/intake-role-context.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/invite-client.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/media-preparation.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/media-verifier.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/page-locale.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/software-authenticator.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/typesafe-fake.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/verify-sources.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 4
-  },
-  {
-    "file": "apps/server/test/worker-test-config.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 4
   },
   {
     "file": "libs/client/vitest.workers.config.ts",
@@ -252,97 +138,13 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/callback-server.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/code-challenge.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/export-directory.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/export-partial.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/import-boxes.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/import-plan.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/import-state.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/local-preparer.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 2
   },
   {
-    "file": "tools/cli/src/media-download.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 4
-  },
-  {
-    "file": "tools/cli/src/media-file.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 4
-  },
-  {
-    "file": "tools/cli/src/rendition-attach.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/restore-command.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/session-lock.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/session-log.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/spawn-outcome.ts",
-    "rule": "infra-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/watch-import.ts",
+    "file": "tools/cli/src/main.ts",
     "rule": "infra-import",
     "owner": "N",
     "count": 1
@@ -394,30 +196,6 @@
     "rule": "infra-import",
     "owner": "N",
     "count": 1
-  },
-  {
-    "file": "tools/e2e/src/jev-transport.e2e.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 5
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "processor",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 5
   },
   {
     "file": "tools/recall-eval/src/gold.ts",
