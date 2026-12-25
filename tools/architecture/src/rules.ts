@@ -20,6 +20,7 @@ export enum Rule {
   Network = 'network',
   Host = 'host',
   Processor = 'processor',
+  AdapterFolderImport = 'adapter-folder-import',
   AdapterFile = 'adapter-file',
   InfraRole = 'infra-role',
   CompositionNeutrality = 'composition-neutrality',
@@ -399,6 +400,22 @@ function packageEntriesOf({ file, text }: ManifestEntry): string[] {
   const manifest = JSON.parse(text) as { bin?: string | Record<string, string>; scripts?: Record<string, string> };
   const targets = [...binTargetsOf({ bin: manifest.bin }), ...scriptTargetsOf({ scripts: manifest.scripts })];
   return targets.filter((target) => target.endsWith('.ts')).map((target) => posix.normalize(posix.join(dirname(file), target)));
+}
+
+type PackageEntryManifest = { main?: string; exports?: string | Record<string, string> };
+
+function exportTargetsOf({ exportsField }: { exportsField: PackageEntryManifest['exports'] }): string[] {
+  if (exportsField === undefined) return [];
+  if (typeof exportsField === 'string') return [exportsField];
+  return Object.values(exportsField);
+}
+
+function packageEntryFilesOf({ file, text }: ManifestEntry): string[] {
+  const manifest = JSON.parse(text) as PackageEntryManifest;
+  const targets = [manifest.main, ...exportTargetsOf({ exportsField: manifest.exports })].filter(
+    (target): target is string => target !== undefined && target.endsWith('.ts'),
+  );
+  return targets.map((target) => posix.normalize(posix.join(dirname(file), target)));
 }
 
 type WranglerDeclarations = {
@@ -1048,6 +1065,8 @@ function dynamicImportOf({ call }: { call: ts.CallExpression }): string[] {
 }
 
 const PROCESSOR_ADAPTER_SPECIFIER_PATTERN = /-adapter$/;
+const TEST_HELPER_PATTERN = /\/test\/(?:[^/]+\/)*[^/]+(?<!\.test\.ts)$/;
+const ADAPTER_FOLDER_IMPORT_DETAIL = 'imports a module of an adapters folder';
 const ADAPTER_UNIT_TEST_PATTERN = /-adapter(\.[\w-]+)?\.test\.ts$/;
 const TEST_KIND_SUFFIX_PATTERN = /(\.[\w-]+)?\.test\.ts$/;
 const CONTRACT_TEST_PATTERN = /\.contract\.test\.ts$/;
@@ -1058,6 +1077,43 @@ function isAdapterUnitTestImport({ file, specifier }: { file: string; specifier:
 
 function isContractTestFile({ file }: { file: string }): boolean {
   return CONTRACT_TEST_PATTERN.test(file);
+}
+
+function isAdapterFolderImport({ file, specifier }: { file: string; specifier: string }): boolean {
+  if (!specifier.startsWith('.')) return false;
+  return SRC_ADAPTERS_FOLDER_PATTERN.test(posix.normalize(posix.join(posix.dirname(file), specifier)));
+}
+
+function isSameNameTestImport({ file, specifier }: { file: string; specifier: string }): boolean {
+  return TEST_PATTERN.test(file) && basename(specifier) === basename(file).replace(TEST_KIND_SUFFIX_PATTERN, '');
+}
+
+function isReExportOnly({ file, text }: { file: string; text: string }): boolean {
+  return sourceOf({ file, text }).statements.every((statement) => ts.isExportDeclaration(statement));
+}
+
+export function adapterFolderImportViolationsOf({
+  file,
+  text,
+  compositionRoots,
+  packageEntries = [],
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+  packageEntries?: string[];
+}): Violation[] {
+  if (!isWorkspaceSource({ file })) return [];
+  if (compositionRoots.includes(file) || ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_HELPER_PATTERN.test(file)) return [];
+  if (packageEntries.includes(file) && isReExportOnly({ file, text })) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter(
+      (specifier) =>
+        isAdapterFolderImport({ file, specifier }) &&
+        !isSameNameTestImport({ file, specifier }) &&
+        !isAllowedAdapterImport({ file, specifier }),
+    )
+    .map((specifier) => ({ file, rule: Rule.AdapterFolderImport, detail: `${specifier}: ${ADAPTER_FOLDER_IMPORT_DETAIL}` }));
 }
 
 function isAllowedAdapterImport({ file, specifier }: { file: string; specifier: string }): boolean {
@@ -2114,6 +2170,7 @@ export function checkRepository({ root }: { root: string }): Report {
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
     sourceFiles: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)),
   });
+  const packageEntries = manifests.flatMap(packageEntryFilesOf);
   const durableObjectClassNames = durableObjectClassNamesOf({
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
   });
@@ -2150,6 +2207,7 @@ export function checkRepository({ root }: { root: string }): Report {
           siblingHelpers,
           compositionRoots,
           durableObjectClassNames,
+          packageEntries,
         }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
@@ -2185,6 +2243,7 @@ function typeScriptViolationsOf({
   siblingHelpers,
   compositionRoots,
   durableObjectClassNames,
+  packageEntries,
 }: {
   file: string;
   text: string;
@@ -2198,6 +2257,7 @@ function typeScriptViolationsOf({
   siblingHelpers: Map<string, string[]>;
   durableObjectClassNames: string[];
   compositionRoots: string[];
+  packageEntries: string[];
 }): Violation[] {
   const siblingHelperNames = helperNamesForFile({ file, siblingHelpers });
   return [
@@ -2208,6 +2268,7 @@ function typeScriptViolationsOf({
     ...sqlNowViolationsOf({ file, text }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
+    ...adapterFolderImportViolationsOf({ file, text, compositionRoots, packageEntries }),
     ...infraRoleViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
     ...durableObjectNeutralityViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
     ...cloudflareImportViolationsOf({ file, text }),
