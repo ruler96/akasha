@@ -1,5 +1,4 @@
-import { FILE_MODE } from '@akasha/client';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import { SymlinkPolicy, WriteDisposition, type FileSystem, FILE_MODE } from '@akasha/core';
 import { z } from 'zod';
 import { STATE_INDENT, STATE_SEPARATOR } from './constants';
 import { isMissingFile } from './file-errors';

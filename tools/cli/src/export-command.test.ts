@@ -1,4 +1,4 @@
-import { DIRECTORY_MODE, EnvironmentVariable, FILE_MODE, recordsOfKind, type ExportedRecord } from '@akasha/client';
+import { EnvironmentVariable, recordsOfKind, type Fetcher, type ExportedRecord } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
@@ -14,6 +14,8 @@ import {
   ToolRefusedError,
   WriteDisposition,
   type FileSystem,
+  DIRECTORY_MODE,
+  FILE_MODE,
 } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Command, EXPORT_PAGE_LIMIT, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';

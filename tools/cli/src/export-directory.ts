@@ -1,11 +1,10 @@
-import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { dirname, join } from 'node:path';
 import type { ExportRecordKind } from '@akasha/core';
 import { ExportFileName, TEMPORARY_DIRECTORY_PREFIX } from './constants';
 import type { ExportFile } from './export-files';
 import { isMissingFile } from './file-errors';
 import { CommandFailure } from './command-failure';
-import { OutputTextKey } from '@akasha/core';
+import { OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort } from '@akasha/core';
 
 type ManifestFile = { path: string; sha256: string; bytes: number };

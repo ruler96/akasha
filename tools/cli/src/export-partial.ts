@@ -1,9 +1,9 @@
-import { FILE_MODE, exportPageSchema, type ExportedPage } from '@akasha/client';
+import { exportPageSchema, type ExportedPage } from '@akasha/client';
 import { basename, dirname, join } from 'node:path';
 import { PARTIAL_EXPORT_SUFFIX, PARTIAL_REPAIR_SUFFIX } from './constants';
 import { isMissingFile } from './file-errors';
 import { CommandFailure } from './command-failure';
-import { OutputTextKey } from '@akasha/core';
+import { OutputTextKey, FILE_MODE } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 
 const LINE_END = '\n';

@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { answerFakeVerifier } from './verifier-fake';
 
-const MIGRATIONS_PATH = fileURLToPath(new URL('../migrations', import.meta.url));
+const MIGRATIONS_PATH = fileURLToPath(new URL('../../migrations', import.meta.url));
 
 export async function workerTestPluginsOf() {
   return [

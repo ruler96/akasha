@@ -1,3 +1,7 @@
+export const FILE_MODE = 0o600;
+
+export const DIRECTORY_MODE = 0o700;
+
 import { NotImportedReason } from './not-imported-reason';
 
 export enum ChunkKind {

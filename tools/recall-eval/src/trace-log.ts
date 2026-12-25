@@ -1,6 +1,6 @@
 import { appendFile, chmod } from 'node:fs/promises';
 import { z } from 'zod';
-import { FILE_MODE } from '@akasha/client';
+import { FILE_MODE } from '@akasha/core';
 import { LINE_SEPARATOR } from './constants';
 
 export const traceEntrySchema = z.object({

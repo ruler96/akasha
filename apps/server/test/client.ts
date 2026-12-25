@@ -11,12 +11,12 @@ import {
   type SearchSource,
   type Sensitivity,
 } from '@akasha/core';
-import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
+import type { PasskeyRequestOptions } from './adapters/software-authenticator';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { oauthServerOf } from '../src/adapters/oauth-adapter';
 import type { OAuthServer } from '../src/application';
 import type { TestOwner } from './owners';
-import type { AuthenticatorFlaws } from './software-authenticator';
+import type { AuthenticatorFlaws } from './adapters/software-authenticator';
 
 const BROWSER_LOCALE = { language: 'pt-BR', timeZone: 'America/Sao_Paulo' };
 
@@ -174,10 +174,10 @@ export async function requestSignInOptions({
   role: AgentRole | string;
   confirmedHost?: string;
   origin?: string;
-}): Promise<PublicKeyCredentialRequestOptionsJSON> {
+}): Promise<PasskeyRequestOptions> {
   const response = await postSignInOptions({ url, role, confirmedHost, origin });
   if (!response.ok) throw new Error(`Sign-in options refused: ${response.status}`);
-  return response.json<PublicKeyCredentialRequestOptionsJSON>();
+  return response.json<PasskeyRequestOptions>();
 }
 
 export async function submitSignIn({
@@ -193,7 +193,7 @@ export async function submitSignIn({
   owner: TestOwner;
   role: AgentRole | string;
   confirmedHost?: string;
-  options: PublicKeyCredentialRequestOptionsJSON;
+  options: PasskeyRequestOptions;
   flaws: AuthenticatorFlaws;
   origin?: string;
 }): Promise<Response> {

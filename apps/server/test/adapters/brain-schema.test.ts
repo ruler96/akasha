@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from '@akasha/store-sqlite';
-import { withBrain } from '../brain';
+import { withBrain } from './brain';
 import { callTool, obtainToken, sourcesOf, toolContent } from '../client';
 import { defaultBoxIdOf } from '../default-boxes';
 import { createOwner, primaryOwner } from '../owners';
