@@ -20,10 +20,10 @@ import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { OpenRouterSchemaName, requestsNamedOf, startOpenRouterStub, type OpenRouterStub } from './openrouter-stub';
+import { ModelSchemaName, requestsNamedOf, startModelStub, type ModelStub } from './model-stub';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
 
-const FAKE_OPENROUTER_KEY = 'e2e-openrouter-key';
+const FAKE_MODEL_KEY = 'e2e-openrouter-key';
 const POLL_TIMEOUT_MILLISECONDS = 120 * 1000;
 const POLL_INTERVAL_MILLISECONDS = 2 * 1000;
 const FIRST_EDGE_ID = 1;
@@ -52,7 +52,7 @@ type BacklogOutcome = { byJudgedKind: JudgedKinds };
 
 let directory: string;
 let server: RunningServer;
-let stub: OpenRouterStub;
+let stub: ModelStub;
 let browser: SignedInBrowser;
 let owner: Connection;
 
@@ -103,16 +103,16 @@ async function judgedKindCountOf({ kind, visibility }: { kind: ChunkKind; visibi
 }
 
 function extractorCallsOf(): number {
-  return requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk }).length;
+  return requestsNamedOf({ stub, schemaName: ModelSchemaName.Chunk }).length;
 }
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  stub = await startOpenRouterStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
+  stub = await startModelStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
   server = await startServer({
     directory,
-    variables: { OPENROUTER_API_KEY: FAKE_OPENROUTER_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
+    variables: { OPENROUTER_API_KEY: FAKE_MODEL_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
     ai: AiMode.Local,
   });
   browser = await openBrowser();

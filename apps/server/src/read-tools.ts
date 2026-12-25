@@ -46,7 +46,7 @@ type ReadToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
-  | 'database'
+  | 'splitRepository'
   | 'embedder'
   | 'embeddingBackfill'
   | 'unifiedEntityRepository'
@@ -64,7 +64,7 @@ type ReadToolsContext = Pick<
 >;
 
 export function registerReadTools({ server, context }: { server: ToolServer; context: ReadToolsContext }): void {
-  const { database, scope, roleReadModel } = context;
+  const { scope, roleReadModel, splitRepository } = context;
 
   server.registerTool(
     Tool.Search,
@@ -136,8 +136,8 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
     async ({ sourceId, offset, limit, query }) => {
       const reading =
         query === undefined
-          ? await readSourcePage({ database, roleReadModel, scope, sourceId, offset, limit })
-          : await readSourcePassages({ database, roleReadModel, scope, sourceId, terms: readingTerms({ query }) });
+          ? await readSourcePage({ splitRepository, roleReadModel, scope, sourceId, offset, limit })
+          : await readSourcePassages({ splitRepository, roleReadModel, scope, sourceId, terms: readingTerms({ query }) });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,
@@ -164,7 +164,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
     },
     async ({ sourceIds, query }) => {
       const terms = readingTerms({ query });
-      const entries = await readSourcesPassages({ database, roleReadModel, scope, sourceIds, terms });
+      const entries = await readSourcesPassages({ splitRepository, roleReadModel, scope, sourceIds, terms });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,

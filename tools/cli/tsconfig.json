@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["src", "docker", "vitest.config.ts"]
+  "include": ["src", "docker", "test", "vitest.config.ts"]
 }

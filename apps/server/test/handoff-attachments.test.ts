@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { AgentRole, Domain, HANDOFF_LIFETIME_DAYS, HandoffAttachmentMime, MILLISECONDS_PER_DAY, Sensitivity, Tool } from '@akasha/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handoffAttachmentKeyOf } from '../src/media-key';
@@ -244,12 +244,12 @@ describe('handoff attachments', () => {
       handoffId,
       sha256: createHash('sha256').update(body).digest('hex'),
     });
-    expect(await env.MEDIA.get(key)).not.toBeNull();
+    expect(await testEnvironment.MEDIA.get(key)).not.toBeNull();
 
     const closed = toolContent(await closeOf({ handoffId })) as Closed;
 
     expect(closed).toMatchObject({ closed: true, attachmentsDeleted: 1, bytesFreed: Buffer.byteLength(body), unreadDeleted: 0 });
-    expect(await env.MEDIA.get(key)).toBeNull();
+    expect(await testEnvironment.MEDIA.get(key)).toBeNull();
     const afterClose = await callTool({
       token,
       name: Tool.ReadHandoffAttachment,
@@ -463,7 +463,7 @@ describe('handoff attachments', () => {
       handoffId,
       sha256: createHash('sha256').update(body).digest('hex'),
     });
-    const failingDelete = vi.spyOn(env.MEDIA, 'delete').mockRejectedValueOnce(new Error('delete: connection reset'));
+    const failingDelete = vi.spyOn(testEnvironment.MEDIA, 'delete').mockRejectedValueOnce(new Error('delete: connection reset'));
 
     const refused = await closeOf({ handoffId });
 
@@ -472,10 +472,10 @@ describe('handoff attachments', () => {
     failingDelete.mockRestore();
     expect(await readCountOf({ handoffId })).toBeGreaterThan(0);
     expect(await readAllOf({ handoffId, attachmentId: attachment.attachmentId, token })).toBe(body);
-    expect(await env.MEDIA.get(key)).not.toBeNull();
+    expect(await testEnvironment.MEDIA.get(key)).not.toBeNull();
     const closed = toolContent(await closeOf({ handoffId })) as Closed;
     expect(closed).toMatchObject({ closed: true, attachmentsDeleted: 1 });
-    expect(await env.MEDIA.get(key)).toBeNull();
+    expect(await testEnvironment.MEDIA.get(key)).toBeNull();
   });
 
   it('an expired handoff loses its attachment rows and bytes on the next sweep', async () => {
@@ -486,13 +486,13 @@ describe('handoff attachments', () => {
       handoffId,
       sha256: createHash('sha256').update(body).digest('hex'),
     });
-    expect(await env.MEDIA.get(key)).not.toBeNull();
+    expect(await testEnvironment.MEDIA.get(key)).not.toBeNull();
     await backdateHandoff({ handoffId, milliseconds: (HANDOFF_LIFETIME_DAYS + 1) * MILLISECONDS_PER_DAY });
 
     await callTool({ token: await tokenOf(AgentRole.Owner), name: Tool.Status, args: {} });
 
     expect(await readCountOf({ handoffId })).toBe(0);
     expect(await attachmentRowCountOf({ handoffId })).toBe(0);
-    expect(await env.MEDIA.get(key)).toBeNull();
+    expect(await testEnvironment.MEDIA.get(key)).toBeNull();
   });
 });

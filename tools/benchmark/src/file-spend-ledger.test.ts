@@ -13,7 +13,7 @@ import {
 } from '@akasha/core';
 import { fileSpendLedgerOf } from './file-spend-ledger';
 
-const PROVIDER = 'openrouter';
+const PROVIDER = 'gateway';
 const OWNER_TIME_ZONE = 'America/Sao_Paulo';
 const FIRST_DAY_MILLISECONDS = Date.parse('2026-12-20T10:00:00.000Z');
 const SECOND_DAY_MILLISECONDS = Date.parse('2026-12-21T10:00:00.000Z');

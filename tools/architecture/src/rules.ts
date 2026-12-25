@@ -12,6 +12,7 @@ import {
 
 export enum Rule {
   Import = 'import',
+  DeepImportAdaptersOnly = 'deep-import-adapters-only',
   ForbiddenApi = 'forbidden-api',
   SystemDefault = 'system-default',
   SqlNow = 'sql-now',
@@ -161,9 +162,9 @@ const ADAPTER_IMPORT_ROOTS = [
   ...COMPOSITION_ROOTS,
   'tools/cli/src/main.ts',
   'tools/benchmark/src/estimate-cost.ts',
-  'tools/benchmark/src/run-openrouter-benchmark.ts',
+  'tools/benchmark/src/run-model-benchmark.ts',
   'tools/benchmark/src/run-chunk-kind-benchmark.ts',
-  'tools/benchmark/src/run-jev-benchmark.ts',
+  'tools/benchmark/src/run-verifier-benchmark.ts',
 ];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/', 'tools/benchmark/src/', 'tools/recall-eval/src/', 'tools/docs-check/src/'];
 const SYSTEM_EXPORT_PATTERN = /^export (?:const|function) (system[A-Z]\w*)\b/gm;
@@ -326,12 +327,92 @@ function isDeepWorkspaceImport({ specifier }: { specifier: string }): boolean {
   return specifier.startsWith(WORKSPACE_SCOPE) && specifier.slice(WORKSPACE_SCOPE.length).includes('/');
 }
 
+const ADAPTERS_SUBPATH = 'adapters';
+const TEST_SUPPORT_SUBPATH = 'test-support';
+
+function workspaceSubpathOf({ specifier }: { specifier: string }): string {
+  const rest = specifier.slice(WORKSPACE_SCOPE.length);
+  return rest.slice(rest.indexOf('/') + 1);
+}
+
+function isAllowedDeepImport({
+  file,
+  specifier,
+  compositionRoots,
+}: {
+  file: string;
+  specifier: string;
+  compositionRoots: string[];
+}): boolean {
+  const subpath = workspaceSubpathOf({ specifier });
+  if (subpath === TEST_SUPPORT_SUBPATH) return TEST_PATTERN.test(file);
+  return subpath === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
+}
+
+const SCRIPT_RUNNER_TARGET_PATTERN = /(?:tsx|esbuild|bun build)\s+(\S+\.ts)(?=\s|$)/g;
+const WRANGLER_MAIN_PATTERN = /^main\s*=\s*"([^"]+)"/m;
+
+type ManifestEntry = { file: string; text: string };
+
+function binTargetsOf({ bin }: { bin: string | Record<string, string> | undefined }): string[] {
+  if (bin === undefined) return [];
+  if (typeof bin === 'string') return [bin];
+  return Object.values(bin);
+}
+
+function scriptTargetsOf({ scripts }: { scripts: Record<string, string> | undefined }): string[] {
+  if (scripts === undefined) return [];
+  return Object.values(scripts).flatMap((command) =>
+    [...command.matchAll(SCRIPT_RUNNER_TARGET_PATTERN)].flatMap(([, target]) => (target === undefined ? [] : [target])),
+  );
+}
+
+function packageEntriesOf({ file, text }: ManifestEntry): string[] {
+  const manifest = JSON.parse(text) as { main?: string; bin?: string | Record<string, string>; scripts?: Record<string, string> };
+  const targets = [
+    ...(manifest.main === undefined ? [] : [manifest.main]),
+    ...binTargetsOf({ bin: manifest.bin }),
+    ...scriptTargetsOf({ scripts: manifest.scripts }),
+  ];
+  return targets.filter((target) => target.endsWith('.ts')).map((target) => posix.normalize(posix.join(dirname(file), target)));
+}
+
+function wranglerEntriesOf({ file, text }: ManifestEntry): string[] {
+  const { main } = parseToml(text) as { main?: string };
+  return main === undefined ? [] : [posix.normalize(posix.join(dirname(file), main))];
+}
+
+export function compositionRootsOf({
+  manifests,
+  wranglerConfigs,
+}: {
+  manifests: ManifestEntry[];
+  wranglerConfigs: ManifestEntry[];
+}): string[] {
+  const roots = [...manifests.flatMap(packageEntriesOf), ...wranglerConfigs.flatMap(wranglerEntriesOf)];
+  return [...new Set(roots)].sort();
+}
+
+export function deepImportViolationsOf({
+  file,
+  text,
+  compositionRoots,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+}): Violation[] {
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => isDeepWorkspaceImport({ specifier }) && !isAllowedDeepImport({ file, specifier, compositionRoots }))
+    .map((specifier) => ({ file, rule: Rule.DeepImportAdaptersOnly, detail: specifier }));
+}
+
 function importBreaksRule({ source, target, specifier }: { source: string; target: string; specifier: string }): boolean {
   if (source === target) return false;
   if (source === CORE_DIRECTORY) return true;
   if (source.startsWith(PRODUCT_LIB_PREFIX)) return target !== CORE_DIRECTORY;
   if (source.startsWith(APP_PREFIX)) return !target.startsWith(PRODUCT_LIB_PREFIX);
-  if (source.startsWith(TOOL_PREFIX)) return !target.startsWith(PRODUCT_LIB_PREFIX) || isDeepWorkspaceImport({ specifier });
+  if (source.startsWith(TOOL_PREFIX)) return !target.startsWith(PRODUCT_LIB_PREFIX);
   return true;
 }
 
@@ -1573,16 +1654,19 @@ const EXPORTED_TYPE_NAME_PATTERN = /^export (?:type|interface) (\w+)/gm;
 const NO_CONTRACT_SUITE_DETAIL = 'no contract suite';
 const CONTRACT_SUITE_EXCLUSIONS: { file: string; reason: string }[] = [
   { file: 'tools/cli/docker/fake-akasha-server.ts', reason: 'HTTP test double for the docker end-to-end run' },
-  { file: 'tools/cli/src/fake-auth-server.ts', reason: 'HTTP test double for command-level sign-in tests' },
-  { file: 'tools/cli/src/fake-import-server.ts', reason: 'HTTP test double for command-level import tests' },
-  { file: 'tools/cli/src/fake-move-server.ts', reason: 'HTTP test double for command-level move tests' },
-  { file: 'tools/cli/src/fake-not-imported-server.ts', reason: 'HTTP test double for command-level record tests' },
-  { file: 'tools/cli/src/fake-server.ts', reason: 'HTTP test double for command-level tests' },
-  { file: 'tools/cli/src/fake-verify-server.ts', reason: 'HTTP test double for command-level verify tests' },
+  { file: 'tools/cli/test/fakes/fake-auth-server.ts', reason: 'HTTP test double for command-level sign-in tests' },
+  { file: 'tools/cli/test/fakes/fake-import-server.ts', reason: 'HTTP test double for command-level import tests' },
+  { file: 'tools/cli/test/fakes/fake-move-server.ts', reason: 'HTTP test double for command-level move tests' },
+  { file: 'tools/cli/test/fakes/fake-not-imported-server.ts', reason: 'HTTP test double for command-level record tests' },
+  { file: 'tools/cli/test/fakes/fake-server.ts', reason: 'HTTP test double for command-level tests' },
+  { file: 'tools/cli/test/fakes/fake-verify-server.ts', reason: 'HTTP test double for command-level verify tests' },
   { file: 'tools/recall-eval/src/fake-mcp.ts', reason: 'MCP test server for recall evaluation' },
   { file: 'tools/e2e/src/fake-jev-answers.ts', reason: 'JEV answers fixture for the end-to-end run' },
-  { file: 'tools/cli/src/fake-media-preparer.ts', reason: 'MediaPreparer fake with no contract suite yet; the real preparer needs ffmpeg' },
-  { file: 'tools/cli/src/fake-session-lock.ts', reason: 'SessionLock fake with no contract suite yet' },
+  {
+    file: 'tools/cli/test/fakes/fake-media-preparer.ts',
+    reason: 'MediaPreparer fake with no contract suite yet; the real preparer needs ffmpeg',
+  },
+  { file: 'tools/cli/test/fakes/fake-session-lock.ts', reason: 'SessionLock fake with no contract suite yet' },
 ];
 
 function exportedTypeNamesOf({ text }: { text: string }): string[] {
@@ -1643,6 +1727,10 @@ export function checkRepository({ root }: { root: string }): Report {
   const systemNames = portSystemNamesOf({ sources });
   const constantNames = constantNamesOf({ sources: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)) });
   const manifests = packageManifestsOf({ root });
+  const compositionRoots = compositionRootsOf({
+    manifests,
+    wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
+  });
   const adapterDirectories = adapterDirectoriesOf({ manifests });
   const violations = [
     ...sources
@@ -1661,7 +1749,17 @@ export function checkRepository({ root }: { root: string }): Report {
     ...sources
       .filter(({ file }) => SOURCE_PATTERN.test(file))
       .flatMap(({ file, text }) =>
-        typeScriptViolationsOf({ file, text, packageDirs, runtimeAllowed, portNames, systemNames, adapterDirectories, domainPortNames }),
+        typeScriptViolationsOf({
+          file,
+          text,
+          packageDirs,
+          runtimeAllowed,
+          portNames,
+          systemNames,
+          adapterDirectories,
+          domainPortNames,
+          compositionRoots,
+        }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
   ];
@@ -1692,6 +1790,7 @@ function typeScriptViolationsOf({
   systemNames,
   adapterDirectories,
   domainPortNames,
+  compositionRoots,
 }: {
   file: string;
   text: string;
@@ -1701,9 +1800,11 @@ function typeScriptViolationsOf({
   systemNames: string[];
   adapterDirectories: string[];
   domainPortNames: string[];
+  compositionRoots: string[];
 }): Violation[] {
   return [
     ...importViolationsOf({ file, text, packageDirs }),
+    ...deepImportViolationsOf({ file, text, compositionRoots }),
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories }),
     ...sqlNowViolationsOf({ file, text }),
