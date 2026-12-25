@@ -28,7 +28,6 @@ import {
 import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
 import type { VerificationFlight } from './context';
 import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
-import { BRAIN_MIGRATIONS, applyBrainSchema } from '@akasha/store-sqlite';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runChunkEdgeSlice, type EdgeWriter } from './chunk-edge-runner';
 import { edgeSourceReaderOf } from './edge-source-reader';
@@ -47,20 +46,31 @@ import {
 } from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
-import { createDurableDatabase } from './adapters/durable-sql-database';
-import { DurableObject } from 'cloudflare:workers';
-import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
-import { mediaBlobStoreOf } from './adapters/media-blob-store';
 import { mediaVerifierOf } from './media-verifier';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
-import { mcpHandlerOf } from './adapters/mcp/handler';
 import { registerToolsOf } from './tools-server';
 import { instantOf } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
+
+type BrainStorage = {
+  getCurrentBookmark(): Promise<string>;
+  onNextSessionRestoreBookmark(bookmark: string): Promise<unknown>;
+  deleteAlarm(): Promise<void>;
+  deleteAll(): Promise<void>;
+  get<Value>(key: string): Promise<Value | undefined>;
+  put<Value>(key: string, value: Value): Promise<void>;
+  setAlarm(scheduledTimeMilliseconds: number): Promise<void>;
+};
+
+export type BrainRuntime = {
+  storage: BrainStorage;
+  abort(reason: string): void;
+  applySchema(): Promise<void>;
+};
 
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
   return wakes.reduce<string | null>((earliest, wake) => {
@@ -86,17 +96,35 @@ function nextAlarmWakeOf({
   return earliestWakeOf({ wakes: [extractionWake, retryWake] });
 }
 
-export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
+export type BrainPort = Pick<
+  BrainCore,
+  | 'reachableSlugs'
+  | 'bookmark'
+  | 'armRestore'
+  | 'restart'
+  | 'deleteAll'
+  | 'countSources'
+  | 'mediaSha256s'
+  | 'registerMedia'
+  | 'scheduleMediaExtraction'
+  | 'runMediaExtractionSlice'
+  | 'runEdgeExtractionSlice'
+  | 'scheduleSourceVectors'
+  | 'alarm'
+  | 'serveMcp'
+>;
+
+export class BrainCore {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
   private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
+  private readonly runtime: BrainRuntime;
   private readonly database: SqlDatabase;
   private readonly dependencies: BrainDependencies;
 
-  constructor(state: DurableObjectState, env: Cloudflare.Env, dependencies: BrainDependencies) {
-    super(state, env);
-    this.database = createDurableDatabase({ storage: state.storage, exposeCause: dependencies.exposeSqlErrorCause });
+  constructor({ runtime, database, dependencies }: { runtime: BrainRuntime; database: SqlDatabase; dependencies: BrainDependencies }) {
+    this.runtime = runtime;
+    this.database = database;
     this.dependencies = dependencies;
-    state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
@@ -105,23 +133,23 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async bookmark(): Promise<string> {
-    return this.ctx.storage.getCurrentBookmark();
+    return this.runtime.storage.getCurrentBookmark();
   }
 
   async armRestore({ bookmark }: { bookmark: string }): Promise<void> {
-    await this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+    await this.runtime.storage.onNextSessionRestoreBookmark(bookmark);
   }
 
   async restart(): Promise<void> {
-    this.ctx.abort(BRAIN_RESTART_REASON);
+    this.runtime.abort(BRAIN_RESTART_REASON);
   }
 
   async deleteAll(): Promise<void> {
-    await this.ctx.storage.deleteAlarm();
-    await this.ctx.storage.deleteAll();
+    await this.runtime.storage.deleteAlarm();
+    await this.runtime.storage.deleteAll();
     this.sourceVectorCache.queryVectors.clear();
     invalidateChunkCache({ cache: this.sourceVectorCache });
-    await applyBrainSchema({ storage: this.ctx.storage, migrations: BRAIN_MIGRATIONS });
+    await this.runtime.applySchema();
   }
 
   async countSources(): Promise<number> {
@@ -146,8 +174,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
-    await this.ctx.storage.put(MEDIA_OWNER_ID_KEY, ownerId);
-    await this.ctx.storage.setAlarm(this.dependencies.clock.now());
+    await this.runtime.storage.put(MEDIA_OWNER_ID_KEY, ownerId);
+    await this.runtime.storage.setAlarm(this.dependencies.clock.now());
   }
 
   async runMediaExtractionSlice({
@@ -157,9 +185,9 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     random,
     clock,
   }: MediaAlarmDependencies & { verify: MediaVerifier; random: Random; clock: Clock }): Promise<string | null> {
-    const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
+    const ownerId = await this.runtime.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
-    const blobs = mediaBlobStoreOf({ env: this.env, ownerId });
+    const blobs = this.dependencies.mediaBlobStoreOf({ ownerId });
     return runExtractionSlice({
       clock,
       random,
@@ -179,15 +207,12 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       readMedia: readMediaOf({ blobs }),
       verify,
       writeMedia: writeMediaOf({ blobs }),
-      preparation:
-        port === null
-          ? null
-          : {
-              port,
-              ownerId,
-              readRange: readMediaRangeOf({ blobs }),
-              writeMedia: writeMediaOf({ blobs }),
-            },
+      preparation: {
+        port,
+        ownerId,
+        readRange: readMediaRangeOf({ blobs }),
+        writeMedia: writeMediaOf({ blobs }),
+      },
     });
   }
 
@@ -254,7 +279,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async scheduleSourceVectors(): Promise<void> {
-    await this.ctx.storage.setAlarm(this.dependencies.clock.now());
+    await this.runtime.storage.setAlarm(this.dependencies.clock.now());
   }
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
@@ -278,7 +303,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   async alarm(): Promise<void> {
     const outcome = await this.embedSourceVectorsOrNull();
-    const ownerLocale = await this.ctx.storage.get<string>(OWNER_LOCALE_KEY);
+    const ownerLocale = await this.runtime.storage.get<string>(OWNER_LOCALE_KEY);
     const mediaAlarm = this.dependencies.mediaAlarm;
     const ownerLanguage = ownerLocale === undefined ? null : ownerLanguageOf({ locale: ownerLocale });
     const nextWake =
@@ -301,7 +326,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       nowIso: instantOf({ clock: this.dependencies.clock }),
     });
     if (wake === null) return;
-    await this.ctx.storage.setAlarm(Date.parse(wake));
+    await this.runtime.storage.setAlarm(Date.parse(wake));
   }
 
   async serveMcp({
@@ -328,12 +353,12 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
     }
-    await this.ctx.storage.put(OWNER_LOCALE_KEY, userLocale.locale);
-    await this.ctx.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
-    await this.ctx.storage.put(OWNER_EDGE_CEILING_KEY, edgeCeiling);
-    await this.ctx.storage.put(OWNER_RELATIONSHIP_REVIEW_KEY, relationshipReview);
-    await this.ctx.storage.put(OWNER_IGNORED_CHUNK_KINDS_KEY, ignoredChunkKinds);
-    const handler = mcpHandlerOf({
+    await this.runtime.storage.put(OWNER_LOCALE_KEY, userLocale.locale);
+    await this.runtime.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
+    await this.runtime.storage.put(OWNER_EDGE_CEILING_KEY, edgeCeiling);
+    await this.runtime.storage.put(OWNER_RELATIONSHIP_REVIEW_KEY, relationshipReview);
+    await this.runtime.storage.put(OWNER_IGNORED_CHUNK_KINDS_KEY, ignoredChunkKinds);
+    const handleMcpRequest = this.dependencies.mcpRequestHandlerOf({
       register: (ports) =>
         registerToolsOf({
           ports,
@@ -372,7 +397,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             intakeDuplicates: this.dependencies.intakeDuplicates,
             handoffRepository: this.dependencies.handoffRepository,
             handoffAttachmentRepository: this.dependencies.handoffAttachmentRepository,
-            handoffAttachmentBlobs: handoffAttachmentBlobStoreOf({ env: this.env, ownerId }),
+            handoffAttachmentBlobs: this.dependencies.handoffAttachmentBlobStoreOf({ ownerId }),
             harnessReadModel: this.dependencies.harnessReadModel,
             auditLog: this.dependencies.auditLog,
             unitOfWork: this.dependencies.unitOfWork,
@@ -407,6 +432,6 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
         }),
       route: RESOURCE_ROUTE,
     });
-    return cappedResponseOf({ response: await handler.fetch(request) });
+    return cappedResponseOf({ response: await handleMcpRequest(request) });
   }
 }

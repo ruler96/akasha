@@ -64,6 +64,34 @@ export function describeFileSystemContract({
       expect(await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })).toBe(TEXT);
     });
 
+    it('reads the lines of a file, with CRLF, blank lines, and an optional final line break', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await fileSystem.writeText({
+        path: `${root}/lines.txt`,
+        text: 'first\r\nsecond\n\nthird',
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Follow,
+      });
+      const lines: string[] = [];
+      for await (const line of fileSystem.linesOf({ path: `${root}/lines.txt`, symlinkPolicy: SymlinkPolicy.Follow })) lines.push(line);
+      expect(lines).toEqual(['first', 'second', '', 'third']);
+    });
+
+    it('reports whether a file or a directory exists', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await fileSystem.writeText({
+        path: `${root}/present.txt`,
+        text: TEXT,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Follow,
+      });
+      expect(await fileSystem.existsOf({ path: `${root}/present.txt` })).toBe(true);
+      expect(await fileSystem.existsOf({ path: root })).toBe(true);
+      expect(await fileSystem.existsOf({ path: `${root}/absent.txt` })).toBe(false);
+    });
+
     it('reports a missing file as ENOENT', async () => {
       const { fileSystem, root } = await createWorkspace();
       await expect(fileSystem.readText({ path: `${root}/absent.txt`, symlinkPolicy: SymlinkPolicy.Follow })).rejects.toMatchObject({
@@ -171,6 +199,11 @@ export function describeFileSystemContract({
       const temporary = await fileSystem.makeTemporaryDirectory({ parent: root, prefix: TEMPORARY_PREFIX });
       expect(temporary.startsWith(`${root}/${TEMPORARY_PREFIX}`)).toBe(true);
       expect(await fileSystem.listNames({ path: root })).toContain(temporary.slice(root.length + 1));
+    });
+
+    it('reports a temporary parent that is an existing directory', async () => {
+      const { fileSystem } = await createWorkspace();
+      expect(await fileSystem.listNames({ path: fileSystem.temporaryParent() })).toBeInstanceOf(Array);
     });
 
     it('lists entries with their kind', async () => {

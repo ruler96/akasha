@@ -9,6 +9,7 @@ import {
   REGISTERED_PROCESSOR_HOSTS,
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
+import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
 
 export enum Rule {
   Import = 'import',
@@ -21,6 +22,7 @@ export enum Rule {
   Processor = 'processor',
   AdapterFile = 'adapter-file',
   InfraRole = 'infra-role',
+  CompositionNeutrality = 'composition-neutrality',
   CloudflareImport = 'cloudflare-import',
   AdapterPackageImport = 'adapter-package-import',
   AdapterImportDirection = 'adapter-import-direction',
@@ -74,6 +76,9 @@ export type Violation = { file: string; rule: Rule; detail: string };
 type AllowEntry = { file: string; rule: Rule; detail: string; area: string; adr: string };
 
 type RatchetEntry = { file: string; rule: Rule; owner: RatchetOwner; count: number };
+export const RATCHET_STALE_MESSAGE =
+  'a ratchet count is above the real count: run `npm run ratchet` in tools/architecture to regenerate it';
+
 export type Report = { unallowed: Violation[]; staleEntries: AllowEntry[]; ratchetStale: RatchetEntry[] };
 
 export enum RatchetOwner {
@@ -140,34 +145,18 @@ const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
 const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
 const INFRA_ENTRY_FILES: string[] = ['apps/media-container/src/main.ts'];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
+const DURABLE_OBJECT_BRANCH_DETAIL = 'branching logic in a Durable Object class: map domain errors in an adapter, the class only wires';
+const DURABLE_OBJECT_METHOD_DETAIL = 'Durable Object method has too many statements: the class only wires';
+const MAX_DURABLE_OBJECT_METHOD_STATEMENTS = 5;
+const LOGICAL_CONTROL_OPERATORS: ts.SyntaxKind[] = [
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+];
 const ADAPTER_PACKAGE_DETAIL = 'business code imports an adapter package';
 const ADAPTER_IMPORT_DETAIL = 'business code imports an adapters folder';
 const SRC_ADAPTERS_IMPORT_PATTERN = /\/src\/adapters\//;
 const SRC_ADAPTERS_FOLDER_PATTERN = /\/src\/adapters\/(?:[^/]+\/)*[^/]+$/;
-const COMPOSITION_INFRA_SYMBOLS: { file: string; symbols: string[] }[] = [
-  {
-    file: 'apps/server/src/index.ts',
-    symbols: ['BrainStore', 'default', 'preparationPortOf', 'serverPortsOf', 'sqlErrorCauseExposedOf', 'brainDependenciesOf'],
-  },
-  { file: 'apps/server/src/composition/server-stores.ts', symbols: ['serverStoresOf'] },
-];
-const COMPOSITION_ROOTS = [
-  'apps/server/src/index.ts',
-  'apps/server/src/composition/server-stores.ts',
-  'apps/server/e2e/worker.ts',
-  'apps/server/e2e/run.ts',
-  'apps/media-container/e2e/run.ts',
-  'apps/media-container/e2e/tool-limits.ts',
-  'apps/media-container/e2e/tool-limits-probe.ts',
-];
-const ADAPTER_IMPORT_ROOTS = [
-  ...COMPOSITION_ROOTS,
-  'tools/cli/src/main.ts',
-  'tools/benchmark/src/estimate-cost.ts',
-  'tools/benchmark/src/run-model-benchmark.ts',
-  'tools/benchmark/src/run-chunk-kind-benchmark.ts',
-  'tools/benchmark/src/run-verifier-benchmark.ts',
-];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/', 'tools/benchmark/src/', 'tools/recall-eval/src/', 'tools/docs-check/src/'];
 const SYSTEM_EXPORT_PATTERN = /^export (?:const|function) (system[A-Z]\w*)\b/gm;
 const SYSTEM_PREFIX = 'system';
@@ -211,7 +200,6 @@ const NETWORK_GLOBALS = ['fetch', 'WebSocket', 'XMLHttpRequest', 'EventSource'];
 const NETWORK_METHODS = ['sendBeacon'];
 const NETWORK_MODULES = ['node:http', 'node:https', 'node:net', 'node:tls', 'node:dgram', 'node:http2'];
 const NETWORK_SCOPE_PREFIXES = ['libs/', 'apps/server/src/', 'apps/media-container/src/'];
-const LOOPBACK_ADAPTER_DIRECTORIES = ['libs/free-port/'];
 const DYNAMIC_HOST_DETAIL = 'dynamic host';
 const URL_AUTHORITY_BOUNDARIES = ['/', '?', '#'];
 const RUNTIME_PACKAGE_DIRECTORIES = ['apps/server', 'libs/core', 'libs/client', 'libs/media-preparer', 'apps/media-container'];
@@ -300,8 +288,16 @@ function isAdapterFile({ file, adapterDirectories }: { file: string; adapterDire
   return ADAPTERS_FOLDER_PATTERN.test(file) && !TEST_PATTERN.test(file) && isInAdapterDirectory({ file, adapterDirectories });
 }
 
-function isCompositionOrAdapter({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
-  return COMPOSITION_ROOTS.includes(file) || isAdapterFile({ file, adapterDirectories });
+function isCompositionOrAdapter({
+  file,
+  adapterDirectories,
+  compositionRoots,
+}: {
+  file: string;
+  adapterDirectories: string[];
+  compositionRoots: string[];
+}): boolean {
+  return compositionRoots.includes(file) || isAdapterFile({ file, adapterDirectories });
 }
 
 function isWorkspaceSource({ file }: { file: string }): boolean {
@@ -320,12 +316,20 @@ function isForbiddenApiScope({ file, adapterDirectories }: { file: string; adapt
   return (
     FORBIDDEN_API_SCOPE.some((prefix) => file.startsWith(prefix)) &&
     !TEST_PATTERN.test(file) &&
-    !isCompositionOrAdapter({ file, adapterDirectories })
+    !isAdapterFile({ file, adapterDirectories })
   );
 }
 
-function isSystemDefaultScope({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
-  return isProductionSource({ file }) && !ADAPTER_IMPORT_ROOTS.includes(file) && !isAdapterFile({ file, adapterDirectories });
+function isSystemDefaultScope({
+  file,
+  adapterDirectories,
+  compositionRoots,
+}: {
+  file: string;
+  adapterDirectories: string[];
+  compositionRoots: string[];
+}): boolean {
+  return isProductionSource({ file }) && !compositionRoots.includes(file) && !isAdapterFile({ file, adapterDirectories });
 }
 
 function isSqlNowScope({ file }: { file: string }): boolean {
@@ -392,13 +396,23 @@ function scriptTargetsOf({ scripts }: { scripts: Record<string, string> | undefi
 }
 
 function packageEntriesOf({ file, text }: ManifestEntry): string[] {
-  const manifest = JSON.parse(text) as { main?: string; bin?: string | Record<string, string>; scripts?: Record<string, string> };
-  const targets = [
-    ...(manifest.main === undefined ? [] : [manifest.main]),
-    ...binTargetsOf({ bin: manifest.bin }),
-    ...scriptTargetsOf({ scripts: manifest.scripts }),
-  ];
+  const manifest = JSON.parse(text) as { bin?: string | Record<string, string>; scripts?: Record<string, string> };
+  const targets = [...binTargetsOf({ bin: manifest.bin }), ...scriptTargetsOf({ scripts: manifest.scripts })];
   return targets.filter((target) => target.endsWith('.ts')).map((target) => posix.normalize(posix.join(dirname(file), target)));
+}
+
+type WranglerDeclarations = {
+  durable_objects?: { bindings: { class_name: string }[] };
+  containers?: { class_name: string }[];
+};
+
+export function durableObjectClassNamesOf({ wranglerConfigs }: { wranglerConfigs: ManifestEntry[] }): string[] {
+  return wranglerConfigs.flatMap(({ text }) => {
+    const declarations = parseToml(text) as WranglerDeclarations;
+    const bindings = declarations.durable_objects === undefined ? [] : declarations.durable_objects.bindings;
+    const containers = declarations.containers === undefined ? [] : declarations.containers;
+    return [...bindings, ...containers].map(({ class_name: className }) => className);
+  });
 }
 
 function wranglerEntriesOf({ file, text }: ManifestEntry): string[] {
@@ -504,12 +518,12 @@ export function statementImportViolationsOf({ file, text }: { file: string; text
   });
 }
 
-function isInfraRoleScope({ file }: { file: string }): boolean {
+function isInfraRoleScope({ file, compositionRoots }: { file: string; compositionRoots: string[] }): boolean {
   return (
     APP_SOURCE_PATTERN.test(file) &&
     isProductionSource({ file }) &&
     !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
-    !ADAPTER_IMPORT_ROOTS.includes(file) &&
+    !compositionRoots.includes(file) &&
     !INFRA_ENTRY_FILES.includes(file)
   );
 }
@@ -521,10 +535,6 @@ function isInfraScope({ file }: { file: string }): boolean {
     !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
     !INFRA_ENTRY_FILES.includes(file)
   );
-}
-
-function exemptInfraSymbolsOf({ file }: { file: string }): string[] {
-  return COMPOSITION_INFRA_SYMBOLS.filter((entry) => entry.file === file).flatMap((entry) => entry.symbols);
 }
 
 function declaredNameOf({ statement }: { statement: ts.Statement }): string | null {
@@ -546,17 +556,86 @@ function infraUsesOf({ node }: { node: ts.Node }): string[] {
   return INFRA_MODULE_PREFIXES.some((prefix) => specifier.startsWith(prefix)) ? [specifier] : [];
 }
 
-export function infraRoleViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+function isDeclaredDurableObject({
+  declaration,
+  durableObjectClassNames,
+}: {
+  declaration: ts.ClassDeclaration;
+  durableObjectClassNames: string[];
+}): boolean {
+  return declaration.name !== undefined && durableObjectClassNames.includes(declaration.name.text);
+}
+
+export function infraRoleViolationsOf({
+  file,
+  text,
+  compositionRoots,
+  durableObjectClassNames,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+  durableObjectClassNames: string[];
+}): Violation[] {
   if (!isInfraScope({ file })) return [];
-  const exemptSymbols = exemptInfraSymbolsOf({ file });
+  const isCompositionRoot = compositionRoots.includes(file);
   const details = sourceOf({ file, text })
-    .statements.filter((statement) => {
-      const name = declaredNameOf({ statement });
-      return name === null || !exemptSymbols.includes(name);
-    })
+    .statements.filter(
+      (statement) =>
+        !isCompositionRoot ||
+        (ts.isClassDeclaration(statement) && !isDeclaredDurableObject({ declaration: statement, durableObjectClassNames })),
+    )
     .flatMap((statement) => [statement, ...descendantsOf({ node: statement })])
     .flatMap((node) => infraUsesOf({ node }));
   return [...new Set(details)].map((detail) => ({ file, rule: Rule.InfraRole, detail: `${detail}: ${INFRA_ROLE_DETAIL}` }));
+}
+
+function isBranchNode(node: ts.Node): boolean {
+  return (
+    ts.isIfStatement(node) ||
+    ts.isSwitchStatement(node) ||
+    ts.isCatchClause(node) ||
+    ts.isTryStatement(node) ||
+    ts.isConditionalExpression(node) ||
+    (ts.isBinaryExpression(node) && LOGICAL_CONTROL_OPERATORS.includes(node.operatorToken.kind))
+  );
+}
+
+function containsBranch({ node }: { node: ts.Node }): boolean {
+  return isBranchNode(node) || ts.forEachChild(node, (child) => (containsBranch({ node: child }) ? true : undefined)) === true;
+}
+
+export function durableObjectNeutralityViolationsOf({
+  file,
+  text,
+  compositionRoots,
+  durableObjectClassNames,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+  durableObjectClassNames: string[];
+}): Violation[] {
+  if (!compositionRoots.includes(file)) return [];
+  return sourceOf({ file, text })
+    .statements.filter(
+      (statement): statement is ts.ClassDeclaration =>
+        ts.isClassDeclaration(statement) && isDeclaredDurableObject({ declaration: statement, durableObjectClassNames }),
+    )
+    .flatMap((declaration) => {
+      const branchViolations = containsBranch({ node: declaration })
+        ? [{ file, rule: Rule.CompositionNeutrality, detail: DURABLE_OBJECT_BRANCH_DETAIL }]
+        : [];
+      const longMemberViolations = declaration.members
+        .filter(
+          (member): member is ts.MethodDeclaration | ts.ConstructorDeclaration =>
+            (ts.isMethodDeclaration(member) || ts.isConstructorDeclaration(member)) &&
+            member.body !== undefined &&
+            member.body.statements.length > MAX_DURABLE_OBJECT_METHOD_STATEMENTS,
+        )
+        .map(() => ({ file, rule: Rule.CompositionNeutrality, detail: DURABLE_OBJECT_METHOD_DETAIL }));
+      return [...branchViolations, ...longMemberViolations];
+    });
 }
 
 export function cloudflareImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
@@ -566,8 +645,16 @@ export function cloudflareImportViolationsOf({ file, text }: { file: string; tex
     .map((specifier) => ({ file, rule: Rule.CloudflareImport, detail: `${specifier}: ${CLOUDFLARE_IMPORT_DETAIL}` }));
 }
 
-export function adapterImportDirectionViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  if (!isInfraRoleScope({ file })) return [];
+export function adapterImportDirectionViolationsOf({
+  file,
+  text,
+  compositionRoots,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+}): Violation[] {
+  if (!isInfraRoleScope({ file, compositionRoots })) return [];
   return moduleSpecifiersOf({ file, text })
     .filter((specifier) => specifier.startsWith('.') && SRC_ADAPTERS_IMPORT_PATTERN.test(normalize(join(dirname(file), specifier))))
     .map((specifier) => ({ file, rule: Rule.AdapterImportDirection, detail: `${specifier}: ${ADAPTER_IMPORT_DETAIL}` }));
@@ -578,13 +665,15 @@ export function adapterPackageImportViolationsOf({
   text,
   packageDirs = DEFAULT_PACKAGE_DIRS,
   adapterDirectories = [],
+  compositionRoots,
 }: {
   file: string;
   text: string;
   packageDirs?: Record<string, string>;
   adapterDirectories?: string[];
+  compositionRoots: string[];
 }): Violation[] {
-  if (!isInfraRoleScope({ file })) return [];
+  if (!isInfraRoleScope({ file, compositionRoots })) return [];
   return moduleSpecifiersOf({ file, text })
     .filter((specifier) => {
       if (specifier.startsWith('.')) return false;
@@ -598,14 +687,17 @@ export function forbiddenApiViolationsOf({
   file,
   text,
   adapterDirectories = [],
+  compositionRoots,
 }: {
   file: string;
   text: string;
   adapterDirectories?: string[];
+  compositionRoots: string[];
 }): Violation[] {
   if (!isForbiddenApiScope({ file, adapterDirectories })) return [];
   const details = descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => forbiddenUsesOf({ node }));
-  return [...new Set(details)].map((detail) => ({ file, rule: Rule.ForbiddenApi, detail }));
+  const rawDetails = compositionRoots.includes(file) ? details.filter((detail) => detail !== ENV_BINDING_DETAIL) : details;
+  return [...new Set(rawDetails)].map((detail) => ({ file, rule: Rule.ForbiddenApi, detail }));
 }
 
 function forbiddenUsesOf({ node }: { node: ts.Node }): string[] {
@@ -643,13 +735,15 @@ export function systemDefaultViolationsOf({
   text,
   systemNames,
   adapterDirectories = [],
+  compositionRoots,
 }: {
   file: string;
   text: string;
   systemNames: string[];
   adapterDirectories?: string[];
+  compositionRoots: string[];
 }): Violation[] {
-  if (!isSystemDefaultScope({ file, adapterDirectories })) return [];
+  if (!isSystemDefaultScope({ file, adapterDirectories, compositionRoots })) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) =>
       ts.isIdentifier(node) && systemNames.includes(node.text) && isValueReferenceOf({ identifier: node }) ? [node.text] : [],
@@ -765,14 +859,22 @@ function networkUseOf({ node }: { node: ts.Node }): string[] {
   return [];
 }
 
-export function networkViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+export function networkViolationsOf({
+  file,
+  text,
+  adapterDirectories = [],
+}: {
+  file: string;
+  text: string;
+  adapterDirectories?: string[];
+}): Violation[] {
   const isNetworkScope = NETWORK_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
   if (!isNetworkScope || REGISTERED_ADAPTER_FILES.includes(file)) return [];
   const isLibrary = file.startsWith(PRODUCT_LIB_PREFIX);
-  const isLoopbackAdapter = LOOPBACK_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(directory));
+  const isNetworkAdapter = SRC_ADAPTERS_FOLDER_PATTERN.test(file) && isInAdapterDirectory({ file, adapterDirectories });
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => networkUseOf({ node }))
-    .filter((use) => !(NETWORK_MODULES.includes(use) && (!isLibrary || isLoopbackAdapter)))
+    .filter((use) => !(NETWORK_MODULES.includes(use) && (!isLibrary || isNetworkAdapter)))
     .map((detail) => ({ file, rule: Rule.Network, detail }));
 }
 
@@ -841,14 +943,15 @@ export function hostViolationsOf({ file, text }: { file: string; text: string })
       .filter((host) => !ownHosts.includes(host))
       .map((detail) => ({ file, rule: Rule.Host, detail }));
   }
-  const isHostScope = HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
+  const isHostScope =
+    HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file) && !ADAPTERS_IN_PATH_PATTERN.test(file);
   if (!isHostScope) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => sourceHostsOf({ node }))
     .map((detail) => ({ file, rule: Rule.Host, detail }));
 }
 
-const VENDOR_HOST_LIST_FILES = ['libs/processors/src/external-processors.ts', 'libs/processors/src/verifier-url.ts'];
+const VENDOR_HOST_LIST_FILES = ['libs/processors/src/external-processors.ts'];
 const VENDOR_HOST_DETAIL = 'registered vendor host outside an adapter';
 
 export function vendorHostViolationsOf({
@@ -1179,13 +1282,15 @@ export function processorImportViolationsOf({
   file,
   text,
   adapterDirectories = [],
+  compositionRoots,
 }: {
   file: string;
   text: string;
   adapterDirectories?: string[];
+  compositionRoots: string[];
 }): Violation[] {
   if (!isWorkspaceSource({ file })) return [];
-  const isRoot = ADAPTER_IMPORT_ROOTS.includes(file);
+  const isRoot = compositionRoots.includes(file);
   const isInsideAdapters = ADAPTERS_IN_PATH_PATTERN.test(file);
   return moduleSpecifiersOf({ file, text })
     .filter((specifier) => {
@@ -1201,12 +1306,14 @@ export function environmentViolationsOf({
   file,
   text,
   adapterDirectories = [],
+  compositionRoots,
 }: {
   file: string;
   text: string;
   adapterDirectories?: string[];
+  compositionRoots: string[];
 }): Violation[] {
-  if (!isProductionSource({ file }) || isCompositionOrAdapter({ file, adapterDirectories })) return [];
+  if (!isProductionSource({ file }) || isCompositionOrAdapter({ file, adapterDirectories, compositionRoots })) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => (ts.isParameter(node) ? environmentTypeOf({ parameter: node }) : []))
     .map((detail) => ({ file, rule: Rule.Environment, detail }));
@@ -1395,16 +1502,24 @@ function vendorTokenOf({ file, node }: { file: string; node: ts.Node }): string 
     : null;
 }
 
-function isVendorExemptFile({ file }: { file: string }): boolean {
-  return SRC_ADAPTERS_FOLDER_PATTERN.test(file) || COMPOSITION_ROOTS.includes(file) || VENDOR_EXEMPT_FILE_NAMES.includes(basename(file));
+function isVendorExemptFile({ file, compositionRoots }: { file: string; compositionRoots: string[] }): boolean {
+  return SRC_ADAPTERS_FOLDER_PATTERN.test(file) || compositionRoots.includes(file) || VENDOR_EXEMPT_FILE_NAMES.includes(basename(file));
 }
 
 function isBusinessFile({ file }: { file: string }): boolean {
   return file.startsWith(`${CORE_DIRECTORY}/src/`) || (file.startsWith(SERVER_DIRECTORY_PREFIX) && !TEST_PATTERN.test(file));
 }
 
-export function vendorNameViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  if (!isBusinessFile({ file }) || isVendorExemptFile({ file })) return [];
+export function vendorNameViolationsOf({
+  file,
+  text,
+  compositionRoots,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+}): Violation[] {
+  if (!isBusinessFile({ file }) || isVendorExemptFile({ file, compositionRoots })) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => {
       const token = vendorTokenOf({ file, node });
@@ -1508,8 +1623,16 @@ function isDomainExportStatement({ statement, sourceFile }: { statement: ts.Stat
   return ts.isEnumDeclaration(statement) || ts.isVariableStatement(statement);
 }
 
-export function rootContentViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  if (!COMPOSITION_ROOTS.includes(file)) return [];
+export function rootContentViolationsOf({
+  file,
+  text,
+  compositionRoots,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+}): Violation[] {
+  if (!compositionRoots.includes(file)) return [];
   const sourceFile = sourceOf({ file, text });
   return sourceFile.statements
     .filter((statement) => isDomainExportStatement({ statement, sourceFile }))
@@ -1517,6 +1640,8 @@ export function rootContentViolationsOf({ file, text }: { file: string; text: st
 }
 
 const PROMPT_FILE_SUFFIX = '.prompt.ts';
+const PROMPTS_FOLDER_PATTERN = /(^|\/)src\/prompts\//;
+const PROMPT_LOCATION_DETAIL = 'prompt files live only in src/prompts';
 const PROMPT_MODULE_SUFFIX = '.prompt';
 const PROMPT_XML_TAG_PATTERN = /<(role|task|rules|examples|output)>/;
 const PROMPT_IMPORT_MODULE_PATTERN = /^@akasha\/core$|(^|[\/-])(constants|contract|tool)$/;
@@ -1777,6 +1902,8 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
   const nodes = descendantsOf({ node: source });
   const promptNames = promptNamesOf({ source });
   const scope = promptScopeOf({ source });
+  const isMisplacedPrompt = isPromptFile({ file }) !== PROMPTS_FOLDER_PATTERN.test(file);
+  const locationViolations = isMisplacedPrompt ? [{ file, rule: Rule.PromptFile, detail: PROMPT_LOCATION_DETAIL }] : [];
   const xmlViolations = isPromptFile({ file })
     ? []
     : nodes
@@ -1797,7 +1924,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
           return content === null || !isPromptContent({ content, promptNames });
         })
         .map(() => ({ file, rule: Rule.PromptFile, detail: SYSTEM_CONTENT_DETAIL }));
-  if (!isPromptFile({ file })) return [...xmlViolations, ...systemViolations];
+  if (!isPromptFile({ file })) return [...locationViolations, ...xmlViolations, ...systemViolations];
   const importViolations = source.statements
     .filter(ts.isImportDeclaration)
     .filter((declaration) => !isPromptImportValid({ declaration }))
@@ -1808,7 +1935,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
   const loadViolations = nodes
     .filter((node) => isDynamicLoad({ node }))
     .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_IMPORT_DETAIL }));
-  return [...systemViolations, ...importViolations, ...statementViolations, ...loadViolations];
+  return [...locationViolations, ...systemViolations, ...importViolations, ...statementViolations, ...loadViolations];
 }
 
 function isPromptFile({ file }: { file: string }): boolean {
@@ -1816,7 +1943,6 @@ function isPromptFile({ file }: { file: string }): boolean {
 }
 
 const LOCALE_MODULE = 'libs/core/src/locale.ts';
-const UTC_LITERAL = 'UTC';
 const BROWSER_LOCALE_PATTERN = /^[a-z]{2,3}-[A-Z]{2}$/;
 const IANA_ZONE_PATTERN = /^[A-Z][a-z]+\/[A-Z][A-Za-z_]+$/;
 const LOCALE_METHOD_NAMES: string[] = Object.values(LocaleMethod);
@@ -1826,7 +1952,7 @@ function isLocaleScope({ file }: { file: string }): boolean {
 }
 
 function isLocaleLiteral({ value }: { value: string }): boolean {
-  return value === UTC_LITERAL || BROWSER_LOCALE_PATTERN.test(value) || IANA_ZONE_PATTERN.test(value);
+  return value === DEFAULT_TIME_ZONE || BROWSER_LOCALE_PATTERN.test(value) || IANA_ZONE_PATTERN.test(value);
 }
 
 function localeArgumentIndexOf({ methodName }: { methodName: string }): number {
@@ -1988,6 +2114,9 @@ export function checkRepository({ root }: { root: string }): Report {
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
     sourceFiles: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)),
   });
+  const durableObjectClassNames = durableObjectClassNamesOf({
+    wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
+  });
   const adapterDirectories = adapterDirectoriesOf({ manifests });
   const siblingHelpers = siblingHelperNamesOf({ sources, domainPortNames });
   const violations = [
@@ -2020,6 +2149,7 @@ export function checkRepository({ root }: { root: string }): Report {
           constantNames,
           siblingHelpers,
           compositionRoots,
+          durableObjectClassNames,
         }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
@@ -2054,6 +2184,7 @@ function typeScriptViolationsOf({
   constantNames,
   siblingHelpers,
   compositionRoots,
+  durableObjectClassNames,
 }: {
   file: string;
   text: string;
@@ -2065,25 +2196,27 @@ function typeScriptViolationsOf({
   domainPortNames: string[];
   constantNames: string[];
   siblingHelpers: Map<string, string[]>;
+  durableObjectClassNames: string[];
   compositionRoots: string[];
 }): Violation[] {
   const siblingHelperNames = helperNamesForFile({ file, siblingHelpers });
   return [
     ...importViolationsOf({ file, text, packageDirs }),
     ...deepImportViolationsOf({ file, text, compositionRoots }),
-    ...forbiddenApiViolationsOf({ file, text, adapterDirectories }),
-    ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories }),
+    ...forbiddenApiViolationsOf({ file, text, adapterDirectories, compositionRoots }),
+    ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
-    ...networkViolationsOf({ file, text }),
-    ...processorImportViolationsOf({ file, text, adapterDirectories }),
-    ...infraRoleViolationsOf({ file, text }),
+    ...networkViolationsOf({ file, text, adapterDirectories }),
+    ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
+    ...infraRoleViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
+    ...durableObjectNeutralityViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
     ...cloudflareImportViolationsOf({ file, text }),
-    ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories }),
-    ...adapterImportDirectionViolationsOf({ file, text }),
+    ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories, compositionRoots }),
+    ...adapterImportDirectionViolationsOf({ file, text, compositionRoots }),
     ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames, siblingHelperNames }),
     ...adapterPortViolationsOf({ file, text, domainPortNames, adapterDirectories, siblingHelperNames }),
     ...adapterPlacementViolationsOf({ file }),
-    ...vendorNameViolationsOf({ file, text }),
+    ...vendorNameViolationsOf({ file, text, compositionRoots }),
     ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
     ...castViolationsOf({ file, text }),
     ...fallbackViolationsOf({ file, text }),
@@ -2091,9 +2224,9 @@ function typeScriptViolationsOf({
     ...graphEdgeReadViolationsOf({ file, text }),
     ...handoffAttachmentIsolationViolationsOf({ file, text }),
     ...mcpSdkIsolationViolationsOf({ file, text }),
-    ...environmentViolationsOf({ file, text, adapterDirectories }),
+    ...environmentViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...portShadowViolationsOf({ file, text, portNames }),
-    ...rootContentViolationsOf({ file, text }),
+    ...rootContentViolationsOf({ file, text, compositionRoots }),
     ...promptFileViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),
@@ -2339,4 +2472,26 @@ export function adapterDependencyViolationsOf({
       ),
     )
     .map((specifier) => ({ file, rule: Rule.AdapterDependency, detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}` }));
+}
+
+function compareText({ left, right }: { left: string; right: string }): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
+export function ratchetEntriesOf({ violations }: { violations: Violation[] }): RatchetEntry[] {
+  const entriesByKey = violations.reduce((entries, violation) => {
+    const key = ratchetKeyOf(violation);
+    const entry = entries.get(key) ?? {
+      file: violation.file,
+      rule: violation.rule,
+      owner: ratchetOwnerOf({ file: violation.file }),
+      count: 0,
+    };
+    return entries.set(key, { ...entry, count: entry.count + 1 });
+  }, new Map<string, RatchetEntry>());
+  return [...entriesByKey.values()].sort(
+    (left, right) => compareText({ left: left.file, right: right.file }) || compareText({ left: left.rule, right: right.rule }),
+  );
 }

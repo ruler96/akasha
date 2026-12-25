@@ -22,7 +22,7 @@ const BRAIN_SIDE_MODULES = [
   'write-tools',
   'read-tools',
   'owner-tools',
-  'brain-store',
+  'brain-core',
   'adapters/mcp/handler',
   'entities',
   'intake',
