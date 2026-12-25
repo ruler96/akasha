@@ -170,21 +170,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/docs-check/src/constants.ts",
-    "rule": "locale",
-    "detail": "en-US",
-    "area": "docs-check",
-    "adr": "0038",
-    "removedBy": "L7"
-  },
-  {
-    "file": "tools/docs-check/src/harness-consistency.test.ts",
-    "rule": "import",
-    "detail": "../../architecture/src/rules",
-    "area": "docs-check",
-    "adr": "0030"
-  },
-  {
     "file": "tools/recall-eval/src/commands.ts",
     "rule": "forbidden-api",
     "detail": "process.env",
