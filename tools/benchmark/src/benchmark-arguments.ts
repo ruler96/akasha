@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { MODEL_GATEWAY_IDS } from './adapters/constants';
+import { MODEL_GATEWAY_IDS } from './constants';
 import { ARGUMENT_LIST_SEPARATOR, DEFAULT_BENCHMARK_RUNS, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD, BenchmarkModel } from './constants';
 
 export type BenchmarkArguments = { runs: number; capUsd: number; only: BenchmarkModel[] | undefined };
