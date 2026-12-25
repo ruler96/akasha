@@ -31,6 +31,7 @@ import {
   vendorHostViolationsOf,
   handoffAttachmentIsolationViolationsOf,
   deepImportViolationsOf,
+  typesSpecifiersOf,
   importViolationsOf,
   statementImportViolationsOf,
   manifestViolationsOf,
@@ -41,6 +42,7 @@ import {
   packageRoleViolationsOf,
   portNamesOf,
   portShadowViolationsOf,
+  adapterFolderImportViolationsOf,
   processorImportViolationsOf,
   localeViolationsOf,
   userTextViolationsOf,
@@ -49,6 +51,7 @@ import {
   rootContentViolationsOf,
   productionTestImportViolationsOf,
   promptFileViolationsOf,
+  typeFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
@@ -96,6 +99,7 @@ const TEST_COMPOSITION_ROOTS = [
 describe('deep import adapters only rule', () => {
   const ADAPTERS_SUBPATH = "import { x } from '@akasha/jev-client/adapters';";
   const SOURCE_SUBPATH = "import { z } from '@akasha/jev-client/src/z';";
+  const TYPES_SPECIFIER = '@akasha/jev-client/types';
 
   it('allows the adapters subpath of a package from an adapters folder of a tool', () => {
     expect(deepImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] })).toEqual([]);
@@ -191,6 +195,45 @@ describe('deep import adapters only rule', () => {
       'apps/server/e2e/worker.ts',
       'tools/cli/src/main.ts',
     ]);
+  });
+
+  it('allows a type-only import of a types subpath that points into a types folder', () => {
+    const text = "import type { X } from '@akasha/jev-client/types';";
+    expect(
+      deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: [], typesSpecifiers: [TYPES_SPECIFIER] }),
+    ).toEqual([]);
+  });
+
+  it('flags a value import of a types subpath', () => {
+    const text = "import { X } from '@akasha/jev-client/types';";
+    expect(
+      deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: [], typesSpecifiers: [TYPES_SPECIFIER] }).length,
+    ).toBe(1);
+  });
+
+  it('flags a type-only import of a types subpath that does not point into a types folder', () => {
+    const text = "import type { X } from '@akasha/jev-client/types';";
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: [], typesSpecifiers: [] }).length).toBe(1);
+  });
+
+  it('lists a types subpath whose export points into a types folder', () => {
+    const manifests = [
+      {
+        file: 'libs/jev-client/package.json',
+        text: JSON.stringify({ name: '@akasha/jev-client', exports: { './types': './src/types/jev-client.types.ts' } }),
+      },
+    ];
+    expect(typesSpecifiersOf({ manifests })).toEqual([TYPES_SPECIFIER]);
+  });
+
+  it('does not list a types subpath whose export points outside a types folder', () => {
+    const manifests = [
+      {
+        file: 'libs/jev-client/package.json',
+        text: JSON.stringify({ name: '@akasha/jev-client', exports: { './types': './src/jev-client.ts' } }),
+      },
+    ];
+    expect(typesSpecifiersOf({ manifests })).toEqual([]);
   });
 
   it('flags a deep source import of a package from a lib adapter', () => {
@@ -1728,6 +1771,89 @@ describe('port shadow rule', () => {
   });
 });
 
+describe('adapter folder import rule', () => {
+  it('flags a module of an adapters folder imported from business code, whatever its name', () => {
+    const text = "import { lockSession } from './adapters/session-lock';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('flags a module of an adapters folder imported from a library', () => {
+    const text = "import { lockSession } from './adapters/session-lock';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'libs/client/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows an adapters folder module imported from the composition root, a test helper, or an adapter', () => {
+    const text = "import { lockSession } from './adapters/session-lock';";
+    expect(adapterFolderImportViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'apps/server/test/session-helper.ts',
+        text: "import { lockSession } from '../src/adapters/session-lock';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'apps/server/src/adapters/planted-adapter.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a test with the same name as the adapter to import it', () => {
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'apps/server/test/session-lock.test.ts',
+        text: "import { lockSession } from '../src/adapters/session-lock';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a package entry that only re-exports its adapters, and flags one that mixes in logic', () => {
+    const packageEntries = ['libs/client/src/index.ts'];
+    const reexportOnly = "export * from './adapters/protocol-client';\nexport { oauthClient } from './adapters/oauth-client';";
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'libs/client/src/index.ts',
+        text: reexportOnly,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        packageEntries,
+      }),
+    ).toEqual([]);
+    const withLogic = "export const version = 1;\nexport * from './adapters/protocol-client';";
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'libs/client/src/index.ts',
+        text: withLogic,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        packageEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a re-export barrel that is not a package entry', () => {
+    const text = "export * from './adapters/protocol-client';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'libs/client/src/barrel.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows a module outside an adapters folder', () => {
+    const text = "import { lockSession } from './session-lock';";
+    expect(adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
+  });
+});
+
 describe('processor host registry', () => {
   it('ignores an import written inside a test fixture string', () => {
     const text = 'const fixture = "import { x } from \'@akasha/jev-client\';";';
@@ -2579,7 +2705,9 @@ describe('vendor names in the server business code', () => {
     expect(vendorNameViolationsOf({ file: 'apps/server/src/configuration.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
       [],
     );
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/env.d.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/env.d.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
   });
 });
 
@@ -2599,7 +2727,7 @@ describe('prompt file rule', () => {
 
   it('allows a prompt XML tag inside a prompt file', () => {
     const violations = promptFileViolationsOf({
-      file: 'apps/server/src/planted.prompt.ts',
+      file: 'apps/server/src/prompts/planted.prompt.ts',
       text: 'export const text = `<role>You help.</role>`;',
     });
     expect(violations).toEqual([]);
@@ -2639,7 +2767,7 @@ describe('prompt file rule', () => {
 
   it('flags a prompt file importing a module that is not constants or types', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "import { PERSONA } from './persona';\nexport const text = 'x';",
     });
     expect(violations.length).toBe(1);
@@ -2647,23 +2775,110 @@ describe('prompt file rule', () => {
 
   it('allows a prompt file importing constants, core and types', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "import { LIMIT } from './constants';\nimport { Domain } from '@akasha/core';\nimport type { Item } from './input';\nexport const text = `${LIMIT} ${Domain.Work}`;",
     });
     expect(violations).toEqual([]);
   });
 
+  it('flags a prompt file outside a prompts folder', () => {
+    const violations = promptFileViolationsOf({ file: 'apps/server/src/planted.prompt.ts', text: "export const text = 'Hello.';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a source file inside a prompts folder that is not a prompt file', () => {
+    const violations = promptFileViolationsOf({ file: 'libs/core/src/prompts/planted.ts', text: "export const text = 'Hello.';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt file inside a prompts folder', () => {
+    const violations = promptFileViolationsOf({ file: 'libs/core/src/prompts/planted.prompt.ts', text: "export const text = 'Hello.';" });
+    expect(violations).toEqual([]);
+  });
+
+  it('allows a test file inside a prompts folder', () => {
+    const violations = promptFileViolationsOf({ file: 'libs/core/src/prompts/planted.test.ts', text: "export const text = 'Hello.';" });
+    expect(violations).toEqual([]);
+  });
+
   it('flags a prompt file exporting a value that is not text', () => {
-    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: 'export const limit = 5;' });
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/prompts/planted.prompt.ts', text: 'export const limit = 5;' });
     expect(violations.length).toBe(1);
   });
 
   it('allows a prompt file exporting text, objects of text and functions', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "export const first = 'x';\nexport const second = { label: 'y' };\nexport function third({ name }: { name: string }): string { return `${name}`; }",
     });
     expect(violations).toEqual([]);
+  });
+});
+
+describe('type file rule', () => {
+  it('accepts a types file in the types folder of a test-support source root', () => {
+    const violations = typeFileViolationsOf({
+      file: 'libs/core/test-support/types/planted.types.ts',
+      text: 'export type Planted = { id: string };',
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a types file outside a types folder', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.types.ts', text: 'export type Planted = { id: string };' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a runtime value exported from a types folder', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text: 'export const LIMIT = 5;' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an enum exported from a types folder', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text: "export enum Kind { Plain = 'plain' }" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported type outside the types folder and the port files', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export type Planted = { id: string };' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported interface outside the types folder and the port files', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export interface Planted { id: string }' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows types exported from a types folder', () => {
+    const text = 'export type Planted = { id: string };\nexport interface Other { id: string }';
+    expect(typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text })).toEqual([]);
+  });
+
+  it('allows types exported from the types folder of a scripts source root', () => {
+    expect(
+      typeFileViolationsOf({ file: 'apps/server/scripts/types/planted.types.ts', text: 'export type Planted = { id: string };' }),
+    ).toEqual([]);
+  });
+
+  it('allows types exported from the types folder of an e2e source root', () => {
+    expect(typeFileViolationsOf({ file: 'apps/server/e2e/types/planted.types.ts', text: 'export type Planted = { id: string };' })).toEqual(
+      [],
+    );
+  });
+
+  it('flags a runtime value exported from a file in the types folder of a scripts source root', () => {
+    expect(typeFileViolationsOf({ file: 'apps/server/scripts/types/planted.ts', text: 'export const LIMIT = 5;' }).length).toBe(1);
+  });
+
+  it('allows an exported type in a port file', () => {
+    expect(
+      typeFileViolationsOf({ file: 'libs/core/src/planted-port.ts', text: 'export interface PlantedPort { read(): string }' }),
+    ).toEqual([]);
+  });
+
+  it('allows a non-exported type and a test file', () => {
+    expect(typeFileViolationsOf({ file: 'libs/core/src/planted.ts', text: 'type Local = { id: string };' })).toEqual([]);
+    expect(typeFileViolationsOf({ file: 'libs/core/src/planted.test.ts', text: 'export type Planted = { id: string };' })).toEqual([]);
   });
 });
 
@@ -2685,18 +2900,21 @@ describe('prompt file rule, bypass forms', () => {
   });
 
   it('flags a prompt file that re-exports from a module that is not constants or types', () => {
-    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: "export * from './persona';" });
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
+      text: "export * from './persona';",
+    });
     expect(violations.length).toBe(1);
   });
 
   it('flags a prompt file with a default export', () => {
-    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: "export default 'text';" });
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/prompts/planted.prompt.ts', text: "export default 'text';" });
     expect(violations.length).toBe(1);
   });
 
   it('flags a prompt file that loads a module dynamically', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "export function load() { return import('./persona'); }",
     });
     expect(violations.length).toBe(1);
@@ -2704,7 +2922,7 @@ describe('prompt file rule, bypass forms', () => {
 
   it('flags an exported prompt whose template calls a function', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: 'export const stamp = `${Date.now()}`;',
     });
     expect(violations.length).toBe(1);
@@ -2712,7 +2930,7 @@ describe('prompt file rule, bypass forms', () => {
 
   it('allows a prompt file importing a module whose name ends in constants', () => {
     const violations = promptFileViolationsOf({
-      file: 'apps/server/src/planted.prompt.ts',
+      file: 'apps/server/src/prompts/planted.prompt.ts',
       text: "import { LIMIT } from './harness-constants';\nexport const text = `${LIMIT}`;",
     });
     expect(violations).toEqual([]);
@@ -2730,7 +2948,7 @@ describe('prompt file rule, folded text and scoped identifiers', () => {
 
   it('flags an exported prompt that takes its text from an identifier bound to process.env', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: 'const environment = process.env;\nexport const text = environment;',
     });
     expect(violations.length).toBe(1);
@@ -2738,7 +2956,7 @@ describe('prompt file rule, folded text and scoped identifiers', () => {
 
   it('allows an exported prompt that takes its text from a local text identifier', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: "const greeting = 'hi';\nexport const text = greeting;",
     });
     expect(violations).toEqual([]);
@@ -2746,7 +2964,7 @@ describe('prompt file rule, folded text and scoped identifiers', () => {
 
   it('flags an exported template that interpolates an identifier bound to process.env', () => {
     const violations = promptFileViolationsOf({
-      file: 'tools/benchmark/src/planted.prompt.ts',
+      file: 'tools/benchmark/src/prompts/planted.prompt.ts',
       text: 'const environment = process.env;\nexport const text = `${environment}`;',
     });
     expect(violations.length).toBe(1);
@@ -2775,6 +2993,11 @@ describe('contract suite rule', () => {
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
       { file: 'tools/cli/src/fake-planted.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
     ]);
+  });
+
+  it('skips a type-only file in a types folder even when its name starts with fake', () => {
+    const sources = sourcesOf({ 'tools/recall-eval/src/types/fake-mcp.types.ts': 'export type FakeMcpOptions = { port: number };' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
   });
 
   it('passes a fake whose contract suite imports it', () => {

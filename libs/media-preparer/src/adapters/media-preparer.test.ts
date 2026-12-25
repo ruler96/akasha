@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
+import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_PDF_TEXT_CEILING_BYTES, MediaMime } from '@akasha/core';
 import { runCommand } from './command-runner';
 import { CommandOutcomeKind } from '@akasha/core';
 import { GIF_MAX_FRAMES } from '../constants';
@@ -11,7 +11,6 @@ import type { CommandOutcome, CommandRunner } from '@akasha/core';
 import {
   IMAGE_STEPS,
   LOCAL_PROTOCOL_FLAGS,
-  MediaMime,
   PDF_BATCH_PAGES,
   PDF_FIRST_PAGE,
   PDF_PAGE_BREAK,
@@ -27,7 +26,8 @@ import {
 import { magickImageConverter, sipsImageConverter } from './image-converters';
 const MIDDLE_CHANNEL_MIN = 150;
 import { KEYFRAME_INTERVAL_SECONDS, KEYFRAME_MAX_COUNT, keyframeTimesOf } from '@akasha/core';
-import { createMediaPreparation, createMediaPreparer, type MediaPreparer } from './media-preparer';
+import { createMediaPreparation, createMediaPreparer } from './media-preparer';
+import type { MediaPreparer } from '../media-preparer-port';
 import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
 
 const SUCCESS_STATUS = 0;

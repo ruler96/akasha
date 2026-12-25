@@ -1,6 +1,5 @@
 import { nodeRetryAdapters } from './adapters/node-adapters';
 import {
-  NOT_JSON_MESSAGE,
   PROVIDER_TIMEOUT_MESSAGE,
   PROVIDER_UNREACHABLE_MESSAGE,
   TIMEOUT_ERROR_NAME,
@@ -13,7 +12,7 @@ import {
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
-import { RETRY_AFTER_HEADER } from '@akasha/core';
+import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { HTTP_OK } from './auth-constants';
 
@@ -111,6 +110,17 @@ describe('providerFetcherOf circuit', () => {
     };
     return { fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
   }
+
+  it('a fetcher built for a later call starts with a closed circuit, even when an earlier one opened it', async () => {
+    const opened = scriptedFetcher({ outcomes: Array.from({ length: PROVIDER_FAILURE_LIMIT }, () => 'fail') });
+    await Array.from({ length: PROVIDER_FAILURE_LIMIT }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await failureOf({ fetcher: opened.fetcher });
+    }, Promise.resolve());
+    expect((await failureOf({ fetcher: opened.fetcher })).message).toBe(PROVIDER_UNAVAILABLE_MESSAGE);
+    const later = scriptedFetcher({ outcomes: ['ok'] });
+    expect((await later.fetcher(TARGET)).status).toBe(HTTP_OK);
+  });
 
   it('stops sending after several failures in a row and names the stop', async () => {
     const { fetcher, calls } = scriptedFetcher({ outcomes: Array.from({ length: PROVIDER_FAILURE_LIMIT }, () => 'fail') });

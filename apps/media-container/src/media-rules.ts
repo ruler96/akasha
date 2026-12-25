@@ -1,8 +1,5 @@
 import { MISSING_REQUEST_URL_MESSAGE, TILES_MAX_BAND_COUNT } from './constants';
-
-export type StartRequest = { mime: string; size: number; extractText: boolean; fromPage: number };
-
-export type TilesRequest = { mime: string; size: number; bandCount: number };
+import type { StartRequest, TilesRequest } from './types/media-rules.types';
 
 function isSizedRequest(value: unknown): value is { mime: string; size: number } {
   if (typeof value !== 'object' || value === null) return false;

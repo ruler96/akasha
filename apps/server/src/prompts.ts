@@ -4,7 +4,7 @@ import type { RoleContext } from './context';
 import { TEXT_RESPONSE_TYPE } from './constants';
 import { PROMPT_TOPIC_MAX_LENGTH, PROMPT_USER_ROLE } from './harness-constants';
 import { PromptName } from './harness-enums';
-import { recallPromptOf, rememberThisPromptOf, weeklyReviewPromptOf } from './memory-workflow.prompt';
+import { recallPromptOf, rememberThisPromptOf, weeklyReviewPromptOf } from './prompts/memory-workflow.prompt';
 
 type PromptResult = { messages: { role: typeof PROMPT_USER_ROLE; content: { type: typeof TEXT_RESPONSE_TYPE; text: string } }[] };
 

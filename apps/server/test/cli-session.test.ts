@@ -1,14 +1,12 @@
 import { testWorker } from './adapters/test-worker';
-import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
+import { type Fetcher, oauthClientOf } from '@akasha/client';
 import { brainConnectionOf } from './adapters/brain-connection';
-import { AgentRole, Tool, type Random } from '@akasha/core';
+import { AgentRole, createCodeChallenge, fetchWhoami, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
-import type { SessionLock } from '../../../tools/cli/src/session-lock';
-import { fetchWhoami } from '../../../tools/cli/src/whoami-command';
+import type { SessionLock } from '@akasha/core';
 import { CALLBACK_ADDRESS, nextClientAddress, ORIGIN_ADDRESS, refreshToken, signIn } from './client';
 import { primaryOwner } from './owners';
 
@@ -32,21 +30,27 @@ const workerFetcher: Fetcher = (input, init) => {
 };
 
 async function signInThroughTheCli({ role }: { role: AgentRole }) {
-  const clientId = await registerClient({
+  const clientId = await oauthClientOf().registerClient({
     origin: ORIGIN_ADDRESS,
     redirectUri: CALLBACK_ADDRESS,
     clientName: CLI_CLIENT_NAME,
     fetcher: workerFetcher,
   });
   const { verifier, challenge } = await createCodeChallenge({ random: webCryptoRandom, digest: serverRecordDigest });
-  const address = authorizationAddress({ origin: ORIGIN_ADDRESS, clientId, redirectUri: CALLBACK_ADDRESS, state: 'cli-state', challenge });
+  const address = oauthClientOf().authorizationAddress({
+    origin: ORIGIN_ADDRESS,
+    clientId,
+    redirectUri: CALLBACK_ADDRESS,
+    state: 'cli-state',
+    challenge,
+  });
   const response = await signIn({ url: address, owner: primaryOwner(), role });
   const { redirectTo } = await response.json<{ redirectTo: string }>();
   const redirect = new URL(redirectTo);
   expect(redirect.searchParams.get('state')).toBe('cli-state');
   const code = redirect.searchParams.get('code');
   if (code === null) throw new Error('Redirect without code');
-  const tokens = await exchangeAuthorizationCode({
+  const tokens = await oauthClientOf().exchangeAuthorizationCode({
     origin: ORIGIN_ADDRESS,
     clientId,
     redirectUri: CALLBACK_ADDRESS,
@@ -74,7 +78,9 @@ describe('CLI session against the worker', () => {
     expect(rotated?.refreshToken).not.toBe(tokens.refreshToken);
     expect((await fetchWhoami({ brain: brainConnectionOf({ session, fetcher }) })).role).toBe(AgentRole.Owner);
     now += REFRESH_ACCESS_WINDOW_MS;
-    expect(await callToolText({ session, fetcher, name: Tool.Status, toolArguments: {} })).toContain('untrusted_content');
+    expect(await brainConnectionOf({ session, fetcher }).callToolText({ name: Tool.Status, toolArguments: {} })).toContain(
+      'untrusted_content',
+    );
     expect(keychain.items.get(HOST)?.refreshToken).not.toBe(rotated?.refreshToken);
     expect(keychain.events).toHaveLength(2);
   });
