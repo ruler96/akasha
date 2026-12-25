@@ -1,7 +1,7 @@
 import { testEnvironment } from './adapters/test-worker';
 import { PasskeyRevocation } from '../src/capabilities';
 import { revokeConnectionOf, revokePasskeyOf } from '../src/owner-tools';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { serverPortsOf } from '../src/index';
 import {
   AgentRole,
   ConnectionBoxMode,
@@ -306,14 +306,18 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const oauth = oauthPort();
     const failingOauth: OAuthProviderPort = { ...oauth, revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)) };
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    const broken = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const broken = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: failingOauth,
       clock: systemClock,
     });
     await expect(revokePasskeyOf({ account: broken, credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
-    const working = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({ ownerId: existing.ownerId, oauth, clock: systemClock });
+    const working = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
+      ownerId: existing.ownerId,
+      oauth,
+      clock: systemClock,
+    });
     expect(await revokePasskeyOf({ account: working, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
   });
@@ -332,7 +336,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
         return result;
       },
     };
-    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: racingOauth,
       clock: systemClock,
@@ -353,7 +357,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const before = await obtainToken({ owner: added, role: AgentRole.Owner });
     const oauth = oauthPort();
     const laggingOauth: OAuthProviderPort = { ...oauth, listUserGrants: async () => ({ items: [], cursor: undefined }) };
-    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: laggingOauth,
       clock: systemClock,
@@ -371,7 +375,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
   it('leaves sessions alone when the last passkey is refused', async () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Mentor });
-    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: owner.ownerId,
       oauth: oauthPort(),
       clock: systemClock,
@@ -389,7 +393,11 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Owner });
     const oauth = oauthPort();
-    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({ ownerId: owner.ownerId, oauth, clock: systemClock });
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
+      ownerId: owner.ownerId,
+      oauth,
+      clock: systemClock,
+    });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
@@ -496,7 +504,7 @@ describe('revoke_connection order of the provider revoke and the selection delet
     const token = await obtainToken({ owner: existing, role: AgentRole.Owner });
     const [connection] = await connectionsOf({ token: token.access_token });
     if (connection === undefined) throw new Error('the owner has no connection');
-    const stores = serverStoresOf({ env: testEnvironment });
+    const stores = serverPortsOf({ env: testEnvironment }).stores;
     await stores.connectionSelections.saveSelection({
       grantId: connection.grantId,
       ownerId: existing.ownerId,
@@ -505,14 +513,18 @@ describe('revoke_connection order of the provider revoke and the selection delet
     });
     const oauth = oauthPort();
     const failingOauth: OAuthProviderPort = { ...oauth, revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)) };
-    const refused = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const refused = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: failingOauth,
       clock: systemClock,
     });
     await expect(revokeConnectionOf({ account: refused, grantId: connection.grantId })).rejects.toThrow(REVOKE_FAILURE);
     expect(await stores.connectionSelections.findSelection({ grantId: connection.grantId })).not.toBeNull();
-    const working = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({ ownerId: existing.ownerId, oauth, clock: systemClock });
+    const working = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
+      ownerId: existing.ownerId,
+      oauth,
+      clock: systemClock,
+    });
     expect(await revokeConnectionOf({ account: working, grantId: connection.grantId })).toBe(true);
     expect(await stores.connectionSelections.findSelection({ grantId: connection.grantId })).toBeNull();
   });
@@ -534,7 +546,7 @@ describe('revoke_passkey when the second revoke pass fails after the passkey is 
         if (revokeCalls > 1) throw new Error(REVOKE_FAILURE);
       },
     };
-    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: secondPassFailingOauth,
       clock: systemClock,
