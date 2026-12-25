@@ -77,13 +77,15 @@ describe('the authorized session', () => {
 
   it('keeps the access token while it is fresh and refreshes once it is inside the margin', async () => {
     const now = { value: 0 };
-    const { keychain } = keychainOf({ stored: STORED });
+    const { keychain, written } = keychainOf({ stored: STORED });
     const { transport, calls } = transportOf([ISSUED, { accessToken: 'access-2', refreshToken: 'refresh-2', expiresInSeconds: 3600 }]);
     const session = await openAuthorizedSession({ credentials: STORED, keychain, lock: PASS_THROUGH_LOCK, transport, clock: clockAt(now) });
     expect(await session.freshAccessToken()).toBe('access-1');
     now.value = 3600 * 1000 - REFRESH_MARGIN_MILLISECONDS + 1;
     expect(await session.freshAccessToken()).toBe('access-2');
     expect(calls).toEqual(['refresh-0', 'refresh-1']);
+    expect(written).toHaveLength(2);
+    expect(written.map(({ refreshToken }) => refreshToken)).toEqual(['refresh-1', 'refresh-2']);
   });
 
   it('says the person must sign in when the keychain has no item', async () => {
