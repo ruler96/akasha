@@ -144,7 +144,15 @@ const SRC_ADAPTERS_FOLDER_PATTERN = /\/src\/adapters\/(?:[^/]+\/)*[^/]+$/;
 const COMPOSITION_INFRA_SYMBOLS: { file: string; symbols: string[] }[] = [
   {
     file: 'apps/server/src/index.ts',
-    symbols: ['BrainStore', 'default', 'preparationPortOf', 'serverPortsOf', 'sqlErrorCauseExposedOf', 'brainDependenciesOf'],
+    symbols: [
+      'BrainStore',
+      'MediaPreparationDurableContainer',
+      'default',
+      'preparationPortOf',
+      'serverPortsOf',
+      'sqlErrorCauseExposedOf',
+      'brainDependenciesOf',
+    ],
   },
   { file: 'apps/server/src/composition/server-stores.ts', symbols: ['serverStoresOf'] },
 ];

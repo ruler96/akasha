@@ -14,7 +14,8 @@ import {
 } from '@akasha/core';
 import index, { brainDependenciesOf, preparationPortOf, sqlErrorCauseExposedOf } from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
-import { BrainStore as CoreBrainStore } from '../src/brain-store';
+import { DurableBrainStore } from '../src/adapters/durable-brain-store';
+import { BrainCore } from '../src/brain-core';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 
 export * from '../src/index';
@@ -39,13 +40,23 @@ const markerExtractor: MediaTextExtractor = {
   },
 };
 
-export class BrainStore extends CoreBrainStore {
+export class BrainStore extends DurableBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
+    const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
+    const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause });
     super(state, env, {
-      ...brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause: sqlErrorCauseExposedOf({ env }) }),
-      mediaAlarm: { extractor: markerExtractor, port: preparationPortOf({ env }) },
-      sourceEmbedder: HASHING_EMBEDDER,
-      sourceVerifier: cleanVerifier,
+      exposeSqlErrorCause,
+      brainOf: ({ runtime, database }) =>
+        new BrainCore({
+          runtime,
+          database,
+          dependencies: {
+            ...production,
+            mediaAlarm: { extractor: markerExtractor, port: preparationPortOf({ env }) },
+            sourceEmbedder: HASHING_EMBEDDER,
+            sourceVerifier: cleanVerifier,
+          },
+        }),
     });
   }
 
