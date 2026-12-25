@@ -3,7 +3,7 @@ import { changedFilesOf, removedPathsOf, seenFileOf } from './watch-changes';
 import type { SeenFile, WatchedFile } from './types/watch-changes.types';
 import type { NotImportedItem } from './types/watch-not-imported.types';
 import { scanFolderOf } from './watch-scan';
-import type { WatchCycleResult, WatchFolder } from './types/watch-cycle.types';
+import type { WatchFolder, WatchCycleResult } from './types/watch-cycle.types';
 
 export async function runWatchCycleOf({
   fileSystem,

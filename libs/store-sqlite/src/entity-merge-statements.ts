@@ -8,8 +8,7 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
-
-type Merge = { survivorEntityId: number; mergedEntityId: number; mergeOrigin: MergeOrigin; reviewState: ReviewState; at: string };
+import type { Merge } from './types/entity-merge-statements.types';
 
 const NAME_COLUMNS = 'id, entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id';
 const ALIAS_COLUMNS = 'id, normalized_alias, alias, entity_id, origin_source_id, domain, sensitivity, box_id';

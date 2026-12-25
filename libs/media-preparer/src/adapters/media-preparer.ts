@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
+import { readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
 import {
   MEDIA_IMAGE_MAX_BYTES,
   MediaMime,
@@ -73,6 +73,7 @@ import type { PreparationInput, PreparedMedia, PreparedRendition, TilingInput } 
 import type { ImageStep } from '../types/constants.types';
 import type { MediaPreparation, MediaPreparer, MediaTiler } from '../media-preparer-port';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
+import type { CroppedBands } from '../types/media-preparer.types';
 
 const IMAGE_FIT_TOOL = 'image conversion';
 
@@ -553,8 +554,6 @@ async function imageSizeOf({ run, input }: { run: CommandRunner; input: TilingIn
   }
   return { width: Number(match[1]), height: Number(match[2]) };
 }
-
-type CroppedBands = { renditions: PreparedRendition[]; failure: unknown };
 
 export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
   return async (input) => {
