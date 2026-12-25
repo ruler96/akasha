@@ -1,4 +1,4 @@
-import type { Environment, Random, UserLocale } from '@akasha/core';
+import type { BrainConnection, BrainConnector, Environment, Random, UserLocale } from '@akasha/core';
 import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
@@ -30,6 +30,7 @@ type ProcessSessionInputs = {
   keychain: Keychain;
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
+  connectBrain: BrainConnector;
 };
 
 async function processUserLocale(inputs: ProcessSessionInputs): Promise<UserLocale> {
@@ -53,8 +54,9 @@ export function openProcessSession({
   keychain,
   fileSystem,
   homeDirectory,
+  connectBrain,
   locale,
-}: ProcessSessionInputs & { locale: string }): Promise<OpenedSession> {
+}: ProcessSessionInputs & { locale: string }): Promise<OpenedSession & { brain: BrainConnection }> {
   return openSession({
     environment,
     origin: originOfEnvironment({ environment }),
@@ -63,7 +65,7 @@ export function openProcessSession({
     fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     attempts: createProcessSessionLog({ clock, locale, fileSystem, homeDirectory }),
     clock,
-  });
+  }).then((opened) => ({ ...opened, brain: connectBrain(opened) }));
 }
 
 export async function loginCommand({
@@ -74,6 +76,7 @@ export async function loginCommand({
   keychain,
   fileSystem,
   homeDirectory,
+  connectBrain,
   startCallback,
   digest,
 }: ProcessSessionInputs & {
@@ -82,7 +85,7 @@ export async function loginCommand({
   digest: RecordDigestPort;
 }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
   return runLogin({
     startCallback,
     url,
@@ -104,8 +107,9 @@ export async function logoutCommand({
   keychain,
   fileSystem,
   homeDirectory,
+  connectBrain,
 }: ProcessSessionInputs): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
   return runLogout({ url: originOfEnvironment({ environment }), keychain, announce, locale });
 }
 
@@ -117,26 +121,20 @@ export async function whoamiCommand({
   keychain,
   fileSystem,
   homeDirectory,
-}: {
-  argv: string[];
-  clock: () => number;
-  random: Random;
-  environment: Environment;
-  keychain: Keychain;
-  fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
-}): Promise<void> {
+  connectBrain,
+}: ProcessSessionInputs & { argv: string[] }): Promise<void> {
   const { isVerbose } = parseWhoamiCommandLine({ argv });
-  const { session, fetcher } = await openProcessSession({
+  const { brain } = await openProcessSession({
     clock,
     random,
     environment,
     keychain,
     fileSystem,
     homeDirectory,
+    connectBrain,
     locale: FALLBACK_USER_LOCALE.locale,
   });
-  const whoami = await fetchWhoami({ session, fetcher });
+  const whoami = await fetchWhoami({ brain });
   whoamiLines({ whoami }).forEach(announce);
   if (!isVerbose) return;
   (
@@ -159,6 +157,7 @@ export async function setupCommand({
   keychain,
   fileSystem,
   homeDirectory,
+  connectBrain,
   startCallback,
   digest,
 }: ProcessSessionInputs & {
@@ -166,7 +165,7 @@ export async function setupCommand({
   startCallback: StartCallbackServer;
   digest: RecordDigestPort;
 }): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory, connectBrain });
   return runSetup({
     random,
     digest,
@@ -182,5 +181,6 @@ export async function setupCommand({
     announce,
     locale,
     startCallback,
+    connectBrain,
   });
 }
