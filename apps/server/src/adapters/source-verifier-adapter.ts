@@ -25,6 +25,7 @@ import {
   type PaidCallBudget,
   type VerificationAttempt,
   type Clock,
+  VERIFICATION_QUESTION_TEXTS,
 } from '@akasha/core';
 
 export function verifierSpendProviderOf(): SpendProvider {
@@ -55,7 +56,7 @@ export function sourceVerifierOf({
         pause,
         maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
       }),
-    estimateCostUsd: ({ texts, language }) => verificationRequestCostUsd({ texts, language }),
+    estimateCostUsd: ({ texts, language }) => verificationRequestCostUsd({ texts, questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
   };
 }
 
@@ -89,7 +90,14 @@ async function verdictOf({
   if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null, retryAfterMilliseconds: null });
   const transport = transportOf();
   try {
-    const decision = await decisionWithRefusalRetry({ text, key, language, transport, budget, recordPaidCall });
+    const decision = await decisionWithRefusalRetry({
+      text,
+      key,
+      questionTexts: VERIFICATION_QUESTION_TEXTS[language],
+      transport,
+      budget,
+      recordPaidCall,
+    });
     return { status: VerificationVerdictStatus.Decided, decision };
   } catch (error) {
     const failureKind = failureKindOfError({ error });

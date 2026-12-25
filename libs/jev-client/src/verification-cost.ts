@@ -1,18 +1,18 @@
-import { CHARACTERS_PER_TOKEN, sanitizeTextOf, sliceTextOf, VERIFIER_CHARACTER_LIMIT, type VerificationLanguage } from '@akasha/core';
+import { CHARACTERS_PER_TOKEN, sanitizeTextOf, sliceTextOf, VERIFIER_CHARACTER_LIMIT, type VerificationQuestionTexts } from '@akasha/core';
 import { buildJevBody, type JevBody } from './jev';
 import { estimateJevCostUsd } from './typesafe';
 import { jevCostUsd } from './typesafe';
 
 export function verifierBodyOf({
   text,
-  language,
+  questionTexts,
   characterLimit,
 }: {
   text: string;
-  language: VerificationLanguage;
+  questionTexts: VerificationQuestionTexts;
   characterLimit: number;
 }): JevBody {
-  return buildJevBody({ text: sanitizeTextOf({ text: sliceTextOf({ text, length: characterLimit }) }), language });
+  return buildJevBody({ text: sanitizeTextOf({ text: sliceTextOf({ text, length: characterLimit }) }), questionTexts });
 }
 
 export function verificationCostUsd({ textLengths }: { textLengths: number[] }): number {
@@ -22,9 +22,15 @@ export function verificationCostUsd({ textLengths }: { textLengths: number[] }):
   return jevCostUsd({ inputTokens });
 }
 
-export function verificationRequestCostUsd({ texts, language }: { texts: string[]; language: VerificationLanguage }): number {
+export function verificationRequestCostUsd({
+  texts,
+  questionTexts,
+}: {
+  texts: string[];
+  questionTexts: VerificationQuestionTexts;
+}): number {
   return texts
-    .map((text) => estimateJevCostUsd({ body: verifierBodyOf({ text, language, characterLimit: VERIFIER_CHARACTER_LIMIT }) }))
+    .map((text) => estimateJevCostUsd({ body: verifierBodyOf({ text, questionTexts, characterLimit: VERIFIER_CHARACTER_LIMIT }) }))
     .reduce((sum, cost) => sum + cost, 0);
 }
 

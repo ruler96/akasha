@@ -55,6 +55,8 @@ export { assessIntake, restrictedBoxFloorDivergence } from './intake-floor';
 export * from './verification-language';
 export * from './verifier-port';
 export * from './verification-decision';
+export * from './verification-questions.prompt';
+export * from './verification-question-texts';
 export * from './pause';
 export * from './environment';
 export * from './free-port-finder';

@@ -8,6 +8,7 @@ import {
   Tool,
   VERIFY_SOURCES_MAX_COUNT,
   VERIFY_SOURCES_RATE_LIMIT,
+  VERIFICATION_QUESTION_TEXTS,
 } from '@akasha/core';
 import { estimateJevCostUsd, buildJevBody } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
@@ -222,7 +223,9 @@ describe('verify_sources', () => {
     const item = { ...itemOf({ reference: 'short', box: WORK_BOX }), text };
     expect(toolError(await callTool({ token, name: Tool.ImportSources, args: { items: [item] } }))).toBeNull();
     const result = await verify({ token, args: { maxSources: 1, dryRun: true, includeUnrecorded: true } });
-    const expected = estimateJevCostUsd({ body: buildJevBody({ text, language: VerificationLanguage.Portuguese }) });
+    const expected = estimateJevCostUsd({
+      body: buildJevBody({ text, questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.Portuguese] }),
+    });
     expect(result.estimatedUsd).toBeCloseTo(expected, 10);
   });
 
@@ -233,7 +236,9 @@ describe('verify_sources', () => {
     const result = await verify({ token, args: { maxSources: 1, dryRun: true, includeUnrecorded: true } });
     const stored = 'First line\nSecond line';
     expect(result.estimatedUsd).toBeCloseTo(
-      estimateJevCostUsd({ body: buildJevBody({ text: stored, language: VerificationLanguage.Portuguese }) }),
+      estimateJevCostUsd({
+        body: buildJevBody({ text: stored, questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.Portuguese] }),
+      }),
       10,
     );
   });

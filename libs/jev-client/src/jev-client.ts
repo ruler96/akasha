@@ -14,7 +14,7 @@ import {
   sliceTextOf,
   VERIFIER_CHARACTER_LIMIT,
   type BoundedBody,
-  type VerificationLanguage,
+  type VerificationQuestionTexts,
   type PaidCallRecorder,
 } from '@akasha/core';
 import { decideByJev, type JevBody } from './jev';
@@ -98,38 +98,38 @@ function refusedRetryCharacterLimit(): number {
 async function decisionWithinLimit({
   text,
   key,
-  language,
+  questionTexts,
   transport,
   characterLimit,
   recordPaidCall,
 }: {
   text: string;
   key: string;
-  language: VerificationLanguage;
+  questionTexts: VerificationQuestionTexts;
   transport: JevTransport;
   characterLimit: number;
   recordPaidCall: PaidCallRecorder;
 }): Promise<VerificationDecision> {
-  const { answers } = await runJev({ body: verifierBodyOf({ text, language, characterLimit }), key, transport, recordPaidCall });
+  const { answers } = await runJev({ body: verifierBodyOf({ text, questionTexts, characterLimit }), key, transport, recordPaidCall });
   return decideByJev({ answers });
 }
 
 export async function decisionWithRefusalRetry({
   text,
   key,
-  language,
+  questionTexts,
   transport,
   budget,
   recordPaidCall,
 }: {
   text: string;
   key: string;
-  language: VerificationLanguage;
+  questionTexts: VerificationQuestionTexts;
   transport: JevTransport;
   budget: PaidCallBudget;
   recordPaidCall: PaidCallRecorder;
 }): Promise<VerificationDecision> {
-  const request = { text, key, language, transport, recordPaidCall };
+  const request = { text, key, questionTexts, transport, recordPaidCall };
   try {
     return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
   } catch (error) {

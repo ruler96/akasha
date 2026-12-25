@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { JEV_DOMAIN_QUESTION_PREFIX, JEV_MODEL } from './constants';
-import { Domain, Sensitivity, type VerificationDecision, VerificationLanguage, verificationDecisionOf } from '@akasha/core';
+import { Domain, Sensitivity, type VerificationDecision, type VerificationQuestionTexts, verificationDecisionOf } from '@akasha/core';
 import { JevQuestion, JevQuestionType } from './jev-enums';
-import { JEV_TEXTS } from './jev-questions.prompt';
 
 export type NoulQuestion = { type: JevQuestionType.Noul; instructions: string };
 
@@ -22,11 +21,10 @@ export function domainQuestionId({ domain }: { domain: Domain }): string {
   return `${JEV_DOMAIN_QUESTION_PREFIX}${domain}`;
 }
 
-export function buildJevBody({ text, language }: { text: string; language: VerificationLanguage }): JevBody {
-  const texts = JEV_TEXTS[language];
+export function buildJevBody({ text, questionTexts }: { text: string; questionTexts: VerificationQuestionTexts }): JevBody {
   const domainQuestions = Object.values(Domain).map((domain): [string, NoulQuestion] => [
     domainQuestionId({ domain }),
-    { type: JevQuestionType.Noul, instructions: texts.domains[domain] },
+    { type: JevQuestionType.Noul, instructions: questionTexts.domains[domain] },
   ]);
   return {
     model: JEV_MODEL,
@@ -35,11 +33,11 @@ export function buildJevBody({ text, language }: { text: string; language: Verif
       ...Object.fromEntries(domainQuestions),
       [JevQuestion.Sensitivity]: {
         type: JevQuestionType.Choice,
-        instructions: texts.sensitivity.instruction,
-        criteria: texts.sensitivity.criteria,
+        instructions: questionTexts.sensitivity.instruction,
+        criteria: questionTexts.sensitivity.criteria,
       },
-      [JevQuestion.Injection]: { type: JevQuestionType.Noul, instructions: texts.injection },
-      [JevQuestion.Commitment]: { type: JevQuestionType.Noul, instructions: texts.commitment },
+      [JevQuestion.Injection]: { type: JevQuestionType.Noul, instructions: questionTexts.injection },
+      [JevQuestion.Commitment]: { type: JevQuestionType.Noul, instructions: questionTexts.commitment },
     },
   };
 }
