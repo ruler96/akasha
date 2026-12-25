@@ -817,8 +817,13 @@ describe('network I/O rule', () => {
     expect(networkViolationsOf({ file, text, adapterDirectories: [] }).length).toBe(1);
   });
 
-  it('allows fetch in a file that a registered processor declares', () => {
-    expect(networkViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
+  it('allows fetch in an adapters folder', () => {
+    expect(networkViolationsOf({ file: 'libs/jev-client/src/adapters/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
+    expect(networkViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts', text: 'await fetch(url);' })).toEqual([]);
+  });
+
+  it('flags fetch in a registered processor file outside an adapters folder', () => {
+    expect(networkViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' }).length).toBe(1);
   });
 
   it('flags fetch in a file that no registered processor declares, even by its name', () => {

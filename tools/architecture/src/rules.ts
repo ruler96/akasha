@@ -4,7 +4,6 @@ import ts from 'typescript-ast';
 import { parse as parseToml } from 'smol-toml';
 import {
   ExternalProcessor,
-  REGISTERED_ADAPTER_FILES,
   REGISTERED_PROCESSOR_BINDINGS,
   REGISTERED_PROCESSOR_HOSTS,
   SIGN_IN_REDIRECT_HOSTS,
@@ -1051,12 +1050,13 @@ export function networkViolationsOf({
   adapterDirectories?: string[];
 }): Violation[] {
   const isNetworkScope = NETWORK_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
-  if (!isNetworkScope || REGISTERED_ADAPTER_FILES.includes(file)) return [];
+  if (!isNetworkScope) return [];
   const isLibrary = file.startsWith(PRODUCT_LIB_PREFIX);
-  const isNetworkAdapter =
-    SRC_ADAPTERS_FOLDER_PATTERN.test(file) && adapterDirectories.some((directory) => file.startsWith(`${directory}/`));
+  const isInAdaptersFolder = SRC_ADAPTERS_FOLDER_PATTERN.test(file);
+  const isNetworkAdapter = isInAdaptersFolder && adapterDirectories.some((directory) => file.startsWith(`${directory}/`));
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => networkUseOf({ node }))
+    .filter((use) => !(NETWORK_GLOBALS.includes(use) && isInAdaptersFolder))
     .filter((use) => !(NETWORK_MODULES.includes(use) && (!isLibrary || isNetworkAdapter)))
     .map((detail) => ({ file, rule: Rule.Network, detail }));
 }
