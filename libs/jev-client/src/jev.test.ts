@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JEV_MODEL } from './constants';
 import { Domain, Sensitivity, VerificationLanguage } from '@akasha/core';
-import { buildJevBody, decideByJev, domainQuestionId, raiseToFloor } from './jev';
+import { buildJevBody, decideByJev, domainQuestionId } from './jev';
 import { JevQuestion, JevQuestionType } from './jev-enums';
 
 type AnswersInput = { domains?: Domain[]; probabilities?: Record<Sensitivity, number>; injection?: number; commitment?: number };
@@ -66,19 +66,5 @@ describe('decideByJev', () => {
     delete withoutInjection[JevQuestion.Injection];
     expect(() => decideByJev({ answers: withoutInjection })).toThrow();
     expect(() => decideByJev({ answers: { ...simulatedAnswers({}), [JevQuestion.Sensitivity]: { type: 'noul', noul: 0.5 } } })).toThrow();
-  });
-});
-
-describe('raiseToFloor', () => {
-  it('raises to intimate when intimate plus secret reach the threshold', () => {
-    const probabilities = { public: 0.1, personal: 0.4, intimate: 0.25, secret: 0.25 };
-    expect(raiseToFloor({ chosen: Sensitivity.Personal, probabilities })).toBe(Sensitivity.Intimate);
-  });
-
-  it('keeps the choice below the threshold and never lowers one that is already sensitive', () => {
-    expect(raiseToFloor({ chosen: Sensitivity.Personal, probabilities: PERSONAL_PROBABILITIES })).toBe(Sensitivity.Personal);
-    expect(raiseToFloor({ chosen: Sensitivity.Secret, probabilities: { public: 0, personal: 0.6, intimate: 0, secret: 0.4 } })).toBe(
-      Sensitivity.Secret,
-    );
   });
 });

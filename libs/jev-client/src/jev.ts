@@ -1,20 +1,6 @@
 import { z } from 'zod';
-import {
-  JEV_COMMITMENT_THRESHOLD,
-  JEV_DOMAIN_QUESTION_PREFIX,
-  JEV_DOMAIN_THRESHOLD,
-  JEV_INJECTION_THRESHOLD,
-  JEV_MODEL,
-  JEV_SENSITIVITY_FLOOR_THRESHOLD,
-} from './constants';
-import {
-  Domain,
-  Sensitivity,
-  type VerificationDecision,
-  VerificationLanguage,
-  SENSITIVITY_RANK,
-  SENSITIVITY_DANGEROUS_MINIMUM_RANK,
-} from '@akasha/core';
+import { JEV_DOMAIN_QUESTION_PREFIX, JEV_MODEL } from './constants';
+import { Domain, Sensitivity, type VerificationDecision, VerificationLanguage, verificationDecisionOf } from '@akasha/core';
 import { JevQuestion, JevQuestionType } from './jev-enums';
 import { JEV_TEXTS } from './jev-questions.prompt';
 
@@ -62,22 +48,18 @@ function yesProbability({ answers, id }: { answers: Record<string, unknown>; id:
   return noulSchema.parse(answers[id]).noul;
 }
 
-export function raiseToFloor({ chosen, probabilities }: { chosen: Sensitivity; probabilities: Record<Sensitivity, number> }): Sensitivity {
-  const sensitiveProbability = probabilities[Sensitivity.Intimate] + probabilities[Sensitivity.Secret];
-  const isBelowFloor = SENSITIVITY_RANK[chosen] < SENSITIVITY_DANGEROUS_MINIMUM_RANK;
-  const shouldRaise = sensitiveProbability >= JEV_SENSITIVITY_FLOOR_THRESHOLD && isBelowFloor;
-  if (shouldRaise) return Sensitivity.Intimate;
-  return chosen;
+function domainProbabilitiesOf({ answers }: { answers: Record<string, unknown> }): Record<Domain, number> {
+  return Object.fromEntries(
+    Object.values(Domain).map((domain) => [domain, yesProbability({ answers, id: domainQuestionId({ domain }) })]),
+  ) as Record<Domain, number>;
 }
 
 export function decideByJev({ answers }: { answers: Record<string, unknown> }): VerificationDecision {
   const sensitivity = choiceSchema.parse(answers[JevQuestion.Sensitivity]);
-  return {
-    domains: Object.values(Domain).filter(
-      (domain) => yesProbability({ answers, id: domainQuestionId({ domain }) }) >= JEV_DOMAIN_THRESHOLD,
-    ),
-    sensitivity: raiseToFloor({ chosen: sensitivity.choice, probabilities: sensitivity.probabilities }),
-    injection: yesProbability({ answers, id: JevQuestion.Injection }) >= JEV_INJECTION_THRESHOLD,
-    commitment: yesProbability({ answers, id: JevQuestion.Commitment }) >= JEV_COMMITMENT_THRESHOLD,
-  };
+  return verificationDecisionOf({
+    domainProbabilities: domainProbabilitiesOf({ answers }),
+    sensitivity: { choice: sensitivity.choice, probabilities: sensitivity.probabilities },
+    injectionProbability: yesProbability({ answers, id: JevQuestion.Injection }),
+    commitmentProbability: yesProbability({ answers, id: JevQuestion.Commitment }),
+  });
 }
