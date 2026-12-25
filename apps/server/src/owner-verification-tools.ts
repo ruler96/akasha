@@ -1,11 +1,9 @@
 import {
-  auditStatement,
   AuditedTable,
   boxSlugSchema,
   decisionOf,
   Divergence,
   Tool,
-  verifiedSourceStatements,
   verifierDivergences,
   verificationRateLimitMessage,
   VERIFY_SOURCES_MAX_COUNT,
@@ -65,11 +63,19 @@ export async function verificationRetryAfterSeconds({
 
 type OwnerVerificationToolsContext = Pick<
   RoleContext,
-  'boxRepository' | 'clock' | 'database' | 'ownerLanguage' | 'sourceVerifier' | 'scope' | 'verificationFlight' | 'verificationRepository'
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clock'
+  | 'ownerLanguage'
+  | 'sourceVerifier'
+  | 'scope'
+  | 'unitOfWork'
+  | 'verificationFlight'
+  | 'verificationRepository'
 >;
 
 export function registerOwnerVerificationTools({ server, context }: { server: ToolServer; context: OwnerVerificationToolsContext }): void {
-  const { database, scope } = context;
+  const { auditLog, scope, unitOfWork } = context;
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {
     const decision = decisionOf({
@@ -79,25 +85,29 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
     const stored = (JSON.parse(source.divergences) as string[]).filter((flag) => flag !== Divergence.VerifierUnavailable);
     const flags = verifierDivergences({ decision, domain: source.domain, sensitivity: source.sensitivity });
     const at = instantOf({ clock: context.clock });
-    await database.transaction([
-      ...verifiedSourceStatements({
-        sourceId: source.sourceId,
-        divergences: [...stored, ...flags.filter((flag) => !stored.includes(flag))],
-        injectionSuspected: source.injectionSuspected === 1 || decision.injection,
-        at,
-      }),
-      auditStatement({
-        role: scope.role,
-        action: Tool.VerifySources,
-        table: AuditedTable.Sources,
-        target: source.sourceId,
-        detail: SOURCE_VERIFIED_DETAIL,
-        domain: source.domain,
-        sensitivity: source.sensitivity,
-        boxId: source.boxId,
-        at,
-      }),
-    ]);
+    await unitOfWork.commit({
+      operations: [
+        context.verificationRepository.verifyOperation({
+          sourceId: source.sourceId,
+          divergences: [...stored, ...flags.filter((flag) => !stored.includes(flag))],
+          injectionSuspected: source.injectionSuspected === 1 || decision.injection,
+          at,
+        }),
+        auditLog.auditOperation({
+          entry: {
+            role: scope.role,
+            action: Tool.VerifySources,
+            table: AuditedTable.Sources,
+            target: source.sourceId,
+            detail: SOURCE_VERIFIED_DETAIL,
+            domain: source.domain,
+            sensitivity: source.sensitivity,
+            boxId: source.boxId,
+            at,
+          },
+        }),
+      ],
+    });
     return { isVerified: true, isInjection: decision.injection };
   }
 
