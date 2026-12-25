@@ -259,6 +259,9 @@ importers:
       '@akasha/edge-extractor-openrouter':
         specifier: workspace:*
         version: link:../../libs/edge-extractor-openrouter
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
       '@akasha/jev-client':
         specifier: workspace:*
         version: link:../../libs/jev-client

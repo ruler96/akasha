@@ -1,10 +1,8 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { loadBudget } from './budget';
 import { ESTIMATED_RUNS, ModelOrigin, BenchmarkModel } from './constants';
-import { loadGold } from './input';
+import { fixtureFileSystemOf, fixtureGoldsOf } from '../test/fixture-file-system';
 import {
   consolidateModel,
   formatRanking,
@@ -32,8 +30,8 @@ function cheapModels(): Map<BenchmarkModel, ListedModel> {
   );
 }
 
-function temporaryBudget({ limitUsd }: { limitUsd: number }) {
-  return loadBudget({ path: join(mkdtempSync(join(tmpdir(), 'benchmark-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
+async function temporaryBudget({ limitUsd }: { limitUsd: number }) {
+  return loadBudget({ fileSystem: createFakeFileSystem({ clock: () => 0 }), path: '/spend.json', capUsd: limitUsd, marginUsd: 0 });
 }
 
 function simulatedFetch({ cost }: { cost: number | null }): { modelGateway: ModelGatewayPort; bodies: string[] } {
@@ -80,12 +78,14 @@ function estimateAt({ estimates, index }: { estimates: ModelEstimate[]; index: n
   return required({ value: estimates[index], name: `estimate ${index}` });
 }
 
+const fixtureGolds = await fixtureGoldsOf();
+
 describe('benchmark run with a simulated fetch', () => {
-  const golds = loadGold();
+  const golds = fixtureGolds;
   const estimates = estimateAllModels({ models: cheapModels(), golds });
 
   it('runs 3 runs of 3 batches, records the actual spend', async () => {
-    const budget = temporaryBudget({ limitUsd: 100 });
+    const budget = await temporaryBudget({ limitUsd: 100 });
     const { modelGateway, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
     const runs = await runModel({
       estimate: estimateAt({ estimates, index: 0 }),
@@ -101,7 +101,7 @@ describe('benchmark run with a simulated fetch', () => {
   });
 
   it('fails loudly when the response has no usage.cost', async () => {
-    const budget = temporaryBudget({ limitUsd: 100 });
+    const budget = await temporaryBudget({ limitUsd: 100 });
     const { modelGateway } = simulatedFetch({ cost: null });
     await expect(
       runModel({ estimate: estimateAt({ estimates, index: 0 }), runs: ESTIMATED_RUNS, golds, budget, modelGateway }),
@@ -110,13 +110,13 @@ describe('benchmark run with a simulated fetch', () => {
   });
 
   it('refuses the call that would cross the limit, keeps the partial run and skips the other models', async () => {
-    const budget = temporaryBudget({ limitUsd: COST_PER_CALL_USD * (BATCHES_PER_RUN - 0.5) });
+    const budget = await temporaryBudget({ limitUsd: COST_PER_CALL_USD * (BATCHES_PER_RUN - 0.5) });
     const { modelGateway, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
     const result = await runBenchmark({
       estimates: estimates.slice(0, 3),
       runs: ESTIMATED_RUNS,
       completed: [],
-      onModelCompleted: () => undefined,
+      onModelCompleted: async () => undefined,
       golds,
       budget,
       modelGateway,
@@ -129,7 +129,7 @@ describe('benchmark run with a simulated fetch', () => {
   });
 
   it('does not call the API when the first batch no longer fits', async () => {
-    const budget = temporaryBudget({ limitUsd: 0 });
+    const budget = await temporaryBudget({ limitUsd: 0 });
     budget.spentUsd = 1;
     const { modelGateway, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
     await expect(
@@ -139,14 +139,14 @@ describe('benchmark run with a simulated fetch', () => {
   });
 
   it('resumes by skipping models already completed', async () => {
-    const budget = temporaryBudget({ limitUsd: 100 });
+    const budget = await temporaryBudget({ limitUsd: 100 });
     const { modelGateway, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
     const completed = row({ name: estimateAt({ estimates, index: 0 }).model, quality: 0.5, costPerThousandItemsUsd: 1 });
     const result = await runBenchmark({
       estimates: estimates.slice(0, 2),
       runs: ESTIMATED_RUNS,
       completed: [completed],
-      onModelCompleted: () => undefined,
+      onModelCompleted: async () => undefined,
       golds,
       budget,
       modelGateway,
@@ -166,14 +166,14 @@ describe('consolidation and ranking', () => {
   });
 
   it('consolidates actual cost and cost per thousand items', async () => {
-    const golds = loadGold();
+    const golds = fixtureGolds;
     const estimate = estimateAt({ estimates: estimateAllModels({ models: cheapModels(), golds }), index: 0 });
     const { modelGateway } = simulatedFetch({ cost: COST_PER_CALL_USD });
     const runs = await runModel({
       estimate,
       runs: ESTIMATED_RUNS,
       golds,
-      budget: temporaryBudget({ limitUsd: 100 }),
+      budget: await temporaryBudget({ limitUsd: 100 }),
       modelGateway,
     });
     const consolidated = consolidateModel({ model: estimate.model, name: estimate.name, runs });
@@ -202,12 +202,13 @@ describe('consolidation and ranking', () => {
     expect(table[3]).toContain('| b |');
   });
 
-  it('loads the rules and Haiku references when they exist and ignores a missing file', () => {
-    const rules = loadReference({ path: RULES_REFERENCE_PATH, name: 'rules' });
-    const haiku = loadReference({ path: HAIKU_REFERENCE_PATH, name: 'haiku' });
+  it('loads the rules and Haiku references when they exist and ignores a missing file', async () => {
+    const fileSystem = await fixtureFileSystemOf({ paths: [RULES_REFERENCE_PATH, HAIKU_REFERENCE_PATH] });
+    const rules = await loadReference({ fileSystem, path: RULES_REFERENCE_PATH, name: 'rules' });
+    const haiku = await loadReference({ fileSystem, path: HAIKU_REFERENCE_PATH, name: 'haiku' });
     if (rules === null || haiku === null) throw new Error('References missing in results/');
     expect(rules.origin).toBe(ModelOrigin.Reference);
     expect(haiku.quality).toBeGreaterThan(rules.quality);
-    expect(loadReference({ path: '/missing.json', name: 'x' })).toBeNull();
+    expect(await loadReference({ fileSystem, path: '/missing.json', name: 'x' })).toBeNull();
   });
 });

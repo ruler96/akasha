@@ -1,7 +1,7 @@
 import type { GoldItem } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BATCH_SIZE, BenchmarkModel } from './constants';
-import { loadGold } from './input';
+import { fixtureGoldsOf } from '../test/fixture-file-system';
 import {
   confirmModel,
   estimateAllModels,
@@ -14,6 +14,8 @@ import {
   summarizeProjection,
 } from './model-cost';
 import type { ListedModel } from './model-gateway-port';
+
+const fixtureGolds = await fixtureGoldsOf();
 
 describe('confirmModel', () => {
   it('fails when the model is not in the list', () => {
@@ -36,7 +38,7 @@ describe('variable price', () => {
   it('uses the most expensive listed price among the models as the router estimate', () => {
     const models = completeList();
     const mostExpensive = mostExpensiveListedPrice({ models });
-    const estimates = estimateAllModels({ models, golds: loadGold() });
+    const estimates = estimateAllModels({ models, golds: fixtureGolds });
     const router = estimates.find((estimate) => estimate.model === BenchmarkModel.VerifierRouter);
     expect(router?.variablePrice).toBe(true);
     expect(router?.inputPricePerMillion).toBeCloseTo(mostExpensive.input * 1_000_000, 10);
@@ -44,18 +46,18 @@ describe('variable price', () => {
   });
 
   it('shows variable in the table and never a negative price', () => {
-    const table = formatTable({ estimates: estimateAllModels({ models: completeList(), golds: loadGold() }) });
+    const table = formatTable({ estimates: estimateAllModels({ models: completeList(), golds: fixtureGolds }) });
     expect(table).toContain('variable');
     expect(table).not.toContain('-1.');
   });
 
   it('sorts from cheapest to most expensive', () => {
-    const totals = estimateAllModels({ models: completeList(), golds: loadGold() }).map((estimate) => estimate.totalCostUsd);
+    const totals = estimateAllModels({ models: completeList(), golds: fixtureGolds }).map((estimate) => estimate.totalCostUsd);
     expect(totals).toEqual([...totals].sort((previous, next) => previous - next));
   });
 
   it('estimates the cost of a batch with the estimate price', () => {
-    const golds = loadGold().slice(0, BATCH_SIZE);
+    const golds = fixtureGolds.slice(0, BATCH_SIZE);
     const estimate = estimateAllModels({ models: completeList(), golds })[0];
     if (estimate === undefined) throw new Error('No estimate');
     const tokens = estimateTokensPerRun({ golds });
@@ -64,7 +66,7 @@ describe('variable price', () => {
   });
 
   it('summarizes the projection against the cap', () => {
-    const estimates = estimateAllModels({ models: completeList(), golds: loadGold() });
+    const estimates = estimateAllModels({ models: completeList(), golds: fixtureGolds });
     const within = summarizeProjection({ estimates, capUsd: 1000, limitUsd: 990 });
     const above = summarizeProjection({ estimates, capUsd: 0.0001, limitUsd: 0.00001 });
     expect(within).toContain('within the limit');
@@ -79,7 +81,7 @@ describe('cost estimate', () => {
   });
 
   it('adds the system prompt once per batch and the output per item', () => {
-    const golds: GoldItem[] = loadGold();
+    const golds: GoldItem[] = fixtureGolds;
     const one = estimateTokensPerRun({ golds: golds.slice(0, BATCH_SIZE) });
     const two = estimateTokensPerRun({ golds: golds.slice(0, BATCH_SIZE * 2) });
     expect(two.input).toBeGreaterThan(one.input);

@@ -1,7 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import type { GoldItem } from '@akasha/core';
+import type { FileSystem, GoldItem } from '@akasha/core';
 import { BudgetExhaustedError, recordSpend, requireBalance, type Budget } from './budget';
+import { readTextOrNull } from './file-text';
 import { buildSystemInstruction } from './classification.prompt';
 import type { BatchResult, ClassificationResult } from './classification';
 import {
@@ -195,9 +195,18 @@ export function consolidateModel({ model, name, runs }: { model: BenchmarkModel;
   };
 }
 
-export function loadReference({ path, name }: { path: string; name: string }): BenchmarkRow | null {
-  if (!existsSync(path)) return null;
-  const report = referenceSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+export async function loadReference({
+  fileSystem,
+  path,
+  name,
+}: {
+  fileSystem: FileSystem;
+  path: string;
+  name: string;
+}): Promise<BenchmarkRow | null> {
+  const text = await readTextOrNull({ fileSystem, path });
+  if (text === null) return null;
+  const report = referenceSchema.parse(JSON.parse(text));
   const metrics = keyMetrics({ summary: report.metrics });
   return {
     name,
@@ -268,7 +277,7 @@ async function runBatch({
       { role: ChatRole.User, content: buildUserMessage({ items, people: PERSONA.people }) },
     ],
   });
-  recordSpend({ budget, costUsd: response.costUsd });
+  await recordSpend({ budget, costUsd: response.costUsd });
   const parsed = parseBatchOutput({ outputText: response.text, expectedIds: items.map((item) => item.id) });
   return { ...parsed, durationMs: response.durationMs, costUsd: response.costUsd };
 }
@@ -338,7 +347,7 @@ export async function runBenchmark({
   estimates: ModelEstimate[];
   runs: number;
   completed: BenchmarkRow[];
-  onModelCompleted: (rows: BenchmarkRow[]) => void;
+  onModelCompleted: (rows: BenchmarkRow[]) => Promise<void>;
   golds: GoldItem[];
   budget: Budget;
   modelGateway: ModelGatewayPort;
@@ -352,7 +361,7 @@ export async function runBenchmark({
       const modelRuns = await runModel({ ...parameters, estimate, runs });
       if (modelRuns.length === 0) return { rows, notExecuted: [estimate.name], exhausted: true };
       const updatedRows = [...rows, consolidateModel({ model: estimate.model, name: estimate.name, runs: modelRuns })];
-      onModelCompleted(updatedRows);
+      await onModelCompleted(updatedRows);
       return { rows: updatedRows, notExecuted, exhausted: modelRuns.length < runs };
     },
     Promise.resolve({ rows: completed, notExecuted: [], exhausted: false }),

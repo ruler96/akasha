@@ -1,9 +1,15 @@
 import { VERIFIER_STRATEGY_NAME } from './adapters/constants';
-import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { VerificationDecodeStatus, type GoldItem, type VerificationAnswerCaller, type VerificationLanguage } from '@akasha/core';
+import {
+  VerificationDecodeStatus,
+  type FileSystem,
+  type GoldItem,
+  type VerificationAnswerCaller,
+  type VerificationLanguage,
+} from '@akasha/core';
 import { requireBalance, recordSpend, type Budget } from './budget';
 import type { ClassificationResult } from './classification';
+import { readTextOrNull } from './file-text';
 import { COST_DECIMALS, ITEMS_PER_THOUSAND, VERIFIER_COMPARISON_MODELS, ModelOrigin, REPORT_DECIMALS } from './constants';
 import { classifyHybrid } from './hybrid';
 import { toInputItem } from './input';
@@ -44,7 +50,7 @@ async function runItem({
   const item = toInputItem({ item: gold });
   requireBalance({ budget, estimateUsd: verifier.estimateCostUsd({ text: item.text, language }) });
   const response = await verifier.call({ text: item.text, language });
-  recordSpend({ budget, costUsd: response.costUsd });
+  await recordSpend({ budget, costUsd: response.costUsd });
   const base = { id: item.id, answers: response.answers, durationMs: response.durationMs, costUsd: response.costUsd };
   const outcome = verifier.decode({ answers: response.answers });
   if (outcome.status === VerificationDecodeStatus.Undecodable) return { ...base, prediction: null };
@@ -86,10 +92,19 @@ export async function runVerifierBenchmark({
   };
 }
 
-export function loadModelGatewayRows({ path, names }: { path: string; names: string[] }): BenchmarkRow[] {
-  if (!existsSync(path)) return [];
+export async function loadModelGatewayRows({
+  fileSystem,
+  path,
+  names,
+}: {
+  fileSystem: FileSystem;
+  path: string;
+  names: string[];
+}): Promise<BenchmarkRow[]> {
+  const text = await readTextOrNull({ fileSystem, path });
+  if (text === null) return [];
   const comparedNames = new Set<string>(names);
-  return rowsSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).rows.filter((row) => comparedNames.has(row.name));
+  return rowsSchema.parse(JSON.parse(text)).rows.filter((row) => comparedNames.has(row.name));
 }
 
 export function formatVerifierComparison({ rows }: { rows: BenchmarkRow[] }): string {

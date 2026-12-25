@@ -71,6 +71,7 @@ export const REPORT_DECIMALS = 3;
 export const COST_DECIMALS = 4;
 export const LATENCY_DECIMALS = 1;
 export const JSON_INDENT = 2;
+export const RESULT_FILE_MODE = 0o644;
 export const ARGUMENT_LIST_SEPARATOR = ',';
 export const LINE_SEPARATOR = '\n';
 export const ZERO_COST_USD = 0;

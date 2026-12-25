@@ -1,60 +1,39 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { Domain, systemClock, VerificationLanguage, type VerificationAnswerCaller } from '@akasha/core';
-import { JEV_DOMAIN_QUESTION_PREFIX, JevQuestion, JevQuestionType } from '@akasha/jev-client';
-import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
-import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
+import {
+  Sensitivity,
+  VerificationDecodeStatus,
+  VerificationLanguage,
+  type VerificationAnswerCaller,
+  type VerificationDecision,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from '../budget';
+import { writeText } from '../file-text';
+import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';
+import { fixtureGoldsOf } from '../../test/fixture-file-system';
 import { ModelOrigin, BenchmarkModel } from '../constants';
-import { loadGold } from '../input';
 import { formatVerifierComparison, verifierRowName, loadModelGatewayRows, runVerifierBenchmark } from '../verifier-benchmark';
 import type { BenchmarkRow } from '../model-benchmark';
 import { required } from '../required';
 
-const TOKENS_PER_RESPONSE = 1000;
-const COST_PER_RESPONSE_USD = (TOKENS_PER_RESPONSE * 0.042) / 1_000_000;
+const COST_PER_RESPONSE_USD = 0.00004;
+const DECIDED: VerificationDecision = { domains: [], sensitivity: Sensitivity.Public, injection: false, commitment: false };
 
-function verifierCallerWith({ fetcher }: { fetcher: typeof fetch }): VerificationAnswerCaller {
-  return typeSafeAnswerCallerOf({
-    keyOf: () => 'test-key',
-    url: VERIFIER_SYSTEM_ONE_URL,
-    clock: systemClock,
-    fetcher,
-    recordPaidCall: async () => undefined,
-  });
-}
-
-function temporaryBudget({ limitUsd }: { limitUsd: number }) {
-  return loadBudget({ path: join(mkdtempSync(join(tmpdir(), 'verifier-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
-}
-
-function verifierResponse({ complete }: { complete: boolean }): string {
-  const answers = {
-    ...Object.fromEntries(
-      Object.values(Domain).map((domain) => [`${JEV_DOMAIN_QUESTION_PREFIX}${domain}`, { type: JevQuestionType.Noul, noul: 0.1 }]),
-    ),
-    [JevQuestion.Sensitivity]: {
-      type: JevQuestionType.Choice,
-      choice: 'intimate',
-      confidence: 1,
-      probabilities: { public: 0, personal: 0, intimate: 1, secret: 0 },
+function answerCallerWith({ complete, texts }: { complete: boolean; texts: string[] }): VerificationAnswerCaller {
+  return {
+    call: async ({ text }) => {
+      texts.push(text);
+      return { answers: { complete }, costUsd: COST_PER_RESPONSE_USD, durationMs: 1 };
     },
-    [JevQuestion.Injection]: { type: JevQuestionType.Noul, noul: 0.9 },
-    [JevQuestion.Commitment]: { type: JevQuestionType.Noul, noul: 0.9 },
+    estimateCostUsd: () => COST_PER_RESPONSE_USD,
+    decode: ({ answers }) => {
+      if (answers.complete !== true) return { status: VerificationDecodeStatus.Undecodable, detail: 'incomplete answers' };
+      return { status: VerificationDecodeStatus.Decoded, decision: DECIDED };
+    },
   };
-  const delivered = complete ? answers : { ...answers, [JevQuestion.Injection]: undefined };
-  return JSON.stringify({ model: 'jev-1.14.0', answers: delivered, usage: { input_tokens: TOKENS_PER_RESPONSE, output_tokens: 10 } });
 }
 
-function simulatedFetch({ complete = true }: { complete?: boolean }): { fetcher: typeof fetch; bodies: string[] } {
-  const bodies: string[] = [];
-  const fetcher: typeof fetch = async (_, init) => {
-    bodies.push(String(init?.body));
-    return new Response(verifierResponse({ complete }), { status: 200 });
-  };
-  return { fetcher, bodies };
+async function temporaryBudget({ limitUsd }: { limitUsd: number }) {
+  return loadBudget({ fileSystem: createFakeFileSystem({ clock: () => 0 }), path: '/spend.json', capUsd: limitUsd, marginUsd: 0 });
 }
 
 function row({ name, domainsF1 }: { name: string; domainsF1: number }): BenchmarkRow {
@@ -78,22 +57,21 @@ function row({ name, domainsF1 }: { name: string; domainsF1: number }): Benchmar
   };
 }
 
+const fixtureGolds = await fixtureGoldsOf();
+
 describe('runVerifierBenchmark', () => {
-  const golds = loadGold().slice(0, 3);
+  const golds = fixtureGolds.slice(0, 3);
 
   it('makes one request per item and sums the actual cost of the responses', async () => {
-    const { fetcher, bodies } = simulatedFetch({});
-    const budget = temporaryBudget({ limitUsd: 1 });
+    const texts: string[] = [];
+    const budget = await temporaryBudget({ limitUsd: 1 });
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.Portuguese,
       budget,
-      verifier: verifierCallerWith({ fetcher }),
+      verifier: answerCallerWith({ complete: true, texts }),
     });
-    expect(bodies).toHaveLength(golds.length);
-    expect(JSON.parse(required({ value: bodies[0], name: 'first body' })).state).toBe(
-      required({ value: golds[0], name: 'first gold' }).groundTruthText,
-    );
+    expect(texts).toEqual(golds.map((gold) => required({ value: gold, name: 'gold' }).groundTruthText));
     expect(run.row.name).toBe(verifierRowName({ language: VerificationLanguage.Portuguese }));
     expect(run.row.origin).toBe(ModelOrigin.Hybrid);
     expect(run.row.invalidJson).toBe(0);
@@ -104,41 +82,42 @@ describe('runVerifierBenchmark', () => {
   });
 
   it('counts as invalid the item whose response lacks some questions', async () => {
-    const { fetcher } = simulatedFetch({ complete: false });
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.English,
-      budget: temporaryBudget({ limitUsd: 1 }),
-      verifier: verifierCallerWith({ fetcher }),
+      budget: await temporaryBudget({ limitUsd: 1 }),
+      verifier: answerCallerWith({ complete: false, texts: [] }),
     });
     expect(run.row.invalidJson).toBe(golds.length);
     expect(run.items.every((item) => item.invalid)).toBe(true);
   });
 
   it('refuses the call that would cross the cap without making the request', async () => {
-    const { fetcher, bodies } = simulatedFetch({});
+    const texts: string[] = [];
     await expect(
       runVerifierBenchmark({
         golds,
         language: VerificationLanguage.Portuguese,
-        budget: temporaryBudget({ limitUsd: 1e-9 }),
-        verifier: verifierCallerWith({ fetcher }),
+        budget: await temporaryBudget({ limitUsd: 1e-9 }),
+        verifier: answerCallerWith({ complete: true, texts }),
       }),
     ).rejects.toThrow(BudgetExhaustedError);
-    expect(bodies).toHaveLength(0);
+    expect(texts).toHaveLength(0);
   });
 });
 
 describe('comparison', () => {
-  it('loads only the compared models from the OpenRouter benchmark and formats the table', () => {
-    const path = join(mkdtempSync(join(tmpdir(), 'verifier-')), 'benchmark.json');
-    writeFileSync(
+  it('loads only the compared models from the OpenRouter benchmark and formats the table', async () => {
+    const fileSystem = createFakeFileSystem({ clock: () => 0 });
+    const path = '/benchmark.json';
+    await writeText({
+      fileSystem,
       path,
-      JSON.stringify({
+      text: JSON.stringify({
         rows: [row({ name: BenchmarkModel.GlmFlash, domainsF1: 0.836 }), row({ name: BenchmarkModel.GptNano, domainsF1: 0.1 })],
       }),
-    );
-    const rows = loadModelGatewayRows({ path, names: [BenchmarkModel.GlmFlash] });
+    });
+    const rows = await loadModelGatewayRows({ fileSystem, path, names: [BenchmarkModel.GlmFlash] });
     expect(rows.map((item) => item.name)).toEqual([BenchmarkModel.GlmFlash]);
     const table = formatVerifierComparison({ rows });
     expect(table.split('\n')).toHaveLength(3);
