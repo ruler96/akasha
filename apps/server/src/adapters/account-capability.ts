@@ -46,6 +46,11 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
   }
 
   async grantIds(): Promise<string[]> {
+    const grants = await this.#grants();
+    return grants.map((grant) => grant.id);
+  }
+
+  async allGrantIds(): Promise<string[]> {
     const grants = await this.#allGrantsFrom({ cursor: undefined });
     return grants.map((grant) => grant.id);
   }
