@@ -72,9 +72,16 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     );
   }
 
+  async #allGrantsFrom({ cursor }: { cursor: string | undefined }): Promise<OAuthGrant[]> {
+    const { oauth, ownerId } = this.#context;
+    const { items, cursor: nextCursor } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT, cursor });
+    if (nextCursor === undefined) return items;
+    return [...items, ...(await this.#allGrantsFrom({ cursor: nextCursor }))];
+  }
+
   async revokeConnection({ grantId }: { grantId: string }): Promise<boolean> {
     const { oauth, connectionSelections, ownerId } = this.#context;
-    const grants = await this.#grants();
+    const grants = await this.#allGrantsFrom({ cursor: undefined });
     if (!grants.some((grant) => grant.id === grantId)) return false;
     await revokeGrantWithBoxes({ oauth, selections: connectionSelections, grantId, ownerId });
     return true;
