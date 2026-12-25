@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { resolve, join } from 'node:path';
 import {
   MediaType,
-  AgentRole,
   ImportOutcome,
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NO_READABLE_TEXT_REASON,
@@ -11,10 +10,8 @@ import {
   Tool,
   type SearchOutcome,
 } from '@akasha/core';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtemp, open, readFile, rm } from 'node:fs/promises';
+import { open, readFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { freePortFinderOf } from '@akasha/free-port';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
 import {
   ANIMATED_GIF_FIXTURE,
@@ -64,7 +61,6 @@ import {
   SCANNED_LONG_PDF_FILE,
   SEARCH_LIMIT,
   SERVER_DIRECTORY,
-  SERVER_START_ATTEMPTS,
   SPEECH_AAC_FIXTURE,
   STATE_PREFIX,
   STATUS_POLL_ATTEMPTS,
@@ -75,6 +71,7 @@ import {
   VOICE_NOTE_FIXTURE,
   VOICE_NOTE_SPEECH_CHUNK_COUNT,
 } from './run-constants';
+import { ORIGIN, issueToken, startServer, stopServer, waitForServer } from './run-environment';
 import { flagValue, loadFixtures, readPart, sha256Of } from './run-fixtures';
 import {
   containerMebibytes,
@@ -86,64 +83,6 @@ import {
   startSampler,
   workerMebibytes,
 } from './run-processes';
-
-const [PORT, INSPECTOR_PORT] = await freePortFinderOf().freePorts({ count: 2 });
-
-const ORIGIN = `http://localhost:${PORT}`;
-
-async function waitForServer(): Promise<void> {
-  const reachable = await Array.from({ length: SERVER_START_ATTEMPTS }).reduce<Promise<boolean>>(async (previous) => {
-    if (await previous) return true;
-    const answered = await httpFetch(`${ORIGIN}/`).then(
-      () => true,
-      () => false,
-    );
-    if (!answered) await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: pauseSignal });
-    return answered;
-  }, Promise.resolve(false));
-  if (!reachable) throw new Error('wrangler dev did not answer');
-}
-
-function startServer({ stateDirectory }: { stateDirectory: string }): ChildProcess {
-  return spawn(
-    'pnpm',
-    [
-      'exec',
-      'wrangler',
-      'dev',
-      '--config',
-      join(E2E_DIRECTORY, 'wrangler.toml'),
-      '--port',
-      String(PORT),
-      '--inspector-port',
-      String(INSPECTOR_PORT),
-      '--persist-to',
-      stateDirectory,
-      '--var',
-      `PUBLIC_ORIGIN:${ORIGIN}`,
-    ],
-    { cwd: SERVER_DIRECTORY, stdio: ['ignore', 'inherit', 'inherit'] },
-  );
-}
-
-async function issueToken({ stateDirectory }: { stateDirectory: string }): Promise<{ accessToken: string; ownerId: string }> {
-  const { stdout } = await execute(
-    'pnpm',
-    [
-      'exec',
-      'tsx',
-      join(SERVER_DIRECTORY, 'scripts', 'token-local.ts'),
-      AgentRole.Owner,
-      '--origin',
-      ORIGIN,
-      '--persist-to',
-      stateDirectory,
-    ],
-    { cwd: SERVER_DIRECTORY },
-  );
-  const issued = JSON.parse(stdout) as { access_token: string; ownerId: string };
-  return { accessToken: issued.access_token, ownerId: issued.ownerId };
-}
 
 async function readProtocolBody({
   response,
@@ -544,12 +483,6 @@ async function processFixture({
     workerPeakMebibytes,
     containerPeakMebibytes,
   };
-}
-
-async function stopServer({ server }: { server: ChildProcess }): Promise<void> {
-  const closed = new Promise<void>((done) => server.once('exit', () => done()));
-  server.kill('SIGINT');
-  await closed;
 }
 
 async function main(): Promise<void> {
