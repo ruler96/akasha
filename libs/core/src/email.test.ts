@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { parseEmailOf, type EmailPart } from './email';
 
+function base64Of({ text }: { text: string }): string {
+  return btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+}
+
 function bytesOf({ text }: { text: string }): ArrayBuffer {
   return new TextEncoder().encode(text).buffer;
 }
@@ -33,8 +37,8 @@ describe('parseEmailOf', () => {
   });
 
   it('decodes an encoded subject and a base64 utf-8 body', () => {
-    const body = Buffer.from('Olá, o extrato chegou', 'utf-8').toString('base64');
-    const subject = `=?utf-8?B?${Buffer.from('Extrato de dezembro', 'utf-8').toString('base64')}?=`;
+    const body = base64Of({ text: 'Olá, o extrato chegou' });
+    const subject = `=?utf-8?B?${base64Of({ text: 'Extrato de dezembro' })}?=`;
     const email = parseEmailOf({
       bytes: bytesOf({
         text: `Subject: ${subject}\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: base64\n\n${body}\n`,
@@ -65,7 +69,7 @@ describe('parseEmailOf', () => {
   });
 
   it('keeps the text and html parts of a multipart email, text first, and marks a named pdf as an attachment with its bytes', () => {
-    const pdfBase64 = Buffer.from('%PDF-1.4 extrato', 'utf-8').toString('base64');
+    const pdfBase64 = base64Of({ text: '%PDF-1.4 extrato' });
     const message = [
       'Subject: Extrato',
       'Content-Type: multipart/mixed; boundary="outer"',

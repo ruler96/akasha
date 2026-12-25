@@ -1,7 +1,8 @@
+import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import type { Keychain } from './keychain';
+import type { Keychain } from '@akasha/core';
 import { localPreparerOf, runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
 import { type BoxDefinition } from './import-boxes';
@@ -11,7 +12,8 @@ import type { ImportReport } from './import-command';
 import type { Preparation } from './import-plan';
 import { Platform } from './auth-constants';
 import { type ProgressReporter } from './progress';
-import { processLockOf } from './session';
+import { environmentLockOf } from './session';
+import type { SessionLock } from '@akasha/core';
 
 export async function runPlannedImport({
   preparation,
@@ -30,6 +32,8 @@ export async function runPlannedImport({
   homeDirectory,
   random,
   connectBrain,
+  lock,
+  attempts,
   temporaryParent,
 }: {
   preparation: Preparation;
@@ -48,6 +52,8 @@ export async function runPlannedImport({
   homeDirectory: HomeDirectory;
   random: Random;
   connectBrain: BrainConnector;
+  lock: SessionLock;
+  attempts: SessionLog;
   temporaryParent: string;
 }): Promise<ImportReport> {
   const { session, fetcher, brain } = await openProcessSession({
@@ -58,6 +64,8 @@ export async function runPlannedImport({
     fileSystem,
     homeDirectory,
     connectBrain,
+    lock,
+    attempts,
     locale,
   });
   const localPreparer = await localPreparerOf({ run: runCommand, prefersSips: platform === Platform.Macos });
@@ -72,7 +80,7 @@ export async function runPlannedImport({
     preparer,
     progress,
     fileSystem,
-    lock: processLockOf({ environment, clock, random, fileSystem, homeDirectory }),
+    lock: environmentLockOf({ environment, processLock: lock }),
     temporaryParent,
   });
 }

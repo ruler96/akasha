@@ -14,11 +14,12 @@ import { completedOf } from '@akasha/media-preparer';
 import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandRunner } from '@akasha/core';
 import { Command } from './constants';
-import type { Keychain } from './keychain';
+import type { Keychain } from '@akasha/core';
 import { runLogin } from './login-command';
 import { hasSession, openSession } from './session';
-import type { SessionLock } from './session-lock';
-import { fetchWhoami, whoamiLines } from './whoami-command';
+import type { SessionLock } from '@akasha/core';
+import { whoamiLines } from './whoami-command';
+import { fetchWhoami } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import {
   type BrainConnector,

@@ -19,14 +19,14 @@ import {
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { CommandFailure } from './command-failure';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
 import { loadState, saveState, type ImportState } from './import-state';
 import { filePathOf, MediaLocationKind, type MediaFile } from './media-file';
 import type { MediaLimits } from './media-client';
 import { uploadFiles } from './media-upload';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 
 export type RestorePreparation = {
   format: ExportFormat | undefined;
