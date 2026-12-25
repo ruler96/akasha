@@ -50,7 +50,10 @@ export const EXTERNAL_PROCESSOR_DISCLOSURES: Record<ExternalProcessor, ExternalP
     where: 'your Cloudflare account, through the media container binding',
     hosts: [],
     bindings: ['container'],
-    adapterFiles: ['apps/server/src/adapters/media-preparation-adapter.ts', 'apps/server/src/media-preparation-container.ts'],
+    adapterFiles: [
+      'apps/server/src/adapters/media-preparation-adapter.ts',
+      'apps/server/src/adapters/durable-media-preparation-container.ts',
+    ],
     receives: 'the original bytes of video, long audio, scanned PDFs, HEIC, TIFF and oversized images to prepare as renditions',
     when: 'only for media that needs preparation',
   },
