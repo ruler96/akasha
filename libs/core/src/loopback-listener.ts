@@ -1,8 +1,17 @@
 type LoopbackRequest = { url: URL; headerOf: (name: string) => string | null; text: string };
 export type LoopbackReply = { status: number; text: string };
 type LoopbackServer = { port: number; close: () => void };
+
+export enum ListenerLifetime {
+  UntilClosed = 'until-closed',
+  TimesOut = 'times-out',
+}
+
+export type LoopbackListenerLifetime =
+  { kind: ListenerLifetime.UntilClosed } | { kind: ListenerLifetime.TimesOut; timeoutMilliseconds: number };
+
 export type LoopbackListener = (input: {
-  timeoutMilliseconds: number;
+  lifetime: LoopbackListenerLifetime;
   onRequest: (request: LoopbackRequest) => Promise<LoopbackReply>;
   onElapsed: () => void;
 }) => Promise<LoopbackServer>;

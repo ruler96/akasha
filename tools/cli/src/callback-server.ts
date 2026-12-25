@@ -1,7 +1,7 @@
 import { HTTP_BAD_REQUEST, LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
 import { CALLBACK_PATH, HTTP_NOT_FOUND } from './auth-constants';
 import { CommandFailure } from './command-failure';
-import { outputTextOf, OutputTextKey, type LoopbackListener } from '@akasha/core';
+import { ListenerLifetime, outputTextOf, OutputTextKey, type LoopbackListener } from '@akasha/core';
 
 const HTTP_OK = 200;
 
@@ -16,7 +16,7 @@ export function callbackServerStarterOf({ listen }: { listen: LoopbackListener }
       settle = { resolve, reject };
     });
     const server = await listen({
-      timeoutMilliseconds,
+      lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds },
       onElapsed: () => settle.reject(new CommandFailure({ key: OutputTextKey.SignInTimedOut, values: {} })),
       onRequest: async ({ url }) => {
         if (url.pathname !== CALLBACK_PATH) return { status: HTTP_NOT_FOUND, text: textOf(OutputTextKey.CallbackNotFound) };

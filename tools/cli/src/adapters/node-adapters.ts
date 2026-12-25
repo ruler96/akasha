@@ -2,7 +2,9 @@ import { LOOPBACK_HOST, withTimeoutSignal, type Fetcher, type RetryAdapters, typ
 import {
   type Environment,
   type HomeDirectory,
+  ListenerLifetime,
   type LoopbackListener,
+  type LoopbackListenerLifetime,
   type LoopbackReply,
   type Pause,
   type Repeat,
@@ -82,20 +84,25 @@ function headerOfOf({ request }: { request: IncomingMessage }): (name: string) =
   };
 }
 
+function lifetimeTimerOf({ lifetime, onElapsed }: { lifetime: LoopbackListenerLifetime; onElapsed: () => void }): ReturnType<Timer> | null {
+  if (lifetime.kind === ListenerLifetime.UntilClosed) return null;
+  return nodeTimerOf()({ milliseconds: lifetime.timeoutMilliseconds, onElapsed });
+}
+
 export function nodeLoopbackListener(): LoopbackListener {
-  return async ({ timeoutMilliseconds, onRequest, onElapsed }) => {
+  return async ({ lifetime, onRequest, onElapsed }) => {
     const server = createServer(async (request, response) => {
       const url = new URL(request.url === undefined ? '' : request.url, `http://${LOOPBACK_HOST}`);
       const text = await bodyTextOf({ request });
       replyOf({ response, ...(await onRequest({ url, headerOf: headerOfOf({ request }), text })) });
     });
-    const timer = nodeTimerOf()({ milliseconds: timeoutMilliseconds, onElapsed });
+    const timer = lifetimeTimerOf({ lifetime, onElapsed });
     await new Promise<void>((resolve) => server.listen(0, LOOPBACK_HOST, resolve));
     const { port } = server.address() as AddressInfo;
     return {
       port,
       close() {
-        timer.cancel();
+        if (timer !== null) timer.cancel();
         server.close();
         server.closeAllConnections();
       },

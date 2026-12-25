@@ -11,8 +11,10 @@ import {
   nodePauseOf,
 } from './node-adapters';
 import { NEVER_ABORTED_SIGNAL } from '../constants';
+import { ListenerLifetime } from '@akasha/core';
 
 const SHORT_MILLISECONDS = 5;
+const UNTIL_CLOSED_OBSERVATION_MILLISECONDS = 50;
 const LONG_MILLISECONDS = 60_000;
 const HTTP_CREATED = 201;
 const CLOCK_TOLERANCE_MILLISECONDS = 1000;
@@ -67,7 +69,7 @@ describe('nodeHomeDirectoryOf', () => {
   it('hands the loopback listener a request with its url, headers and body, and sends back the reply', async () => {
     const received: { path: string; header: string | null; text: string }[] = [];
     const server = await nodeLoopbackListener()({
-      timeoutMilliseconds: LONG_MILLISECONDS,
+      lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds: LONG_MILLISECONDS },
       onElapsed: () => undefined,
       onRequest: async ({ url, headerOf, text }) => {
         received.push({ path: url.pathname, header: headerOf('x-probe'), text });
@@ -86,5 +88,33 @@ describe('nodeHomeDirectoryOf', () => {
     } finally {
       server.close();
     }
+  });
+
+  it('never reports elapsed for a loopback listener whose lifetime is until closed', async () => {
+    let elapsed = false;
+    const server = await nodeLoopbackListener()({
+      lifetime: { kind: ListenerLifetime.UntilClosed },
+      onElapsed: () => {
+        elapsed = true;
+      },
+      onRequest: async () => ({ status: HTTP_CREATED, text: '' }),
+    });
+    await nodePauseOf()({ milliseconds: UNTIL_CLOSED_OBSERVATION_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
+    server.close();
+    expect(elapsed).toBe(false);
+  });
+
+  it('reports elapsed when a loopback listener reaches its timeout', async () => {
+    let markElapsed: () => void = () => undefined;
+    const elapsed = new Promise<void>((resolve) => {
+      markElapsed = resolve;
+    });
+    const server = await nodeLoopbackListener()({
+      lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds: SHORT_MILLISECONDS },
+      onElapsed: markElapsed,
+      onRequest: async () => ({ status: HTTP_CREATED, text: '' }),
+    });
+    await elapsed;
+    server.close();
   });
 });
