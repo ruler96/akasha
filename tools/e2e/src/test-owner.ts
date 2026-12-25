@@ -12,7 +12,7 @@ const INVITE_REFUSAL = 'Refused: the invite did not answer with registration opt
 type RegistrationOptions = { user: { name: string } };
 
 async function registrationOptionsOf({ inviteAddress, ports }: { inviteAddress: string; ports: E2ePorts }): Promise<RegistrationOptions> {
-  const response = await ports.fetch(`${inviteAddress}/${INVITE_OPTIONS_STEP}`, {
+  const response = await ports.fetcher(`${inviteAddress}/${INVITE_OPTIONS_STEP}`, {
     method: 'POST',
     headers: { ...JSON_HEADERS, origin: new URL(inviteAddress).origin },
     body: JSON.stringify({ displayName: PASSKEY_HOLDER_NAME }),

@@ -38,7 +38,7 @@ export async function callTool({
   origin?: string;
   ports: E2ePorts;
 }): Promise<ToolOutcome> {
-  const response = await ports.fetch(`${origin}${MCP_ROUTE}`, {
+  const response = await ports.fetcher(`${origin}${MCP_ROUTE}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${token}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),

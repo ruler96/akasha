@@ -2,7 +2,7 @@ import { nodeFetchOf, nodeInheritedEnvironmentOf, nodePauseOf, nodeRandomOf } fr
 import type { E2ePorts } from './ports';
 
 export const e2ePorts: E2ePorts = {
-  fetch: nodeFetchOf(),
+  fetcher: nodeFetchOf(),
   random: nodeRandomOf(),
   pause: nodePauseOf(),
   inheritedEnvironment: nodeInheritedEnvironmentOf(),

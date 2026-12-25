@@ -22,7 +22,7 @@ async function readJson<Shape>({ response }: { response: Response }): Promise<Sh
 }
 
 async function registerClient({ ports }: { ports: E2ePorts }): Promise<string> {
-  const response = await ports.fetch(`${SERVER_ORIGIN}${REGISTER_ROUTE}`, {
+  const response = await ports.fetcher(`${SERVER_ORIGIN}${REGISTER_ROUTE}`, {
     method: 'POST',
     headers: JSON_HEADERS,
     body: JSON.stringify({
@@ -75,7 +75,7 @@ async function authorizationCodeOf({
 }
 
 function tokenRequest({ ports, parameters }: { ports: E2ePorts; parameters: Record<string, string> }): Promise<Response> {
-  return ports.fetch(`${SERVER_ORIGIN}${TOKEN_ROUTE}`, {
+  return ports.fetcher(`${SERVER_ORIGIN}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: FORM_HEADERS,
     body: new URLSearchParams(parameters).toString(),

@@ -51,7 +51,7 @@ export function migrateDatabase({ directory, ports }: { directory: string; ports
 
 async function isAnswering({ ports }: { ports: E2ePorts }): Promise<boolean> {
   try {
-    await ports.fetch(SERVER_ORIGIN);
+    await ports.fetcher(SERVER_ORIGIN);
     return true;
   } catch {
     return false;
