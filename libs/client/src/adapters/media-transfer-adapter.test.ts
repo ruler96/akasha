@@ -58,6 +58,12 @@ describe('mediaTransferOf putSingle', () => {
     expect(sent[0]?.init?.timeoutMilliseconds).toBe(MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS);
   });
 
+  it('takes the base timeout from the media constant', async () => {
+    const { fetcher, sent } = recordingFetcher({ answer: () => new Response(null, { status: 200 }) });
+    await mediaOf({ fetcher }).putSingle({ sha256: SHA256, mime: 'application/octet-stream', bytes: new Uint8Array(ONE_MEGABYTE_BYTES) });
+    expect(sent[0]!.init!.timeoutMilliseconds! - ONE_MEGABYTE_TRANSFER_MILLISECONDS).toBe(MEDIA_REQUEST_TIMEOUT_MILLISECONDS);
+  });
+
   it('refuses an unauthorized answer with the authentication error', async () => {
     const { fetcher } = recordingFetcher({ answer: () => new Response('no', { status: HTTP_UNAUTHORIZED }) });
     await expect(mediaOf({ fetcher }).putSingle({ sha256: SHA256, mime: 'text/plain', bytes: new Uint8Array(1) })).rejects.toBeInstanceOf(
@@ -70,6 +76,14 @@ describe('mediaTransferOf putSingle', () => {
     await expect(mediaOf({ fetcher }).putSingle({ sha256: SHA256, mime: 'text/plain', bytes: new Uint8Array(1) })).rejects.toThrow(
       'Server answered 500: too big',
     );
+  });
+});
+
+describe('mediaTransferOf startUpload', () => {
+  it('bounds the request with the base timeout', async () => {
+    const { fetcher, sent } = recordingFetcher({ answer: () => Response.json({ uploadId: UPLOAD_ID }) });
+    await mediaOf({ fetcher }).startUpload({ sha256: SHA256, mime: 'video/mp4' });
+    expect(sent[0]?.init?.timeoutMilliseconds).toBe(MEDIA_REQUEST_TIMEOUT_MILLISECONDS);
   });
 });
 

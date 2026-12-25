@@ -10,6 +10,7 @@ import {
   type Fetcher,
 } from '@akasha/core';
 import { AuthenticationExpiredError } from '@akasha/core';
+import { z } from 'zod';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'session-token' };
 
@@ -67,6 +68,41 @@ function responding(response: Response): Fetcher {
   return async () => response;
 }
 
+const COUNT_ANSWER = z.object({ count: z.number() });
+
+function countOutcomeOf({ fetcher }: { fetcher: Fetcher }): Promise<Outcome> {
+  return outcomeOf(() =>
+    brainConnectionOf({ session: SESSION, fetcher }).callTool({
+      name: 'search',
+      toolArguments: {},
+      parse: (value) => COUNT_ANSWER.parse(value),
+    }),
+  );
+}
+
+describe('brainConnectionOf callTool', () => {
+  it('rejects an answer that does not match the schema', async () => {
+    const outcome = await countOutcomeOf({ fetcher: answeringWith(textResult('{"count":"two"}')) });
+    expect(outcome).toMatchObject({ errorName: 'ZodError' });
+  });
+
+  it('rejects an answer that is not JSON', async () => {
+    const outcome = await countOutcomeOf({ fetcher: answeringWith(textResult('not json')) });
+    expect(outcome).toMatchObject({ errorName: 'SyntaxError' });
+  });
+
+  it('rejects an answer without content', async () => {
+    const outcome = await countOutcomeOf({ fetcher: answeringWith({ content: [], isError: false }) });
+    expect(outcome).toMatchObject({ errorName: 'ZodError' });
+  });
+
+  it('rejects an untrusted notice without its block', async () => {
+    const outcome = await countOutcomeOf({ fetcher: answeringWith(textResult(`${UNTRUSTED_NOTICE}\nno block here`)) });
+    expect(outcome).toMatchObject({ errorName: expect.any(String) });
+    expect('value' in outcome).toBe(false);
+  });
+});
+
 describe('brainConnectionOf unauthorized answers', () => {
   it('refuses an unauthorized response with the authentication error', async () => {
     const outcome = await outcomeOf(() =>
@@ -99,6 +135,28 @@ function serverErrorWith({ body }: { body: string }): Fetcher {
 }
 
 describe('brainConnectionOf server errors', () => {
+  it('passes an answered response through without reading its body', async () => {
+    const reads = { count: 0 };
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          reads.count += 1;
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const fetcher = responding(new Response(body, { status: 200 }));
+    await expect(
+      brainConnectionOf({ session: SESSION, fetcher }).media.putSingle({
+        sha256: 'a'.repeat(64),
+        mime: 'text/plain',
+        bytes: new Uint8Array(1),
+      }),
+    ).resolves.toBeUndefined();
+    expect(reads.count).toBe(0);
+  });
+
   it('names the status alone when the server sent no body', async () => {
     expect(await failureOf({ fetcher: serverErrorWith({ body: '' }) })).toBe('Server answered 500');
   });

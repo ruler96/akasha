@@ -258,6 +258,41 @@ describe('downloadExportMedia streaming', () => {
     expect(await downloadedNamesOf({ directory: workspaceDirectory })).toEqual([sha256]);
   });
 
+  it('writes each download as it arrives instead of buffering it whole', async () => {
+    const content = 'media-streamed';
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    const partialPath = join(WORKSPACE_PATH, MEDIA_DIRECTORY, `${sha256}.partial`);
+    const firstChunk = 'media-';
+    const written = { beforeStreamEnds: '' };
+    const encoder = new TextEncoder();
+    const chunks = [firstChunk, content.slice(firstChunk.length)];
+    const body = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          const next = chunks.shift();
+          if (next === undefined) {
+            written.beforeStreamEnds = await fileSystem.readText({ path: partialPath, symlinkPolicy: SymlinkPolicy.Follow });
+            controller.close();
+            return;
+          }
+          controller.enqueue(encoder.encode(next));
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    await downloadExportMedia({
+      media: openingWith({ body }),
+      directory: WORKSPACE_PATH,
+      records: [
+        { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: content.length },
+      ],
+      progress: SILENT_PROGRESS,
+      fileSystem,
+    });
+    expect(written.beforeStreamEnds).toBe(content);
+    expect(await downloadedNamesOf({ directory: WORKSPACE_PATH })).toEqual([sha256]);
+  });
+
   it('leaves no partial file behind when the download breaks mid-stream', async () => {
     const content = 'media-cut';
     const sha256 = createHash('sha256').update(content).digest('hex');
