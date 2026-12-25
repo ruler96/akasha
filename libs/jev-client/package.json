@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapters": "./src/adapters/typesafe-verifier-adapter.ts"
+  },
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -10,8 +14,7 @@
   },
   "dependencies": {
     "zod": "4.6.7",
-    "@akasha/core": "workspace:*",
-    "@akasha/processors": "workspace:*"
+    "@akasha/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

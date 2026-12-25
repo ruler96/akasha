@@ -2,7 +2,7 @@ import { AgentRole, Domain, MediaType, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SERVER_INSTRUCTIONS } from '../src/constants';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, readProtocolBody, toolContent, toolError } from './client';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { defaultBoxIdOf } from './default-boxes';
 import { primaryOwner } from './owners';
 

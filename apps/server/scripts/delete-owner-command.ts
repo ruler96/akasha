@@ -1,5 +1,10 @@
-import { OwnerDeletionMode } from '../src/enums';
+import { OPERATOR_ROUTE } from '../src/constants';
+import { HttpHeader, OwnerDeletionMode } from '../src/enums';
+import type { Fetcher } from '@akasha/client';
+import type { Environment } from '@akasha/core';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
+import { publicOriginOf } from './invite-command';
+import type { ServerConfiguration } from './script-ports';
 
 const OWNER_FLAG = '--owner';
 const CONFIRM_FLAG = '--confirm';
@@ -44,4 +49,28 @@ export function operatorBodyOf({
 export function operatorTokenOf({ value }: { value: string | null }): string {
   if (value === null || value === '') throw new Error(`${OPERATOR_TOKEN_VARIABLE} is required`);
   return value;
+}
+
+export async function ownerDeletionTextOf({
+  args,
+  httpFetch,
+  environment,
+  serverConfiguration,
+}: {
+  args: string[];
+  httpFetch: Fetcher;
+  environment: Environment;
+  serverConfiguration: ServerConfiguration;
+}): Promise<string> {
+  const { ownerId, confirmation, mode, isRemote } = parseOwnerDeletionArguments({ args });
+  const origin = publicOriginOf({ configuration: serverConfiguration.readText(), isRemote });
+  const operatorToken = operatorTokenOf({ value: environment.valueOf({ name: OPERATOR_TOKEN_VARIABLE }) });
+  const response = await httpFetch(`${origin}${OPERATOR_ROUTE}`, {
+    method: 'POST',
+    headers: { [HttpHeader.Authorization]: `Bearer ${operatorToken}`, [HttpHeader.ContentType]: 'application/json' },
+    body: operatorBodyOf({ ownerId, confirmation, mode }),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`Owner deletion refused with status ${response.status}: ${text}`);
+  return text;
 }

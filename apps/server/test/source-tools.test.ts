@@ -12,7 +12,7 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_NOT_FOUND_MESSAGE } from '../src/constants';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, obtainToken, sourcesOf, toolContent, toolError, toolText, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { createOwner, primaryOwner } from './owners';

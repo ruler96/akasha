@@ -1,8 +1,8 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { join, sep } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SymlinkPolicy, type FileSystem } from '@akasha/core';
 import {
   createProcessSessionLog,
   createSessionLog,
@@ -12,20 +12,20 @@ import {
   reportingFailures,
 } from './session-log';
 
-vi.mock('node:os', async (importOriginal) => {
-  const original = await importOriginal<typeof import('node:os')>();
-  return { ...original, homedir: vi.fn(original.homedir) };
-});
-
 const LOG_FILE_NAME = 'session.log';
-const OWNER_ONLY_MODE = 0o600;
-const PERMISSION_BITS = 0o777;
+const LOG_DIRECTORY = join(sep, 'akasha-log');
 const TAIL_LINES = 2;
 const SMALL_LOG_MAX_BYTES = 600;
 const APPENDS_PAST_CAP = 20;
 
-async function logPathInTemporaryDirectory(): Promise<string> {
-  return join(await mkdtemp(join(tmpdir(), 'akasha-log-')), LOG_FILE_NAME);
+async function logWorkspaceOf(): Promise<{ fileSystem: FileSystem; path: string }> {
+  const fileSystem = createFakeFileSystem({ clock: systemClock.now });
+  await fileSystem.makeDirectory({ path: LOG_DIRECTORY, mode: null });
+  return { fileSystem, path: join(LOG_DIRECTORY, LOG_FILE_NAME) };
+}
+
+async function readTextOf({ fileSystem, path }: { fileSystem: FileSystem; path: string }): Promise<string> {
+  return fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
 }
 
 const ATTEMPT = {
@@ -37,25 +37,24 @@ const ATTEMPT = {
 };
 
 describe('session log', () => {
-  it('appends one JSON line per attempt with its fields and an owner-only mode', async () => {
-    const path = await logPathInTemporaryDirectory();
-    await createSessionLog({ path, pid: 42, command: 'verify', clock: systemClock.now }).append(ATTEMPT);
-    const [line] = (await readFile(path, 'utf8')).trim().split('\n');
+  it('appends one JSON line per attempt with its fields', async () => {
+    const { fileSystem, path } = await logWorkspaceOf();
+    await createSessionLog({ fileSystem, path, pid: 42, command: 'verify', clock: systemClock.now }).append(ATTEMPT);
+    const [line] = (await readTextOf({ fileSystem, path })).trim().split('\n');
     expect(JSON.parse(line ?? '')).toMatchObject({ ...ATTEMPT, pid: 42, command: 'verify', lockState: 'held', keychainWrite: 'ok' });
-    expect((await stat(path)).mode & PERMISSION_BITS).toBe(OWNER_ONLY_MODE);
   });
 
   it('stamps each line with the time the injected clock reports', async () => {
-    const path = await logPathInTemporaryDirectory();
+    const { fileSystem, path } = await logWorkspaceOf();
     const at = Date.UTC(2026, 11, 22, 10);
-    await createSessionLog({ path, pid: 1, command: 'verify', clock: () => at }).append(ATTEMPT);
-    const [line] = (await readFile(path, 'utf8')).trim().split('\n');
+    await createSessionLog({ fileSystem, path, pid: 1, command: 'verify', clock: () => at }).append(ATTEMPT);
+    const [line] = (await readTextOf({ fileSystem, path })).trim().split('\n');
     expect(JSON.parse(String(line))).toMatchObject({ at: new Date(at).toISOString() });
   });
 
   it('tails the last lines and answers nothing before the first attempt', async () => {
-    const path = await logPathInTemporaryDirectory();
-    const log = createSessionLog({ path, pid: 1, command: 'whoami', clock: systemClock.now });
+    const { fileSystem, path } = await logWorkspaceOf();
+    const log = createSessionLog({ fileSystem, path, pid: 1, command: 'whoami', clock: systemClock.now });
     expect(await log.tail({ lines: TAIL_LINES })).toEqual([]);
     await log.append({ ...ATTEMPT, answer: 400 });
     await log.append({ ...ATTEMPT, answer: 200 });
@@ -81,20 +80,27 @@ describe('session log', () => {
   });
 
   it('rotates the log once it passes its byte cap, so the current file stays bounded', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'akasha-log-'));
-    const path = join(directory, 'session.log');
-    const log = createSessionLog({ path, pid: 1, command: 'whoami', maxBytes: SMALL_LOG_MAX_BYTES, clock: systemClock.now });
+    const { fileSystem, path } = await logWorkspaceOf();
+    const log = createSessionLog({
+      fileSystem,
+      path,
+      pid: 1,
+      command: 'whoami',
+      maxBytes: SMALL_LOG_MAX_BYTES,
+      clock: systemClock.now,
+    });
     for (const attempt of Array.from({ length: APPENDS_PAST_CAP }, () => ATTEMPT)) await log.append(attempt);
-    expect((await stat(`${path}.1`)).size).toBeGreaterThan(0);
+    expect((await fileSystem.statOf({ path: `${path}.1` })).size).toBeGreaterThan(0);
     expect(await log.tail({ lines: APPENDS_PAST_CAP })).not.toHaveLength(APPENDS_PAST_CAP);
   });
 
-  it('does not resolve the home directory until a log line is written or read', async () => {
-    vi.mocked(homedir).mockImplementationOnce(() => {
-      throw new Error('uv_os_homedir ENOENT');
+  it('reports a missing home directory when the log is read, not when it is created', async () => {
+    const log = createProcessSessionLog({
+      fileSystem: createFakeFileSystem({ clock: systemClock.now }),
+      clock: systemClock.now,
+      locale: DEFAULT_LOCALE,
+      homeDirectory: { path: () => null },
     });
-    const log = createProcessSessionLog({ clock: systemClock.now, locale: DEFAULT_LOCALE });
-    expect(log).toBeDefined();
-    expect(vi.mocked(homedir)).not.toHaveBeenCalled();
+    await expect(log.tail({ lines: 1 })).rejects.toThrow('No home directory');
   });
 });

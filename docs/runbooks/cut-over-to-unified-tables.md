@@ -2,6 +2,8 @@
 
 The production cut-over from the per-box tables to the unified tables (`entities_unified`, `entity_names`, `facts_unified`, `edges_unified`, `commitments_unified`, `evidence_unified`). A person or the lead runs it after the cut-over pull request is merged and the [Deploy](deploy.md) gate is green. Agents never run this runbook. Every remote command names `--env production`, and the deploy steps are those of [Deploy](deploy.md), not repeated here.
 
+The cut-over has already happened: the drop of the legacy tables has been in production since the deploy of main at `097ab1b9` (2026-12-24). This runbook is kept as the record of that cut-over. `pnpm cutover:rehearse` stays as a regression test of the migration: its before-phase runs the last commit before the drop (`1ab95dbf^1`), so the legacy counts can still be read.
+
 The checks read counts through the owner's MCP tools only (`export_records`, `status`, `edge_extraction_backlog`, `search`). No ad hoc SQL against production. Counts are taken before the deploy and compared after it; the numbers are written in the report, never the content.
 
 1. **Take the bookmark.** Bookmark the owner's brain before the deploy with the operator route of [Brain point-in-time recovery](brain-point-in-time-recovery.md), step 1 of its bookmark section: `POST $ORIGIN/operator/brain-recovery` with `{"action":"bookmark","ownerId":"$OWNER_ID","reason":"before cut-over to the unified tables"}` and the operator token. This step cannot run until that runbook and its route are merged (pull request #342); until then, do not start the cut-over.

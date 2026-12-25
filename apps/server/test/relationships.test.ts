@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import {
   AgentRole,
   CandidateReason,
@@ -14,7 +14,7 @@ import {
   type EdgeRow,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
@@ -509,7 +509,9 @@ describe('identity across boxes', () => {
 
 describe('accepting relationships automatically', () => {
   it('starts every owner at owner review, which the directory stores per owner', async () => {
-    const row = await env.DIRECTORY.prepare('SELECT relationship_review FROM owners WHERE id = ?').bind(primaryOwner().ownerId).first();
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT relationship_review FROM owners WHERE id = ?')
+      .bind(primaryOwner().ownerId)
+      .first();
     expect(row).toEqual({ relationship_review: RelationshipReview.OwnerReviews });
   });
 
@@ -557,7 +559,9 @@ describe('accepting relationships automatically', () => {
     const token = await ownerToken();
     const response = await callTool({ token, name: Tool.SetRelationshipReview, args: { mode: 'always' } });
     expect(toolError(response)).not.toBeNull();
-    const row = await env.DIRECTORY.prepare('SELECT relationship_review FROM owners WHERE id = ?').bind(primaryOwner().ownerId).first();
+    const row = await testEnvironment.DIRECTORY.prepare('SELECT relationship_review FROM owners WHERE id = ?')
+      .bind(primaryOwner().ownerId)
+      .first();
     expect(row).toEqual({ relationship_review: RelationshipReview.OwnerReviews });
   });
 });

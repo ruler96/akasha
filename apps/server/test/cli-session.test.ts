@@ -1,8 +1,10 @@
-import { SELF } from 'cloudflare:test';
+import { testWorker } from './adapters/test-worker';
 import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
-import { AgentRole, Tool } from '@akasha/core';
+import { brainConnectionOf } from './adapters/brain-connection';
+import { AgentRole, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
+import { serverRecordDigest } from '../src/sha256-hex';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
 import type { SessionLock } from '../../../tools/cli/src/session-lock';
@@ -15,13 +17,18 @@ const CLI_CLIENT_NAME = 'akasha CLI';
 const MINUTE_MS = 60 * 1000;
 const REFRESH_ACCESS_WINDOW_MS = 16 * MINUTE_MS;
 const STATUS_BAD_REQUEST = 400;
+const webCryptoRandom: Random = {
+  uuid: () => crypto.randomUUID(),
+  fraction: () => Math.random(),
+  bytes: ({ length }) => crypto.getRandomValues(new Uint8Array(length)),
+};
 const passThroughLock: SessionLock = { run: (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
 const workerFetcher: Fetcher = (input, init) => {
   const headers = new Headers(init?.headers);
   headers.set('cf-connecting-ip', nextClientAddress());
   headers.set('host', HOST);
-  return SELF.fetch(String(input), { ...init, headers });
+  return testWorker.fetch(String(input), { ...init, headers });
 };
 
 async function signInThroughTheCli({ role }: { role: AgentRole }) {
@@ -31,7 +38,7 @@ async function signInThroughTheCli({ role }: { role: AgentRole }) {
     clientName: CLI_CLIENT_NAME,
     fetcher: workerFetcher,
   });
-  const { verifier, challenge } = createCodeChallenge();
+  const { verifier, challenge } = await createCodeChallenge({ random: webCryptoRandom, digest: serverRecordDigest });
   const address = authorizationAddress({ origin: ORIGIN_ADDRESS, clientId, redirectUri: CALLBACK_ADDRESS, state: 'cli-state', challenge });
   const response = await signIn({ url: address, owner: primaryOwner(), role });
   const { redirectTo } = await response.json<{ redirectTo: string }>();
@@ -65,7 +72,7 @@ describe('CLI session against the worker', () => {
     });
     const rotated = keychain.items.get(HOST);
     expect(rotated?.refreshToken).not.toBe(tokens.refreshToken);
-    expect((await fetchWhoami({ session, fetcher })).role).toBe(AgentRole.Owner);
+    expect((await fetchWhoami({ brain: brainConnectionOf({ session, fetcher }) })).role).toBe(AgentRole.Owner);
     now += REFRESH_ACCESS_WINDOW_MS;
     expect(await callToolText({ session, fetcher, name: Tool.Status, toolArguments: {} })).toContain('untrusted_content');
     expect(keychain.items.get(HOST)?.refreshToken).not.toBe(rotated?.refreshToken);

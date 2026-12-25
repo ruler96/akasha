@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS, obtainToken } from './client';
@@ -10,6 +10,18 @@ import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
 import type { RecoveryBrain, RecoveryEvents } from '../src/brain-recovery';
 import type { BrainStub } from '../src/brain-stub';
 import type { ServerPorts } from '../src/server-ports';
+import type { PasskeyLibrary } from '../src/passkey-port';
+
+function unusedPasskeyCall(): Promise<never> {
+  return Promise.reject(new Error('the brain recovery route does not use passkeys'));
+}
+
+const unusedPasskeyLibrary: PasskeyLibrary = {
+  registrationOptionsOf: unusedPasskeyCall,
+  authenticationOptionsOf: unusedPasskeyCall,
+  verifyRegistration: unusedPasskeyCall,
+  verifyAuthentication: unusedPasskeyCall,
+};
 import { createOwner, type TestOwner } from './owners';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
@@ -62,9 +74,10 @@ function fakePortsOf({
   operatorToken: string | null;
 }): ServerPorts {
   return {
-    ...serverPortsOf({ env }),
+    ...serverPortsOf({ env: testEnvironment }),
     operatorToken,
     recoveryEvents: events,
+    passkeys: unusedPasskeyLibrary,
     brainOf: () => fakeBrainOf({ calls, behaviour }) as unknown as BrainStub,
   };
 }
@@ -82,7 +95,7 @@ async function callRoute({
   token,
   calls = freshCalls(),
   behaviour = {},
-  events = brainRecoveryEventsOf({ directory: env.DIRECTORY }),
+  events = brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }),
 }: {
   body: unknown;
   token?: string;
@@ -99,7 +112,7 @@ async function callRoute({
 }
 
 async function rowsOf({ ownerId }: { ownerId: string }): Promise<RecordedRow[]> {
-  const rows = await env.DIRECTORY.prepare(
+  const rows = await testEnvironment.DIRECTORY.prepare(
     'SELECT kind, status, failure, bookmark, reason, requested_by FROM brain_recovery_events WHERE owner_id = ? ORDER BY id',
   )
     .bind(ownerId)
@@ -139,7 +152,7 @@ describe('brain recovery route, authentication', () => {
       ports: fakePortsOf({
         calls,
         behaviour: {},
-        events: brainRecoveryEventsOf({ directory: env.DIRECTORY }),
+        events: brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }),
         operatorToken: null,
       }),
       clock: systemClock,
@@ -306,7 +319,7 @@ describe('brain recovery route, restore', () => {
     const owner = await createOwner();
     const calls = freshCalls();
     const settleFailingEvents: RecoveryEvents = {
-      ...brainRecoveryEventsOf({ directory: env.DIRECTORY }),
+      ...brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }),
       settle: async () => {
         throw UNEXPECTED_ERROR;
       },
@@ -378,7 +391,7 @@ describe('brain recovery route, restore', () => {
     const owner = await createOwner();
     const response = await handleBrainRecoveryOperator({
       request: recoveryRequest({ body: bookmarkBody({ owner }) }),
-      ports: { ...serverPortsOf({ env }), operatorToken: OPERATOR_TOKEN },
+      ports: { ...serverPortsOf({ env: testEnvironment }), operatorToken: OPERATOR_TOKEN },
       clock: systemClock,
       timingSafeComparer: testTimingSafeComparer,
     });

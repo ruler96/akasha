@@ -1,3 +1,5 @@
+import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
@@ -22,8 +24,7 @@ import {
   type MediaTextExtractor,
   type WriteOperation,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
-import { env, runInDurableObject } from 'cloudflare:test';
+import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -35,7 +36,7 @@ import {
   sqlNotImportedRepository,
   sqlUnitOfWork,
 } from '@akasha/store-sqlite';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { preparationInstanceNameOf } from '../src/brain-routing';
@@ -224,7 +225,7 @@ function containersOfEachOriginal({ renditions }: { renditions: Rendition[] }) {
 }
 
 function brainOf({ owner }: { owner: TestOwner }) {
-  return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
+  return testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId));
 }
 
 function textExtractor(): MediaTextExtractor {
@@ -259,7 +260,7 @@ function runSlice({
   port: MediaPreparationPort | null;
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) =>
+  return runInTestObject(brainOf({ owner }), (instance) =>
     instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: async () => null, port }),
   );
 }
@@ -284,7 +285,7 @@ async function setupOwner(): Promise<{ owner: TestOwner; token: string }> {
 
 async function storeMedia({ owner, mime, bytes }: { owner: TestOwner; mime: string; bytes: Uint8Array }): Promise<string> {
   const sha256 = shaOf({ bytes });
-  await env.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256 }), bytes, { httpMetadata: { contentType: mime } });
+  await testEnvironment.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256 }), bytes, { httpMetadata: { contentType: mime } });
   await brainOf({ owner }).registerMedia({ sha256, mime, size: bytes.byteLength });
   return sha256;
 }
@@ -437,7 +438,7 @@ describe('server media preparation', () => {
       renderedBy: MediaRenderer.Server,
     });
     expect(await renditionsOf({ owner, sha256: video })).toEqual([frame, speech].sort());
-    expect((await env.MEDIA.get(mediaKeyOf({ ownerId: owner.ownerId, sha256: frame })))?.size).toBe(FRAME.bytes.byteLength);
+    expect((await testEnvironment.MEDIA.get(mediaKeyOf({ ownerId: owner.ownerId, sha256: frame })))?.size).toBe(FRAME.bytes.byteLength);
     expect(await jobsOf({ owner, sourceId })).toEqual(
       [
         { sha256: video, status: MediaJobStatus.Rendered },
@@ -1082,19 +1083,7 @@ describe('extraction_status preparesMedia', () => {
         notImportedOffset: number;
       }) => Promise<{ content: { text: string }[] }>
     >();
-    const server = {
-      registerTool: (
-        name: string,
-        _config: unknown,
-        handler: (args: {
-          offset: number;
-          awaitingOffset: number;
-          pendingOffset: number;
-          unsupportedOffset: number;
-          notImportedOffset: number;
-        }) => Promise<{ content: { text: string }[] }>,
-      ) => handlers.set(name, handler),
-    } as unknown as McpServer;
+    const server = recordingToolServerOf({ handlers });
     registerOwnerMediaTools({
       server,
       context: {
@@ -1156,7 +1145,7 @@ describe('html text extraction', () => {
 
   it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {
     const ai = { toMarkdown: async () => Promise.reject(new Error('toMarkdown must not be called')) } as unknown as Ai;
-    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
     const bytes = new TextEncoder().encode('<p>Ola</p><script>x</script>').buffer as ArrayBuffer;
     const results = await Promise.all(
       ['text/html', 'application/xhtml+xml'].map((mime) => extractor.extract({ bytes, mime, kind: MediaKind.Document, name: 'page' })),
@@ -1210,13 +1199,19 @@ describe('pdf markdown extraction', () => {
       ai: pdfAiReturning({ data: SCANNED_MARKDOWN }),
       pause: systemPause,
       ownerLanguage: TEST_OWNER_LANGUAGE,
+      visionPrompt: MEDIA_VISION_PROMPT,
     });
     expect(await extractor.extract(pdfInput())).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 
   it('keeps the page body of a PDF with a text layer and drops its metadata and page headings', async () => {
     const data = SCANNED_MARKDOWN.replace('### Page 1\n', '### Page 1\n\nPrimeira pagina com texto.\n');
-    const extractor = extractorOf({ ai: pdfAiReturning({ data }), pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({
+      ai: pdfAiReturning({ data }),
+      pause: systemPause,
+      ownerLanguage: TEST_OWNER_LANGUAGE,
+      visionPrompt: MEDIA_VISION_PROMPT,
+    });
     const extracted = await extractor.extract(pdfInput());
     expect(extracted.outcome).toBe(ExtractionOutcome.Text);
     expect(extracted.outcome === ExtractionOutcome.Text && extracted.text.trim()).toBe('Primeira pagina com texto.');

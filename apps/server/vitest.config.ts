@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { workerTestPluginsOf } from './test/worker-test-config';
+import { workerTestPluginsOf } from './test/adapters/worker-test-config';
 
 const TEST_MAX_WORKERS = 2;
 
@@ -8,6 +8,7 @@ export default defineConfig(async () => ({
   test: {
     setupFiles: ['test/prepare.ts'],
     include: ['test/**/*.test.ts'],
+    exclude: ['test/**/*.live.test.ts'],
     maxWorkers: TEST_MAX_WORKERS,
   },
 }));

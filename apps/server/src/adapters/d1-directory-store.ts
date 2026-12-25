@@ -1,4 +1,4 @@
-import type { AuthenticatorTransport } from '@simplewebauthn/server';
+import type { PasskeyTransport } from '../passkey-port';
 import {
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
@@ -153,7 +153,7 @@ async function findPasskey({ directory, credentialId }: { directory: D1Database;
     ownerId: row.owner_id,
     publicKey: Uint8Array.from(row.public_key as number[]),
     counter: row.counter,
-    transports: JSON.parse(row.transports) as AuthenticatorTransport[],
+    transports: JSON.parse(row.transports) as PasskeyTransport[],
     ownerSuspendedAt: row.suspended_at,
   };
 }
@@ -310,7 +310,7 @@ async function releaseRefreshToken({ directory, tokenHash }: { directory: D1Data
   await directory.prepare('DELETE FROM spent_refresh_tokens WHERE token_hash = ?').bind(tokenHash).run();
 }
 
-export function d1DirectoryStoreOf({ directory }: { directory: D1Database }): DirectoryStore {
+export function directoryStoreOf({ directory }: { directory: D1Database }): DirectoryStore {
   return {
     findOwner: ({ ownerId }) => findOwner({ directory, ownerId }),
     refreshUserLocale: ({ ownerId, userLocale }) => refreshUserLocale({ directory, ownerId, userLocale }),
