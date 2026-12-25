@@ -42,6 +42,7 @@ export enum Rule {
   PromptFile = 'prompt-file',
   TypeFile = 'type-file',
   LocalTypeFile = 'local-type-file',
+  HttpStatusConstant = 'http-status-constant',
   AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
   Locale = 'locale',
@@ -2084,6 +2085,31 @@ function isObjectShapeOf({ node }: { node: ts.TypeNode }): boolean {
   return false;
 }
 
+const RESPONSE_CODE_RANGE_MINIMUM = 100;
+const RESPONSE_CODE_RANGE_MAXIMUM = 599;
+const HTTP_STATUS_NAME_PATTERN = /STATUS|HTTP_/;
+const HTTP_STATUS_CONSTANTS_FILE = 'libs/core/src/constants.ts';
+const HTTP_STATUS_CONSTANT_DETAIL = 'HTTP status code declared as a local constant; use the one defined in libs/core/src/constants.ts';
+
+export function httpStatusConstantViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (file === HTTP_STATUS_CONSTANTS_FILE) return [];
+  return sourceOf({ file, text })
+    .statements.filter((statement) => ts.isVariableStatement(statement) && isHttpStatusConstantDeclaration({ statement }))
+    .map(() => ({ file, rule: Rule.HttpStatusConstant, detail: HTTP_STATUS_CONSTANT_DETAIL }));
+}
+
+function isHttpStatusConstantDeclaration({ statement }: { statement: ts.VariableStatement }): boolean {
+  if (!(statement.declarationList.flags & ts.NodeFlags.Const)) return false;
+  return statement.declarationList.declarations.some((declaration) => isHttpStatusValueOf({ declaration }));
+}
+
+function isHttpStatusValueOf({ declaration }: { declaration: ts.VariableDeclaration }): boolean {
+  const { name, initializer } = declaration;
+  if (!ts.isIdentifier(name) || !initializer || !ts.isNumericLiteral(initializer)) return false;
+  const value = Number(initializer.text);
+  return HTTP_STATUS_NAME_PATTERN.test(name.text) && value >= RESPONSE_CODE_RANGE_MINIMUM && value <= RESPONSE_CODE_RANGE_MAXIMUM;
+}
+
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file)) return [];
   const source = sourceOf({ file, text });
@@ -2428,6 +2454,7 @@ function typeScriptViolationsOf({
     ...promptFileViolationsOf({ file, text }),
     ...typeFileViolationsOf({ file, text }),
     ...localTypeFileViolationsOf({ file, text }),
+    ...httpStatusConstantViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),
     ...userTextViolationsOf({ file, text }),

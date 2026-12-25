@@ -1,9 +1,10 @@
-import { HTTP_TOO_MANY_REQUESTS, type Fetcher, withRateLimitRetry } from '@akasha/client';
+import { type Fetcher, withRateLimitRetry } from '@akasha/client';
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
   ExportRecordKind,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   MediaUploadGoneError,
   SymlinkPolicy,
   systemClock,
@@ -74,7 +75,7 @@ function limitedServer({ media }: { media: Record<string, string> }) {
     state.served += 1;
     if (state.served > REQUESTS_PER_WINDOW) {
       state.rejected += 1;
-      return new Response('slow down', { status: HTTP_TOO_MANY_REQUESTS, headers: { 'retry-after': '60' } });
+      return new Response('slow down', { status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, headers: { 'retry-after': '60' } });
     }
     return inner(input, init);
   };
