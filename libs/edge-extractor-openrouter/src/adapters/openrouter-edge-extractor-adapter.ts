@@ -35,7 +35,7 @@ import {
   OpenRouterFinishReason,
   OpenRouterReasoningEffort,
   OpenRouterResponseFormatType,
-} from '../openrouter-enums';
+} from './openrouter-enums';
 
 const billingSchema = z.object({ usage: z.object({ cost: z.number() }) });
 
