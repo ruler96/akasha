@@ -1,30 +1,24 @@
+import { z } from 'zod';
 import {
-  boxSlugSchema,
   CandidateReason,
   CandidateStatus,
-  ChunkJudgmentStage,
-  ChunkKind,
   CommitmentStatus,
-  Domain,
   EntityKind,
-  ExportRecordKind,
-  exportFormatSchema,
   FactStatus,
-  MediaJobStatus,
-  mediaSha256Schema,
-  MediaPreparationStatus,
-  MediaRenderer,
   MergeOrigin,
   MoveAction,
   MovedTable,
   ReservationReason,
   ReviewState,
-  MediaType,
-  RelationKind,
-  Sensitivity,
-} from '@akasha/core';
-import { z } from 'zod';
-
+} from './graph-enums';
+import { ChunkJudgmentStage } from './chunk-judgment';
+import { ChunkKind } from './chunk-kind';
+import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
+import { ExportRecordKind } from './export-records';
+import { MediaJobStatus } from './media-extraction';
+import { MediaPreparationStatus, MediaRenderer } from './media-preparation';
+import { boxSlugSchema, mediaSha256Schema } from './path-schemas';
+import { exportFormatSchema } from './restore-records';
 const nullableText = z.string().nullable();
 
 const boxSchema = z.looseObject({

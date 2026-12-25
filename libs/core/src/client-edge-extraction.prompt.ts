@@ -1,4 +1,4 @@
-import type { ChunkKind } from '@akasha/core';
+import type { ChunkKind } from './chunk-kind';
 import { CLIENT_NO_IGNORED_KINDS_TEXT } from './constants';
 import { chunkEdgePromptOf } from './edge-extraction.prompt';
 

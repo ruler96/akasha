@@ -7,7 +7,7 @@ import {
   TRANSPORT_PACKET_BYTES,
   TRANSPORT_PACKETS_CHECKED,
   VIDEO_MIME_PREFIX,
-} from './constants';
+} from '../constants';
 import { MediaToolFailedError } from './media-tool';
 
 enum MediaFamily {
