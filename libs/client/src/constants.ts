@@ -1,3 +1,4 @@
+import { LOOPBACK_HOST } from '@akasha/core';
 export enum EnvironmentVariable {
   Url = 'AKASHA_URL',
   Token = 'AKASHA_TOKEN',
@@ -73,7 +74,7 @@ export const AUTHORIZE_ROUTE = '/authorize';
 
 export const TOKEN_ROUTE = '/token';
 
-export const LOOPBACK_HOST = '127.0.0.1';
+export { LOOPBACK_HOST };
 
 export const REFRESH_MARGIN_MILLISECONDS = 60 * 1000;
 

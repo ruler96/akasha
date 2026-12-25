@@ -593,7 +593,7 @@ export async function runPreparation({
   random,
 }: {
   repositories: PreparationRepositories;
-  environment: PreparationEnvironment | null;
+  environment: PreparationEnvironment;
   original: DueMediaJob;
   deadline: number;
   clock: Clock;
@@ -617,7 +617,7 @@ export async function runPreparation({
     });
     return;
   }
-  if (environment === null) {
+  if (!environment.port.isAvailable) {
     await unitOfWork.commit({
       operations: [
         mediaJobRepository.finishOperation({
