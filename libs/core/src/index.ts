@@ -79,6 +79,8 @@ export * from './media-job-repository';
 export * from './media-preparation-repository';
 export * from './split-repository';
 export * from './media-job';
+export * from './media-mime';
+export * from './media-mime';
 export * from './media-preparation';
 export * from './media-preparation-statements';
 export * from './media-text-statements';
