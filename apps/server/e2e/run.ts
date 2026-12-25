@@ -1,16 +1,7 @@
 import { resolve, join } from 'node:path';
-import {
-  ImportOutcome,
-  MEDIA_FONT_NO_TEXT_REASON,
-  MEDIA_NO_READABLE_TEXT_REASON,
-  MediaJobStatus,
-  systemClock,
-  Tool,
-  type SearchOutcome,
-} from '@akasha/core';
-import { open, mkdtemp, rm } from 'node:fs/promises';
+import { Tool, ImportOutcome, MEDIA_FONT_NO_TEXT_REASON, MEDIA_NO_READABLE_TEXT_REASON, MediaJobStatus, systemClock } from '@akasha/core';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { MEDIA_PREPARATION_PART_BYTES } from '../src/constants';
 import {
   ANIMATED_GIF_FIXTURE,
   ANIMATED_GIF_FRAME_COUNT,
@@ -20,11 +11,9 @@ import {
   BOX,
   COLORS_GIF_FIXTURE,
   COLORS_GIF_FRAME_COUNT,
-  DESCENDANT_SOURCES_SQL,
   E2E_DIRECTORY,
   FIXTURES_FLAG,
   type FileReport,
-  type Fixture,
   INTAKE_BLANK_BYTES,
   INTAKE_BLANK_MIME,
   INTAKE_BLANK_REFERENCE,
@@ -34,31 +23,23 @@ import {
   type IntakeContract,
   JPEG_MIME,
   KEEP_FLAG,
-  MARKER_TERM,
-  MEBIBYTE,
-  MILLISECONDS_PER_SECOND,
   MIXED_FIXTURE,
   MIXED_SCANNED_PAGE_COUNT,
   MPEG_AUDIO_MIME,
-  type MediaFixture,
   NOT_IMPORTED_FILE_NAME,
   NOT_IMPORTED_MIME,
   NOT_IMPORTED_REASON,
   NOT_IMPORTED_SHA256,
   NOT_IMPORTED_SIZE,
-  PART_SEARCH_LIMIT,
   PNG_MIME,
   REPOSITORY_DIRECTORY,
   SCANNED_IN_ZIP_FIXTURE,
   SCANNED_LONG_FIXTURE,
   SCANNED_LONG_PAGE_COUNT,
   SCANNED_LONG_PDF_FILE,
-  SEARCH_LIMIT,
   SERVER_DIRECTORY,
   SPEECH_AAC_FIXTURE,
   STATE_PREFIX,
-  STATUS_POLL_ATTEMPTS,
-  STATUS_POLL_MILLISECONDS,
   TEXT_LAYER_FIXTURE,
   TEXT_LAYER_MIN_PARTS,
   type Toolbox,
@@ -67,8 +48,17 @@ import {
 } from './run-constants';
 import { issueToken, startServer, stopServer, waitForServer } from './run-environment';
 import { flagValue, loadFixtures, sha256Of } from './run-fixtures';
-import { containerMebibytes, execute, pause, pauseSignal, runningContainers, startSampler, workerMebibytes } from './run-processes';
-import { importFixture, importOneItem, labelOf, putBytes, putMultipart, putSingle, queryRows, toolboxOf } from './run-toolbox';
+import { execute, runningContainers, workerMebibytes } from './run-processes';
+import {
+  lastPageFoundOf,
+  processFixture,
+  processInlineFixture,
+  renditionShasOf,
+  sourceIdOf,
+  sourceTextOf,
+  waitUntilSettled,
+} from './run-settle';
+import { importOneItem, putBytes, queryRows, toolboxOf } from './run-toolbox';
 
 async function intakeContractOf({ toolbox, accessToken }: { toolbox: Toolbox; accessToken: string }): Promise<IntakeContract> {
   const unsupportedSha = await putBytes({ bytes: INTAKE_UNSUPPORTED_BYTES, mime: INTAKE_UNSUPPORTED_MIME, accessToken });
@@ -98,202 +88,6 @@ async function intakeContractOf({ toolbox, accessToken }: { toolbox: Toolbox; ac
     sourceId: refusal.sourceId,
     refusedMedia: refusal.refusedMedia,
     blankJobs: blankJobs.map((job) => ({ status: String(job.status), reason: job.reason === null ? null : String(job.reason) })),
-  };
-}
-
-async function isSettled({ ownerId, sourceId, sha256 }: { ownerId: string; sourceId: string; sha256: string }): Promise<boolean> {
-  const [row] = await queryRows({
-    ownerId,
-    sql: `WITH RECURSIVE family(id) AS (
-        SELECT ? UNION SELECT s.id FROM sources s JOIN family f ON s.part_of_source_id = f.id
-      ) SELECT (SELECT COUNT(*) FROM media_jobs WHERE source_id IN family) AS jobs,
-        (SELECT COUNT(*) FROM media_jobs WHERE source_id IN family AND status = 'pending') AS pending,
-        (SELECT COUNT(*) FROM media_preparations WHERE original_sha256 = ? AND status IN ('pending', 'running')) AS open`,
-    params: [sourceId, sha256],
-  });
-  if (row === undefined) return false;
-  return Number(row.jobs) > 0 && Number(row.pending) === 0 && Number(row.open) === 0;
-}
-
-async function waitUntilSettled({ ownerId, sourceId, sha256 }: { ownerId: string; sourceId: string; sha256: string }): Promise<void> {
-  const settled = await Array.from({ length: STATUS_POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous) => {
-    if (await previous) return true;
-    const done = await isSettled({ ownerId, sourceId, sha256 });
-    if (!done) await pause({ milliseconds: STATUS_POLL_MILLISECONDS, signal: pauseSignal });
-    return done;
-  }, Promise.resolve(false));
-  if (!settled) throw new Error(`Source ${sourceId} did not settle`);
-}
-
-async function describeOutcome({ ownerId, sourceId, sha256 }: { ownerId: string; sourceId: string; sha256: string }) {
-  const jobs = await queryRows({
-    ownerId,
-    sql: 'SELECT status, COUNT(*) AS count FROM media_jobs WHERE source_id = ? GROUP BY status',
-    params: [sourceId],
-  });
-  const [renditions] = await queryRows({
-    ownerId,
-    sql: 'SELECT COUNT(*) AS count FROM media_renditions WHERE original_sha256 = ?',
-    params: [sha256],
-  });
-  const [preparation] = await queryRows({
-    ownerId,
-    sql: 'SELECT status FROM media_preparations WHERE original_sha256 = ?',
-    params: [sha256],
-  });
-  return {
-    statuses: Object.fromEntries(jobs.map((job) => [String(job.status), Number(job.count)])),
-    renditions: Number(renditions?.count),
-    preparation: preparation === undefined ? 'none' : String(preparation.status),
-  };
-}
-
-async function searchFindsAny({ toolbox, sourceIds }: { toolbox: Toolbox; sourceIds: string[] }): Promise<boolean> {
-  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: PART_SEARCH_LIMIT } })) as SearchOutcome;
-  return outcome.sources.some((source) => sourceIds.includes(source.sourceId));
-}
-
-async function lastPartSearchVerifiedOf({
-  toolbox,
-  partIds,
-  term,
-}: {
-  toolbox: Toolbox;
-  partIds: string[];
-  term: string | undefined;
-}): Promise<boolean | null> {
-  if (term === undefined) return null;
-  if (partIds.length === 0) return false;
-  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [term], limit: PART_SEARCH_LIMIT } })) as SearchOutcome;
-  return outcome.sources.some((source) => partIds.includes(source.sourceId));
-}
-
-async function jobReasonsOf({ ownerId, sourceId }: { ownerId: string; sourceId: string }): Promise<Record<string, string>> {
-  const rows = await queryRows({
-    ownerId,
-    sql: 'SELECT status, last_error AS reason FROM media_jobs WHERE source_id = ?',
-    params: [sourceId],
-  });
-  return Object.fromEntries(rows.map((row) => [String(row.status), String(row.reason)]));
-}
-
-async function renditionMimesOf({ ownerId, sha256 }: { ownerId: string; sha256: string }): Promise<Record<string, number>> {
-  const rows = await queryRows({
-    ownerId,
-    sql: 'SELECT m.mime AS mime, COUNT(*) AS count FROM media_renditions r JOIN media m ON m.sha256 = r.rendition_sha256 WHERE r.original_sha256 = ? GROUP BY m.mime',
-    params: [sha256],
-  });
-  return Object.fromEntries(rows.map((row) => [String(row.mime), Number(row.count)]));
-}
-
-async function renditionShasOf({ ownerId, sha256, mime }: { ownerId: string; sha256: string; mime: string }): Promise<string[]> {
-  const rows = await queryRows({
-    ownerId,
-    sql: 'SELECT r.rendition_sha256 AS sha256 FROM media_renditions r JOIN media m ON m.sha256 = r.rendition_sha256 WHERE r.original_sha256 = ? AND m.mime = ?',
-    params: [sha256, mime],
-  });
-  return rows.map((row) => String(row.sha256));
-}
-
-async function lastPageFoundOf({ toolbox, sourceId, sha256 }: { toolbox: Toolbox; sourceId: string; sha256: string }): Promise<boolean> {
-  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [sha256], limit: SEARCH_LIMIT } })) as SearchOutcome;
-  return outcome.sources.some((source) => source.sourceId === sourceId && source.hits.some((hit) => hit.snippet.includes(sha256)));
-}
-
-async function sourceTextOf({ toolbox, sourceId, offset }: { toolbox: Toolbox; sourceId: string; offset: number }): Promise<string> {
-  const page = (await toolbox.call({ name: Tool.ReadSource, args: { sourceId, offset } })) as { text: string; nextOffset: number | null };
-  if (page.nextOffset === null) return page.text;
-  return `${page.text}${await sourceTextOf({ toolbox, sourceId, offset: page.nextOffset })}`;
-}
-
-async function sourceIdOf({ ownerId, sha256 }: { ownerId: string; sha256: string }): Promise<string> {
-  const rows = await queryRows({ ownerId, sql: 'SELECT source_id AS sourceId FROM media_jobs WHERE sha256 = ? LIMIT 1', params: [sha256] });
-  const [row] = rows;
-  if (row === undefined) throw new Error(`no source for ${sha256}`);
-  return String(row.sourceId);
-}
-
-async function searchFindsIn({ toolbox, sourceIds }: { toolbox: Toolbox; sourceIds: string[] }): Promise<boolean> {
-  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: SEARCH_LIMIT } })) as SearchOutcome;
-  return outcome.sources.some(
-    (source) => sourceIds.includes(source.sourceId) && source.hits.some((hit) => hit.snippet.toLowerCase().includes(MARKER_TERM)),
-  );
-}
-
-async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; toolbox: Toolbox }): Promise<FileReport> {
-  const startedAt = systemClock.now();
-  const sourceId = await importFixture({ toolbox, fixture });
-  const importToDoneSeconds = (systemClock.now() - startedAt) / MILLISECONDS_PER_SECOND;
-  return {
-    file: labelOf({ fixture }),
-    sourceType: fixture.sourceType,
-    size: fixture.size,
-    importToDoneSeconds,
-    renditions: 0,
-    statuses: {},
-    preparation: 'none',
-    searchVerified: await searchFindsIn({ toolbox, sourceIds: [sourceId] }),
-    parts: 0,
-    partSearchVerified: false,
-    lastPartSearchVerified: null,
-    renditionMimes: {},
-    jobReasons: {},
-    workerPeakMebibytes: 0,
-    containerPeakMebibytes: 0,
-  };
-}
-
-async function processFixture({
-  fixture,
-  directory,
-  accessToken,
-  toolbox,
-  rootPid,
-  baselineContainers,
-}: {
-  fixture: MediaFixture;
-  directory: string;
-  accessToken: string;
-  toolbox: Toolbox;
-  rootPid: number;
-  baselineContainers: string[];
-}): Promise<FileReport> {
-  const isMultipart = fixture.size > MEDIA_PREPARATION_PART_BYTES * 3;
-  const uploadSampler = startSampler({ sample: () => workerMebibytes({ rootPid }) });
-  await (isMultipart ? putMultipart : putSingle)({ fixture, directory, accessToken });
-  const uploadPeak = await uploadSampler.stop();
-  console.log(`${fixture.file}: uploaded, worker peak ${uploadPeak.toFixed(0)} MiB for ${(fixture.size / MEBIBYTE).toFixed(0)} MiB`);
-  const preparationSampler = startSampler({ sample: () => workerMebibytes({ rootPid }) });
-  const containerSampler = startSampler({
-    sample: async () => {
-      const started = (await runningContainers()).filter((identifier) => !baselineContainers.includes(identifier));
-      return containerMebibytes({ identifiers: started });
-    },
-  });
-  const startedAt = systemClock.now();
-  const sourceId = await importFixture({ toolbox, fixture });
-  await waitUntilSettled({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
-  const importToDoneSeconds = (systemClock.now() - startedAt) / MILLISECONDS_PER_SECOND;
-  const workerPeakMebibytes = Math.max(uploadPeak, await preparationSampler.stop());
-  const containerPeakMebibytes = await containerSampler.stop();
-  const outcome = await describeOutcome({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
-  const partIds = (await queryRows({ ownerId: toolbox.ownerId, sql: DESCENDANT_SOURCES_SQL, params: [sourceId] })).map((row) =>
-    String(row.id),
-  );
-  return {
-    file: fixture.file,
-    sourceType: fixture.sourceType,
-    size: fixture.size,
-    importToDoneSeconds,
-    ...outcome,
-    searchVerified: await searchFindsIn({ toolbox, sourceIds: [sourceId, ...partIds] }),
-    parts: partIds.length,
-    partSearchVerified: partIds.length > 0 && (await searchFindsAny({ toolbox, sourceIds: partIds })),
-    lastPartSearchVerified: await lastPartSearchVerifiedOf({ toolbox, partIds, term: fixture.lastPartTerm }),
-    renditionMimes: await renditionMimesOf({ ownerId: toolbox.ownerId, sha256: fixture.sha256 }),
-    jobReasons: await jobReasonsOf({ ownerId: toolbox.ownerId, sourceId }),
-    workerPeakMebibytes,
-    containerPeakMebibytes,
   };
 }
 
@@ -333,7 +127,7 @@ async function main(): Promise<void> {
       async (previous, fixture) => [
         ...(await previous),
         fixture.file === null || fixture.sha256 === null
-          ? await processInlineFixture({ fixture, toolbox })
+          ? await processInlineFixture({ fixture, toolbox, clock: systemClock })
           : await processFixture({
               fixture: { ...fixture, file: fixture.file, sha256: fixture.sha256 },
               directory,
@@ -341,6 +135,7 @@ async function main(): Promise<void> {
               toolbox,
               rootPid,
               baselineContainers,
+              clock: systemClock,
             }),
       ],
       Promise.resolve([]),
