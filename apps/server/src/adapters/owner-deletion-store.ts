@@ -75,7 +75,7 @@ async function finishOwnerDeletionAudit({ directory, auditId, at }: { directory:
   await directory.prepare('UPDATE owner_deletions SET finished_at = ? WHERE id = ?').bind(at, auditId).run();
 }
 
-export function d1OwnerDeletionStoreOf({ directory }: { directory: D1Database }): OwnerDeletionStore {
+export function ownerDeletionStoreOf({ directory }: { directory: D1Database }): OwnerDeletionStore {
   return {
     countOwnerDirectoryRows: ({ ownerId }) => countOwnerDirectoryRows({ directory, ownerId }),
     deleteDirectoryRows: ({ ownerId }) => deleteDirectoryRows({ directory, ownerId }),
