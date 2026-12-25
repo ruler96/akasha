@@ -489,13 +489,7 @@
     "file": "tools/architecture/src/rules.ts",
     "rule": "local-type-file",
     "owner": "N",
-    "count": 8
-  },
-  {
-    "file": "tools/architecture/src/rules.ts",
-    "rule": "type-file",
-    "owner": "N",
-    "count": 2
+    "count": 6
   },
   {
     "file": "tools/benchmark/src/adapters/model-gateway-adapter.ts",
