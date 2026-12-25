@@ -2,28 +2,17 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import {
-  MEDIA_AUDIO_MAX_BYTES,
-  SPEECH_CONVERTED_MIMES,
-  MEDIA_IMAGE_MAX_BYTES,
-  gifFrameIndicesOf,
-  keyframeTimesOf,
-  tileBandsOf,
-  type BandBounds,
-} from '@akasha/core';
+import { MEDIA_IMAGE_MAX_BYTES, PreparationKind, gifFrameIndicesOf, keyframeTimesOf, preparationKindOf, tileBandsOf } from '@akasha/core';
 import { type CommandRunner, scopedRunOf } from './command-runner';
 import {
-  AUDIO_MIME_PREFIX,
   STREAM_PROBE_ENTRY,
   BAND_IDENTIFY_FORMAT,
   BAND_NAME_DIGITS,
   BAND_NAME_PREFIX,
-  CONVERTIBLE_IMAGE_MIMES,
   CSV_VALUE_ONLY,
   VIDEO_DURATION_PROBE_ENTRY,
   FFMPEG_FLAGS,
   FFPROBE_FLAGS,
-  IMAGE_MIME_PREFIX,
   IMAGE_SIZE_PATTERN,
   IMAGE_STEPS,
   JPEG_NAME,
@@ -60,7 +49,6 @@ import {
   SPEECH_CHUNK_SECONDS,
   SPEECH_NAME_PREFIX,
   SPEECH_SAMPLE_RATE,
-  VIDEO_MIME_PREFIX,
   type ImageStep,
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
@@ -101,16 +89,6 @@ export type TilingInput = Omit<PreparationInput, 'extractText' | 'fromPage'> & {
 export type MediaTiler = (input: TilingInput) => Promise<PreparedRendition[]>;
 
 const IMAGE_FIT_TOOL = 'image conversion';
-
-function isSpeechSource({ input }: { input: PreparationInput }): boolean {
-  if (input.mime.startsWith(VIDEO_MIME_PREFIX)) return true;
-  if (SPEECH_CONVERTED_MIMES.includes(input.mime.toLowerCase())) return true;
-  return input.mime.startsWith(AUDIO_MIME_PREFIX) && input.size > MEDIA_AUDIO_MAX_BYTES;
-}
-
-function isVideo({ input }: { input: PreparationInput }): boolean {
-  return input.mime.startsWith(VIDEO_MIME_PREFIX);
-}
 
 async function outputsOf({ directory, prefix, mime }: { directory: string; prefix: string; mime: string }): Promise<PreparedRendition[]> {
   const names = (await readdir(directory))
@@ -541,14 +519,6 @@ async function pdfRenditions({
   return pdfTextLayerRenditions({ run, input, ceilingBytes });
 }
 
-function isConvertibleImage({ input }: { input: PreparationInput }): boolean {
-  return CONVERTIBLE_IMAGE_MIMES.includes(input.mime);
-}
-
-function isOversizedImage({ input }: { input: PreparationInput }): boolean {
-  return input.mime.startsWith(IMAGE_MIME_PREFIX) && input.size > MEDIA_IMAGE_MAX_BYTES;
-}
-
 async function convertStep({
   imageConverter,
   input,
@@ -697,13 +667,14 @@ export function createMediaPreparation({
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     const scoped = scopedRunOf({ run, signal: input.signal });
-    if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
-    if (input.mime === MediaMime.Gif) return gifPreparation({ run: scoped, input });
-    if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
-    if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input, ceilingBytes: textCeilingBytes });
-    if (input.mime === MediaMime.Zip) return archiveRenditions({ input });
-    if (isConvertibleImage({ input }) || isOversizedImage({ input }))
-      return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
+    const kind = preparationKindOf({ mime: input.mime, size: input.size });
+    if (kind === PreparationKind.Video) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
+    if (kind === PreparationKind.Gif) return gifPreparation({ run: scoped, input });
+    if (kind === PreparationKind.SpeechSource)
+      return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
+    if (kind === PreparationKind.Pdf) return pdfRenditions({ run: scoped, input, ceilingBytes: textCeilingBytes });
+    if (kind === PreparationKind.Archive) return archiveRenditions({ input });
+    if (kind === PreparationKind.Image) return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };
   };
 }

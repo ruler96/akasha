@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { ChunkKind, EdgeConfidence, EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
+import {
+  CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+  CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+  ChunkKind,
+  EdgeConfidence,
+  EdgeExtractionFailureReason,
+  RelationKind,
+  VerificationLanguage,
+  chunkEdgePromptOf,
+  chunkKindPromptOf,
+} from '@akasha/core';
 import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from '../constants';
 import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from './openrouter-edge-extractor-adapter';
 import {
@@ -21,17 +31,36 @@ const EDGE = {
   confidence: EdgeConfidence.Implied,
 };
 const VALID_CONTENT = JSON.stringify({ kind: ChunkKind.PersonalNote, edges: [EDGE] });
+const CHUNK_EDGE_REQUEST = { instructions: chunkEdgePromptOf(), responseSchema: CHUNK_EDGE_RESPONSE_JSON_SCHEMA };
+const PORT_RESPONSE_SCHEMA = { name: 'port-schema', strict: true, schema: { type: 'object' } };
+const CHUNK_KIND_REQUEST = { instructions: chunkKindPromptOf(), responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA };
 
 function extractionOf({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
   const extractor = openRouterChunkEdgeExtractorOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
-  return { outcome: extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese }), requests };
+  return { outcome: extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, ...CHUNK_EDGE_REQUEST }), requests };
 }
 
 describe('OpenRouter chunk edge extractor', () => {
   it('returns the kind the model gave, its validated edges and the cost of the call', async () => {
     const { outcome } = extractionOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: OPENROUTER_TEST_COST_USD }) });
     expect(await outcome).toEqual({ kind: ChunkKind.PersonalNote, edges: [EDGE], rejections: [], costUsd: OPENROUTER_TEST_COST_USD });
+  });
+
+  it('sends the instructions and the response schema the port receives', async () => {
+    const { fetcher, requests } = fakeFetchOf({
+      respond: () => completionOf({ content: VALID_CONTENT, costUsd: OPENROUTER_TEST_COST_USD }),
+    });
+    const extractor = openRouterChunkEdgeExtractorOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
+    await extractor.extract({
+      text: TEXT,
+      language: VerificationLanguage.Portuguese,
+      instructions: 'instrucoes do porto',
+      responseSchema: PORT_RESPONSE_SCHEMA,
+    });
+    const body = JSON.parse(String(requests[0]?.init.body));
+    expect(body.messages[0]).toEqual({ role: 'system', content: 'instrucoes do porto' });
+    expect(body.response_format.json_schema).toEqual(PORT_RESPONSE_SCHEMA);
   });
 
   it('sends one chunk with the pinned model, the chunk schema, the data policy and the bearer key', async () => {
@@ -140,7 +169,7 @@ describe('OpenRouter chunk edge extractor', () => {
 function judgmentOf({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
   const judge = openRouterChunkKindJudgeOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
-  return { outcome: judge.judge({ text: TEXT }), requests };
+  return { outcome: judge.judge({ text: TEXT, ...CHUNK_KIND_REQUEST }), requests };
 }
 
 describe('OpenRouter chunk kind judge', () => {
