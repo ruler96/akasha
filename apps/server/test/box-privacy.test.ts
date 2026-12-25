@@ -484,7 +484,8 @@ async function seedAlphaEdgeCitedFromCareer(): Promise<void> {
         originStatementOf({ edgeId: edge.id, sourceId: betaSourceId }),
       ]),
   });
-  const normalization = crossBoxNormalizationOf().split(STATEMENT_END)
+  const normalization = crossBoxNormalizationOf()
+    .split(STATEMENT_END)
     .map((sql) => sql.trim())
     .filter((sql) => sql.length > 0)
     .map((sql) => ({ sql, params: [] }));
