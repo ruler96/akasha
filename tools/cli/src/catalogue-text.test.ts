@@ -2,6 +2,7 @@ import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CommandFailure, errorTextOf, type FailureValues } from './command-failure';
 import { ImportPlanFailure } from './import-plan';
+import { EntityNotInExportError } from './markdown';
 
 const PLACEHOLDER_PATTERN = /\{\w+\}/;
 
@@ -25,6 +26,7 @@ const FAILURE_CASES: [OutputTextKey, FailureValues][] = [
   [OutputTextKey.RestoreRefused, { reason: 'the batch is missing' }],
   [OutputTextKey.ExportDirectoryNotEmpty, { directory: '/tmp/out' }],
   [OutputTextKey.ExportBoxMissing, { id: 7 }],
+  [OutputTextKey.ExportEntityMissing, { id: 7 }],
   [OutputTextKey.ImportCostAboveCap, { cost: '1.2500', cap: 1 }],
   [OutputTextKey.ImportPlanTextAndPath, {}],
   [OutputTextKey.ImportPlanTextOrPath, {}],
@@ -79,6 +81,12 @@ describe('command failures in the catalogue', () => {
       'Você não está conectado: rode `akasha login`, ou defina AKASHA_URL e AKASHA_TOKEN',
     );
     expect(errorTextOf({ error: new Error('boom'), locale: PORTUGUESE_LOCALE })).toBe('boom');
+    expect(errorTextOf({ error: new EntityNotInExportError({ entityId: 7 }), locale: DEFAULT_LOCALE })).toBe(
+      'Entity 7 is not in the export',
+    );
+    expect(errorTextOf({ error: new EntityNotInExportError({ entityId: 7 }), locale: PORTUGUESE_LOCALE })).toBe(
+      'A entidade 7 não está na exportação',
+    );
     expect(errorTextOf({ error: 'plain', locale: PORTUGUESE_LOCALE })).toBe('plain');
   });
 
