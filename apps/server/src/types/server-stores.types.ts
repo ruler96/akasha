@@ -1,9 +1,9 @@
-import type { Clock, MediaBlobStore, OAuthProviderPort, Random } from '@akasha/core';
-import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
-import type { ChallengeStore } from './challenges';
-import type { ConnectionSelectionStore } from './connection-selection';
-import type { DirectoryStore } from './directory';
-import type { OwnerDeletionStores } from './owner-deletion';
+import { type Clock, type MediaBlobStore, type OAuthProviderPort, type Random } from '@akasha/core';
+import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './capabilities.types';
+import { type ChallengeStore } from './challenges.types';
+import { type ConnectionSelectionStore } from './connection-selection.types';
+import { type DirectoryStore } from './directory.types';
+import { type OwnerDeletionStores } from './owner-deletion.types';
 
 export type ServerStores = {
   directory: DirectoryStore;

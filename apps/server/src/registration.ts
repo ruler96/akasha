@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CLIENT_NAME_MAX_LENGTH, REDIRECT_URIS_MAX_COUNT, REGISTER_ROUTE, TOKEN_ROUTE } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
 import type { RateLimiter } from '@akasha/core';
-import type { ServerLimiters } from './server-ports';
+import { type ServerLimiters } from './types/server-ports.types';
 import { isRateLimited } from './request-guards';
 import { textResponse } from './responses';
 
