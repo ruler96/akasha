@@ -1,11 +1,23 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { MediaType } from '@akasha/core';
+import { MediaType, SymlinkPolicy, systemClock, WriteDisposition, type FileSystem } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { readPlan } from './import-plan';
 import { WATCH_INTAKE_MODEL } from './constants';
 import { watchPlanLinesOf } from './watch-plan';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
+
+const DIRECTORY = '/watch-plan';
+const FILE_MODE_FOR_TEST = 0o600;
+
+async function writeTextOf({ fileSystem, path, text }: { fileSystem: FileSystem; path: string; text: string }): Promise<void> {
+  await fileSystem.writeText({
+    path,
+    text,
+    mode: FILE_MODE_FOR_TEST,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
+}
 
 describe('watchPlanLinesOf', () => {
   it('turns each changed file into one plan line in the folder box, referenced by its hash, dated by the file', () => {
@@ -38,16 +50,17 @@ describe('watchPlanLinesOf', () => {
   });
 
   it('writes lines the import plan reader accepts', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'akasha-watch-plan-'));
-    const receiptPath = join(directory, 'receipt.pdf');
-    await writeFile(receiptPath, 'receipt');
-    const planPath = join(directory, 'plan.jsonl');
+    const fileSystem = createFakeFileSystem({ clock: systemClock.now });
+    await fileSystem.makeDirectory({ path: DIRECTORY, mode: null });
+    const receiptPath = `${DIRECTORY}/receipt.pdf`;
+    await writeTextOf({ fileSystem, path: receiptPath, text: 'receipt' });
+    const planPath = `${DIRECTORY}/plan.jsonl`;
     const lines = watchPlanLinesOf({
       box: 'home',
       files: [{ path: receiptPath, sha256: 'aaa', size: 7, mime: 'application/pdf', modifiedDate: '2026-12-01', modifiedAt: 0 }],
     });
-    await writeFile(planPath, lines.map((line) => JSON.stringify(line)).join('\n'));
+    await writeTextOf({ fileSystem, path: planPath, text: lines.map((line) => JSON.stringify(line)).join('\n') });
 
-    await expect(readPlan({ path: planPath })).resolves.toBeDefined();
+    await expect(readPlan({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST })).resolves.toBeDefined();
   });
 });
