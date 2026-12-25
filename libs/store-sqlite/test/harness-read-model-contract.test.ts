@@ -2,7 +2,7 @@ import { EntityKind, MediaType, segmentsOf, EntityRole } from '@akasha/core';
 import { createEntityStatements, insertEdgeStatement, insertFactStatements, intakeStatements } from '../src/graph-statements';
 import { describe } from 'vitest';
 import { runHarnessReadModelContract, type HarnessSeed } from '../../core/test/contract/harness-read-model-contract';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { NOW } from './graph-fixture';
 import { archiveBoxStatement, createBoxStatement } from '../src/boxes';
 import { sqlHarnessReadModel } from '../src';

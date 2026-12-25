@@ -44,7 +44,7 @@ import {
   seedSources,
   WORK_SOURCE,
 } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 type Row = Record<string, unknown>;
 

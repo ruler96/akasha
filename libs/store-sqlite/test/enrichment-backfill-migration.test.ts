@@ -1,23 +1,14 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import {
-  ENRICHMENT_BACKFILL_SCHEMA_SQL,
-  UNIFIED_ENTITIES_MIGRATION_SQL,
-  EnrichmentStatus,
-  Domain,
-  DATABASE_TRUE,
-  RelationKind,
-  FactStatus,
-  MediaType,
-  SCHEMA_MIGRATIONS,
-  segmentsOf,
-  type SqlDatabase,
-} from '@akasha/core';
+import { EnrichmentStatus, Domain, DATABASE_TRUE, RelationKind, FactStatus, MediaType, segmentsOf, type SqlDatabase } from '@akasha/core';
+import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from '../src/enrichment-backfill-schema';
+import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 import { informedDateStatement, insertEdgeStatement, intakeStatements } from './frozen/graph-statements-before-unified';
 import { boxIdBySlug, CAREER_BOX, seedBoxes } from './box-fixture';
 import { seedLegacyBoxEntity } from './frozen/legacy-seed';
 import { NOW } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const IMPORTED_ID = 'source-imported';
 const REMEMBERED_ID = 'source-remembered';

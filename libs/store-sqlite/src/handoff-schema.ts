@@ -1,5 +1,5 @@
 import { sqlList } from './boxes-schema';
-import { Domain, Sensitivity } from './contract';
+import { Domain, Sensitivity } from '@akasha/core';
 
 const DOMAIN_VALUES = sqlList({ values: Object.values(Domain) });
 const SENSITIVITY_VALUES = sqlList({ values: Object.values(Sensitivity) });

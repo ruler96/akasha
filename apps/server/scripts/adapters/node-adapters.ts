@@ -1,6 +1,11 @@
+import type { FileRunner } from '../script-ports';
 import type { Deadline, Environment, FreePortFinder, Pause, Stopwatch } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
 import { createServer } from 'node:net';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 export function httpFetchOf(): Fetcher {
   return (input, init) => fetch(input, init);
@@ -54,4 +59,8 @@ export function freePortFinderOf(): FreePortFinder {
 
 export function deadlineOf(): Deadline {
   return { signalAfter: ({ milliseconds }) => AbortSignal.timeout(milliseconds) };
+}
+
+export function fileRunnerOf(): FileRunner {
+  return { run: ({ command, args, directory }) => execFileAsync(command, args, { cwd: directory }) };
 }

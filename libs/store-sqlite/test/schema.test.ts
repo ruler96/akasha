@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL } from '@akasha/core';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { GRAPH_SCHEMA_SQL } from '../src/graph-schema';
+import { SERVER_SCHEMA_SQL } from '../src/server-schema';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const FORBIDDEN_STATEMENT = /\b(BEGIN|COMMIT|ROLLBACK|PRAGMA|ATTACH|DETACH|LOAD_EXTENSION)\b/i;
 const TABLE_PATTERN = /CREATE TABLE IF NOT EXISTS (\w+)/g;

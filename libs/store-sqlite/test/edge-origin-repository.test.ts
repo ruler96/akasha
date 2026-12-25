@@ -2,7 +2,7 @@ import { NOW } from './graph-fixture';
 import { EntityKind, Domain, FactStatus, RelationKind, Sensitivity, EntityRole, ReviewOrigin } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { runEdgeOriginRepositoryContract } from '../../core/test/contract/edge-origin-repository-contract';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
 import { createBoxStatement } from '../src/boxes';
 import { createEntityStatements } from '../src/graph-statements';

@@ -1,5 +1,5 @@
 import { sqlList } from './boxes-schema';
-import { EdgeJobState } from './edge-job';
+import { EdgeJobState } from '@akasha/core';
 
 const EDGE_JOBS_STATES_AT_CREATION = [EdgeJobState.Pending, EdgeJobState.Running, EdgeJobState.Done, EdgeJobState.Failed];
 
