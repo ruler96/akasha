@@ -1,5 +1,4 @@
-export type PortSource = { file: string; text: string };
-export type Port = { name: string; systemName: string; file: string };
+import type { PortSource, Port } from './types/ports.types';
 
 const CORE_SOURCE_PREFIX = 'libs/core/src/';
 const TYPE_EXPORT_PREFIX = 'export type ';
