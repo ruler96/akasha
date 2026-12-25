@@ -427,28 +427,67 @@ export function infraRoleViolationsOf({ file, text }: { file: string; text: stri
 
 const INFRA_IMPORT_PREFIXES: string[] = ['node:', 'cloudflare:', '@cloudflare/', 'agents/', '@modelcontextprotocol/', '@simplewebauthn/'];
 const INFRA_IMPORT_DETAIL = 'infrastructure import outside an adapters folder or adapter package';
+const NODE_BUILT_IN_NAMES: string[] = [
+  'assert',
+  'async_hooks',
+  'buffer',
+  'child_process',
+  'cluster',
+  'console',
+  'constants',
+  'crypto',
+  'dgram',
+  'diagnostics_channel',
+  'dns',
+  'domain',
+  'events',
+  'fs',
+  'http',
+  'http2',
+  'https',
+  'inspector',
+  'module',
+  'net',
+  'os',
+  'path',
+  'perf_hooks',
+  'process',
+  'punycode',
+  'querystring',
+  'readline',
+  'repl',
+  'stream',
+  'string_decoder',
+  'sys',
+  'timers',
+  'tls',
+  'trace_events',
+  'tty',
+  'url',
+  'util',
+  'v8',
+  'vm',
+  'wasi',
+  'worker_threads',
+  'zlib',
+];
 
-function isInfraImportScope({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
-  return (
-    isWorkspaceSource({ file }) &&
-    !TEST_ROOT_PATTERN.test(file) &&
-    !ADAPTERS_IN_PATH_PATTERN.test(file) &&
-    !isInAdapterDirectory({ file, adapterDirectories })
-  );
+function isNodeBuiltInSpecifier({ specifier }: { specifier: string }): boolean {
+  return NODE_BUILT_IN_NAMES.some((name) => specifier === name || specifier.startsWith(`${name}/`));
 }
 
-export function infraImportViolationsOf({
-  file,
-  text,
-  adapterDirectories,
-}: {
-  file: string;
-  text: string;
-  adapterDirectories: string[];
-}): Violation[] {
-  if (!isInfraImportScope({ file, adapterDirectories })) return [];
+function isInfraImportSpecifier({ specifier }: { specifier: string }): boolean {
+  return INFRA_IMPORT_PREFIXES.some((prefix) => specifier.startsWith(prefix)) || isNodeBuiltInSpecifier({ specifier });
+}
+
+function isInfraImportScope({ file }: { file: string }): boolean {
+  return isWorkspaceSource({ file }) && !TEST_ROOT_PATTERN.test(file) && !ADAPTERS_IN_PATH_PATTERN.test(file);
+}
+
+export function infraImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isInfraImportScope({ file })) return [];
   return moduleSpecifiersOf({ file, text })
-    .filter((specifier) => INFRA_IMPORT_PREFIXES.some((prefix) => specifier.startsWith(prefix)))
+    .filter((specifier) => isInfraImportSpecifier({ specifier }))
     .map((specifier) => ({ file, rule: Rule.InfraImport, detail: `${specifier}: ${INFRA_IMPORT_DETAIL}` }));
 }
 
@@ -1678,7 +1717,7 @@ export function checkRepository({ root }: { root: string }): Report {
       .flatMap(({ file, text }) => [
         ...vendorVocabularyViolationsOf({ file, text, adapterDirectories }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
-        ...infraImportViolationsOf({ file, text, adapterDirectories }),
+        ...infraImportViolationsOf({ file, text }),
         ...noSqlInCoreViolationsOf({ file, text }),
       ]),
     ...sources.flatMap(({ file, text }) => [

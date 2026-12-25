@@ -73,51 +73,54 @@ function keysOf({ violations }: { violations: Violation[] }): string[] {
 }
 
 describe('infra import rule', () => {
-  const ADAPTER_PACKAGE_DIRECTORIES = ['libs/jev-client'];
-
   it('flags a node, cloudflare or agent-sdk import in business code of an app, a lib or a tool', () => {
     expect(
       infraImportViolationsOf({
         file: 'libs/client/src/planted.ts',
         text: "import { readFileSync } from 'node:fs';",
-        adapterDirectories: [],
       }).length,
     ).toBe(1);
     expect(
       infraImportViolationsOf({
         file: 'tools/cli/src/planted.ts',
         text: "import { env } from 'cloudflare:workers';",
-        adapterDirectories: [],
       }).length,
     ).toBe(1);
-    expect(
-      infraImportViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { Agent } from 'agents/mcp';", adapterDirectories: [] })
-        .length,
-    ).toBe(1);
+    expect(infraImportViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { readFileSync } from 'node:fs';" }).length).toBe(1);
     expect(
       infraImportViolationsOf({
         file: 'libs/core/src/planted.ts',
         text: "import { createHash } from '@simplewebauthn/server';",
-        adapterDirectories: [],
       }).length,
     ).toBe(1);
   });
 
-  it('allows infrastructure imports inside adapters folders and adapter packages', () => {
-    const text = "import { readFileSync } from 'node:fs';";
-    expect(infraImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text, adapterDirectories: [] })).toEqual([]);
+  it('flags a Node built-in imported without the node: prefix', () => {
+    const specifiers = ['fs', 'fs/promises', 'child_process', 'os', 'readline', 'path', 'crypto', 'http', 'net', 'process'];
     expect(
-      infraImportViolationsOf({ file: 'libs/jev-client/src/planted.ts', text, adapterDirectories: ADAPTER_PACKAGE_DIRECTORIES }),
-    ).toEqual([]);
+      specifiers.map(
+        (specifier) => infraImportViolationsOf({ file: 'tools/cli/src/planted.ts', text: `import { x } from '${specifier}';` }).length,
+      ),
+    ).toEqual(specifiers.map(() => 1));
+  });
+
+  it('does not flag a package whose name only starts like a Node built-in', () => {
+    expect(infraImportViolationsOf({ file: 'tools/cli/src/planted.ts', text: "import { x } from 'osmosis';" })).toEqual([]);
+  });
+
+  it('allows infrastructure imports inside adapters folders only', () => {
+    const text = "import { readFileSync } from 'node:fs';";
+    expect(infraImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'libs/jev-client/src/planted.ts', text }).length).toBe(1);
   });
 
   it('allows infrastructure imports in test roots only', () => {
     const text = "import { spawn } from 'node:child_process';";
-    expect(infraImportViolationsOf({ file: 'tools/e2e/src/planted.ts', text, adapterDirectories: [] })).toEqual([]);
-    expect(infraImportViolationsOf({ file: 'apps/server/e2e/planted.ts', text, adapterDirectories: [] })).toEqual([]);
-    expect(infraImportViolationsOf({ file: 'tools/cli/docker/planted.ts', text, adapterDirectories: [] })).toEqual([]);
-    expect(infraImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text, adapterDirectories: [] }).length).toBe(1);
-    expect(infraImportViolationsOf({ file: 'libs/client/src/planted.test.ts', text, adapterDirectories: [] })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'tools/e2e/src/planted.ts', text })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'apps/server/e2e/planted.ts', text })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'tools/cli/docker/planted.ts', text })).toEqual([]);
+    expect(infraImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text }).length).toBe(1);
+    expect(infraImportViolationsOf({ file: 'libs/client/src/planted.test.ts', text })).toEqual([]);
   });
 });
 

@@ -18,6 +18,18 @@
     "count": 1
   },
   {
+    "file": "apps/server/scripts/cutover-rehearse.ts",
+    "rule": "infra-import",
+    "owner": "R",
+    "count": 9
+  },
+  {
+    "file": "apps/server/scripts/delete-owner.ts",
+    "rule": "infra-import",
+    "owner": "R",
+    "count": 1
+  },
+  {
     "file": "apps/server/scripts/invite-command.ts",
     "rule": "vendor-vocabulary",
     "owner": "R",
@@ -25,9 +37,33 @@
   },
   {
     "file": "apps/server/scripts/invite.ts",
+    "rule": "infra-import",
+    "owner": "R",
+    "count": 2
+  },
+  {
+    "file": "apps/server/scripts/invite.ts",
     "rule": "vendor-vocabulary",
     "owner": "R",
     "count": 1
+  },
+  {
+    "file": "apps/server/scripts/owner-tokens.ts",
+    "rule": "infra-import",
+    "owner": "R",
+    "count": 4
+  },
+  {
+    "file": "apps/server/scripts/restore-bisect.ts",
+    "rule": "infra-import",
+    "owner": "R",
+    "count": 8
+  },
+  {
+    "file": "apps/server/scripts/token-local.ts",
+    "rule": "infra-import",
+    "owner": "R",
+    "count": 2
   },
   {
     "file": "apps/server/scripts/token-local.ts",
@@ -79,6 +115,12 @@
   },
   {
     "file": "apps/server/src/authorization.ts",
+    "rule": "infra-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/authorization.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
     "count": 1
@@ -103,6 +145,12 @@
   },
   {
     "file": "apps/server/src/brain-store.ts",
+    "rule": "infra-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/brain-store.ts",
     "rule": "infra-role",
     "owner": "T",
     "count": 2
@@ -115,7 +163,19 @@
   },
   {
     "file": "apps/server/src/challenges.ts",
+    "rule": "infra-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/challenges.ts",
     "rule": "vendor-vocabulary",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/connection-selection.ts",
+    "rule": "infra-import",
     "owner": "T",
     "count": 1
   },
@@ -127,7 +187,19 @@
   },
   {
     "file": "apps/server/src/directory.ts",
+    "rule": "infra-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/directory.ts",
     "rule": "vendor-vocabulary",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/invite-token.ts",
+    "rule": "infra-import",
     "owner": "T",
     "count": 1
   },
@@ -145,6 +217,12 @@
   },
   {
     "file": "apps/server/src/media-preparation-container.ts",
+    "rule": "infra-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/media-preparation-container.ts",
     "rule": "infra-role",
     "owner": "T",
     "count": 1
@@ -157,15 +235,33 @@
   },
   {
     "file": "apps/server/src/passkey-schemas.ts",
+    "rule": "infra-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/passkey-schemas.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
     "count": 1
   },
   {
     "file": "apps/server/src/passkeys.ts",
+    "rule": "infra-import",
+    "owner": "T",
+    "count": 2
+  },
+  {
+    "file": "apps/server/src/passkeys.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
     "count": 2
+  },
+  {
+    "file": "apps/server/src/responses.ts",
+    "rule": "infra-import",
+    "owner": "T",
+    "count": 1
   },
   {
     "file": "apps/server/src/responses.ts",
@@ -486,6 +582,12 @@
     "count": 5
   },
   {
+    "file": "libs/client/vitest.workers.config.ts",
+    "rule": "infra-import",
+    "owner": "P",
+    "count": 1
+  },
+  {
     "file": "libs/core/src/boxes-schema.ts",
     "rule": "no-sql-in-core",
     "owner": "R",
@@ -726,6 +828,42 @@
     "count": 1
   },
   {
+    "file": "libs/free-port/src/free-port.ts",
+    "rule": "infra-import",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/media-preparer/src/command-runner.ts",
+    "rule": "infra-import",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/media-preparer.ts",
+    "rule": "infra-import",
+    "owner": "P",
+    "count": 4
+  },
+  {
+    "file": "libs/media-preparer/src/media-signature.ts",
+    "rule": "infra-import",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/zip-archive.ts",
+    "rule": "infra-import",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/zip-fixture.ts",
+    "rule": "infra-import",
+    "owner": "P",
+    "count": 1
+  },
+  {
     "file": "tools/architecture/src/print-sql-inventory.ts",
     "rule": "infra-import",
     "owner": "N",
@@ -763,6 +901,12 @@
   },
   {
     "file": "tools/benchmark/src/benchmark-arguments.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/benchmark-arguments.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 3
@@ -774,16 +918,40 @@
     "count": 10
   },
   {
+    "file": "tools/benchmark/src/env.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/benchmark/src/estimate-cost.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 4
   },
   {
+    "file": "tools/benchmark/src/file-spend-ledger.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/input.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/benchmark/src/jev-benchmark.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 15
+  },
+  {
+    "file": "tools/benchmark/src/jev-benchmark.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/benchmark/src/jev-benchmark.ts",
@@ -808,6 +976,12 @@
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 6
+  },
+  {
+    "file": "tools/benchmark/src/openrouter-benchmark.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/benchmark/src/openrouter-benchmark.ts",
@@ -847,6 +1021,12 @@
   },
   {
     "file": "tools/benchmark/src/paths.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/paths.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 4
@@ -859,9 +1039,21 @@
   },
   {
     "file": "tools/benchmark/src/run-chunk-kind-benchmark.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/run-chunk-kind-benchmark.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 10
+  },
+  {
+    "file": "tools/benchmark/src/run-jev-benchmark.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/benchmark/src/run-jev-benchmark.ts",
@@ -871,9 +1063,99 @@
   },
   {
     "file": "tools/benchmark/src/run-openrouter-benchmark.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/run-openrouter-benchmark.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 11
+  },
+  {
+    "file": "tools/benchmark/src/run-rules-baseline.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/callback-server.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/code-challenge.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/export-command.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/export-directory.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/src/export-partial.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/src/fake-auth-server.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-import-server.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/fake-media-preparer.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/fake-session-lock.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/src/import-boxes.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/import-command.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/import-plan.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/src/import-state.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/cli/src/local-preparer.ts",
@@ -882,8 +1164,134 @@
     "count": 2
   },
   {
+    "file": "tools/cli/src/login-command.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/src/main.ts",
     "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/media-download.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 5
+  },
+  {
+    "file": "tools/cli/src/media-file.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 4
+  },
+  {
+    "file": "tools/cli/src/move-command.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/reference-display.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/rendition-attach.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/src/restore-command.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/session-lock.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/src/session-log.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/setup-command.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/spawn-outcome.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/verify-command.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-command.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/watch-import.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-install.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/src/watch-not-imported.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-plan.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-run.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/src/watch-scan.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 4
+  },
+  {
+    "file": "tools/cli/src/watch-store.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/whoami-command.ts",
+    "rule": "infra-import",
     "owner": "N",
     "count": 1
   },
@@ -982,5 +1390,35 @@
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 5
+  },
+  {
+    "file": "tools/recall-eval/src/commands.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/recall-eval/src/gold.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/recall-eval/src/json-files.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/recall-eval/src/trace-log.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/trace-proxy.ts",
+    "rule": "infra-import",
+    "owner": "N",
+    "count": 1
   }
 ]
