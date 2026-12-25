@@ -72,7 +72,7 @@ export function oauthPort(): OAuthProviderPort {
   return unusedOAuthServerOf({ resource: RESOURCE_ADDRESS }).oauth;
 }
 
-function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {
+export function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {
   return JSON.stringify({
     client_name: 'Test client',
     redirect_uris: [CALLBACK_ADDRESS],
