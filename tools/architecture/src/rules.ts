@@ -206,6 +206,7 @@ const PORT_SEPARATOR = ':';
 const PATH_SEPARATOR = '/';
 const HOST_SCOPE_PREFIXES = ['apps/server/src/', 'libs/'];
 const WRANGLER_CONFIG_PATTERN = /^wrangler(\.[\w-]+)?\.toml$/;
+const TEST_HELPER_PATTERN = /\/test\/(?:[^/]+\/)*[^/]+(?<!\.test\.ts)$/;
 const PROCESSOR_MODULE = '@akasha/jev-client';
 const PACKAGE_MANIFEST_NAME = 'package.json';
 const CORE_ADAPTER_ROLE_DETAIL = 'declares the adapter role in libs/core';
@@ -1153,7 +1154,8 @@ export function hostViolationsOf({ file, text }: { file: string; text: string })
       .filter((host) => !ownHosts.includes(host))
       .map((detail) => ({ file, rule: Rule.Host, detail }));
   }
-  const isHostScope = HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
+  const isHostScope =
+    HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file) && !CONSTANTS_MODULE_PATTERN.test(file);
   if (!isHostScope) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => sourceHostsOf({ node }))
@@ -1517,7 +1519,11 @@ export function processorImportViolationsOf({
       if (isRoot) return false;
       if (isInsideAdapters || isAdapterReExportEntry) return false;
       if (specifier === PROCESSOR_MODULE) return !isAdapterFile({ file, adapterDirectories }) && !ADAPTER_UNIT_TEST_PATTERN.test(file);
-      return PROCESSOR_ADAPTER_SPECIFIER_PATTERN.test(specifier) && !isAllowedAdapterImport({ file, specifier });
+      return (
+        PROCESSOR_ADAPTER_SPECIFIER_PATTERN.test(specifier) &&
+        !TEST_HELPER_PATTERN.test(file) &&
+        !isAllowedAdapterImport({ file, specifier })
+      );
     })
     .map((detail) => ({ file, rule: Rule.Processor, detail }));
 }

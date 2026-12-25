@@ -878,6 +878,12 @@ describe('outbound host rule', () => {
     expect(hostViolationsOf({ file: 'libs/core/src/planted.ts', text: "const url = 'https://api.typesafe.ai/v1/systemone';" })).toEqual([]);
   });
 
+  it('allows a host literal in a constants module', () => {
+    expect(hostViolationsOf({ file: 'apps/server/src/constants.ts', text: "export const CONTAINER_ORIGIN = 'http://container';" })).toEqual(
+      [],
+    );
+  });
+
   it('allows a loopback host and prose that only mentions a URL', () => {
     const text = "const origin = 'http://localhost:8787';\nconst message = 'pass it in full, for example https://akasha.example';";
     expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([]);
@@ -1076,6 +1082,11 @@ describe('processor import rule', () => {
     expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(
       1,
     );
+  });
+
+  it('allows a test helper to import an adapter', () => {
+    const text = "import { pauseAdapterOf } from '../src/adapters/pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/seed.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
   });
 
   it('flags the TypeSafe client imported from a library or a tool', () => {
