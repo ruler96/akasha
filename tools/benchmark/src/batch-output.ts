@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { classificationSchema, FailureReason, type BatchResult, type OutputFailure } from './classification';
+import { classificationSchema, FailureReason } from './classification';
 import { LIST_END_MARKER, LIST_START_MARKER, MISSING_POSITION } from './constants';
+import type { BatchResult, OutputFailure } from './types/classification.types';
 
 const listSchema = z.array(z.unknown());
 const identifierSchema = z.object({ id: z.string() });

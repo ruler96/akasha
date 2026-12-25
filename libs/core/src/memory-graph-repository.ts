@@ -1,7 +1,7 @@
 import type { MemoryGraphEntity, MemoryGraphFact, MemoryGraphState } from './types/memory-graph-repository.types';
 
 import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus, ReviewOrigin } from './graph-enums';
-import type { GraphRepository } from './graph-repository';
+import type { GraphRepository } from './graph-repository-port';
 import type {
   CompleteQueueRequest,
   CorrectFactRequest,

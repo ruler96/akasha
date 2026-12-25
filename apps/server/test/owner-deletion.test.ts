@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
 import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '../src/enums';
 import { serverPortsOf } from '../src/index';
-import type { ServerStores } from '../src/server-stores';
+import { type ServerStores } from '../src/types/server-stores.types';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
 import { queryBrain, withBrain } from './adapters/brain';
@@ -288,7 +288,7 @@ describe('owner deletion', () => {
   it('resumes after an interrupted run: the steps already done count as zero and the rest is removed', async () => {
     const owner = await suspendedStockOwner();
     await serverPortsOf({ env: testEnvironment }).stores.mediaBlobStoreOf({ ownerId: owner.ownerId }).deleteAll();
-    await stores.ownerDeletion().oauthState.deleteAll({ ownerId: owner.ownerId });
+    await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().oauthState.deleteAll({ ownerId: owner.ownerId });
     const resumed = await planOwnerDeletion({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
     expect(resumed.counts).toMatchObject({
       storedObjects: NOTHING_LEFT,
@@ -433,7 +433,7 @@ describe('owner deletion stores', () => {
   it('deletes the OAuth grants and tokens of the owner only', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
-    const deleted = await stores.ownerDeletion().oauthState.deleteAll({ ownerId: owner.ownerId });
+    const deleted = await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().oauthState.deleteAll({ ownerId: owner.ownerId });
     expect(deleted).toBe(2);
     expect(await oauthKeysOf({ ownerId: owner.ownerId })).toEqual([]);
     expect(await oauthKeysOf({ ownerId: rival.ownerId })).toHaveLength(2);
@@ -441,7 +441,7 @@ describe('owner deletion stores', () => {
 
   it('deletes the directory rows of the owner but not the owner row', async () => {
     const owner = await suspendedStockOwner();
-    await stores.ownerDeletion().rows.deleteDirectoryRows({ ownerId: owner.ownerId });
+    await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().rows.deleteDirectoryRows({ ownerId: owner.ownerId });
     expect(await directoryCountsOf({ ownerId: owner.ownerId })).toEqual({
       passkeys: NOTHING_LEFT,
       invites: NOTHING_LEFT,
@@ -455,10 +455,12 @@ describe('owner deletion stores', () => {
 
   it('deletes the owner row only while the owner is suspended', async () => {
     const owner = await createOwner();
-    expect(await stores.ownerDeletion().rows.deleteOwnerRow({ ownerId: owner.ownerId })).toBe(false);
+    expect(await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().rows.deleteOwnerRow({ ownerId: owner.ownerId })).toBe(
+      false,
+    );
     await suspendOwner({ owner });
-    await stores.ownerDeletion().rows.deleteDirectoryRows({ ownerId: owner.ownerId });
-    expect(await stores.ownerDeletion().rows.deleteOwnerRow({ ownerId: owner.ownerId })).toBe(true);
+    await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().rows.deleteDirectoryRows({ ownerId: owner.ownerId });
+    expect(await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().rows.deleteOwnerRow({ ownerId: owner.ownerId })).toBe(true);
   });
   it('erases the media of the owner through the stores it is given, not through the bindings of the env', async () => {
     const owner = await suspendedStockOwner();

@@ -1,14 +1,14 @@
-import { CODE_CHALLENGE_METHOD, oauthClientOf, type Fetcher } from '@akasha/client';
+import { CODE_CHALLENGE_METHOD, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './auth-constants';
-import type { StartCallbackServer } from './callback-server';
+
 import { Command } from './constants';
 import { createCodeChallenge, createState, type Keychain } from '@akasha/core';
-import type { SessionLock } from '@akasha/core';
+import type { OAuthClientPort, SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, outputTemplateOf, type Random, type RecordDigestPort } from '@akasha/core';
-
-export type LoginArguments = { url: string };
+import type { StartCallbackServer } from './types/callback-server.types';
+import type { LoginArguments } from './types/login-command.types';
 
 export function parseLoginCommandLine({ argv }: { argv: string[] }): LoginArguments {
   const [command, ...rest] = argv;
@@ -21,6 +21,7 @@ export async function runLogin({
   url,
   lock,
   keychain,
+  oauthClient,
   fetcher,
   openBrowser,
   announce,
@@ -33,6 +34,7 @@ export async function runLogin({
   url: string;
   lock: SessionLock;
   keychain: Keychain;
+  oauthClient: OAuthClientPort;
   fetcher: Fetcher;
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
@@ -42,22 +44,22 @@ export async function runLogin({
   digest: RecordDigestPort;
   timeoutMilliseconds?: number;
 }): Promise<void> {
-  const origin = oauthClientOf().originOfAddress({ address: url });
+  const origin = oauthClient.originOfAddress({ address: url });
   if (!keychain.isAvailable) throw new CommandFailure({ key: OutputTextKey.KeychainUnavailable, values: {} });
   const state = createState({ random });
   const { verifier, challenge } = await createCodeChallenge({ random, digest });
   const callback = await startCallback({ state, timeoutMilliseconds, locale });
   try {
-    const clientId = await oauthClientOf().registerClient({
+    const clientId = await oauthClient.registerClient({
       origin,
       redirectUri: callback.redirectUri,
       clientName: CLI_CLIENT_NAME,
       fetcher,
     });
-    const address = oauthClientOf().authorizationAddress({ origin, clientId, redirectUri: callback.redirectUri, state, challenge });
+    const address = oauthClient.authorizationAddress({ origin, clientId, redirectUri: callback.redirectUri, state, challenge });
     announce(outputTemplateOf({ key: OutputTextKey.LoginOpening, locale, values: { address, method: CODE_CHALLENGE_METHOD } }).text);
     const [, code] = await Promise.all([openBrowser({ address }), callback.code]);
-    const tokens = await oauthClientOf().exchangeAuthorizationCode({
+    const tokens = await oauthClient.exchangeAuthorizationCode({
       origin,
       clientId,
       redirectUri: callback.redirectUri,
@@ -77,14 +79,16 @@ export async function runLogin({
 export async function runLogout({
   url,
   keychain,
+  oauthClient,
   announce,
   locale,
 }: {
   url: string;
   keychain: Keychain;
+  oauthClient: OAuthClientPort;
   announce: (line: string) => void;
   locale: string;
 }): Promise<void> {
-  await keychain.remove({ host: new URL(oauthClientOf().originOfAddress({ address: url })).host });
+  await keychain.remove({ host: new URL(oauthClient.originOfAddress({ address: url })).host });
   announce(outputTemplateOf({ key: OutputTextKey.LogoutDone, locale, values: { url } }).text);
 }

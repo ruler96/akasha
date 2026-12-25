@@ -1,5 +1,5 @@
-import type { Fetcher } from '../fetcher';
-import type { BrainConnection } from '../brain-connection';
+import type { Fetcher } from '../fetcher-port';
+import type { BrainConnection } from '../brain-connection-port';
 
 export type BrainSession = { serverUrl: string; token: string };
 

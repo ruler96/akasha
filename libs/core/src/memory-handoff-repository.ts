@@ -1,14 +1,11 @@
-import type { BoxRecord } from './boxes';
+import type { MemoryHandoff, MemoryHandoffRepository } from './types/memory-handoff-repository.types';
+import type { BoxRecord } from './types/boxes.types';
 import type { GrantScope } from './types/boxes.types';
 import { isRowInScope } from './memory-box-visibility';
-import type { HandoffRepository } from './handoff-repository';
-import type { HandoffListRecord, HandoffPickupRecord, HandoffRecord, NewHandoff } from './types/handoff-repository.types';
+
+import type { HandoffListRecord, HandoffRecord } from './types/handoff-repository.types';
 import { memoryWriteOperationOf } from './unit-of-work';
 import type { WriteOperation } from './types/unit-of-work.types';
-
-type MemoryHandoff = NewHandoff & { id: number; closedAt: string | null; boxSlug: string; pickups: HandoffPickupRecord[] };
-
-export type MemoryHandoffRepository = HandoffRepository & { handoffs: MemoryHandoff[] };
 
 type HandoffState = { handoffs: MemoryHandoff[]; lastHandoffId: number };
 

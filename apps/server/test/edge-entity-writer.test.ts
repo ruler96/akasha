@@ -40,7 +40,7 @@ import { edgeWriterOf } from '../src/edge-entity-writer';
 import { rerunEdgeExtractionOf } from '../src/edge-rerun';
 import { acceptProposedRelationships } from '../src/relationship-review';
 import { relationshipView } from '../src/relationships';
-import type { EdgeWriter } from '../src/chunk-edge-runner';
+import { type EdgeWriter } from '../src/types/chunk-edge-runner.types';
 import {
   AgentRole,
   boxScopeOf,

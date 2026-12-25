@@ -1,9 +1,11 @@
 import type {
   BrainConnector,
+  CommandRunner,
   Environment,
   FileSystem,
   HomeDirectory,
   Keychain,
+  OAuthClientPort,
   Pause,
   Random,
   RecordDigestPort,
@@ -12,8 +14,8 @@ import type {
   SessionLog,
 } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
-import type { StartCallbackServer } from '../callback-server';
-import type { VerifyCostEstimator } from '../import-command';
+import type { StartCallbackServer } from './callback-server.types';
+import type { VerifyCostEstimator } from './import-command.types';
 
 export type CommandDependencies = {
   clock: () => number;
@@ -30,7 +32,9 @@ export type CommandDependencies = {
   estimateCostUsd: VerifyCostEstimator;
   repeat: Repeat;
   pause: Pause;
+  runner: CommandRunner;
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  oauthClient: OAuthClientPort;
 };

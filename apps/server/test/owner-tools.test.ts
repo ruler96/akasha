@@ -1,7 +1,7 @@
 import { testEnvironment } from './adapters/test-worker';
 import { PasskeyRevocation } from '../src/capabilities';
 import { serverPortsOf } from '../src/index';
-import { AgentRole, FactStatus, Tool, systemClock, type OAuthProviderPort } from '@akasha/core';
+import { AgentRole, FactStatus, HTTP_UNAUTHORIZED_STATUS_CODE, Tool, systemClock, type OAuthProviderPort } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
 import {
@@ -48,7 +48,6 @@ const OWNER_ONLY_TOOLS = [
   Tool.ReviewRelationship,
   Tool.LinkIdentity,
 ];
-const STATUS_UNAUTHORIZED = 401;
 const REVOKE_FAILURE = 'revoke failed';
 const UNKNOWN_GRANT = 'grant-that-does-not-exist';
 
@@ -157,7 +156,9 @@ describe('list_connections and revoke_connection', () => {
       await callTool({ token: owner.accessToken, name: Tool.RevokeConnection, args: { grantId: target.grantId } }),
     );
     expect(revoked).toEqual({ grantId: target.grantId, revoked: true });
-    expect((await callProtocol({ token: mentor.access_token, method: 'tools/list', params: {} })).status).toBe(STATUS_UNAUTHORIZED);
+    expect((await callProtocol({ token: mentor.access_token, method: 'tools/list', params: {} })).status).toBe(
+      HTTP_UNAUTHORIZED_STATUS_CODE,
+    );
     expect((await refreshToken({ clientId: mentor.clientId, refreshToken: mentor.refresh_token })).status).toBe(400);
     const remaining = await connectionsOf({ token: owner.accessToken });
     expect(remaining.map((connection) => connection.grantId)).not.toContain(target.grantId);
@@ -232,7 +233,9 @@ describe('list_passkeys and revoke_passkey', () => {
     );
     expect(revoked).toEqual({ credentialIdPrefix: addedPrefix, revoked: true });
     for (const issued of [session, mentor]) {
-      expect((await callProtocol({ token: issued.access_token, method: 'tools/list', params: {} })).status).toBe(STATUS_UNAUTHORIZED);
+      expect((await callProtocol({ token: issued.access_token, method: 'tools/list', params: {} })).status).toBe(
+        HTTP_UNAUTHORIZED_STATUS_CODE,
+      );
       expect((await refreshToken({ clientId: issued.clientId, refreshToken: issued.refresh_token })).status).toBe(400);
     }
     expect((await callProtocol({ token: bystander.access_token, method: 'tools/list', params: {} })).status).toBe(200);

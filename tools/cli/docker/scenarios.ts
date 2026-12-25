@@ -25,9 +25,10 @@ import {
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
-import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
+import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { MEDIA_DIRECTORY } from '../src/constants';
 import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
+import type { SpawnEnd } from '../src/types/spawn-outcome.types';
 
 type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
 

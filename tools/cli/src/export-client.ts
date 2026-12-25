@@ -7,17 +7,13 @@ import {
   Tool,
   OutputTextKey,
   type BrainConnection,
-  type ExportFormat,
 } from '@akasha/core';
 import { EXPORT_MIN_PAGE_LIMIT, EXPORT_PAGE_LIMIT } from './constants';
-import { ProgressUnit, type ProgressState } from './progress';
+import { ProgressUnit } from './progress';
 import { CommandFailure } from './command-failure';
-
-export type ExportedBrain = { format: ExportFormat; records: ExportedRecord[]; counts: Record<ExportRecordKind, number> };
+import type { ProgressState } from './types/progress.types';
+import type { ExportedBrain, KindCounts, ExportTally } from './types/export-client.types';
 const KIND_SEPARATOR = ', ';
-
-type KindCounts = Record<ExportRecordKind, number>;
-export type ExportTally = { announced: KindCounts; received: KindCounts };
 
 type FetchedPage = { page: ExportedPage; limit: number };
 

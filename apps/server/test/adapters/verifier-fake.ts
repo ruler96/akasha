@@ -1,3 +1,4 @@
+import { HTTP_NOT_FOUND_STATUS_CODE } from '../../../../libs/core/src/constants';
 import { Domain, Sensitivity } from '../../../../libs/core/src';
 
 export const FAKE_VERIFIER_URL = 'https://api.typesafe.ai/v1/systemone';
@@ -17,7 +18,6 @@ const DOMAIN_QUESTION_PREFIX = 'domain_';
 const YES_PROBABILITY = 0.9;
 const NO_PROBABILITY = 0.1;
 const FAKE_INPUT_TOKENS = 100;
-const STATUS_NOT_FOUND = 404;
 export const RENDEZVOUS_MARKER = 'rendezvous-between-two-intakes';
 export const CLIENT_METADATA_ADDRESS = 'https://claude.example.com/oauth/client-metadata.json';
 export const CLIENT_METADATA_NAME = 'Claude from metadata';
@@ -69,6 +69,6 @@ export async function answerFakeVerifier(request: Request): Promise<Response> {
       token_endpoint_auth_method: 'none',
     });
   }
-  if (request.url !== FAKE_VERIFIER_URL) return new Response(null, { status: STATUS_NOT_FOUND });
+  if (request.url !== FAKE_VERIFIER_URL) return new Response(null, { status: HTTP_NOT_FOUND_STATUS_CODE });
   return Response.json({ answers: FAKE_VERIFIER_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } });
 }

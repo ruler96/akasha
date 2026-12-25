@@ -6,9 +6,9 @@ import { BRAIN_RECOVERY_ROUTE, BRAIN_RESTART_REASON } from '../src/constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMethod, HttpStatus } from '../src/enums';
 import { serverPortsOf } from '../src/index';
 import { handleBrainRecoveryOperator } from '../src/brain-recovery-route';
-import type { RecoveryBrain, RecoveryEvents } from '../src/brain-recovery';
-import type { BrainStub } from '../src/brain-stub';
-import type { ServerPorts } from '../src/server-ports';
+import { type RecoveryBrain, type RecoveryEvents } from '../src/types/brain-recovery.types';
+import { type BrainStub } from '../src/types/brain-stub.types';
+import { type ServerPorts } from '../src/types/server-ports.types';
 import type { PasskeyLibrary } from '../src/passkey-port';
 
 function unusedPasskeyCall(): Promise<never> {
