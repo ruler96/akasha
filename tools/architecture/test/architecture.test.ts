@@ -958,6 +958,38 @@ describe('adapter files', () => {
     ).toEqual([]);
   });
 
+  it('allows an adapter file exporting a template that interpolates only imported constants', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted-adapter.ts',
+        text: "import { LIMIT } from './constants';\nexport const label = `${LIMIT} items`;",
+        adapterDirectories: ADAPTER_DIRECTORIES,
+        constantNames: ['LIMIT'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows an adapter file exporting a template that interpolates a local constant', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted-adapter.ts',
+        text: 'const LIMIT = 3;\nexport const label = `${LIMIT} items`;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter file exporting a template that calls a function', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/adapters/planted-adapter.ts',
+        text: "import { makeLabel } from './labels';\nexport const label = `${makeLabel()} items`;",
+        adapterDirectories: ADAPTER_DIRECTORIES,
+        constantNames: ['LIMIT'],
+      }).length,
+    ).toBe(1);
+  });
+
   it('flags an adapter file that exports a runtime value, not only constants', () => {
     expect(
       adapterFileViolationsOf({
@@ -1371,7 +1403,7 @@ function adrNumberOf(fileName: string): string {
 }
 
 function entryKeyOf({ entry }: { entry: AllowEntry }): string {
-  return JSON.stringify([entry.file, entry.rule, entry.detail]);
+  return JSON.stringify([entry.file, entry.rule, entry.detail, entry.adr]);
 }
 
 function renamedPathsOf({ baseCommit }: { baseCommit: string }): Map<string, string> {
@@ -1452,6 +1484,41 @@ describe('the allow-list ratchet over the merge base', () => {
     expect(unapprovedEntriesOf({ baseEntries: [baseEntry], currentEntries: [baseEntry, taggedEntry], newAdrNumbers: ['0099'] })).toEqual(
       [],
     );
+  });
+
+  it('passes an entry that only followed a file rename, with the same rule, detail and ADR', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const renamedEntry: AllowEntry = { ...baseEntry, file: 'libs/renamed.ts' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [renamedEntry], newAdrNumbers: [] })).toEqual([]);
+  });
+
+  it('flags a new entry next to an entry that followed a rename', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const renamedEntry: AllowEntry = { ...baseEntry, file: 'libs/renamed.ts' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [renamedEntry, addedEntry], newAdrNumbers: [] })).toEqual([addedEntry]);
+  });
+
+  it('flags the same detail on a file that was not renamed', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const sameDetailEntry: AllowEntry = { ...baseEntry, file: 'libs/c.ts' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [sameDetailEntry], newAdrNumbers: [] })).toEqual([sameDetailEntry]);
+  });
+
+  it('flags a renamed entry whose detail changed', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const changedEntry: AllowEntry = { ...baseEntry, file: 'libs/renamed.ts', detail: 'other' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [changedEntry], newAdrNumbers: [] })).toEqual([changedEntry]);
+  });
+
+  it('flags a renamed entry whose ADR changed to one that is not new', () => {
+    const renamedPaths = new Map([['libs/a.ts', 'libs/renamed.ts']]);
+    const changedEntry: AllowEntry = { ...baseEntry, file: 'libs/renamed.ts', adr: '0031' };
+    const baseEntries = [baseEntry].map((entry) => movedEntryOf({ entry, renamedPaths }));
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries: [changedEntry], newAdrNumbers: [] })).toEqual([changedEntry]);
   });
 });
 

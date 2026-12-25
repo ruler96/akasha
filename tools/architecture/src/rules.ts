@@ -238,13 +238,35 @@ const CONSTANT_INITIALIZER_KINDS: ts.SyntaxKind[] = [
   ts.SyntaxKind.FalseKeyword,
 ];
 
-function isConstantStatement({ statement }: { statement: ts.Statement }): boolean {
+function isConstantInitializer({ initializer, constantNames }: { initializer: ts.Expression; constantNames: string[] }): boolean {
+  if (CONSTANT_INITIALIZER_KINDS.includes(initializer.kind)) return true;
+  if (!ts.isTemplateExpression(initializer)) return false;
+  return initializer.templateSpans.every(({ expression }) => ts.isIdentifier(expression) && constantNames.includes(expression.text));
+}
+
+function isConstantStatement({ statement, constantNames }: { statement: ts.Statement; constantNames: string[] }): boolean {
   if (ts.isEnumDeclaration(statement)) return true;
   if (!ts.isVariableStatement(statement)) return false;
   return statement.declarationList.declarations.every(
-    (declaration) => declaration.initializer !== undefined && CONSTANT_INITIALIZER_KINDS.includes(declaration.initializer.kind),
+    (declaration) =>
+      declaration.initializer !== undefined && isConstantInitializer({ initializer: declaration.initializer, constantNames }),
   );
 }
+
+function localConstantNamesOf({ statements, constantNames }: { statements: readonly ts.Statement[]; constantNames: string[] }): string[] {
+  return statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) =>
+      statement.declarationList.declarations.flatMap((declaration) =>
+        ts.isIdentifier(declaration.name) &&
+        declaration.initializer !== undefined &&
+        isConstantInitializer({ initializer: declaration.initializer, constantNames })
+          ? [declaration.name.text]
+          : [],
+      ),
+    );
+}
+
 const PORT_ENFORCED_ADAPTER_ROOTS = [
   'apps/server/src/adapters/',
   'apps/server/scripts/adapters/',
@@ -847,10 +869,12 @@ export function adapterFileViolationsOf({
   file,
   text,
   adapterDirectories = [],
+  constantNames = [],
 }: {
   file: string;
   text: string;
   adapterDirectories?: string[];
+  constantNames?: string[];
 }): Violation[] {
   if (file.startsWith(`${CORE_DIRECTORY}/`)) {
     return ADAPTER_FILE_PATTERN.test(file) ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_CORE_NAME_DETAIL }] : [];
@@ -860,9 +884,11 @@ export function adapterFileViolationsOf({
   const placementViolations: Violation[] = isPlacedInAllowedPackage
     ? []
     : [{ file, rule: Rule.AdapterFile, detail: ADAPTER_PLACEMENT_DETAIL }];
-  const hasRuntimeExport = sourceOf({ file, text })
-    .statements.filter((statement) => isExportedValueStatement({ statement }))
-    .some((statement) => !isConstantStatement({ statement }));
+  const statements = sourceOf({ file, text }).statements;
+  const knownConstantNames = [...constantNames, ...localConstantNamesOf({ statements, constantNames })];
+  const hasRuntimeExport = statements
+    .filter((statement) => isExportedValueStatement({ statement }))
+    .some((statement) => !isConstantStatement({ statement, constantNames: knownConstantNames }));
   const exportViolations: Violation[] = hasRuntimeExport ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }] : [];
   return [...placementViolations, ...exportViolations];
 }
@@ -1664,7 +1690,17 @@ export function checkRepository({ root }: { root: string }): Report {
     ...sources
       .filter(({ file }) => SOURCE_PATTERN.test(file))
       .flatMap(({ file, text }) =>
-        typeScriptViolationsOf({ file, text, packageDirs, runtimeAllowed, portNames, systemNames, adapterDirectories, domainPortNames }),
+        typeScriptViolationsOf({
+          file,
+          text,
+          packageDirs,
+          runtimeAllowed,
+          portNames,
+          systemNames,
+          adapterDirectories,
+          domainPortNames,
+          constantNames,
+        }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
   ];
@@ -1695,6 +1731,7 @@ function typeScriptViolationsOf({
   systemNames,
   adapterDirectories,
   domainPortNames,
+  constantNames,
 }: {
   file: string;
   text: string;
@@ -1704,6 +1741,7 @@ function typeScriptViolationsOf({
   systemNames: string[];
   adapterDirectories: string[];
   domainPortNames: string[];
+  constantNames: string[];
 }): Violation[] {
   return [
     ...importViolationsOf({ file, text, packageDirs }),
@@ -1716,7 +1754,7 @@ function typeScriptViolationsOf({
     ...cloudflareImportViolationsOf({ file, text }),
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories }),
     ...adapterImportDirectionViolationsOf({ file, text }),
-    ...adapterFileViolationsOf({ file, text, adapterDirectories }),
+    ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames }),
     ...adapterPortViolationsOf({ file, text, domainPortNames, adapterDirectories }),
     ...adapterPlacementViolationsOf({ file }),
     ...vendorNameViolationsOf({ file, text }),
