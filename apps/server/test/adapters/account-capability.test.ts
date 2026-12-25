@@ -4,6 +4,7 @@ import { serverStoresOf } from '../../src/adapters/server-stores';
 import { oauthPort } from '../client';
 import { testEnvironment } from './test-worker';
 import { createOwner } from '../owners';
+import { revokeConnectionOf } from '../../src/account-revocation';
 
 const LATE_GRANT: OAuthGrant = {
   id: 'grant-on-page-two',
@@ -29,7 +30,7 @@ describe('revoke_connection on the account capability', () => {
       oauth: paged,
       clock: systemClock,
     });
-    expect(await account.revokeConnection({ grantId: LATE_GRANT.id })).toBe(true);
+    expect(await revokeConnectionOf({ account, grantId: LATE_GRANT.id })).toBe(true);
     expect(revoked).toEqual([LATE_GRANT.id]);
   });
 });
