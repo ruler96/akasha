@@ -1,10 +1,10 @@
 import { testWorker } from './adapters/test-worker';
-import type { PasskeyRequestOptions } from './passkey-options';
+import type { PasskeyRequestOptions } from '@akasha/software-authenticator/types';
 import { expect } from 'vitest';
 import { APPROVAL_ROUTE_PREFIX } from '../src/constants';
 import { browserHeaders, ORIGIN_ADDRESS, RELYING_PARTY_ID } from './client';
 import type { TestOwner } from './owners';
-import type { AuthenticatorFlaws } from './passkey-options';
+import type { AuthenticatorFlaws } from '@akasha/software-authenticator/types';
 
 export function approvalRoute({ id, step }: { id: string; step: string }): string {
   return `${ORIGIN_ADDRESS}${APPROVAL_ROUTE_PREFIX}${id}${step}`;

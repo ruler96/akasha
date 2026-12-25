@@ -11,12 +11,12 @@ import {
   type SearchSource,
   type Sensitivity,
 } from '@akasha/core';
-import type { PasskeyRequestOptions } from './passkey-options';
+import type { PasskeyRequestOptions } from '@akasha/software-authenticator/types';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { oauthServerOf } from '../src/adapters/oauth-adapter';
 import type { OAuthServer } from '../src/application';
 import type { TestOwner } from './owners';
-import type { AuthenticatorFlaws } from './passkey-options';
+import type { AuthenticatorFlaws } from '@akasha/software-authenticator/types';
 
 const BROWSER_LOCALE = { language: 'pt-BR', timeZone: 'America/Sao_Paulo' };
 
