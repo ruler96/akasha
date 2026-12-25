@@ -46,7 +46,7 @@ export class MediaPreparationCore {
       .catch(() => false);
     if (reachable) return;
     await this.pause({ milliseconds: MEDIA_PREPARATION_PORT_DELAY_MILLISECONDS, signal: this.neverAbortedSignal });
-    return this.waitForPort({ container, attemptsLeft: attemptsLeft - 1 });
+    await this.waitForPort({ container, attemptsLeft: attemptsLeft - 1 });
   }
 
   private async ensureRunning({ container }: { container: PreparationContainer }): Promise<void> {
