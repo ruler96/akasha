@@ -12,7 +12,7 @@ import {
   HTML_SKIPPED_SELECTOR,
   HTML_SURROGATE_MAX,
   HTML_SURROGATE_MIN,
-} from './constants';
+} from '../constants';
 
 const LINE_BREAK = '\n';
 

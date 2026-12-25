@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { htmlTextOf } from '../src/html-text';
+import { htmlTextOf } from '../../src/adapters/html-text';
 
 async function textOf({ html }: { html: string }): Promise<string> {
   return htmlTextOf({ bytes: new TextEncoder().encode(html).buffer as ArrayBuffer });

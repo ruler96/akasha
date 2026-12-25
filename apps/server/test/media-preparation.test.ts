@@ -56,7 +56,6 @@ import {
   MEDIA_PREPARATION_RUNNING_REASON,
 } from '../src/constants';
 import { PreparationInstanceStatus } from '../src/enums';
-import { htmlTextOf } from '../src/html-text';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
@@ -1150,8 +1149,16 @@ describe('html text extraction', () => {
     <h1>Titulo</h1><p>Primeira &amp; segunda</p><div>Bloco<span> inline</span></div><ul><li>um</li><li>dois</li></ul>linha<br>quebrada</body></html>`;
 
   it('drops script, style, noscript and template content and puts newlines around block elements', async () => {
-    const text = await htmlTextOf({ bytes: new TextEncoder().encode(PAGE).buffer as ArrayBuffer });
-    expect(text).toBe('Fatura\nTitulo\nPrimeira & segunda\nBloco inline\num\ndois\nlinha\nquebrada');
+    const outcome = await extractorOf({ ai: undefined, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }).extract({
+      bytes: new TextEncoder().encode(PAGE).buffer as ArrayBuffer,
+      mime: 'text/html',
+      kind: MediaKind.Document,
+      name: 'page.html',
+    });
+    expect(outcome).toEqual({
+      outcome: ExtractionOutcome.Text,
+      text: 'Fatura\nTitulo\nPrimeira & segunda\nBloco inline\num\ndois\nlinha\nquebrada',
+    });
   });
 
   it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {

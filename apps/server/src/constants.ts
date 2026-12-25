@@ -163,6 +163,7 @@ export const MEDIA_EMAIL_HEADER_LABELS: [string, string][] = [
 ];
 export const MEDIA_EMAIL_TEXT_MIME = 'text/plain';
 export const MEDIA_EMAIL_BLOCK_SEPARATOR = '\n\n';
+export const MEDIA_EMAIL_HTML_BODY_NAME = 'email-body.html';
 export const HTML_SKIPPED_SELECTOR = 'script, style, noscript, template';
 export const HTML_BLOCK_SELECTOR =
   'p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, tr, table, section, article, header, footer, nav, aside, main, blockquote, pre, form, fieldset, figure, figcaption, dl, dt, dd';

@@ -610,7 +610,7 @@ async function runJob({
     if (isEmailOf({ mime: job.mime })) {
       const email = parseEmailOf({ bytes });
       await linkEmailAttachmentsOf({ repositories, job, parts: email.parts, writeMedia, at: instantOf({ clock }) });
-      const extracted = await emailExtractionOf({ email });
+      const extracted = await emailExtractionOf({ email, htmlExtractor: extractor });
       await completeJob({
         clock,
         repositories,
