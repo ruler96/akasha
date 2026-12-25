@@ -1,4 +1,4 @@
-import { SubmissionStatus, Tool, judgedKindSchema } from '@akasha/core';
+import { SubmissionStatus, Tool, judgedKindSchema, instantOf } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -8,7 +8,6 @@ import { claimEdgeJobsOf } from './edge-client-claim';
 import { edgeJobWindowOf } from './edge-client-window';
 import { submitEdgeJobOf } from './edge-client-submit';
 import { errorResult, simpleResult } from './envelope';
-import { instantOf } from './time';
 
 type OwnerEdgeClientToolsContext = Pick<
   RoleContext,

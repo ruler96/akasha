@@ -10,9 +10,9 @@ import {
   HANDOFF_LIFETIME_DAYS,
   MILLISECONDS_PER_DAY,
   type Clock,
+  instantBefore,
 } from '@akasha/core';
 import { HANDOFF_AGE_UNIT } from './constants';
-import { instantBefore } from './time';
 
 export type HandoffView = {
   id: number;

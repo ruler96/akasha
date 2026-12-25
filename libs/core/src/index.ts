@@ -112,6 +112,8 @@ export * from './hybrid-sources';
 export * from './search-sources';
 export * from './source-chunks';
 export * from './clock';
+export * from './instant';
+export * from './media-key';
 export * from './output-text';
 export * from './random';
 export * from './timing';

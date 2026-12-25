@@ -1,4 +1,4 @@
-import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { MEDIA_VISION_PROMPT, mediaKeyOf, instantOf } from '@akasha/core';
 import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
@@ -62,10 +62,8 @@ import {
   type PreparationInstance,
   type PreparationStatus,
 } from '../src/media-preparation-port';
-import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { extractorOf } from '../src/index';
-import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
 import { systemPause } from '../src/adapters/pause-adapter';
 import { testRandom } from './system-random';

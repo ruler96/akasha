@@ -21,6 +21,7 @@ import {
   type Clock,
   type Random,
   type WriteOperation,
+  instantOf,
 } from '@akasha/core';
 import {
   MEDIA_MISSING_OBJECT_REASON,
@@ -43,7 +44,6 @@ import { reasonOf } from './media-error-reason';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
 import { batchLinkOperationsOf, renditionPlanOf } from './media-renditions';
 import { bytesSha256Hex } from './sha256-hex';
-import { instantOf } from './time';
 
 export type PreparationRepositories = Pick<
   RoleContext,

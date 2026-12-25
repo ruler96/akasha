@@ -12,6 +12,8 @@ import {
   type Clock,
   type UnverifiedSource,
   type VerificationRepository,
+  instantBefore,
+  instantOf,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -26,7 +28,6 @@ import {
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
-import { instantBefore, instantOf } from './time';
 
 const verifyInputSchema = z.object({
   maxSources: z.number().int().min(1).max(VERIFY_SOURCES_MAX_COUNT),

@@ -1,10 +1,9 @@
-import { AuditedTable, boxScopeOf, FactStatus, ReviewOrigin, Tool, type Domain, type Sensitivity } from '@akasha/core';
+import { AuditedTable, boxScopeOf, FactStatus, ReviewOrigin, Tool, type Domain, type Sensitivity, instantOf } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { instantOf } from './time';
 
 const IDENTITY_LINKED_DETAIL = 'identity linked';
 const SAME_ENTITY_MESSAGE = 'Choose two different entities';

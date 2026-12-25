@@ -13,6 +13,7 @@ import {
   subtractDays,
   DEFAULT_LOCALE,
   Tool,
+  instantOf,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -35,7 +36,7 @@ import {
 import { handoffBriefLineOf, handoffLiveSinceOf } from './handoffs';
 import { sweepExpiredAttachmentsOf } from './handoff-attachments';
 import { notImportedBriefLineOf, notImportedLiveSinceOf } from './not-imported';
-import { instantOf, todayIsoDate } from './time';
+import { todayIsoDate } from './time';
 
 function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);

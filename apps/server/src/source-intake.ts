@@ -18,11 +18,11 @@ import {
   type Sensitivity,
   type Tool,
   type WriteOperation,
+  instantOf,
 } from '@akasha/core';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import type { RoleContext } from './context';
 import { classificationOperations, type ClassificationOutcome, type ReviewedClassification } from './intake';
-import { instantOf } from './time';
 
 export enum IntakeStatus {
   Rejected = 'rejected',

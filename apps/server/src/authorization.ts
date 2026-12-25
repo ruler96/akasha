@@ -9,13 +9,13 @@ import {
   type OAuthAuthRequest,
   type OAuthProviderPort,
   type Random,
+  instantOf,
 } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
 
 import { requestLocaleOf } from './request-locale';
-import { instantOf } from './time';
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
 import { authenticationResponseSchema, browserLocaleSchema } from './passkey-schemas';

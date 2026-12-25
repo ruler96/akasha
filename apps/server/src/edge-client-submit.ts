@@ -16,11 +16,11 @@ import {
   type OwnerIgnoredChunkKinds,
   type SubmittedWindow,
   type UnitOfWork,
+  instantOf,
 } from '@akasha/core';
 import type { ChunkEdgeSourceReader, EdgeWriter } from './chunk-edge-runner';
 import { submissionWindowsOf } from './edge-client-claim';
 import { EdgeClientRefusal, activeLeaseOf, leaseRefusalOf, leasedSourceOf } from './edge-client-lease';
-import { instantOf } from './time';
 
 export type EdgeClientSubmission = { jobId: number; leaseId: string; model: string; windows: SubmittedWindow[] };
 

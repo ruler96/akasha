@@ -1,4 +1,4 @@
-import { outputTextOf, OutputTextKey, RE_ENROLL_USER_NAME, userLocaleOf, type Clock, type Random } from '@akasha/core';
+import { outputTextOf, OutputTextKey, RE_ENROLL_USER_NAME, userLocaleOf, type Clock, type Random, instantOf } from '@akasha/core';
 import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
@@ -11,7 +11,6 @@ import { browserLocaleSchema, registrationResponseSchema } from './passkey-schem
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { instantOf } from './time';
 import type { ServerPorts } from './server-ports';
 import type { ServerStores } from './server-stores';
 

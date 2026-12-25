@@ -24,6 +24,7 @@ import {
   ownerLanguageOf,
   type VerificationLanguage,
   type RelationshipReview,
+  instantOf,
 } from '@akasha/core';
 import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
 import type { VerificationFlight } from './context';
@@ -52,7 +53,6 @@ import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
 import { registerToolsOf } from './tools-server';
-import { instantOf } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 

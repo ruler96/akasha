@@ -10,6 +10,7 @@ import {
   type BoxRecord,
   type ChainSource,
   newEdgeReviewOf,
+  instantOf,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -19,7 +20,6 @@ import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { reapplyHeldJobs } from './media-extraction-runner';
 import { identifierSchema } from './schemas';
-import { instantOf } from './time';
 
 type MoveResult = { requested: string; outcome: MoveOutcome; sourceId: string | null; reason: string | null };
 type Located = { sourceId: string; boxId: number };

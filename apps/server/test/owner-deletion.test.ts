@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock, mediaKeyOf, ownerObjectsPrefixOf } from '@akasha/core';
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
@@ -7,7 +7,6 @@ import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
 import { mediaBlobStoreOf } from '../src/adapters/media-blob-store';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import type { ServerStores } from '../src/server-stores';
-import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import { ownerDeletionStoreOf } from '../src/adapters/owner-deletion-store';
 import { oauthStateStoreOf } from '../src/adapters/owner-deletion-stores';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';

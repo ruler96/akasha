@@ -21,6 +21,7 @@ import {
   type RestoreReference,
   type RestoreTextPart,
   type RestoreTextPartKey,
+  instantOf,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -30,7 +31,6 @@ import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { serverRecordDigest } from './sha256-hex';
-import { instantOf } from './time';
 
 const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has sources';
 const SUPPORTED_FORMAT_VERSIONS = [LEGACY_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION];

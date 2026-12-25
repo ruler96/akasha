@@ -15,6 +15,7 @@ import {
   type ProposedBySource,
   importItemSchema,
   type ImportItem,
+  instantOf,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -25,7 +26,6 @@ import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { sha256Hex } from './sha256-hex';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
-import { instantOf } from './time';
 
 type ImportResult = {
   index: number;

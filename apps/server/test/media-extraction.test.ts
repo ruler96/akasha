@@ -1,4 +1,4 @@
-import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { MEDIA_VISION_PROMPT, mediaKeyOf, instantOf } from '@akasha/core';
 import {
   backoffMillisecondsOf,
   KeyRejectedVerificationError,
@@ -70,13 +70,11 @@ import { embedEverySource } from './seed';
 import { extractorOf } from '../src/index';
 import { MEDIA_QUEUED_REASON, MEDIA_TEXT_WINDOW_BYTES, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, PDF_MIME } from '@akasha/core';
-import { mediaKeyOf } from '../src/media-key';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
-import { instantOf } from '../src/time';
 import { systemPause } from '../src/adapters/pause-adapter';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { serverRecordDigest } from '../src/sha256-hex';

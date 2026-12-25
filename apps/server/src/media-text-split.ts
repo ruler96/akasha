@@ -22,6 +22,7 @@ import {
   type Random,
   type VerificationDecision,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  instantOf,
 } from '@akasha/core';
 import type { RoleContext } from './context';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
@@ -39,7 +40,6 @@ import {
   MEDIA_TEXT_WINDOW_BYTES,
 } from './constants';
 import { sha256Hex } from './sha256-hex';
-import { instantOf } from './time';
 
 export enum SplitOutcome {
   Continued = 'continued',

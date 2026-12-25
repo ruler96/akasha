@@ -29,6 +29,7 @@ import {
   boxSlugSchema,
   NotImportedReason,
   NOT_IMPORTED_LIST_LIMIT,
+  instantOf,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -55,7 +56,6 @@ import { enqueueEdgeBacklogOf } from './edge-backlog';
 import { rerunEdgeExtractionOf } from './edge-rerun';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
-import { instantOf } from './time';
 
 type AttachmentResult = {
   externalReference: string;

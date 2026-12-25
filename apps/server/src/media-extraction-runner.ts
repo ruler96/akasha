@@ -50,6 +50,7 @@ import {
   type VerificationDecision,
   type WriteOperation,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  instantOf,
 } from '@akasha/core';
 import type { RoleContext } from './context';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
@@ -58,7 +59,6 @@ import { TransientPreparationError } from './media-preparation-port';
 import { mediaTilerOf } from './media-tiler';
 import { runPreparation, type PreparationEnvironment, type WriteMedia } from './media-preparation-runner';
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
-import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
 import { sha256Hex } from './sha256-hex';
 

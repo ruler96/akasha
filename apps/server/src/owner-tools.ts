@@ -8,6 +8,7 @@ import {
   Sensitivity,
   Tool,
   type Domain,
+  instantOf,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
@@ -16,7 +17,6 @@ import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH, RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { instantOf } from './time';
 import { acceptProposedRelationships } from './relationship-review';
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';

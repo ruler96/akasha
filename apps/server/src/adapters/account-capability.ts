@@ -9,6 +9,7 @@ import {
   type ChunkKind,
   type RelationshipReview,
   type Sensitivity,
+  instantOf,
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
@@ -18,7 +19,6 @@ import { type AccountCapabilityPort, type Connection, type PasskeyListing, Passk
 
 import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from '../grants';
 import { redirectHostOf } from '../redirect-confirmation';
-import { instantOf } from '../time';
 
 type AccountContext = {
   ownerId: string;
