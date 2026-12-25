@@ -44,6 +44,7 @@ export enum Rule {
   UserText = 'user-text',
   NoSqlInCore = 'no-sql-in-core',
   TestSupport = 'test-support',
+  ProductionTestImport = 'production-test-import',
   ContractSuite = 'contract-suite',
 }
 
@@ -1940,6 +1941,16 @@ export function testSupportViolationsOf({ file, text }: { file: string; text: st
     .map((detail) => ({ file, rule: Rule.TestSupport, detail }));
 }
 
+const TEST_IMPORT_PATTERN = /(^|\/)test\/|\.test-support$/;
+const TEST_TOOLING_FILE_PATTERN = /(^|\/)test-support\/|\.test-support\.ts$|(^|\/)vitest\.config\.ts$/;
+
+export function productionTestImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (TEST_ROOT_PATTERN.test(file) || TEST_TOOLING_FILE_PATTERN.test(file)) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => TEST_IMPORT_PATTERN.test(specifier))
+    .map((specifier) => ({ file, rule: Rule.ProductionTestImport, detail: specifier }));
+}
+
 export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const runtimeAllowed = runtimeAllowListOf({ root });
@@ -2069,6 +2080,7 @@ function typeScriptViolationsOf({
     ...statementImportViolationsOf({ file, text }),
     ...userTextViolationsOf({ file, text }),
     ...testSupportViolationsOf({ file, text }),
+    ...productionTestImportViolationsOf({ file, text }),
   ];
 }
 
