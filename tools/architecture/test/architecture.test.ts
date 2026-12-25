@@ -729,6 +729,24 @@ describe('network I/O rule', () => {
     expect(networkViolationsOf({ file: 'libs/client/src/planted.ts', text: 'export type Fetcher = typeof fetch;' })).toEqual([]);
   });
 
+  it('allows node:http in a file under src/adapters of an adapter package', () => {
+    const file = 'libs/planted-listener/src/adapters/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: ['libs/planted-listener'] })).toEqual([]);
+  });
+
+  it('flags node:http in a library file outside src/adapters', () => {
+    const file = 'libs/planted-listener/src/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: ['libs/planted-listener'] }).length).toBe(1);
+  });
+
+  it('flags node:http in an adapters folder of a package without the adapter role', () => {
+    const file = 'libs/planted-listener/src/adapters/listener.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(networkViolationsOf({ file, text, adapterDirectories: [] }).length).toBe(1);
+  });
+
   it('allows fetch in a file that a registered processor declares', () => {
     expect(networkViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
   });
@@ -964,6 +982,42 @@ describe('processor import rule', () => {
     );
     expect(
       processorImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows a re-export-only manifest entry that re-exports its own adapter', () => {
+    const text = "export * from './constants';\nexport * from './adapters/openrouter-edge-extractor-adapter';";
+    expect(
+      processorImportViolationsOf({
+        file: 'libs/edge-extractor-openrouter/src/index.ts',
+        text,
+        adapterEntries: ['libs/edge-extractor-openrouter/src/index.ts'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter re-export in a manifest entry that also declares code', () => {
+    const text = "export * from './adapters/openrouter-edge-extractor-adapter';\nexport const planted = 1;";
+    expect(
+      processorImportViolationsOf({
+        file: 'libs/edge-extractor-openrouter/src/index.ts',
+        text,
+        adapterEntries: ['libs/edge-extractor-openrouter/src/index.ts'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags an adapter re-export in a file that is not the manifest entry', () => {
+    const text = "export * from './adapters/openrouter-edge-extractor-adapter';";
+    expect(
+      processorImportViolationsOf({
+        file: 'libs/edge-extractor-openrouter/src/other.ts',
+        text,
+        adapterEntries: ['libs/edge-extractor-openrouter/src/index.ts'],
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
     ).toBe(1);
   });
 

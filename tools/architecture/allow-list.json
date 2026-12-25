@@ -176,13 +176,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/edge-extractor-openrouter/src/index.ts",
-    "rule": "processor",
-    "detail": "./adapters/openrouter-edge-extractor-adapter",
-    "area": "edge-extractor-openrouter",
-    "adr": "0030"
-  },
-  {
     "file": "libs/jev-client/src/jev-client.ts",
     "rule": "forbidden-api",
     "detail": "AbortSignal.timeout",

@@ -197,7 +197,6 @@ const NETWORK_GLOBALS = ['fetch', 'WebSocket', 'XMLHttpRequest', 'EventSource'];
 const NETWORK_METHODS = ['sendBeacon'];
 const NETWORK_MODULES = ['node:http', 'node:https', 'node:net', 'node:tls', 'node:dgram', 'node:http2'];
 const NETWORK_SCOPE_PREFIXES = ['libs/', 'apps/server/src/', 'apps/media-container/src/'];
-const LOOPBACK_ADAPTER_DIRECTORIES = ['libs/free-port/'];
 const DYNAMIC_HOST_DETAIL = 'dynamic host';
 const URL_AUTHORITY_BOUNDARIES = ['/', '?', '#'];
 const RUNTIME_PACKAGE_DIRECTORIES = ['apps/server', 'libs/core', 'libs/client', 'libs/media-preparer', 'apps/media-container'];
@@ -920,14 +919,23 @@ function networkUseOf({ node }: { node: ts.Node }): string[] {
   return [];
 }
 
-export function networkViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+export function networkViolationsOf({
+  file,
+  text,
+  adapterDirectories = [],
+}: {
+  file: string;
+  text: string;
+  adapterDirectories?: string[];
+}): Violation[] {
   const isNetworkScope = NETWORK_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
   if (!isNetworkScope || REGISTERED_ADAPTER_FILES.includes(file)) return [];
   const isLibrary = file.startsWith(PRODUCT_LIB_PREFIX);
-  const isLoopbackAdapter = LOOPBACK_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(directory));
+  const isNetworkAdapter =
+    SRC_ADAPTERS_FOLDER_PATTERN.test(file) && adapterDirectories.some((directory) => file.startsWith(`${directory}/`));
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => networkUseOf({ node }))
-    .filter((use) => !(NETWORK_MODULES.includes(use) && (!isLibrary || isLoopbackAdapter)))
+    .filter((use) => !(NETWORK_MODULES.includes(use) && (!isLibrary || isNetworkAdapter)))
     .map((detail) => ({ file, rule: Rule.Network, detail }));
 }
 
@@ -1334,20 +1342,23 @@ export function processorImportViolationsOf({
   file,
   text,
   adapterDirectories = [],
+  adapterEntries = [],
   compositionRoots,
 }: {
   file: string;
   text: string;
   adapterDirectories?: string[];
+  adapterEntries?: string[];
   compositionRoots: string[];
 }): Violation[] {
   if (!isWorkspaceSource({ file })) return [];
   const isRoot = compositionRoots.includes(file);
   const isInsideAdapters = ADAPTERS_IN_PATH_PATTERN.test(file);
+  const isAdapterReExportEntry = adapterEntries.includes(file) && isReExportOnlyModule({ sourceFile: sourceOf({ file, text }) });
   return moduleSpecifiersOf({ file, text })
     .filter((specifier) => {
       if (isRoot) return false;
-      if (isInsideAdapters) return false;
+      if (isInsideAdapters || isAdapterReExportEntry) return false;
       if (specifier === PROCESSOR_MODULE) return !isAdapterFile({ file, adapterDirectories }) && !ADAPTER_UNIT_TEST_PATTERN.test(file);
       return PROCESSOR_ADAPTER_SPECIFIER_PATTERN.test(specifier) && !isAllowedAdapterImport({ file, specifier });
     })
@@ -2380,8 +2391,8 @@ function typeScriptViolationsOf({
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
-    ...networkViolationsOf({ file, text }),
-    ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
+    ...networkViolationsOf({ file, text, adapterDirectories }),
+    ...processorImportViolationsOf({ file, text, adapterDirectories, adapterEntries, compositionRoots }),
     ...infraRoleViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
     ...durableObjectNeutralityViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
     ...cloudflareImportViolationsOf({ file, text }),
