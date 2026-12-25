@@ -19,3 +19,14 @@ export type NewBox = {
   restricted: boolean;
   at: string;
 };
+
+export type BoxRecord = {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  restricted: number;
+  archivedAt: string | null;
+};

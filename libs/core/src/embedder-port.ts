@@ -1,4 +1,4 @@
-import type { EmbedOutcome } from './embedder';
+import type { EmbedOutcome } from './types/embedder.types';
 
 export type Embedder = {
   model: string;
