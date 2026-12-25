@@ -378,6 +378,12 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
+      '@akasha/loopback-listener-adapters':
+        specifier: workspace:*
+        version: link:../../libs/loopback-listener-adapters
       zod:
         specifier: 4.6.7
         version: 4.6.7

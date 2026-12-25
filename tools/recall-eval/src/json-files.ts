@@ -1,33 +1,56 @@
-import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { z } from 'zod';
-import { DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
+import { DIRECTORY_MODE, FILE_MODE, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import { JSON_INDENT, LINE_SEPARATOR } from './constants';
 
 export async function readJsonLines<Schema extends z.ZodType>({
+  fileSystem,
   path,
   schema,
 }: {
+  fileSystem: FileSystem;
   path: string;
   schema: Schema;
 }): Promise<z.infer<Schema>[]> {
-  const text = await readFile(path, 'utf8');
+  const text = await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
   return text
     .split(LINE_SEPARATOR)
     .filter((line) => line.length > 0)
     .map((line) => schema.parse(JSON.parse(line)));
 }
 
-export async function readJsonFile<Schema extends z.ZodType>({ path, schema }: { path: string; schema: Schema }): Promise<z.infer<Schema>> {
-  return schema.parse(JSON.parse(await readFile(path, 'utf8')));
+export async function readJsonFile<Schema extends z.ZodType>({
+  fileSystem,
+  path,
+  schema,
+}: {
+  fileSystem: FileSystem;
+  path: string;
+  schema: Schema;
+}): Promise<z.infer<Schema>> {
+  return schema.parse(JSON.parse(await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })));
 }
 
-export async function writePrivateFile({ path, content }: { path: string; content: string }): Promise<void> {
-  await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
+export async function writePrivateFile({
+  fileSystem,
+  path,
+  content,
+}: {
+  fileSystem: FileSystem;
+  path: string;
+  content: string;
+}): Promise<void> {
+  await fileSystem.makeDirectory({ path: dirname(path), mode: DIRECTORY_MODE });
   const temporaryPath = `${path}.tmp`;
-  await writeFile(temporaryPath, content, { mode: FILE_MODE });
-  await chmod(temporaryPath, FILE_MODE);
-  await rename(temporaryPath, path);
+  await fileSystem.writeText({
+    path: temporaryPath,
+    text: content,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
+  await fileSystem.setMode({ path: temporaryPath, mode: FILE_MODE });
+  await fileSystem.rename({ from: temporaryPath, to: path });
 }
 
 export function jsonLinesOf({ items }: { items: unknown[] }): string {
