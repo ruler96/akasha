@@ -48,6 +48,10 @@ export function memoryEntityRepository({ boxes }: { boxes: BoxRecord[] }): Memor
     get aliases() {
       return state.aliases;
     },
+    canonicalNameIn: async ({ entityId, boxId }) => {
+      const entity = state.entities.find((candidate) => candidate.entityId === entityId && candidate.boxId === boxId);
+      return entity === undefined ? null : entity.canonicalName;
+    },
     entityScope: async ({ entityId }) => {
       const entity = state.entities.find((candidate) => candidate.entityId === entityId);
       if (entity === undefined) return null;
