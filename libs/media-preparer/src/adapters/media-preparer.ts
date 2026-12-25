@@ -57,7 +57,7 @@ import {
   ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
-} from './constants';
+} from '../constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
 import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';

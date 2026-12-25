@@ -1,5 +1,5 @@
 import { type CommandRunner, scopedRunOf } from './command-runner';
-import { PIXEL_WIDTH_PATTERN } from './constants';
+import { PIXEL_WIDTH_PATTERN } from '../constants';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export interface ImageConverter {
