@@ -1,5 +1,4 @@
 import {
-  MEDIA_PREPARATION_CONTAINER_ORIGIN,
   MEDIA_PREPARATION_INPUT_PATH,
   MEDIA_PREPARATION_RENDITIONS_PATH,
   MEDIA_PREPARATION_ROOT_PATH,
@@ -18,6 +17,7 @@ import {
   type PreparedRenditionInfo,
 } from '../media-preparation-port';
 
+export const MEDIA_PREPARATION_CONTAINER_ORIGIN = 'http://container';
 const SERVER_ERROR_FLOOR = 500;
 
 const RENDITION_SCHEMA = z.object({ name: z.string(), mime: z.string(), size: z.number().int().nonnegative() });

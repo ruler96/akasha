@@ -878,8 +878,8 @@ describe('outbound host rule', () => {
     expect(hostViolationsOf({ file: 'libs/core/src/planted.ts', text: "const url = 'https://api.typesafe.ai/v1/systemone';" })).toEqual([]);
   });
 
-  it('allows a host literal in a constants module', () => {
-    expect(hostViolationsOf({ file: 'apps/server/src/constants.ts', text: "export const CONTAINER_ORIGIN = 'http://container';" })).toEqual(
+  it('allows an unregistered host inside an adapters folder, where the wire endpoint lives', () => {
+    expect(hostViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts', text: "const origin = 'http://container';" })).toEqual(
       [],
     );
   });

@@ -1155,7 +1155,7 @@ export function hostViolationsOf({ file, text }: { file: string; text: string })
       .map((detail) => ({ file, rule: Rule.Host, detail }));
   }
   const isHostScope =
-    HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file) && !CONSTANTS_MODULE_PATTERN.test(file);
+    HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file) && !ADAPTERS_IN_PATH_PATTERN.test(file);
   if (!isHostScope) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => sourceHostsOf({ node }))
