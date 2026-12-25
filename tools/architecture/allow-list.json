@@ -58,7 +58,7 @@
   {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
-    "detail": "../../../tools/cli/src/fake-keychain",
+    "detail": "../../../tools/cli/test/fakes/fake-keychain",
     "area": "server",
     "adr": "0030"
   },
@@ -133,10 +133,10 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/boxes-schema.ts",
+    "file": "libs/store-sqlite/src/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
-    "area": "core",
+    "area": "store-sqlite",
     "adr": "0030"
   },
   {
@@ -147,10 +147,10 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/media-jobs-schema.ts",
+    "file": "libs/store-sqlite/src/media-jobs-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
-    "area": "core",
+    "area": "store-sqlite",
     "adr": "0030"
   },
   {
@@ -204,20 +204,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/migration-pin.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/node-sqlite-database.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/edge-extractor-openrouter/src/index.ts",
     "rule": "processor",
     "detail": "./adapters/openrouter-edge-extractor-adapter",
@@ -240,13 +226,6 @@
   },
   {
     "file": "libs/jev-client/test/jev-client.test.ts",
-    "rule": "import",
-    "detail": "@akasha/processors",
-    "area": "jev-client",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/test/jev-stored-values.test.ts",
     "rule": "import",
     "detail": "@akasha/processors",
     "area": "jev-client",
@@ -282,20 +261,6 @@
     "area": "architecture",
     "adr": "0038",
     "removedBy": "none: the rule constant"
-  },
-  {
-    "file": "tools/benchmark/src/jev-benchmark.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/benchmark/src/openrouter.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
   },
   {
     "file": "tools/benchmark/src/rules-baseline.ts",

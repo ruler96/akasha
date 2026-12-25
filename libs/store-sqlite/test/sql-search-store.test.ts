@@ -4,7 +4,7 @@ import { intakeStatements } from '../src/graph-statements';
 import { describeSearchStoreContract, type SearchStore, type SeedBox, type SeedSource } from '@akasha/core/test-support';
 import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
 import { createBoxStatement } from '../src/boxes';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const NOW = '2026-01-01T00:00:00.000Z';
 

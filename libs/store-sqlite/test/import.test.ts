@@ -10,18 +10,16 @@ import {
   importBatchBytes,
   importBatchesOf,
   MediaType,
-  registeredMediaStatement,
-  registerMediaStatement,
   replayOf,
   segmentsOf,
-  supersedeSourceStatements,
   type ExportRecord,
 } from '@akasha/core';
+import { registeredMediaStatement, registerMediaStatement, supersedeSourceStatements } from '../src/import-statements';
 import { insertFactStatements, intakeStatements } from '../src/graph-statements';
 import { acceptProposedStatements, currentSourceByReferenceStatement, proposedBySourceStatement } from '../src/import-repository';
 import { boxIdBySlug, CAREER_BOX, seedBoxes } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const OWNER = scopeOf({ role: AgentRole.Owner });
 const OUTSIDER = scopeOf({ role: AgentRole.Health });

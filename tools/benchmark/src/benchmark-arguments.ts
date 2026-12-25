@@ -1,28 +1,22 @@
 import { parseArgs } from 'node:util';
-import {
-  ARGUMENT_LIST_SEPARATOR,
-  DEFAULT_BENCHMARK_RUNS,
-  OPENROUTER_SAFETY_MARGIN_USD,
-  OPENROUTER_SPEND_CAP_USD,
-  OpenRouterModel,
-} from './constants';
+import { MODEL_GATEWAY_IDS } from './adapters/constants';
+import { ARGUMENT_LIST_SEPARATOR, DEFAULT_BENCHMARK_RUNS, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD, BenchmarkModel } from './constants';
 
-export type BenchmarkArguments = { runs: number; capUsd: number; only: OpenRouterModel[] | undefined };
+export type BenchmarkArguments = { runs: number; capUsd: number; only: BenchmarkModel[] | undefined };
 
-export function toModels({ value }: { value: string }): OpenRouterModel[] {
+export function toModels({ value }: { value: string }): BenchmarkModel[] {
   return value.split(ARGUMENT_LIST_SEPARATOR).map((id) => {
-    const found = Object.values(OpenRouterModel).find((model) => model === id);
-    if (found === undefined) throw new Error(`Invalid OpenRouter model: ${id}`);
+    const found = Object.values(BenchmarkModel).find((model) => MODEL_GATEWAY_IDS[model] === id);
+    if (found === undefined) throw new Error(`Invalid model: ${id}`);
     return found;
   });
 }
 
 export function toCap({ value }: { value: string | undefined }): number {
-  if (value === undefined) return OPENROUTER_SPEND_CAP_USD;
+  if (value === undefined) return MODEL_SPEND_CAP_USD;
   const cap = Number(value);
-  const isOutsideRange = !(cap > OPENROUTER_SAFETY_MARGIN_USD) || cap > OPENROUTER_SPEND_CAP_USD;
-  if (isOutsideRange)
-    throw new Error(`--cap must stay between ${OPENROUTER_SAFETY_MARGIN_USD} and ${OPENROUTER_SPEND_CAP_USD} (it only lowers)`);
+  const isOutsideRange = !(cap > MODEL_SAFETY_MARGIN_USD) || cap > MODEL_SPEND_CAP_USD;
+  if (isOutsideRange) throw new Error(`--cap must stay between ${MODEL_SAFETY_MARGIN_USD} and ${MODEL_SPEND_CAP_USD} (it only lowers)`);
   return cap;
 }
 

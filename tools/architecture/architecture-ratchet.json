@@ -18,24 +18,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/scripts/invite-command.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "apps/server/scripts/invite.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/adapters/account-capability.ts",
     "rule": "adapter-dependency",
     "owner": "T",
@@ -78,12 +60,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/authorization.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/brain-store.ts",
     "rule": "adapter-import-direction",
     "owner": "T",
@@ -114,25 +90,7 @@
     "count": 2
   },
   {
-    "file": "apps/server/src/challenges.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/connection-selection.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/directory.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/invite-token.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
     "count": 1
@@ -163,12 +121,6 @@
   },
   {
     "file": "apps/server/src/passkeys.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/src/responses.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
     "count": 1
@@ -492,148 +444,10 @@
     "count": 1
   },
   {
-    "file": "tools/benchmark/src/adapters/jev-adapter.ts",
-    "rule": "adapter-dependency",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/adapters/openrouter-adapter.ts",
-    "rule": "adapter-dependency",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/benchmark-arguments.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/benchmark-arguments.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/benchmark/src/constants.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 10
-  },
-  {
-    "file": "tools/benchmark/src/estimate-cost.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 4
-  },
-  {
-    "file": "tools/benchmark/src/jev-benchmark.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 15
-  },
-  {
-    "file": "tools/benchmark/src/jev-benchmark.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 10
-  },
-  {
-    "file": "tools/benchmark/src/jev-spend-recorder.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/benchmark/src/jev-spend-recorder.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/benchmark/src/openrouter-benchmark.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 6
-  },
-  {
-    "file": "tools/benchmark/src/openrouter-benchmark.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 6
-  },
-  {
-    "file": "tools/benchmark/src/openrouter-cost.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 4
-  },
-  {
-    "file": "tools/benchmark/src/openrouter-cost.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/benchmark/src/openrouter-port.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 4
-  },
-  {
-    "file": "tools/benchmark/src/openrouter.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/benchmark/src/openrouter.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/benchmark/src/paths.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 4
-  },
-  {
-    "file": "tools/benchmark/src/rules-baseline.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/run-chunk-kind-benchmark.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 10
-  },
-  {
-    "file": "tools/benchmark/src/run-jev-benchmark.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 14
-  },
-  {
-    "file": "tools/benchmark/src/run-openrouter-benchmark.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 11
-  },
-  {
     "file": "tools/cli/src/local-preparer.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/cli/src/main.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/e2e/src/edge-chunk-visibility.e2e.test.ts",

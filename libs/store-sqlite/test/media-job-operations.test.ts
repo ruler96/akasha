@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MediaJobStatus, mediaJobStatusOf, registerMediaStatement, type WriteOperation } from '@akasha/core';
+import { MediaJobStatus, mediaJobStatusOf, type WriteOperation } from '@akasha/core';
+import { registerMediaStatement } from '../src/import-statements';
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
 import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const MEDIA = { sha256: 'media-sha-1', mime: 'application/pdf', size: 2048 };
 const LATER = '2027-01-01T00:00:00.000Z';

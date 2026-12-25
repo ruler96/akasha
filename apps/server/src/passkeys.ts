@@ -6,7 +6,6 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/server';
-import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import type { z } from 'zod';
 import { RELYING_PARTY_NAME } from './constants';
 import type { NewPasskey, PasskeyRecord } from './directory';

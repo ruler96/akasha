@@ -6,9 +6,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "estimate-cost": "tsx src/estimate-cost.ts",
-    "benchmark:openrouter": "tsx src/run-openrouter-benchmark.ts",
+    "benchmark:openrouter": "tsx src/run-model-benchmark.ts",
     "benchmark:chunk-kinds": "tsx src/run-chunk-kind-benchmark.ts",
-    "benchmark:jev": "tsx src/run-jev-benchmark.ts",
+    "benchmark:jev": "tsx src/run-verifier-benchmark.ts",
     "baseline:rules": "tsx src/run-rules-baseline.ts"
   },
   "dependencies": {

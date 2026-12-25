@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AgentRole,
-  auditStatement,
   Divergence,
   Domain,
   EnrichmentStatus,
@@ -16,6 +15,7 @@ import {
   EntityKind,
   EntityRole,
 } from '@akasha/core';
+import { auditStatement } from '../src/audit-statements';
 import {
   completeQueueStatement,
   correctFactStatements,
@@ -43,7 +43,7 @@ import {
   sourceStatements,
   WORK_SOURCE,
 } from './graph-fixture';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 type Row = Record<string, unknown>;
 

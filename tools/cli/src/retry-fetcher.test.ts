@@ -7,7 +7,7 @@ import {
   withRateLimitRetry,
 } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
-import { createFakeImportServer } from './fake-import-server';
+import { createFakeImportServer } from '../test/fakes/fake-import-server';
 
 const ADDRESS = 'https://akasha.example/mcp';
 const IMPORT_BODY = JSON.stringify({ params: { name: 'import_sources', arguments: { items: [] } } });

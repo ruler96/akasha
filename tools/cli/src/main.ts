@@ -2,7 +2,7 @@ import { systemClock } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
-import { estimateVerifyUsd } from '@akasha/jev-client';
+import { verifyCostEstimatorOf } from './adapters/verifier-cost-adapter';
 import { startCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
@@ -132,7 +132,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
     run: async (progress) => {
       const preparation = await prepareImport({ path });
       const statePath = statePathOf({ kind, path });
-      const plan = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun, maxVerifyUsd });
+      const plan = await planImport({ estimateCostUsd: verifyCostEstimatorOf(), preparation, statePath, dryRun, maxVerifyUsd });
       const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
       return dryRun
         ? plan.report
@@ -236,7 +236,7 @@ async function main(): Promise<void> {
   if (command === Command.Watch)
     return watchCommand({
       argv,
-      estimateCostUsd: estimateVerifyUsd,
+      estimateCostUsd: verifyCostEstimatorOf(),
       clock,
       environment,
       platform: process.platform,

@@ -2,8 +2,7 @@ import type { GrantScope } from './boxes';
 import { DATABASE_TRUE, READ_SOURCES_BUDGET_BYTES, SOURCE_PASSAGES_BUDGET_BYTES } from './constants';
 import type { RoleReadModel } from './role-read-model';
 import type { ReadableSourceRow, SourceMediaRow } from './role-queries';
-import { splitSiblingsStatement, type SplitSibling } from './media-split-statements';
-import type { SqlDatabase } from './sql-database';
+import type { SplitRepository } from './split-repository';
 import { selectPassages, type PassageSelection } from './source-passages';
 
 type SourcePart = {
@@ -21,10 +20,10 @@ type SourceDetails = Omit<ReadableSourceRow, 'text' | 'injectionSuspected' | 'pa
 
 type ReadableSource = { source: SourceDetails; media: SourceMediaRow[]; fullText: string };
 
-async function partOf({ database, row }: { database: SqlDatabase; row: ReadableSourceRow }): Promise<SourcePart | null> {
+async function partOf({ splitRepository, row }: { splitRepository: SplitRepository; row: ReadableSourceRow }): Promise<SourcePart | null> {
   const { partOfSourceId, partIndex } = row;
   if (partOfSourceId === null || partIndex === null) return null;
-  const siblings = await database.all<SplitSibling>(splitSiblingsStatement({ parentId: partOfSourceId }));
+  const siblings = await splitRepository.siblingsOf({ parentId: partOfSourceId });
   const previous = siblings.find((sibling) => sibling.partIndex === partIndex - 1);
   const next = siblings.find((sibling) => sibling.partIndex === partIndex + 1);
   return {
@@ -55,12 +54,12 @@ export type SourceReading = Pick<
 export type SourceReadingEntry = { sourceId: string; reading: SourceReading | null };
 
 async function readableSource({
-  database,
+  splitRepository,
   roleReadModel,
   scope,
   sourceId,
 }: {
-  database: SqlDatabase;
+  splitRepository: SplitRepository;
   roleReadModel: RoleReadModel;
   scope: GrantScope;
   sourceId: string;
@@ -70,26 +69,26 @@ async function readableSource({
   const media = await roleReadModel.sourceMedia({ sourceId });
   const { text: storedText, injectionSuspected, partOfSourceId, partIndex, ...source } = row;
   const fullText = storedText === null ? '' : storedText;
-  const part = await partOf({ database, row });
+  const part = await partOf({ splitRepository, row });
   return { source: { ...source, injectionSuspected: injectionSuspected === DATABASE_TRUE, part }, media, fullText };
 }
 
 export async function readSourcePage({
-  database,
+  splitRepository,
   roleReadModel,
   scope,
   sourceId,
   offset,
   limit,
 }: {
-  database: SqlDatabase;
+  splitRepository: SplitRepository;
   roleReadModel: RoleReadModel;
   scope: GrantScope;
   sourceId: string;
   offset: number;
   limit: number;
 }): Promise<SourcePage | null> {
-  const readable = await readableSource({ database, roleReadModel, scope, sourceId });
+  const readable = await readableSource({ splitRepository, roleReadModel, scope, sourceId });
   if (readable === null) return null;
   const { source, media, fullText } = readable;
   const end = Math.min(offset + limit, fullText.length);
@@ -98,21 +97,21 @@ export async function readSourcePage({
 }
 
 export async function readSourcePassages({
-  database,
+  splitRepository,
   roleReadModel,
   scope,
   sourceId,
   terms,
   budgetBytes = SOURCE_PASSAGES_BUDGET_BYTES,
 }: {
-  database: SqlDatabase;
+  splitRepository: SplitRepository;
   roleReadModel: RoleReadModel;
   scope: GrantScope;
   sourceId: string;
   terms: string[];
   budgetBytes?: number;
 }): Promise<SourcePassages | null> {
-  const readable = await readableSource({ database, roleReadModel, scope, sourceId });
+  const readable = await readableSource({ splitRepository, roleReadModel, scope, sourceId });
   if (readable === null) return null;
   const { source, media, fullText } = readable;
   return { ...source, media, terms, length: fullText.length, ...selectPassages({ text: fullText, terms, budgetBytes }) };
@@ -120,13 +119,13 @@ export async function readSourcePassages({
 
 // NB ADR 0012: every id gets the same budget share, computed from the ids asked, so visibility is no oracle.
 export async function readSourcesPassages({
-  database,
+  splitRepository,
   roleReadModel,
   scope,
   sourceIds,
   terms,
 }: {
-  database: SqlDatabase;
+  splitRepository: SplitRepository;
   roleReadModel: RoleReadModel;
   scope: GrantScope;
   sourceIds: string[];
@@ -136,7 +135,7 @@ export async function readSourcesPassages({
   const budgetBytes = Math.min(SOURCE_PASSAGES_BUDGET_BYTES, Math.floor(READ_SOURCES_BUDGET_BYTES / distinctIds.length));
   return Promise.all(
     distinctIds.map(async (sourceId) => {
-      const passages = await readSourcePassages({ database, roleReadModel, scope, sourceId, terms, budgetBytes });
+      const passages = await readSourcePassages({ splitRepository, roleReadModel, scope, sourceId, terms, budgetBytes });
       if (passages === null) return { sourceId, reading: null };
       const {
         title,
