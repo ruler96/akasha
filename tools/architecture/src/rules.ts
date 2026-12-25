@@ -1794,8 +1794,7 @@ const SERVICE_VENDOR_VOCABULARY: string[] = [
 const LOCAL_TOOL_VOCABULARY: string[] = ['docker', 'ffmpeg', 'magick', 'imagemagick', 'poppler', 'wrangler'];
 const SERVICE_VENDOR_TERMS: string[] = SERVICE_VENDOR_VOCABULARY.map((term) => normalizedNameOf({ text: term }));
 const LOCAL_TOOL_TERMS: string[] = LOCAL_TOOL_VOCABULARY.map((term) => normalizedNameOf({ text: term }));
-const VENDOR_VOCABULARY_SYMBOLS: { file: string; symbols: string[] }[] = [
-];
+const VENDOR_VOCABULARY_SYMBOLS: { file: string; symbols: string[] }[] = [];
 const CAMEL_BOUNDARY_PATTERN = /([a-z0-9])([A-Z])/g;
 const NON_WORD_PATTERN = /[^A-Za-z0-9]+/;
 const ARCHITECTURE_DIRECTORY_PREFIX = 'tools/architecture/';
