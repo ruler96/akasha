@@ -1,4 +1,4 @@
-import { env, SELF } from 'cloudflare:test';
+import { testEnvironment, testWorker } from './adapters/test-worker';
 import { AgentRole, CONNECTION_BOX_PROTOCOL, ConnectionBoxState, Domain, type SearchOutcome, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_ROUTE_PREFIX, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../src/constants';
@@ -388,7 +388,7 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const expired = await requestApproval({ token, boxes: [CLIENT.slug] });
     const consumed = await requestApproval({ token, boxes: [CLIENT.slug] });
     await approve({ id: consumed.id, owner: primaryOwner() });
-    await env.DIRECTORY.prepare('UPDATE box_approvals SET expires_at = ? WHERE id = ?')
+    await testEnvironment.DIRECTORY.prepare('UPDATE box_approvals SET expires_at = ? WHERE id = ?')
       .bind(new Date(Date.now() - MINUTE_MS).toISOString(), expired.id)
       .run();
     const unknownId = 'A'.repeat(expired.id.length);
@@ -421,7 +421,9 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const address = nextClientAddress();
     const statuses = await Promise.all(
       Array.from({ length: RATE_LIMIT_ATTEMPTS }, async () => {
-        const response = await SELF.fetch(approvalRoute({ id: 'A'.repeat(43), step: '' }), { headers: { 'cf-connecting-ip': address } });
+        const response = await testWorker.fetch(approvalRoute({ id: 'A'.repeat(43), step: '' }), {
+          headers: { 'cf-connecting-ip': address },
+        });
         return response.status;
       }),
     );
@@ -445,10 +447,10 @@ describe('listing and revoking connections', () => {
     expect(of(pending)?.boxes).toEqual({ state: 'unanswered', boxes: [] });
     expect(of(unanswered)?.boxes).toEqual({ state: 'unanswered', boxes: [] });
     const countRows = async (grantId: string): Promise<number> => {
-      const selections = await env.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM connection_boxes WHERE grant_id = ?')
+      const selections = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM connection_boxes WHERE grant_id = ?')
         .bind(grantId)
         .first<{ total: number }>();
-      const approvals = await env.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM box_approvals WHERE grant_id = ?')
+      const approvals = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM box_approvals WHERE grant_id = ?')
         .bind(grantId)
         .first<{ total: number }>();
       return (selections?.total ?? 0) + (approvals?.total ?? 0);
@@ -472,7 +474,7 @@ describe('listing and revoking connections', () => {
     const mentor = await tokenOf({ role: AgentRole.Mentor, owner: existing });
     await setBoxes({ token: mentor.access_token, mode: 'all' });
     const selections = () =>
-      env.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM connection_boxes WHERE owner_id = ?')
+      testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM connection_boxes WHERE owner_id = ?')
         .bind(existing.ownerId)
         .first<{ total: number }>();
     expect((await selections())?.total).toBe(1);

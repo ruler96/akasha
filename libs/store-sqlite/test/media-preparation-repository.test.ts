@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MediaJobStatus, MediaPreparationStatus, MediaRenderer, registerMediaStatement, type WriteOperation } from '@akasha/core';
+import { MediaJobStatus, MediaPreparationStatus, MediaRenderer, type WriteOperation } from '@akasha/core';
+import { registerMediaStatement } from '../src/import-statements';
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlMediaPreparationRepository } from '../src/media-preparation-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';

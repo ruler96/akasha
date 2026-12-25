@@ -1,6 +1,6 @@
 import { nodeRetryAdapters } from './adapters/node-adapters';
 import { type Fetcher, withRateLimitRetry } from '@akasha/client';
-import { PASS_THROUGH_LOCK } from './fake-session-lock';
+import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -10,8 +10,8 @@ import { setFlagsFromString } from 'node:v8';
 import { IMPORT_BATCH_MAX_ITEMS, MEDIA_PART_MAX_BYTES, Tool } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MediaMime } from '@akasha/media-preparer';
-import { createFakeImportServer, type FakeImportServer } from './fake-import-server';
-import { createFakeMediaPreparer } from './fake-media-preparer';
+import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
+import { createFakeMediaPreparer } from '../test/fakes/fake-media-preparer';
 import {
   ImportSourceKind,
   planImport,
@@ -24,7 +24,7 @@ import {
 import { FloorPolicy } from './import-floor';
 import { hashFile } from './media-file';
 import type { MediaPreparer } from '@akasha/media-preparer';
-import { SERVER_URL, TOKEN } from './fake-server';
+import { SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { SILENT_PROGRESS } from './progress';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
