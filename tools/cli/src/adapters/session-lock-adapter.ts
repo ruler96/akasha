@@ -11,7 +11,6 @@ import {
   WriteDisposition,
   type FileSystem,
   type HomeDirectory,
-  type LockAcquisition,
   type Random,
   type SessionLock,
 } from '@akasha/core';
@@ -25,20 +24,7 @@ import {
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from '../auth-constants';
 import { NEVER_ABORTED_SIGNAL } from '../constants';
-
-type LockOptions = {
-  path: string;
-  fileSystem: FileSystem;
-  pause: Pause;
-  repeat: Repeat;
-  staleMilliseconds: number;
-  retryMilliseconds: number;
-  timeoutMilliseconds: number;
-  beforeTakeOver: () => Promise<void>;
-  touchFile: (target: { path: string; at: Date }) => Promise<void>;
-  clock: () => number;
-  random: Random;
-};
+import type { LockOptions } from '../types/session-lock.types';
 
 const FILE_EXISTS_CODE = 'EEXIST';
 const TAKEOVER_SUFFIX = 'takeover';

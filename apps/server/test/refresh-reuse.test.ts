@@ -1,10 +1,9 @@
 import { testEnvironment } from './adapters/test-worker';
-import { serverStoresOf } from '../src/adapters/server-stores';
-import { AgentRole, systemClock } from '@akasha/core';
+import { serverPortsOf } from '../src/index';
+import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE, HTTP_UNAUTHORIZED_STATUS_CODE, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { HttpStatus } from '../src/enums';
-import { grantStoreOf } from '../src/adapters/grant-store';
 import { GrantStoreError, GrantStoreFailure } from '../src/grants';
 import { type GrantStore } from '../src/types/grants.types';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
@@ -13,8 +12,6 @@ import { primaryOwner } from './owners';
 
 type Rotation = { access_token: string; refresh_token: string };
 
-const STATUS_BAD_REQUEST = 400;
-const STATUS_UNAUTHORIZED = 401;
 const GENERATIONS = 4;
 const JUNK_SECRET = 'not-a-real-secret';
 const CONCURRENT_FORGERIES = 2;
@@ -74,11 +71,11 @@ describe('reuse of a spent refresh token', () => {
       const spent = generationOf({ chain, index: spentGeneration });
       const newest = generationOf({ chain, index: -1 });
       const replay = await refreshToken({ clientId: issued.clientId, refreshToken: spent.refresh_token });
-      expect(replay.status).toBe(STATUS_BAD_REQUEST);
+      expect(replay.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
       expect((await replay.json<{ error: string }>()).error).toBe('invalid_grant');
       const newestRefresh = await refreshToken({ clientId: issued.clientId, refreshToken: newest.refresh_token });
-      expect(newestRefresh.status).toBe(STATUS_BAD_REQUEST);
-      expect(await statusOf({ accessToken: newest.access_token })).toBe(STATUS_UNAUTHORIZED);
+      expect(newestRefresh.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
+      expect(await statusOf({ accessToken: newest.access_token })).toBe(HTTP_UNAUTHORIZED_STATUS_CODE);
     },
   );
 
@@ -91,7 +88,7 @@ describe('reuse of a spent refresh token', () => {
         clientId: issued.clientId,
         refreshToken: generationOf({ chain, index: spentGeneration }).refresh_token,
       });
-      expect(replay.status).toBe(STATUS_BAD_REQUEST);
+      expect(replay.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
       expect(await statusOf({ accessToken: generationOf({ chain, index: -1 }).access_token })).toBe(200);
     },
   );
@@ -102,7 +99,7 @@ describe('reuse of a spent refresh token', () => {
     const chain = await rotations({ issued: compromised, count: 1 });
     await rotate({ clientId: bystander.clientId, refresh: bystander.refresh_token });
     const replay = await refreshToken({ clientId: compromised.clientId, refreshToken: generationOf({ chain, index: 0 }).refresh_token });
-    expect(replay.status).toBe(STATUS_BAD_REQUEST);
+    expect(replay.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
     expect(await statusOf({ accessToken: bystander.access_token })).toBe(200);
   });
 
@@ -114,7 +111,7 @@ describe('reuse of a spent refresh token', () => {
     ]);
     const successes = responses.filter((response) => response.status === 200);
     expect(successes.length).toBeLessThanOrEqual(1);
-    expect(responses.some((response) => response.status === STATUS_BAD_REQUEST)).toBe(true);
+    expect(responses.some((response) => response.status === HTTP_BAD_REQUEST_STATUS_CODE)).toBe(true);
   });
 });
 
@@ -126,8 +123,8 @@ describe('what the guard records', () => {
     const forged = `${ownerId}:${grantId}:${JUNK_SECRET}`;
     const first = await refreshToken({ clientId: issued.clientId, refreshToken: forged });
     const second = await refreshToken({ clientId: issued.clientId, refreshToken: forged });
-    expect(first.status).toBe(STATUS_BAD_REQUEST);
-    expect(second.status).toBe(STATUS_BAD_REQUEST);
+    expect(first.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
+    expect(second.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
     expect(await spentCount()).toBe(before);
     expect(await statusOf({ accessToken: issued.access_token })).toBe(200);
     await rotate({ clientId: issued.clientId, refresh: issued.refresh_token });
@@ -140,7 +137,7 @@ describe('what the guard records', () => {
     const responses = await Promise.all(
       Array.from({ length: CONCURRENT_FORGERIES }, () => refreshToken({ clientId: issued.clientId, refreshToken: forged })),
     );
-    expect(responses.map((response) => response.status)).toEqual(responses.map(() => STATUS_BAD_REQUEST));
+    expect(responses.map((response) => response.status)).toEqual(responses.map(() => HTTP_BAD_REQUEST_STATUS_CODE));
     expect(await statusOf({ accessToken: issued.access_token })).toBe(200);
     await rotate({ clientId: issued.clientId, refresh: issued.refresh_token });
   });
@@ -155,9 +152,9 @@ describe('what the guard records', () => {
     const failing = serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      stores: serverStoresOf({ env: testEnvironment }),
+      stores: serverPortsOf({ env: testEnvironment }).stores,
       oauth: oauthPort(),
-      grants: grantStoreOf({ namespace: testEnvironment.OAUTH_KV }),
+      grants: serverPortsOf({ env: testEnvironment }).grants,
       serve: () => Promise.reject(new Error(PROVIDER_FAILURE)),
     });
     await expect(failing).rejects.toThrow(PROVIDER_FAILURE);
@@ -165,9 +162,9 @@ describe('what the guard records', () => {
     const retried = await serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      stores: serverStoresOf({ env: testEnvironment }),
+      stores: serverPortsOf({ env: testEnvironment }).stores,
       oauth: oauthPort(),
-      grants: grantStoreOf({ namespace: testEnvironment.OAUTH_KV }),
+      grants: serverPortsOf({ env: testEnvironment }).grants,
       serve: () => Promise.resolve(new Response('ok')),
     });
     expect(retried.status).toBe(200);
@@ -203,9 +200,9 @@ describe('what the guard records', () => {
         method: 'POST',
         body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
       }),
-      stores: serverStoresOf({ env: testEnvironment }),
+      stores: serverPortsOf({ env: testEnvironment }).stores,
       oauth: oauthPort(),
-      grants: grantStoreOf({ namespace: testEnvironment.OAUTH_KV }),
+      grants: serverPortsOf({ env: testEnvironment }).grants,
       serve: () => Promise.resolve(new Response('ok')),
       clock: { now: () => clockedAt },
     });
@@ -240,7 +237,7 @@ describe('a grant the guard cannot read', () => {
           method: 'POST',
           body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: issued.refresh_token }),
         }),
-        stores: serverStoresOf({ env: testEnvironment }),
+        stores: serverPortsOf({ env: testEnvironment }).stores,
         oauth: oauthPort(),
         grants: failingGrants,
         serve: () => Promise.resolve(new Response('ok')),

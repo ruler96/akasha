@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HTTP_SERVER_ERROR_STATUS_CODE } from '@akasha/core';
 import { createGateway } from './gateway';
 import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
 
@@ -6,11 +7,13 @@ import { staticTokenSource } from './token-source';
 import type { Fetcher } from '@akasha/client';
 
 const FAKE_ORIGIN = 'https://akasha.example';
-const SERVER_ERROR = 500;
 
 function failingFetcher(): Fetcher {
   return async () =>
-    new Response(JSON.stringify({ error: 'boom' }), { status: SERVER_ERROR, headers: { 'content-type': 'application/json' } });
+    new Response(JSON.stringify({ error: 'boom' }), {
+      status: HTTP_SERVER_ERROR_STATUS_CODE,
+      headers: { 'content-type': 'application/json' },
+    });
 }
 
 describe('createGateway', () => {

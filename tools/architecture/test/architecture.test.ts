@@ -46,12 +46,14 @@ import {
   processorImportViolationsOf,
   localeViolationsOf,
   userTextViolationsOf,
+  databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
   productionTestImportViolationsOf,
   promptFileViolationsOf,
   typeFileViolationsOf,
+  httpStatusConstantViolationsOf,
   localTypeFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
@@ -59,11 +61,11 @@ import {
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   testSupportViolationsOf,
-  type Violation,
   vendorNameViolationsOf,
   ratchetOwnerOf,
   vendorVocabularyViolationsOf,
 } from '../src/rules';
+import type { Violation } from '../src/types/rules.types';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
@@ -175,6 +177,32 @@ describe('deep import adapters only rule', () => {
   it('ignores a .ts path passed to a command that is not a bundler', () => {
     const sourceFiles = [{ file: 'apps/media-container/e2e/tool-limits.ts', text: "await execute('git', ['show', 'e2e/planted.ts']);" }];
     expect(compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles })).toEqual([]);
+  });
+
+  it('finds the entry points of an esbuild build call, a joined path relative to its source directory', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts'), join(DOCKER_DIRECTORY, 'tcp-forwarder.ts')], bundle: true });",
+      },
+    ];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([
+      'tools/cli/docker/scenarios.ts',
+      'tools/cli/docker/tcp-forwarder.ts',
+    ]);
+  });
+
+  it('finds a string entry point of an esbuild build call relative to its package', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "build({ entryPoints: ['src/worker.ts'], bundle: true });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual(['apps/planted/src/worker.ts']);
+  });
+
+  it('ignores a property named entryPoints that is not an array of entries', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "configure({ entryPoints: planted, label: 'src/worker.ts' });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([]);
   });
 
   it('finds the entry points of a package from its scripts, bin and main, and of a wrangler config from its main', () => {
@@ -1773,6 +1801,20 @@ describe('port shadow rule', () => {
 });
 
 describe('adapter folder import rule', () => {
+  it('allows an adapters folder module imported from an esbuild entry point, but not from another file of the same folder', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts')], bundle: true });",
+      },
+    ];
+    const compositionRoots = compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles });
+    const text = "import { nodeEnvironmentOf } from '../src/adapters/node-adapters';";
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/scenarios.ts', text, compositionRoots })).toEqual([]);
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/groups.ts', text, compositionRoots }).length).toBe(1);
+  });
+
   it('flags a module of an adapters folder imported from business code, whatever its name', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
     expect(
@@ -3271,6 +3313,48 @@ describe('prompt content in adapters comes from a port parameter', () => {
   });
 });
 
+describe('http status constant rule', () => {
+  const SOURCE = 'apps/server/src/planted.ts';
+  const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number =>
+    httpStatusConstantViolationsOf({ file, text }).length;
+
+  it('counts a local constant named with STATUS whose value is an HTTP status code', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_MILLISECONDS = 500;' })).toBe(1);
+  });
+
+  it('counts a local constant named with HTTP_ whose value is an HTTP status code', () => {
+    expect(countedOf({ text: 'const HTTP_CREATED_CODE = 201;' })).toBe(1);
+  });
+
+  it('counts an exported status constant', () => {
+    expect(countedOf({ text: 'export const MAX_STATUS_POLLS = 200;' })).toBe(1);
+  });
+
+  it('counts a status constant in a test file', () => {
+    expect(countedOf({ file: 'apps/server/test/planted.test.ts', text: 'const MAX_STATUS_POLLS = 200;' })).toBe(1);
+  });
+
+  it('does not count a constant whose value is outside the HTTP status range', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_ATTEMPTS = 1800;' })).toBe(0);
+  });
+
+  it('does not count a constant whose name has neither STATUS nor HTTP_', () => {
+    expect(countedOf({ text: 'const POLL_ATTEMPTS = 120;' })).toBe(0);
+  });
+
+  it('does not count a let binding', () => {
+    expect(countedOf({ text: 'let STATUS_POLL_ATTEMPTS = 120;' })).toBe(0);
+  });
+
+  it('does not count a constant that is computed rather than a literal', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_ATTEMPTS = BASE_ATTEMPTS * 2;' })).toBe(0);
+  });
+
+  it('does not count the constants file of libs/core, where the status codes are defined', () => {
+    expect(countedOf({ file: 'libs/core/src/constants.ts', text: 'export const HTTP_OK_STATUS_CODE = 200;' })).toBe(0);
+  });
+});
+
 describe('local type file rule', () => {
   const SOURCE = 'libs/core/src/planted.ts';
   const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number => localTypeFileViolationsOf({ file, text }).length;
@@ -3361,5 +3445,68 @@ describe('local type file rule', () => {
 
   it('exempts a test file', () => {
     expect(countedOf({ file: 'libs/core/src/planted.test.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+});
+
+describe('database access rule', () => {
+  const FILE = 'apps/server/src/planted.ts';
+  const ROOT = 'apps/server/src/main.ts';
+  const ADAPTER_PACKAGE = 'libs/store-sqlite';
+  const violationsOf = ({
+    file = FILE,
+    text,
+    compositionRoots = [],
+    adapterDirectories = [],
+  }: {
+    file?: string;
+    text: string;
+    compositionRoots?: string[];
+    adapterDirectories?: string[];
+  }) => databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots });
+
+  it('flags an SQL statement literal outside an adapter', () => {
+    expect(violationsOf({ text: "const sql = 'SELECT id FROM boxes';" })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'SELECT' },
+    ]);
+    expect(violationsOf({ text: 'const sql = `INSERT INTO boxes ${columns}`;' }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'DELETE FROM facts';" }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'UPDATE facts SET status = ?';" }).length).toBe(1);
+    expect(violationsOf({ text: 'const sql = `id IN (SELECT id FROM sources)`;' }).length).toBe(1);
+  });
+
+  it('flags a database type or API reference outside an adapter', () => {
+    expect(violationsOf({ text: 'function open(database: D1Database): void {}' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'D1Database' },
+    ]);
+    expect(violationsOf({ text: 'const storage = object.storage.sql;' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: '.storage.sql' },
+    ]);
+    expect(violationsOf({ text: 'const statement = database.prepare(query);' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: '.prepare(' },
+    ]);
+  });
+
+  it('lets a composition root name the binding type but not query', () => {
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const database: D1Database = env.DB;' })).toEqual([]);
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: "const sql = 'SELECT 1';" }).length).toBe(1);
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const statement = database.prepare(query);' }).length).toBe(1);
+  });
+
+  it('exempts adapter folders and libs adapter packages', () => {
+    expect(violationsOf({ file: 'apps/server/src/adapters/d1.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+    expect(
+      violationsOf({ file: `${ADAPTER_PACKAGE}/src/boxes.ts`, adapterDirectories: [ADAPTER_PACKAGE], text: "const sql = 'SELECT 1';" }),
+    ).toEqual([]);
+  });
+
+  it('does not exempt an app package that holds the adapter role', () => {
+    expect(
+      violationsOf({ file: 'apps/server/scripts/cutover.ts', adapterDirectories: ['apps/server'], text: "const sql = 'SELECT 1';" }).length,
+    ).toBe(1);
+  });
+
+  it('ignores imports and ordinary words', () => {
+    expect(violationsOf({ text: "import type { SqlDatabase } from '@akasha/core';" })).toEqual([]);
+    expect(violationsOf({ text: "const label = 'Select a box';" })).toEqual([]);
   });
 });

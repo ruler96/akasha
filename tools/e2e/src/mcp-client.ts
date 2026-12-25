@@ -8,10 +8,9 @@ import {
   UNTRUSTED_OPENING_TAG,
   UNTRUSTED_TAG_END,
 } from './constants';
+import type { ProtocolResponse } from './types/mcp-client.types';
 
 const MCP_ROUTE = '/mcp';
-
-type ProtocolResponse = { result: { isError?: boolean; content: { text: string }[] } };
 
 async function protocolBodyOf({ response }: { response: Response }): Promise<ProtocolResponse> {
   const text = await response.text();

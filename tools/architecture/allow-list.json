@@ -113,13 +113,6 @@
     "removedBy": "L6"
   },
   {
-    "file": "tools/cli/docker/scenarios.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
     "file": "libs/media-preparer/src/adapters/media-preparer.ts",
     "rule": "locale",
     "detail": "en",

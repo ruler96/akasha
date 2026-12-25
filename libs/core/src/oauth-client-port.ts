@@ -1,4 +1,4 @@
-import type { Fetcher } from './fetcher';
+import type { Fetcher } from './fetcher-port';
 
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
 

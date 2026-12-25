@@ -8,6 +8,7 @@ import {
   chunkKindResponseSchema,
   edgeResponseSchema,
   firstFieldOf,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   type ChunkEdgeExtraction,
   type ChunkEdgeExtractor,
   type ChunkKindJudge,
@@ -24,7 +25,6 @@ import {
   OPENROUTER_EDGE_MODEL,
   OPENROUTER_EDGE_REQUEST_TIMEOUT_MILLISECONDS,
   OPENROUTER_JUDGE_MAX_TOKENS,
-  OPENROUTER_RATE_LIMITED_STATUS,
   OPENROUTER_TIMEOUT_ERROR_NAMES,
   OPENROUTER_UNAUTHORIZED_STATUSES,
   ROOT_INVALID_PATH,
@@ -120,7 +120,7 @@ async function singleCompletionOf(input: OpenRouterCallInput): Promise<OpenRoute
   } catch (error) {
     return unpaidFailureOf({ reason: failureReasonOfError({ error }) });
   }
-  if (response.status === OPENROUTER_RATE_LIMITED_STATUS) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.RateLimited });
+  if (response.status === HTTP_TOO_MANY_REQUESTS_STATUS_CODE) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.RateLimited });
   if (OPENROUTER_UNAUTHORIZED_STATUSES.includes(response.status))
     return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unauthorized });
   if (!response.ok) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unavailable });
