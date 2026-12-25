@@ -2106,6 +2106,7 @@ export function contractSuiteViolationsOf({
   const contractTexts = sources.filter(({ file }) => isContractSuiteFile({ file })).map(({ text }) => text);
   return sources
     .filter(({ file, text }) => isContractCandidate({ file, text, portTypeNames }))
+    .filter(({ file }) => !TYPES_FOLDER_PATTERN.test(file))
     .filter(({ file }) => !CONTRACT_SUITE_EXCLUSIONS.some((exclusion) => exclusion.file === file))
     .filter(({ file }) => !contractTexts.some((text) => text.includes(`/${basenameOf({ file })}'`)))
     .map(({ file }) => ({ file, rule: Rule.ContractSuite, detail: NO_CONTRACT_SUITE_DETAIL }));

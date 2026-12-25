@@ -2854,6 +2854,11 @@ describe('contract suite rule', () => {
     ]);
   });
 
+  it('skips a type-only file in a types folder even when its name starts with fake', () => {
+    const sources = sourcesOf({ 'tools/recall-eval/src/types/fake-mcp.types.ts': 'export type FakeMcpOptions = { port: number };' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
   it('passes a fake whose contract suite imports it', () => {
     const sources = sourcesOf({
       'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
