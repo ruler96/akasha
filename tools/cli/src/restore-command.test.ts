@@ -144,8 +144,6 @@ async function executeRestore({ server, dryRun = false }: { server: FakeImportSe
   if (dryRun) return report;
   return runRestore({
     lock: PASS_THROUGH_LOCK,
-    session: SESSION,
-    fetcher: server.fetcher,
     brain: server.brain,
     preparation,
     state,

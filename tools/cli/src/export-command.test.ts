@@ -136,8 +136,6 @@ async function filesUnder({ directory }: { directory: string }): Promise<string[
 async function exportBrain({ force = false }: { force?: boolean } = {}): Promise<Manifest> {
   const server = createFakeServer({});
   return runExport({
-    session: SESSION,
-    fetcher: server.fetcher,
     brain: server.brain,
     directory: target,
     fileSystem,
@@ -161,8 +159,6 @@ async function runUntilRequest({ requestNumber, resume }: { requestNumber: numbe
   });
   await expect(
     runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain: failsOnRequest,
       directory: target,
       fileSystem,
@@ -262,8 +258,6 @@ describe('akasha export', () => {
     const records = [...FAKE_RECORDS, preparation, rendition];
     const server = createFakeServer({ records });
     const manifest = await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain: server.brain,
       directory: target,
       fileSystem,
@@ -281,8 +275,6 @@ describe('akasha export', () => {
   it('pages through the server with the cursor it was given', async () => {
     const server = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain: server.brain,
       directory: target,
       fileSystem,
@@ -327,8 +319,6 @@ describe('akasha export', () => {
     const server = createFakeServer({ announced: [...FAKE_RECORDS, ...FAKE_RECORDS] });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: server.fetcher,
         brain: server.brain,
         directory: target,
         fileSystem,
@@ -347,8 +337,6 @@ describe('akasha export', () => {
     expect(await listNamesOf({ path: workspace })).toEqual([PARTIAL_NAME]);
     const resumed = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: resumed.fetcher,
       brain: resumed.brain,
       directory: target,
       fileSystem,
@@ -367,8 +355,6 @@ describe('akasha export', () => {
     await runUntilRequest({ requestNumber: 2, resume: false });
     const fresh = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: fresh.fetcher,
       brain: fresh.brain,
       directory: target,
       fileSystem,
@@ -388,8 +374,6 @@ describe('akasha export', () => {
     await runUntilRequest({ requestNumber: 2, resume: true });
     const resumed = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: resumed.fetcher,
       brain: resumed.brain,
       directory: target,
       fileSystem,
@@ -406,8 +390,6 @@ describe('akasha export', () => {
     await runUntilRequest({ requestNumber: 4, resume: false });
     const resumed = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: resumed.fetcher,
       brain: resumed.brain,
       directory: target,
       fileSystem,
@@ -426,8 +408,6 @@ describe('akasha export', () => {
     await appendTextOf({ path: join(workspace, PARTIAL_NAME), text: '{"records":[{"sha256":"secret-note-text"}]}\n' });
     const server = createFakeServer({});
     const error = await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain: server.brain,
       directory: target,
       fileSystem,
@@ -448,8 +428,6 @@ describe('akasha export', () => {
     );
     const server = createFakeServer({ records });
     await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain: server.brain,
       directory: target,
       fileSystem,
@@ -473,8 +451,6 @@ describe('akasha export', () => {
     const updates: ProgressState[] = [];
     const server = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain: server.brain,
       directory: target,
       fileSystem,
@@ -493,8 +469,6 @@ describe('akasha export', () => {
     const updates: ProgressState[] = [];
     const server = createFakeServer({});
     await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain: server.brain,
       directory: target,
       fileSystem,
@@ -515,8 +489,6 @@ describe('akasha export', () => {
     const server = createFakeServer({ records, announced });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: server.fetcher,
         brain: server.brain,
         directory: target,
         fileSystem,
@@ -536,8 +508,6 @@ describe('akasha export', () => {
     const server = createFakeServer({ records });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: server.fetcher,
         brain: server.brain,
         directory: target,
         fileSystem,
@@ -562,8 +532,6 @@ describe('akasha export', () => {
     const server = createFakeServer({ records: [...FAKE_RECORDS, media] });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: server.fetcher,
         brain: server.brain,
         directory: target,
         fileSystem,
@@ -585,8 +553,6 @@ describe('akasha export', () => {
     });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: createFakeServer({}).fetcher,
         brain: refusing,
         directory: target,
         fileSystem,
@@ -607,8 +573,6 @@ describe('akasha export', () => {
     });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: async () => new Response('secret detail', { status: 401 }),
         brain: rejecting,
         directory: target,
         fileSystem,
@@ -672,8 +636,6 @@ describe('akasha export reads split sources back and adapts an oversized page', 
     );
     const server = createFakeServer({ records, announced: FAKE_RECORDS });
     await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain: server.brain,
       directory: target,
       fileSystem,
@@ -704,8 +666,6 @@ describe('akasha export reads split sources back and adapts an oversized page', 
       },
     });
     const manifest = await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain,
       directory: target,
       fileSystem,
@@ -747,8 +707,6 @@ describe('akasha export reads split sources back and adapts an oversized page', 
     });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: server.fetcher,
         brain: failsOnSecondPage,
         directory: target,
         fileSystem,
@@ -760,8 +718,6 @@ describe('akasha export reads split sources back and adapts an oversized page', 
       }),
     ).rejects.toThrow('connection reset');
     await runExport({
-      session: SESSION,
-      fetcher: server.fetcher,
       brain: server.brain,
       directory: target,
       fileSystem,

@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import type { FileSystem } from '@akasha/core';
 import { DECISION_RECORD_TEMPLATE_NAME } from './constants';
 import { captureOf } from './documents';
 import type { DecisionRecordIndexRow } from './types/decision-records.types';
@@ -9,8 +9,9 @@ const STATUS_KIND_PATTERN = /^(\w+)/;
 const STATUS_LINE_PREFIX = '- Status: ';
 const INDEX_STATUS_CELL = 3;
 
-export function decisionRecordNumbersOf({ directory }: { directory: string }): string[] {
-  return readdirSync(directory).flatMap((name) => {
+export async function decisionRecordNumbersOf({ fileSystem, directory }: { fileSystem: FileSystem; directory: string }): Promise<string[]> {
+  const names = await fileSystem.listNames({ path: directory });
+  return names.flatMap((name) => {
     const number = captureOf({ pattern: RECORD_FILE_PATTERN, text: name });
     if (number === null || name === DECISION_RECORD_TEMPLATE_NAME) return [];
     return [number];

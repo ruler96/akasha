@@ -117,8 +117,6 @@ export async function planRestore({
 }
 
 export async function runRestore({
-  session,
-  fetcher,
   brain,
   preparation,
   state,
@@ -129,8 +127,6 @@ export async function runRestore({
   lock,
   fileSystem,
 }: {
-  session: Session;
-  fetcher: Fetcher;
   brain: BrainConnection;
   preparation: RestorePreparation;
   state: ImportState;
@@ -142,7 +138,7 @@ export async function runRestore({
   fileSystem: FileSystem;
 }): Promise<RestoreReport> {
   const pendingFiles = preparation.files.filter((file) => !state.uploadedMedia.includes(file.sha256));
-  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits, progress, lock, fileSystem });
+  const uploaded = await uploadFiles({ media: brain.media, files: pendingFiles, state, statePath, limits, progress, lock, fileSystem });
   const isRestarting = uploaded.restoreRefused;
   const restarted: ImportState = isRestarting
     ? { ...uploaded, completed: uploaded.completed.filter((key) => !key.startsWith(RESTORE_BATCH_KEY_PREFIX)), restoreRefused: false }

@@ -9,6 +9,7 @@ import {
   REGISTERED_PROCESSOR_HOSTS,
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
+import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
 
 export enum Rule {
   Import = 'import',
@@ -461,17 +462,52 @@ export function compositionRootsOf({
   return [...new Set(roots)].sort();
 }
 
+const TYPES_SUBPATH = 'types';
+
+export function typesSpecifiersOf({ manifests }: { manifests: ManifestEntry[] }): string[] {
+  return manifests.flatMap(({ file, text }) => {
+    const { name, exports: exportsField } = JSON.parse(text) as { name: string; exports?: Record<string, string> };
+    if (exportsField === undefined) return [];
+    const target = exportsField[`./${TYPES_SUBPATH}`];
+    if (target === undefined) return [];
+    const targetFile = posix.normalize(posix.join(dirname(file), target));
+    if (!TYPES_FOLDER_PATTERN.test(targetFile) || !targetFile.endsWith(TYPES_FILE_SUFFIX)) return [];
+    return [`${name}/${TYPES_SUBPATH}`];
+  });
+}
+
+function isTypeOnlyTypesImport({
+  file,
+  text,
+  specifier,
+  typesSpecifiers,
+}: {
+  file: string;
+  text: string;
+  specifier: string;
+  typesSpecifiers: string[];
+}): boolean {
+  return typesSpecifiers.includes(specifier) && !valueModuleSpecifiersOf({ file, text }).includes(specifier);
+}
+
 export function deepImportViolationsOf({
   file,
   text,
   compositionRoots,
+  typesSpecifiers = [],
 }: {
   file: string;
   text: string;
   compositionRoots: string[];
+  typesSpecifiers?: string[];
 }): Violation[] {
   return moduleSpecifiersOf({ file, text })
-    .filter((specifier) => isDeepWorkspaceImport({ specifier }) && !isAllowedDeepImport({ file, specifier, compositionRoots }))
+    .filter(
+      (specifier) =>
+        isDeepWorkspaceImport({ specifier }) &&
+        !isAllowedDeepImport({ file, specifier, compositionRoots }) &&
+        !isTypeOnlyTypesImport({ file, text, specifier, typesSpecifiers }),
+    )
     .map((specifier) => ({ file, rule: Rule.DeepImportAdaptersOnly, detail: specifier }));
 }
 
@@ -943,14 +979,15 @@ export function hostViolationsOf({ file, text }: { file: string; text: string })
       .filter((host) => !ownHosts.includes(host))
       .map((detail) => ({ file, rule: Rule.Host, detail }));
   }
-  const isHostScope = HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
+  const isHostScope =
+    HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file) && !ADAPTERS_IN_PATH_PATTERN.test(file);
   if (!isHostScope) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => sourceHostsOf({ node }))
     .map((detail) => ({ file, rule: Rule.Host, detail }));
 }
 
-const VENDOR_HOST_LIST_FILES = ['libs/processors/src/external-processors.ts', 'libs/processors/src/verifier-url.ts'];
+const VENDOR_HOST_LIST_FILES = ['libs/processors/src/external-processors.ts'];
 const VENDOR_HOST_DETAIL = 'registered vendor host outside an adapter';
 
 export function vendorHostViolationsOf({
@@ -1030,13 +1067,26 @@ function isAllowedPackage({ name, allowed }: { name: string; allowed: string[] }
   return name.startsWith(WORKSPACE_SCOPE) || allowed.includes(name);
 }
 
-function moduleSpecifiersOf({ file, text }: { file: string; text: string }): string[] {
+type ModuleSpecifierDeclaration = { specifier: string; isTypeOnly: boolean };
+
+function moduleSpecifierDeclarationsOf({ file, text }: { file: string; text: string }): ModuleSpecifierDeclaration[] {
   return descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => {
-    if (ts.isCallExpression(node)) return dynamicImportOf({ call: node });
+    if (ts.isCallExpression(node)) return dynamicImportOf({ call: node }).map((specifier) => ({ specifier, isTypeOnly: false }));
     if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return [];
     if (node.moduleSpecifier === undefined || !ts.isStringLiteral(node.moduleSpecifier)) return [];
-    return [node.moduleSpecifier.text];
+    const isTypeOnly = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly === true : node.isTypeOnly;
+    return [{ specifier: node.moduleSpecifier.text, isTypeOnly }];
   });
+}
+
+function moduleSpecifiersOf({ file, text }: { file: string; text: string }): string[] {
+  return moduleSpecifierDeclarationsOf({ file, text }).map(({ specifier }) => specifier);
+}
+
+function valueModuleSpecifiersOf({ file, text }: { file: string; text: string }): string[] {
+  return moduleSpecifierDeclarationsOf({ file, text })
+    .filter(({ isTypeOnly }) => !isTypeOnly)
+    .map(({ specifier }) => specifier);
 }
 
 function dynamicImportOf({ call }: { call: ts.CallExpression }): string[] {
@@ -1895,7 +1945,7 @@ function adapterContentViolationsOf({
     .map(() => ({ file, rule: Rule.AdapterPromptContent, detail: ADAPTER_CONTENT_DETAIL }));
 }
 
-const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e)\/types\//;
+const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e|test-support)\/types\//;
 const TYPES_FILE_SUFFIX = '.types.ts';
 const PORT_FILE_SUFFIX = '-port.ts';
 const DECLARATION_FILE_SUFFIX = '.d.ts';
@@ -1978,7 +2028,6 @@ function isPromptFile({ file }: { file: string }): boolean {
 }
 
 const LOCALE_MODULE = 'libs/core/src/locale.ts';
-const UTC_LITERAL = 'UTC';
 const BROWSER_LOCALE_PATTERN = /^[a-z]{2,3}-[A-Z]{2}$/;
 const IANA_ZONE_PATTERN = /^[A-Z][a-z]+\/[A-Z][A-Za-z_]+$/;
 const LOCALE_METHOD_NAMES: string[] = Object.values(LocaleMethod);
@@ -1988,7 +2037,7 @@ function isLocaleScope({ file }: { file: string }): boolean {
 }
 
 function isLocaleLiteral({ value }: { value: string }): boolean {
-  return value === UTC_LITERAL || BROWSER_LOCALE_PATTERN.test(value) || IANA_ZONE_PATTERN.test(value);
+  return value === DEFAULT_TIME_ZONE || BROWSER_LOCALE_PATTERN.test(value) || IANA_ZONE_PATTERN.test(value);
 }
 
 function localeArgumentIndexOf({ methodName }: { methodName: string }): number {
@@ -2155,6 +2204,7 @@ export function checkRepository({ root }: { root: string }): Report {
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
   });
   const adapterDirectories = adapterDirectoriesOf({ manifests });
+  const typesSpecifiers = typesSpecifiersOf({ manifests });
   const siblingHelpers = siblingHelperNamesOf({ sources, domainPortNames });
   const violations = [
     ...helperImportViolationsOf({ sources, domainPortNames }),
@@ -2187,6 +2237,7 @@ export function checkRepository({ root }: { root: string }): Report {
           siblingHelpers,
           compositionRoots,
           durableObjectClassNames,
+          typesSpecifiers,
         }),
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
@@ -2222,6 +2273,7 @@ function typeScriptViolationsOf({
   siblingHelpers,
   compositionRoots,
   durableObjectClassNames,
+  typesSpecifiers,
 }: {
   file: string;
   text: string;
@@ -2235,11 +2287,12 @@ function typeScriptViolationsOf({
   siblingHelpers: Map<string, string[]>;
   durableObjectClassNames: string[];
   compositionRoots: string[];
+  typesSpecifiers: string[];
 }): Violation[] {
   const siblingHelperNames = helperNamesForFile({ file, siblingHelpers });
   return [
     ...importViolationsOf({ file, text, packageDirs }),
-    ...deepImportViolationsOf({ file, text, compositionRoots }),
+    ...deepImportViolationsOf({ file, text, compositionRoots, typesSpecifiers }),
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),

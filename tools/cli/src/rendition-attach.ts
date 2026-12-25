@@ -1,4 +1,4 @@
-import { AttachmentOutcome, Tool, type BrainConnection, type Fetcher, type FileSystem } from '@akasha/core';
+import { AttachmentOutcome, Tool, type BrainConnection, type FileSystem, type MediaTransferPort } from '@akasha/core';
 import { z } from 'zod';
 import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
 import { MediaToolFailedError, PDF_FIRST_PAGE, type MediaPreparer } from '@akasha/media-preparer';
@@ -56,8 +56,7 @@ function uniqueOriginalsOf({ works, state }: { works: AttachWork[]; state: Impor
 }
 
 async function renditionsOfOriginal({
-  session,
-  fetcher,
+  media,
   file,
   state,
   statePath,
@@ -68,8 +67,7 @@ async function renditionsOfOriginal({
   fileSystem,
   temporaryParent,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  media: MediaTransferPort;
   file: MediaFile;
   state: ImportState;
   statePath: string;
@@ -92,7 +90,7 @@ async function renditionsOfOriginal({
       fromPage: PDF_FIRST_PAGE,
     });
     const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ fileSystem, path, mime })));
-    const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits, progress, lock, fileSystem });
+    const uploaded = await uploadFiles({ media, files: described, state, statePath, limits, progress, lock, fileSystem });
     const records: RenditionRecord[] = described.map(({ sha256, mime }) => ({ sha256, mime }));
     const next = withRenditions({ state: uploaded, sha256: file.sha256, renditions: records });
     await saveState({ lock, path: statePath, state: next, fileSystem });
@@ -134,8 +132,6 @@ async function attachResultsOf({ brain, attachments }: { brain: BrainConnection;
 }
 
 export async function attachRenditions({
-  session,
-  fetcher,
   brain,
   works,
   state,
@@ -147,8 +143,6 @@ export async function attachRenditions({
   fileSystem,
   temporaryParent,
 }: {
-  session: Session;
-  fetcher: Fetcher;
   brain: BrainConnection;
   works: AttachWork[];
   state: ImportState;
@@ -165,8 +159,7 @@ export async function attachRenditions({
     async (previous, file, index) => {
       const current = await previous;
       const { state: next, failure } = await renditionsOfOriginal({
-        session,
-        fetcher,
+        media: brain.media,
         file,
         state: current.state,
         statePath,

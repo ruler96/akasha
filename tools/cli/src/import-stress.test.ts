@@ -1,4 +1,5 @@
 import type { Fetcher } from '@akasha/client';
+import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -14,9 +15,9 @@ import {
   WriteDisposition,
   type FileSystem,
   type BrainConnection,
+  MediaMime,
 } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MediaMime } from '@akasha/media-preparer';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { createFakeMediaPreparer } from '../test/fakes/fake-media-preparer';
 import { ImportSourceKind, planImport, prepareImport, runImport, statePathOf } from './import-command';
@@ -27,8 +28,6 @@ import { SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { SILENT_PROGRESS } from './progress';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
-
-const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const ITEM_COUNT = 3_000;
 const SLOW_ITEM_COUNT = 500;
 const SLOW_DELAY_MILLISECONDS = 30;
@@ -75,6 +74,8 @@ function lineOf({ reference, text, extra = {} }: { reference: string; text: stri
   });
 }
 
+const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
+
 function secondsOf({ startedAt }: { startedAt: number }): number {
   return (performance.now() - startedAt) / MILLISECONDS_PER_SECOND;
 }
@@ -100,8 +101,6 @@ async function runPlan({
   });
   return runImport({
     lock: PASS_THROUGH_LOCK,
-    session: SESSION,
-    fetcher,
     brain,
     preparation,
     plan,
@@ -195,7 +194,10 @@ describe('stress: plans, slow servers and big files', () => {
       const measured = readLengthsRecordingOf({ fileSystem });
       fileSystem = measured.fileSystem;
       const startedAt = performance.now();
-      const report = await runPlan({ fetcher: streamed.fetcher, brain: base.brain });
+      const report = await runPlan({
+        fetcher: streamed.fetcher,
+        brain: { ...base.brain, media: brainConnectionOf({ session: SESSION, fetcher: streamed.fetcher }).media },
+      });
       const seconds = secondsOf({ startedAt });
       console.info(`multipart upload of ${LARGE_FILE_BYTES} bytes: ${seconds.toFixed(2)} s`);
       expect(report).toMatchObject({ created: 1, failures: [], mediaToUpload: 1 });

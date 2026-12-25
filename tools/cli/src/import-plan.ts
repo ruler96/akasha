@@ -10,9 +10,9 @@ import {
   SymlinkPolicy,
   type FileSystem,
   type RecordDigestPort,
+  MediaMime,
 } from '@akasha/core';
 import { z } from 'zod';
-import { MediaMime } from '@akasha/media-preparer';
 import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, JsonFileExtension } from './constants';
 import { describeMediaFile, describeMemoryFile } from './media-file';
 import type { MediaFile } from './types/media-file.types';

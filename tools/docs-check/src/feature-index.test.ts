@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FEATURES_DIRECTORY, FEATURES_INDEX_FILE, REPOSITORY_ROOT } from './constants';
@@ -34,8 +35,8 @@ describe('feature index', () => {
 });
 
 describe('feature index in the repository', () => {
-  it('has exactly one row per feature folder and no row without a folder', () => {
-    const folders = featureFolderNamesOf({ directory: join(REPOSITORY_ROOT, FEATURES_DIRECTORY) });
+  it('has exactly one row per feature folder and no row without a folder', async () => {
+    const folders = await featureFolderNamesOf({ fileSystem: nodeFileSystemOf(), directory: join(REPOSITORY_ROOT, FEATURES_DIRECTORY) });
     const indexText = readFileSync(join(REPOSITORY_ROOT, FEATURES_INDEX_FILE), 'utf8');
     expect(featureIndexProblemsOf({ folders, indexFolders: featureIndexFoldersOf({ text: indexText }) })).toEqual([]);
   });
