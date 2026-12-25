@@ -1,4 +1,4 @@
-import type { GoldItem } from '@akasha/core';
+import type { Clock, GoldItem } from '@akasha/core';
 import { BenchmarkStrategy, ZERO_COST_USD } from './constants';
 import type { ClassificationResult } from './classification';
 import { toInputItem } from './input';
@@ -27,10 +27,10 @@ export type RulesBaselineReport = {
   predictions: ClassificationResult[];
 };
 
-export function buildRulesBaselineReport({ golds }: { golds: GoldItem[] }): RulesBaselineReport {
-  const startedAt = performance.now();
+export function buildRulesBaselineReport({ golds, clock }: { golds: GoldItem[]; clock: Clock }): RulesBaselineReport {
+  const startedAt = clock.now();
   const predictions = golds.map((gold) => classifyByRules({ item: toInputItem({ item: gold }) }));
-  const totalDurationMs = performance.now() - startedAt;
+  const totalDurationMs = clock.now() - startedAt;
   return {
     strategy: BenchmarkStrategy.Rules,
     model: null,

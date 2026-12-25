@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { JUDGED_CHUNK_KINDS } from '../src/constants';
-import { chunkKindPromptOf } from '../src/edge-extraction.prompt';
+import { chunkKindPromptOf } from '../src/prompts/edge-extraction.prompt';
 import { CHUNK_KIND_RESPONSE_JSON_SCHEMA } from '../src/edge-response-json-schemas';
 import type { ChunkKindJudge } from '../src/edge-extractor-port';
 import { isEdgeExtractionFailure } from '../src/edge-extractor-port';
