@@ -1,5 +1,5 @@
 import { testWorker } from './adapters/test-worker';
-import type { Fetcher } from '@akasha/client';
+import { type Fetcher, oauthClientOf } from '@akasha/client';
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
@@ -25,7 +25,14 @@ describe('CLI session against the worker', () => {
     const keychain = createFakeKeychain();
     const credentials = { url: ORIGIN_ADDRESS, clientId, refreshToken: issuedRefreshToken };
     keychain.items.set(HOST, credentials);
-    await authorizedSession({ credentials, keychain, lock: passThroughLock, fetcher: workerFetcher, clock: () => 0 });
+    await authorizedSession({
+      credentials,
+      keychain,
+      lock: passThroughLock,
+      oauthClient: oauthClientOf(),
+      fetcher: workerFetcher,
+      clock: () => 0,
+    });
     const reuse = await refreshToken({ clientId, refreshToken: issuedRefreshToken });
     expect(reuse.status).toBe(STATUS_BAD_REQUEST);
   });
