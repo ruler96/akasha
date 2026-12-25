@@ -1,7 +1,8 @@
 import { LocaleSource, PORTUGUESE_LOCALE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createFakeStatusBrain } from '../test/fakes/fake-auth-server';
-import { fetchWhoami, parseWhoamiCommandLine, whoamiLines, whoamiOf } from './whoami-command';
+import { parseWhoamiCommandLine, whoamiLines } from './whoami-command';
+import { fetchWhoami, whoamiOf } from '@akasha/core';
 
 describe('whoami', () => {
   it('calls the status tool through the brain and summarises role, scope and counts', async () => {

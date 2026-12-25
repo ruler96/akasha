@@ -1,10 +1,10 @@
 import { SymlinkPolicy, WriteDisposition, type FileSystem, FILE_MODE } from '@akasha/core';
 import { z } from 'zod';
 import { STATE_INDENT, STATE_SEPARATOR } from './constants';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
 import { boxMoveSchema } from './import-floor';
 import { multipartProgressSchema, type MultipartProgress } from './media-client';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 
 export type ImportState = z.infer<typeof stateSchema>;
 

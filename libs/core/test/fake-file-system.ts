@@ -1,4 +1,5 @@
-import { DigestAlgorithm, FileEntryKind, WriteDisposition, type FileEntry, type FileSystem } from '../src/file-system';
+import { DigestAlgorithm, FileEntryKind, WriteDisposition, type FileSystem } from '../src/file-system';
+import type { FileEntry } from '../src/types/file-system.types';
 
 const ROOT_DIRECTORY = '/';
 const TEMPORARY_PARENT = ROOT_DIRECTORY;
@@ -110,6 +111,7 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
       requireDirectory({ directories, path });
       return { size: 0, modifiedMilliseconds: clock() };
     },
+    existsOf: async ({ path }) => files.has(path) || directories.has(path),
     writeText: async ({ path, text, mode, disposition }) => storeBytes({ path, bytes: ENCODER.encode(text), mode, disposition }),
     writeBytes: async ({ path, bytes, mode, disposition }) => storeBytes({ path, bytes, mode, disposition }),
     setMode: async ({ path, mode }) => {

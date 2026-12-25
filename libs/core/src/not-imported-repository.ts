@@ -1,17 +1,7 @@
-import type { GrantScope } from './boxes';
+import type { NotImportedRow } from './types/not-imported-repository.types';
+import type { GrantScope } from './types/boxes.types';
 import type { Domain, Sensitivity } from './contract';
-import type { AuditEntry } from './audit-log';
-
-export type NotImportedRow = {
-  box: string;
-  name: string;
-  mime: string;
-  size: number;
-  reason: string;
-  detail: string | null;
-  sha256: string;
-  recordedAt: string;
-};
+import type { AuditEntry } from './types/audit-log.types';
 
 type NotImportedRecord = {
   boxId: number;

@@ -1,4 +1,4 @@
-import type { BoxScope } from './boxes';
+import type { BoxScope } from './types/boxes.types';
 import { SEARCH_PASSAGE_ROWS_PER_TERM, SEARCH_PASSAGE_SPAN_CHARACTERS } from './constants';
 import { SearchKind } from './graph-enums';
 import type { LexicalIndex, PassagePositionRow } from './lexical-index-port';

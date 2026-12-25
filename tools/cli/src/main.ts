@@ -1,4 +1,6 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
+import { createProcessLock } from './adapters/session-lock-adapter';
+import { createProcessSessionLog } from './adapters/session-log-adapter';
 import { systemClock, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
@@ -8,9 +10,18 @@ import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG } from './constants';
-import { nodeEnvironmentOf, nodeHomeDirectoryOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
+import {
+  nodeEnvironmentOf,
+  nodeFetcher,
+  nodeHomeDirectoryOf,
+  nodeRepeatOf,
+  nodePauseOf,
+  nodeRetryAdapters,
+} from './adapters/node-adapters';
+import { providerFetcherOf } from '@akasha/client';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
-import { dispatchCommand, type CommandDependencies } from './command-dispatch';
+import { dispatchCommand } from './command-dispatch';
+import type { CommandDependencies } from './types/command-dispatch.types';
 import { failureOutputOf } from './command-failure';
 import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
@@ -30,6 +41,10 @@ const keychain = createKeychain({
   service: keychainServiceOfEnvironment({ environment }),
 });
 
+const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
+const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
+const newProviderFetcher = () => providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() });
+
 const dependencies: CommandDependencies = {
   clock,
   random,
@@ -38,6 +53,9 @@ const dependencies: CommandDependencies = {
   fileSystem,
   homeDirectory,
   connectBrain,
+  lock: processLock,
+  attempts: processSessionLog,
+  newProviderFetcher,
   digest: recordDigest,
   startCallback: startCallbackServer,
   temporaryParent,

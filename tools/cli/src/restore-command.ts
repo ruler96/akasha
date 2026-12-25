@@ -19,14 +19,14 @@ import {
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { CommandFailure } from './command-failure';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
 import { loadState, saveState, type ImportState } from './import-state';
 import { filePathOf, MediaLocationKind, type MediaFile } from './media-file';
 import type { MediaLimits } from './media-client';
 import { uploadFiles } from './media-upload';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 
 export type RestorePreparation = {
   format: ExportFormat | undefined;
@@ -132,8 +132,6 @@ export async function planRestore({
 }
 
 export async function runRestore({
-  session,
-  fetcher,
   brain,
   preparation,
   state,
@@ -144,8 +142,6 @@ export async function runRestore({
   lock,
   fileSystem,
 }: {
-  session: Session;
-  fetcher: Fetcher;
   brain: BrainConnection;
   preparation: RestorePreparation;
   state: ImportState;
@@ -157,7 +153,7 @@ export async function runRestore({
   fileSystem: FileSystem;
 }): Promise<RestoreReport> {
   const pendingFiles = preparation.files.filter((file) => !state.uploadedMedia.includes(file.sha256));
-  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits, progress, lock, fileSystem });
+  const uploaded = await uploadFiles({ media: brain.media, files: pendingFiles, state, statePath, limits, progress, lock, fileSystem });
   const isRestarting = uploaded.restoreRefused;
   const restarted: ImportState = isRestarting
     ? { ...uploaded, completed: uploaded.completed.filter((key) => !key.startsWith(RESTORE_BATCH_KEY_PREFIX)), restoreRefused: false }
