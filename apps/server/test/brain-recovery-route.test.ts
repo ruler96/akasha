@@ -1,10 +1,11 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { testEnvironment } from './adapters/test-worker';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS, obtainToken } from './client';
 import { BRAIN_RECOVERY_ROUTE, BRAIN_RESTART_REASON } from '../src/constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMethod, HttpStatus } from '../src/enums';
-import { serverPortsOf, serverRecordDigest } from '../src/index';
+import { serverPortsOf } from '../src/index';
 import { handleBrainRecoveryOperator } from '../src/brain-recovery-route';
 import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
 import type { RecoveryBrain, RecoveryEvents } from '../src/brain-recovery';
@@ -104,7 +105,7 @@ async function callRoute({
   events?: RecoveryEvents;
 }): Promise<Response> {
   return handleBrainRecoveryOperator({
-    digest: serverRecordDigest,
+    digest: fakeRecordDigest,
     request: recoveryRequest({ body, token }),
     ports: fakePortsOf({ calls, behaviour, events, operatorToken: OPERATOR_TOKEN }),
     clock: systemClock,
@@ -149,7 +150,7 @@ describe('brain recovery route, authentication', () => {
     const owner = await createOwner();
     const calls = freshCalls();
     const response = await handleBrainRecoveryOperator({
-      digest: serverRecordDigest,
+      digest: fakeRecordDigest,
       request: recoveryRequest({ body: bookmarkBody({ owner }) }),
       ports: fakePortsOf({
         calls,
@@ -392,7 +393,7 @@ describe('brain recovery route, restore', () => {
   it('takes a real bookmark from the brain object of the owner', async () => {
     const owner = await createOwner();
     const response = await handleBrainRecoveryOperator({
-      digest: serverRecordDigest,
+      digest: fakeRecordDigest,
       request: recoveryRequest({ body: bookmarkBody({ owner }) }),
       ports: { ...serverPortsOf({ env: testEnvironment }), operatorToken: OPERATOR_TOKEN },
       clock: systemClock,

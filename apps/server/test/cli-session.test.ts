@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../src/index';
+import { fakeRecordDigest } from './fake-record-digest';
 import { testWorker } from './adapters/test-worker';
 import { type Fetcher, oauthClientOf } from '@akasha/client';
 import { brainConnectionOf } from './adapters/brain-connection';
@@ -38,7 +38,7 @@ async function signInThroughTheCli({ role }: { role: AgentRole }) {
     clientName: CLI_CLIENT_NAME,
     fetcher: workerFetcher,
   });
-  const { verifier, challenge } = await createCodeChallenge({ random: webCryptoRandom, digest: serverRecordDigest });
+  const { verifier, challenge } = await createCodeChallenge({ random: webCryptoRandom, digest: fakeRecordDigest });
   const address = oauthClientOf().authorizationAddress({
     origin: ORIGIN_ADDRESS,
     clientId,

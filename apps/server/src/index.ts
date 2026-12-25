@@ -108,7 +108,6 @@ import {
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
 export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
-export { serverRecordDigest } from './adapters/record-digest';
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
   const configuration = serverEnvironmentOf({ env }).configuration();

@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../src/index';
+import { fakeRecordDigest } from './fake-record-digest';
 import { describe, expect, it } from 'vitest';
 import {
   type ChunkEdgeExtractor,
@@ -172,7 +172,7 @@ async function runWith({
   sources?: ChunkEdgeSourceReader;
 }): Promise<string | null> {
   return runChunkEdgeSlice({
-    digest: serverRecordDigest,
+    digest: fakeRecordDigest,
     language: VerificationLanguage.Portuguese,
     judge: extractor,
     judgeIdentity: JUDGE_IDENTITY,
@@ -218,7 +218,7 @@ describe('chunk edge runner', () => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = memoryEdgeJobRepository();
       await edgeJobs.enqueueAll({
-        jobs: [jobOf(), { ...jobOf(), contentSha256: await serverRecordDigest.digestOf({ text: GROWN_TEXT }) }],
+        jobs: [jobOf(), { ...jobOf(), contentSha256: await fakeRecordDigest.digestOf({ text: GROWN_TEXT }) }],
       });
       await runWith({
         database,

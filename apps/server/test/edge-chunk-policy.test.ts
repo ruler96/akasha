@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../src/index';
+import { fakeRecordDigest } from './fake-record-digest';
 import {
   AgentRole,
   ChunkJudgmentStage,
@@ -184,7 +184,7 @@ async function runExtractionSlice(): Promise<number> {
     owner: primaryOwner(),
     work: async (database, storage, repositories) => {
       await runChunkEdgeSlice({
-        digest: serverRecordDigest,
+        digest: fakeRecordDigest,
         language: VerificationLanguage.Portuguese,
         judge: { identity: JUDGE_IDENTITY, judge: async () => ({ kind: ChunkKind.Code, costUsd: 0 }) },
         jobReservationUsd: EDGE_JOB_RESERVATION_USD,
@@ -198,7 +198,7 @@ async function runExtractionSlice(): Promise<number> {
         judgments: sqlChunkJudgmentRepository({ database }),
         unitOfWork: sqlUnitOfWork({ database }),
         judgmentPolicy: storedJudgmentPolicyOf({ storage }),
-        windowSha256Of: ({ text }) => serverRecordDigest.digestOf({ text }),
+        windowSha256Of: ({ text }) => fakeRecordDigest.digestOf({ text }),
         edgeJobs: repositories.edgeJobs,
         spendLedger: sqlSpendLedger({ database }),
         extractor: {

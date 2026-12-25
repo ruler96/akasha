@@ -1,5 +1,6 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { systemClock } from '@akasha/core';
-import { serverPortsOf, serverRecordDigest } from '../src/index';
+import { serverPortsOf } from '../src/index';
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS } from './client';
@@ -39,7 +40,7 @@ describe('operator route', () => {
   it('answers 404 to every request when no operator token is configured', async () => {
     const owner = await suspendedOwner();
     const response = await handleOwnerDeletionOperator({
-      digest: serverRecordDigest,
+      digest: fakeRecordDigest,
       timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
       request: operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Plan, confirmation: DISPLAY_NAME } }),
@@ -52,7 +53,7 @@ describe('operator route', () => {
   it('answers 404 when the configured operator token is empty, even to an empty bearer', async () => {
     const owner = await suspendedOwner();
     const response = await handleOwnerDeletionOperator({
-      digest: serverRecordDigest,
+      digest: fakeRecordDigest,
       timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
       request: new Request(ROUTE_URL, {

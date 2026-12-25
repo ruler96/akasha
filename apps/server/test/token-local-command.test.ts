@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../src/index';
+import { fakeRecordDigest } from './fake-record-digest';
 import { describe, expect, it } from 'vitest';
 import { systemClock, AgentRole } from '@akasha/core';
 import { systemPasskeyAuthenticator } from '@akasha/software-authenticator';
@@ -37,7 +37,7 @@ function portsWithStatements(statements: { statement: string; isRemote: boolean;
       },
     },
     random: testRandom,
-    digest: serverRecordDigest,
+    digest: fakeRecordDigest,
     clock: systemClock,
     authenticators: { create: systemPasskeyAuthenticator },
   };

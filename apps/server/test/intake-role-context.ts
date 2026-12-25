@@ -1,5 +1,6 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { edgeExtractionIdentityOf, serverRecordDigest } from '../src/index';
+import { edgeExtractionIdentityOf } from '../src/index';
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,
@@ -60,7 +61,7 @@ export function intakeRoleContextOf({
   sourceVerifier: Verifier;
 }): RoleContext {
   return {
-    digest: serverRecordDigest,
+    digest: fakeRecordDigest,
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,

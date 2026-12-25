@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../../src/index';
+import { fakeRecordDigest } from '../fake-record-digest';
 import {
   AgentRole,
   constantOwnerTimeZoneOf,
@@ -76,7 +76,7 @@ describe('lowering the edge extraction ceiling', () => {
       work: async (database, storage, repositories) => {
         const storedCeiling = await storage.get(OWNER_EDGE_CEILING_KEY);
         await runChunkEdgeSlice({
-          digest: serverRecordDigest,
+          digest: fakeRecordDigest,
           language: VerificationLanguage.Portuguese,
           judge: { identity: JUDGE_IDENTITY, judge: async () => ({ kind: ChunkKind.Other, costUsd: 1 }) },
           jobReservationUsd: EDGE_JOB_RESERVATION_USD,
@@ -90,7 +90,7 @@ describe('lowering the edge extraction ceiling', () => {
           judgments: sqlChunkJudgmentRepository({ database }),
           unitOfWork: sqlUnitOfWork({ database }),
           judgmentPolicy: storedJudgmentPolicyOf({ storage }),
-          windowSha256Of: ({ text }) => serverRecordDigest.digestOf({ text }),
+          windowSha256Of: ({ text }) => fakeRecordDigest.digestOf({ text }),
           edgeJobs: repositories.edgeJobs,
           spendLedger: sqlSpendLedger({ database }),
           extractor: {

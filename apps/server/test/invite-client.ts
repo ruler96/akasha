@@ -1,4 +1,4 @@
-import { serverRecordDigest } from '../src/index';
+import { fakeRecordDigest } from './fake-record-digest';
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
@@ -22,7 +22,7 @@ export async function seedInvite({
   expiresInSeconds: number;
 }): Promise<SeededInvite> {
   const token = generateInviteToken({ random: testRandom });
-  const tokenHash = await hashInviteToken({ digest: serverRecordDigest, token });
+  const tokenHash = await hashInviteToken({ digest: fakeRecordDigest, token });
   const now = Date.now();
   await testEnvironment.DIRECTORY.prepare(
     'INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
