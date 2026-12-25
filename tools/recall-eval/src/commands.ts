@@ -1,8 +1,7 @@
-import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
-import { ListenerLifetime, PortBinding, type FileSystem, type LoopbackListener } from '@akasha/core';
+import { ListenerLifetime, PortBinding, type Environment, type FileSystem, type LoopbackListener } from '@akasha/core';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { withRateLimitRetry } from '@akasha/client';
+import { withRateLimitRetry, type Fetcher, type RetryAdapters } from '@akasha/client';
 import { z } from 'zod';
 import { classifyFailures, scoreSchema, summarizeClassification } from './classify';
 import { ANSWERED_ARM, Command, PASSING_SCORE, SHOWN_RANK_CUTOFF } from './constants';
@@ -26,6 +25,8 @@ export const USAGE = [
 
 const EVAL_JSON_FILE = 'eval.json';
 const EVAL_MARKDOWN_FILE = 'eval.md';
+
+type Network = { environment: Environment; fetcher: Fetcher; retryAdapters: RetryAdapters };
 
 function required({ value }: { value: string | undefined }): string {
   if (value === undefined) throw new Error(USAGE);
@@ -55,7 +56,7 @@ async function goldCommand({ argv, fileSystem }: { argv: string[]; fileSystem: F
   return `questions ${gold.length}, gold sources mapped ${mapped}, unmapped ${unmapped}, questions without gold ${gold.filter((entry) => entry.goldSourceIds.length === 0).length}`;
 }
 
-async function searchCommand({ argv, fileSystem }: { argv: string[]; fileSystem: FileSystem }): Promise<string> {
+async function searchCommand({ argv, fileSystem, network }: { argv: string[]; fileSystem: FileSystem; network: Network }): Promise<string> {
   const { values } = parseArgs({
     args: argv,
     options: {
@@ -69,11 +70,11 @@ async function searchCommand({ argv, fileSystem }: { argv: string[]; fileSystem:
   const questions = await questionsOf({ fileSystem, paths: values.questions === undefined ? [] : values.questions });
   const gold = await readJsonLines({ fileSystem, path: resolve(required({ value: values.gold })), schema: goldSchema });
   const gateway = openGateway({
-    environment: process.env,
+    environment: network.environment,
     fileSystem,
     sessionPath: values.session === undefined ? null : resolve(values.session),
-    fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
-    clock: nodeRetryAdapters().clock,
+    fetcher: withRateLimitRetry({ ...network.retryAdapters, fetcher: network.fetcher }),
+    clock: network.retryAdapters.clock,
   });
   const report = await runSearchEval({ questions, gold, runner: createSearchRunner({ gateway }), strategies: BUILT_IN_STRATEGIES });
   const directory = resolve(required({ value: values.out }));
@@ -86,10 +87,12 @@ async function traceProxyCommand({
   argv,
   fileSystem,
   loopbackListener,
+  network,
 }: {
   argv: string[];
   fileSystem: FileSystem;
   loopbackListener: LoopbackListener;
+  network: Network;
 }): Promise<string> {
   const { values } = parseArgs({
     args: argv,
@@ -97,17 +100,17 @@ async function traceProxyCommand({
     strict: true,
   });
   const gateway = openGateway({
-    environment: process.env,
+    environment: network.environment,
     fileSystem,
     sessionPath: resolve(required({ value: values.session })),
-    fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
-    clock: nodeRetryAdapters().clock,
+    fetcher: withRateLimitRetry({ ...network.retryAdapters, fetcher: network.fetcher }),
+    clock: network.retryAdapters.clock,
   });
   const handler = createTraceProxy({
     fileSystem,
     gateway,
     logPath: resolve(required({ value: values.log })),
-    clock: nodeRetryAdapters().clock,
+    clock: network.retryAdapters.clock,
   });
   const port = z.coerce
     .number()
@@ -161,15 +164,17 @@ export async function runCommand({
   argv,
   fileSystem,
   loopbackListener,
+  network,
 }: {
   argv: string[];
   fileSystem: FileSystem;
   loopbackListener: LoopbackListener;
+  network: Network;
 }): Promise<string> {
   const [command, ...rest] = argv;
   if (command === Command.Gold) return goldCommand({ argv: rest, fileSystem });
-  if (command === Command.Search) return searchCommand({ argv: rest, fileSystem });
-  if (command === Command.TraceProxy) return traceProxyCommand({ argv: rest, fileSystem, loopbackListener });
+  if (command === Command.Search) return searchCommand({ argv: rest, fileSystem, network });
+  if (command === Command.TraceProxy) return traceProxyCommand({ argv: rest, fileSystem, loopbackListener, network });
   if (command === Command.Classify) return classifyCommand({ argv: rest, fileSystem });
   throw new Error(USAGE);
 }

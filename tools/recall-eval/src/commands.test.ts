@@ -61,6 +61,11 @@ async function prepare(): Promise<{ questionsPath: string; recordsPath: string; 
 
 const fileSystem = nodeFileSystemOf();
 const loopbackListener = nodeLoopbackListener();
+const network = {
+  environment: { valueOf: () => null },
+  fetcher: () => Promise.reject(new Error('no network in this test')),
+  retryAdapters: { pause: async () => undefined, jitter: () => 0, clock: () => 0 },
+};
 
 describe('recall-eval commands', () => {
   it('writes the gold file privately and reports the mapped and unmapped counts', async () => {
@@ -68,6 +73,7 @@ describe('recall-eval commands', () => {
     const summary = await runCommand({
       fileSystem,
       loopbackListener,
+      network,
       argv: ['gold', '--questions', questionsPath, '--records', recordsPath, '--out', goldPath],
     });
     expect(summary).toBe('questions 3, gold sources mapped 2, unmapped 0, questions without gold 1');
@@ -84,6 +90,7 @@ describe('recall-eval commands', () => {
     await runCommand({
       fileSystem,
       loopbackListener,
+      network,
       argv: ['gold', '--questions', questionsPath, '--records', recordsPath, '--out', goldPath],
     });
     const tracePath = join(workspace, 'trace.jsonl');
@@ -111,6 +118,7 @@ describe('recall-eval commands', () => {
     const summary = await runCommand({
       fileSystem,
       loopbackListener,
+      network,
       argv: ['classify', '--trace', tracePath, '--gold', goldPath, '--scores', scoresPath, '--records', recordsPath, '--out', outPath],
     });
     expect(JSON.parse(summary ?? '')).toMatchObject({ failed: 1, byCause: { INDEX: 1 } });
@@ -118,7 +126,7 @@ describe('recall-eval commands', () => {
   });
 
   it('refuses an unknown command and a missing option with the usage', async () => {
-    await expect(runCommand({ fileSystem, loopbackListener, argv: ['nope'] })).rejects.toThrow(USAGE);
-    await expect(runCommand({ fileSystem, loopbackListener, argv: ['gold'] })).rejects.toThrow(USAGE);
+    await expect(runCommand({ fileSystem, loopbackListener, network, argv: ['nope'] })).rejects.toThrow(USAGE);
+    await expect(runCommand({ fileSystem, loopbackListener, network, argv: ['gold'] })).rejects.toThrow(USAGE);
   });
 });

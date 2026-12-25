@@ -1,4 +1,5 @@
 import { EnvironmentVariable } from '@akasha/client';
+import type { Environment } from '@akasha/core';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { describe, expect, it } from 'vitest';
 import { openGateway } from './environment';
@@ -7,13 +8,23 @@ const FAKE_FETCHER = () => Promise.reject(new Error('not called while opening th
 const FIXED_CLOCK = () => 0;
 const ORIGIN_URL = 'https://brain.example.test/mcp?trace=1';
 
+function fakeEnvironmentOf({ values }: { values: Record<string, string> }): Environment {
+  return {
+    valueOf: ({ name }) => {
+      const value = values[name];
+      if (value === undefined) return null;
+      return value;
+    },
+  };
+}
+
 const fileSystem = nodeFileSystemOf();
 
 describe('openGateway', () => {
   it('refuses to open without the server URL', () => {
     expect(() =>
       openGateway({
-        environment: { [EnvironmentVariable.Token]: 'token' },
+        environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Token]: 'token' } }),
         sessionPath: null,
         fileSystem,
         fetcher: FAKE_FETCHER,
@@ -25,7 +36,7 @@ describe('openGateway', () => {
   it('refuses a static token session without the token', () => {
     expect(() =>
       openGateway({
-        environment: { [EnvironmentVariable.Url]: ORIGIN_URL },
+        environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: ORIGIN_URL } }),
         sessionPath: null,
         fileSystem,
         fetcher: FAKE_FETCHER,
@@ -37,7 +48,7 @@ describe('openGateway', () => {
   it('opens with a session file and needs no static token', () => {
     expect(() =>
       openGateway({
-        environment: { [EnvironmentVariable.Url]: ORIGIN_URL },
+        environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: ORIGIN_URL } }),
         sessionPath: '/tmp/session.json',
         fileSystem,
         fetcher: FAKE_FETCHER,

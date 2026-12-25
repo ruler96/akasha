@@ -1,16 +1,14 @@
 import { EnvironmentVariable } from '@akasha/client';
 import type { Fetcher } from '@akasha/client';
-import type { FileSystem } from '@akasha/core';
+import type { Environment, FileSystem } from '@akasha/core';
 import { createGateway, type Gateway } from './gateway';
 import { fileTokenSource, staticTokenSource } from './token-source';
 
 type GatewayVariable = EnvironmentVariable.Url | EnvironmentVariable.Token;
 
-type GatewayEnvironment = Partial<Record<GatewayVariable, string>>;
-
-function requiredVariable({ environment, variable }: { environment: GatewayEnvironment; variable: GatewayVariable }): string {
-  const value = environment[variable];
-  if (value === undefined || value.length === 0) throw new Error(`${variable} is not set`);
+function requiredVariable({ environment, variable }: { environment: Environment; variable: GatewayVariable }): string {
+  const value = environment.valueOf({ name: variable });
+  if (value === null || value.length === 0) throw new Error(`${variable} is not set`);
   return value;
 }
 
@@ -21,7 +19,7 @@ export function openGateway({
   fetcher,
   clock,
 }: {
-  environment: GatewayEnvironment;
+  environment: Environment;
   sessionPath: string | null;
   fileSystem: FileSystem;
   fetcher: Fetcher;
