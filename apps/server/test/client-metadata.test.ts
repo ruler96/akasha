@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { authorizationUrl, fetchFromNewAddress, generateVerifierPair, RESOURCE_ADDRESS } from './client';
-import { CLIENT_METADATA_ADDRESS, CLIENT_METADATA_NAME } from './verifier-fake';
+import { CLIENT_METADATA_ADDRESS, CLIENT_METADATA_NAME } from './adapters/verifier-fake';
 
 describe('clients identified by a metadata document', () => {
   it('shows the consent page with the name from the document and no verified-domain claim', async () => {

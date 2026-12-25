@@ -11,11 +11,11 @@ import {
 } from '@akasha/core';
 import { estimateCostUsd } from './adapters/source-verifier-estimate';
 import { describe, expect, it } from 'vitest';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
-import { RENDEZVOUS_MARKER } from './verifier-fake';
+import { RENDEZVOUS_MARKER } from './adapters/verifier-fake';
 
 const FIFTY_SECONDS_MILLISECONDS = 50_000;
 

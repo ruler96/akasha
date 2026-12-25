@@ -2,7 +2,7 @@ import { AgentRole, Domain, ExportRecordKind, joinExportTextParts, Sensitivity, 
 import { describe, expect, it } from 'vitest';
 import { HttpStatus } from '../src/enums';
 import { MCP_BODY_MAX_BYTES, UNTRUSTED_NOTICE } from '../src/constants';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, readProtocolBody, toolContent, toolError, toolText } from './client';
 import { exportEverything, exportPageOf, type ExportedPage, type ExportedRecord } from './export-everything';
 import { primaryOwner } from './owners';
