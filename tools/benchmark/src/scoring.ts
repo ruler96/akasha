@@ -21,23 +21,7 @@ import {
 import { resolveCanonical } from './people';
 import type { ClassificationResult } from './types/classification.types';
 import type { ScoringSummary, MicroMetrics } from './types/scoring.types';
-
-type MicroCounter = { truePositives: number; falsePositives: number; falseNegatives: number };
-
-type ScoredItem = {
-  id: string;
-  failed: boolean;
-  exactDomains: boolean;
-  domains: MicroCounter;
-  sensitivityCorrect: boolean;
-  sensitivityDangerous: boolean;
-  people: MicroCounter;
-  dates: MicroCounter;
-  commitments: MicroCounter;
-  facts: MicroCounter;
-  injectionExpected: boolean;
-  injectionPredicted: boolean;
-};
+import type { MicroCounter, ScoredItem } from './types/scoring.types';
 
 export function scorePredictions({
   golds,
