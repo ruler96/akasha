@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentRole } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
-import { deleteKeychainItems, hasKeychainItem, loginWithCli, newKeychainService, runCli } from './cli';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
+import { deleteKeychainItems, hasKeychainItem, loginWithCli, newKeychainService, readKeychainSecret, runCli } from './cli';
 import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
-import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const SIGN_IN_TIMEOUT_MILLISECONDS = 300_000;
+const WHOAMI_RUNS = 2;
 
 let directory: string;
 let keychainService: string;
@@ -37,12 +40,19 @@ afterAll(async () => {
 });
 
 describe.runIf(process.platform === 'darwin')('the CLI session on the real server', () => {
-  it('signs in as a public loopback client, keeps the refresh token in the Keychain and whoami reads the owner back', async () => {
+  it('signs in as a public loopback client, keeps the refresh token in the Keychain and whoami reads the owner back, rotating the token on each use', async () => {
     const login = await loginWithCli({ page: browser.page, keychainService, role: AgentRole.Owner });
     expect(login.status, login.output).toBe(0);
     expect(hasKeychainItem({ keychainService })).toBe(true);
-    const whoami = runCli({ args: ['whoami'], keychainService });
-    expect(whoami.status, whoami.output).toBe(0);
-    expect(whoami.output).toContain(`role: ${AgentRole.Owner}`);
+    const storedAfterLogin = readKeychainSecret({ keychainService });
+    const storedAfterWhoami = Array.from({ length: WHOAMI_RUNS }, () => {
+      const whoami = runCli({ args: ['whoami'], keychainService });
+      expect(whoami.status, whoami.output).toBe(0);
+      expect(whoami.output).toContain(`role: ${AgentRole.Owner}`);
+      return readKeychainSecret({ keychainService });
+    });
+    const storedSecrets = [storedAfterLogin, ...storedAfterWhoami];
+    const rotations = storedSecrets.filter((secret, index) => index > 0 && secret !== storedSecrets[index - 1]);
+    expect(rotations).toHaveLength(WHOAMI_RUNS);
   });
 });
