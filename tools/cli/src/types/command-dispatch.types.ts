@@ -5,6 +5,7 @@ import type {
   FileSystem,
   HomeDirectory,
   Keychain,
+  OAuthClientPort,
   Pause,
   Random,
   RecordDigestPort,
@@ -35,4 +36,5 @@ export type CommandDependencies = {
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  oauthClient: OAuthClientPort;
 };

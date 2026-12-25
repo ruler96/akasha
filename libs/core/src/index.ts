@@ -147,6 +147,8 @@ export * from './byte-text';
 export * from './code-challenge';
 export * from './types/code-challenge.types';
 export * from './session-lock-port';
+export * from './session-authorization-port';
+export * from './authorized-session';
 export * from './session-log-port';
 export * from './whoami';
 export * from './types/whoami.types';

@@ -1,3 +1,4 @@
+import { oauthClientOf } from '@akasha/client';
 import { createFakeBrainConnection } from '../../../libs/core/test/fake-brain-connection';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { DEFAULT_LOCALE, systemClock, type Fetcher, type SessionLog } from '@akasha/core';
@@ -33,6 +34,7 @@ function openWith({
   newProviderFetcher: () => Fetcher;
 }) {
   return openProcessSession({
+    oauthClient: oauthClientOf(),
     clock: systemClock.now,
     random: fakeRandom,
     environment: fakeEnvironmentOf({ values: { AKASHA_URL: `${ORIGIN}/mcp` } }),
