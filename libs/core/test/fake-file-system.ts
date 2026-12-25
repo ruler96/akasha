@@ -1,7 +1,7 @@
-import { basename, dirname, join, parse, sep } from 'node:path';
-import { WriteDisposition, type FileSystem } from '../../src/file-system-port';
+import { WriteDisposition, type FileSystem } from '../src/file-system';
 
-const ROOT_DIRECTORY = parse(process.cwd()).root;
+const ROOT_DIRECTORY = '/';
+const SEPARATOR = '/';
 const EXISTS_CODE = 'EEXIST';
 const MISSING_CODE = 'ENOENT';
 
@@ -11,8 +11,17 @@ function errorWithCodeOf({ code, message }: { code: string; message: string }): 
   return Object.assign(new Error(message), { code });
 }
 
+function parentOf({ path }: { path: string }): string {
+  const index = path.lastIndexOf(SEPARATOR);
+  return index <= 0 ? ROOT_DIRECTORY : path.slice(0, index);
+}
+
+function baseNameOf({ path }: { path: string }): string {
+  return path.slice(path.lastIndexOf(SEPARATOR) + 1);
+}
+
 function isWithinOf({ child, parent }: { child: string; parent: string }): boolean {
-  return child === parent || child.startsWith(`${parent}${sep}`);
+  return child === parent || child.startsWith(`${parent}${SEPARATOR}`);
 }
 
 function movedPathOf({ path, from, to }: { path: string; from: string; to: string }): string {
@@ -31,11 +40,11 @@ function requireFile({ files, path }: { files: Map<string, FakeFile>; path: stri
 
 function addDirectoryWithParents({ directories, path }: { directories: Set<string>; path: string }): void {
   if (directories.has(path)) return;
-  addDirectoryWithParents({ directories, path: dirname(path) });
+  addDirectoryWithParents({ directories, path: parentOf({ path }) });
   directories.add(path);
 }
 
-export function createFakeFileSystem(): FileSystem {
+export function createFakeFileSystem({ clock }: { clock: () => number }): FileSystem {
   const files = new Map<string, FakeFile>();
   const directories = new Set<string>([ROOT_DIRECTORY]);
   let temporaryCount = 0;
@@ -44,12 +53,12 @@ export function createFakeFileSystem(): FileSystem {
     readText: async ({ path }) => requireFile({ files, path }).text,
     statOf: async ({ path }) => {
       const file = files.get(path);
-      if (file !== undefined) return { size: Buffer.byteLength(file.text), modifiedMilliseconds: file.modifiedMilliseconds };
+      if (file !== undefined) return { size: file.text.length, modifiedMilliseconds: file.modifiedMilliseconds };
       requireDirectory({ directories, path });
-      return { size: 0, modifiedMilliseconds: Date.now() };
+      return { size: 0, modifiedMilliseconds: clock() };
     },
     writeText: async ({ path, text, mode, disposition }) => {
-      requireDirectory({ directories, path: dirname(path) });
+      requireDirectory({ directories, path: parentOf({ path }) });
       const existing = files.get(path);
       if (disposition === WriteDisposition.ExclusiveCreate && existing !== undefined)
         throw errorWithCodeOf({ code: EXISTS_CODE, message: `EEXIST: file already exists, '${path}'` });
@@ -57,7 +66,7 @@ export function createFakeFileSystem(): FileSystem {
       files.set(path, {
         text: nextText,
         mode: existing === undefined ? mode : existing.mode,
-        modifiedMilliseconds: Date.now(),
+        modifiedMilliseconds: clock(),
       });
     },
     setMode: async ({ path, mode }) => {
@@ -72,13 +81,15 @@ export function createFakeFileSystem(): FileSystem {
     makeTemporaryDirectory: async ({ parent, prefix }) => {
       requireDirectory({ directories, path: parent });
       temporaryCount += 1;
-      const path = join(parent, `${prefix}${temporaryCount}`);
+      const path = `${parent}${SEPARATOR}${prefix}${temporaryCount}`;
       directories.add(path);
       return path;
     },
     listNames: async ({ path }) => {
       requireDirectory({ directories, path });
-      return [...files.keys(), ...directories].filter((entry) => entry !== path && dirname(entry) === path).map((entry) => basename(entry));
+      return [...files.keys(), ...directories]
+        .filter((entry) => entry !== path && parentOf({ path: entry }) === path)
+        .map((entry) => baseNameOf({ path: entry }));
     },
     remove: async ({ path }) => {
       files.delete(path);
@@ -90,7 +101,7 @@ export function createFakeFileSystem(): FileSystem {
         .forEach((directory) => directories.delete(directory));
     },
     rename: async ({ from, to }) => {
-      requireDirectory({ directories, path: dirname(to) });
+      requireDirectory({ directories, path: parentOf({ path: to }) });
       [...files.entries()]
         .filter(([file]) => isWithinOf({ child: file, parent: from }))
         .forEach(([file, content]) => {

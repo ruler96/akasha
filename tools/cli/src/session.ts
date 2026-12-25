@@ -15,8 +15,8 @@ import {
 } from '@akasha/client';
 import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import type { Keychain, StoredCredentials } from './keychain';
-import type { FileSystem } from './file-system-port';
-import type { HomeDirectory } from './home-directory-port';
+import type { FileSystem } from '@akasha/core';
+import type { HomeDirectory } from '@akasha/core';
 import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
 import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
 import { CommandFailure } from './command-failure';

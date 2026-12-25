@@ -55,6 +55,8 @@ export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
 export * from './environment';
+export * from './file-system';
+export * from './home-directory';
 export * from './free-port-finder';
 export * from './retry-after';
 export * from './owner-time-zone';

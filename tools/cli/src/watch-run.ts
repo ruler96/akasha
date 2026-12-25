@@ -1,6 +1,6 @@
 import type { Environment, Random } from '@akasha/core';
-import type { FileSystem } from './file-system-port';
-import type { HomeDirectory } from './home-directory-port';
+import type { FileSystem } from '@akasha/core';
+import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from './keychain';
 import type { VerifyCostEstimator } from './import-command';
 import { realpathSync } from 'node:fs';

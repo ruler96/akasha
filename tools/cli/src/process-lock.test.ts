@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import { processLockOf } from './session';
 import { fakeRandom } from '../test/fakes/fake-random';
-import { createFakeFileSystem } from '../test/fakes/fake-file-system';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
 vi.mock('node:os', async (importOriginal) => {
@@ -23,7 +23,7 @@ describe('processLockOf', () => {
         clock: systemClock.now,
         random: fakeRandom,
         environment: TOKEN_ENVIRONMENT,
-        fileSystem: createFakeFileSystem(),
+        fileSystem: createFakeFileSystem({ clock: systemClock.now }),
         homeDirectory: { path: () => null },
       }).run(async () => 'written'),
     ).resolves.toBe('written');

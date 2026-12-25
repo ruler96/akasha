@@ -1,8 +1,8 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createFakeFileSystem } from '../test/fakes/fake-file-system';
-import { SymlinkPolicy, type FileSystem } from './file-system-port';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SymlinkPolicy, type FileSystem } from '@akasha/core';
 import {
   createProcessSessionLog,
   createSessionLog,
@@ -19,7 +19,7 @@ const SMALL_LOG_MAX_BYTES = 600;
 const APPENDS_PAST_CAP = 20;
 
 async function logWorkspaceOf(): Promise<{ fileSystem: FileSystem; path: string }> {
-  const fileSystem = createFakeFileSystem();
+  const fileSystem = createFakeFileSystem({ clock: systemClock.now });
   await fileSystem.makeDirectory({ path: LOG_DIRECTORY, mode: null });
   return { fileSystem, path: join(LOG_DIRECTORY, LOG_FILE_NAME) };
 }
@@ -96,7 +96,7 @@ describe('session log', () => {
 
   it('reports a missing home directory when the log is read, not when it is created', async () => {
     const log = createProcessSessionLog({
-      fileSystem: createFakeFileSystem(),
+      fileSystem: createFakeFileSystem({ clock: systemClock.now }),
       clock: systemClock.now,
       locale: DEFAULT_LOCALE,
       homeDirectory: { path: () => null },

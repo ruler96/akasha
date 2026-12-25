@@ -2,8 +2,8 @@ import { systemClock } from '@akasha/core';
 import { dirname } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createLockWorkspace } from '../test/fakes/fake-session-lock';
-import { createFakeFileSystem } from '../test/fakes/fake-file-system';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from './file-system-port';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import { createFileLock, createProcessLock } from './session-lock';
 import { fakeRandom } from '../test/fakes/fake-random';
 
@@ -302,7 +302,7 @@ describe('session lock', () => {
 
   it('does not touch the home directory until the lock is used', async () => {
     const lock = createProcessLock({
-      fileSystem: createFakeFileSystem(),
+      fileSystem: createFakeFileSystem({ clock: systemClock.now }),
       clock: systemClock.now,
       random: fakeRandom,
       homeDirectory: { path: () => null },

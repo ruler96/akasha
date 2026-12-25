@@ -5,8 +5,8 @@ import { outputTemplateOf, OutputTextKey } from '@akasha/core';
 import { errorTextOf } from './command-failure';
 import { isMissingFile } from './file-errors';
 import { homeDirectoryOrFailure } from './session-lock';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from './file-system-port';
-import type { HomeDirectory } from './home-directory-port';
+import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import type { HomeDirectory } from '@akasha/core';
 
 export enum LockState {
   Held = 'held',

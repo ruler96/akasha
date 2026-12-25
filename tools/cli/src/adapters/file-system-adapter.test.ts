@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { nodeFileSystemOf } from './file-system-adapter';
-import { SymlinkPolicy, WriteDisposition } from '../file-system-port';
+import { SymlinkPolicy, WriteDisposition } from '@akasha/core';
 
 const PERMISSION_MASK = 0o777;
 const EXISTING_CODE = 'EEXIST';

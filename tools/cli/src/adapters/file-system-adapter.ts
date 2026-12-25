@@ -1,7 +1,7 @@
 import { appendFile, chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '../file-system-port';
+import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 
 const DISPOSITION_FLAGS: Record<WriteDisposition, number> = {
   [WriteDisposition.Truncate]: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC,

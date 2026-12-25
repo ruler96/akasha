@@ -14,8 +14,8 @@ import { isMissingFile } from './file-errors';
 import { nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
 import { NEVER_ABORTED_SIGNAL } from './constants';
 import { CommandFailure } from './command-failure';
-import type { HomeDirectory } from './home-directory-port';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from './file-system-port';
+import type { HomeDirectory } from '@akasha/core';
+import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 
 export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
 
