@@ -1,7 +1,7 @@
 import { testWorker } from './adapters/test-worker';
 import { type Fetcher, oauthClientOf } from '@akasha/client';
 import { brainConnectionOf } from './adapters/brain-connection';
-import { AgentRole, createCodeChallenge, fetchWhoami, Tool, type Random } from '@akasha/core';
+import { AgentRole, createCodeChallenge, fetchWhoami, HTTP_BAD_REQUEST_STATUS_CODE, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
@@ -14,7 +14,6 @@ const HOST = 'localhost:8787';
 const CLI_CLIENT_NAME = 'akasha CLI';
 const MINUTE_MS = 60 * 1000;
 const REFRESH_ACCESS_WINDOW_MS = 16 * MINUTE_MS;
-const STATUS_BAD_REQUEST = 400;
 const webCryptoRandom: Random = {
   uuid: () => crypto.randomUUID(),
   fraction: () => Math.random(),
@@ -100,6 +99,6 @@ describe('CLI session against the worker', () => {
       clock: () => 0,
     });
     const reuse = await refreshToken({ clientId, refreshToken: tokens.refreshToken });
-    expect(reuse.status).toBe(STATUS_BAD_REQUEST);
+    expect(reuse.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
   });
 });

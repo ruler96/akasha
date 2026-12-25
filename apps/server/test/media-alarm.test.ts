@@ -28,7 +28,7 @@ const EXTRACTED_TEXT = 'texto extraido pelo alarme';
 const PNG_MIME = 'image/png';
 const PENDING_STATUS = 'pending';
 const DONE_STATUS = 'done';
-const MAX_STATUS_POLLS = 200;
+const MAX_POLLS = 200;
 const NEGATIVE_WAIT_TIMEOUT_MILLISECONDS = 20_000;
 
 function brainOf({ owner }: { owner: TestOwner }) {
@@ -86,9 +86,9 @@ async function jobStatusOf({ owner, sourceId }: { owner: TestOwner; sourceId: st
 }
 
 async function observedJobStatus({ owner, sourceId, status }: { owner: TestOwner; sourceId: string; status: string }): Promise<string> {
-  const observed = await Array.from({ length: MAX_STATUS_POLLS }).reduce<Promise<string>>(async (previous, _, index) => {
+  const observed = await Array.from({ length: MAX_POLLS }).reduce<Promise<string>>(async (previous, _, index) => {
     const current = await previous;
-    if (current === status || index === MAX_STATUS_POLLS - 1) return current;
+    if (current === status || index === MAX_POLLS - 1) return current;
     return jobStatusOf({ owner, sourceId });
   }, jobStatusOf({ owner, sourceId }));
   return observed;
