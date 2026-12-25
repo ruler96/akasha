@@ -1,5 +1,20 @@
-import type { Random } from '@akasha/core';
-import { OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
+import {
+  DIRECTORY_MODE,
+  FILE_MODE,
+  type Pause,
+  type Repeat,
+  isMissingFile,
+  requiredHomeDirectoryOf,
+  SessionLockBusyError,
+  SessionLockLostError,
+  SymlinkPolicy,
+  WriteDisposition,
+  type FileSystem,
+  type HomeDirectory,
+  type LockAcquisition,
+  type Random,
+  type SessionLock,
+} from '@akasha/core';
 import { dirname, join } from 'node:path';
 import {
   SESSION_LOCK_DIRECTORY,
@@ -8,21 +23,14 @@ import {
   SESSION_LOCK_RETRY_MILLISECONDS,
   SESSION_LOCK_STALE_MILLISECONDS,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
-} from './auth-constants';
-import { isMissingFile } from './file-errors';
-import { nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
-import { NEVER_ABORTED_SIGNAL } from './constants';
-import { CommandFailure } from './command-failure';
-import type { HomeDirectory } from '@akasha/core';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
-
-export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
-
-export type SessionLock = { run: <Result>(work: (acquisition: LockAcquisition) => Promise<Result>) => Promise<Result> };
+} from '../auth-constants';
+import { NEVER_ABORTED_SIGNAL } from '../constants';
 
 type LockOptions = {
   path: string;
   fileSystem: FileSystem;
+  pause: Pause;
+  repeat: Repeat;
   staleMilliseconds: number;
   retryMilliseconds: number;
   timeoutMilliseconds: number;
@@ -98,27 +106,28 @@ async function waitForGuard({
   retryMilliseconds,
   clock,
   fileSystem,
+  pause,
 }: {
   guardPath: string;
+  pause: Pause;
   staleMilliseconds: number;
   retryMilliseconds: number;
   clock: () => number;
   fileSystem: FileSystem;
 }): Promise<void> {
   const deadGuard = await staleHolderOf({ path: guardPath, staleMilliseconds, clock, fileSystem });
-  if (deadGuard === null) return nodePauseOf()({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
+  if (deadGuard === null) return pause({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
   await fileSystem.remove({ path: guardPath });
 }
 
-// NB ADR 0011: a stale lock is taken over under a takeover guard that only one process holds; the holder removes the lock only if it still holds the stale token it checked, so a fresh lock is never removed and two takeovers never both create one.
 async function takeOver({ options, staleHolder }: { options: LockOptions; staleHolder: string }): Promise<boolean> {
-  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock, random, fileSystem } = options;
+  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock, random, fileSystem, pause } = options;
   await beforeTakeOver();
   const guardPath = `${path}.${TAKEOVER_SUFFIX}`;
   const guardToken = random.uuid();
   const isGuarded = await tryCreate({ path: guardPath, token: guardToken, fileSystem });
   if (!isGuarded) {
-    await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds, clock, fileSystem });
+    await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds, clock, fileSystem, pause });
     return false;
   }
   let isRemoved = false;
@@ -145,13 +154,13 @@ async function acquire({
   startedAt: number;
   token: string;
 }): Promise<{ isTakenOver: boolean }> {
-  const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, clock, fileSystem } = options;
+  const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, clock, fileSystem, pause } = options;
   if (await tryCreate({ path, token, fileSystem })) return { isTakenOver: false };
   const isTimedOut = clock() - startedAt > timeoutMilliseconds;
-  if (isTimedOut) throw new CommandFailure({ key: OutputTextKey.SessionLockBusy, values: {} });
+  if (isTimedOut) throw new SessionLockBusyError();
   const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock, fileSystem });
   if (staleHolder === null) {
-    await nodePauseOf()({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
+    await pause({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
     return acquire({ options, startedAt, token });
   }
   const isRemoved = await takeOver({ options, staleHolder });
@@ -159,7 +168,6 @@ async function acquire({
   return { isTakenOver: isRemoved || acquired.isTakenOver };
 }
 
-// NB ADR 0011: the refresh token rotates on every use, so the read of the Keychain, the refresh and the write of the new token run under one lock shared by every akasha process of the user.
 export function createFileLock({
   path,
   fileSystem,
@@ -170,9 +178,13 @@ export function createFileLock({
   touchFile = (target) => touch({ ...target, fileSystem }),
   clock,
   random,
+  pause,
+  repeat,
 }: {
   path: string;
   fileSystem: FileSystem;
+  pause: Pause;
+  repeat: Repeat;
   staleMilliseconds?: number;
   retryMilliseconds?: number;
   timeoutMilliseconds?: number;
@@ -181,7 +193,19 @@ export function createFileLock({
   clock: () => number;
   random: Random;
 }): SessionLock {
-  const options = { path, fileSystem, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver, touchFile, clock, random };
+  const options = {
+    path,
+    fileSystem,
+    pause,
+    repeat,
+    staleMilliseconds,
+    retryMilliseconds,
+    timeoutMilliseconds,
+    beforeTakeOver,
+    touchFile,
+    clock,
+    random,
+  };
   return {
     async run(work) {
       await fileSystem.makeDirectory({ path: dirname(path), mode: DIRECTORY_MODE });
@@ -189,7 +213,7 @@ export function createFileLock({
       const startedAt = clock();
       const { isTakenOver } = await acquire({ options, startedAt, token });
       let heartbeatFailure: unknown = null;
-      const heartbeat = nodeRepeatOf()({
+      const heartbeat = repeat({
         milliseconds: staleMilliseconds / SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW,
         run: () => {
           touchFile({ path, at: new Date(clock()) }).catch((error: unknown) => {
@@ -200,8 +224,7 @@ export function createFileLock({
       });
       try {
         const result = await work({ waitedMilliseconds: clock() - startedAt, isTakenOver });
-        if (heartbeatFailure !== null)
-          throw new CommandFailure({ key: OutputTextKey.SessionLockLost, values: {}, cause: heartbeatFailure });
+        if (heartbeatFailure !== null) throw new SessionLockLostError({ cause: heartbeatFailure });
         return result;
       } finally {
         heartbeat.cancel();
@@ -211,14 +234,8 @@ export function createFileLock({
   };
 }
 
-export function homeDirectoryOrFailure({ homeDirectory }: { homeDirectory: HomeDirectory }): string {
-  const path = homeDirectory.path();
-  if (path === null) throw new CommandFailure({ key: OutputTextKey.NoHomeDirectory, values: {} });
-  return path;
-}
-
 function processLockPathOf({ homeDirectory }: { homeDirectory: HomeDirectory }): string {
-  return join(homeDirectoryOrFailure({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
+  return join(requiredHomeDirectoryOf({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
 }
 
 export function createProcessLock({
@@ -226,15 +243,19 @@ export function createProcessLock({
   random,
   fileSystem,
   homeDirectory,
+  pause,
+  repeat,
 }: {
   clock: () => number;
   random: Random;
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
+  pause: Pause;
+  repeat: Repeat;
 }): SessionLock {
   return {
     async run(work) {
-      return createFileLock({ path: processLockPathOf({ homeDirectory }), fileSystem, clock, random }).run(work);
+      return createFileLock({ path: processLockPathOf({ homeDirectory }), fileSystem, clock, random, pause, repeat }).run(work);
     },
   };
 }

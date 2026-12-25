@@ -2705,7 +2705,9 @@ describe('vendor names in the server business code', () => {
     expect(vendorNameViolationsOf({ file: 'apps/server/src/configuration.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
       [],
     );
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/env.d.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/env.d.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
   });
 });
 

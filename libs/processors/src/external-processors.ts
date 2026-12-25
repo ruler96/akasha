@@ -1,19 +1,11 @@
 import { VERIFIER_CHARACTER_LIMIT } from '@akasha/core';
+import type { ExternalProcessorDisclosure } from './types/external-processors.types';
 export enum ExternalProcessor {
   TypeSafe = 'TypeSafe',
   CloudflareWorkersAi = 'Cloudflare Workers AI',
   CloudflareContainers = 'Cloudflare Containers',
   OpenRouter = 'OpenRouter',
 }
-
-export type ExternalProcessorDisclosure = {
-  where: string;
-  hosts: string[];
-  bindings: string[];
-  adapterFiles: string[];
-  receives: string;
-  when: string;
-};
 
 const TYPESAFE_DISCLOSURE: ExternalProcessorDisclosure & { url: string } = {
   url: 'https://api.typesafe.ai/v1/systemone',
