@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CommandOutcomeKind, type CommandRunner } from './command-runner';
+import { CommandOutcomeKind, type CommandRunner } from '@akasha/core';
 import { magickImageConverter } from './image-converters';
 
 describe('magickImageConverter', () => {

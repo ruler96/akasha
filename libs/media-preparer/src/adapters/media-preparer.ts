@@ -3,7 +3,8 @@ import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { MEDIA_IMAGE_MAX_BYTES, PreparationKind, gifFrameIndicesOf, keyframeTimesOf, preparationKindOf, tileBandsOf } from '@akasha/core';
-import { type CommandRunner, scopedRunOf } from './command-runner';
+import { scopedRunOf } from './command-runner';
+import { type CommandRunner } from '@akasha/core';
 import {
   STREAM_PROBE_ENTRY,
   BAND_IDENTIFY_FORMAT,
