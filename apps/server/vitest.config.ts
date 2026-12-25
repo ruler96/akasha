@@ -8,6 +8,7 @@ export default defineConfig(async () => ({
   test: {
     setupFiles: ['test/prepare.ts'],
     include: ['test/**/*.test.ts'],
+    exclude: ['test/**/*.live.test.ts'],
     maxWorkers: TEST_MAX_WORKERS,
   },
 }));
