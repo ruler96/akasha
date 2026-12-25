@@ -145,7 +145,7 @@ const INFRA_API_NAMES: string[] = [
 const INFRA_MODULE_PREFIXES: string[] = ['node:'];
 const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
 const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
-const INFRA_ENTRY_FILES: string[] = ['apps/server/src/env.d.ts', 'apps/media-container/src/main.ts'];
+const INFRA_ENTRY_FILES: string[] = ['apps/media-container/src/main.ts'];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
 const DURABLE_OBJECT_BRANCH_DETAIL = 'branching logic in a Durable Object class: map domain errors in an adapter, the class only wires';
 const DURABLE_OBJECT_METHOD_DETAIL = 'Durable Object method has too many statements: the class only wires';
@@ -1573,7 +1573,7 @@ const PROVIDER_NAMES: string[] = PROVIDER_TOKENS.map((name) => normalizedNameOf(
 
 const VENDOR_IDENTIFIER = 'container';
 const SERVER_DIRECTORY_PREFIX = 'apps/server/';
-const VENDOR_EXEMPT_FILE_NAMES = ['configuration.ts', 'env.d.ts', 'vitest.config.ts'];
+const VENDOR_EXEMPT_FILE_NAMES = ['configuration.ts', 'vitest.config.ts'];
 
 const VENDOR_HOSTS: string[] = REGISTERED_PROCESSOR_HOSTS.map((host) => host.toLowerCase());
 
