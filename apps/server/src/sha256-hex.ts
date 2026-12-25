@@ -13,4 +13,4 @@ export function sha256Hex({ text }: { text: string }): Promise<string> {
   return bytesSha256Hex({ bytes: new TextEncoder().encode(text) });
 }
 
-export const serverRecordDigest: RecordDigestPort = { digestOf: sha256Hex };
+export const serverRecordDigest: RecordDigestPort = { digestOf: sha256Hex, digestOfBytes: bytesSha256Hex };

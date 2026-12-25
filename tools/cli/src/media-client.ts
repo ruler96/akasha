@@ -1,5 +1,5 @@
 import { MILLISECONDS_PER_SECOND, assertAnswered, jsonOf, timedInit, type Fetcher } from '@akasha/client';
-import { MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha/core';
+import { MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES, type FileSystem } from '@akasha/core';
 import { z } from 'zod';
 import { HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, JSON_CONTENT_TYPE, MEDIA_ROUTE_SEGMENT, UPLOADS_SEGMENT } from './constants';
 import { BEARER_SCHEME, MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND } from './auth-constants';
@@ -38,13 +38,15 @@ async function uploadSingle({
   fetcher,
   file,
   limits,
+  fileSystem,
 }: {
   session: Session;
   fetcher: Fetcher;
   file: MediaFile;
   limits: MediaLimits;
+  fileSystem: FileSystem;
 }): Promise<void> {
-  const bytes = await readRange({ file, start: 0, length: file.size });
+  const bytes = await readRange({ fileSystem, file, start: 0, length: file.size });
   const response = await fetcher(
     mediaAddress({ session, sha256: file.sha256 }),
     timedInit({
@@ -95,6 +97,7 @@ async function uploadMultipart({
   limits,
   resume,
   checkpoint,
+  fileSystem,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -103,6 +106,7 @@ async function uploadMultipart({
   limits: MediaLimits;
   resume: MultipartProgress | null;
   checkpoint: Checkpoint;
+  fileSystem: FileSystem;
 }): Promise<void> {
   const started = resume === null ? { uploadId: await startUpload({ session, fetcher, file, limits }), parts: [] } : resume;
   if (resume === null) await checkpoint(started);
@@ -112,7 +116,7 @@ async function uploadMultipart({
   const progress = await remaining.reduce<Promise<MultipartProgress>>(async (previous, partNumber) => {
     const current = await previous;
     const start = (partNumber - 1) * limits.partBytes;
-    const bytes = await readRange({ file, start, length: Math.min(limits.partBytes, size - start) });
+    const bytes = await readRange({ fileSystem, file, start, length: Math.min(limits.partBytes, size - start) });
     const response = await fetcher(
       `${uploadAddress}/${partNumber}`,
       timedInit({
@@ -147,6 +151,7 @@ export async function uploadMedia({
   limits = DEFAULT_MEDIA_LIMITS,
   resume,
   checkpoint,
+  fileSystem,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -154,7 +159,8 @@ export async function uploadMedia({
   limits?: MediaLimits;
   resume: MultipartProgress | null;
   checkpoint: Checkpoint;
+  fileSystem: FileSystem;
 }): Promise<void> {
-  if (file.size <= limits.singleMaxBytes) return uploadSingle({ session, fetcher, file, limits });
-  return uploadMultipart({ session, fetcher, file, size: file.size, limits, resume, checkpoint });
+  if (file.size <= limits.singleMaxBytes) return uploadSingle({ session, fetcher, file, limits, fileSystem });
+  return uploadMultipart({ session, fetcher, file, size: file.size, limits, resume, checkpoint, fileSystem });
 }

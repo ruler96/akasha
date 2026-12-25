@@ -9,7 +9,7 @@ const SCHEMA_PATTERN = /^schema-migrations\.ts$|-schema\.ts$/;
 const SCHEMA_STORAGE_PR = 9;
 const STORAGE_PR_FILES: { pr: number; files: string[] }[] = [
   { pr: 2, files: ['boxes.ts'] },
-  { pr: 3, files: ['not-imported-statements.ts', 'source-page.ts', 'verification-statements.ts'] },
+  { pr: 3, files: ['not-imported-statements.ts', 'source-page.ts'] },
   { pr: 4, files: ['graph-writes.ts'] },
   { pr: 5, files: ['move-statements.ts', 'restore-statements.ts', 'export-records.ts'] },
   { pr: 6, files: ['media-job-statements.ts', 'media-preparation-statements.ts', 'media-text-statements.ts'] },

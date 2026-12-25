@@ -1,5 +1,4 @@
 import { callTool, ToolRefusedError, type Fetcher } from '@akasha/client';
-import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   type AnyRestoreRecord,
@@ -9,6 +8,8 @@ import {
   restoreBatchesOf,
   restoreLegacyRecordSchema,
   restoreRecordSchema,
+  SymlinkPolicy,
+  type FileSystem,
   type RecordDigestPort,
   Tool,
   type ExportFormat,
@@ -45,9 +46,9 @@ export type RestoreReport = {
 
 const restoreAnswerSchema = z.object({ restored: z.number(), finished: z.boolean() });
 
-async function isPresent({ path }: { path: string }): Promise<boolean> {
+async function isPresent({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<boolean> {
   try {
-    await access(path);
+    await fileSystem.statOf({ path });
     return true;
   } catch (error) {
     if (isMissingFile({ error })) return false;
@@ -62,11 +63,15 @@ function batchKeyOf({ index }: { index: number }): string {
 export async function readRestorePreparation({
   directory,
   digest,
+  fileSystem,
 }: {
   directory: string;
   digest: RecordDigestPort;
+  fileSystem: FileSystem;
 }): Promise<RestorePreparation> {
-  const lines = (await readFile(join(directory, ExportFileName.Records), 'utf8')).split(JSON_LINES_SEPARATOR).filter((line) => line !== '');
+  const lines = (await fileSystem.readText({ path: join(directory, ExportFileName.Records), symlinkPolicy: SymlinkPolicy.Follow }))
+    .split(JSON_LINES_SEPARATOR)
+    .filter((line) => line !== '');
   const [firstLine, ...restLines] = lines;
   const header = exportFormatSchema.safeParse(JSON.parse(z.string().parse(firstLine)));
   const format = header.success ? header.data : undefined;
@@ -85,7 +90,7 @@ export async function readRestorePreparation({
     location: { kind: MediaLocationKind.File, path: join(directory, MEDIA_DIRECTORY, record.sha256) },
   }));
   const presence = await Promise.all(
-    candidates.map(async (file) => ({ file, isPresent: await isPresent({ path: filePathOf({ file }) }) })),
+    candidates.map(async (file) => ({ file, isPresent: await isPresent({ path: filePathOf({ file }), fileSystem }) })),
   );
   return {
     format,
@@ -100,12 +105,14 @@ export async function planRestore({
   preparation,
   statePath,
   dryRun,
+  fileSystem,
 }: {
   preparation: RestorePreparation;
   statePath: string;
   dryRun: boolean;
+  fileSystem: FileSystem;
 }): Promise<{ state: ImportState; report: RestoreReport }> {
-  const state = await loadState({ path: statePath });
+  const state = await loadState({ path: statePath, fileSystem });
   const alreadyDone = state.restoreRefused
     ? 0
     : preparation.batches.filter((_, index) => state.completed.includes(batchKeyOf({ index }))).length;
@@ -132,6 +139,7 @@ export async function runRestore({
   limits,
   progress,
   lock,
+  fileSystem,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -142,14 +150,15 @@ export async function runRestore({
   limits?: MediaLimits;
   progress: ProgressReporter;
   lock: SessionLock;
+  fileSystem: FileSystem;
 }): Promise<RestoreReport> {
   const pendingFiles = preparation.files.filter((file) => !state.uploadedMedia.includes(file.sha256));
-  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits, progress, lock });
+  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits, progress, lock, fileSystem });
   const isRestarting = uploaded.restoreRefused;
   const restarted: ImportState = isRestarting
     ? { ...uploaded, completed: uploaded.completed.filter((key) => !key.startsWith(RESTORE_BATCH_KEY_PREFIX)), restoreRefused: false }
     : uploaded;
-  if (isRestarting) await saveState({ lock, path: statePath, state: restarted });
+  if (isRestarting) await saveState({ lock, path: statePath, state: restarted, fileSystem });
   const { restored } = await preparation.batches.reduce<Promise<{ state: ImportState; restored: number }>>(
     async (previous, batch, index) => {
       const current = await previous;
@@ -168,11 +177,11 @@ export async function runRestore({
         answer: restoreAnswerSchema,
       }).catch(async (error: unknown) => {
         if (!(error instanceof ToolRefusedError)) throw error;
-        await saveState({ lock, path: statePath, state: { ...current.state, restoreRefused: true } });
+        await saveState({ lock, path: statePath, state: { ...current.state, restoreRefused: true }, fileSystem });
         throw new CommandFailure({ key: OutputTextKey.RestoreRefused, values: { reason: error.message }, cause: error });
       });
       const next = { ...current.state, completed: [...current.state.completed, key] };
-      await saveState({ lock, path: statePath, state: next });
+      await saveState({ lock, path: statePath, state: next, fileSystem });
       progress.update({
         phase: RESTORE_PHASE,
         unit: ProgressUnit.Batches,
