@@ -7,30 +7,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/scripts/invite.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/scripts/token-local.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "environment",
-    "detail": "Cloudflare.Env",
     "area": "server",
     "adr": "0030"
   },
@@ -267,13 +246,6 @@
     "rule": "forbidden-api",
     "detail": "performance.now",
     "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/docker/run-matrix.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
     "adr": "0030"
   },
   {

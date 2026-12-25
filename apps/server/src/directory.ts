@@ -1,4 +1,4 @@
-import type { AuthenticatorTransport } from '@simplewebauthn/server';
+import type { PasskeyTransport } from './passkey-port';
 import type { ChunkKind, RelationshipReview, Sensitivity, UserLocale } from '@akasha/core';
 
 export type OwnerRecord = {
@@ -17,7 +17,7 @@ export type PasskeyRecord = {
   ownerId: string;
   publicKey: Uint8Array<ArrayBuffer>;
   counter: number;
-  transports: AuthenticatorTransport[];
+  transports: PasskeyTransport[];
   ownerSuspendedAt: string | null;
 };
 
@@ -29,7 +29,7 @@ export type NewPasskey = {
   credentialId: string;
   publicKey: Uint8Array;
   counter: number;
-  transports: AuthenticatorTransport[];
+  transports: PasskeyTransport[];
 };
 
 export class DirectoryUnavailableError extends Error {}

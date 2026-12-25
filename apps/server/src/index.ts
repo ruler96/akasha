@@ -24,6 +24,9 @@ import {
 } from '@akasha/core';
 import { sqliteBrainStorageOf } from '@akasha/store-sqlite';
 import { serverEnvironmentOf } from './adapters/environment';
+import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
+import { mediaBlobStoreOf } from './adapters/media-blob-store';
+import { mcpRequestHandlerOf } from './adapters/mcp/handler';
 import { chunkEdgeModelsOf, clientEdgePromptFactoryOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
@@ -47,15 +50,19 @@ import { systemPause } from './adapters/pause-adapter';
 import { verifierKeyOf } from './verifier-key';
 import { RateLimiterUnavailableError, ownerLanguageOf } from '@akasha/core';
 import { DirectoryUnavailableError } from './directory';
-import { BrainStore as CoreBrainStore } from './brain-store';
+import { DurableBrainStore } from './adapters/durable-brain-store';
+export { DurableBrainStore } from './adapters/durable-brain-store';
+import { BrainCore } from './brain-core';
 import type { BrainDependencies } from './brain-dependencies';
 import { createDurableDatabase } from './adapters/durable-sql-database';
 import { HttpStatus } from './enums';
-import { MediaPreparationContainer as CoreMediaPreparationContainer } from './media-preparation-container';
+import { DurableMediaPreparationContainer } from './adapters/durable-media-preparation-container';
+import { MediaPreparationCore, type MediaPreparationCoreInput } from './media-preparation-core';
 import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
 import { textResponse, withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
+import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
 import {
   OWNER_EDGE_CEILING_KEY,
@@ -89,6 +96,7 @@ export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
     },
     brainOf: brainRouterOf({ env }),
     recoveryEvents: brainRecoveryEventsOf({ directory: serverEnvironmentOf({ env }).directoryBinding() }),
+    passkeys: systemPasskeyLibraryOf(),
     publicOrigin: configuration.publicOrigin,
     trustedRedirectUris: configuration.trustedRedirectUris,
     operatorToken: configuration.operatorToken,
@@ -174,17 +182,27 @@ export function brainDependenciesOf({
     storeOwnerRelationshipReview: ({ mode }) => storeOwnerRelationshipReview({ storage, mode }),
     ownerIgnoredChunkKinds,
     storeOwnerIgnoredChunkKinds: ({ ignoredKinds }) => storeOwnerIgnoredChunkKinds({ storage, ignoredKinds }),
+    mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ env, ownerId }),
+    handoffAttachmentBlobStoreOf: ({ ownerId }) => handoffAttachmentBlobStoreOf({ env, ownerId }),
+    mcpRequestHandlerOf,
   };
 }
 
-export class BrainStore extends CoreBrainStore {
+export class BrainStore extends DurableBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
-    super(state, env, brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause: sqlErrorCauseExposedOf({ env }) }));
+    const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
+    super(state, env, {
+      exposeSqlErrorCause,
+      brainOf: ({ runtime, database }) =>
+        new BrainCore({ runtime, database, dependencies: brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause }) }),
+    });
   }
 }
 
-export class MediaPreparationDurableContainer extends CoreMediaPreparationContainer {
-  protected readonly pause = systemPause;
+export class MediaPreparationDurableContainer extends DurableMediaPreparationContainer {
+  constructor(state: DurableObjectState, env: Cloudflare.Env) {
+    super(state, env, { coreOf: (input) => new MediaPreparationCore(input), pause: systemPause });
+  }
 }
 
 export default {
