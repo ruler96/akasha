@@ -1,14 +1,12 @@
-import { execFile } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { AgentRole } from '@akasha/core';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
-import { httpFetchOf } from './adapters/node-adapters';
+import { fileRunnerOf, httpFetchOf } from './adapters/node-adapters';
 
-const execFileAsync = promisify(execFile);
 const httpFetch = httpFetchOf();
+const fileRunner = fileRunnerOf();
 const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TSX_BINARY = join('node_modules', '.bin', 'tsx');
 const TOKEN_SCRIPT = join('scripts', 'token-local.ts');
@@ -20,15 +18,15 @@ const REFRESH_GRANT_TYPE = 'refresh_token';
 export type OwnerTokens = { accessToken: string; refreshToken: string; clientId: string };
 
 export async function issueOwnerTokens({ origin, persistDirectory }: { origin: string; persistDirectory: string }): Promise<OwnerTokens> {
-  const { stdout } = await execFileAsync(
-    join(SERVER_DIRECTORY, TSX_BINARY),
-    [TOKEN_SCRIPT, AgentRole.Owner, '--origin', origin, '--persist-to', persistDirectory],
-    {
-      cwd: SERVER_DIRECTORY,
-    },
-  ).catch(() => {
-    throw new Error('Owner token could not be issued');
-  });
+  const { stdout } = await fileRunner
+    .run({
+      command: join(SERVER_DIRECTORY, TSX_BINARY),
+      args: [TOKEN_SCRIPT, AgentRole.Owner, '--origin', origin, '--persist-to', persistDirectory],
+      directory: SERVER_DIRECTORY,
+    })
+    .catch(() => {
+      throw new Error('Owner token could not be issued');
+    });
   const issued = tokenSchema.parse(JSON.parse(stdout));
   return { accessToken: issued.access_token, refreshToken: issued.refresh_token, clientId: issued.clientId };
 }
