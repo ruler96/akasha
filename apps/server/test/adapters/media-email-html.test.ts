@@ -8,8 +8,15 @@ import { TEST_OWNER_LANGUAGE } from '../owners';
 const htmlExtractor = extractorOf({ ai: undefined, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
 
 function htmlEmailOf({ html }: { html: string }) {
-  const bytes = new TextEncoder().encode(html).buffer as ArrayBuffer;
-  return { headers: {}, parts: [{ mime: 'text/html', charset: 'utf-8', filename: null, isAttachment: false, bytes }] };
+  return htmlPartsEmailOf({ htmls: [html] });
+}
+
+function htmlPartsEmailOf({ htmls }: { htmls: string[] }) {
+  const parts = htmls.map((html) => {
+    const bytes = new TextEncoder().encode(html).buffer as ArrayBuffer;
+    return { mime: 'text/html', charset: 'utf-8', filename: null, isAttachment: false, bytes };
+  });
+  return { headers: {}, parts };
 }
 
 describe('email html body text', () => {
@@ -44,5 +51,23 @@ describe('email html body text', () => {
       html: '<html><head><style>p { color: red; }</style><script>var x = "<p>oculto</p>";</script></head><body><p>visível</p></body></html>',
     });
     expect(await emailExtractionOf({ email, htmlExtractor })).toEqual({ outcome: ExtractionOutcome.Text, text: 'visível' });
+  });
+
+  it('treats a whitespace-only html body as no text', async () => {
+    const email = htmlEmailOf({ html: '<html><body><p>  </p>\n  </body></html>' });
+    expect(await emailExtractionOf({ email, htmlExtractor })).toEqual({ outcome: ExtractionOutcome.NoText });
+  });
+
+  it('treats an empty html body as no text', async () => {
+    const email = htmlEmailOf({ html: '' });
+    expect(await emailExtractionOf({ email, htmlExtractor })).toEqual({ outcome: ExtractionOutcome.NoText });
+  });
+
+  it('joins several html parts with a blank line for each part that has no text', async () => {
+    const email = htmlPartsEmailOf({ htmls: ['<p>Um</p>', '  ', '', '<p>Dois</p>'] });
+    expect(await emailExtractionOf({ email, htmlExtractor })).toEqual({
+      outcome: ExtractionOutcome.Text,
+      text: 'Um\n\n\nDois',
+    });
   });
 });
