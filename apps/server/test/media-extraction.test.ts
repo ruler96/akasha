@@ -76,7 +76,6 @@ import { type MediaVerifier } from '../src/types/media-extraction-runner.types';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { z } from 'zod';
-import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { instantOf } from '../src/time';
 import { fakePause } from '@akasha/core/test-support';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
@@ -620,39 +619,38 @@ describe('media text extraction', () => {
     async () => {
       const { owner, token } = await setupOwner();
       const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('stress body of 24 bytes') });
-      const sourceIds = await runInTestObject(brainOf({ owner }), async (_instance, state) => {
-        const boxRow = await state.storage.sql.exec<{ id: number }>("SELECT id FROM boxes WHERE slug = 'career'").one();
-        const at = instantOf({ clock: systemClock });
-        const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
-        const database = createDurableDatabase({
-          storage: state.storage,
-          exposeCause: () => true,
-        });
-        const intakeRepository = sqlIntakeRepository({ database });
-        const mediaJobRepository = sqlMediaJobRepository({ database });
-        const operations = ids.flatMap((sourceId, index) => [
-          intakeRepository.insertOperation({
-            sourceId,
-            mediaType: MediaType.Note,
-            contentHash: `stress-hash-${index}`,
-            domain: Domain.Work,
-            sensitivity: Sensitivity.Personal,
-            boxId: boxRow.id,
-            at,
-            excerpts: [],
-            title: `Stress ${index}`,
-            occurredAt: null,
-            url: null,
-            intakeModel: 'stress',
-            injectionSuspected: false,
-            divergences: [],
-            originalDate: null,
-            externalReference: null,
-          }),
-          mediaJobRepository.linkOperation({ sourceId, media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }], at }),
-        ]);
-        await sqlUnitOfWork({ database }).commit({ operations });
-        return ids;
+      const sourceIds = await withBrain({
+        owner,
+        work: async (database, storage) => {
+          const boxRow = await storage.sql.exec<{ id: number }>("SELECT id FROM boxes WHERE slug = 'career'").one();
+          const at = instantOf({ clock: systemClock });
+          const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
+          const intakeRepository = sqlIntakeRepository({ database });
+          const mediaJobRepository = sqlMediaJobRepository({ database });
+          const operations = ids.flatMap((sourceId, index) => [
+            intakeRepository.insertOperation({
+              sourceId,
+              mediaType: MediaType.Note,
+              contentHash: `stress-hash-${index}`,
+              domain: Domain.Work,
+              sensitivity: Sensitivity.Personal,
+              boxId: boxRow.id,
+              at,
+              excerpts: [],
+              title: `Stress ${index}`,
+              occurredAt: null,
+              url: null,
+              intakeModel: 'stress',
+              injectionSuspected: false,
+              divergences: [],
+              originalDate: null,
+              externalReference: null,
+            }),
+            mediaJobRepository.linkOperation({ sourceId, media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }], at }),
+          ]);
+          await sqlUnitOfWork({ database }).commit({ operations });
+          return ids;
+        },
       });
       expect(sourceIds).toHaveLength(STRESS_SOURCE_COUNT);
       const slice = runSlice({ owner, extractor: slowExtractor() });
