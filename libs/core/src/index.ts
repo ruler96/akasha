@@ -59,6 +59,7 @@ export * from './verification-question-texts';
 export * from './pause';
 export * from './environment';
 export * from './file-system';
+export * from './command-runner';
 export * from './home-directory';
 export * from './free-port-finder';
 export * from './retry-after';

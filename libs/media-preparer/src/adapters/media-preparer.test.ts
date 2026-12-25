@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
-import { CommandOutcomeKind, runCommand } from './command-runner';
+import { runCommand } from './command-runner';
+import { CommandOutcomeKind } from '@akasha/core';
 import { GIF_MAX_FRAMES } from '../constants';
-import type { CommandOutcome, CommandRunner } from './command-runner';
+import type { CommandOutcome, CommandRunner } from '@akasha/core';
 import {
   IMAGE_STEPS,
   LOCAL_PROTOCOL_FLAGS,
