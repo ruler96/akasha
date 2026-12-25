@@ -177,7 +177,7 @@
     "file": "apps/server/test/challenges.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/test/cli-session.test.ts",
@@ -357,7 +357,7 @@
     "file": "apps/server/test/owner-deletion.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/test/owner-selection.test.ts",
