@@ -1,4 +1,3 @@
-import { SELF } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,12 +6,13 @@ import { RESOURCE_ROUTE } from '../src/constants';
 import { HttpHeader, HttpStatus } from '../src/enums';
 import { obtainToken, ORIGIN_ADDRESS, PROTOCOL_HEADERS, RESOURCE_ADDRESS } from './client';
 import { primaryOwner } from './owners';
+import { workerFetch } from './adapters/runtime-harness';
 
 const EXTENSION_ORIGIN = `${ExtensionOrigin.Prefix}abcdefghijklmnopabcdefghijklmnop`;
 const LOCALHOST_ORIGIN = 'http://localhost:8787';
 
 function mcpListToolsRequest({ token, origin }: { token: string; origin: string }): Promise<Response> {
-  return SELF.fetch(RESOURCE_ADDRESS, {
+  return workerFetch(RESOURCE_ADDRESS, {
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}`, [HttpHeader.Origin]: origin },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),

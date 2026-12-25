@@ -1,19 +1,17 @@
 import { systemClock } from '@akasha/core';
-import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
 import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '../src/enums';
-import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
-import { mediaBlobStoreOf } from '../src/adapters/media-blob-store';
-import { serverStoresOf } from '../src/adapters/server-stores';
 import type { ServerStores } from '../src/server-stores';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
-import { d1OwnerDeletionStoreOf } from '../src/adapters/d1-owner-deletion-store';
-import { kvOauthStateStoreOf } from '../src/adapters/owner-deletion-stores';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
 import { queryBrain, withBrain } from './brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
 import { seedBrain } from './seed';
+import { env, oauthStateStoreOf, ownerDeletionStoreOf } from './adapters/runtime-harness';
+import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
+import { mediaBlobStoreOf } from '../src/adapters/media-blob-store';
+import { serverStoresOf } from '../src/adapters/server-stores';
 
 const stores = serverStoresOf({ env });
 
@@ -291,7 +289,7 @@ describe('owner deletion', () => {
   it('resumes after an interrupted run: the steps already done count as zero and the rest is removed', async () => {
     const owner = await suspendedStockOwner();
     await mediaBlobStoreOf({ env, ownerId: owner.ownerId }).deleteAll();
-    await kvOauthStateStoreOf({ oauthNamespace: env.OAUTH_KV }).deleteAll({ ownerId: owner.ownerId });
+    await oauthStateStoreOf({ oauthNamespace: env.OAUTH_KV }).deleteAll({ ownerId: owner.ownerId });
     const resumed = await planOwnerDeletion({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
     expect(resumed.counts).toMatchObject({
       storedObjects: NOTHING_LEFT,
@@ -356,7 +354,7 @@ describe('owner deletion stores', () => {
         deleted.push(name);
       },
     } as unknown as KVNamespace;
-    expect(await kvOauthStateStoreOf({ oauthNamespace }).deleteAll({ ownerId })).toBe(ownKeys.length);
+    expect(await oauthStateStoreOf({ oauthNamespace }).deleteAll({ ownerId })).toBe(ownKeys.length);
     expect(deleted.toSorted()).toEqual(ownKeys.toSorted());
   });
 
@@ -430,7 +428,7 @@ describe('owner deletion stores', () => {
   it('deletes the OAuth grants and tokens of the owner only', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
-    const deleted = await kvOauthStateStoreOf({ oauthNamespace: env.OAUTH_KV }).deleteAll({ ownerId: owner.ownerId });
+    const deleted = await oauthStateStoreOf({ oauthNamespace: env.OAUTH_KV }).deleteAll({ ownerId: owner.ownerId });
     expect(deleted).toBe(2);
     expect(await oauthKeysOf({ ownerId: owner.ownerId })).toEqual([]);
     expect(await oauthKeysOf({ ownerId: rival.ownerId })).toHaveLength(2);
@@ -438,7 +436,7 @@ describe('owner deletion stores', () => {
 
   it('deletes the directory rows of the owner but not the owner row', async () => {
     const owner = await suspendedStockOwner();
-    await d1OwnerDeletionStoreOf({ directory: env.DIRECTORY }).deleteDirectoryRows({ ownerId: owner.ownerId });
+    await ownerDeletionStoreOf().deleteDirectoryRows({ ownerId: owner.ownerId });
     expect(await directoryCountsOf({ ownerId: owner.ownerId })).toEqual({
       passkeys: NOTHING_LEFT,
       invites: NOTHING_LEFT,
@@ -452,10 +450,10 @@ describe('owner deletion stores', () => {
 
   it('deletes the owner row only while the owner is suspended', async () => {
     const owner = await createOwner();
-    expect(await d1OwnerDeletionStoreOf({ directory: env.DIRECTORY }).deleteOwnerRow({ ownerId: owner.ownerId })).toBe(false);
+    expect(await ownerDeletionStoreOf().deleteOwnerRow({ ownerId: owner.ownerId })).toBe(false);
     await suspendOwner({ owner });
-    await d1OwnerDeletionStoreOf({ directory: env.DIRECTORY }).deleteDirectoryRows({ ownerId: owner.ownerId });
-    expect(await d1OwnerDeletionStoreOf({ directory: env.DIRECTORY }).deleteOwnerRow({ ownerId: owner.ownerId })).toBe(true);
+    await ownerDeletionStoreOf().deleteDirectoryRows({ ownerId: owner.ownerId });
+    expect(await ownerDeletionStoreOf().deleteOwnerRow({ ownerId: owner.ownerId })).toBe(true);
   });
   it('erases the media of the owner through the stores it is given, not through the bindings of the env', async () => {
     const owner = await suspendedStockOwner();

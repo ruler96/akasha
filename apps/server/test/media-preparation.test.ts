@@ -23,7 +23,6 @@ import {
   type WriteOperation,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -66,9 +65,10 @@ import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { extractorOf } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
-import { systemPause } from '../src/adapters/pause-adapter';
 import { testRandom } from './system-random';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
+import { env, brainOf, runInBrainOf } from './adapters/runtime-harness';
+import { systemPause } from '../src/adapters/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ONE_MEGABYTE = 1024 * 1024;
@@ -223,10 +223,6 @@ function containersOfEachOriginal({ renditions }: { renditions: Rendition[] }) {
   return { port, started, finish: (sha256: string) => finished.add(sha256) };
 }
 
-function brainOf({ owner }: { owner: TestOwner }) {
-  return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
-}
-
 function textExtractor(): MediaTextExtractor {
   return { extract: async (): Promise<ExtractedText> => ({ outcome: ExtractionOutcome.Text, text: 'texto extraido' }) };
 }
@@ -259,9 +255,11 @@ function runSlice({
   port: MediaPreparationPort | null;
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) =>
-    instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: async () => null, port }),
-  );
+  return runInBrainOf({
+    owner,
+    run: (instance) =>
+      instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: async () => null, port }),
+  });
 }
 
 async function makeDueNow({ owner }: { owner: TestOwner }): Promise<void> {

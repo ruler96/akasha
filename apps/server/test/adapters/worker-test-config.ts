@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
-import { answerFakeTypeSafe } from './typesafe-fake';
+import { answerFakeTypeSafe } from '../typesafe-fake';
 
-const MIGRATIONS_PATH = fileURLToPath(new URL('../migrations', import.meta.url));
+const MIGRATIONS_PATH = fileURLToPath(new URL('../../migrations', import.meta.url));
 
 export async function workerTestPluginsOf() {
   return [

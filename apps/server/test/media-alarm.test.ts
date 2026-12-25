@@ -19,7 +19,7 @@ import { HASHING_EMBEDDER } from './hashing-embedder';
 import { createOwner, type TestOwner } from './owners';
 import { armMediaAlarm, armSourceEmbedder } from './worker-entry';
 import { mediaKeyOf } from '../src/media-key';
-import { env } from './adapters/runtime-harness';
+import { env, brainOf } from './adapters/runtime-harness';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ORIGINAL_DATE = '2026-03-04';
@@ -29,10 +29,6 @@ const PENDING_STATUS = 'pending';
 const DONE_STATUS = 'done';
 const MAX_STATUS_POLLS = 200;
 const NEGATIVE_WAIT_TIMEOUT_MILLISECONDS = 20_000;
-
-function brainOf({ owner }: { owner: TestOwner }) {
-  return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
-}
 
 async function setupOwner(): Promise<{ owner: TestOwner; token: string }> {
   const owner = await createOwner();

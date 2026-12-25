@@ -1,4 +1,3 @@
-import { createExecutionContext, env, SELF, waitOnExecutionContext } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -30,6 +29,7 @@ import {
 import { primaryOwner } from './owners';
 import { testRandom } from './system-random';
 import { testTimingSafeComparer } from './timing-safe-comparer';
+import { env, createExecutionContext, waitOnExecutionContext, workerFetch } from './adapters/runtime-harness';
 
 const MINUTE_MS = 60 * 1000;
 const STATUS_BAD_REQUEST = 400;
@@ -74,7 +74,7 @@ describe('owner authorization', () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
     const url = authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS });
-    const options = await SELF.fetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
+    const options = await workerFetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
       method: 'POST',
       headers: browserHeaders({ origin: ORIGIN_ADDRESS }),
       body: JSON.stringify({ role: 'invented_role' }),
@@ -187,7 +187,7 @@ describe('owner authorization', () => {
   });
 
   it('the MCP without a token answers 401 with the resource metadata', async () => {
-    const response = await SELF.fetch(RESOURCE_ADDRESS, {
+    const response = await workerFetch(RESOURCE_ADDRESS, {
       method: 'POST',
       headers: { 'content-type': 'application/json', host: 'localhost:8787' },
       body: '{}',

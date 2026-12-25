@@ -1,4 +1,3 @@
-import { env, runInDurableObject } from 'cloudflare:test';
 import type { SqlDatabase, SqlParameter } from '@akasha/core';
 import {
   sqlBoxRepository,
@@ -19,14 +18,11 @@ import {
   sqlSourceMoveRepository,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
-import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import type { TestOwner } from './owners';
+import { runInBrainOf } from './adapters/runtime-harness';
+import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 
 type Row = Record<string, unknown>;
-
-function brainOf({ owner }: { owner: TestOwner }) {
-  return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
-}
 
 function repositoriesOf({ database }: { database: SqlDatabase }) {
   return {
@@ -59,12 +55,15 @@ export function withBrain<Result>({
   owner: TestOwner;
   work: (database: SqlDatabase, storage: DurableObjectStorage, repositories: TestRepositories) => Promise<Result>;
 }): Promise<Result> {
-  return runInDurableObject(brainOf({ owner }), (_instance, state) => {
-    const database = createDurableDatabase({
-      storage: state.storage,
-      exposeCause: () => true,
-    });
-    return work(database, state.storage, repositoriesOf({ database }));
+  return runInBrainOf({
+    owner,
+    run: (_instance, state) => {
+      const database = createDurableDatabase({
+        storage: state.storage,
+        exposeCause: () => true,
+      });
+      return work(database, state.storage, repositoriesOf({ database }));
+    },
   });
 }
 

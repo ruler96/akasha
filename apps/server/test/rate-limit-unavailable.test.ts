@@ -1,9 +1,9 @@
-import { createExecutionContext, env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import worker from '../src';
 import { AUTHORIZE_ROUTE, REGISTER_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { HttpHeader, HttpMethod, HttpStatus } from '../src/enums';
 import { ORIGIN_ADDRESS } from './client';
+import { env, createExecutionContext } from './adapters/runtime-harness';
 
 const ADDRESS = '203.0.113.9';
 

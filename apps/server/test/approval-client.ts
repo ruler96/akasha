@@ -1,10 +1,10 @@
-import { SELF } from 'cloudflare:test';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { expect } from 'vitest';
 import { APPROVAL_ROUTE_PREFIX } from '../src/constants';
 import { browserHeaders, ORIGIN_ADDRESS, RELYING_PARTY_ID } from './client';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from './software-authenticator';
+import { workerFetch } from './adapters/runtime-harness';
 
 export function approvalRoute({ id, step }: { id: string; step: string }): string {
   return `${ORIGIN_ADDRESS}${APPROVAL_ROUTE_PREFIX}${id}${step}`;
@@ -21,7 +21,7 @@ export function postApproval({
   body: unknown;
   origin?: string;
 }): Promise<Response> {
-  return SELF.fetch(approvalRoute({ id, step }), { method: 'POST', headers: browserHeaders({ origin }), body: JSON.stringify(body) });
+  return workerFetch(approvalRoute({ id, step }), { method: 'POST', headers: browserHeaders({ origin }), body: JSON.stringify(body) });
 }
 
 export async function approvalOptions({ id }: { id: string }): Promise<PublicKeyCredentialRequestOptionsJSON> {

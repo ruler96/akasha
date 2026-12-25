@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import { env, SELF } from 'cloudflare:test';
 import {
   defaultBoxSlug,
   MediaType,
@@ -13,10 +12,11 @@ import {
 } from '@akasha/core';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
-import { oauthServerOf } from '../src/adapters/oauth-adapter';
 import type { OAuthServer } from '../src/application';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from './software-authenticator';
+import { env, workerFetch } from './adapters/runtime-harness';
+import { oauthServerOf } from '../src/adapters/oauth-adapter';
 
 const BROWSER_LOCALE = { language: 'pt-BR', timeZone: 'America/Sao_Paulo' };
 
@@ -89,7 +89,7 @@ export function postRegistration({
   address?: string | null;
 }): Promise<Response> {
   const addressHeaders: Record<string, string> = address === null ? {} : { 'cf-connecting-ip': address };
-  return SELF.fetch(`${ORIGIN_ADDRESS}${REGISTER_ROUTE}`, {
+  return workerFetch(`${ORIGIN_ADDRESS}${REGISTER_ROUTE}`, {
     method: 'POST',
     headers: { ...JSON_HEADERS, ...addressHeaders },
     body: registrationBody({ overrides }),
@@ -134,7 +134,7 @@ export function nextClientAddress(): string {
 }
 
 export function fetchFromNewAddress({ url, init = {} }: { url: string; init?: RequestInit }): Promise<Response> {
-  return SELF.fetch(url, { ...init, headers: { ...init.headers, 'cf-connecting-ip': nextClientAddress() } });
+  return workerFetch(url, { ...init, headers: { ...init.headers, 'cf-connecting-ip': nextClientAddress() } });
 }
 
 export function browserHeaders({ origin }: { origin: string }): Record<string, string> {
@@ -157,7 +157,7 @@ export function postSignInOptions({
   confirmedHost?: string;
   origin?: string;
 }): Promise<Response> {
-  return SELF.fetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
+  return workerFetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
     body: JSON.stringify({ role, confirmedHost }),
@@ -203,7 +203,7 @@ export async function submitSignIn({
     origin: ORIGIN_ADDRESS,
     flaws,
   });
-  return SELF.fetch(routeOf({ url, route: AUTHORIZE_ROUTE }), {
+  return workerFetch(routeOf({ url, route: AUTHORIZE_ROUTE }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
     body: JSON.stringify({ role, confirmedHost, browser: BROWSER_LOCALE, response }),
@@ -238,7 +238,7 @@ export async function exchangeCode({
   verifier: string;
   resource: string;
 }): Promise<Response> {
-  return SELF.fetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+  return workerFetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: { ...FORM_HEADERS, 'cf-connecting-ip': nextClientAddress() },
     body: new URLSearchParams({
@@ -253,7 +253,7 @@ export async function exchangeCode({
 }
 
 export async function refreshToken({ clientId, refreshToken: token }: { clientId: string; refreshToken: string }): Promise<Response> {
-  return SELF.fetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+  return workerFetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: { ...FORM_HEADERS, 'cf-connecting-ip': nextClientAddress() },
     body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token, client_id: clientId }).toString(),
@@ -297,7 +297,7 @@ export async function callProtocol({
   method: string;
   params: Record<string, unknown>;
 }): Promise<Response> {
-  return SELF.fetch(RESOURCE_ADDRESS, {
+  return workerFetch(RESOURCE_ADDRESS, {
     method: 'POST',
     headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}` },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
@@ -364,7 +364,7 @@ export const BASIC_INTAKE = { sourceType: MediaType.Note, title: 'Test', model: 
 
 export function postTokenForm({ address, form }: { address: string | null; form: Record<string, string> }): Promise<Response> {
   const addressHeader: Record<string, string> = address === null ? {} : { 'cf-connecting-ip': address };
-  return SELF.fetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+  return workerFetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: { ...FORM_HEADERS, ...addressHeader },
     body: new URLSearchParams(form).toString(),

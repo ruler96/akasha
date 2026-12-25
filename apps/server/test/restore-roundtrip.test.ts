@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import {
   AgentRole,
   CURRENT_EXPORT_FORMAT,
@@ -38,6 +37,7 @@ import { defaultBoxIdOf } from './default-boxes';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
 import { createOwner, type TestOwner } from './owners';
 import { testRandom } from './system-random';
+import { runInBrainOf, workerFetch } from './adapters/runtime-harness';
 
 type Restored = { restored: number; finished: boolean };
 type Row = Record<string, unknown>;
@@ -243,7 +243,7 @@ async function call({ token, name, args }: { token: string; name: string; args: 
 }
 
 async function uploadMedia({ token }: { token: string }): Promise<void> {
-  const response = await SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
+  const response = await workerFetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${MEDIA_SHA}`, {
     method: 'PUT',
     headers: { authorization: `Bearer ${token}`, 'content-type': MEDIA_MIME, 'content-length': String(BYTES.length) },
     body: BYTES,
@@ -907,15 +907,17 @@ describe('restore_records', () => {
         throw new Error('extraction must not run');
       },
     };
-    await runInDurableObject(env.BRAIN.get(env.BRAIN.idFromName(target.ownerId)), (instance) =>
-      instance.runMediaExtractionSlice({
-        random: testRandom,
-        clock: systemClock,
-        extractor: refusingExtractor,
-        verify: async () => null,
-        port: refusingPort,
-      }),
-    );
+    await runInBrainOf({
+      owner: target,
+      run: (instance) =>
+        instance.runMediaExtractionSlice({
+          random: testRandom,
+          clock: systemClock,
+          extractor: refusingExtractor,
+          verify: async () => null,
+          port: refusingPort,
+        }),
+    });
     expect(calls).toEqual([]);
 
     const exportedJobs = (await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT })).filter(

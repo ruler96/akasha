@@ -1,4 +1,3 @@
-import { env, SELF } from 'cloudflare:test';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/server';
 import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
@@ -8,6 +7,7 @@ import type { AuthenticatorFlaws } from './software-authenticator';
 import { SoftwareAuthenticator } from './software-authenticator';
 import type { TestOwner } from './owners';
 import { testRandom } from './system-random';
+import { env, workerFetch } from './adapters/runtime-harness';
 
 const BROWSER_LOCALE = { language: 'pt-BR', timeZone: 'America/Sao_Paulo' };
 
@@ -46,7 +46,7 @@ export function inviteUrl({ token, step }: { token: string; step: string }): str
 }
 
 export function fetchInvitePage({ token }: { token: string }): Promise<Response> {
-  return SELF.fetch(inviteUrl({ token, step: '' }));
+  return workerFetch(inviteUrl({ token, step: '' }));
 }
 
 export function requestRegistrationOptions({
@@ -58,7 +58,7 @@ export function requestRegistrationOptions({
   displayName: string;
   origin?: string;
 }): Promise<Response> {
-  return SELF.fetch(inviteUrl({ token, step: '/options' }), {
+  return workerFetch(inviteUrl({ token, step: '/options' }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
     body: JSON.stringify({ displayName }),
@@ -96,7 +96,7 @@ export async function submitRegistration({
     origin: ORIGIN_ADDRESS,
     flaws,
   });
-  return SELF.fetch(inviteUrl({ token, step: '/verify' }), {
+  return workerFetch(inviteUrl({ token, step: '/verify' }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
     body: JSON.stringify({ browser: BROWSER_LOCALE, response }),
