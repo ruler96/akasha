@@ -162,12 +162,6 @@
     "count": 2
   },
   {
-    "file": "apps/server/test/brain-dependencies.test.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/brain-recovery-route.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
@@ -183,7 +177,7 @@
     "file": "apps/server/test/challenges.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
-    "count": 3
+    "count": 2
   },
   {
     "file": "apps/server/test/cli-session.test.ts",
@@ -225,7 +219,7 @@
     "file": "apps/server/test/directory.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
-    "count": 3
+    "count": 2
   },
   {
     "file": "apps/server/test/edge-intake-helpers.ts",
@@ -363,7 +357,7 @@
     "file": "apps/server/test/owner-deletion.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
-    "count": 4
+    "count": 2
   },
   {
     "file": "apps/server/test/owner-selection.test.ts",
@@ -387,7 +381,7 @@
     "file": "apps/server/test/page-locale.test.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
-    "count": 3
+    "count": 2
   },
   {
     "file": "apps/server/test/passkey-authorization.test.ts",
@@ -447,7 +441,7 @@
     "file": "apps/server/test/typesafe-fake.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
-    "count": 3
+    "count": 1
   },
   {
     "file": "apps/server/test/verify-sources.test.ts",
@@ -456,16 +450,10 @@
     "count": 4
   },
   {
-    "file": "apps/server/test/worker-entry.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/worker-test-config.ts",
     "rule": "vendor-vocabulary",
     "owner": "T",
-    "count": 5
+    "count": 4
   },
   {
     "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",

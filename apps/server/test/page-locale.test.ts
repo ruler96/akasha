@@ -1,7 +1,7 @@
 import { env, SELF } from 'cloudflare:test';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { d1DirectoryStoreOf } from '../src/adapters/d1-directory-store';
+import { directoryStoreOf } from '../src/adapters/d1-directory-store';
 import { approvalRoute } from './approval-client';
 import { callTool, fetchFromNewAddress, obtainToken, toolContent, ORIGIN_ADDRESS } from './client';
 import { inviteUrl, seedOpenInvite } from './invite-client';
@@ -58,7 +58,7 @@ describe('the invalid approval page language', () => {
 
 describe('the approval page language', () => {
   it('uses the owner stored locale: a Portuguese owner gets the Portuguese text', async () => {
-    await d1DirectoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
+    await directoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
       ownerId: primaryOwner().ownerId,
       locale: 'pt-BR',
       timeZone: 'America/Sao_Paulo',
@@ -73,7 +73,7 @@ describe('the approval page language', () => {
   });
 
   it('uses the owner stored locale: a French owner gets the no-text fallback', async () => {
-    await d1DirectoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
+    await directoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
       ownerId: primaryOwner().ownerId,
       locale: 'fr-FR',
       timeZone: 'Europe/Paris',
@@ -84,7 +84,7 @@ describe('the approval page language', () => {
   });
 
   it('uses the owner stored locale: an en-US owner gets no fallback', async () => {
-    await d1DirectoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
+    await directoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
       ownerId: primaryOwner().ownerId,
       locale: 'en-US',
       timeZone: 'UTC',

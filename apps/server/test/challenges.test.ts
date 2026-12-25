@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { AgentRole, systemClock } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consumeChallenge, saveChallenge, type ChallengeRecord } from '../src/challenges';
-import { d1ChallengeStoreOf } from '../src/adapters/d1-challenge-store';
+import { challengeStoreOf } from '../src/adapters/d1-challenge-store';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { ChallengeKind } from '../src/enums';
 import { authorizationUrl, generateVerifierPair, registerClient, requestSignInOptions, RESOURCE_ADDRESS } from './client';
@@ -11,7 +11,7 @@ import { countRows } from './invite-client';
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
 const CLOCKED_AT_MILLISECONDS = Date.UTC(2026, 11, 21, 12);
 const OWNER_ID = '0b9c4a8e-7f3d-4c52-9a1e-6d2f8b3c5e71';
-const store = d1ChallengeStoreOf({ directory: env.DIRECTORY });
+const store = challengeStoreOf({ directory: env.DIRECTORY });
 const DETAILS: ChallengeRecord = { kind: ChallengeKind.Registration, binding: 'binding-one', ownerId: OWNER_ID, displayName: 'Maria' };
 
 describe('webauthn challenges in the directory', () => {
