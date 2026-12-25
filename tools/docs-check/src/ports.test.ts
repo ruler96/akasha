@@ -6,6 +6,7 @@ import { portRowsOf, portsOf, type Port, type PortSource } from './ports';
 
 const CORE_SOURCE_DIRECTORY = join(REPOSITORY_ROOT, 'libs/core/src');
 const SERVER_ADAPTER_DIRECTORY = join(REPOSITORY_ROOT, 'apps/server/src/adapters');
+const TIMING_ADAPTER_DIRECTORY = join(REPOSITORY_ROOT, 'libs/timing/src/adapters');
 const DECISION_RECORD_PATH = join(REPOSITORY_ROOT, 'docs/adr/0030-dependency-rule-and-composition-root.md');
 
 function sourcesIn({
@@ -30,6 +31,11 @@ function portSourcesOf(): PortSource[] {
       relative: 'apps/server/src/adapters',
       matches: (name) => name.endsWith('-adapter.ts'),
     }),
+    ...sourcesIn({
+      directory: TIMING_ADAPTER_DIRECTORY,
+      relative: 'libs/timing/src/adapters',
+      matches: (name) => name.endsWith('-adapter.ts'),
+    }),
   ];
 }
 
@@ -47,6 +53,17 @@ describe('ports', () => {
       { file: 'apps/server/src/adapters/pause-adapter.ts', text: 'export const systemPause: Pause = { wait: () => Promise.resolve() };' },
     ];
     expect(portsOf({ sources })).toEqual([{ name: 'Pause', systemName: 'systemPause', file: 'libs/core/src/pause.ts' }]);
+  });
+
+  it('counts a libs/core type whose system implementation is a factory in an adapter', () => {
+    const sources = [
+      { file: 'libs/core/src/pause.ts', text: 'export type Pause = { wait: () => Promise<void> };' },
+      {
+        file: 'libs/timing/src/adapters/pause-adapter.ts',
+        text: 'export function systemPauseOf(): Pause { return { wait: () => Promise.resolve() }; }',
+      },
+    ];
+    expect(portsOf({ sources })).toEqual([{ name: 'Pause', systemName: 'systemPauseOf', file: 'libs/core/src/pause.ts' }]);
   });
 
   it('counts a type exported beside a system implementation as a port, and no other type', () => {

@@ -7,10 +7,6 @@ const PORT_SECTION_HEADING = '## Ports';
 const SECTION_PREFIX = '## ';
 const PORT_ROW_PATTERN = /^\| `(\w+)` \| `(\w+)` \| `([^`]+)` \|$/;
 
-function systemNameOf({ name }: { name: string }): string {
-  return `system${name}`;
-}
-
 function typeNamesOf({ text }: { text: string }): string[] {
   return text
     .split('\n')
@@ -18,18 +14,26 @@ function typeNamesOf({ text }: { text: string }): string[] {
     .map((line) => line.slice(TYPE_EXPORT_PREFIX.length).replace(/[\s=<{;].*$/, ''));
 }
 
-function isImplementedIn({ name, sources }: { name: string; sources: PortSource[] }): boolean {
-  const pattern = new RegExp(`^export (?:const|function) ${systemNameOf({ name })}\\b`, 'm');
-  return sources.some(({ text }) => pattern.test(text));
+function systemNameCandidatesOf({ name }: { name: string }): string[] {
+  return [`system${name}`, `system${name}Of`];
+}
+
+function systemNameOf({ name, sources }: { name: string; sources: PortSource[] }): string | undefined {
+  return systemNameCandidatesOf({ name }).find((candidate) => {
+    const pattern = new RegExp(`^export (?:const|function) ${candidate}\\b`, 'm');
+    return sources.some(({ text }) => pattern.test(text));
+  });
 }
 
 export function portsOf({ sources }: { sources: PortSource[] }): Port[] {
   return sources
     .filter(({ file }) => file.startsWith(CORE_SOURCE_PREFIX))
     .flatMap(({ file, text }) =>
-      typeNamesOf({ text })
-        .filter((name) => isImplementedIn({ name, sources }))
-        .map((name) => ({ name, systemName: systemNameOf({ name }), file })),
+      typeNamesOf({ text }).flatMap((name) => {
+        const systemName = systemNameOf({ name, sources });
+        if (systemName === undefined) return [];
+        return [{ name, systemName, file }];
+      }),
     );
 }
 

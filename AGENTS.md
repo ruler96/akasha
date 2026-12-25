@@ -20,6 +20,7 @@ apps/server         @akasha/server: the Worker with OAuth, passkeys, invites, th
 apps/media-container @akasha/media-container: the Cloudflare Container image (ffmpeg, poppler, ImageMagick, libheif) that the server binds to prepare media
 libs/media-preparer  @akasha/media-preparer: the Node-only preparer that turns video, long audio, scanned PDFs, HEIC/TIFF and oversized images into renditions; used by the CLI and the media container
 libs/free-port    @akasha/free-port: the free loopback ports the e2e runs use, picked at startup so two runs at once do not share one
+libs/timing  @akasha/timing: the system implementation of core's Pause port (the wait that a deadline or a retry uses), the only place that waits on a timer for it
 libs/edge-extractor-openrouter  @akasha/edge-extractor-openrouter: the OpenRouter adapter behind the EdgeExtractor port for server-side edge extraction; one bounded call per window, strict JSON schema, validated with zod
 libs/jev-client  @akasha/jev-client: the TypeSafe HTTP client for the Jev verifier; posts through an injected transport (url and fetch) and bounds the response
 libs/processors  @akasha/processors: the registry of external processors (name, hosts, adapter files, what each receives), read by the architecture and docs gates; core must not import it

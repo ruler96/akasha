@@ -28,7 +28,7 @@ A port is a type exported from a file in `libs/core/src` whose system implementa
 | `Clock` | `systemClock` | `libs/core/src/clock.ts` |
 | `Random` | `systemRandom` | `libs/core/src/random.ts` |
 | `TimingSafeComparer` | `systemTimingSafeComparer` | `libs/core/src/timing-safe-comparer.ts` |
-| `Pause` | `systemPause` | `libs/core/src/pause.ts` |
+| `Pause` | `systemPauseOf` | `libs/core/src/pause.ts` |
 | `Stopwatch` | `systemStopwatch` | `libs/core/src/stopwatch.ts` |
 
 ## How to add a port
