@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AgentRole,
-  auditStatement,
   Divergence,
   Domain,
   EnrichmentStatus,
@@ -16,6 +15,7 @@ import {
   EntityKind,
   EntityRole,
 } from '@akasha/core';
+import { auditStatement } from '../src/audit-statements';
 import {
   completeQueueStatement,
   correctFactStatements,
