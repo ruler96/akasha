@@ -2,7 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PDF_FIRST_PAGE, type CommandRunner, type PreparationInput } from '@akasha/media-preparer';
+import { PDF_FIRST_PAGE, type PreparationInput } from '@akasha/media-preparer';
+import { type CommandRunner } from '@akasha/core';
 import { Platform } from './auth-constants';
 import { localPreparerOf } from './local-preparer';
 

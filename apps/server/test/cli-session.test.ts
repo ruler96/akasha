@@ -1,5 +1,6 @@
 import { testWorker } from './adapters/test-worker';
 import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
+import { brainConnectionOf } from './adapters/brain-connection';
 import { AgentRole, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
@@ -71,7 +72,7 @@ describe('CLI session against the worker', () => {
     });
     const rotated = keychain.items.get(HOST);
     expect(rotated?.refreshToken).not.toBe(tokens.refreshToken);
-    expect((await fetchWhoami({ session, fetcher })).role).toBe(AgentRole.Owner);
+    expect((await fetchWhoami({ brain: brainConnectionOf({ session, fetcher }) })).role).toBe(AgentRole.Owner);
     now += REFRESH_ACCESS_WINDOW_MS;
     expect(await callToolText({ session, fetcher, name: Tool.Status, toolArguments: {} })).toContain('untrusted_content');
     expect(keychain.items.get(HOST)?.refreshToken).not.toBe(rotated?.refreshToken);
