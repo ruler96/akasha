@@ -8,7 +8,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SESSION_LOCK_DIRECTORY } from './auth-constants';
 import { Command, NEVER_ABORTED_SIGNAL, WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } from './constants';
-import { homeDirectoryOrFailure } from './session-lock';
+import { requiredHomeDirectoryOf } from '@akasha/core';
 import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession, processLocaleOrFallback } from './account-commands';
@@ -292,7 +292,7 @@ export async function watchCommand({
   random: Random;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
-  const homePath = homeDirectoryOrFailure({ homeDirectory });
+  const homePath = requiredHomeDirectoryOf({ homeDirectory });
   const { storePath, planDirectory } = watchPathsOf({ homeDirectory: homePath });
   await mkdir(planDirectory, { recursive: true });
   if (parsed.action === WatchAction.Install)
@@ -355,7 +355,7 @@ async function installWatchAgentCommand({
   const userId = process.getuid?.();
   if (userId === undefined) throw new CommandFailure({ key: OutputTextKey.WatchUserIdMissing, values: {} });
   const outcome = await installLaunchAgentOf({
-    home: homeDirectoryOrFailure({ homeDirectory }),
+    home: requiredHomeDirectoryOf({ homeDirectory }),
     userId,
     programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
     runLaunchctl,

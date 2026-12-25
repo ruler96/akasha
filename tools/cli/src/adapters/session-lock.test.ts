@@ -1,11 +1,11 @@
 import { systemClock } from '@akasha/core';
 import { dirname } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createLockWorkspace } from '../test/fakes/fake-session-lock';
-import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { createLockWorkspace } from '../../test/fakes/fake-session-lock';
+import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import { createFileLock, createProcessLock } from './session-lock';
-import { fakeRandom } from '../test/fakes/fake-random';
+import { fakeRandom } from '../../test/fakes/fake-random';
 
 const SHORT_RETRY_MILLISECONDS = 5;
 const SHORT_TIMEOUT_MILLISECONDS = 100;

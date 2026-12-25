@@ -1,5 +1,12 @@
 import type { Random } from '@akasha/core';
-import { OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
+import {
+  DIRECTORY_MODE,
+  FILE_MODE,
+  isMissingFile,
+  requiredHomeDirectoryOf,
+  SessionLockBusyError,
+  SessionLockLostError,
+} from '@akasha/core';
 import { dirname, join } from 'node:path';
 import {
   SESSION_LOCK_DIRECTORY,
@@ -8,11 +15,9 @@ import {
   SESSION_LOCK_RETRY_MILLISECONDS,
   SESSION_LOCK_STALE_MILLISECONDS,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
-} from './auth-constants';
-import { isMissingFile } from './file-errors';
-import { nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
-import { NEVER_ABORTED_SIGNAL } from './constants';
-import { CommandFailure } from './command-failure';
+} from '../auth-constants';
+import { nodeRepeatOf, nodePauseOf } from './node-adapters';
+import { NEVER_ABORTED_SIGNAL } from '../constants';
 import type { HomeDirectory } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type LockAcquisition, type SessionLock } from '@akasha/core';
 
@@ -144,7 +149,7 @@ async function acquire({
   const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, clock, fileSystem } = options;
   if (await tryCreate({ path, token, fileSystem })) return { isTakenOver: false };
   const isTimedOut = clock() - startedAt > timeoutMilliseconds;
-  if (isTimedOut) throw new CommandFailure({ key: OutputTextKey.SessionLockBusy, values: {} });
+  if (isTimedOut) throw new SessionLockBusyError();
   const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock, fileSystem });
   if (staleHolder === null) {
     await nodePauseOf()({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
@@ -196,8 +201,7 @@ export function createFileLock({
       });
       try {
         const result = await work({ waitedMilliseconds: clock() - startedAt, isTakenOver });
-        if (heartbeatFailure !== null)
-          throw new CommandFailure({ key: OutputTextKey.SessionLockLost, values: {}, cause: heartbeatFailure });
+        if (heartbeatFailure !== null) throw new SessionLockLostError({ cause: heartbeatFailure });
         return result;
       } finally {
         heartbeat.cancel();
@@ -207,14 +211,8 @@ export function createFileLock({
   };
 }
 
-export function homeDirectoryOrFailure({ homeDirectory }: { homeDirectory: HomeDirectory }): string {
-  const path = homeDirectory.path();
-  if (path === null) throw new CommandFailure({ key: OutputTextKey.NoHomeDirectory, values: {} });
-  return path;
-}
-
 function processLockPathOf({ homeDirectory }: { homeDirectory: HomeDirectory }): string {
-  return join(homeDirectoryOrFailure({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
+  return join(requiredHomeDirectoryOf({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
 }
 
 export function createProcessLock({

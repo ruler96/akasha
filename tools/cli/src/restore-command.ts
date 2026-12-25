@@ -19,7 +19,7 @@ import {
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { CommandFailure } from './command-failure';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
 import { loadState, saveState, type ImportState } from './import-state';
 import { filePathOf, MediaLocationKind, type MediaFile } from './media-file';
 import type { MediaLimits } from './media-client';

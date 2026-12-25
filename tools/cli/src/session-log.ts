@@ -2,8 +2,8 @@ import { dirname, join } from 'node:path';
 import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from './auth-constants';
 import { outputTemplateOf, OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
 import { errorTextOf } from './command-failure';
-import { isMissingFile } from './file-errors';
-import { homeDirectoryOrFailure } from './session-lock';
+import { isMissingFile } from '@akasha/core';
+import { requiredHomeDirectoryOf } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 
@@ -115,7 +115,7 @@ function processSessionLogOf({
   homeDirectory: HomeDirectory;
 }): SessionLog {
   return createSessionLog({
-    path: join(homeDirectoryOrFailure({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
+    path: join(requiredHomeDirectoryOf({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
     pid: process.pid,
     command: process.argv.slice(2, 3).join(''),
     clock,

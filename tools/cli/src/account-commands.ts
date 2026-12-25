@@ -11,7 +11,7 @@ import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
 import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
 import { createProcessSessionLog } from './session-log';
-import { createProcessLock } from './session-lock';
+import { createProcessLock } from './adapters/session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
 import { FALLBACK_USER_LOCALE, fetchWhoami } from '@akasha/core';
