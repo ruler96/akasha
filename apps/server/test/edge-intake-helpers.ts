@@ -1,5 +1,5 @@
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+import { edgeExtractionIdentityOf } from '../src/index';
 import {
   ownerLanguageOf,
   constantOwnerEdgeCeilingOf,
@@ -20,7 +20,6 @@ import {
   Tool,
   VerificationLanguage,
   type SqlDatabase,
-  CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { ConnectionCapability } from '../src/adapters/connection-capability';
@@ -67,7 +66,11 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'edge-trigger-test-client',
     database,
-    sourceVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
+    sourceVerifier: {
+      verify: () => Promise.reject(new Error('not verified in this test')),
+      estimateCostUsd: () => 0,
+      costOfUsage: () => 0,
+    },
     ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
     connection: {} as ConnectionCapability,
     verificationFlight: { isRunning: false },
@@ -93,7 +96,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     splitRepository: sqlSplitRepository({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
-    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
+    edgeJobIdentity: edgeExtractionIdentityOf(),
     edgeSources: sqlEdgeSourceCatalog({ database }),
     entityRepository: sqlEntityRepository({ database }),
     unifiedEntityRepository: sqlUnifiedEntityRepository({ database }),

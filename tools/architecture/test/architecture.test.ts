@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
+import { coreSqlViolationsOf, sqlInventoryTableOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   compositionRootsOf,
   adapterDirectoriesOf,
@@ -43,6 +43,7 @@ import {
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
+  productionTestImportViolationsOf,
   promptFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
@@ -489,7 +490,7 @@ describe('network I/O rule', () => {
   });
 
   it('allows fetch in a file that a registered processor declares', () => {
-    expect(networkViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
+    expect(networkViolationsOf({ file: 'libs/jev-client/src/adapters/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
   });
 
   it('flags fetch in a file that no registered processor declares, even by its name', () => {
@@ -699,6 +700,40 @@ describe('mcp sdk isolation rule', () => {
     expect(mcpSdkIsolationViolationsOf({ file: 'apps/server/src/adapters/mcp/planted.ts', text: sdkImport })).toEqual([]);
     expect(mcpSdkIsolationViolationsOf({ file: 'apps/server/test/planted.ts', text: sdkImport })).toEqual([]);
     expect(mcpSdkIsolationViolationsOf({ file: 'tools/architecture/src/planted.ts', text: sdkImport })).toEqual([]);
+  });
+});
+
+describe('production test import rule', () => {
+  it('flags production code that imports a test folder or a test-support module', () => {
+    expect(
+      productionTestImportViolationsOf({
+        file: 'apps/server/scripts/planted.ts',
+        text: "import { testRandom } from '../test/system-random';",
+      }),
+    ).toEqual([{ file: 'apps/server/scripts/planted.ts', rule: Rule.ProductionTestImport, detail: '../test/system-random' }]);
+    expect(
+      productionTestImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { fakeClock } from './clock.test-support';",
+      }),
+    ).toEqual([{ file: 'apps/server/src/planted.ts', rule: Rule.ProductionTestImport, detail: './clock.test-support' }]);
+  });
+
+  it('allows test code to import test folders and test-support modules', () => {
+    const text = "import { testRandom } from '../test/system-random';";
+    expect(productionTestImportViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
+    expect(productionTestImportViolationsOf({ file: 'apps/server/e2e/planted.ts', text })).toEqual([]);
+    expect(productionTestImportViolationsOf({ file: 'libs/core/test-support/index.ts', text })).toEqual([]);
+    expect(productionTestImportViolationsOf({ file: 'apps/server/vitest.config.ts', text })).toEqual([]);
+  });
+
+  it('ignores specifiers that only contain the word test', () => {
+    expect(
+      productionTestImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { rules } from './contest/rules';\nimport { tester } from './tester';",
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -947,6 +982,29 @@ describe('SQL inventory by storage PR', () => {
   it('gives every SQL-bearing core module a storage PR', () => {
     const unassigned = coreSqlViolationsOf({ root: REPOSITORY_ROOT }).filter(({ file }) => storagePrLabelOf({ file }) === 'unassigned');
     expect(unassigned).toEqual([]);
+  });
+
+  it('prints the sites of each storage PR and the total', () => {
+    const sqlText = "const sql = 'SELECT 1';";
+    const violations = [
+      ...noSqlInCoreViolationsOf({ file: 'libs/core/src/graph-writes.ts', text: sqlText }),
+      ...noSqlInCoreViolationsOf({ file: 'libs/core/src/graph-writes.ts', text: sqlText }),
+      ...noSqlInCoreViolationsOf({ file: 'libs/core/src/brand-new-statements.ts', text: sqlText }),
+    ];
+    expect(sqlInventoryTableOf({ violations }).split('\n')).toEqual([
+      'storage PR     sites',
+      `${'PR 2'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 3'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 4'.padEnd(12)}${'2'.padStart(6)}`,
+      `${'PR 5'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 6'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 7'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 8'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 9'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'PR 10'.padEnd(12)}${'0'.padStart(6)}`,
+      `${'unassigned'.padEnd(12)}${'1'.padStart(6)}`,
+      `${'total'.padEnd(12)}${'3'.padStart(6)}`,
+    ]);
   });
 });
 
@@ -1615,6 +1673,8 @@ function raisedRatchetEntriesOf({
   currentEntries: RatchetEntryFile[];
 }): RatchetEntryFile[] {
   return currentEntries.filter((entry) => {
+    const ruleIsNew = baseEntries.every((candidate) => candidate.rule !== entry.rule);
+    if (ruleIsNew) return false;
     const base = baseEntries.find((candidate) => candidate.rule === entry.rule && candidate.file === entry.file);
     return base === undefined || base.count < entry.count;
   });
@@ -2326,5 +2386,53 @@ describe('adapter dependency on another adapter package', () => {
     expect(
       adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/edge-adapter.ts', text, constantNames: [], adapterDirectories }),
     ).toEqual([]);
+  });
+});
+
+describe('prompt content in adapters comes from a port parameter', () => {
+  const adapterFile = 'apps/server/src/adapters/planted-adapter.ts';
+  const visionParameters = 'export function build({ instructions, dataUrl }: { instructions: string; dataUrl: string }) {\n';
+
+  it('allows a multi-part user content whose text parts all come from parameters, with the image part ignored', () => {
+    const text = `${visionParameters}  return [{ role: 'user', content: [{ type: 'text', text: instructions }, { type: 'image_url', image_url: { url: dataUrl } }] }];\n}`;
+    expect(promptFileViolationsOf({ file: adapterFile, text })).toEqual([]);
+  });
+
+  it('flags a multi-part user content with any literal text part, even beside a parameter', () => {
+    const text = `${visionParameters}  return [{ role: 'user', content: [{ type: 'text', text: instructions }, { type: 'text', text: 'literal' }] }];\n}`;
+    expect(promptFileViolationsOf({ file: adapterFile, text }).length).toBe(1);
+  });
+
+  it('flags a multi-part user content whose text part is a template with literal text', () => {
+    const text = `${visionParameters}  return [{ role: 'user', content: [{ type: 'text', text: \`literal \${instructions}\` }, { type: 'image_url', image_url: { url: dataUrl } }] }];\n}`;
+    expect(promptFileViolationsOf({ file: adapterFile, text }).length).toBe(1);
+  });
+
+  it('flags a multi-part user content with a nested array part, and one without any text part', () => {
+    const nested = `${visionParameters}  return [{ role: 'user', content: [[{ type: 'text', text: instructions }]] }];\n}`;
+    const imageOnly = `${visionParameters}  return [{ role: 'user', content: [{ type: 'image_url', image_url: { url: dataUrl } }] }];\n}`;
+    expect(promptFileViolationsOf({ file: adapterFile, text: nested }).length).toBe(1);
+    expect(promptFileViolationsOf({ file: adapterFile, text: imageOnly }).length).toBe(1);
+  });
+
+  it('flags a literal system or user message content in an adapter', () => {
+    const systemText = "export function build() {\n  return [{ role: 'system', content: 'literal' }];\n}";
+    const userText = "export function build() {\n  return [{ role: 'user', content: `literal ${1}` }];\n}";
+    expect(promptFileViolationsOf({ file: adapterFile, text: systemText }).length).toBe(1);
+    expect(promptFileViolationsOf({ file: adapterFile, text: userText }).length).toBe(1);
+  });
+
+  it('flags an adapter message whose content is imported from a prompt file, since the adapter must not import prompts', () => {
+    const text =
+      "import { buildPrompt } from './planted.prompt';\nexport function build() {\n  return [{ role: 'system', content: buildPrompt() }];\n}";
+    expect(promptFileViolationsOf({ file: adapterFile, text }).length).toBe(1);
+  });
+
+  it('allows adapter message content that is a parameter or a property of a parameter', () => {
+    const destructured =
+      "export function build({ instructions }: { instructions: string }) {\n  return [{ role: 'system', content: instructions }];\n}";
+    const property = "export function build(options: { question: string }) {\n  return [{ role: 'user', content: options.question }];\n}";
+    expect(promptFileViolationsOf({ file: adapterFile, text: destructured })).toEqual([]);
+    expect(promptFileViolationsOf({ file: adapterFile, text: property })).toEqual([]);
   });
 });

@@ -16,7 +16,7 @@ import {
   toolError,
   toolText,
 } from './client';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner } from './owners';
 import { SOURCES } from './seed';

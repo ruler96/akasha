@@ -47,7 +47,7 @@ export enum SniffedMime {
   Html = 'text/html',
 }
 
-const IMAGE_MIME_PREFIX = 'image/';
+export const IMAGE_MIME_PREFIX = 'image/';
 
 function asciiOf({ text }: { text: string }): number[] {
   return [...text].map((character) => character.charCodeAt(0));
