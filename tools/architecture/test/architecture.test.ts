@@ -1799,6 +1799,20 @@ describe('port shadow rule', () => {
 });
 
 describe('adapter folder import rule', () => {
+  it('allows an adapters folder module imported from an esbuild entry point, but not from another file of the same folder', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts')], bundle: true });",
+      },
+    ];
+    const compositionRoots = compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles });
+    const text = "import { nodeEnvironmentOf } from '../src/adapters/node-adapters';";
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/scenarios.ts', text, compositionRoots })).toEqual([]);
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/groups.ts', text, compositionRoots }).length).toBe(1);
+  });
+
   it('flags a module of an adapters folder imported from business code, whatever its name', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
     expect(
