@@ -47,6 +47,7 @@ import {
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
+  productionTestImportViolationsOf,
   promptFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
@@ -820,6 +821,40 @@ describe('mcp sdk isolation rule', () => {
     expect(mcpSdkIsolationViolationsOf({ file: 'apps/server/src/adapters/mcp/planted.ts', text: sdkImport })).toEqual([]);
     expect(mcpSdkIsolationViolationsOf({ file: 'apps/server/test/planted.ts', text: sdkImport })).toEqual([]);
     expect(mcpSdkIsolationViolationsOf({ file: 'tools/architecture/src/planted.ts', text: sdkImport })).toEqual([]);
+  });
+});
+
+describe('production test import rule', () => {
+  it('flags production code that imports a test folder or a test-support module', () => {
+    expect(
+      productionTestImportViolationsOf({
+        file: 'apps/server/scripts/planted.ts',
+        text: "import { testRandom } from '../test/system-random';",
+      }),
+    ).toEqual([{ file: 'apps/server/scripts/planted.ts', rule: Rule.ProductionTestImport, detail: '../test/system-random' }]);
+    expect(
+      productionTestImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { fakeClock } from './clock.test-support';",
+      }),
+    ).toEqual([{ file: 'apps/server/src/planted.ts', rule: Rule.ProductionTestImport, detail: './clock.test-support' }]);
+  });
+
+  it('allows test code to import test folders and test-support modules', () => {
+    const text = "import { testRandom } from '../test/system-random';";
+    expect(productionTestImportViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
+    expect(productionTestImportViolationsOf({ file: 'apps/server/e2e/planted.ts', text })).toEqual([]);
+    expect(productionTestImportViolationsOf({ file: 'libs/core/test-support/index.ts', text })).toEqual([]);
+    expect(productionTestImportViolationsOf({ file: 'apps/server/vitest.config.ts', text })).toEqual([]);
+  });
+
+  it('ignores specifiers that only contain the word test', () => {
+    expect(
+      productionTestImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { rules } from './contest/rules';\nimport { tester } from './tester';",
+      }),
+    ).toEqual([]);
   });
 });
 

@@ -41,7 +41,6 @@ import {
   Divergence,
   MediaType,
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
-  sourceVerificationRequestedStatement,
   nextLocalMidnightMilliseconds,
   BudgetExhaustedError,
   CURRENT_EXPORT_FORMAT,
@@ -58,11 +57,11 @@ import {
   type VerificationDecision,
   systemClock,
 } from '@akasha/core';
-import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
+import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork, sqlVerificationRepository } from '@akasha/store-sqlite';
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, listTools, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
@@ -721,7 +720,10 @@ describe('Jev on extracted text', () => {
   async function requestVerification({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
     await withBrain({
       owner,
-      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: instantOf({ clock: systemClock }) })),
+      work: (database) =>
+        sqlUnitOfWork({ database }).commit({
+          operations: [sqlVerificationRepository({ database }).requestedOperation({ sourceId, at: instantOf({ clock: systemClock }) })],
+        }),
     });
   }
 
@@ -1289,7 +1291,10 @@ describe('held extracted text in an open box', () => {
     const sourceId = await importWithMedia({ token, externalReference: 'held-jev', media: [sha] });
     await withBrain({
       owner,
-      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: instantOf({ clock: systemClock }) })),
+      work: (database) =>
+        sqlUnitOfWork({ database }).commit({
+          operations: [sqlVerificationRepository({ database }).requestedOperation({ sourceId, at: instantOf({ clock: systemClock }) })],
+        }),
     });
     const calls: string[] = [];
     await runInTestObject(brainOf({ owner }), (instance) =>

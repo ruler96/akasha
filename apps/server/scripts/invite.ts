@@ -1,7 +1,7 @@
 import { systemClock } from '@akasha/core';
-import { testRandom } from '../test/system-random';
 import { failureMessageOf } from './arguments';
 import { createInviteLinkOf } from './invite-command';
+import { systemRandomOf } from './adapters/node-adapters';
 import { serverConfigurationOf, serverDatabaseOf } from './adapters/server-tooling';
 
 const INVITE_FAILED_MESSAGE = 'Invite creation failed';
@@ -13,7 +13,7 @@ createInviteLinkOf({
   args: process.argv.slice(2),
   configuration: serverConfiguration,
   database: serverDatabase,
-  random: testRandom,
+  random: systemRandomOf(),
   clock: systemClock,
 })
   .then((link) => console.log(link))

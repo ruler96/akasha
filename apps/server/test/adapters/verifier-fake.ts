@@ -1,5 +1,5 @@
-import { Domain, Sensitivity } from '../../../libs/core/src';
-import { VERIFIER_SYSTEM_ONE_URL } from '../../../libs/processors/src/verifier-url';
+import { Domain, Sensitivity } from '../../../../libs/core/src';
+import { VERIFIER_SYSTEM_ONE_URL } from '../../../../libs/processors/src/verifier-url';
 
 enum FakeQuestionType {
   Noul = 'noul',

@@ -1,6 +1,6 @@
 import { AgentRole, MediaType, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';

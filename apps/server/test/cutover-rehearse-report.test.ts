@@ -1,7 +1,7 @@
 import { ChunkKind, ExportRecordKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createOwner } from './owners';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import {
   sameLabelAcrossBoxesStatementOf,
   sharedEvidenceAcrossBoxesStatementOf,

@@ -1,7 +1,7 @@
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callProtocol, obtainToken } from './client';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { primaryOwner } from './owners';
 import { HttpHeader, HttpStatus } from '../src/enums';
 
