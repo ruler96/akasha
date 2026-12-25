@@ -1,4 +1,4 @@
-import { OutputTextKey, SymlinkPolicy, systemClock, WriteDisposition, type FileSystem } from '@akasha/core';
+import { FILE_MODE, OutputTextKey, SymlinkPolicy, systemClock, WriteDisposition, type FileSystem } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CommandFailure } from './command-failure';
 import { ImportPlanFailure, readPlan, readUtf8File } from './import-plan';
@@ -7,7 +7,6 @@ import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const SMALL_CAP_BYTES = 8;
 const DIRECTORY = '/akasha-plan';
-const FILE_MODE_FOR_TEST = 0o600;
 const PROSE = 'Helena é sócia da Brisa Tecnologia desde 2024.';
 const JSON_BODY = JSON.stringify({ text: 'S\\u00f3cia da Brisa' });
 
@@ -22,7 +21,7 @@ async function writeTextOf({ path, text }: { path: string; text: string }): Prom
   await fileSystem.writeText({
     path,
     text,
-    mode: FILE_MODE_FOR_TEST,
+    mode: FILE_MODE,
     disposition: WriteDisposition.Truncate,
     symlinkPolicy: SymlinkPolicy.Follow,
   });

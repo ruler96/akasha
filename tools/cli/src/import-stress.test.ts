@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import {
   IMPORT_BATCH_MAX_ITEMS,
   MEDIA_MAX_BYTES,
+  FILE_MODE,
   MEDIA_PART_MAX_BYTES,
   SymlinkPolicy,
   systemClock,
@@ -42,7 +43,6 @@ const RATE_LIMITED_CALLS = 4;
 const BIG_TEXT_BYTES = 5 * 1024 * 1024;
 const LARGE_FILE_BYTES = MEDIA_MAX_BYTES + 1;
 const WORKSPACE_PATH = '/akasha-stress';
-const FILE_MODE_FOR_TEST = 0o600;
 const TIMEOUT_MILLISECONDS = 180_000;
 const MEDIA_PATH = /\/media\/([0-9a-f]{64})\/uploads(?:\/([^/]+)\/(complete|\d+))?$/;
 const MILLISECONDS_PER_SECOND = 1000;
@@ -64,7 +64,7 @@ async function writeTextOf({ path, text }: { path: string; text: string }): Prom
   await fileSystem.writeText({
     path,
     text,
-    mode: FILE_MODE_FOR_TEST,
+    mode: FILE_MODE,
     disposition: WriteDisposition.Truncate,
     symlinkPolicy: SymlinkPolicy.Follow,
   });
@@ -188,7 +188,7 @@ describe('stress: plans, slow servers and big files', () => {
       await fileSystem.writeBytes({
         path,
         bytes,
-        mode: FILE_MODE_FOR_TEST,
+        mode: FILE_MODE,
         disposition: WriteDisposition.Truncate,
         symlinkPolicy: SymlinkPolicy.Follow,
       });
