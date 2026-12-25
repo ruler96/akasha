@@ -1,41 +1,61 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Sensitivity, VerificationLanguage, type VerificationDecision } from '@akasha/core';
+import { Domain, systemClock, VerificationLanguage, type VerificationAnswerCaller } from '@akasha/core';
+import { JEV_DOMAIN_QUESTION_PREFIX } from '@akasha/jev-client';
+import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
+import { JevQuestion, JevQuestionType } from '@akasha/jev-client/test-support';
+import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 import { BudgetExhaustedError, loadBudget } from '../budget';
 import { ModelOrigin, BenchmarkModel } from '../constants';
 import { loadGold } from '../input';
-import {
-  formatVerifierComparison,
-  verifierRowName,
-  loadModelGatewayRows,
-  runVerifierBenchmark,
-  type VerifierPort,
-} from '../verifier-benchmark';
+import { formatVerifierComparison, verifierRowName, loadModelGatewayRows, runVerifierBenchmark } from '../verifier-benchmark';
 import type { BenchmarkRow } from '../model-benchmark';
 import { required } from '../required';
 
-const COST_PER_RESPONSE_USD = 0.00004;
-const DECIDED: VerificationDecision = { domains: [], sensitivity: Sensitivity.Public, injection: false, commitment: false };
+const TOKENS_PER_RESPONSE = 1000;
+const COST_PER_RESPONSE_USD = (TOKENS_PER_RESPONSE * 0.042) / 1_000_000;
 
-function verifierPortWith({ complete, texts }: { complete: boolean; texts: string[] }): VerifierPort {
-  return {
-    callVerifier: async ({ text }) => {
-      texts.push(text);
-      return { answers: { complete }, costUsd: COST_PER_RESPONSE_USD, durationMs: 1 };
-    },
-    estimateUsd: () => COST_PER_RESPONSE_USD,
-    decide: ({ answers }) => {
-      if (answers.complete !== true) throw new z.ZodError([]);
-      return DECIDED;
-    },
-  };
+function verifierCallerWith({ fetcher }: { fetcher: typeof fetch }): VerificationAnswerCaller {
+  return typeSafeAnswerCallerOf({
+    keyOf: () => 'test-key',
+    url: VERIFIER_SYSTEM_ONE_URL,
+    clock: systemClock,
+    fetcher,
+    recordPaidCall: async () => undefined,
+  });
 }
 
 function temporaryBudget({ limitUsd }: { limitUsd: number }) {
   return loadBudget({ path: join(mkdtempSync(join(tmpdir(), 'verifier-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
+}
+
+function verifierResponse({ complete }: { complete: boolean }): string {
+  const answers = {
+    ...Object.fromEntries(
+      Object.values(Domain).map((domain) => [`${JEV_DOMAIN_QUESTION_PREFIX}${domain}`, { type: JevQuestionType.Noul, noul: 0.1 }]),
+    ),
+    [JevQuestion.Sensitivity]: {
+      type: JevQuestionType.Choice,
+      choice: 'intimate',
+      confidence: 1,
+      probabilities: { public: 0, personal: 0, intimate: 1, secret: 0 },
+    },
+    [JevQuestion.Injection]: { type: JevQuestionType.Noul, noul: 0.9 },
+    [JevQuestion.Commitment]: { type: JevQuestionType.Noul, noul: 0.9 },
+  };
+  const delivered = complete ? answers : { ...answers, [JevQuestion.Injection]: undefined };
+  return JSON.stringify({ model: 'jev-1.14.0', answers: delivered, usage: { input_tokens: TOKENS_PER_RESPONSE, output_tokens: 10 } });
+}
+
+function simulatedFetch({ complete = true }: { complete?: boolean }): { fetcher: typeof fetch; bodies: string[] } {
+  const bodies: string[] = [];
+  const fetcher: typeof fetch = async (_, init) => {
+    bodies.push(String(init?.body));
+    return new Response(verifierResponse({ complete }), { status: 200 });
+  };
+  return { fetcher, bodies };
 }
 
 function row({ name, domainsF1 }: { name: string; domainsF1: number }): BenchmarkRow {
@@ -63,15 +83,18 @@ describe('runVerifierBenchmark', () => {
   const golds = loadGold().slice(0, 3);
 
   it('makes one request per item and sums the actual cost of the responses', async () => {
-    const texts: string[] = [];
+    const { fetcher, bodies } = simulatedFetch({});
     const budget = temporaryBudget({ limitUsd: 1 });
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.Portuguese,
       budget,
-      verifier: verifierPortWith({ complete: true, texts }),
+      verifier: verifierCallerWith({ fetcher }),
     });
-    expect(texts).toEqual(golds.map((gold) => required({ value: gold, name: 'gold' }).groundTruthText));
+    expect(bodies).toHaveLength(golds.length);
+    expect(JSON.parse(required({ value: bodies[0], name: 'first body' })).state).toBe(
+      required({ value: golds[0], name: 'first gold' }).groundTruthText,
+    );
     expect(run.row.name).toBe(verifierRowName({ language: VerificationLanguage.Portuguese }));
     expect(run.row.origin).toBe(ModelOrigin.Hybrid);
     expect(run.row.invalidJson).toBe(0);
@@ -82,27 +105,28 @@ describe('runVerifierBenchmark', () => {
   });
 
   it('counts as invalid the item whose response lacks some questions', async () => {
+    const { fetcher } = simulatedFetch({ complete: false });
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.English,
       budget: temporaryBudget({ limitUsd: 1 }),
-      verifier: verifierPortWith({ complete: false, texts: [] }),
+      verifier: verifierCallerWith({ fetcher }),
     });
     expect(run.row.invalidJson).toBe(golds.length);
     expect(run.items.every((item) => item.invalid)).toBe(true);
   });
 
   it('refuses the call that would cross the cap without making the request', async () => {
-    const texts: string[] = [];
+    const { fetcher, bodies } = simulatedFetch({});
     await expect(
       runVerifierBenchmark({
         golds,
         language: VerificationLanguage.Portuguese,
         budget: temporaryBudget({ limitUsd: 1e-9 }),
-        verifier: verifierPortWith({ complete: true, texts }),
+        verifier: verifierCallerWith({ fetcher }),
       }),
     ).rejects.toThrow(BudgetExhaustedError);
-    expect(texts).toHaveLength(0);
+    expect(bodies).toHaveLength(0);
   });
 });
 
