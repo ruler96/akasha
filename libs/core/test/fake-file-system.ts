@@ -1,4 +1,5 @@
-import { DigestAlgorithm, FileEntryKind, WriteDisposition, type FileSystem } from '../src/file-system';
+import { DigestAlgorithm, FileEntryKind, WriteDisposition } from '../src/file-system';
+import type { FileSystem } from '../src/file-system-port';
 import type { FileEntry } from '../src/types/file-system.types';
 
 const ROOT_DIRECTORY = '/';

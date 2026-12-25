@@ -8,7 +8,7 @@ import {
   type VerificationVerdict,
   type VerificationAttempt,
 } from '../src/verifier-port';
-import type { Pause } from '../src/pause';
+import type { Pause } from '../src/pause-port';
 import { VERIFIER_RETRY_AFTER_MAX_MILLISECONDS, VERIFIER_RETRY_BASE_DELAY_MILLISECONDS, VERIFIER_MAX_PAID_CALLS } from '../src/constants';
 import { VerificationLanguage } from '../src/verification-language';
 import { ProviderFailureKind } from '../src/provider-failure';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BrainConnection } from '../src/brain-connection';
+import type { BrainConnection } from '../src/brain-connection-port';
 
 const TOOL_NAME = 'status';
 const TOOL_ARGUMENTS = { limit: 3 };

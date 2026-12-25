@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { Pause } from '../../src/pause';
+import type { Pause } from '../../src/pause-port';
 
 const CONTRACT_BOUND_MILLISECONDS = 1_000;
 const LONG_WAIT_MILLISECONDS = 60_000;

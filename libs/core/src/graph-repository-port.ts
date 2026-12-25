@@ -11,7 +11,6 @@ import type {
   InformedCommitmentRequest,
   CompleteQueueRequest,
 } from './types/graph-repository.types';
-
 import type { WriteOperation } from './types/unit-of-work.types';
 
 type AcceptAutomaticallyRequest = { limit: number };

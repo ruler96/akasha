@@ -11,11 +11,3 @@ export type PasskeyAssertion = {
   clientExtensionResults: Record<string, never>;
   response: { clientDataJSON: string; authenticatorData: string; signature: string; userHandle: string };
 };
-
-export type PasskeyAuthenticator = {
-  credentialIdText: string;
-  publicKeyCose: Uint8Array;
-  assert: (ceremony: PasskeyCeremony) => Promise<PasskeyAssertion>;
-};
-
-export type PasskeyAuthenticatorFactory = { create: ({ ownerId }: { ownerId: string }) => Promise<PasskeyAuthenticator> };

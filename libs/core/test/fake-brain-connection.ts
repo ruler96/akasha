@@ -1,4 +1,4 @@
-import type { BrainConnection } from '../src/brain-connection';
+import type { BrainConnection } from '../src/brain-connection-port';
 
 type AnswerTextOf = ({ name, toolArguments }: { name: string; toolArguments: Record<string, unknown> }) => Promise<string>;
 

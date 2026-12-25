@@ -420,12 +420,6 @@
     "count": 1
   },
   {
-    "file": "libs/core/src/audit-log.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/bounded-body.ts",
     "rule": "type-file",
     "owner": "R",
@@ -435,31 +429,13 @@
     "file": "libs/core/src/boxes.ts",
     "rule": "type-file",
     "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/brain-connection.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/chunk-judgment.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/clock.ts",
-    "rule": "type-file",
-    "owner": "R",
     "count": 1
   },
   {
     "file": "libs/core/src/command-runner.ts",
     "rule": "type-file",
     "owner": "R",
-    "count": 4
+    "count": 3
   },
   {
     "file": "libs/core/src/connection-boxes.ts",
@@ -468,55 +444,7 @@
     "count": 1
   },
   {
-    "file": "libs/core/src/cross-box-count-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/deadline.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/edge-job-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/edge-origin.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/edge-source-catalog.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/embedder.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/entity-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/environment.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/export-records.ts",
     "rule": "type-file",
     "owner": "R",
     "count": 1
@@ -525,76 +453,10 @@
     "file": "libs/core/src/fetcher.ts",
     "rule": "type-file",
     "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/file-system.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/free-port-finder.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/graph-read-model.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/graph-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/handoff-attachment-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/handoff-attachment-store.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/handoff-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/harness-read-model.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/home-directory.ts",
-    "rule": "type-file",
-    "owner": "R",
     "count": 1
   },
   {
     "file": "libs/core/src/image-dimensions.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/import-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/intake-repository.ts",
     "rule": "type-file",
     "owner": "R",
     "count": 1
@@ -609,25 +471,13 @@
     "file": "libs/core/src/loopback-listener.ts",
     "rule": "type-file",
     "owner": "R",
-    "count": 4
+    "count": 3
   },
   {
     "file": "libs/core/src/media-extraction.ts",
     "rule": "type-file",
     "owner": "R",
-    "count": 3
-  },
-  {
-    "file": "libs/core/src/media-job-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/media-preparation-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
+    "count": 2
   },
   {
     "file": "libs/core/src/memory-audit-log.ts",
@@ -648,67 +498,13 @@
     "count": 1
   },
   {
-    "file": "libs/core/src/not-imported-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/owner-edge-ceiling.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/owner-ignored-chunk-kinds.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/owner-relationship-review.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/owner-time-zone.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/passkey-authenticator.ts",
     "rule": "type-file",
     "owner": "R",
-    "count": 4
-  },
-  {
-    "file": "libs/core/src/pause.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
+    "count": 2
   },
   {
     "file": "libs/core/src/prompts/verification-questions.prompt.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/random.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/record-digest.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/restore-repository.ts",
     "rule": "type-file",
     "owner": "R",
     "count": 1
@@ -720,76 +516,10 @@
     "count": 1
   },
   {
-    "file": "libs/core/src/role-read-model.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/source-move-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/spend-ledger.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 3
-  },
-  {
-    "file": "libs/core/src/split-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "libs/core/src/sql-database.ts",
     "rule": "type-file",
     "owner": "R",
     "count": 2
-  },
-  {
-    "file": "libs/core/src/stopwatch.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/timing-safe-comparer.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/timing.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/unified-entity-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/verification-answers.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/verification-language.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "libs/core/src/verification-repository.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 1
   },
   {
     "file": "libs/core/test-support/search-store.ts",

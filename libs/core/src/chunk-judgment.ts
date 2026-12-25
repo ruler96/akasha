@@ -1,5 +1,5 @@
-import type { ChunkJudgment, ChunkJudgmentKey, ChunkJudgmentTally, KindVisibilityCounts } from './types/chunk-judgment.types';
-import type { WriteOperation } from './types/unit-of-work.types';
+import type { ChunkJudgment, ChunkJudgmentTally, KindVisibilityCounts } from './types/chunk-judgment.types';
+
 import { ChunkKind, isChunkKindIgnored } from './chunk-kind';
 import { JUDGED_CHUNK_KINDS } from './constants';
 
@@ -7,14 +7,6 @@ export enum ChunkJudgmentStage {
   Sample = 'sample',
   Full = 'full',
 }
-
-export type ChunkJudgmentRepository = {
-  find: (key: ChunkJudgmentKey) => Promise<ChunkJudgment | null>;
-  saveOperation: (judgment: ChunkJudgment) => WriteOperation;
-  countWinningByKind: () => Promise<ChunkJudgmentTally[]>;
-  unoriginedFullKeys: ({ sourceId, promptVersion }: { sourceId: string; promptVersion: string }) => Promise<ChunkJudgmentKey[]>;
-  deleteOperation: (key: ChunkJudgmentKey) => WriteOperation;
-};
 
 export enum KindVisibility {
   Visible = 'visible',

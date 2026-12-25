@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '../src/file-system';
+import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition } from '../src/file-system';
+import type { FileSystem } from '../src/file-system-port';
 
 const FILE_MODE = 0o600;
 const DIRECTORY_MODE = 0o700;
