@@ -9,6 +9,7 @@ const EARLIER_MILLISECONDS = 1_000;
 const TEMPORARY_PREFIX = 'staging-';
 const MISSING_FILE_CODE = 'ENOENT';
 const EXISTS_CODE = 'EEXIST';
+const BINARY_BYTES = Uint8Array.from([0, 255, 10, 128]);
 
 export type FileSystemWorkspace = { fileSystem: FileSystem; root: string };
 
@@ -75,6 +76,73 @@ export function describeFileSystemContract({
       await writeOf({ fileSystem, path, text: TEXT, disposition: WriteDisposition.Truncate });
       await fileSystem.setModifiedTime({ path, at: new Date(EARLIER_MILLISECONDS) });
       expect(await fileSystem.statOf({ path })).toEqual({ size: TEXT.length, modifiedMilliseconds: EARLIER_MILLISECONDS });
+    });
+
+    it('writes bytes that read back unchanged, including bytes that are not UTF-8', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/image.bin`;
+      await fileSystem.writeBytes({
+        path,
+        bytes: BINARY_BYTES,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Refuse,
+      });
+      expect(await fileSystem.readBytes({ path, symlinkPolicy: SymlinkPolicy.Follow })).toEqual(BINARY_BYTES);
+    });
+
+    it('appends bytes to an existing file', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/image.bin`;
+      await fileSystem.writeBytes({
+        path,
+        bytes: BINARY_BYTES,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Refuse,
+      });
+      await fileSystem.writeBytes({
+        path,
+        bytes: BINARY_BYTES,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Append,
+        symlinkPolicy: SymlinkPolicy.Refuse,
+      });
+      expect(await fileSystem.readBytes({ path, symlinkPolicy: SymlinkPolicy.Follow })).toEqual(
+        Uint8Array.from([...BINARY_BYTES, ...BINARY_BYTES]),
+      );
+    });
+
+    it('reads a range of bytes from an offset, clipped at the end of the file', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/image.bin`;
+      await fileSystem.writeBytes({
+        path,
+        bytes: BINARY_BYTES,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Refuse,
+      });
+      expect(await fileSystem.readRange({ path, offset: 1, length: 2, symlinkPolicy: SymlinkPolicy.Follow })).toEqual(
+        Uint8Array.from([255, 10]),
+      );
+      expect(await fileSystem.readRange({ path, offset: 2, length: 100, symlinkPolicy: SymlinkPolicy.Follow })).toEqual(
+        Uint8Array.from([10, 128]),
+      );
+    });
+
+    it('reports a missing file read as bytes as ENOENT', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await expect(fileSystem.readBytes({ path: `${root}/absent.bin`, symlinkPolicy: SymlinkPolicy.Follow })).rejects.toMatchObject({
+        code: MISSING_FILE_CODE,
+      });
+    });
+
+    it('sets the mode of a directory it created', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const directory = `${root}/owned`;
+      await fileSystem.makeDirectory({ path: directory, mode: null });
+      await expect(fileSystem.setMode({ path: directory, mode: DIRECTORY_MODE })).resolves.toBeUndefined();
     });
 
     it('creates nested directories and lists their names', async () => {

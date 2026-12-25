@@ -13,6 +13,18 @@ type FileStatus = { size: number; modifiedMilliseconds: number };
 
 export type FileSystem = {
   readText: ({ path, symlinkPolicy }: { path: string; symlinkPolicy: SymlinkPolicy }) => Promise<string>;
+  readBytes: ({ path, symlinkPolicy }: { path: string; symlinkPolicy: SymlinkPolicy }) => Promise<Uint8Array>;
+  readRange: ({
+    path,
+    offset,
+    length,
+    symlinkPolicy,
+  }: {
+    path: string;
+    offset: number;
+    length: number;
+    symlinkPolicy: SymlinkPolicy;
+  }) => Promise<Uint8Array>;
   statOf: ({ path }: { path: string }) => Promise<FileStatus>;
   writeText: ({
     path,
@@ -23,6 +35,19 @@ export type FileSystem = {
   }: {
     path: string;
     text: string;
+    mode: number;
+    disposition: WriteDisposition;
+    symlinkPolicy: SymlinkPolicy;
+  }) => Promise<void>;
+  writeBytes: ({
+    path,
+    bytes,
+    mode,
+    disposition,
+    symlinkPolicy,
+  }: {
+    path: string;
+    bytes: Uint8Array;
     mode: number;
     disposition: WriteDisposition;
     symlinkPolicy: SymlinkPolicy;
