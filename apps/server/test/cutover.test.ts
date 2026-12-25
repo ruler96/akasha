@@ -11,6 +11,7 @@ import {
   restoreBatchesOf,
   restoreLegacyRecordSchema,
   restoreRecordSchema,
+  systemClock,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from '@akasha/store-sqlite';
@@ -165,7 +166,7 @@ describe('cutover: a brain in the previous shape reads per box after migration',
       owner: primaryOwner(),
       work: async (_database, storage) => {
         seedPreviousShape({ storage });
-        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS, clock: systemClock });
       },
     });
     const workReads = await readsOf({ owner: primaryOwner(), allowedBoxes: [WORK.slug] });
@@ -201,7 +202,7 @@ describe('cutover: export v2 and restore give the same reads per box', () => {
       owner: primaryOwner(),
       work: async (_database, storage) => {
         seedPreviousShape({ storage });
-        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS, clock: systemClock });
       },
     });
     const sourceToken = await tokenOf({ owner: primaryOwner() });
@@ -253,7 +254,7 @@ describe('cutover: a headerless v1 export of the old brain restores to the same 
       owner: primaryOwner(),
       work: async (_database, storage) => {
         seedPreviousShape({ storage });
-        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS, clock: systemClock });
       },
     });
     const sourceToken = await tokenOf({ owner: primaryOwner() });

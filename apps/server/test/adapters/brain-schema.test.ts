@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Domain, Sensitivity, systemClock, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
@@ -64,9 +64,9 @@ describe('brain schema inside the Durable Object', () => {
     const versions = await withBrain({
       owner,
       work: async (_database, storage) => {
-        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS, clock: systemClock });
         const unchanged = await schemaVersionOf({ storage });
-        applyBrainSchema({ storage, migrations: [...BRAIN_MIGRATIONS, EXTRA_TABLE_MIGRATION] });
+        applyBrainSchema({ storage, migrations: [...BRAIN_MIGRATIONS, EXTRA_TABLE_MIGRATION], clock: systemClock });
         return { unchanged, appended: await schemaVersionOf({ storage }) };
       },
     });
@@ -78,7 +78,9 @@ describe('brain schema inside the Durable Object', () => {
     const version = await withBrain({
       owner,
       work: async (_database, storage) => {
-        const thrown = captureThrown(() => applyBrainSchema({ storage, migrations: [...BRAIN_MIGRATIONS, BROKEN_MIGRATION] }));
+        const thrown = captureThrown(() =>
+          applyBrainSchema({ storage, migrations: [...BRAIN_MIGRATIONS, BROKEN_MIGRATION], clock: systemClock }),
+        );
         expect(thrown).toBeInstanceOf(BrainSchemaError);
         return schemaVersionOf({ storage });
       },
@@ -234,7 +236,7 @@ describe('migrating a brain of the previous version to boxes', () => {
           facts: await countOf('facts'),
           commitments: await countOf('commitments'),
         };
-        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS, clock: systemClock });
         const after = {
           sources: await countOf('sources'),
           entities: await countOf('entities_unified'),
@@ -296,7 +298,7 @@ describe('migrating a brain of the previous version to boxes', () => {
       work: async (database, storage) => {
         await revertToPreviousShape({ storage });
         const before = await database.all({ sql: 'SELECT id, title FROM sources ORDER BY id', params: [] });
-        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS, clock: systemClock });
         return {
           before,
           after: await database.all({ sql: 'SELECT id, title FROM sources ORDER BY id', params: [] }),
@@ -324,7 +326,7 @@ describe('migrating a brain of the previous version to boxes', () => {
       owner,
       work: async (database, storage) => {
         const before = await database.all({ sql: 'SELECT slug FROM boxes ORDER BY id', params: [] });
-        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS, clock: systemClock });
         const after = await database.all({ sql: 'SELECT slug FROM boxes ORDER BY id', params: [] });
         return { same: JSON.stringify(before) === JSON.stringify(after), version: await schemaVersionOf({ storage }) };
       },

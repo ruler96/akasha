@@ -1,4 +1,4 @@
-import type { Embedder, Verifier } from '@akasha/core';
+import { systemClock, type Embedder, type Verifier } from '@akasha/core';
 import { BrainCore } from '../src/brain-core';
 import { DurableBrainStore } from '../src/index';
 import { type MediaAlarmDependencies } from '../src/types/brain-dependencies.types';
@@ -35,6 +35,7 @@ export class BrainStore extends DurableBrainStore {
     const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause });
     super(state, env, {
       exposeSqlErrorCause,
+      clock: systemClock,
       brainOf: ({ runtime, database }) =>
         new BrainCore({
           runtime,

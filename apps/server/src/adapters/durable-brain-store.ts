@@ -27,10 +27,15 @@ export class DurableBrainStore extends DurableObject<Cloudflare.Env> implements 
     {
       exposeSqlErrorCause,
       brainOf,
-    }: { exposeSqlErrorCause: () => boolean; brainOf: (input: { runtime: BrainRuntime; database: SqlDatabase }) => BrainCore },
+      clock,
+    }: {
+      exposeSqlErrorCause: () => boolean;
+      clock: Clock;
+      brainOf: (input: { runtime: BrainRuntime; database: SqlDatabase }) => BrainCore;
+    },
   ) {
     super(state, env);
-    const applySchema = async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS });
+    const applySchema = async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS, clock });
     const database = createDurableDatabase({ storage: state.storage, exposeCause: exposeSqlErrorCause });
     this.brain = brainOf({
       runtime: {
