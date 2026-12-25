@@ -68,6 +68,7 @@ export type FileSystem = {
   setModifiedTime: ({ path, at }: { path: string; at: Date }) => Promise<void>;
   makeDirectory: ({ path, mode }: { path: string; mode: number | null }) => Promise<void>;
   makeTemporaryDirectory: ({ parent, prefix }: { parent: string; prefix: string }) => Promise<string>;
+  temporaryParent: () => string;
   listNames: ({ path }: { path: string }) => Promise<string[]>;
   entriesOf: ({ path }: { path: string }) => Promise<FileEntry[]>;
   digestOf: ({ path, algorithm }: { path: string; algorithm: DigestAlgorithm }) => Promise<string>;

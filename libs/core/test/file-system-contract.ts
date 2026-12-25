@@ -173,6 +173,11 @@ export function describeFileSystemContract({
       expect(await fileSystem.listNames({ path: root })).toContain(temporary.slice(root.length + 1));
     });
 
+    it('reports a temporary parent that is an existing directory', async () => {
+      const { fileSystem } = await createWorkspace();
+      expect(await fileSystem.listNames({ path: fileSystem.temporaryParent() })).toBeInstanceOf(Array);
+    });
+
     it('lists entries with their kind', async () => {
       const { fileSystem, root } = await createWorkspace();
       await fileSystem.makeDirectory({ path: `${root}/kinds/nested`, mode: null });
