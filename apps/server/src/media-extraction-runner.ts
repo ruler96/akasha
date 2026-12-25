@@ -49,8 +49,8 @@ import {
   type Random,
   type VerificationDecision,
   type WriteOperation,
+  VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
-import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import type { RoleContext } from './context';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';

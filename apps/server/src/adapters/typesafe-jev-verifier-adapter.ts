@@ -7,7 +7,6 @@ import {
   type JevTransport,
   verificationRequestCostUsd,
 } from '@akasha/jev-client';
-import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import {
   VerificationVerdictStatus,
   ProviderFailureKind,
@@ -23,6 +22,7 @@ import {
   type PaidCallBudget,
   type VerificationAttempt,
   type Clock,
+  VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
 
 export function systemTypeSafeTransportOf({ url, clock }: { url: string; clock: Clock }): JevTransport {
