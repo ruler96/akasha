@@ -1,5 +1,14 @@
+import { homedir } from 'node:os';
 import { describe, expect, it } from 'vitest';
-import { nodeEnvironmentOf, nodeFetcher, nodeRepeatOf, nodeRetryAdapters, nodeTimerOf, nodePauseOf } from './node-adapters';
+import {
+  nodeEnvironmentOf,
+  nodeFetcher,
+  nodeHomeDirectoryOf,
+  nodeRepeatOf,
+  nodeRetryAdapters,
+  nodeTimerOf,
+  nodePauseOf,
+} from './node-adapters';
 import { NEVER_ABORTED_SIGNAL } from '../constants';
 
 const SHORT_MILLISECONDS = 5;
@@ -44,5 +53,11 @@ describe('node adapters', () => {
     await nodePauseOf()({ milliseconds: SHORT_MILLISECONDS * 4, signal: NEVER_ABORTED_SIGNAL });
     expect(runsAtCancel).toBeGreaterThan(0);
     expect(runs).toBe(runsAtCancel);
+  });
+});
+
+describe('nodeHomeDirectoryOf', () => {
+  it('returns the home directory of the process', () => {
+    expect(nodeHomeDirectoryOf().path()).toBe(homedir());
   });
 });

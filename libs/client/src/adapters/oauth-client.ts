@@ -18,8 +18,8 @@ import {
   SECURE_PROTOCOL,
   TOKEN_ROUTE,
   HTTP_UNAUTHORIZED,
-} from './constants';
-import { jsonOf, timedInit } from './adapters/provider-fetch';
+} from '../constants';
+import { jsonOf, timedInit } from './provider-fetch';
 import type { Fetcher } from '@akasha/core';
 import { z } from 'zod';
 
