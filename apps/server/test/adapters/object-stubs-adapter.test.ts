@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { preparationRequesterOf } from '../../src/adapters/durable-object-stubs-adapter';
+import { preparationRequesterOf } from '../../src/adapters/object-stubs-adapter';
 import { HttpMethod } from '../../src/enums';
 
 describe('the preparation container stub', () => {

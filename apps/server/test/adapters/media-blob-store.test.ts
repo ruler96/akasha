@@ -3,7 +3,7 @@ import { env } from 'cloudflare:test';
 import { MediaBlobOutcomeKind, type MediaBlobStore } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { storeMediaBlob } from '../../src/media';
-import { r2MediaBlobStoreOf } from '../../src/adapters/media-blob-store';
+import { mediaBlobStoreOf } from '../../src/adapters/media-blob-store';
 import { mediaKeyOf } from '../../src/media-key';
 
 const OWNER_ID = 'owner-blob-a';
@@ -17,7 +17,7 @@ const SHA256 = createHash('sha256').update(BYTES).digest('hex');
 const MIME = 'image/png';
 
 function storeOf({ ownerId }: { ownerId: string }) {
-  return r2MediaBlobStoreOf({ env, ownerId });
+  return mediaBlobStoreOf({ env, ownerId });
 }
 
 describe('r2MediaBlobStore', () => {

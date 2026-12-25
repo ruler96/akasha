@@ -1,5 +1,5 @@
 import { Domain, Sensitivity } from '../../../libs/core/src';
-import { TYPESAFE_SYSTEM_ONE_URL } from '../../../libs/processors/src/typesafe-url';
+import { VERIFIER_SYSTEM_ONE_URL } from '../../../libs/processors/src/verifier-url';
 
 enum FakeQuestionType {
   Noul = 'noul',
@@ -68,6 +68,6 @@ export async function answerFakeTypeSafe(request: Request): Promise<Response> {
       token_endpoint_auth_method: 'none',
     });
   }
-  if (request.url !== TYPESAFE_SYSTEM_ONE_URL) return new Response(null, { status: STATUS_NOT_FOUND });
+  if (request.url !== VERIFIER_SYSTEM_ONE_URL) return new Response(null, { status: STATUS_NOT_FOUND });
   return Response.json({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } });
 }

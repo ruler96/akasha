@@ -126,41 +126,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/typesafe-jev-verifier.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/typesafe-jev-verifier-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/typesafe-jev-verifier.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/verifier.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/verifier.test.ts",
-    "rule": "processor",
-    "detail": "../src/adapters/typesafe-jev-verifier-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/verifier.test.ts",
-    "rule": "processor",
-    "detail": "@akasha/jev-client",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/verify-sources.test.ts",
     "rule": "processor",
     "detail": "@akasha/jev-client",
@@ -371,13 +336,6 @@
   {
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "import",
-    "detail": "../../../apps/server/src/adapters/typesafe-jev-verifier-adapter",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "import",
     "detail": "../../../apps/server/src/verifier-key",
     "area": "e2e",
     "adr": "0030"
@@ -386,13 +344,6 @@
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "processor",
     "detail": "../../../apps/server/src/adapters/pause-adapter",
-    "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/e2e/src/typesafe.live.test.ts",
-    "rule": "processor",
-    "detail": "../../../apps/server/src/adapters/typesafe-jev-verifier-adapter",
     "area": "e2e",
     "adr": "0030"
   },

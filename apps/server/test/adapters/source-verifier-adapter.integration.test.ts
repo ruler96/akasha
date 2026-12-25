@@ -10,26 +10,25 @@ import {
   Tool,
   verifierDivergences,
 } from '@akasha/core';
-import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
+import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
-import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
-import { queryBrain } from './brain';
-import { primaryOwner } from './owners';
-import { systemPause } from '../src/adapters/pause-adapter';
-import { typeSafeJevVerifier } from '../src/adapters/typesafe-jev-verifier-adapter';
-import { verifierKeyOf } from '../src/verifier-key';
-import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
+import { BASIC_INTAKE, callTool, obtainToken, toolContent } from '../client';
+import { queryBrain } from '../brain';
+import { primaryOwner } from '../owners';
+import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
+import { verifierKeyOf } from '../../src/verifier-key';
+import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../typesafe-fake';
 
 type Registration = { sourceId: string; divergences: string[] };
 
 describe('Jev verifier through the worker', () => {
   it('reads the Jev decision through the outbound fetch', async () => {
-    const verdict = await typeSafeJevVerifier({
+    const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, fetcher: fetch, url: TYPESAFE_SYSTEM_ONE_URL }),
-      pause: systemPause,
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, fetcher: fetch, url: VERIFIER_SYSTEM_ONE_URL }),
+      pause: async () => undefined,
     }).verify({
       text: 'Ask for the painting quote.',
       language: VerificationLanguage.Portuguese,

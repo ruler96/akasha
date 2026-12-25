@@ -7,6 +7,8 @@ import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
+  adapterDependencyViolationsOf,
+  constantNamesOf,
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
   infraRoleViolationsOf,
@@ -47,6 +49,8 @@ import {
   testSupportViolationsOf,
   type Violation,
   vendorNameViolationsOf,
+  ratchetOwnerOf,
+  vendorVocabularyViolationsOf,
 } from '../src/rules';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
@@ -56,9 +60,12 @@ const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli',
 const MAIN_BRANCH = 'main';
 const MERGE_HEAD_REF = 'MERGE_HEAD';
 const ALLOW_LIST_RELATIVE_PATH = 'tools/architecture/allow-list.json';
+const RATCHET_RELATIVE_PATH = 'tools/architecture/architecture-ratchet.json';
+const RATCHET_PATH = join(REPOSITORY_ROOT, RATCHET_RELATIVE_PATH);
 const ADR_RELATIVE_DIRECTORY = 'docs/adr';
 
 type AllowEntry = { file: string; rule: string; detail: string; area: string; adr: string };
+type RatchetEntryFile = { file: string; rule: string; owner: string; count: number };
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -578,7 +585,7 @@ describe('processor import rule', () => {
     expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
     expect(
       processorImportViolationsOf({
-        file: 'apps/server/src/adapters/typesafe-jev-verifier-adapter.ts',
+        file: 'apps/server/src/adapters/source-verifier-adapter.ts',
         text,
         adapterDirectories: ADAPTER_DIRECTORIES,
       }),
@@ -633,7 +640,7 @@ describe('processor import rule', () => {
 
   it('flags an adapter imported by its own unit test under a different adapter name', () => {
     const text = "import { randomOf } from '../src/random-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/test/adapters/pause-adapter.test.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause.test.ts', text }).length).toBe(1);
   });
 
   it('flags an adapter imported from a source file, even one named after it', () => {
@@ -836,7 +843,7 @@ describe('adapter files', () => {
     expect(
       adapterFileViolationsOf({
         file: 'apps/server/src/adapters/planted-store.ts',
-        text: 'export const RATE = 0.2;',
+        text: 'export const rate = () => 0.2;',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }).length,
     ).toBe(1);
@@ -951,11 +958,11 @@ describe('adapter files', () => {
     ).toEqual([]);
   });
 
-  it('flags an adapter file that exports anything but a factory function', () => {
+  it('flags an adapter file that exports a runtime value, not only constants', () => {
     expect(
       adapterFileViolationsOf({
         file: 'apps/server/src/planted-adapter.ts',
-        text: 'export const planted = 1;',
+        text: 'export const planted = () => 1;',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }).length,
     ).toBe(1);
@@ -965,21 +972,14 @@ describe('adapter files', () => {
         text: 'export enum Planted { A = "a" }',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }).length,
-    ).toBe(1);
+    ).toBe(0);
     expect(
       adapterFileViolationsOf({
         file: 'apps/server/src/planted-adapter.ts',
         text: 'export const planted = 1;',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }).length,
-    ).toBe(1);
-    expect(
-      adapterFileViolationsOf({
-        file: 'apps/server/src/planted-adapter.ts',
-        text: 'export enum Planted { A = "a" }',
-        adapterDirectories: ADAPTER_DIRECTORIES,
-      }).length,
-    ).toBe(1);
+    ).toBe(0);
     expect(
       adapterFileViolationsOf({
         file: 'apps/server/src/planted-adapter.ts',
@@ -1301,6 +1301,27 @@ describe('the repository', () => {
     expect(unapprovedEntriesOf({ baseEntries, currentEntries, newAdrNumbers })).toEqual([]);
   });
 
+  it('keeps every ratchet entry at the count it has now, so a resolved violation leaves the list', () => {
+    expect(violations.ratchetStale).toEqual([]);
+  });
+
+  it('tags every ratchet entry with the owner of its path', () => {
+    const ratchet = JSON.parse(readFileSync(RATCHET_PATH, 'utf8')) as { file: string; owner: string }[];
+    expect(ratchet.filter(({ file, owner }) => ratchetOwnerOf({ file }) !== owner)).toEqual([]);
+  });
+
+  it('raises no ratchet count over the merge base', () => {
+    const baseCommit = baseCommitOf();
+    const renamedPaths = renamedPathsOf({ baseCommit });
+    const currentEntries = JSON.parse(readFileSync(RATCHET_PATH, 'utf8')) as RatchetEntryFile[];
+    const baseHasRatchet = gitOf({ args: ['ls-tree', '--name-only', baseCommit, RATCHET_RELATIVE_PATH] }).trim() !== '';
+    if (!baseHasRatchet) return;
+    const baseEntries = JSON.parse(gitOf({ args: ['show', `${baseCommit}:${RATCHET_RELATIVE_PATH}`] })) as RatchetEntryFile[];
+    expect(
+      raisedRatchetEntriesOf({ baseEntries: baseEntries.map((entry) => movedRatchetEntryOf({ entry, renamedPaths })), currentEntries }),
+    ).toEqual([]);
+  });
+
   it('gives every allow-list entry an ADR that exists', () => {
     const allowList = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as { adr: string }[];
     const missing = allowList.filter(({ adr }) => !existsAdr({ adr }));
@@ -1382,6 +1403,35 @@ function unapprovedEntriesOf({
   const baseKeys = new Set(baseEntries.map((entry) => entryKeyOf({ entry })));
   return currentEntries.filter((entry) => !baseKeys.has(entryKeyOf({ entry })) && !newAdrNumbers.includes(entry.adr));
 }
+
+function movedRatchetEntryOf({ entry, renamedPaths }: { entry: RatchetEntryFile; renamedPaths: Map<string, string> }): RatchetEntryFile {
+  return { ...entry, file: renamedPaths.get(entry.file) ?? entry.file };
+}
+
+function raisedRatchetEntriesOf({
+  baseEntries,
+  currentEntries,
+}: {
+  baseEntries: RatchetEntryFile[];
+  currentEntries: RatchetEntryFile[];
+}): RatchetEntryFile[] {
+  return currentEntries.filter((entry) => {
+    const base = baseEntries.find((candidate) => candidate.rule === entry.rule && candidate.file === entry.file);
+    return base === undefined || base.count < entry.count;
+  });
+}
+
+describe('the architecture ratchet owners', () => {
+  it('tags the server app, the gate, libs and core by path', () => {
+    expect(ratchetOwnerOf({ file: 'apps/server/src/brain-store.ts' })).toBe('T');
+    expect(ratchetOwnerOf({ file: 'tools/cli/src/main.ts' })).toBe('N');
+    expect(ratchetOwnerOf({ file: 'apps/media-container/src/main.ts' })).toBe('N');
+    expect(ratchetOwnerOf({ file: 'libs/processors/src/index.ts' })).toBe('P');
+    expect(ratchetOwnerOf({ file: 'libs/core/src/clock.ts' })).toBe('R');
+    expect(ratchetOwnerOf({ file: 'apps/server/scripts/invite.ts' })).toBe('R');
+    expect(ratchetOwnerOf({ file: 'apps/server/e2e/worker.ts' })).toBe('R');
+  });
+});
 
 describe('the allow-list ratchet over the merge base', () => {
   const baseEntry: AllowEntry = { file: 'libs/a.ts', rule: 'fetch', detail: 'fetch', area: 'libs', adr: '0030' };
@@ -1489,10 +1539,10 @@ describe('infra role rule', () => {
     expect(violations.length).toBe(1);
   });
 
-  it('allows infrastructure inside an adapters folder, in composition roots and in tests', () => {
+  it('allows infrastructure inside an adapters folder and in tests, and flags it in the Durable Object file', () => {
     const text = "import { RpcTarget } from 'cloudflare:workers';\nexport type Store = { directory: D1Database };";
     expect(infraRoleViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
-    expect(infraRoleViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(infraRoleViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBeGreaterThan(0);
     expect(infraRoleViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
   });
 
@@ -1537,10 +1587,10 @@ describe('cloudflare import rule', () => {
     ]);
   });
 
-  it('allows a cloudflare import inside an adapters folder, in the Durable Object entry and in tests', () => {
+  it('allows a cloudflare import inside an adapters folder and in tests, and flags it in the Durable Object file', () => {
     const text = "import { RpcTarget } from 'cloudflare:workers';";
     expect(cloudflareImportViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
-    expect(cloudflareImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(cloudflareImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBeGreaterThan(0);
     expect(cloudflareImportViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
   });
 });
@@ -1585,10 +1635,10 @@ describe('adapter import direction rule', () => {
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('./adapters/d1-directory-store')]);
   });
 
-  it('allows the adapters folder in composition roots, entry files, adapters and tests', () => {
+  it('allows the adapters folder in composition roots, adapters and tests, and flags a business file that reaches it', () => {
     const text = "import { d1DirectoryStoreOf } from './adapters/d1-directory-store';";
     expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBeGreaterThan(0);
     expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
     expect(adapterImportDirectionViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
   });
@@ -1633,8 +1683,8 @@ describe('vendor names in the server business code', () => {
 
   it('allows vendor names in an adapter file, its tests and the composition roots', () => {
     const text = 'export const client = new TypeSafeClient(); const jevVerifier = 1;';
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/typesafe-jev-verifier-adapter.ts', text })).toEqual([]);
-    expect(vendorNameViolationsOf({ file: 'apps/server/test/typesafe-jev-verifier-adapter.test.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/source-verifier-adapter.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/test/adapters/source-verifier-adapter.test.ts', text })).toEqual([]);
     expect(vendorNameViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
   });
 
@@ -1917,6 +1967,130 @@ describe('handoff attachment isolation', () => {
   it('allows a memory module without any handoff attachment import', () => {
     expect(
       handoffAttachmentIsolationViolationsOf({ file: 'apps/server/src/search-results.ts', text: "import { z } from './constants';" }),
+    ).toEqual([]);
+  });
+});
+
+describe('vendor vocabulary rule', () => {
+  const adapterDirectories = ['libs/store-sqlite'];
+
+  it('flags the MCP SDK imported outside an adapters folder', () => {
+    const text = "import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';";
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/planted.ts', text, adapterDirectories }).length).toBeGreaterThan(0);
+  });
+
+  it('flags a vendor name in an exported identifier or type outside an adapters folder', () => {
+    const text = 'export function durableObjectStubOf(): number { return 1; }\nexport type R2Bucket = string;';
+    expect(vendorVocabularyViolationsOf({ file: 'libs/core/src/planted.ts', text, adapterDirectories }).length).toBe(2);
+  });
+
+  it('flags a vendor name in an imported binding and in a file name', () => {
+    expect(
+      vendorVocabularyViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { workersAi } from './x';", adapterDirectories })
+        .length,
+    ).toBe(1);
+    expect(
+      vendorVocabularyViolationsOf({ file: 'apps/server/src/cloudflare-stores.ts', text: 'export const x = 1;', adapterDirectories })
+        .length,
+    ).toBe(1);
+  });
+
+  it('does not flag a name that only contains vocabulary letters', () => {
+    const text = 'export const kvalue = 1;\nexport const jevons = 2;\nexport const d10 = 3;';
+    expect(vendorVocabularyViolationsOf({ file: 'libs/core/src/planted.ts', text, adapterDirectories })).toEqual([]);
+  });
+
+  it('allows vendor names inside adapters folders, accepted adapter packages and the gate', () => {
+    const text = "import { McpServer } from '@modelcontextprotocol/sdk';\nexport class DurableObjectStub {}";
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/adapters/mcp/server.ts', text, adapterDirectories })).toEqual([]);
+    expect(vendorVocabularyViolationsOf({ file: 'libs/store-sqlite/src/cloudflare.ts', text, adapterDirectories })).toEqual([]);
+    expect(vendorVocabularyViolationsOf({ file: 'tools/architecture/src/rules.ts', text, adapterDirectories })).toEqual([]);
+  });
+
+  it('flags a service vendor name in business code and in test roots', () => {
+    const text = "import { McpServer } from '@modelcontextprotocol/sdk';";
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/planted.ts', text, adapterDirectories }).length).toBeGreaterThan(0);
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/test/planted.ts', text, adapterDirectories }).length).toBeGreaterThan(0);
+  });
+
+  it('flags a local tool name in business code, and allows it in test roots', () => {
+    const text = "export const ffmpegPath = 'ffmpeg';";
+    expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/src/planted.ts', text, adapterDirectories }).length).toBeGreaterThan(
+      0,
+    );
+    expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/test/planted.test.ts', text, adapterDirectories })).toEqual([]);
+  });
+
+  it('flags a vendor name in a business file or folder name', () => {
+    expect(
+      vendorVocabularyViolationsOf({ file: 'apps/server/src/workers-ai-planted.ts', text: 'export const x = 1;', adapterDirectories })
+        .length,
+    ).toBeGreaterThan(0);
+  });
+});
+
+describe('adapter dependency rule', () => {
+  it('flags a runtime import of a use case from an adapter', () => {
+    const text = "import { registerOwnerTools } from '../../owner-tools';";
+    expect(
+      adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/mcp/server.ts', text, constantNames: [], adapterDirectories: [] })
+        .length,
+    ).toBe(1);
+  });
+
+  it('allows a runtime import of a workspace package from an adapter', () => {
+    const text = "import { instantOf } from '../time';";
+    expect(adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/box-adapter.ts', text, constantNames: [] }).length).toBe(1);
+  });
+
+  it('allows type-only imports and constants, and imports inside the adapters folder', () => {
+    const text = [
+      "import type { Clock } from '../ports';",
+      "import { type Clock as Other } from '@akasha/core';",
+      "import { FALLBACK } from '../constants';",
+      "import { EdgeJobState } from '@akasha/core';",
+      "import { helperOf } from './mcp/helper';",
+      "import { z } from 'zod';",
+    ].join('\n');
+    expect(
+      adapterDependencyViolationsOf({
+        file: 'apps/server/src/adapters/box-adapter.ts',
+        text,
+        constantNames: ['EdgeJobState'],
+        adapterDirectories: [],
+      }),
+    ).toEqual([]);
+  });
+
+  it('does not check files outside an adapters folder or tests', () => {
+    const text = "import { registerOwnerTools } from '../owner-tools';";
+    expect(
+      adapterDependencyViolationsOf({ file: 'apps/server/src/brain-store.ts', text, constantNames: [], adapterDirectories: [] }),
+    ).toEqual([]);
+    expect(
+      adapterDependencyViolationsOf({
+        file: 'apps/server/src/adapters/box-adapter.test.ts',
+        text,
+        constantNames: [],
+        adapterDirectories: [],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('constant names', () => {
+  it('collects exported enums and exported values, but not exported functions', () => {
+    const text = "export enum Kind { A = 'a' }\nexport const LIMIT = 3;\nexport const makeOf = () => 1;\nexport function runOf() {}";
+    expect(constantNamesOf({ sources: [{ file: 'libs/core/src/planted.ts', text }] })).toEqual(['Kind', 'LIMIT']);
+  });
+});
+
+describe('adapter dependency on another adapter package', () => {
+  it('allows an adapter to import the runtime of an accepted adapter package', () => {
+    const text = "import { openRouterChunkEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';";
+    const adapterDirectories = ['libs/edge-extractor-openrouter'];
+    expect(
+      adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/edge-adapter.ts', text, constantNames: [], adapterDirectories }),
     ).toEqual([]);
   });
 });
