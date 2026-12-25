@@ -1,29 +1,8 @@
 [
   {
-    "file": "apps/server/e2e/worker.ts",
-    "rule": "cast",
-    "detail": "as unknown as",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/constants.ts",
-    "rule": "host",
-    "detail": "container",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/sha256-hex.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "import",
-    "detail": "../../../tools/cli/test/fakes/fake-keychain",
     "area": "server",
     "adr": "0030"
   },
@@ -37,7 +16,7 @@
   {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
-    "detail": "../../../tools/cli/src/session-lock",
+    "detail": "../../../tools/cli/test/fakes/fake-keychain",
     "area": "server",
     "adr": "0030"
   },
@@ -56,24 +35,10 @@
     "adr": "0030"
   },
   {
-    "file": "libs/store-sqlite/src/boxes-schema.ts",
-    "rule": "sql-now",
-    "detail": "'now'",
-    "area": "store-sqlite",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/clock.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
     "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/store-sqlite/src/media-jobs-schema.ts",
-    "rule": "sql-now",
-    "detail": "'now'",
-    "area": "store-sqlite",
     "adr": "0030"
   },
   {
@@ -105,14 +70,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/verification-language.ts",
-    "rule": "locale",
-    "detail": "pt-BR",
-    "area": "core",
-    "adr": "0038",
-    "removedBy": "L6"
-  },
-  {
     "file": "libs/core/test/client-harness.test.ts",
     "rule": "import",
     "detail": "node:fs",
@@ -134,6 +91,14 @@
     "adr": "0030"
   },
   {
+    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
+    "rule": "locale",
+    "detail": "en",
+    "area": "media-preparer",
+    "adr": "0038",
+    "removedBy": "L6"
+  },
+  {
     "file": "libs/processors/src/external-processors.ts",
     "rule": "locale",
     "detail": "en-US",
@@ -142,10 +107,17 @@
     "removedBy": "L6"
   },
   {
-    "file": "tools/benchmark/src/rules-baseline.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "benchmark",
+    "file": "libs/store-sqlite/src/boxes-schema.ts",
+    "rule": "sql-now",
+    "detail": "'now'",
+    "area": "store-sqlite",
+    "adr": "0030"
+  },
+  {
+    "file": "libs/store-sqlite/src/media-jobs-schema.ts",
+    "rule": "sql-now",
+    "detail": "'now'",
+    "area": "store-sqlite",
     "adr": "0030"
   },
   {
@@ -161,13 +133,5 @@
     "detail": "process.env",
     "area": "recall-eval",
     "adr": "0030"
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
-    "rule": "locale",
-    "detail": "en",
-    "area": "media-preparer",
-    "adr": "0038",
-    "removedBy": "L6"
   }
 ]

@@ -1,5 +1,5 @@
 import type { StartCallbackServer } from './callback-server';
-import { originOfAddress, type Fetcher } from '@akasha/client';
+import { oauthClientOf, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import {
   CLAUDE_PRODUCT_NAME,
@@ -14,11 +14,12 @@ import { completedOf } from '@akasha/media-preparer';
 import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandRunner } from '@akasha/core';
 import { Command } from './constants';
-import type { Keychain } from './keychain';
+import type { Keychain } from '@akasha/core';
 import { runLogin } from './login-command';
 import { hasSession, openSession } from './session';
-import type { SessionLock } from './session-lock';
-import { fetchWhoami, whoamiLines } from './whoami-command';
+import type { SessionLock } from '@akasha/core';
+import { whoamiLines } from './whoami-command';
+import { fetchWhoami } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import {
   type BrainConnector,
@@ -137,7 +138,7 @@ export async function runSetup({
   digest: RecordDigestPort;
 }): Promise<void> {
   await installPlugin({ runner, marketplace, isInteractive, announce, locale });
-  const origin = originOfAddress({ address: url });
+  const origin = oauthClientOf().originOfAddress({ address: url });
   if (!(await hasSession({ environment, origin, keychain })))
     await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, locale, startCallback, random, digest });
   const opened = await openSession({ environment, origin, keychain, lock, fetcher, clock });

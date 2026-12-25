@@ -1,8 +1,8 @@
-import type { Domain, Sensitivity } from './contract';
-import { DATABASE_FALSE } from './constants';
-import { boxScopeOf, type BoxRecord, type BoxScope, type GrantScope } from './boxes';
+import type { ScopedRow } from './types/memory-box-visibility.types';
 
-export type ScopedRow = { domain: Domain; sensitivity: Sensitivity; boxId: number };
+import { DATABASE_FALSE } from './constants';
+import { boxScopeOf, type BoxRecord } from './boxes';
+import type { BoxScope, GrantScope } from './types/boxes.types';
 
 function isBoxInBoxScope({ boxScope, box }: { boxScope: BoxScope; box: BoxRecord }): boolean {
   return (

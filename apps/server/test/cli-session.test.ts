@@ -4,7 +4,7 @@ import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
-import type { SessionLock } from '../../../tools/cli/src/session-lock';
+import type { SessionLock } from '@akasha/core';
 import { nextClientAddress, obtainToken, ORIGIN_ADDRESS, refreshToken } from './client';
 import { primaryOwner } from './owners';
 

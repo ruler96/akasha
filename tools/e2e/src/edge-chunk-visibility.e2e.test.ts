@@ -15,13 +15,17 @@ import {
   Tool,
 } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
-import { connect, type Connection } from './oauth';
-import { ModelSchemaName, requestsNamedOf, startModelStub, type ModelStub } from './model-stub';
-import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { connect } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { ModelSchemaName, requestsNamedOf, startModelStub } from './model-stub';
+import type { ModelStub } from './types/model-stub.types';
+import { AiMode, migrateDatabase, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const FAKE_MODEL_KEY = 'e2e-openrouter-key';
 const POLL_TIMEOUT_MILLISECONDS = 120 * 1000;

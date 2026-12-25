@@ -28,7 +28,7 @@ import { uploadFiles } from './media-upload';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressReporter } from './progress';
 import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import type { SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 
 export enum ImportSourceKind {
@@ -396,8 +396,6 @@ export async function planImport({
 }
 
 export async function runImport({
-  session,
-  fetcher,
   brain,
   preparation,
   plan,
@@ -411,8 +409,6 @@ export async function runImport({
   fileSystem,
   temporaryParent,
 }: {
-  session: Session;
-  fetcher: Fetcher;
   brain: BrainConnection;
   preparation: Preparation;
   plan: ImportPlan;
@@ -428,7 +424,7 @@ export async function runImport({
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
   const boxesOutcome = await ensureBoxes({ brain, definitions: boxes });
-  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits, progress, lock, fileSystem });
+  const uploaded = await uploadFiles({ media: brain.media, files, state, statePath, limits, progress, lock, fileSystem });
   const outcome = await batches.reduce<Promise<{ state: ImportState; totals: Totals }>>(
     async (previous, batch, index) => {
       const current = await previous;
@@ -447,8 +443,6 @@ export async function runImport({
   );
   const works = attachWorksOf({ preparation, state: outcome.state });
   const attachment = await attachRenditions({
-    session,
-    fetcher,
     brain,
     works,
     state: outcome.state,

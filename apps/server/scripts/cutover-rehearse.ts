@@ -1,5 +1,6 @@
 import { freePortFinderOf } from '@akasha/free-port';
-import { FAILING_EXIT_CODE, rehearsalFailureMessageOf, rehearseCutoverOf } from './cutover-rehearse-command';
+import { FAILING_EXIT_CODE, REHEARSAL_FAILED_MESSAGE, rehearseCutoverOf } from './cutover-rehearse-command';
+import { scriptFailureMessageOf } from './server-harness';
 import { devServerLauncherOf } from './adapters/dev-server-adapters';
 import { rehearsalFilesOf } from './adapters/rehearsal-files-adapters';
 import { deadlineOf, fileRunnerOf, httpFetchOf, pauseOf, stopwatchOf } from './adapters/node-adapters';
@@ -23,6 +24,6 @@ rehearseCutoverOf({
     process.exitCode = exitCode;
   })
   .catch((error: unknown) => {
-    console.error(rehearsalFailureMessageOf({ error }));
+    console.error(scriptFailureMessageOf({ error, fallback: REHEARSAL_FAILED_MESSAGE }));
     process.exitCode = FAILING_EXIT_CODE;
   });

@@ -8,7 +8,7 @@ import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandRunner } from '@akasha/core';
 import { AUTHORIZATION_CODE, createFakeAuthServer, createFakeStatusBrain, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
-import { createTemporaryLock } from '../test/fakes/fake-session-lock';
+import { createSerialLock } from '../test/fakes/fake-session-lock';
 import { installPlugin, parseSetupCommandLine, runSetup } from './setup-command';
 import { fakeRandom } from '../test/fakes/fake-random';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
@@ -108,7 +108,7 @@ describe('setup', () => {
       arguments: { marketplace: MARKETPLACE, url: ORIGIN },
       runner: claude.runner,
       keychain,
-      lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
+      lock: createSerialLock(),
       clock: systemClock.now,
       fetcher: server.fetcher,
       environment: fakeEnvironmentOf({ values: {} }),

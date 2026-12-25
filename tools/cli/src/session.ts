@@ -1,4 +1,15 @@
-import type { Environment, Random } from '@akasha/core';
+import {
+  DISCARDING_SESSION_LOG,
+  KeychainWriteOutcome,
+  LockState,
+  RefreshTimeout,
+  type AttemptFacts,
+  type Environment,
+  type IssuedTokens,
+  type Random,
+  type SessionLog,
+  TokenRequestRefusedError,
+} from '@akasha/core';
 import {
   MCP_ROUTE,
   MILLISECONDS_PER_SECOND,
@@ -6,19 +17,14 @@ import {
   TIMEOUT_ERROR_NAME,
   EnvironmentVariable,
   HTTP_UNAUTHORIZED,
-  type IssuedTokens,
-  originOfAddress,
-  refreshTokens,
-  resourceOf,
-  TokenRequestRefusedError,
+  oauthClientOf,
   type Fetcher,
 } from '@akasha/client';
 import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
-import type { Keychain, StoredCredentials } from './keychain';
+import type { Keychain, StoredCredentials } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
-import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
+import type { LockAcquisition, SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
 
@@ -44,21 +50,9 @@ export function hasEnvironmentToken({ environment }: { environment: Environment 
 
 const UNLOCKED: SessionLock = { run: async (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
-export function processLockOf({
-  environment,
-  clock,
-  random,
-  fileSystem,
-  homeDirectory,
-}: {
-  environment: Environment;
-  clock: () => number;
-  random: Random;
-  fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
-}): SessionLock {
+export function environmentLockOf({ environment, processLock }: { environment: Environment; processLock: SessionLock }): SessionLock {
   if (hasEnvironmentToken({ environment })) return UNLOCKED;
-  return createProcessLock({ clock, random, fileSystem, homeDirectory });
+  return processLock;
 }
 
 export async function hasSession({
@@ -77,14 +71,16 @@ export async function hasSession({
 
 export function sessionFromEnvironment({ environment }: { environment: Environment }): Session {
   return {
-    serverUrl: resourceOf({ origin: originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }) }),
+    serverUrl: oauthClientOf().resourceOf({
+      origin: oauthClientOf().originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }),
+    }),
     token: requiredVariable({ environment, variable: EnvironmentVariable.Token }),
   };
 }
 
 export function originOfEnvironment({ environment }: { environment: Environment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.Url })) return DEFAULT_URL;
-  return originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
+  return oauthClientOf().originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
 }
 
 export function keychainServiceOfEnvironment({ environment }: { environment: Environment }): string {
@@ -120,7 +116,7 @@ function markAfterLostResponse(error: unknown): never {
 
 async function refreshAfterLostResponse({ stored, fetcher }: { stored: StoredCredentials; fetcher: Fetcher }): Promise<IssuedTokens> {
   const request = (): Promise<IssuedTokens> =>
-    refreshTokens({ origin: stored.url, clientId: stored.clientId, refreshToken: stored.refreshToken, fetcher });
+    oauthClientOf().refreshTokens({ origin: stored.url, clientId: stored.clientId, refreshToken: stored.refreshToken, fetcher });
   return request().catch(async (error: unknown) => {
     if (!isRequestTimeout({ error })) throw error;
     return request().catch(markAfterLostResponse);
