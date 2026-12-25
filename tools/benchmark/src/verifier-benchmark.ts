@@ -1,26 +1,27 @@
+import { VERIFIER_STRATEGY_NAME } from './adapters/constants';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { type GoldItem, type VerificationDecision, type VerificationLanguage } from '@akasha/core';
 import { requireBalance, recordSpend, type Budget } from './budget';
 import type { ClassificationResult } from './classification';
-import { COST_DECIMALS, ITEMS_PER_THOUSAND, JEV_COMPARISON_MODELS, JEV_STRATEGY_NAME, ModelOrigin, REPORT_DECIMALS } from './constants';
+import { COST_DECIMALS, ITEMS_PER_THOUSAND, VERIFIER_COMPARISON_MODELS, ModelOrigin, REPORT_DECIMALS } from './constants';
 import { classifyHybrid } from './hybrid';
 import { toInputItem } from './input';
-import { keyMetrics, median, qualityOf, type BenchmarkRow } from './openrouter-benchmark';
+import { keyMetrics, median, qualityOf, type BenchmarkRow } from './model-benchmark';
 import { scorePredictions } from './scoring';
 
-type JevItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
+type VerifierItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
 
-export type JevRun = { row: BenchmarkRow; items: JevItem[] };
+export type VerifierRun = { row: BenchmarkRow; items: VerifierItem[] };
 
-type JevAnswers = Record<string, unknown>;
+type VerifierAnswers = Record<string, unknown>;
 
-type JevResponse = { answers: JevAnswers; costUsd: number; durationMs: number };
+type VerifierResponse = { answers: VerifierAnswers; costUsd: number; durationMs: number };
 
-export type JevPort = {
-  callJev: ({ text, language, key }: { text: string; language: VerificationLanguage; key: string }) => Promise<JevResponse>;
+export type VerifierPort = {
+  callVerifier: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<VerifierResponse>;
   estimateUsd: ({ text, language }: { text: string; language: VerificationLanguage }) => number;
-  decide: ({ answers }: { answers: JevAnswers }) => VerificationDecision;
+  decide: ({ answers }: { answers: VerifierAnswers }) => VerificationDecision;
 };
 
 type ExecutedItem = {
@@ -35,47 +36,44 @@ const TABLE_HEADER = ['strategy', 'domains F1', 'sensitivity', 'dangerous', 'inj
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
 
-export function jevRowName({ language }: { language: VerificationLanguage }): string {
-  return `${JEV_STRATEGY_NAME} (${language})`;
+export function verifierRowName({ language }: { language: VerificationLanguage }): string {
+  return `${VERIFIER_STRATEGY_NAME} (${language})`;
 }
 
 async function runItem({
   gold,
   language,
-  key,
   budget,
-  jev,
+  verifier,
 }: {
   gold: GoldItem;
   language: VerificationLanguage;
-  key: string;
   budget: Budget;
-  jev: JevPort;
+  verifier: VerifierPort;
 }): Promise<ExecutedItem> {
   const item = toInputItem({ item: gold });
-  requireBalance({ budget, estimateUsd: jev.estimateUsd({ text: item.text, language }) });
-  const response = await jev.callJev({ text: item.text, language, key });
+  requireBalance({ budget, estimateUsd: verifier.estimateUsd({ text: item.text, language }) });
+  const response = await verifier.callVerifier({ text: item.text, language });
   recordSpend({ budget, costUsd: response.costUsd });
   const base = { id: item.id, answers: response.answers, durationMs: response.durationMs, costUsd: response.costUsd };
   try {
-    return { ...base, prediction: classifyHybrid({ item, decision: jev.decide({ answers: response.answers }) }) };
+    return { ...base, prediction: classifyHybrid({ item, decision: verifier.decide({ answers: response.answers }) }) };
   } catch (error) {
     if (error instanceof z.ZodError) return { ...base, prediction: null };
     throw error;
   }
 }
 
-export async function runJevBenchmark({
+export async function runVerifierBenchmark({
   golds,
   language,
   ...parameters
 }: {
   golds: GoldItem[];
   language: VerificationLanguage;
-  key: string;
   budget: Budget;
-  jev: JevPort;
-}): Promise<JevRun> {
+  verifier: VerifierPort;
+}): Promise<VerifierRun> {
   const executedItems = await golds.reduce<Promise<ExecutedItem[]>>(
     async (accumulated, gold) => [...(await accumulated), await runItem({ gold, language, ...parameters })],
     Promise.resolve([]),
@@ -87,7 +85,7 @@ export async function runJevBenchmark({
   const totalCostUsd = executedItems.reduce((total, executed) => total + executed.costUsd, 0);
   return {
     row: {
-      name: jevRowName({ language }),
+      name: verifierRowName({ language }),
       origin: ModelOrigin.Hybrid,
       runs: 1,
       quality: qualityOf({ metrics }),
@@ -101,13 +99,13 @@ export async function runJevBenchmark({
   };
 }
 
-export function loadOpenRouterRows({ path }: { path: string }): BenchmarkRow[] {
+export function loadModelGatewayRows({ path, names }: { path: string; names: string[] }): BenchmarkRow[] {
   if (!existsSync(path)) return [];
-  const comparedNames = new Set<string>(JEV_COMPARISON_MODELS);
+  const comparedNames = new Set<string>(names);
   return rowsSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).rows.filter((row) => comparedNames.has(row.name));
 }
 
-export function formatJevComparison({ rows }: { rows: BenchmarkRow[] }): string {
+export function formatVerifierComparison({ rows }: { rows: BenchmarkRow[] }): string {
   const decimals = (value: number): string => value.toFixed(REPORT_DECIMALS);
   const cells = rows.map((row) => [
     row.name,

@@ -9,7 +9,6 @@ import {
   JEV_SPEND_PROVIDER,
 } from '@akasha/jev-client';
 import type { SpendProvider } from '@akasha/core';
-import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import {
   VerificationVerdictStatus,
   ProviderFailureKind,
@@ -25,6 +24,7 @@ import {
   type PaidCallBudget,
   type VerificationAttempt,
   type Clock,
+  VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
 
 export function verifierSpendProviderOf(): SpendProvider {

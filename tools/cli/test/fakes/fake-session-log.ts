@@ -1,5 +1,5 @@
 import type { Clock } from '@akasha/core';
-import type { AttemptFacts, SessionLog } from './session-log';
+import type { AttemptFacts, SessionLog } from '../../src/session-log';
 
 export type FakeSessionLog = SessionLog & { entries: AttemptFacts[] };
 
