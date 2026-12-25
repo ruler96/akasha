@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { mediaKeyOf, ownerObjectsPrefixOf, systemClock } from '@akasha/core';
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
@@ -7,7 +7,6 @@ import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
 import { mediaBlobStoreOf } from '../src/adapters/media-blob-store';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import type { ServerStores } from '../src/server-stores';
-import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import { d1OwnerDeletionStoreOf } from '../src/adapters/d1-owner-deletion-store';
 import { kvOauthStateStoreOf } from '../src/adapters/owner-deletion-stores';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';

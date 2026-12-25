@@ -17,6 +17,7 @@ export * from './edge-origin';
 export * from './memory-edge-origin-repository';
 export * from './chunk-judgment-run';
 export * from './memory-chunk-judgment-repository';
+export * from './media-key';
 export * from './memory-edge-job-repository';
 export * from './chunk-kind';
 export * from './connection-boxes';

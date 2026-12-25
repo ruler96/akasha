@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { env, SELF } from 'cloudflare:test';
-import { AgentRole, ExportRecordKind, MEDIA_MAX_BYTES, MediaType, Tool } from '@akasha/core';
+import { AgentRole, ExportRecordKind, MEDIA_MAX_BYTES, mediaKeyOf, MediaType, Tool } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE } from '../src/constants';
-import { mediaKeyOf } from '../src/media-key';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';

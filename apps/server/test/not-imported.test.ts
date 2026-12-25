@@ -2,6 +2,7 @@ import {
   AgentRole,
   Domain,
   MEDIA_SHA256_LENGTH,
+  mediaKeyOf,
   MediaType,
   MILLISECONDS_PER_DAY,
   NOT_IMPORTED_LIFETIME_DAYS,
@@ -15,7 +16,6 @@ import { callTool, listTools, obtainToken, toolContent, toolError } from './clie
 import { callToolWithGrant } from './grant-client';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
-import { mediaKeyOf } from '../src/media-key';
 import { env } from 'cloudflare:test';
 
 const HOME_BOX = 'home-personal';

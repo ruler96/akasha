@@ -1,5 +1,4 @@
-import type { HandoffAttachmentBlobStore } from '@akasha/core';
-import { handoffAttachmentKeyOf } from '../media-key';
+import { type HandoffAttachmentBlobStore, handoffAttachmentKeyOf } from '@akasha/core';
 
 export function handoffAttachmentBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): HandoffAttachmentBlobStore {
   const bucket = env.MEDIA;

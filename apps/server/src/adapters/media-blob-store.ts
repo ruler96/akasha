@@ -1,14 +1,16 @@
 import {
-  MediaBlobOutcomeKind,
   type MediaBlobBody,
   type MediaBlobObject,
+  MediaBlobOutcomeKind,
   type MediaBlobStore,
   type MediaBlobWriteOutcome,
   type MediaBlobWriter,
+  mediaKeyOf,
   type MediaUploadedPart,
+  ownerObjectsPrefixOf,
+  stagingKeyOf,
 } from '@akasha/core';
 import { OBJECT_DELETE_MAX_KEYS } from '../constants';
-import { mediaKeyOf, ownerObjectsPrefixOf, stagingKeyOf } from '../media-key';
 
 const R2_CHECKSUM_MISMATCH_TEXT = 'SHA-256 checksum you specified did not match';
 
