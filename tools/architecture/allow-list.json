@@ -192,13 +192,6 @@
     "removedBy": "none: the rule constant"
   },
   {
-    "file": "tools/benchmark/src/rules-baseline.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
     "file": "tools/cli/docker/scenarios.ts",
     "rule": "system-default",
     "detail": "systemClock",
