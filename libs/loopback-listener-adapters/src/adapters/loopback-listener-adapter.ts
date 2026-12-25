@@ -34,26 +34,20 @@ function listenPortOf({ binding }: { binding: LoopbackPortBinding }): number {
   return binding.port;
 }
 
-function lifetimeTimerOf({
-  lifetime,
-  onElapsed,
-}: {
-  lifetime: LoopbackListenerLifetime;
-  onElapsed: () => void;
-}): { cancel: () => void } | null {
+function lifetimeTimerOf({ lifetime }: { lifetime: LoopbackListenerLifetime }): { cancel: () => void } | null {
   if (lifetime.kind === ListenerLifetime.UntilClosed) return null;
-  const timer = setTimeout(onElapsed, lifetime.timeoutMilliseconds);
+  const timer = setTimeout(lifetime.onElapsed, lifetime.timeoutMilliseconds);
   return { cancel: () => clearTimeout(timer) };
 }
 
 export function nodeLoopbackListener(): LoopbackListener {
-  return async ({ lifetime, binding, onRequest, onElapsed }) => {
+  return async ({ lifetime, binding, onRequest }) => {
     const server = createServer(async (request, response) => {
       const url = new URL(request.url === undefined ? '' : request.url, LOOPBACK_URL_BASE);
       const text = await bodyTextOf({ request });
       replyOf({ response, ...(await onRequest({ url, headerOf: headerOfOf({ request }), text })) });
     });
-    const timer = lifetimeTimerOf({ lifetime, onElapsed });
+    const timer = lifetimeTimerOf({ lifetime });
     await new Promise<void>((resolve) => server.listen(listenPortOf({ binding }), LOOPBACK_HOST, resolve));
     const { port } = server.address() as AddressInfo;
     return {

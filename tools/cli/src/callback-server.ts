@@ -16,9 +16,12 @@ export function callbackServerStarterOf({ listen }: { listen: LoopbackListener }
       settle = { resolve, reject };
     });
     const server = await listen({
-      lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds },
+      lifetime: {
+        kind: ListenerLifetime.TimesOut,
+        timeoutMilliseconds,
+        onElapsed: () => settle.reject(new CommandFailure({ key: OutputTextKey.SignInTimedOut, values: {} })),
+      },
       binding: { kind: PortBinding.AnyFree },
-      onElapsed: () => settle.reject(new CommandFailure({ key: OutputTextKey.SignInTimedOut, values: {} })),
       onRequest: async ({ url }) => {
         if (url.pathname !== CALLBACK_PATH) return { status: HTTP_NOT_FOUND, text: textOf(OutputTextKey.CallbackNotFound) };
         if (url.searchParams.get(OAuthParameter.State) !== state) {

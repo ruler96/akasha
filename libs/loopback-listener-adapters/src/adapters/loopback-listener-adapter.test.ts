@@ -11,9 +11,8 @@ describe('node loopback listener', () => {
   it('hands the listener a request with its url, headers and body, and sends back the reply', async () => {
     const received: { path: string; header: string | null; text: string }[] = [];
     const server = await nodeLoopbackListener()({
-      lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds: LONG_MILLISECONDS },
+      lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds: LONG_MILLISECONDS, onElapsed: () => undefined },
       binding: { kind: PortBinding.AnyFree },
-      onElapsed: () => undefined,
       onRequest: async ({ url, headerOf, text }) => {
         received.push({ path: url.pathname, header: headerOf('x-probe'), text });
         return { status: HTTP_CREATED, text: 'stored' };
@@ -33,19 +32,19 @@ describe('node loopback listener', () => {
     }
   });
 
-  it('never reports elapsed for a listener whose lifetime is until closed', async () => {
-    let elapsed = false;
+  it('keeps answering after the observation window when the lifetime is until closed', async () => {
     const server = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.UntilClosed },
       binding: { kind: PortBinding.AnyFree },
-      onElapsed: () => {
-        elapsed = true;
-      },
-      onRequest: async () => ({ status: HTTP_CREATED, text: '' }),
+      onRequest: async () => ({ status: HTTP_CREATED, text: 'still here' }),
     });
-    await new Promise((resolve) => setTimeout(resolve, UNTIL_CLOSED_OBSERVATION_MILLISECONDS));
-    server.close();
-    expect(elapsed).toBe(false);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, UNTIL_CLOSED_OBSERVATION_MILLISECONDS));
+      const response = await fetch(`http://127.0.0.1:${server.port}/`);
+      expect(await response.text()).toBe('still here');
+    } finally {
+      server.close();
+    }
   });
 
   it('reports elapsed when a listener reaches its timeout', async () => {
@@ -54,9 +53,8 @@ describe('node loopback listener', () => {
       markElapsed = resolve;
     });
     const server = await nodeLoopbackListener()({
-      lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds: SHORT_MILLISECONDS },
+      lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds: SHORT_MILLISECONDS, onElapsed: markElapsed },
       binding: { kind: PortBinding.AnyFree },
-      onElapsed: markElapsed,
       onRequest: async () => ({ status: HTTP_CREATED, text: '' }),
     });
     await elapsed;
@@ -67,7 +65,6 @@ describe('node loopback listener', () => {
     const server = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.UntilClosed },
       binding: { kind: PortBinding.AnyFree },
-      onElapsed: () => undefined,
       onRequest: async () => ({ status: HTTP_CREATED, text: '' }),
     });
     try {
@@ -81,7 +78,6 @@ describe('node loopback listener', () => {
     const probe = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.UntilClosed },
       binding: { kind: PortBinding.AnyFree },
-      onElapsed: () => undefined,
       onRequest: async () => ({ status: HTTP_CREATED, text: '' }),
     });
     const fixedPort = probe.port;
@@ -89,7 +85,6 @@ describe('node loopback listener', () => {
     const server = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.UntilClosed },
       binding: { kind: PortBinding.Fixed, port: fixedPort },
-      onElapsed: () => undefined,
       onRequest: async () => ({ status: HTTP_CREATED, text: 'fixed' }),
     });
     try {
