@@ -139,7 +139,7 @@ function importFilesOf({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
   random,
 }: {
   planDirectory: string;
@@ -156,7 +156,7 @@ function importFilesOf({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
   random: Random;
 }): ImportFiles {
   return async ({ box, files }) => {
@@ -180,7 +180,7 @@ function importFilesOf({
       connectBrain,
       lock,
       attempts,
-      providerFetcher,
+      newProviderFetcher,
       random,
     });
     writeReportOf({ lines: importReportLines({ report, locale }), locale });
@@ -198,7 +198,7 @@ function recordItemsOf({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
   random,
 }: {
   locale: string;
@@ -210,7 +210,7 @@ function recordItemsOf({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
   random: Random;
 }): RecordItems {
   return async ({ items }) =>
@@ -225,7 +225,7 @@ function recordItemsOf({
         connectBrain,
         lock,
         attempts,
-        providerFetcher,
+        newProviderFetcher,
         locale,
       })),
       items,
@@ -247,7 +247,7 @@ async function watchCycleCommandOf({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
   random,
 }: {
   storePath: string;
@@ -264,7 +264,7 @@ async function watchCycleCommandOf({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
   random: Random;
 }): Promise<WatchCycleOutcome> {
   const { locale } = await processLocaleOrFallback({
@@ -277,7 +277,7 @@ async function watchCycleCommandOf({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
   });
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
@@ -297,7 +297,7 @@ async function watchCycleCommandOf({
       connectBrain,
       lock,
       attempts,
-      providerFetcher,
+      newProviderFetcher,
       random,
     }),
     recordItems: recordItemsOf({
@@ -310,7 +310,7 @@ async function watchCycleCommandOf({
       connectBrain,
       lock,
       attempts,
-      providerFetcher,
+      newProviderFetcher,
       random,
     }),
     locale,
@@ -341,7 +341,7 @@ export async function watchCommand({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
 }: {
   argv: string[];
   estimateCostUsd: VerifyCostEstimator;
@@ -356,7 +356,7 @@ export async function watchCommand({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
   random: Random;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
@@ -374,7 +374,7 @@ export async function watchCommand({
       connectBrain,
       lock,
       attempts,
-      providerFetcher,
+      newProviderFetcher,
     });
   if (parsed.action === WatchAction.Status)
     return statusWatchCommand({
@@ -388,7 +388,7 @@ export async function watchCommand({
       connectBrain,
       lock,
       attempts,
-      providerFetcher,
+      newProviderFetcher,
     });
   if (parsed.action === WatchAction.Add)
     return addWatchFolderCommand({
@@ -404,7 +404,7 @@ export async function watchCommand({
       connectBrain,
       lock,
       attempts,
-      providerFetcher,
+      newProviderFetcher,
     });
   const runCycle = () =>
     watchCycleCommandOf({
@@ -423,7 +423,7 @@ export async function watchCommand({
       connectBrain,
       lock,
       attempts,
-      providerFetcher,
+      newProviderFetcher,
     });
   if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
   return runLoopCommand({
@@ -437,7 +437,7 @@ export async function watchCommand({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
   });
 }
 
@@ -451,7 +451,7 @@ async function installWatchAgentCommand({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
 }: {
   clock: () => number;
   random: Random;
@@ -462,7 +462,7 @@ async function installWatchAgentCommand({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
 }): Promise<void> {
   const invokedPath = process.argv[1];
   if (invokedPath === undefined) throw new CommandFailure({ key: OutputTextKey.WatchScriptPathMissing, values: {} });
@@ -485,7 +485,7 @@ async function installWatchAgentCommand({
         connectBrain,
         lock,
         attempts,
-        providerFetcher,
+        newProviderFetcher,
       })
     ).locale,
   });
@@ -503,7 +503,7 @@ async function statusWatchCommand({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
 }: {
   storePath: string;
   clock: () => number;
@@ -515,7 +515,7 @@ async function statusWatchCommand({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
 }): Promise<void> {
   const store = await loadWatchStore({ path: storePath });
   const { locale } = await processLocaleOrFallback({
@@ -528,7 +528,7 @@ async function statusWatchCommand({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
   });
   writeReportOf({ lines: watchStatusLinesOf({ store, locale }), locale });
 }
@@ -546,7 +546,7 @@ async function addWatchFolderCommand({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
 }: {
   storePath: string;
   folder: string;
@@ -560,7 +560,7 @@ async function addWatchFolderCommand({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
 }): Promise<void> {
   const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder, box });
   await saveWatchStore({ path: storePath, store });
@@ -574,7 +574,7 @@ async function addWatchFolderCommand({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
   });
   process.stdout.write(`${outputTemplateOf({ key: OutputTextKey.WatchAdded, locale, values: { folder, box } }).text}\n`);
 }
@@ -595,7 +595,7 @@ async function runLoopCommand({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
 }: {
   runCycle: () => Promise<WatchCycleOutcome>;
   clock: () => number;
@@ -607,7 +607,7 @@ async function runLoopCommand({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
 }): Promise<void> {
   while (true) {
     await watchCycleLoopOf({
@@ -624,7 +624,7 @@ async function runLoopCommand({
           connectBrain,
           lock,
           attempts,
-          providerFetcher,
+          newProviderFetcher,
         })
       ).locale,
     });

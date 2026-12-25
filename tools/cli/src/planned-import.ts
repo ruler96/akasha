@@ -35,7 +35,7 @@ export async function runPlannedImport({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
   temporaryParent,
 }: {
   preparation: Preparation;
@@ -56,7 +56,7 @@ export async function runPlannedImport({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
   temporaryParent: string;
 }): Promise<ImportReport> {
   const { session, fetcher, brain } = await openProcessSession({
@@ -69,7 +69,7 @@ export async function runPlannedImport({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
     locale,
   });
   const localPreparer = await localPreparerOf({ run: runCommand, platform });

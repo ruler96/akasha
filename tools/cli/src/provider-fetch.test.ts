@@ -112,6 +112,17 @@ describe('providerFetcherOf circuit', () => {
     return { fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
   }
 
+  it('a fetcher built for a later call starts with a closed circuit, even when an earlier one opened it', async () => {
+    const opened = scriptedFetcher({ outcomes: Array.from({ length: PROVIDER_FAILURE_LIMIT }, () => 'fail') });
+    await Array.from({ length: PROVIDER_FAILURE_LIMIT }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await failureOf({ fetcher: opened.fetcher });
+    }, Promise.resolve());
+    expect((await failureOf({ fetcher: opened.fetcher })).message).toBe(PROVIDER_UNAVAILABLE_MESSAGE);
+    const later = scriptedFetcher({ outcomes: ['ok'] });
+    expect((await later.fetcher(TARGET)).status).toBe(HTTP_OK);
+  });
+
   it('stops sending after several failures in a row and names the stop', async () => {
     const { fetcher, calls } = scriptedFetcher({ outcomes: Array.from({ length: PROVIDER_FAILURE_LIMIT }, () => 'fail') });
     await Array.from({ length: PROVIDER_FAILURE_LIMIT }).reduce<Promise<void>>(async (previous) => {

@@ -30,7 +30,7 @@ export async function importWatchedFilesOf({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
   random,
 }: {
   box: string;
@@ -49,7 +49,7 @@ export async function importWatchedFilesOf({
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
@@ -82,7 +82,7 @@ export async function importWatchedFilesOf({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
     random,
   });
 }

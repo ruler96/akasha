@@ -31,7 +31,7 @@ type ProcessSessionInputs = {
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
-  providerFetcher: Fetcher;
+  newProviderFetcher: () => Fetcher;
 };
 
 async function processUserLocale(inputs: ProcessSessionInputs): Promise<UserLocale> {
@@ -58,7 +58,7 @@ export function openProcessSession({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
   locale,
 }: ProcessSessionInputs & { locale: string }): Promise<OpenedSession & { brain: BrainConnection }> {
   return openSession({
@@ -66,7 +66,7 @@ export function openProcessSession({
     origin: originOfEnvironment({ environment }),
     keychain,
     lock,
-    fetcher: providerFetcher,
+    fetcher: newProviderFetcher(),
     attempts: reportingFailures({
       log: attempts,
       report: (message) => process.stderr.write(`${message}\n`),
@@ -87,7 +87,7 @@ export async function loginCommand({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
   startCallback,
   digest,
 }: ProcessSessionInputs & {
@@ -106,14 +106,14 @@ export async function loginCommand({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
   });
   return runLogin({
     startCallback,
     url,
     lock,
     keychain,
-    fetcher: providerFetcher,
+    fetcher: newProviderFetcher(),
     openBrowser: browserOpenerOf({ environment }),
     announce,
     locale,
@@ -132,7 +132,7 @@ export async function logoutCommand({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
 }: ProcessSessionInputs): Promise<void> {
   const { locale } = await processLocaleOrFallback({
     clock,
@@ -144,7 +144,7 @@ export async function logoutCommand({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
   });
   return runLogout({ url: originOfEnvironment({ environment }), keychain, announce, locale });
 }
@@ -160,7 +160,7 @@ export async function whoamiCommand({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
 }: ProcessSessionInputs & { argv: string[] }): Promise<void> {
   const { isVerbose } = parseWhoamiCommandLine({ argv });
   const { brain } = await openProcessSession({
@@ -173,7 +173,7 @@ export async function whoamiCommand({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
     locale: FALLBACK_USER_LOCALE.locale,
   });
   const whoami = await fetchWhoami({ brain });
@@ -197,7 +197,7 @@ export async function setupCommand({
   connectBrain,
   lock,
   attempts,
-  providerFetcher,
+  newProviderFetcher,
   startCallback,
   digest,
 }: ProcessSessionInputs & {
@@ -215,7 +215,7 @@ export async function setupCommand({
     connectBrain,
     lock,
     attempts,
-    providerFetcher,
+    newProviderFetcher,
   });
   return runSetup({
     random,
@@ -225,7 +225,7 @@ export async function setupCommand({
     keychain,
     lock,
     clock,
-    fetcher: providerFetcher,
+    fetcher: newProviderFetcher(),
     environment,
     isInteractive: process.stdin.isTTY,
     openBrowser: browserOpenerOf({ environment }),
