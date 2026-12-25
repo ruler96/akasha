@@ -16,7 +16,7 @@ import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledge
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
-import { FAKE_VERIFIER_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../verifier-fake';
+import { FAKE_VERIFIER_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
 
 const STATUS_OK = 200;
 const SPEND_CAP_USD = 5;

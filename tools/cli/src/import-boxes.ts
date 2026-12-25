@@ -1,6 +1,5 @@
 import { callTool, type Fetcher } from '@akasha/client';
-import { readFile } from 'node:fs/promises';
-import { boxSlugSchema, Domain, outputTemplateOf, OutputTextKey, Sensitivity, Tool } from '@akasha/core';
+import { boxSlugSchema, Domain, outputTemplateOf, OutputTextKey, Sensitivity, SymlinkPolicy, Tool, type FileSystem } from '@akasha/core';
 import { z } from 'zod';
 import type { Session } from './session';
 
@@ -31,8 +30,8 @@ const DIFFERENCE_SEPARATOR = ', ';
 
 type ListedBox = z.infer<typeof listedBoxSchema>;
 
-export async function readBoxDefinitions({ path }: { path: string }): Promise<BoxDefinition[]> {
-  return z.array(boxDefinitionSchema).parse(JSON.parse(await readFile(path, 'utf8')));
+export async function readBoxDefinitions({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<BoxDefinition[]> {
+  return z.array(boxDefinitionSchema).parse(JSON.parse(await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })));
 }
 
 function differenceOf({ definition, existing }: { definition: BoxDefinition; existing: ListedBox }): BoxDifference | null {

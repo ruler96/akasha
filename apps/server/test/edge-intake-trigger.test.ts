@@ -14,11 +14,11 @@ import {
   type SqlDatabase,
   CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
-import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+import { edgeExtractionIdentityOf } from '../src/index';
 import { describe, expect, it } from 'vitest';
 import { IntakeStatus } from '../src/source-intake';
 import { rememberIn } from './edge-intake-helpers';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
@@ -50,7 +50,7 @@ describe('intake enqueues edge jobs for eligible sources only', () => {
             state: EdgeJobState.Pending,
             contentSha256: expect.any(String),
             promptVersion: CHUNK_EDGE_PROMPT_VERSION,
-            model: OPENROUTER_EDGE_MODEL,
+            model: edgeExtractionIdentityOf().model,
           },
         ]);
       },

@@ -19,6 +19,7 @@ akasha stores intimate data. Isolation between owners comes before every feature
 apps/server         @akasha/server: the Worker with OAuth, passkeys, invites, the MCP tools and the Brain Durable Object
 apps/media-container @akasha/media-container: the Cloudflare Container image (ffmpeg, poppler, ImageMagick, libheif) that the server binds to prepare media
 libs/media-preparer  @akasha/media-preparer: the Node-only preparer that turns video, long audio, scanned PDFs, HEIC/TIFF and oversized images into renditions; used by the CLI and the media container
+libs/file-system-adapters  @akasha/file-system-adapters: the Node FileSystem adapter (the file system port's node implementation), shared by the CLI and the e2e and recall tools
 libs/free-port    @akasha/free-port: the free loopback ports the e2e runs use, picked at startup so two runs at once do not share one
 libs/edge-extractor-openrouter  @akasha/edge-extractor-openrouter: the OpenRouter adapter behind the EdgeExtractor port for server-side edge extraction; one bounded call per window, strict JSON schema, validated with zod
 libs/jev-client  @akasha/jev-client: the TypeSafe HTTP client for the Jev verifier; posts through an injected transport (url and fetch) and bounds the response

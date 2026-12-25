@@ -1,6 +1,5 @@
 import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
-import { NotImportedReason } from '@akasha/core';
-import { FILE_MODE } from '@akasha/client';
+import { NotImportedReason, FILE_MODE } from '@akasha/core';
 import { z } from 'zod';
 import { LEGACY_SEEN_MODIFIED_AT, LEGACY_SEEN_SIZE, STATE_INDENT } from './constants';
 import { isMissingFile } from './file-errors';

@@ -11,7 +11,7 @@ import {
 import { sqlAuditLog, sqlEntityRepository, sqlUnifiedEntityRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { ensureEntities } from '../src/entities';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 
 const OWNER_SCOPE: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };

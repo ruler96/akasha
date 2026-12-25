@@ -14,7 +14,7 @@ import {
 import { testEnvironment } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { createOwner, type TestOwner } from './owners';

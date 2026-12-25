@@ -1,21 +1,8 @@
-import {
-  appendFile,
-  chmod,
-  mkdir,
-  mkdtemp,
-  open,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  utimes,
-  writeFile,
-  type FileHandle,
-} from 'node:fs/promises';
-import { constants } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { constants, createReadStream } from 'node:fs';
+import { chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, utimes, writeFile, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 
 const DISPOSITION_FLAGS: Record<WriteDisposition, number> = {
   [WriteDisposition.Truncate]: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC,
@@ -25,6 +12,12 @@ const DISPOSITION_FLAGS: Record<WriteDisposition, number> = {
 
 function noFollowFlagOf({ symlinkPolicy }: { symlinkPolicy: SymlinkPolicy }): number {
   return symlinkPolicy === SymlinkPolicy.Refuse ? constants.O_NOFOLLOW : 0;
+}
+
+function kindOfEntry({ isFile, isDirectory }: { isFile: boolean; isDirectory: boolean }): FileEntryKind {
+  if (isFile) return FileEntryKind.File;
+  if (isDirectory) return FileEntryKind.Directory;
+  return FileEntryKind.Other;
 }
 
 async function rangeOf({
@@ -70,6 +63,16 @@ export function nodeFileSystemOf(): FileSystem {
     },
     makeTemporaryDirectory: ({ parent, prefix }) => mkdtemp(join(parent, prefix)),
     listNames: ({ path }) => readdir(path),
+    entriesOf: async ({ path }) =>
+      (await readdir(path, { withFileTypes: true })).map((entry) => ({
+        name: entry.name,
+        kind: kindOfEntry({ isFile: entry.isFile(), isDirectory: entry.isDirectory() }),
+      })),
+    digestOf: async ({ path, algorithm }) => {
+      const hash = createHash(algorithm);
+      for await (const chunk of createReadStream(path)) hash.update(chunk);
+      return hash.digest('hex');
+    },
     remove: ({ path }) => rm(path, { force: true }),
     removeTree: ({ path }) => rm(path, { recursive: true, force: true }),
     rename: ({ from, to }) => rename(from, to),

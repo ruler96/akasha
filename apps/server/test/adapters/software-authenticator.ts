@@ -1,5 +1,13 @@
+import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
-import { encodeCbor, type CborValue } from './cbor';
+import { encodeCbor, type CborValue } from '../cbor';
+
+export type PasskeyRequestOptions = PublicKeyCredentialRequestOptionsJSON;
+export type PasskeyCreationOptions = PublicKeyCredentialCreationOptionsJSON;
+
+export function userIdTextOf({ userId }: { userId: string }): string {
+  return isoBase64URL.toUTF8String(userId);
+}
 
 const USER_PRESENT_FLAG = 0x01;
 const USER_VERIFIED_FLAG = 0x04;

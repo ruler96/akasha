@@ -1,6 +1,6 @@
 import { applyTestDatabaseMigrations, testEnvironment } from './adapters/test-worker';
 import { beforeEach } from 'vitest';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner, setPrimaryOwner } from './owners';
 import { seedBrain } from './seed';
 
