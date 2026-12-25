@@ -133,7 +133,7 @@
     "adr": "0030"
   },
   {
-    "file": "libs/store-sqlite/src/boxes-schema.ts",
+    "file": "libs/store-sqlite/src/adapters/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
     "area": "store-sqlite",
@@ -147,7 +147,7 @@
     "adr": "0030"
   },
   {
-    "file": "libs/store-sqlite/src/media-jobs-schema.ts",
+    "file": "libs/store-sqlite/src/adapters/media-jobs-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
     "area": "store-sqlite",
