@@ -3,12 +3,12 @@ import {
   BATCH_REQUEST_TIMEOUT_MILLISECONDS,
   REQUEST_TIMEOUT_MILLISECONDS,
   oauthClientOf,
-  callToolText,
   withTimeoutSignal,
   type Fetcher,
   type TimeoutSignal,
 } from '@akasha/client';
 import { Tool } from '@akasha/core';
+import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_LOCK_STALE_MILLISECONDS } from './auth-constants';
 
@@ -49,7 +49,10 @@ describe('request timeouts', () => {
       fetcher,
     });
     await oauthClientOf().refreshTokens({ origin: ORIGIN, clientId: 'client', refreshToken: 'refresh', fetcher });
-    await callToolText({ session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' }, fetcher, name: 'status', toolArguments: {} });
+    await brainConnectionOf({ session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' }, fetcher }).callToolText({
+      name: 'status',
+      toolArguments: {},
+    });
     expect(signals).toHaveLength(3);
     signals.forEach((signal) => {
       expect(signal).toBeInstanceOf(AbortSignal);
@@ -70,12 +73,10 @@ describe('request timeouts', () => {
     { name: Tool.Search, expected: REQUEST_TIMEOUT_MILLISECONDS },
   ])('gives $name a timeout of $expected milliseconds', async ({ name, expected }) => {
     const timeoutSignal = vi.fn<TimeoutSignal>(() => new AbortController().signal);
-    await callToolText({
+    await brainConnectionOf({
       session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' },
       fetcher: withTimeoutSignal({ fetcher: capturingFetcher({ signals: [] }), timeoutSignal }),
-      name,
-      toolArguments: {},
-    });
+    }).callToolText({ name, toolArguments: {} });
     expect(timeoutSignal).toHaveBeenCalledWith({ milliseconds: expected });
   });
 });

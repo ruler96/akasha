@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 import { brainConnectionOf } from './brain-connection-adapter';
-import { ToolRefusedError, type Fetcher } from '@akasha/core';
+import {
+  SERVER_DETAIL_MAX_CHARACTERS,
+  TAG_LINE_END,
+  ToolRefusedError,
+  UNTRUSTED_CLOSING_TAG,
+  UNTRUSTED_NOTICE,
+  UNTRUSTED_OPENING_TAG,
+  type Fetcher,
+} from '@akasha/core';
 import { AuthenticationExpiredError } from '@akasha/core';
-import { callTool } from './protocol-client';
-import { TAG_LINE_END, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from '../constants';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'session-token' };
 
@@ -49,8 +54,6 @@ describe('brainConnectionOf', () => {
   });
 });
 
-const COUNT_ANSWER = z.object({ count: z.number() });
-
 type Outcome = { value: unknown } | { errorName: string; message: string };
 
 async function outcomeOf(run: () => Promise<unknown>): Promise<Outcome> {
@@ -64,41 +67,7 @@ function responding(response: Response): Fetcher {
   return async () => response;
 }
 
-const CHARACTERIZED_ANSWERS: { scenario: string; fetcher: Fetcher }[] = [
-  { scenario: 'a valid answer', fetcher: answeringWith(textResult('{"count":2}')) },
-  { scenario: 'an answer flagged as an error', fetcher: answeringWith(textResult('no such box', true)) },
-  { scenario: 'an answer that is not JSON', fetcher: answeringWith(textResult('not json')) },
-  { scenario: 'an answer that does not match the schema', fetcher: answeringWith(textResult('{"count":"two"}')) },
-  { scenario: 'an answer without content', fetcher: answeringWith({ content: [], isError: false }) },
-  {
-    scenario: 'an answer wrapped in the untrusted block',
-    fetcher: answeringWith(
-      textResult(`${UNTRUSTED_NOTICE}\n${UNTRUSTED_OPENING_TAG} source="box">${TAG_LINE_END}{"count":3}\n${UNTRUSTED_CLOSING_TAG}`),
-    ),
-  },
-  {
-    scenario: 'an untrusted notice without its block',
-    fetcher: answeringWith(textResult(`${UNTRUSTED_NOTICE}\nno block here`)),
-  },
-  {
-    scenario: 'an unauthorized response',
-    fetcher: responding(new Response('{}', { status: 401 })),
-  },
-];
-
-describe('brainConnectionOf matches callTool', () => {
-  it.each(CHARACTERIZED_ANSWERS)('gives the same outcome for $scenario', async ({ fetcher }) => {
-    const direct = await outcomeOf(() => callTool({ session: SESSION, fetcher, name: 'search', toolArguments: {}, answer: COUNT_ANSWER }));
-    const viaPort = await outcomeOf(() =>
-      brainConnectionOf({ session: SESSION, fetcher }).callTool({
-        name: 'search',
-        toolArguments: {},
-        parse: (value) => COUNT_ANSWER.parse(value),
-      }),
-    );
-    expect(viaPort).toEqual(direct);
-  });
-
+describe('brainConnectionOf unauthorized answers', () => {
   it('refuses an unauthorized response with the authentication error', async () => {
     const outcome = await outcomeOf(() =>
       brainConnectionOf({ session: SESSION, fetcher: responding(new Response('{}', { status: 401 })) }).callToolText({
@@ -107,5 +76,68 @@ describe('brainConnectionOf matches callTool', () => {
       }),
     );
     expect(outcome).toMatchObject({ errorName: new AuthenticationExpiredError().name });
+  });
+});
+
+const SERVER_ERROR = 500;
+const PREFIX = 'Server answered 500: ';
+const OWNER_ID = 'b592fc06-ec88-4094-9b33-d1849f182912';
+const ACCESS_TOKEN = `${OWNER_ID}:fAl-NmXIgFaYmdCs:Fzfwr8ZMswsHwj-tasKh4BFP5TV2cVoT`;
+const SHORT_OWNER_TOKEN = 'owner-7:fAl-NmXIgFaYmdCs:Fzfwr8ZMswsHwj-tasKh4BFP5TV2cVoT';
+
+async function failureOf({ fetcher }: { fetcher: Fetcher }): Promise<string> {
+  try {
+    await brainConnectionOf({ session: SESSION, fetcher }).callToolText({ name: 'search', toolArguments: {} });
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return 'no error';
+}
+
+function serverErrorWith({ body }: { body: string }): Fetcher {
+  return responding(new Response(body, { status: SERVER_ERROR }));
+}
+
+describe('brainConnectionOf server errors', () => {
+  it('names the status alone when the server sent no body', async () => {
+    expect(await failureOf({ fetcher: serverErrorWith({ body: '' }) })).toBe('Server answered 500');
+  });
+
+  it('carries the server message on one line', async () => {
+    expect(await failureOf({ fetcher: serverErrorWith({ body: 'media type\n   is not accepted' }) })).toBe(
+      `${PREFIX}media type is not accepted`,
+    );
+  });
+
+  it('bounds a long server message', async () => {
+    const message = await failureOf({ fetcher: serverErrorWith({ body: 'x'.repeat(SERVER_DETAIL_MAX_CHARACTERS * 3) }) });
+    expect(message).toBe(`${PREFIX}${'x'.repeat(SERVER_DETAIL_MAX_CHARACTERS)}`);
+  });
+
+  it('never echoes a bearer token or an access token the server sent back', async () => {
+    const message = await failureOf({ fetcher: serverErrorWith({ body: `refused Bearer ${ACCESS_TOKEN} and ${ACCESS_TOKEN}` }) });
+    expect(message).toBe(`${PREFIX}refused [redacted] and [redacted]`);
+    expect(message).not.toContain(ACCESS_TOKEN);
+  });
+});
+
+describe('brainConnectionOf tool errors', () => {
+  function toolFailureOf({ text }: { text: string }): Promise<string> {
+    return failureOf({ fetcher: answeringWith(textResult(text, true)) });
+  }
+
+  it('redacts a token of any owner id in a tool error, not only a UUID one', async () => {
+    const message = await toolFailureOf({ text: `refused ${SHORT_OWNER_TOKEN}` });
+    expect(message).toBe('refused [redacted]');
+    expect(message).not.toContain(SHORT_OWNER_TOKEN);
+  });
+
+  it('redacts a bearer token in a tool error', async () => {
+    expect(await toolFailureOf({ text: `refused Bearer ${ACCESS_TOKEN}` })).toBe('refused [redacted]');
+  });
+
+  it('bounds a long tool error the same way as a server error', async () => {
+    const message = await toolFailureOf({ text: 'x'.repeat(SERVER_DETAIL_MAX_CHARACTERS * 3) });
+    expect(message).toBe('x'.repeat(SERVER_DETAIL_MAX_CHARACTERS));
   });
 });
