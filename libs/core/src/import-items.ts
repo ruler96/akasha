@@ -13,7 +13,8 @@ import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { ExportRecordKind, isHighSurrogate, largestFittingEnd } from './export-records';
 import type { ExportRecord, ExportTextPart } from './types/export-records.types';
 import { CommitmentStatus, FactStatus } from './graph-enums';
-import { recordSha256Of, type RecordDigestPort } from './record-digest';
+import { recordSha256Of } from './record-digest';
+import type { RecordDigestPort } from './record-digest-port';
 import type { AnyRestoreRecord } from './types/restore-records.types';
 import { restoreOrdered } from './restore-references';
 

@@ -14,9 +14,11 @@ import {
   VERIFIER_COMPARISON_MODELS,
 } from './constants';
 import { loadGold } from './input';
-import { formatVerifierComparison, loadModelGatewayRows, runVerifierBenchmark, type VerifierRun } from './verifier-benchmark';
-import { formatRanking, loadReference, QUALITY_NOTE, roundRow, type BenchmarkRow } from './model-benchmark';
+import { formatVerifierComparison, loadModelGatewayRows, runVerifierBenchmark } from './verifier-benchmark';
+import { formatRanking, loadReference, QUALITY_NOTE, roundRow } from './model-benchmark';
 import { VERIFIER_BENCHMARK_PATH, MODEL_BENCHMARK_PATH, RULES_REFERENCE_PATH, VERIFIER_SPEND_PATH } from './paths';
+import type { VerifierRun } from './types/verifier-benchmark.types';
+import type { BenchmarkRow } from './types/model-benchmark.types';
 
 async function main(): Promise<void> {
   const golds = loadGold();

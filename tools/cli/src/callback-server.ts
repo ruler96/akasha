@@ -11,9 +11,7 @@ import {
   PortBinding,
   type LoopbackListener,
 } from '@akasha/core';
-
-export type CallbackServer = { redirectUri: string; code: Promise<string>; close: () => void };
-export type StartCallbackServer = (input: { state: string; timeoutMilliseconds: number; locale: string }) => Promise<CallbackServer>;
+import type { StartCallbackServer } from './types/callback-server.types';
 
 export function callbackServerStarterOf({ listen }: { listen: LoopbackListener }): StartCallbackServer {
   return async ({ state, timeoutMilliseconds, locale }) => {

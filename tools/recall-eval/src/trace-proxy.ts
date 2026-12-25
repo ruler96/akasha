@@ -2,9 +2,10 @@ import { z } from 'zod';
 import { ProxyRoute, TraceHeader } from './constants';
 import { HTTP_BAD_GATEWAY_STATUS_CODE, HTTP_BAD_REQUEST_STATUS_CODE, HTTP_OK_STATUS_CODE } from '@akasha/core';
 import type { FileSystem, LoopbackReply, LoopbackRequest } from '@akasha/core';
-import type { Gateway } from './gateway';
+
 import { sourceIdsOfCall } from './tool-results';
 import { createTraceLog } from './trace-log';
+import type { Gateway } from './types/gateway.types';
 
 const proxyRequestSchema = z.object({ tool: z.string().min(1), args: z.record(z.string(), z.unknown()).default({}) });
 

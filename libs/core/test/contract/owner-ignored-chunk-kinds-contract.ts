@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { ChunkKind, DEFAULT_IGNORED_CHUNK_KINDS } from '../../src/chunk-kind';
-import type { OwnerIgnoredChunkKinds } from '../../src/owner-ignored-chunk-kinds';
+import type { OwnerIgnoredChunkKinds } from '../../src/owner-ignored-chunk-kinds-port';
 
 export function describeOwnerIgnoredChunkKindsContract({
   policyOf,

@@ -1,6 +1,6 @@
 import { EdgeJobState } from './edge-job';
 import { EdgeRejectionReason, mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
-import type { EdgeJobRepository } from './edge-job-repository';
+import type { EdgeJobRepository } from './edge-job-repository-port';
 import type {
   DueEdgeJob,
   EdgeJobCount,

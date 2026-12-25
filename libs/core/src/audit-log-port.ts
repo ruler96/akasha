@@ -1,6 +1,5 @@
 import type { RecentRead, AuditEntry } from './types/audit-log.types';
 import type { AgentRole } from './contract';
-
 import type { Tool } from './tool';
 import type { WriteOperation } from './types/unit-of-work.types';
 

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, type UserLocale } from './locale';
 import { Tool } from './tool';
-import type { BrainConnection } from './brain-connection';
+import type { BrainConnection } from './brain-connection-port';
 import type { Whoami } from './types/whoami.types';
 
 const userLocaleSchema = z.object({

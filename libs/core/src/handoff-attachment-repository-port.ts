@@ -4,7 +4,6 @@ import type {
   HandoffAttachmentReadRecord,
 } from './types/handoff-attachment-repository.types';
 import type { GrantScope } from './types/boxes.types';
-
 import type { WriteOperation } from './types/unit-of-work.types';
 
 export type HandoffAttachmentRepository = {

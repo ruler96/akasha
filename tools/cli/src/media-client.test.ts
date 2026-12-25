@@ -18,10 +18,11 @@ import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
 import { createFakeServer, SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
 import { downloadExportMedia } from './media-download';
-import { uploadMedia, type MediaLimits, type MultipartProgress } from './media-client';
+import { uploadMedia } from './media-client';
 import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
+import type { MediaLimits, MultipartProgress } from './types/media-client.types';
 
 const FILE_BYTES = 5;
 const UPLOAD_ID = 'upload-1';
