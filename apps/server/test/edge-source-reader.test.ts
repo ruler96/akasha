@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultBoxSlug, Domain, Sensitivity } from '@akasha/core';
 import { sqlIntakeRepository } from '@akasha/store-sqlite';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
 

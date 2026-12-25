@@ -4,10 +4,10 @@ import { createServer, type IncomingMessage, type RequestListener, type ServerRe
 import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { FILE_MODE } from '@akasha/core';
 import { PDF_FIRST_PAGE, type MediaPreparation, type MediaTiler, type PageBatch } from '@akasha/media-preparer';
 import {
   BASE_URL,
-  FILE_MODE,
   HttpHeader,
   HttpStatus,
   INPUT_FILE_NAME,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
-import { withBrain } from '../brain';
+import { withBrain } from './brain';
 import { createOwner } from '../owners';
 
 function insertEntity({ id }: { id: number }): { sql: string; params: number[] } {

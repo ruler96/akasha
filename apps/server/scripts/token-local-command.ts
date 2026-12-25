@@ -2,7 +2,7 @@ import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, type Clock, type Recor
 import type { Fetcher } from '@akasha/client';
 import { base64UrlOf } from '../src/base64-url';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
-import { SoftwareAuthenticator } from '../test/software-authenticator';
+import { SoftwareAuthenticator } from '../test/adapters/software-authenticator';
 import { readFlagValue } from './flags';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
 import type { ServerDatabase } from './script-ports';
