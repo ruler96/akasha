@@ -3,8 +3,8 @@ import { testEnvironment, testWorker } from './adapters/test-worker';
 import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { ORIGIN_ADDRESS, RELYING_PARTY_ID, browserHeaders } from './client';
-import type { AuthenticatorFlaws, PasskeyCreationOptions } from './adapters/software-authenticator';
-import { SoftwareAuthenticator, userIdTextOf } from './adapters/software-authenticator';
+import type { AuthenticatorFlaws, PasskeyCreationOptions } from '@akasha/software-authenticator';
+import { SoftwareAuthenticator, userIdTextOf } from '@akasha/software-authenticator';
 import type { TestOwner } from './owners';
 import { testRandom } from './system-random';
 
