@@ -1,6 +1,7 @@
+import { PasskeyCredentialType, type PasskeyAssertion, type PasskeyAuthenticator, type PasskeyCeremony } from '@akasha/core';
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
-import { encodeCbor, type CborValue } from '../cbor';
+import { encodeCbor, type CborValue } from './cbor-adapter';
 
 export type PasskeyRequestOptions = PublicKeyCredentialRequestOptionsJSON;
 export type PasskeyCreationOptions = PublicKeyCredentialCreationOptionsJSON;
@@ -41,7 +42,7 @@ export type AuthenticatorFlaws = {
   challenge?: string;
 };
 
-export type CeremonyInput = { challenge: string; relyingPartyId: string; origin: string; flaws: AuthenticatorFlaws };
+export type CeremonyInput = PasskeyCeremony & { flaws?: AuthenticatorFlaws };
 
 type ResolvedCeremony = { challenge: string; relyingPartyId: string; origin: string; userVerified: boolean };
 
@@ -135,7 +136,7 @@ export class SoftwareAuthenticator {
     return bytesOf(rpIdHash, [flags], counterBytes({ counter }), attestedData);
   }
 
-  async register({ challenge, relyingPartyId, origin, flaws }: CeremonyInput) {
+  async register({ challenge, relyingPartyId, origin, flaws = {} }: CeremonyInput) {
     const ceremony: ResolvedCeremony = { challenge, relyingPartyId, origin, userVerified: true, ...flaws };
     const authData = await this.authenticatorData({ ceremony, counter: this.counter, attested: true });
     const attestation = new Map<number | string, CborValue>([
@@ -146,7 +147,7 @@ export class SoftwareAuthenticator {
     return {
       id: this.credentialIdText,
       rawId: this.credentialIdText,
-      type: 'public-key' as const,
+      type: PasskeyCredentialType.PublicKey,
       clientExtensionResults: {},
       response: {
         clientDataJSON: isoBase64URL.fromBuffer(this.clientData({ type: CREATE_TYPE, ceremony })),
@@ -156,7 +157,7 @@ export class SoftwareAuthenticator {
     };
   }
 
-  async assert({ challenge, relyingPartyId, origin, flaws }: CeremonyInput) {
+  async assert({ challenge, relyingPartyId, origin, flaws = {} }: CeremonyInput): Promise<PasskeyAssertion> {
     this.counter += 1;
     const ceremony: ResolvedCeremony = { challenge, relyingPartyId, origin, userVerified: true, ...flaws };
     const counter = flaws.counter === undefined ? this.counter : flaws.counter;
@@ -167,7 +168,7 @@ export class SoftwareAuthenticator {
     return {
       id: this.credentialIdText,
       rawId: this.credentialIdText,
-      type: 'public-key' as const,
+      type: PasskeyCredentialType.PublicKey,
       clientExtensionResults: {},
       response: {
         clientDataJSON: isoBase64URL.fromBuffer(clientData),
@@ -177,4 +178,8 @@ export class SoftwareAuthenticator {
       },
     };
   }
+}
+
+export function systemPasskeyAuthenticator({ ownerId }: { ownerId: string }): Promise<PasskeyAuthenticator> {
+  return SoftwareAuthenticator.create({ ownerId });
 }

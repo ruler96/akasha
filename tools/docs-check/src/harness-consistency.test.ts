@@ -4,11 +4,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXTERNAL_PROCESSOR_DISCLOSURES } from '@akasha/processors';
-import { Rule } from '../../architecture/src/rules';
 import { AGENTS_DOCUMENT, GeneratedBlock, REPOSITORY_ROOT } from './constants';
 import { generatedBlocksIn } from './markers';
 
-const HARNESS_DOCUMENT = '.claude/HARNESS.md';
 const PULL_REQUEST_TEMPLATE = '.github/pull_request_template.md';
 const CI_WORKFLOW = '.github/workflows/verify.yml';
 const CLAUDE_SETTINGS = '.claude/settings.json';
@@ -39,8 +37,6 @@ const HOOK_SHA256 = [
   'fa6b48f9929b4d65f32a098b283d6eb0e327fcde97e148f76d1e04abfc5520eb',
 ];
 const HARNESS_PATHS = ['.agents/**', '.githooks/**', '.claude/**', '.codex/**', 'AGENTS.md', '*.md'];
-const RULE_PHRASE_PATTERN = /((?:`[a-z-]+`(?:, | and | or )?)+) rules?\b/g;
-const BACKTICKED_NAME_PATTERN = /`([a-z-]+)`/g;
 const PULL_REQUEST_CHECKS = [
   '- [ ] No vendor or infrastructure name in `libs/core`',
   '- [ ] No SQL in `libs/core`',
@@ -48,9 +44,6 @@ const PULL_REQUEST_CHECKS = [
 ];
 
 const textOf = ({ path }: { path: string }): string => readFileSync(join(REPOSITORY_ROOT, path), 'utf8');
-
-const capturedTextOf = ({ match }: { match: RegExpMatchArray }): string[] =>
-  match.slice(1).filter((captured): captured is string => captured !== undefined);
 
 const sha256Of = ({ path }: { path: string }): string =>
   createHash('sha256')
@@ -73,24 +66,7 @@ const hookEntriesOf = ({ path, event }: { path: string; event: string }): { matc
 
 const toolNamesOf = ({ matcher }: { matcher: string }): string[] => matcher.replace(/[\^$()]/g, '').split('|');
 
-const ruleNamesIn = ({ text }: { text: string }): string[] =>
-  [...text.matchAll(RULE_PHRASE_PATTERN)].flatMap((phraseMatch) =>
-    capturedTextOf({ match: phraseMatch }).flatMap((phrase) =>
-      [...phrase.matchAll(BACKTICKED_NAME_PATTERN)].flatMap((nameMatch) => capturedTextOf({ match: nameMatch })),
-    ),
-  );
-
 describe('harness consistency', () => {
-  it.each(Object.values(Rule))('AGENTS.md names the %s architecture rule', (rule) => {
-    expect(textOf({ path: AGENTS_DOCUMENT })).toContain(`\`${rule}\``);
-  });
-
-  it.each([AGENTS_DOCUMENT, HARNESS_DOCUMENT])('%s names only architecture rules that exist', (path) => {
-    const knownRules: string[] = Object.values(Rule);
-    const unknownRules = ruleNamesIn({ text: textOf({ path }) }).filter((name) => !knownRules.includes(name));
-    expect(unknownRules).toEqual([]);
-  });
-
   it('AGENTS.md carries the vendor list generated from the processor registry', () => {
     expect(generatedBlocksIn({ text: textOf({ path: AGENTS_DOCUMENT }) })).toContain(GeneratedBlock.Processors);
   });

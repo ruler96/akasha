@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { buildGold, readSourceTexts } from './gold';
 import { QUESTIONS } from './fixtures';
 
@@ -53,7 +54,7 @@ describe('gold mapping', () => {
         sourceRecord({ id: 'source-empty', externalReference: null, text: null }),
       ],
     });
-    const { referenceToIds, idToText } = await readSourceTexts({ recordsPath });
+    const { referenceToIds, idToText } = await readSourceTexts({ fileSystem: nodeFileSystemOf(), recordsPath });
     expect([...referenceToIds.entries()]).toEqual([['notes:house/mortgage.md', ['source-mortgage']]]);
     expect(idToText.get('source-mortgage')).toBe('body');
     expect(idToText.get('source-empty')).toBe('');
