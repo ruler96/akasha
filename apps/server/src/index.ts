@@ -89,7 +89,9 @@ import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
 import { textResponse, withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
+import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
+import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   OWNER_EDGE_CEILING_KEY,
   OWNER_IGNORED_CHUNK_KINDS_KEY,
@@ -123,6 +125,7 @@ export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
     },
     brainOf: brainRouterOf({ env }),
     recoveryEvents: brainRecoveryEventsOf({ directory: serverEnvironmentOf({ env }).directoryBinding() }),
+    passkeys: systemPasskeyLibraryOf(),
     publicOrigin: configuration.publicOrigin,
     trustedRedirectUris: configuration.trustedRedirectUris,
     operatorToken: configuration.operatorToken,
@@ -216,6 +219,7 @@ export function brainDependenciesOf({
         ai: env.AI,
         pause: systemPause,
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
+        visionPrompt: MEDIA_VISION_PROMPT,
       }),
       port: preparationPortOf({ env }),
     },

@@ -10,8 +10,9 @@ import {
   MARKETPLACE_SOURCE,
   PLUGIN_NAME,
 } from './auth-constants';
-import { CommandOutcomeKind, completedOf } from '@akasha/media-preparer';
-import type { CommandRunner } from '@akasha/media-preparer';
+import { completedOf } from '@akasha/media-preparer';
+import { CommandOutcomeKind } from '@akasha/core';
+import type { CommandRunner } from '@akasha/core';
 import { Command } from './constants';
 import type { Keychain } from './keychain';
 import { runLogin } from './login-command';
@@ -19,7 +20,15 @@ import { hasSession, openSession } from './session';
 import type { SessionLock } from './session-lock';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 import { CommandFailure } from './command-failure';
-import { type Environment, OutputTextKey, outputTemplateOf, outputTextOf, type Random, type RecordDigestPort } from '@akasha/core';
+import {
+  type BrainConnector,
+  type Environment,
+  OutputTextKey,
+  outputTemplateOf,
+  outputTextOf,
+  type Random,
+  type RecordDigestPort,
+} from '@akasha/core';
 
 const SUCCESS_STATUS = 0;
 const MARKETPLACE_LINE = new RegExp(`^\\W*${MARKETPLACE_NAME}\\s*$`, 'm');
@@ -107,6 +116,7 @@ export async function runSetup({
   announce,
   locale,
   startCallback,
+  connectBrain,
   random,
   digest,
 }: {
@@ -122,6 +132,7 @@ export async function runSetup({
   announce: (line: string) => void;
   locale: string;
   startCallback: StartCallbackServer;
+  connectBrain: BrainConnector;
   random: Random;
   digest: RecordDigestPort;
 }): Promise<void> {
@@ -129,6 +140,6 @@ export async function runSetup({
   const origin = originOfAddress({ address: url });
   if (!(await hasSession({ environment, origin, keychain })))
     await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, locale, startCallback, random, digest });
-  const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher, clock });
-  whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
+  const opened = await openSession({ environment, origin, keychain, lock, fetcher, clock });
+  whoamiLines({ whoami: await fetchWhoami({ brain: connectBrain(opened) }) }).forEach(announce);
 }
