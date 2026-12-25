@@ -66,7 +66,7 @@ import {
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
 } from '../constants';
-import type { ImageConverter } from './image-converters';
+import type { ImageConverter } from '../image-converter-port';
 import { assertDeclaredMedia } from './media-signature';
 import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
