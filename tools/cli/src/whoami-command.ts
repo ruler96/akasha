@@ -1,4 +1,3 @@
-import { callToolText, untrustedContentOf, type Fetcher } from '@akasha/client';
 import {
   DEFAULT_LOCALE,
   DEFAULT_TIME_ZONE,
@@ -7,11 +6,11 @@ import {
   OutputTextKey,
   outputTextOf,
   Tool,
+  type BrainConnection,
   type UserLocale,
 } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import type { OpenedSession, Session } from './session';
 import { CommandFailure } from './command-failure';
 
 const userLocaleSchema = z.object({
@@ -50,9 +49,9 @@ export function parseWhoamiCommandLine({ argv }: { argv: string[] }): WhoamiArgu
   }
 }
 
-export async function fetchWhoami({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<Whoami> {
-  const text = await callToolText({ session, fetcher, name: Tool.Status, toolArguments: {} });
-  return whoamiOf({ status: statusSchema.parse(JSON.parse(untrustedContentOf({ text }))) });
+export async function fetchWhoami({ brain }: { brain: BrainConnection }): Promise<Whoami> {
+  const status = await brain.callTool({ name: Tool.Status, toolArguments: {}, parse: (value) => statusSchema.parse(value) });
+  return whoamiOf({ status });
 }
 
 export function whoamiOf({ status }: { status: z.infer<typeof statusSchema> }): Whoami {
@@ -60,8 +59,8 @@ export function whoamiOf({ status }: { status: z.infer<typeof statusSchema> }): 
   return { ...status, userLocale: status.userLocale };
 }
 
-export async function userLocaleOfSession({ session, fetcher }: OpenedSession): Promise<UserLocale> {
-  return (await fetchWhoami({ session, fetcher })).userLocale;
+export async function userLocaleOfSession({ brain }: { brain: BrainConnection }): Promise<UserLocale> {
+  return (await fetchWhoami({ brain })).userLocale;
 }
 
 export function whoamiLines({ whoami }: { whoami: Whoami }): string[] {
