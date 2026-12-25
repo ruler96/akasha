@@ -1,16 +1,9 @@
 import { createHash } from 'node:crypto';
 import { SymlinkPolicy, systemClock, WriteDisposition, type FileSystem } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  DIGEST_ENCODING,
-  HASH_ALGORITHM,
-  MediaLocationKind,
-  describeMediaFile,
-  describeMemoryFile,
-  filePathOf,
-  readRange,
-} from './media-file';
+import { MediaLocationKind, describeMediaFile, describeMemoryFile, filePathOf, readRange } from './media-file';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const CONTENT = 'abcdef';
 const DIRECTORY = '/media-file';
@@ -36,7 +29,7 @@ describe('describeMediaFile', () => {
     const path = PATH;
     const file = await describeMediaFile({ fileSystem, path, mime: 'application/octet-stream' });
     expect(file).toEqual({
-      sha256: createHash(HASH_ALGORITHM).update(CONTENT).digest(DIGEST_ENCODING),
+      sha256: createHash('sha256').update(CONTENT).digest('hex'),
       mime: 'application/octet-stream',
       size: CONTENT.length,
       location: { kind: MediaLocationKind.File, path },
@@ -45,8 +38,8 @@ describe('describeMediaFile', () => {
 });
 
 describe('filePathOf', () => {
-  it('refuses media that is only held in memory', () => {
-    const file = describeMemoryFile({ bytes: Buffer.from(CONTENT), mime: 'text/plain' });
+  it('refuses media that is only held in memory', async () => {
+    const file = await describeMemoryFile({ bytes: Buffer.from(CONTENT), mime: 'text/plain', digest: SHA256_RECORD_DIGEST });
     expect(() => filePathOf({ file })).toThrow(`media ${file.sha256} is not on disk`);
   });
 });

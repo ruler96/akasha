@@ -1,6 +1,6 @@
 import { FILE_MODE } from '@akasha/client';
 import type { Environment, Random } from '@akasha/core';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from './keychain';
 import { FloorPolicy } from './import-floor';
@@ -23,6 +23,8 @@ export async function importWatchedFilesOf({
   platform,
   keychain,
   fileSystem,
+  digest,
+  temporaryParent,
   homeDirectory,
   random,
 }: {
@@ -36,6 +38,8 @@ export async function importWatchedFilesOf({
   platform: string;
   keychain: Keychain;
   fileSystem: FileSystem;
+  digest: RecordDigestPort;
+  temporaryParent: string;
   homeDirectory: HomeDirectory;
   random: Random;
 }) {
@@ -47,7 +51,7 @@ export async function importWatchedFilesOf({
     disposition: WriteDisposition.Truncate,
     symlinkPolicy: SymlinkPolicy.Follow,
   });
-  const preparation = await prepareImport({ path: planPath, fileSystem });
+  const preparation = await prepareImport({ path: planPath, fileSystem, digest });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
   const plan = await planImport({ estimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null, fileSystem });
   return runPlannedImport({
@@ -64,6 +68,7 @@ export async function importWatchedFilesOf({
     platform,
     keychain,
     fileSystem,
+    temporaryParent,
     homeDirectory,
     random,
   });

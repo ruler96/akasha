@@ -29,6 +29,7 @@ export async function runPlannedImport({
   fileSystem,
   homeDirectory,
   random,
+  temporaryParent,
 }: {
   preparation: Preparation;
   plan: ImportPlan;
@@ -45,6 +46,7 @@ export async function runPlannedImport({
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
   random: Random;
+  temporaryParent: string;
 }): Promise<ImportReport> {
   const { session, fetcher } = await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale });
   const localPreparer = await localPreparerOf({ run: runCommand, platform });
@@ -61,5 +63,6 @@ export async function runPlannedImport({
     progress,
     fileSystem,
     lock: processLockOf({ environment, clock, random, fileSystem, homeDirectory }),
+    temporaryParent,
   });
 }

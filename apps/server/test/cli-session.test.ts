@@ -1,8 +1,9 @@
 import { SELF } from 'cloudflare:test';
 import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
-import { AgentRole, Tool } from '@akasha/core';
+import { AgentRole, Tool, type Random } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
+import { serverRecordDigest } from '../src/sha256-hex';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
 import type { SessionLock } from '../../../tools/cli/src/session-lock';
@@ -15,6 +16,11 @@ const CLI_CLIENT_NAME = 'akasha CLI';
 const MINUTE_MS = 60 * 1000;
 const REFRESH_ACCESS_WINDOW_MS = 16 * MINUTE_MS;
 const STATUS_BAD_REQUEST = 400;
+const webCryptoRandom: Random = {
+  uuid: () => crypto.randomUUID(),
+  fraction: () => Math.random(),
+  bytes: ({ length }) => crypto.getRandomValues(new Uint8Array(length)),
+};
 const passThroughLock: SessionLock = { run: (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
 const workerFetcher: Fetcher = (input, init) => {
@@ -31,7 +37,7 @@ async function signInThroughTheCli({ role }: { role: AgentRole }) {
     clientName: CLI_CLIENT_NAME,
     fetcher: workerFetcher,
   });
-  const { verifier, challenge } = createCodeChallenge();
+  const { verifier, challenge } = await createCodeChallenge({ random: webCryptoRandom, digest: serverRecordDigest });
   const address = authorizationAddress({ origin: ORIGIN_ADDRESS, clientId, redirectUri: CALLBACK_ADDRESS, state: 'cli-state', challenge });
   const response = await signIn({ url: address, owner: primaryOwner(), role });
   const { redirectTo } = await response.json<{ redirectTo: string }>();

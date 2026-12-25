@@ -1,9 +1,12 @@
-import { createHash } from 'node:crypto';
-import { DigestAlgorithm, MEDIA_MULTIPART_MAX_BYTES, OutputTextKey, SymlinkPolicy, type FileSystem } from '@akasha/core';
+import {
+  DigestAlgorithm,
+  MEDIA_MULTIPART_MAX_BYTES,
+  OutputTextKey,
+  SymlinkPolicy,
+  type FileSystem,
+  type RecordDigestPort,
+} from '@akasha/core';
 import { CommandFailure } from './command-failure';
-
-export const HASH_ALGORITHM = 'sha256';
-export const DIGEST_ENCODING = 'hex';
 
 export enum MediaLocationKind {
   File = 'file',
@@ -37,8 +40,16 @@ export function filePathOf({ file }: { file: MediaFile }): string {
   return location.path;
 }
 
-export function describeMemoryFile({ bytes, mime }: { bytes: Buffer<ArrayBuffer>; mime: string }): MediaFile {
-  const sha256 = createHash(HASH_ALGORITHM).update(bytes).digest(DIGEST_ENCODING);
+export async function describeMemoryFile({
+  bytes,
+  mime,
+  digest,
+}: {
+  bytes: Buffer<ArrayBuffer>;
+  mime: string;
+  digest: RecordDigestPort;
+}): Promise<MediaFile> {
+  const sha256 = await digest.digestOfBytes({ bytes });
   return { sha256, mime, size: bytes.length, location: { kind: MediaLocationKind.Memory, bytes } };
 }
 

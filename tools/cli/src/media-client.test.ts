@@ -20,6 +20,7 @@ import { describeMemoryFile } from './media-file';
 import { downloadExportMedia } from './media-download';
 import { uploadMedia } from './media-client';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const ONE_MEGABYTE_BYTES = 1000 * 1000;
 const INJECTED_BASE_MILLISECONDS = 1000;
@@ -112,7 +113,7 @@ describe('uploadMedia', () => {
     await uploadMedia({
       session: SESSION,
       fetcher,
-      file: describeMemoryFile({ bytes: Buffer.from('media'), mime: 'text/plain' }),
+      file: await describeMemoryFile({ bytes: Buffer.from('media'), mime: 'text/plain', digest: SHA256_RECORD_DIGEST }),
       resume: null,
       checkpoint: async () => undefined,
       fileSystem,
@@ -129,7 +130,11 @@ describe('uploadMedia', () => {
     await uploadMedia({
       session: SESSION,
       fetcher,
-      file: describeMemoryFile({ bytes: Buffer.alloc(ONE_MEGABYTE_BYTES), mime: 'application/octet-stream' }),
+      file: await describeMemoryFile({
+        bytes: Buffer.alloc(ONE_MEGABYTE_BYTES),
+        mime: 'application/octet-stream',
+        digest: SHA256_RECORD_DIGEST,
+      }),
       resume: null,
       checkpoint: async () => undefined,
       fileSystem,
@@ -172,7 +177,11 @@ describe('uploadMedia', () => {
     await uploadMedia({
       session: SESSION,
       fetcher,
-      file: describeMemoryFile({ bytes: Buffer.alloc(ONE_MEGABYTE_BYTES), mime: 'application/octet-stream' }),
+      file: await describeMemoryFile({
+        bytes: Buffer.alloc(ONE_MEGABYTE_BYTES),
+        mime: 'application/octet-stream',
+        digest: SHA256_RECORD_DIGEST,
+      }),
       limits: { singleMaxBytes: MEDIA_MAX_BYTES, partBytes: MEDIA_PART_MAX_BYTES, requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS },
       resume: null,
       checkpoint: async () => undefined,
@@ -193,7 +202,7 @@ describe('uploadMedia', () => {
     await uploadMedia({
       session: SESSION,
       fetcher,
-      file: describeMemoryFile({ bytes: Buffer.alloc(2), mime: 'application/octet-stream' }),
+      file: await describeMemoryFile({ bytes: Buffer.alloc(2), mime: 'application/octet-stream', digest: SHA256_RECORD_DIGEST }),
       limits: { singleMaxBytes: 1, partBytes: 1, requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS },
       resume: null,
       checkpoint: async () => undefined,

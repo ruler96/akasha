@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CommandFailure } from './command-failure';
 import { ImportPlanFailure, readPlan, readUtf8File } from './import-plan';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 
 const SMALL_CAP_BYTES = 8;
 const DIRECTORY = '/akasha-plan';
@@ -35,7 +36,7 @@ async function planWithFileOf({ fileName, content }: { fileName: string; content
 }
 
 async function problemKeysOf({ planPath }: { planPath: string }): Promise<OutputTextKey[]> {
-  const failure = await readPlan({ path: planPath, fileSystem }).catch((error: unknown) => error);
+  const failure = await readPlan({ path: planPath, fileSystem, digest: SHA256_RECORD_DIGEST }).catch((error: unknown) => error);
   if (!(failure instanceof ImportPlanFailure)) return [];
   return failure.problems.flatMap(({ reason }) => (reason instanceof CommandFailure ? [reason.key] : []));
 }

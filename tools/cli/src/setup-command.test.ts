@@ -8,6 +8,7 @@ import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createTemporaryLock } from '../test/fakes/fake-session-lock';
 import { installPlugin, parseSetupCommandLine, runSetup } from './setup-command';
 import { fakeRandom } from '../test/fakes/fake-random';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 
 const MARKETPLACE = 'ruler96/akasha';
@@ -112,6 +113,8 @@ describe('setup', () => {
       announce: (line: string) => lines.push(line),
       locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
+      random: fakeRandom,
+      digest: SHA256_RECORD_DIGEST,
     };
     await runSetup(options);
     await runSetup(options);

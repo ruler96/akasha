@@ -1,5 +1,4 @@
 import { callTool, type Fetcher } from '@akasha/client';
-import { tmpdir } from 'node:os';
 import { AttachmentOutcome, Tool, type FileSystem } from '@akasha/core';
 import { z } from 'zod';
 import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
@@ -77,6 +76,7 @@ async function renditionsOfOriginal({
   progress,
   lock,
   fileSystem,
+  temporaryParent,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -88,8 +88,9 @@ async function renditionsOfOriginal({
   preparer: MediaPreparer;
   progress: ProgressReporter;
   fileSystem: FileSystem;
+  temporaryParent: string;
 }): Promise<{ state: ImportState; failure: RenditionFailure | null }> {
-  const directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: RENDITION_DIRECTORY_PREFIX });
+  const directory = await fileSystem.makeTemporaryDirectory({ parent: temporaryParent, prefix: RENDITION_DIRECTORY_PREFIX });
   try {
     const produced = await preparer({
       inputPath: filePathOf({ file }),
@@ -163,6 +164,7 @@ export async function attachRenditions({
   progress,
   lock,
   fileSystem,
+  temporaryParent,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -174,6 +176,7 @@ export async function attachRenditions({
   preparer: MediaPreparer;
   progress: ProgressReporter;
   fileSystem: FileSystem;
+  temporaryParent: string;
 }): Promise<RenditionOutcome> {
   const originals = uniqueOriginalsOf({ works, state });
   const prepared = await originals.reduce<Promise<{ state: ImportState; failures: RenditionFailure[] }>>(
@@ -190,6 +193,7 @@ export async function attachRenditions({
         progress,
         lock,
         fileSystem,
+        temporaryParent,
       });
       progress.update({ phase: RENDITION_PHASE, unit: ProgressUnit.Files, done: index + 1, total: originals.length, alreadyDone: 0 });
       return { state: next, failures: failure === null ? current.failures : [...current.failures, failure] };

@@ -1,13 +1,14 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { originOfAddress } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
+import { fakeRandom } from '../test/fakes/fake-random';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createTemporaryLock } from '../test/fakes/fake-session-lock';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { startCallbackServer } from './callback-server';
 import type { SessionLock } from './session-lock';
-import { fakeRandom } from '../test/fakes/fake-random';
 
 const HOST = 'akasha.example';
 const SHORT_TIMEOUT_MILLISECONDS = 100;
@@ -30,6 +31,8 @@ describe('login', () => {
     const { opened, openBrowser } = browserThat({ server });
     const lines: string[] = [];
     await runLogin({
+      random: fakeRandom,
+      digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
       lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
@@ -59,6 +62,8 @@ describe('login', () => {
     const keychain = createFakeKeychain();
     const { opened, openBrowser } = browserThat({ server });
     await runLogin({
+      random: fakeRandom,
+      digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
       lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
@@ -76,6 +81,8 @@ describe('login', () => {
     const server = createFakeAuthServer();
     const keychain = createFakeKeychain();
     await runLogin({
+      random: fakeRandom,
+      digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
       lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
@@ -94,6 +101,8 @@ describe('login', () => {
     const keychain = createFakeKeychain();
     await expect(
       runLogin({
+        random: fakeRandom,
+        digest: SHA256_RECORD_DIGEST,
         locale: DEFAULT_LOCALE,
         startCallback: startCallbackServer,
         lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
@@ -114,6 +123,8 @@ describe('login', () => {
     const keychain = { ...createFakeKeychain(), isAvailable: false };
     await expect(
       runLogin({
+        random: fakeRandom,
+        digest: SHA256_RECORD_DIGEST,
         locale: DEFAULT_LOCALE,
         startCallback: startCallbackServer,
         lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
@@ -133,6 +144,8 @@ describe('login', () => {
     const started: string[] = [];
     await expect(
       runLogin({
+        random: fakeRandom,
+        digest: SHA256_RECORD_DIGEST,
         locale: DEFAULT_LOCALE,
         lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
         url: ORIGIN,
@@ -193,6 +206,8 @@ describe('login under the session lock', () => {
     };
     const { openBrowser } = browserThat({ server });
     await runLogin({
+      random: fakeRandom,
+      digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
       lock,
       url: ORIGIN,
@@ -212,6 +227,8 @@ describe('login under the session lock', () => {
     };
     await expect(
       runLogin({
+        random: fakeRandom,
+        digest: SHA256_RECORD_DIGEST,
         locale: DEFAULT_LOCALE,
         startCallback: startCallbackServer,
         lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
@@ -233,6 +250,8 @@ describe('login and logout in Portuguese', () => {
     const keychain = createFakeKeychain();
     const lines: string[] = [];
     await runLogin({
+      random: fakeRandom,
+      digest: SHA256_RECORD_DIGEST,
       locale: PORTUGUESE_LOCALE,
       startCallback: startCallbackServer,
       lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
@@ -254,6 +273,8 @@ describe('login and logout in Portuguese', () => {
     const keychain = createFakeKeychain();
     const lines: string[] = [];
     await runLogin({
+      random: fakeRandom,
+      digest: SHA256_RECORD_DIGEST,
       locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
       lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),

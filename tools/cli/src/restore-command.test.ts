@@ -134,7 +134,11 @@ async function writeExport({ records = RECORDS, withMedia }: { records?: unknown
 }
 
 async function executeRestore({ server, dryRun = false }: { server: FakeImportServer; dryRun?: boolean }): Promise<RestoreReport> {
-  const preparation = await readRestorePreparation({ directory, digest: { digestOf: async ({ text }) => text }, fileSystem });
+  const preparation = await readRestorePreparation({
+    directory,
+    digest: { digestOf: async ({ text }) => text, digestOfBytes: async ({ bytes }) => String(bytes.length) },
+    fileSystem,
+  });
   const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
   const { state, report } = await planRestore({ preparation, statePath, dryRun, fileSystem });
   if (dryRun) return report;
