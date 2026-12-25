@@ -197,14 +197,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/processors/src/external-processors.ts",
-    "rule": "locale",
-    "detail": "en-US",
-    "area": "processors",
-    "adr": "0038",
-    "removedBy": "L6"
-  },
-  {
     "file": "tools/architecture/src/rules.ts",
     "rule": "locale",
     "detail": "UTC",
@@ -254,13 +246,5 @@
     "detail": "process.env",
     "area": "recall-eval",
     "adr": "0030"
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
-    "rule": "locale",
-    "detail": "en",
-    "area": "media-preparer",
-    "adr": "0038",
-    "removedBy": "L6"
   }
 ]

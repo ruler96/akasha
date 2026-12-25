@@ -116,3 +116,4 @@ export const MEDIA_TYPE_CHECK_REASON_PREFIX = 'the bytes are not';
 export const GIF_MAX_FRAMES = 12;
 export const GIF_FRAME_COUNT_PROBE_ENTRY = 'stream=nb_read_frames';
 export const GIF_FRAMES_READ_NOTE_SUFFIX = 'frames read';
+export const FILE_NAME_SORT_LOCALE = 'en';
