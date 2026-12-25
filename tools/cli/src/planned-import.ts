@@ -7,7 +7,7 @@ import { FloorPolicy } from './import-floor';
 import { preparerOf, type ImportPlan, runImport } from './import-command';
 import type { ImportReport } from './import-command';
 import type { Preparation } from './import-plan';
-import { localPreparerOf } from './local-preparer';
+import { localPreparerOf } from './adapters/local-media-preparers';
 import { type ProgressReporter } from './progress';
 import { processLockOf } from './session';
 

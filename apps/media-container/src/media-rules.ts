@@ -28,3 +28,17 @@ export function routeUrlOf({ url, baseUrl }: { url: string | undefined; baseUrl:
   if (url === undefined) throw new Error(MISSING_REQUEST_URL_MESSAGE);
   return new URL(url, baseUrl);
 }
+
+export type MediaRules = {
+  isStartRequest: (value: unknown) => value is StartRequest;
+  isTilesRequest: (value: unknown) => value is TilesRequest;
+  routeUrlOf: (input: { url: string | undefined; baseUrl: string }) => URL;
+};
+
+export function mediaRulesOf({ firstPage }: { firstPage: number }): MediaRules {
+  return {
+    isStartRequest: startRequestGuardOf({ firstPage }),
+    isTilesRequest,
+    routeUrlOf,
+  };
+}

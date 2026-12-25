@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type RequestListener, type ServerRe
 import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { PDF_FIRST_PAGE, type MediaPreparation, type MediaTiler, type PageBatch } from '@akasha/media-preparer';
+import type { MediaPreparation, MediaTiler, PageBatch } from '@akasha/media-preparer';
 import {
   BASE_URL,
   FILE_MODE,
@@ -22,9 +22,7 @@ import {
   UPLOAD_MAX_BYTES,
 } from '../constants';
 import type { MediaServer } from '../media-server';
-import { isTilesRequest, routeUrlOf, startRequestGuardOf, type StartRequest } from '../media-rules';
-
-const isStartRequest = startRequestGuardOf({ firstPage: PDF_FIRST_PAGE });
+import type { MediaRules, StartRequest } from '../media-rules';
 
 class UploadTooLargeError extends Error {}
 
@@ -94,11 +92,13 @@ function mediaListenerOf({
   tiler,
   workDirectory,
   uploadMaxBytes = UPLOAD_MAX_BYTES,
+  rules,
 }: {
   preparer: MediaPreparation;
   tiler: MediaTiler;
   workDirectory: string;
   uploadMaxBytes?: number;
+  rules: MediaRules;
 }): RequestListener {
   const inputPath = join(workDirectory, INPUT_FILE_NAME);
   const renditionsDirectory = join(workDirectory, RENDITIONS_DIRECTORY_NAME);
@@ -176,7 +176,7 @@ function mediaListenerOf({
 
   async function tiles({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
-    if (!isTilesRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
+    if (!rules.isTilesRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
     const isTilable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
     if (!isTilable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.status = PreparationStatus.Running;
@@ -213,7 +213,7 @@ function mediaListenerOf({
 
   async function start({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
-    if (!isStartRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
+    if (!rules.isStartRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
     const isNextBatch = state.pageBatch !== null && state.pageBatch.nextPage === body.fromPage;
     const isStartable =
       (state.status === PreparationStatus.Idle || (state.status === PreparationStatus.Done && isNextBatch)) &&
@@ -279,7 +279,7 @@ function mediaListenerOf({
   }
 
   async function route({ request, response }: { request: IncomingMessage; response: ServerResponse }): Promise<void> {
-    const url = routeUrlOf({ url: request.url, baseUrl: BASE_URL });
+    const url = rules.routeUrlOf({ url: request.url, baseUrl: BASE_URL });
     const method = request.method;
     if (method === 'PUT' && url.pathname === Route.Input) {
       const offset = Number(url.searchParams.get(OFFSET_PARAMETER));
@@ -309,13 +309,15 @@ export function mediaServerOf({
   tiler,
   workDirectory,
   uploadMaxBytes = UPLOAD_MAX_BYTES,
+  rules,
 }: {
   preparer: MediaPreparation;
   tiler: MediaTiler;
   workDirectory: string;
   uploadMaxBytes?: number;
+  rules: MediaRules;
 }): MediaServer {
-  const server = createServer(mediaListenerOf({ preparer, tiler, workDirectory, uploadMaxBytes }));
+  const server = createServer(mediaListenerOf({ preparer, tiler, workDirectory, uploadMaxBytes, rules }));
   return {
     listen: ({ port }) => new Promise<void>((resolve) => server.listen(port, resolve)),
     close: () =>

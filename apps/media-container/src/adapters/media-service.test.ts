@@ -8,6 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from '../constants';
 import type { MediaServer } from '../media-server';
 import { mediaServerOf } from './media-service';
+import { mediaRulesOf } from '../media-rules';
+
+const MEDIA_RULES = mediaRulesOf({ firstPage: 1 });
 
 const LOOPBACK_HOST = '127.0.0.1';
 
@@ -122,7 +125,7 @@ describe('media service', () => {
     preparedNote = null;
     producesTextLayer = false;
     preparedBatch = null;
-    server = mediaServerOf({ preparer, tiler, workDirectory });
+    server = mediaServerOf({ preparer, tiler, workDirectory, rules: MEDIA_RULES });
     baseUrl = await startedOf({ mediaServer: server });
   });
 
@@ -152,7 +155,7 @@ describe('media service', () => {
   });
 
   it('refuses an upload past its byte cap with 413 and keeps the file within the cap', async () => {
-    const capped = mediaServerOf({ preparer, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length });
+    const capped = mediaServerOf({ preparer, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length, rules: MEDIA_RULES });
     const cappedUrl = await startedOf({ mediaServer: capped });
     const response = await fetch(`${cappedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     await capped.close();
@@ -440,7 +443,7 @@ describe('media service', () => {
       await writeFile(path, BAND_CONTENT);
       return [{ path, mime: BAND_MIME }];
     };
-    const gated = mediaServerOf({ preparer, tiler: gatedTiler, workDirectory });
+    const gated = mediaServerOf({ preparer, tiler: gatedTiler, workDirectory, rules: MEDIA_RULES });
     const gatedUrl = await startedOf({ mediaServer: gated });
     await fetch(`${gatedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     const tiling = fetch(`${gatedUrl}/tiles`, {
@@ -473,7 +476,7 @@ describe('media service', () => {
       hasStopped = true;
       return { renditions: [], note: null, pageBatch: null };
     };
-    const abortable = mediaServerOf({ preparer: abortablePreparer, tiler, workDirectory });
+    const abortable = mediaServerOf({ preparer: abortablePreparer, tiler, workDirectory, rules: MEDIA_RULES });
     const abortableUrl = await startedOf({ mediaServer: abortable });
     await fetch(`${abortableUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     await fetch(`${abortableUrl}/start`, {

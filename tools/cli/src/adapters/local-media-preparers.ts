@@ -10,7 +10,7 @@ import {
   type ImageConverter,
   type MediaPreparer,
 } from '@akasha/media-preparer';
-import { Platform } from './auth-constants';
+import { Platform } from '../auth-constants';
 
 function imageConverterOf({ run, platform }: { run: CommandRunner; platform: string }): ImageConverter {
   if (platform === Platform.Macos) return sipsImageConverter({ run });

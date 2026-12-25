@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PDF_FIRST_PAGE, type CommandRunner, type PreparationInput } from '@akasha/media-preparer';
 import { Platform } from './auth-constants';
-import { localPreparerOf } from './local-preparer';
+import { localPreparerOf } from './adapters/local-media-preparers';
 
 const HEIC_MIME = 'image/heic';
 const HEIC_SIZE = 12;
