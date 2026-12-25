@@ -12,11 +12,7 @@ export {
   userLocaleOf,
   type UserLocale,
 } from './locale';
-export { BOXES_SCHEMA_SQL } from './boxes-schema';
-export { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
-export { SOURCES_INDEX_SCHEMA_SQL } from './sources-index-schema';
 export * from './chunk-judgment';
-export { CHUNK_JUDGMENT_SCHEMA_SQL, EDGE_ORIGIN_PROMPT_VERSION_SQL, LEGACY_EDGE_ORIGINS_SQL } from './chunk-judgment-schema';
 export * from './edge-origin';
 export * from './memory-edge-origin-repository';
 export * from './chunk-judgment-run';
@@ -32,15 +28,8 @@ export * from './owner-ignored-chunk-kinds';
 export * from './export-records';
 export * from './graph-enums';
 export { foldedNameSql } from './name-fold-sql';
-export {
-  LIVE_LEGACY_TABLE_NAMES,
-  type LegacyTableNames,
-  UNIFIED_ENTITIES_MIGRATION_SQL,
-  unifiedEntitiesMigrationSql,
-} from './unified-entities-migration-schema';
 export * from './graph-queries';
 export * from './graph-read-model';
-export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export * from './audit-log';
 export * from './entity-repository';
 export * from './unified-entity-repository';
@@ -85,9 +74,6 @@ export * from './media-job-repository';
 export * from './media-preparation-repository';
 export * from './split-repository';
 export * from './media-job-statements';
-export { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
-export { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
-export { MEDIA_PREPARATION_SCHEMA_SQL } from './media-preparation-schema';
 export * from './media-preparation';
 export * from './media-preparation-statements';
 export * from './media-text-statements';
@@ -99,15 +85,6 @@ export * from './policy';
 export * from './relations';
 export * from './record-digest';
 export * from './restore-records';
-export * from './restore-legacy-tables';
-export { LEGACY_STAGING_SCHEMA_SQL } from './legacy-staging-schema';
-export { LEGACY_TABLES_DROP_SQL } from './legacy-tables-drop-schema';
-export {
-  RESTORE_BUFFER_IDENTITY_SQL,
-  RESTORE_BUFFER_RECORD_IDENTITY_SQL,
-  RESTORE_BUFFER_SCHEMA_SQL,
-  RESTORE_SESSION_REFUSED_SQL,
-} from './restore-schema';
 export * from './restore-references';
 export * from './restore-repository';
 export * from './oauth-provider-port';
@@ -126,7 +103,6 @@ export * from './provider-failure';
 export * from './pause';
 export * from './hybrid-sources';
 export * from './search-sources';
-export * from './source-chunk-schema';
 export * from './source-chunks';
 export * from './clock';
 export * from './output-text';
@@ -139,12 +115,9 @@ export * from './source-passages';
 export { queuedTextOf, segmentsOf, type Excerpt } from './segments';
 export * from './sensitivity-rank';
 export * from './sensitivity-rules';
-export { SCHEMA_MIGRATIONS } from './schema-migrations';
-export { EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
 export * from './edge-job';
 export * from './edge-job-repository';
 export * from './cross-box-count-repository';
-export { CROSS_BOX_ORIGIN_NORMALIZATION_SQL, ownBoxTextSql } from './cross-box-origin-schema';
 export * from './edge-source-catalog';
 export * from './edge-extraction';
 export * from './edge-response';
@@ -152,9 +125,6 @@ export * from './client-edge-submission';
 export * from './edge-extractor-port';
 export * from './edge-resolution';
 export * from './edge-retry';
-export { SERVER_SCHEMA_SQL } from './server-schema';
-export { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
-export { VERIFICATION_SCHEMA_SQL } from './verification-schema';
 export * from './source-move-repository';
 export * from './verification-repository';
 export * from './verification-statements';

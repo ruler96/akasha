@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { SCHEMA_MIGRATIONS } from '../src';
+import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 
 const MIGRATION_SHA256 = [
   'ce95bd94185415e3bc1ae4f2e589d6f28e95c0474d046065a2419be63effc045',

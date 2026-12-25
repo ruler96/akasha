@@ -18,7 +18,7 @@ import {
   sqlSourceMoveRepository,
   sqlVerificationRepository,
 } from '../src';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 import { CAREER_BOX, CLIENT_BOX, scopeOf, seedBoxes, seedSource } from './search-fixtures';
 
 const OVER_LIMIT_COUNT = DATABASE_MAX_BOUND_PARAMETERS + 1;

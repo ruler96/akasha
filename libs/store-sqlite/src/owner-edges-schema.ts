@@ -1,4 +1,4 @@
-import { EntityRole, ValidFromOrigin } from './graph-enums';
+import { EntityRole, ValidFromOrigin } from '@akasha/core';
 import { sqlList } from './boxes-schema';
 
 export const OWNER_EDGES_SCHEMA_SQL = `ALTER TABLE entities ADD COLUMN role TEXT NOT NULL DEFAULT '${EntityRole.None}'

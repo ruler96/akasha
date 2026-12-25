@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { foldedNameSql, normalizeText } from '@akasha/core';
-import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const SAME_NAME_CORPUS = ['João Silva', 'JOÃO  SILVA', '  Zoë   Ñandú ', 'ANA SOUZA', 'Ângela Côrtes', 'Ação Limpa'];
 
