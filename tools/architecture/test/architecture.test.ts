@@ -669,6 +669,12 @@ describe('outbound host rule', () => {
     expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([]);
   });
 
+  it('allows an unregistered host inside an adapters folder, where the wire endpoint lives', () => {
+    expect(hostViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts', text: "const origin = 'http://container';" })).toEqual(
+      [],
+    );
+  });
+
   it('flags an unregistered host in a wrangler configuration variable', () => {
     const text = 'JEV_SYSTEM_ONE_URL = "https://api.unregistered.example/v1"\n';
     expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text }).length).toBe(1);

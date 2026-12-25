@@ -21,7 +21,6 @@ export const SKIPPED_DIRECTORY_NAMES = ['node_modules', '.git', 'dist'];
 export const MARKDOWN_EXTENSION = '.md';
 const BYTES_PER_KIBIBYTE = 1024;
 const BYTES_PER_MEBIBYTE = 1024 * 1024;
-export const LOCALE = 'en-US';
 export const MARKDOWN_FENCE = '```';
 export const PLACEHOLDER_TARGET_MARKER = 'NNNN';
 export const INLINE_CODE_PATTERN = /`[^`\n]*`/g;
