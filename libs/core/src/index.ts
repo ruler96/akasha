@@ -22,6 +22,7 @@ export * from './chunk-kind';
 export * from './connection-boxes';
 export * from './bounded-body';
 export * from './constants';
+export * from './oauth-address';
 export * from './contract';
 export * from './entity-pick';
 export * from './owner-ignored-chunk-kinds';

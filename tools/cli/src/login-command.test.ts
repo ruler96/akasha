@@ -1,5 +1,5 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
-import { originOfAddress } from '@akasha/client';
+import { originOfAddress } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';

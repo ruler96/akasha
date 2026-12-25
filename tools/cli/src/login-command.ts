@@ -1,11 +1,5 @@
-import {
-  CODE_CHALLENGE_METHOD,
-  authorizationAddress,
-  exchangeAuthorizationCode,
-  originOfAddress,
-  registerClient,
-  type Fetcher,
-} from '@akasha/client';
+import { exchangeAuthorizationCode, registerClient, type Fetcher } from '@akasha/client';
+import { CODE_CHALLENGE_METHOD, authorizationAddress, originOfAddress } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './auth-constants';
 import type { startCallbackServer } from './callback-server';

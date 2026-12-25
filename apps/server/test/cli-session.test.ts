@@ -1,5 +1,6 @@
 import { SELF } from 'cloudflare:test';
-import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
+import { callToolText, type Fetcher, exchangeAuthorizationCode, registerClient } from '@akasha/client';
+import { authorizationAddress } from '@akasha/core';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';

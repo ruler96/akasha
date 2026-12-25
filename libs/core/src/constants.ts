@@ -255,3 +255,30 @@ export const PDF_MARKDOWN_TITLE_PATTERN = /^# .*$/m;
 export const PDF_MARKDOWN_METADATA_PATTERN = /^## Metadata\n[\s\S]*?(?=^## )/m;
 export const PDF_MARKDOWN_CONTENTS_HEADING_PATTERN = /^## Contents$/m;
 export const PDF_MARKDOWN_PAGE_HEADING_PATTERN = /^### Page \d+$/gm;
+
+export enum OAuthParameter {
+  ResponseType = 'response_type',
+  ClientId = 'client_id',
+  RedirectUri = 'redirect_uri',
+  State = 'state',
+  Scope = 'scope',
+  CodeChallenge = 'code_challenge',
+  CodeChallengeMethod = 'code_challenge_method',
+  Resource = 'resource',
+  GrantType = 'grant_type',
+  Code = 'code',
+  CodeVerifier = 'code_verifier',
+  RefreshToken = 'refresh_token',
+  Error = 'error',
+}
+
+export const MCP_ROUTE = '/mcp';
+export const AUTHORIZE_ROUTE = '/authorize';
+export const LOOPBACK_HOST = '127.0.0.1';
+export const CODE_CHALLENGE_METHOD = 'S256';
+export const RESPONSE_TYPE_CODE = 'code';
+export const EMPTY_SCOPE = '';
+export const LOOPBACK_HOSTNAMES = ['localhost', LOOPBACK_HOST, '[::1]'];
+export const SECURE_PROTOCOL = 'https:';
+export const INSECURE_ADDRESS_MESSAGE = 'The address must use https, except for a loopback address';
+export const MALFORMED_ADDRESS_MESSAGE = 'The address is not a valid URL: pass it in full, for example https://akasha.example';

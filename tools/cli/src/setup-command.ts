@@ -1,5 +1,6 @@
 import type { startCallbackServer } from './callback-server';
-import { originOfAddress, type Fetcher } from '@akasha/client';
+import { type Fetcher } from '@akasha/client';
+import { originOfAddress } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import {
   CLAUDE_PRODUCT_NAME,

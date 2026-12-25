@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { MCP_ACCEPT_HEADER } from '@akasha/client';
 import { assertAnswered, protocolBodyOf, type Fetcher } from '@akasha/client';
 import { HTTP_UNAUTHORIZED } from '@akasha/client';
-import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
+import { REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
+import { MCP_ROUTE } from '@akasha/core';
 import { JSON_CONTENT_TYPE } from './constants';
 import type { TokenSource } from './token-source';
 

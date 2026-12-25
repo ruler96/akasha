@@ -1,15 +1,14 @@
 import { CLI_CLIENT_NAME } from './auth-constants';
 import {
-  MALFORMED_ADDRESS_MESSAGE,
   NOT_JSON_MESSAGE,
   REQUEST_TIMEOUT_MILLISECONDS,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
-  originOfAddress,
   refreshTokens,
   registerClient,
   TokenRequestFailedError,
   type TimedRequestInit,
 } from '@akasha/client';
+import { MALFORMED_ADDRESS_MESSAGE, originOfAddress } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 
 const HTTP_SERVER_ERROR_STATUS = 500;
