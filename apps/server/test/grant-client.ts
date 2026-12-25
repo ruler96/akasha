@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { serverStoresOf } from '../src/adapters/server-stores';
 import {
   DEFAULT_IGNORED_CHUNK_KINDS,
@@ -26,16 +26,16 @@ export async function callToolWithGrant({
   name: string;
   args: Record<string, unknown>;
 }): Promise<ProtocolResponse> {
-  const brain = env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
+  const brain = testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId));
   const request = new Request(RESOURCE_ADDRESS, {
     method: 'POST',
     headers: PROTOCOL_HEADERS,
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
   });
-  const connection = serverStoresOf({ env }).connectionCapabilityOf({
+  const connection = serverStoresOf({ env: testEnvironment }).connectionCapabilityOf({
     ownerId: owner.ownerId,
     grantId: crypto.randomUUID(),
-    origin: new URL(env.PUBLIC_ORIGIN).origin,
+    origin: new URL(testEnvironment.PUBLIC_ORIGIN).origin,
     random: testRandom,
     clock: systemClock,
   });

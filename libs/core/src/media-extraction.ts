@@ -16,6 +16,7 @@ import {
   PDF_MARKDOWN_CONTENTS_HEADING_PATTERN,
   PDF_MARKDOWN_PAGE_HEADING_PATTERN,
 } from './constants';
+import { IMAGE_MIME_PREFIX } from './media-sniff';
 
 export enum MediaJobStatus {
   Pending = 'pending',
@@ -71,6 +72,7 @@ const EMAIL_MIME = 'message/rfc822';
 const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
 const GIF_MIME = 'image/gif';
 const VIDEO_MIME_PREFIX = 'video/';
+const AUDIO_MIME_PREFIX = 'audio/';
 export const ZIP_MIME = 'application/zip';
 const GENERIC_MIME = 'application/octet-stream';
 const ARCHIVE_MIMES: string[] = [ZIP_MIME];
@@ -93,7 +95,7 @@ const TEXT_MIME_PREFIX = 'text/';
 const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', GIF_MIME, ...CONVERTIBLE_IMAGE_MIMES];
 const OGG_MIMES: string[] = ['audio/ogg', 'audio/opus'];
 const AAC_MIME = 'audio/aac';
-export const SPEECH_CONVERTED_MIMES: string[] = [...OGG_MIMES, AAC_MIME];
+const SPEECH_CONVERTED_MIMES: string[] = [...OGG_MIMES, AAC_MIME];
 const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', ...SPEECH_CONVERTED_MIMES];
 
 const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
@@ -221,4 +223,28 @@ export function pdfBodyTextOf({ markdown }: { markdown: string }): string {
     .replace(PDF_MARKDOWN_METADATA_PATTERN, '')
     .replace(PDF_MARKDOWN_CONTENTS_HEADING_PATTERN, '')
     .replace(PDF_MARKDOWN_PAGE_HEADING_PATTERN, '');
+}
+
+export enum PreparationKind {
+  Video = 'video',
+  Gif = 'gif',
+  SpeechSource = 'speech-source',
+  Pdf = 'pdf',
+  Archive = 'archive',
+  Image = 'image',
+  NoRendition = 'no-rendition',
+}
+
+export function preparationKindOf({ mime, size }: { mime: string; size: number }): PreparationKind {
+  if (mime.startsWith(VIDEO_MIME_PREFIX)) return PreparationKind.Video;
+  if (mime === GIF_MIME) return PreparationKind.Gif;
+  const isSpeechConverted = SPEECH_CONVERTED_MIMES.includes(mime.toLowerCase());
+  const isOversizedAudio = mime.startsWith(AUDIO_MIME_PREFIX) && size > MEDIA_AUDIO_MAX_BYTES;
+  if (isSpeechConverted || isOversizedAudio) return PreparationKind.SpeechSource;
+  if (mime === PDF_MIME) return PreparationKind.Pdf;
+  if (mime === ZIP_MIME) return PreparationKind.Archive;
+  const isConvertibleImage = CONVERTIBLE_IMAGE_MIMES.includes(mime);
+  const isOversizedImage = mime.startsWith(IMAGE_MIME_PREFIX) && size > MEDIA_IMAGE_MAX_BYTES;
+  if (isConvertibleImage || isOversizedImage) return PreparationKind.Image;
+  return PreparationKind.NoRendition;
 }

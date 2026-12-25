@@ -3,7 +3,7 @@ import { serverStoresOf } from '../src/adapters/server-stores';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { serverPortsOf } from '../src/index';
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthPort, sourcesOf, toolContent, toolError } from './client';
 import { queryBrain, withBrain } from './brain';
 import { createOwner, primaryOwner, removeOwnerRow, suspendOwner, type TestOwner } from './owners';
@@ -205,7 +205,7 @@ describe('routing refuses owners that are suspended or gone', () => {
     expect((await callProtocol({ token, method: 'tools/list', params: {} })).status).toBe(200);
     await suspendOwner({ owner });
     expect((await refusal({ token })).status).toBe(STATUS_UNAUTHORIZED);
-    await env.DIRECTORY.prepare('UPDATE owners SET suspended_at = NULL WHERE id = ?').bind(owner.ownerId).run();
+    await testEnvironment.DIRECTORY.prepare('UPDATE owners SET suspended_at = NULL WHERE id = ?').bind(owner.ownerId).run();
     expect((await callProtocol({ token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 
@@ -225,7 +225,7 @@ describe('routing refuses owners that are suspended or gone', () => {
   it('openBrain refuses props without a valid owner id and props of an unknown owner', async () => {
     const role = AgentRole.Owner;
     const token = `${primaryOwner().ownerId}:grant-one:secret`;
-    const ports = serverPortsOf({ env });
+    const ports = serverPortsOf({ env: testEnvironment });
     const open = (props: unknown, presented: string | null = token) =>
       openBrain({
         publicOrigin: ports.publicOrigin,

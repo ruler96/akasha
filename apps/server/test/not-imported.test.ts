@@ -16,7 +16,7 @@ import { callToolWithGrant } from './grant-client';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { mediaKeyOf } from '../src/media-key';
-import { env } from 'cloudflare:test';
+import { testEnvironment } from './adapters/test-worker';
 
 const HOME_BOX = 'home-personal';
 const SECRET_BOX = {
@@ -93,10 +93,14 @@ describe('files the automatic folder could not import', () => {
     const owner = primaryOwner();
     const token = await ownerTokenOf({ owner });
     await recordNotImported({ token, items: [recordItem()] });
-    await env.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256: SHA256 }), new Uint8Array([1, 2, 3]), {
+    await testEnvironment.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256: SHA256 }), new Uint8Array([1, 2, 3]), {
       httpMetadata: { contentType: 'image/heic' },
     });
-    await env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId)).registerMedia({ sha256: SHA256, mime: 'image/heic', size: 3 });
+    await testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId)).registerMedia({
+      sha256: SHA256,
+      mime: 'image/heic',
+      size: 3,
+    });
     await importWithMedia({ token, sha256: SHA256 });
     expect(await briefOf({ token })).toEqual({ notImported: 0, notImportedLine: null });
   });

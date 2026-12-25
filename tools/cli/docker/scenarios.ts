@@ -17,8 +17,8 @@ import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from '.
 import { HTTP_UNAUTHORIZED, NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
 import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
-import { MEDIA_DIRECTORY, SEND_BATCHES_PHASE } from '../src/constants';
-import { DEFAULT_LOCALE, OutputTextKey, outputTemplateOf, outputTextOf, PORTUGUESE_LOCALE } from '@akasha/core';
+import { MEDIA_DIRECTORY } from '../src/constants';
+import { DEFAULT_LOCALE, OutputTextKey, outputTemplateOf, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
 
 type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
 
@@ -253,8 +253,8 @@ function cliScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['whoami'], environment: cleanEnvironment() });
         return verdict({
-          condition: outcome.status !== 0 && outcome.stderr.includes('Not signed in'),
-          detail: 'whoami without token',
+          condition: outcome.status !== 0 && outcome.stderr.includes('AKASHA_TOKEN'),
+          detail: 'whoami without token points at how to sign in (AKASHA_TOKEN outside macOS)',
           outcome,
         });
       },
@@ -612,6 +612,7 @@ function cliScenarios(): Scenario[] {
 
 const MULTIPART_BYTES = 120 * MEGABYTE;
 const PART_ONE_MARKER = '"partNumber": 1';
+const FIRST_COMPLETED_PATTERN = /"completed": \[\s+"/;
 const STATE_FILE_SUFFIX = '.state.json';
 const INTERRUPT_POLL_MILLISECONDS = 50;
 const BATCH_ITEM_COUNT = 120;
@@ -946,17 +947,18 @@ function interruptedScenarios(): Scenario[] {
       run: async () => {
         const directory = workDirectory('interrupt');
         const planPath = text120Plan({ directory, prefix: 'interrupt' });
+        const statePath = `${planPath}${STATE_FILE_SUFFIX}`;
         const { signal } = await runInterrupted({
           args: ['import', '--plan', planPath],
           environment: baseEnvironment(),
-          isReached: (output) => output.includes(SEND_BATCHES_PHASE),
+          isReached: () => existsSync(statePath) && FIRST_COMPLETED_PATTERN.test(readFileSync(statePath, 'utf8')),
         });
         const resumed = akasha({ args: ['import', '--plan', planPath] });
         const again = akasha({ args: ['import', '--plan', planPath] });
         return verdict({
           condition:
             signal === 'SIGKILL' && resumed.status === 0 && resumed.stdout.includes('failed 0') && again.stdout.includes('created 0'),
-          detail: `killed mid-run (${signal}), resume completes, then a rerun creates nothing`,
+          detail: `killed after the first batch was checkpointed (${signal}), resume completes, then a rerun creates nothing`,
           outcome: resumed,
         });
       },
@@ -1156,13 +1158,14 @@ const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
 const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
-const REAL_RESTORED = /restored \d+ records/;
+const REAL_LOCALE = PORTUGUESE_LOCALE;
 const REAL_TOKEN_REJECTED = outputTemplateOf({
   key: OutputTextKey.TokenRejected,
-  locale: PORTUGUESE_LOCALE,
+  locale: REAL_LOCALE,
   values: { status: HTTP_UNAUTHORIZED },
 }).text;
-const REAL_UTF8_REFUSED = 'is not UTF-8 text';
+const PLACEHOLDER_SEPARATOR = /\{(\w+)\}/;
+const REGEX_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
 
 function realEnvironment({ token }: { token: string }): NodeJS.ProcessEnv {
   return { ...cleanEnvironment(), AKASHA_URL: serverUrl, AKASHA_TOKEN: token };
@@ -1185,7 +1188,23 @@ function extractionJobLinesOf({ stdout }: { stdout: string }): string[] {
 }
 
 function isReasonPrinted({ line }: { line: string }): boolean {
-  return !line.endsWith(`: ${outputTextOf({ key: OutputTextKey.NoReasonGiven, locale: DEFAULT_LOCALE }).text}`);
+  return !line.endsWith(`: ${outputTextOf({ key: OutputTextKey.NoReasonGiven, locale: REAL_LOCALE }).text}`);
+}
+
+function escapedTextOf({ text }: { text: string }): string {
+  return text.replace(REGEX_SPECIAL_CHARACTERS, '\\$&');
+}
+
+function printedPatternOf({ key, values = {} }: { key: OutputTextKey; values?: Partial<Record<string, string | number>> }): RegExp {
+  const source = outputTextOf({ key, locale: REAL_LOCALE })
+    .text.split(PLACEHOLDER_SEPARATOR)
+    .map((part, index) => {
+      if (index % 2 === 0) return escapedTextOf({ text: part });
+      const value = values[part];
+      return value === undefined ? '.*?' : escapedTextOf({ text: String(value) });
+    })
+    .join('');
+  return new RegExp(source);
 }
 
 function realScenarios(): Scenario[] {
@@ -1211,7 +1230,8 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['whoami'], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('role: owner'),
+          condition:
+            outcome.status === 0 && printedPatternOf({ key: OutputTextKey.WhoamiRole, values: { role: 'owner' } }).test(outcome.stdout),
           detail: 'whoami reports owner',
           outcome,
         });
@@ -1235,7 +1255,9 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('created 3') && outcome.stdout.includes('failed 0'),
+          condition:
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 3, failed: 0 } }).test(outcome.stdout),
           detail: 'three text items created',
           outcome,
         });
@@ -1247,7 +1269,10 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('3 already done') && outcome.stdout.includes('created 0'),
+          condition:
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ImportSummary, values: { alreadyDone: 3 } }).test(outcome.stdout) &&
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 0 } }).test(outcome.stdout),
           detail: 'second run creates nothing',
           outcome,
         });
@@ -1265,7 +1290,9 @@ function realScenarios(): Scenario[] {
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('created 1') && outcome.stdout.includes('failed 0'),
+          condition:
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 1, failed: 0 } }).test(outcome.stdout),
           detail: 'a 300 KiB text is stored as a text attachment',
           outcome,
         });
@@ -1280,7 +1307,7 @@ function realScenarios(): Scenario[] {
         const planPath = writePlan({ directory, lines: [realLine({ reference: 'latin:one', body: { path: 'latin1.txt' } })] });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
         return verdict({
-          condition: outcome.status !== 0 && outcome.stderr.includes(REAL_UTF8_REFUSED),
+          condition: outcome.status !== 0 && printedPatternOf({ key: OutputTextKey.FileNotUtf8 }).test(outcome.stderr),
           detail: 'a Latin-1 file is refused with the save-as-UTF-8 message',
           outcome,
         });
@@ -1303,7 +1330,9 @@ function realScenarios(): Scenario[] {
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('attached 1 of 1'),
+          condition:
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ImportAttachments, values: { attached: 1, attachable: 1 } }).test(outcome.stdout),
           detail: 'a PNG needs no conversion, so it attaches on a bare image',
           outcome,
         });
@@ -1326,7 +1355,9 @@ function realScenarios(): Scenario[] {
           ],
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
-        const isPassing = outcome.status === 0 && outcome.stdout.includes('attached 1 of 1');
+        const isPassing =
+          outcome.status === 0 &&
+          printedPatternOf({ key: OutputTextKey.ImportAttachments, values: { attached: 1, attachable: 1 } }).test(outcome.stdout);
         return verdict({ condition: isPassing, detail: `TIFF with tools state ${toolState}`, outcome });
       },
     },
@@ -1352,10 +1383,10 @@ function realScenarios(): Scenario[] {
         return verdict({
           condition:
             first.status === 0 &&
-            first.stdout.includes('created 1') &&
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 1 } }).test(first.stdout) &&
             outcome.status === 0 &&
-            outcome.stdout.includes('created 0') &&
-            outcome.stdout.includes('attached 1 of 1'),
+            printedPatternOf({ key: OutputTextKey.ImportCounts, values: { created: 0 } }).test(outcome.stdout) &&
+            printedPatternOf({ key: OutputTextKey.ImportAttachments, values: { attached: 1, attachable: 1 } }).test(outcome.stdout),
           detail: 'a finished plan with photos added later attaches them without a new source',
           outcome,
         });
@@ -1369,7 +1400,9 @@ function realScenarios(): Scenario[] {
         const jobLines = extractionJobLinesOf({ stdout: outcome.stdout });
         return verdict({
           condition:
-            outcome.status === 0 && outcome.stdout.includes('extraction: pending') && jobLines.every((line) => isReasonPrinted({ line })),
+            outcome.status === 0 &&
+            printedPatternOf({ key: OutputTextKey.ExtractionSummary }).test(outcome.stdout) &&
+            jobLines.every((line) => isReasonPrinted({ line })),
           detail: 'the counts line is printed and every listed extraction job prints its reason',
           outcome,
         });
@@ -1383,7 +1416,12 @@ function realScenarios(): Scenario[] {
           args: ['move', '--to', REAL_MOVE_TARGET_BOX, '--reference', 'diary:one'],
           environment: owner(),
         });
-        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('moved 1'), detail: 'one item moves box', outcome });
+        return verdict({
+          condition:
+            outcome.status === 0 && printedPatternOf({ key: OutputTextKey.MoveSummary, values: { moved: 1 } }).test(outcome.stdout),
+          detail: 'one item moves box',
+          outcome,
+        });
       },
     },
     {
@@ -1401,7 +1439,7 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--from-export', exportDirectory], environment: restore() });
         return verdict({
-          condition: outcome.status === 0 && REAL_RESTORED.test(outcome.stdout),
+          condition: outcome.status === 0 && printedPatternOf({ key: OutputTextKey.RestoreRestored }).test(outcome.stdout),
           detail: 'the export restores into a fresh owner',
           outcome,
         });
@@ -1413,7 +1451,8 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['import', '--from-export', exportDirectory], environment: restore() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('restored 0 records'),
+          condition:
+            outcome.status === 0 && printedPatternOf({ key: OutputTextKey.RestoreRestored, values: { restored: 0 } }).test(outcome.stdout),
           detail: 'a second restore finds every record already there',
           outcome,
         });
@@ -1425,7 +1464,7 @@ function realScenarios(): Scenario[] {
       run: async () => {
         const outcome = akasha({ args: ['verify', '--box', BOX_SLUG, '--dry-run'], environment: owner() });
         return verdict({
-          condition: outcome.status === 0 && outcome.stdout.includes('Dry run'),
+          condition: outcome.status === 0 && printedPatternOf({ key: OutputTextKey.DryRunPrefix }).test(outcome.stdout),
           detail: 'verify dry run plans only',
           outcome,
         });

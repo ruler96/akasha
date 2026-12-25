@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pdfBodyTextOf } from './media-extraction';
+import { PDF_MIME, PreparationKind, pdfBodyTextOf, preparationKindOf, ZIP_MIME } from './media-extraction';
 import {
   MEDIA_ARCHIVE_MAX_BYTES,
   MEDIA_AUDIO_MAX_BYTES,
@@ -205,5 +205,42 @@ describe('pdfBodyTextOf', () => {
   it('drops the title, the metadata, the contents heading and the page headings of a converted PDF', () => {
     const markdown = '# Title\n## Metadata\nAuthor: x\n## Contents\n### Page 1\nBody one\n### Page 2\nBody two';
     expect(pdfBodyTextOf({ markdown }).trim()).toBe('Body one\n\nBody two');
+  });
+});
+
+describe('preparationKindOf', () => {
+  const SMALL_BYTES = 1024;
+
+  it('prepares videos as video, before anything else', () => {
+    expect(preparationKindOf({ mime: 'video/mp4', size: SMALL_BYTES })).toBe(PreparationKind.Video);
+  });
+
+  it('prepares gifs as gif', () => {
+    expect(preparationKindOf({ mime: 'image/gif', size: SMALL_BYTES })).toBe(PreparationKind.Gif);
+  });
+
+  it('treats the speech-converted audio formats as speech source at any size', () => {
+    expect(preparationKindOf({ mime: 'audio/ogg', size: SMALL_BYTES })).toBe(PreparationKind.SpeechSource);
+    expect(preparationKindOf({ mime: 'AUDIO/OGG', size: SMALL_BYTES })).toBe(PreparationKind.SpeechSource);
+  });
+
+  it('treats audio over the audio ceiling as speech source and leaves small audio alone', () => {
+    expect(preparationKindOf({ mime: 'audio/mpeg', size: MEDIA_AUDIO_MAX_BYTES + 1 })).toBe(PreparationKind.SpeechSource);
+    expect(preparationKindOf({ mime: 'audio/mpeg', size: MEDIA_AUDIO_MAX_BYTES })).toBe(PreparationKind.NoRendition);
+  });
+
+  it('prepares pdfs as pdf and zips as archive', () => {
+    expect(preparationKindOf({ mime: PDF_MIME, size: SMALL_BYTES })).toBe(PreparationKind.Pdf);
+    expect(preparationKindOf({ mime: ZIP_MIME, size: SMALL_BYTES })).toBe(PreparationKind.Archive);
+  });
+
+  it('prepares convertible images at any size and other images only over the image ceiling', () => {
+    expect(preparationKindOf({ mime: 'image/heic', size: SMALL_BYTES })).toBe(PreparationKind.Image);
+    expect(preparationKindOf({ mime: 'image/jpeg', size: MEDIA_IMAGE_MAX_BYTES + 1 })).toBe(PreparationKind.Image);
+    expect(preparationKindOf({ mime: 'image/jpeg', size: MEDIA_IMAGE_MAX_BYTES })).toBe(PreparationKind.NoRendition);
+  });
+
+  it('has no rendition for other media', () => {
+    expect(preparationKindOf({ mime: 'text/plain', size: SMALL_BYTES })).toBe(PreparationKind.NoRendition);
   });
 });
