@@ -1,4 +1,4 @@
-import type { ReadOnlyDatabase, RehearsalFiles } from '../script-ports';
+import { type ReadOnlyDatabase, type RehearsalFiles } from '../types/script-ports.types';
 import type { SqlDatabase, SqlStatement } from '@akasha/core';
 import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';

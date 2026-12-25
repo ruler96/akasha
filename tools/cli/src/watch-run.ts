@@ -3,10 +3,8 @@ import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem, RecordDigestPort } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import type { Keychain } from '@akasha/core';
+import type { CommandRunner, Keychain } from '@akasha/core';
 import type { VerifyCostEstimator } from './import-command';
-import { realpathSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SESSION_LOCK_DIRECTORY } from './auth-constants';
 import { Command, NEVER_ABORTED_SIGNAL, WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } from './constants';
@@ -15,7 +13,7 @@ import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession, processLocaleOrFallback } from './account-commands';
 import type { SessionLock } from '@akasha/core';
-import { installLaunchAgentOf, runLaunchctl } from './watch-install';
+import { installLaunchAgentOf, launchctlOf } from './watch-install';
 import { importReportLines } from './import-command';
 import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf, type NotImportedItem } from './watch-not-imported';
 import { importWatchedFilesOf } from './watch-import';
@@ -50,12 +48,14 @@ type RecordItems = (args: { items: NotImportedItem[] }) => Promise<void>;
 export type WatchCycleOutcome = { store: WatchStore; recordFailure: string | null };
 
 export async function watchCycleOfAll({
+  fileSystem,
   store,
   storePath,
   importFiles,
   recordItems,
   locale,
 }: {
+  fileSystem: FileSystem;
   store: WatchStore;
   storePath: string;
   importFiles: ImportFiles;
@@ -66,23 +66,25 @@ export async function watchCycleOfAll({
   for (const watch of store.folders) {
     const seenOfFolder = next.seen[watch.folder];
     const seen = seenOfFolder === undefined ? {} : seenOfFolder;
-    const result = await runWatchCycleOf({ watch, seen, importFiles });
+    const result = await runWatchCycleOf({ fileSystem, watch, seen, importFiles });
     next = {
       ...next,
       seen: { ...next.seen, [watch.folder]: result.seen },
       pending: [...next.pending, ...result.notImported],
     };
-    await saveWatchStore({ path: storePath, store: next });
+    await saveWatchStore({ fileSystem, path: storePath, store: next });
   }
-  return recordPendingOf({ store: next, storePath, recordItems, locale });
+  return recordPendingOf({ fileSystem, store: next, storePath, recordItems, locale });
 }
 
 async function recordPendingOf({
+  fileSystem,
   store,
   storePath,
   recordItems,
   locale,
 }: {
+  fileSystem: FileSystem;
   store: WatchStore;
   storePath: string;
   recordItems: RecordItems;
@@ -102,7 +104,7 @@ async function recordPendingOf({
     };
   }
   const next = { ...store, pending: [] };
-  await saveWatchStore({ path: storePath, store: next });
+  await saveWatchStore({ fileSystem, path: storePath, store: next });
   return { store: next, recordFailure: null };
 }
 
@@ -288,7 +290,8 @@ async function watchCycleCommandOf({
     oauthClient,
   });
   const outcome = await watchCycleOfAll({
-    store: await loadWatchStore({ path: storePath }),
+    fileSystem,
+    store: await loadWatchStore({ fileSystem, path: storePath }),
     storePath,
     importFiles: importFilesOf({
       planDirectory,
@@ -338,6 +341,7 @@ function watchPathsOf({ homeDirectory }: { homeDirectory: string }): { storePath
 
 export async function watchCommand({
   argv,
+  runner,
   pause,
   estimateCostUsd,
   clock,
@@ -356,6 +360,7 @@ export async function watchCommand({
   oauthClient,
 }: {
   argv: string[];
+  runner: CommandRunner;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
   environment: Environment;
@@ -376,9 +381,10 @@ export async function watchCommand({
   const parsed = parseWatchCommandLine({ argv });
   const homePath = requiredHomeDirectoryOf({ homeDirectory });
   const { storePath, planDirectory } = watchPathsOf({ homeDirectory: homePath });
-  await mkdir(planDirectory, { recursive: true });
+  await fileSystem.makeDirectory({ path: planDirectory, mode: null });
   if (parsed.action === WatchAction.Install)
     return installWatchAgentCommand({
+      runner,
       clock,
       random,
       environment,
@@ -462,6 +468,7 @@ export async function watchCommand({
 }
 
 async function installWatchAgentCommand({
+  runner,
   clock,
   random,
   environment,
@@ -474,6 +481,7 @@ async function installWatchAgentCommand({
   newProviderFetcher,
   oauthClient,
 }: {
+  runner: CommandRunner;
   clock: () => number;
   random: Random;
   environment: Environment;
@@ -488,14 +496,15 @@ async function installWatchAgentCommand({
 }): Promise<void> {
   const invokedPath = process.argv[1];
   if (invokedPath === undefined) throw new CommandFailure({ key: OutputTextKey.WatchScriptPathMissing, values: {} });
-  const scriptPath = realpathSync(invokedPath);
+  const scriptPath = await fileSystem.realPathOf({ path: invokedPath });
   const userId = process.getuid?.();
   if (userId === undefined) throw new CommandFailure({ key: OutputTextKey.WatchUserIdMissing, values: {} });
   const outcome = await installLaunchAgentOf({
+    fileSystem,
     home: requiredHomeDirectoryOf({ homeDirectory }),
     userId,
     programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
-    runLaunchctl,
+    runLaunchctl: launchctlOf({ run: runner }),
     locale: (
       await processLocaleOrFallback({
         clock,
@@ -542,7 +551,7 @@ async function statusWatchCommand({
   newProviderFetcher: () => Fetcher;
   oauthClient: OAuthClientPort;
 }): Promise<void> {
-  const store = await loadWatchStore({ path: storePath });
+  const store = await loadWatchStore({ fileSystem, path: storePath });
   const { locale } = await processLocaleOrFallback({
     clock,
     random,
@@ -590,8 +599,8 @@ async function addWatchFolderCommand({
   newProviderFetcher: () => Fetcher;
   oauthClient: OAuthClientPort;
 }): Promise<void> {
-  const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder, box });
-  await saveWatchStore({ path: storePath, store });
+  const store = addWatchFolderOf({ store: await loadWatchStore({ fileSystem, path: storePath }), folder, box });
+  await saveWatchStore({ fileSystem, path: storePath, store });
   const { locale } = await processLocaleOrFallback({
     clock,
     random,

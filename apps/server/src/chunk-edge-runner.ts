@@ -36,6 +36,7 @@ import {
 
 import { EDGE_SOURCE_MISSING_ERROR } from './constants';
 import { sha256Hex } from './sha256-hex';
+import type { ChunkEdgeSource, EdgeRunEnvironment } from './types/chunk-edge-runner.types';
 
 const EDGE_DAILY_CAP_REACHED_ERROR = 'daily spend cap reached';
 const EDGE_TOTAL_LIMIT_REACHED_ERROR = 'total spend limit reached';
@@ -49,54 +50,6 @@ enum JobStep {
   Continue = 'Continue',
   Stop = 'Stop',
 }
-
-export type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
-
-export type EdgeWriter = {
-  operationsOf: ({
-    sourceId,
-    chunks,
-    isComplete,
-  }: {
-    sourceId: string;
-    chunks: EdgeChunk[];
-    isComplete: boolean;
-  }) => Promise<WriteOperation[]>;
-};
-
-export type ChunkEdgeSource = { text: string; contentHash: string; sensitivity: Sensitivity };
-
-export type ChunkEdgeSourceReader = { readSource: ({ sourceId }: { sourceId: string }) => Promise<ChunkEdgeSource | null> };
-
-export type JudgmentPolicyMemory = {
-  lastKey: () => Promise<string | null>;
-  remember: ({ key }: { key: string }) => Promise<void>;
-};
-
-type EdgeRunEnvironment = {
-  language: VerificationLanguage;
-  jobReservationUsd: number;
-  dailySpendLimitUsd: number;
-  totalSpendLimitUsd: number;
-  judge: ChunkKindJudge;
-  judgeIdentity: ChunkJudgmentIdentity;
-  extractionIdentity: ChunkJudgmentIdentity;
-  edgeJobs: EdgeJobRepository;
-  spendLedger: SpendLedger;
-  extractor: ChunkEdgeExtractor;
-  judgments: ChunkJudgmentRepository;
-  unitOfWork: UnitOfWork;
-  ownerIgnoredChunkKinds: OwnerIgnoredChunkKinds;
-  judgmentPolicy: JudgmentPolicyMemory;
-  windowSha256Of: ({ text }: { text: string }) => Promise<string>;
-  sources: ChunkEdgeSourceReader;
-  writer: EdgeWriter;
-  clock: Clock;
-  random: Random;
-  pause: Pause;
-  ownerTimeZone: OwnerTimeZone;
-  ownerEdgeCeiling: OwnerEdgeCeiling;
-};
 
 function failureLabelOf({
   outcome,

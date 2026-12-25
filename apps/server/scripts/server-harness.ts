@@ -1,4 +1,4 @@
-import type { DevServer, ServerScriptPorts } from './script-ports';
+import { type DevServer, type ServerScriptPorts } from './types/script-ports.types';
 import { join } from 'node:path';
 import { RESOURCE_ROUTE } from '../src/constants';
 

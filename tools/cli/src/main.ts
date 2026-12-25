@@ -65,6 +65,7 @@ const dependencies: CommandDependencies = {
   estimateCostUsd: verifyCostEstimatorOf(),
   repeat: nodeRepeatOf(),
   pause: nodePauseOf(),
+  runner: runCommand,
 };
 
 dispatchCommand({ argv: process.argv.slice(2), dependencies }).catch(async (error: unknown) => {

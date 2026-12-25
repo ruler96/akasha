@@ -1,4 +1,4 @@
-import type { ServerStores } from '../server-stores';
+import { type ServerStores } from '../types/server-stores.types';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
 import { challengeStoreOf } from './challenge-store';
