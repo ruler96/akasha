@@ -1895,11 +1895,11 @@ function adapterContentViolationsOf({
     .map(() => ({ file, rule: Rule.AdapterPromptContent, detail: ADAPTER_CONTENT_DETAIL }));
 }
 
-const TYPES_FOLDER_PATTERN = /(^|\/)src\/types\//;
+const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e)\/types\//;
 const TYPES_FILE_SUFFIX = '.types.ts';
 const PORT_FILE_SUFFIX = '-port.ts';
 const DECLARATION_FILE_SUFFIX = '.d.ts';
-const TYPE_LOCATION_DETAIL = 'data types live only in src/types/*.types.ts';
+const TYPE_LOCATION_DETAIL = 'data types live only in the types folder of a source root';
 const TYPE_RUNTIME_DETAIL = 'src/types exports a value that is not a type';
 const TYPE_DECLARATION_DETAIL = 'exported type outside src/types and the port files';
 
