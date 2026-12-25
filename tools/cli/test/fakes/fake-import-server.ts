@@ -6,6 +6,9 @@ import {
   HTTP_BAD_REQUEST_STATUS_CODE,
   HTTP_NOT_FOUND_STATUS_CODE,
   HTTP_SERVER_ERROR_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  HTTP_UNPROCESSABLE_STATUS_CODE,
   ToolRefusedError,
   IMPORT_DUPLICATE_REASON,
   ImportOutcome,
@@ -50,9 +53,6 @@ export type FakeAwaitingAttachment = { sourceId: string; sha256: string };
 
 export type FakePendingJob = { sourceId: string; sha256: string; mime: string; reason: string; nextAttemptAt: string };
 
-const UNAUTHORIZED = 401;
-const UNPROCESSABLE = 422;
-const TOO_MANY_REQUESTS = 429;
 const MEDIA_PATH = /\/media\/([0-9a-f]{64})$/;
 const UPLOAD_PATH = /\/media\/([0-9a-f]{64})\/uploads(?:\/([^/]+)(?:\/(complete|\d+))?)?$/;
 const RESTORE_DISCARDED_MESSAGE =
@@ -234,7 +234,10 @@ export function createFakeImportServer({
     answered += 1;
     await pauseOf();
     if (answered <= rateLimitedCalls) {
-      return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: retryAfter === null ? {} : { 'retry-after': retryAfter } });
+      return new Response('slow down', {
+        status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+        headers: retryAfter === null ? {} : { 'retry-after': retryAfter },
+      });
     }
     const headers = new Headers(init?.headers);
     const uploadMatch = UPLOAD_PATH.exec(String(input));
@@ -250,7 +253,8 @@ export function createFakeImportServer({
       if (upload === undefined) return new Response('missing', { status: HTTP_NOT_FOUND_STATUS_CODE });
       if (tail === 'complete') {
         const bytes = Buffer.concat([...upload.parts.entries()].sort(([first], [second]) => first - second).map(([, part]) => part));
-        if (createHash('sha256').update(bytes).digest('hex') !== sha256) return new Response('mismatch', { status: UNPROCESSABLE });
+        if (createHash('sha256').update(bytes).digest('hex') !== sha256)
+          return new Response('mismatch', { status: HTTP_UNPROCESSABLE_STATUS_CODE });
         media.set(sha256, { mime: upload.mime, size: bytes.length, authorization: headers.get('authorization') });
         return Response.json({ sha256, size: bytes.length });
       }
@@ -270,7 +274,7 @@ export function createFakeImportServer({
         return new Response('invalid media type', { status: HTTP_BAD_REQUEST_STATUS_CODE });
       const bytes = Buffer.from(init?.body as Uint8Array);
       const digest = createHash('sha256').update(bytes).digest('hex');
-      if (digest !== sha256) return new Response('mismatch', { status: UNPROCESSABLE });
+      if (digest !== sha256) return new Response('mismatch', { status: HTTP_UNPROCESSABLE_STATUS_CODE });
       media.set(sha256, { mime: String(headers.get('content-type')), size: bytes.length, authorization: headers.get('authorization') });
       return Response.json({ sha256, size: bytes.length });
     }
@@ -278,7 +282,7 @@ export function createFakeImportServer({
       return await answeredResponseOf({ answerTextOf: brain.callToolText, request: toolRequestOf({ init }) });
     } catch (error) {
       if (!(error instanceof AuthenticationExpiredError)) throw error;
-      return new Response('expired', { status: UNAUTHORIZED });
+      return new Response('expired', { status: HTTP_UNAUTHORIZED_STATUS_CODE });
     }
   };
   const brain = createFakeBrainConnection({

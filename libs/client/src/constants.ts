@@ -8,7 +8,6 @@ export enum EnvironmentVariable {
 
 export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';
 
-export const HTTP_UNPROCESSABLE = 422;
 export const BEARER_SCHEME = 'Bearer';
 export const JSON_CONTENT_TYPE = 'application/json';
 export const MEDIA_ROUTE_SEGMENT = 'media';

@@ -1,4 +1,4 @@
-import { HTTP_NOT_FOUND_STATUS_CODE } from '@akasha/core';
+import { HTTP_NOT_FOUND_STATUS_CODE } from '../../../../libs/core/src/constants';
 import { Domain, Sensitivity } from '../../../../libs/core/src';
 
 export const FAKE_VERIFIER_URL = 'https://api.typesafe.ai/v1/systemone';

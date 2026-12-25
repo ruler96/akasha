@@ -3,6 +3,7 @@ import {
   HTTP_NOT_FOUND_STATUS_CODE,
   HTTP_SERVER_ERROR_STATUS_CODE,
   HTTP_UNAUTHORIZED_STATUS_CODE,
+  HTTP_UNPROCESSABLE_STATUS_CODE,
   MediaUploadGoneError,
   type Fetcher,
 } from '@akasha/core';
@@ -15,7 +16,6 @@ const SHA256 = 'a'.repeat(64);
 const UPLOAD_ID = 'upload 1';
 const ONE_MEGABYTE_BYTES = 1000 * 1000;
 const ONE_MEGABYTE_TRANSFER_MILLISECONDS = 8000;
-const HTTP_UNPROCESSABLE = 422;
 const MEDIA_ADDRESS = `https://akasha.example/mcp/media/${SHA256}`;
 const BEARER_AUTHORIZATION = 'Bearer session-token';
 
@@ -126,14 +126,17 @@ describe('mediaTransferOf multipart upload', () => {
     expect(JSON.parse(String(sent[0]?.init?.body))).toEqual({ parts });
   });
 
-  it.each([HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE])('reports the upload gone when a part is answered %i', async (status) => {
-    const { fetcher } = recordingFetcher({ answer: () => new Response('gone', { status }) });
-    await expect(
-      mediaOf({ fetcher }).putPart({ sha256: SHA256, uploadId: UPLOAD_ID, partNumber: 1, bytes: new Uint8Array(1) }),
-    ).rejects.toBeInstanceOf(MediaUploadGoneError);
-  });
+  it.each([HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE])(
+    'reports the upload gone when a part is answered %i',
+    async (status) => {
+      const { fetcher } = recordingFetcher({ answer: () => new Response('gone', { status }) });
+      await expect(
+        mediaOf({ fetcher }).putPart({ sha256: SHA256, uploadId: UPLOAD_ID, partNumber: 1, bytes: new Uint8Array(1) }),
+      ).rejects.toBeInstanceOf(MediaUploadGoneError);
+    },
+  );
 
-  it.each([HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE])(
+  it.each([HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE])(
     'reports the upload gone when the completion is answered %i',
     async (status) => {
       const { fetcher } = recordingFetcher({ answer: () => new Response('gone', { status }) });

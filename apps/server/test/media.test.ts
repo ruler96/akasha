@@ -1,6 +1,20 @@
 import { createHash } from 'node:crypto';
 import { testEnvironment, testWorker } from './adapters/test-worker';
-import { AgentRole, ExportRecordKind, MEDIA_MAX_BYTES, MediaType, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  ExportRecordKind,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_FORBIDDEN_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_OK_STATUS_CODE,
+  HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE,
+  HTTP_SERVICE_UNAVAILABLE_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  HTTP_UNPROCESSABLE_STATUS_CODE,
+  MEDIA_MAX_BYTES,
+  MediaType,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE } from '../src/constants';
 import { mediaKeyOf } from '../src/media-key';
@@ -13,15 +27,15 @@ type Exported = { records: ({ record: ExportRecordKind } & Record<string, unknow
 const BYTES = new TextEncoder().encode('fake image bytes of a whiteboard');
 const PNG = 'image/png';
 const STATUS = {
-  ok: 200,
-  badRequest: 400,
-  unauthorized: 401,
-  forbidden: 403,
-  notFound: 404,
+  ok: HTTP_OK_STATUS_CODE,
+  badRequest: HTTP_BAD_REQUEST_STATUS_CODE,
+  unauthorized: HTTP_UNAUTHORIZED_STATUS_CODE,
+  forbidden: HTTP_FORBIDDEN_STATUS_CODE,
+  notFound: HTTP_NOT_FOUND_STATUS_CODE,
   lengthRequired: 411,
-  tooLarge: 413,
-  mismatch: 422,
-  unavailable: 503,
+  tooLarge: HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE,
+  mismatch: HTTP_UNPROCESSABLE_STATUS_CODE,
+  unavailable: HTTP_SERVICE_UNAVAILABLE_STATUS_CODE,
 };
 
 function shaOf({ bytes }: { bytes: Uint8Array }): string {
