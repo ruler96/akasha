@@ -15,6 +15,8 @@ import {
 import { nodePauseOf } from '../../src/adapters/node-adapters';
 import { NEVER_ABORTED_SIGNAL } from '../../src/constants';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
+import { brainConnectionOf } from '../adapters/brain-connection';
+import { SERVER_URL, TOKEN } from './fake-server';
 import { answeredResponseOf, toolRequestOf, type ToolRequest } from './tool-envelope';
 
 export type FakeImportServer = {
@@ -228,8 +230,6 @@ export function createFakeImportServer({
     return toolAnswerOf(request);
   }
 
-  const brain = createFakeBrainConnection({ answerTextOf });
-
   const fetcher: Fetcher = async (input, init) => {
     answered += 1;
     await pauseOf();
@@ -280,6 +280,10 @@ export function createFakeImportServer({
       return new Response('expired', { status: UNAUTHORIZED });
     }
   };
+  const brain = createFakeBrainConnection({
+    answerTextOf,
+    media: brainConnectionOf({ session: { serverUrl: SERVER_URL, token: TOKEN }, fetcher }).media,
+  });
   return {
     fetcher,
     brain,

@@ -75,8 +75,6 @@ export async function runPlannedImport({
   const localPreparer = await localPreparerOf({ run: runCommand, platform });
   const preparer = await preparerOf({ brain, prepareLocally, localPreparer });
   return runImport({
-    session,
-    fetcher,
     brain,
     preparation,
     plan,

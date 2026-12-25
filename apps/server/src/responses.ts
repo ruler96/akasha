@@ -1,5 +1,6 @@
-import type { OutputText, Random } from '@akasha/core';
-import { NONCE_BYTES } from './constants';
+import { RateLimiterUnavailableError, type OutputText, type Random } from '@akasha/core';
+import { DirectoryUnavailableError } from './directory';
+import { NONCE_BYTES, SERVICE_UNAVAILABLE_TEXT } from './constants';
 import { ContentType, HttpHeader, HttpStatus } from './enums';
 import { PAGE_STYLE } from './page-style';
 import { base64UrlOf } from './base64-url';
@@ -82,4 +83,10 @@ export function jsonResponse({ body, status }: { body: unknown; status: HttpStat
 
 export function textResponse({ text, status }: { text: string; status: HttpStatus }): Response {
   return new Response(text, { status, headers: baseHeaders({ contentType: ContentType.Text }) });
+}
+
+export function unavailableResponseOf({ error }: { error: unknown }): Response {
+  if (error instanceof DirectoryUnavailableError || error instanceof RateLimiterUnavailableError)
+    return textResponse({ text: SERVICE_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
+  throw error;
 }
