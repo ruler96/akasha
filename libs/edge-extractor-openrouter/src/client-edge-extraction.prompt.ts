@@ -1,6 +1,6 @@
 import type { ChunkKind } from '@akasha/core';
 import { CLIENT_NO_IGNORED_KINDS_TEXT } from './constants';
-import { chunkEdgePromptOf } from './edge-extraction.prompt';
+import { chunkEdgePromptOf } from './adapters/edge-extraction.prompt';
 
 export function clientEdgeExtractionPromptOf({ ignoredKinds }: { ignoredKinds: ChunkKind[] }): string {
   const ignoredKindsText = ignoredKinds.length === 0 ? CLIENT_NO_IGNORED_KINDS_TEXT : ignoredKinds.join(', ');

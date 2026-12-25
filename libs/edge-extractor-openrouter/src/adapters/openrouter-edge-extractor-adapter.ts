@@ -30,7 +30,7 @@ import {
   ROOT_INVALID_PATH,
 } from '../constants';
 import { CHUNK_EDGE_RESPONSE_JSON_SCHEMA, CHUNK_KIND_RESPONSE_JSON_SCHEMA, EDGE_RESPONSE_JSON_SCHEMA } from '../edge-response';
-import { chunkEdgePromptOf, chunkKindPromptOf, edgePromptOf } from '../edge-extraction.prompt';
+import { chunkEdgePromptOf, chunkKindPromptOf, edgePromptOf } from './edge-extraction.prompt';
 import {
   OpenRouterDataCollection,
   OpenRouterFinishReason,
