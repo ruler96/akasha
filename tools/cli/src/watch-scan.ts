@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, DigestAlgorithm, FileEntryKind, identifiedMimeOf, type FileSystem } from '@akasha/core';
+import { DEFAULT_LOCALE, DigestAlgorithm, FileEntryKind, identifiedMimeOf, SymlinkPolicy, type FileSystem } from '@akasha/core';
 import { mediaMimeOf } from '@akasha/media-preparer';
 import { join } from 'node:path';
 import {
@@ -43,7 +43,8 @@ async function sha256Of({
 async function mimeOf({ fileSystem, path }: { fileSystem: FileSystem; path: string }): Promise<string | null> {
   const byName = mediaMimeOf({ name: path });
   if (byName !== null) return byName;
-  return identifiedMimeOf({ bytes: await fileSystem.readHead({ path, bytes: WATCH_SNIFF_BYTES }) });
+  const head = await fileSystem.readRange({ path, offset: 0, length: WATCH_SNIFF_BYTES, symlinkPolicy: SymlinkPolicy.Follow });
+  return identifiedMimeOf({ bytes: head });
 }
 
 async function watchedFileOf({

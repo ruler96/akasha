@@ -10,7 +10,6 @@ const TEMPORARY_PREFIX = 'staging-';
 const MISSING_FILE_CODE = 'ENOENT';
 const EXISTS_CODE = 'EEXIST';
 const BINARY_BYTES = Uint8Array.from([0, 255, 10, 128]);
-const HEAD_LENGTH = 3;
 const TEXT_SHA256 = 'b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41';
 
 export type FileSystemWorkspace = { fileSystem: FileSystem; root: string };
@@ -184,13 +183,6 @@ export function describeFileSystemContract({
           { name: 'nested', kind: FileEntryKind.Directory },
         ]),
       );
-    });
-
-    it('reads only the head of a file', async () => {
-      const { fileSystem, root } = await createWorkspace();
-      const path = `${root}/head.txt`;
-      await writeOf({ fileSystem, path, text: TEXT, disposition: WriteDisposition.Truncate });
-      expect(await fileSystem.readHead({ path, bytes: HEAD_LENGTH })).toEqual(new TextEncoder().encode(TEXT.slice(0, HEAD_LENGTH)));
     });
 
     it('digests a file with sha256 without reading it whole into the caller', async () => {

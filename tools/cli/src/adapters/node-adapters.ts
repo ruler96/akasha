@@ -84,12 +84,22 @@ function kindOfEntry({ isFile, isDirectory }: { isFile: boolean; isDirectory: bo
   return FileEntryKind.Other;
 }
 
-async function headOf({ path, bytes }: { path: string; bytes: number }): Promise<Uint8Array> {
-  const handle: FileHandle = await open(path, 'r');
+async function rangeOf({
+  path,
+  offset,
+  length,
+  symlinkPolicy,
+}: {
+  path: string;
+  offset: number;
+  length: number;
+  symlinkPolicy: SymlinkPolicy;
+}): Promise<Uint8Array> {
+  const handle: FileHandle = await open(path, constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }));
   try {
-    const head = Buffer.alloc(bytes);
-    const { bytesRead } = await handle.read(head, 0, bytes, 0);
-    return Uint8Array.from(head.subarray(0, bytesRead));
+    const range = Buffer.alloc(length);
+    const { bytesRead } = await handle.read(range, 0, length, offset);
+    return Uint8Array.from(range.subarray(0, bytesRead));
   } finally {
     await handle.close();
   }
@@ -101,6 +111,7 @@ export function nodeFileSystemOf(): FileSystem {
       readFile(path, { encoding: 'utf8', flag: constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }) }),
     readBytes: async ({ path, symlinkPolicy }) =>
       Uint8Array.from(await readFile(path, { flag: constants.O_RDONLY | noFollowFlagOf({ symlinkPolicy }) })),
+    readRange: ({ path, offset, length, symlinkPolicy }) => rangeOf({ path, offset, length, symlinkPolicy }),
     statOf: async ({ path }) => {
       const { size, mtimeMs } = await stat(path);
       return { size, modifiedMilliseconds: mtimeMs };
@@ -121,7 +132,6 @@ export function nodeFileSystemOf(): FileSystem {
         name: entry.name,
         kind: kindOfEntry({ isFile: entry.isFile(), isDirectory: entry.isDirectory() }),
       })),
-    readHead: ({ path, bytes }) => headOf({ path, bytes }),
     digestOf: async ({ path, algorithm }) => {
       const hash = createHash(algorithm);
       for await (const chunk of createReadStream(path)) hash.update(chunk);

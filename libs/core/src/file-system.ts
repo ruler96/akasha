@@ -70,7 +70,6 @@ export type FileSystem = {
   makeTemporaryDirectory: ({ parent, prefix }: { parent: string; prefix: string }) => Promise<string>;
   listNames: ({ path }: { path: string }) => Promise<string[]>;
   entriesOf: ({ path }: { path: string }) => Promise<FileEntry[]>;
-  readHead: ({ path, bytes }: { path: string; bytes: number }) => Promise<Uint8Array>;
   digestOf: ({ path, algorithm }: { path: string; algorithm: DigestAlgorithm }) => Promise<string>;
   remove: ({ path }: { path: string }) => Promise<void>;
   removeTree: ({ path }: { path: string }) => Promise<void>;

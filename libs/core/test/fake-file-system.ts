@@ -128,7 +128,6 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
       requireDirectory({ directories, path });
       return childrenOf({ path }).map((entry) => ({ name: baseNameOf({ path: entry }), kind: kindOfEntry({ entry, files }) }));
     },
-    readHead: async ({ path, bytes }) => requireFile({ files, path }).bytes.slice(0, bytes),
     digestOf: async ({ path, algorithm }) =>
       hexOf({ buffer: await crypto.subtle.digest(SUBTLE_DIGEST_NAMES[algorithm], Uint8Array.from(requireFile({ files, path }).bytes)) }),
     remove: async ({ path }) => {
