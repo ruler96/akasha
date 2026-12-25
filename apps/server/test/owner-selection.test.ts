@@ -1,4 +1,4 @@
-import { SELF } from 'cloudflare:test';
+import { testWorker } from './adapters/test-worker';
 import { AgentRole, CURRENT_EXPORT_FORMAT, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH, MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
@@ -59,7 +59,7 @@ async function limitedOwnerToken(): Promise<string> {
 function mediaRequest({ token, method }: { token: string; method: string }): Promise<Response> {
   const body = method === 'PUT' ? new TextEncoder().encode('bytes') : undefined;
   const headers: Record<string, string> = { authorization: `Bearer ${token}`, 'content-type': 'image/png' };
-  return SELF.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${SHA256}`, { method, headers, body });
+  return testWorker.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${SHA256}`, { method, headers, body });
 }
 
 function refusedTools({ responses }: { responses: [string, ProtocolResponse][] }): string[] {

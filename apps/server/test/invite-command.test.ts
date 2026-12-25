@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
 import { INVITE_TOKEN_PATTERN, generateInviteToken, hashInviteToken } from '../src/invite-token';
-import { inviteLink, inviteStatement, parseInviteArguments, publicOriginOf } from '../scripts/invite-command';
+import { createInviteLinkOf, inviteLink, inviteStatement, parseInviteArguments, publicOriginOf } from '../scripts/invite-command';
 import { testRandom } from './system-random';
 
 const OWNER_ID = '0b9c4a8e-7f3d-4c52-9a1e-6d2f8b3c5e71';
@@ -92,5 +92,26 @@ describe('invite link', () => {
     expect(publicOriginOf({ configuration: CONFIGURATION, isRemote: true })).toBe('https://akasha.example.com');
     expect(() => publicOriginOf({ configuration: 'name = "x"', isRemote: true })).toThrow('PUBLIC_ORIGIN not found');
     expect(inviteLink({ origin: 'https://akasha.example.com', token: 'tok' })).toBe('https://akasha.example.com/invite/tok');
+  });
+});
+
+describe('invite creation', () => {
+  it('records the invite in the database and returns its link', async () => {
+    const statements: { statement: string; isRemote: boolean; persistTo: string | null }[] = [];
+    const link = await createInviteLinkOf({
+      args: ['--label', 'Maria', '--owner', OWNER_ID],
+      configuration: { readText: () => CONFIGURATION },
+      database: {
+        execute: (input) => {
+          statements.push(input);
+        },
+      },
+      random: testRandom,
+      clock: { now: () => CREATED_AT.getTime() },
+    });
+    expect(link.startsWith('http://localhost:8787')).toBe(true);
+    expect(statements).toEqual([
+      expect.objectContaining({ isRemote: false, persistTo: null, statement: expect.stringContaining('INSERT INTO invites') }),
+    ]);
   });
 });

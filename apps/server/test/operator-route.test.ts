@@ -1,6 +1,6 @@
 import { systemClock } from '@akasha/core';
 import { serverPortsOf } from '../src/index';
-import { env, SELF } from 'cloudflare:test';
+import { testEnvironment, testWorker } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS } from './client';
 import { OPERATOR_ROUTE } from '../src/constants';
@@ -31,7 +31,7 @@ async function suspendedOwner(): Promise<TestOwner> {
 }
 
 async function ownerExists({ ownerId }: { ownerId: string }): Promise<boolean> {
-  const row = await env.DIRECTORY.prepare('SELECT id FROM owners WHERE id = ?').bind(ownerId).first();
+  const row = await testEnvironment.DIRECTORY.prepare('SELECT id FROM owners WHERE id = ?').bind(ownerId).first();
   return row !== null;
 }
 
@@ -42,7 +42,7 @@ describe('operator route', () => {
       timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
       request: operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Plan, confirmation: DISPLAY_NAME } }),
-      ports: { ...serverPortsOf({ env }), operatorToken: null },
+      ports: { ...serverPortsOf({ env: testEnvironment }), operatorToken: null },
     });
     expect(response.status).toBe(HttpStatus.NotFound);
     expect(await ownerExists({ ownerId: owner.ownerId })).toBe(true);
@@ -58,7 +58,7 @@ describe('operator route', () => {
         headers: { authorization: 'Bearer ', 'content-type': 'application/json' },
         body: JSON.stringify({ ownerId: owner.ownerId, mode: OwnerDeletionMode.Delete, confirmation: DISPLAY_NAME }),
       }),
-      ports: { ...serverPortsOf({ env }), operatorToken: '' },
+      ports: { ...serverPortsOf({ env: testEnvironment }), operatorToken: '' },
     });
     expect(response.status).toBe(HttpStatus.NotFound);
     expect(await ownerExists({ ownerId: owner.ownerId })).toBe(true);
@@ -66,7 +66,7 @@ describe('operator route', () => {
 
   it('answers 401 when the bearer token is not the operator token', async () => {
     const owner = await suspendedOwner();
-    const response = await SELF.fetch(
+    const response = await testWorker.fetch(
       operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Delete, confirmation: DISPLAY_NAME }, token: WRONG_TOKEN }),
     );
     expect(response.status).toBe(HttpStatus.Unauthorized);
@@ -74,12 +74,12 @@ describe('operator route', () => {
   });
 
   it('answers 405 to any method but POST', async () => {
-    const response = await SELF.fetch(ROUTE_URL, { method: HttpMethod.Get, headers: { authorization: `Bearer ${OPERATOR_TOKEN}` } });
+    const response = await testWorker.fetch(ROUTE_URL, { method: HttpMethod.Get, headers: { authorization: `Bearer ${OPERATOR_TOKEN}` } });
     expect(response.status).toBe(HttpStatus.MethodNotAllowed);
   });
 
   it('answers 400 to a body that is not an owner, a mode and a confirmation', async () => {
-    const response = await SELF.fetch(
+    const response = await testWorker.fetch(
       new Request(ROUTE_URL, {
         method: HttpMethod.Post,
         headers: { authorization: `Bearer ${OPERATOR_TOKEN}`, 'content-type': 'application/json' },
@@ -91,7 +91,7 @@ describe('operator route', () => {
 
   it('answers the plan of a suspended owner with its counts and removes nothing', async () => {
     const owner = await suspendedOwner();
-    const response = await SELF.fetch(
+    const response = await testWorker.fetch(
       operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Plan, confirmation: DISPLAY_NAME } }),
     );
     expect(response.status).toBe(HttpStatus.Ok);
@@ -101,7 +101,7 @@ describe('operator route', () => {
 
   it('answers 409 with the refusal when the owner is not suspended', async () => {
     const owner = await createOwner();
-    const response = await SELF.fetch(
+    const response = await testWorker.fetch(
       operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Delete, confirmation: DISPLAY_NAME } }),
     );
     expect(response.status).toBe(HttpStatus.Conflict);
@@ -111,7 +111,7 @@ describe('operator route', () => {
 
   it('answers 400 with the refusal when the confirmation is wrong', async () => {
     const owner = await suspendedOwner();
-    const response = await SELF.fetch(
+    const response = await testWorker.fetch(
       operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Delete, confirmation: 'Nobody' } }),
     );
     expect(response.status).toBe(HttpStatus.BadRequest);
@@ -121,13 +121,13 @@ describe('operator route', () => {
 
   it('deletes a suspended owner, answers with the removed counts, and answers not found afterwards', async () => {
     const owner = await suspendedOwner();
-    const deleted = await SELF.fetch(
+    const deleted = await testWorker.fetch(
       operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Delete, confirmation: DISPLAY_NAME } }),
     );
     expect(deleted.status).toBe(HttpStatus.Ok);
     expect(await deleted.json()).toMatchObject({ ownerId: owner.ownerId, mode: OwnerDeletionMode.Delete, counts: { passkeys: 1 } });
     expect(await ownerExists({ ownerId: owner.ownerId })).toBe(false);
-    const again = await SELF.fetch(
+    const again = await testWorker.fetch(
       operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Plan, confirmation: DISPLAY_NAME } }),
     );
     expect(again.status).toBe(HttpStatus.NotFound);

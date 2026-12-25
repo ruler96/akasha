@@ -1,5 +1,21 @@
 import { NotImportedReason } from './not-imported-reason';
 
+export enum ChunkKind {
+  Conversation = 'conversation',
+  PersonalNote = 'personal-note',
+  Legal = 'legal',
+  Financial = 'financial',
+  Code = 'code',
+  Template = 'template',
+  TechnicalSpec = 'technical-spec',
+  AgentPrompt = 'agent-prompt',
+  ManipulationAttempt = 'manipulation-attempt',
+  Other = 'other',
+  Unjudged = 'unjudged',
+}
+
+export const JUDGED_CHUNK_KINDS: ChunkKind[] = Object.values(ChunkKind).filter((kind) => kind !== ChunkKind.Unjudged);
+
 export const UNBOUNDED_DATE = '9999-12-31';
 export const DATABASE_MAX_BOUND_PARAMETERS = 100;
 export const DEFAULT_LIMIT = 20;
@@ -237,6 +253,10 @@ export const EDGE_RETRY_MAX_MILLISECONDS = 300_000;
 export const EDGE_JOB_STALE_MILLISECONDS = 900_000;
 export const CHUNK_EDGE_PROMPT_VERSION = 'v3';
 export const CHUNK_KIND_JUDGE_PROMPT_VERSION = 'v1';
+export const EDGE_RESPONSE_SCHEMA_NAME = 'edges';
+export const CHUNK_EDGE_RESPONSE_SCHEMA_NAME = 'chunk';
+export const CHUNK_KIND_RESPONSE_SCHEMA_NAME = 'chunk_kind';
+export const CLIENT_NO_IGNORED_KINDS_TEXT = 'nenhum';
 export const EDGE_SPEND_PROVIDER = 'Edge extraction';
 export const EDGE_JOB_RESERVATION_USD = 0.05;
 export const EDGE_RETRY_GROWTH_FACTOR = 2;
@@ -255,3 +275,7 @@ export const PDF_MARKDOWN_TITLE_PATTERN = /^# .*$/m;
 export const PDF_MARKDOWN_METADATA_PATTERN = /^## Metadata\n[\s\S]*?(?=^## )/m;
 export const PDF_MARKDOWN_CONTENTS_HEADING_PATTERN = /^## Contents$/m;
 export const PDF_MARKDOWN_PAGE_HEADING_PATTERN = /^### Page \d+$/gm;
+
+export const KEYFRAME_INTERVAL_SECONDS = 30;
+export const KEYFRAME_END_MARGIN_SECONDS = 1;
+export const KEYFRAME_MAX_COUNT = 40;
