@@ -1,5 +1,5 @@
-import { MISSING_REQUEST_URL_MESSAGE, TILES_MAX_BAND_COUNT } from './constants';
-import type { StartRequest, TilesRequest } from './types/media-rules.types';
+import { MISSING_REQUEST_URL_MESSAGE, TILES_MAX_BAND_COUNT } from '../constants';
+import type { StartRequest, TilesRequest } from '../types/media-rules.types';
 
 function isSizedRequest(value: unknown): value is { mime: string; size: number } {
   if (typeof value !== 'object' || value === null) return false;

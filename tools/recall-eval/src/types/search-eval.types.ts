@@ -1,8 +1,8 @@
-import type { Metrics } from './metrics.types';
+import type { Metrics, RankedQuestion } from './metrics.types';
 import type { RestrictionGroup } from '../constants';
 import type { QuestionIndexCheck } from './index-check.types';
 
-export type QuestionOutcome = { id: string; category: string; restricted: boolean; queries: number; goldRank: number | null; gold: number };
+type QuestionOutcome = { id: string; category: string; restricted: boolean; queries: number; goldRank: number | null; gold: number };
 export type StrategyReport = {
   name: string;
   applicable: number;
@@ -30,3 +30,5 @@ export type EvalReport = {
   strategies: StrategyReport[];
   index: IndexReport;
 };
+
+export type Entry = { outcome: QuestionOutcome; ranked: RankedQuestion };
