@@ -42,12 +42,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/adapters/media-blob-store.ts",
-    "rule": "adapter-core-import",
-    "owner": "T",
-    "count": 3
-  },
-  {
     "file": "libs/jev-client/src/adapters/jev-client.ts",
     "rule": "adapter-core-import",
     "owner": "P",

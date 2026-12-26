@@ -59,25 +59,25 @@ interface MediaUploadSession extends MediaUploadStaging {
   abortUpload(input: { sha256: string; uploadId: string }): Promise<MediaUploadStepOutcome>;
 }
 
-interface MediaStorageUploadSession extends MediaUploadStaging {
-  uploadPart(input: {
-    sha256: string;
-    uploadId: string;
-    partNumber: number;
-    body: ReadableStream<Uint8Array>;
-  }): Promise<MediaStoragePartOutcome>;
-  completeUpload(input: { sha256: string; uploadId: string; parts: MediaUploadedPart[] }): Promise<MediaStorageStepOutcome>;
-  abortUpload(input: { sha256: string; uploadId: string }): Promise<MediaStorageStepOutcome>;
-}
-
 export type MediaBlobStore = MediaBlobReader & MediaBlobWriter & MediaBlobErasure & MediaUploadSession;
 
 export type MediaBlobPutOutcome =
   { kind: MediaBlobOutcomeKind.Stored; size: number } | { kind: MediaBlobOutcomeKind.Failed; message: string | null };
 
-export type MediaBlobStorage = MediaBlobReader &
-  MediaStorageUploadSession & {
-    put(input: { sha256: string; mime: string; body: MediaBlobBody }): Promise<MediaBlobPutOutcome>;
-    keysPage(input: { cursor: string | null }): Promise<CollectedPage<string>>;
-    deleteKeys(input: { keys: string[] }): Promise<void>;
-  };
+export type MediaBlobStorage = {
+  open(input: { key: string }): Promise<MediaBlobObject | null>;
+  read(input: { key: string }): Promise<ArrayBuffer | null>;
+  readRange(input: { key: string; offset: number; length: number }): Promise<ArrayBuffer | null>;
+  put(input: { key: string; sha256: string; mime: string; body: MediaBlobBody }): Promise<MediaBlobPutOutcome>;
+  keysPage(input: { prefix: string; cursor: string | null }): Promise<CollectedPage<string>>;
+  deleteKeys(input: { keys: string[] }): Promise<void>;
+  startUpload(input: { key: string; mime: string }): Promise<string>;
+  uploadPart(input: {
+    key: string;
+    uploadId: string;
+    partNumber: number;
+    body: ReadableStream<Uint8Array>;
+  }): Promise<MediaStoragePartOutcome>;
+  completeUpload(input: { key: string; uploadId: string; parts: MediaUploadedPart[] }): Promise<MediaStorageStepOutcome>;
+  abortUpload(input: { key: string; uploadId: string }): Promise<MediaStorageStepOutcome>;
+};

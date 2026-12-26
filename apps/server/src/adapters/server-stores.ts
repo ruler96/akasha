@@ -26,7 +26,7 @@ export function serverStoresOf({
     directory: directoryStore,
     challenges: challengeStoreOf({ directory }),
     connectionSelections,
-    mediaBlobStorageOf: ({ ownerId }) => mediaBlobStorageOf({ env, ownerId }),
+    mediaBlobStorage: mediaBlobStorageOf({ env }),
     ownerDeletion: () => ({
       rows: ownerDeletionStoreOf({ directory }),
       oauthState: oauthStateStoreOf({ oauthNamespace: environment.oauthKvBinding() }),
