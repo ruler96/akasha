@@ -5,6 +5,7 @@ import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { type RoleContext } from './types/context.types';
 import { resultWithSource } from './envelope';
+import { LIST_BOXES_DESCRIPTION } from './prompts/box-tool-descriptions.prompt';
 
 export function boxView({ box }: { box: BoxRecord }) {
   return {
@@ -26,8 +27,7 @@ export function registerBoxTools({ server, context }: { server: ToolServer; cont
   server.registerTool(
     Tool.ListBoxes,
     {
-      description:
-        'Lists the boxes this connection may read and write: slug, name, description, domain and sensitivity. Call it before remember.',
+      description: LIST_BOXES_DESCRIPTION,
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },

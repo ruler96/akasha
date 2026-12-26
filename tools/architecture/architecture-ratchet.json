@@ -67,42 +67,18 @@
   },
   {
     "file": "apps/server/src/adapters/media-blob-store.ts",
-    "rule": "adapter-classification",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/src/adapters/media-blob-store.ts",
     "rule": "adapter-core-import",
     "owner": "T",
     "count": 3
-  },
-  {
-    "file": "apps/server/test/e2e-free-port.test.ts",
-    "rule": "tooling-infra",
-    "owner": "T",
-    "count": 1
   },
   {
     "file": "libs/client/src/adapters/answer-status.ts",
     "rule": "adapter-core-import",
     "owner": "P",
-    "count": 2
-  },
-  {
-    "file": "libs/client/src/adapters/brain-connection-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 3
-  },
-  {
-    "file": "libs/client/src/adapters/provider-fetch.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
     "count": 1
   },
   {
-    "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",
+    "file": "libs/client/src/adapters/brain-connection-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "P",
     "count": 2
@@ -144,18 +120,6 @@
     "count": 1
   },
   {
-    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
-    "rule": "adapter-classification",
-    "owner": "P",
-    "count": 4
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 5
-  },
-  {
     "file": "libs/media-preparer/src/adapters/media-tool.ts",
     "rule": "adapter-classification",
     "owner": "P",
@@ -164,6 +128,24 @@
   {
     "file": "libs/media-preparer/src/adapters/media-tool.ts",
     "rule": "adapter-core-import",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-toolbox-constants.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-toolbox.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 6
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-toolbox.ts",
+    "rule": "adapter-contract-import",
     "owner": "P",
     "count": 1
   },
@@ -182,6 +164,12 @@
   {
     "file": "tools/benchmark/src/adapters/env.ts",
     "rule": "adapter-classification",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/adapters/env.ts",
+    "rule": "adapter-contract-import",
     "owner": "N",
     "count": 1
   },
@@ -229,21 +217,27 @@
   },
   {
     "file": "tools/cli/src/adapters/session-lock-adapter.ts",
+    "rule": "adapter-contract-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/adapters/session-lock-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "N",
     "count": 2
   },
   {
     "file": "tools/cli/src/adapters/session-log-adapter.ts",
+    "rule": "adapter-contract-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/adapters/session-log-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/cli/src/media-throttled-upload.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/cli/src/watch-launchd.test.ts",
@@ -357,24 +351,6 @@
     "file": "tools/recall-eval/src/adapters/mcp-answer-adapters.ts",
     "rule": "adapter-core-import",
     "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "tools/recall-eval/src/commands.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/token-source.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/trace-proxy.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
+    "count": 2
   }
 ]

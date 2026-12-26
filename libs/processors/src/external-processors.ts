@@ -1,54 +1,51 @@
+import { z } from 'zod';
 import { DEFAULT_LOCALE, VERIFIER_CHARACTER_LIMIT } from '@akasha/core';
+import processorsData from '../processors.json';
 import type { ExternalProcessorDisclosure } from './types/external-processors.types';
+
 export enum ExternalProcessor {
-  TypeSafe = 'TypeSafe',
-  CloudflareWorkersAi = 'Cloudflare Workers AI',
-  CloudflareContainers = 'Cloudflare Containers',
-  OpenRouter = 'OpenRouter',
+  Verifier = 'verifier',
+  AiBinding = 'ai-binding',
+  MediaContainer = 'media-container',
+  EdgeExtractor = 'edge-extractor',
 }
 
-const TYPESAFE_DISCLOSURE: ExternalProcessorDisclosure & { url: string } = {
-  url: 'https://api.typesafe.ai/v1/systemone',
-  where: 'api.typesafe.ai',
-  hosts: ['api.typesafe.ai'],
-  bindings: [],
-  adapterFiles: [
-    'libs/jev-client/src/adapters/jev-client.ts',
-    'libs/jev-client/src/adapters/typesafe-verifier-adapter.ts',
-    'apps/server/src/adapters/source-verifier-adapter.ts',
-  ],
-  receives: `the first ${VERIFIER_CHARACTER_LIMIT.toLocaleString(DEFAULT_LOCALE)} characters of each text the Jev verifier checks, with its questions on domain, sensitivity and injection`,
-  when: 'only when `TYPESAFE_API_KEY` is set: on `remember`, on imported items that set `verify`, on `verify_sources`, and on the text extracted from media when verification was asked for that source',
-};
+const VERIFIER_CHARACTER_LIMIT_PLACEHOLDER = '{verifierCharacterLimit}';
 
-export const VERIFIER_SYSTEM_ONE_URL = TYPESAFE_DISCLOSURE.url;
+const disclosureSchema = z.strictObject({
+  name: z.string().min(1),
+  where: z.string().min(1),
+  hosts: z.array(z.string().min(1)),
+  bindings: z.array(z.string().min(1)),
+  adapterFiles: z.array(z.string().min(1)),
+  receives: z.string().min(1),
+  when: z.string().min(1),
+});
+
+const processorsSchema = z.strictObject({
+  signInRedirectHosts: z.array(z.string().min(1)),
+  processors: z.strictObject({
+    [ExternalProcessor.Verifier]: disclosureSchema.extend({ url: z.url() }),
+    [ExternalProcessor.AiBinding]: disclosureSchema,
+    [ExternalProcessor.EdgeExtractor]: disclosureSchema,
+    [ExternalProcessor.MediaContainer]: disclosureSchema,
+  }),
+});
+
+const registry = processorsSchema.parse(processorsData);
+
+const verifierRegistration = registry.processors[ExternalProcessor.Verifier];
+
+export const VERIFIER_URL: string = verifierRegistration.url;
 
 export const EXTERNAL_PROCESSOR_DISCLOSURES: Record<ExternalProcessor, ExternalProcessorDisclosure> = {
-  [ExternalProcessor.TypeSafe]: TYPESAFE_DISCLOSURE,
-  [ExternalProcessor.CloudflareWorkersAi]: {
-    where: 'your Cloudflare account, through its AI binding',
-    hosts: [],
-    bindings: [],
-    adapterFiles: [],
-    receives: 'document, image and audio bytes to read, and the text of every source chunk and every search query to embed',
-    when: 'when a document, image or audio file is read, when a source chunk is embedded, and on every search',
-  },
-  [ExternalProcessor.OpenRouter]: {
-    where: 'openrouter.ai',
-    hosts: ['openrouter.ai'],
-    bindings: [],
-    adapterFiles: ['libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts'],
-    receives:
-      'the text of each eligible source, with CPF, CNPJ, phone numbers and long digit runs replaced, one window of it per call, with the edge extraction prompt',
-    when: 'only when `OPENROUTER_API_KEY` is set: on eligible sources of boxes that are neither intimate nor secret, after they are imported or remembered',
-  },
-  [ExternalProcessor.CloudflareContainers]: {
-    where: 'your Cloudflare account, through the media container binding',
-    hosts: [],
-    bindings: ['container'],
-    adapterFiles: ['apps/server/src/adapters/durable-media-preparation-container.ts'],
-    receives: 'the original bytes of video, long audio, scanned PDFs, HEIC, TIFF and oversized images to prepare as renditions',
-    when: 'only for media that needs preparation',
+  ...registry.processors,
+  [ExternalProcessor.Verifier]: {
+    ...verifierRegistration,
+    receives: verifierRegistration.receives.replace(
+      VERIFIER_CHARACTER_LIMIT_PLACEHOLDER,
+      VERIFIER_CHARACTER_LIMIT.toLocaleString(DEFAULT_LOCALE),
+    ),
   },
 };
 
@@ -58,4 +55,6 @@ export const REGISTERED_ADAPTER_FILES: string[] = Object.values(EXTERNAL_PROCESS
 
 export const REGISTERED_PROCESSOR_BINDINGS: string[] = Object.values(EXTERNAL_PROCESSOR_DISCLOSURES).flatMap(({ bindings }) => bindings);
 
-export const SIGN_IN_REDIRECT_HOSTS: string[] = ['claude.ai', 'claude.com'];
+export const REGISTERED_PROCESSOR_NAMES: string[] = Object.values(EXTERNAL_PROCESSOR_DISCLOSURES).map(({ name }) => name);
+
+export const SIGN_IN_REDIRECT_HOSTS: string[] = registry.signInRedirectHosts;

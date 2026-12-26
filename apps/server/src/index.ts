@@ -1,5 +1,6 @@
 import {
   EMBEDDING_SPEND_PROVIDER,
+  mediaBlobStoreOf,
   paidCallRecorderOf,
   systemClock,
   withEmbeddingSpendCap,
@@ -42,9 +43,10 @@ import {
 } from '@akasha/store-sqlite';
 import { serverEnvironmentOf } from './adapters/environment';
 import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
-import { mediaBlobStoreOf } from './adapters/media-blob-store';
+import { mediaBlobStorageOf } from './adapters/media-blob-store';
 import { mcpRequestHandlerOf } from './adapters/mcp/handler';
-import { chunkEdgeModelsOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
+import { edgeCompletionOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
+import { chunkEdgeModelsOver } from './chunk-edge-models';
 import { serverRecordDigest } from './adapters/record-digest';
 import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
@@ -98,8 +100,9 @@ export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
   const configuration = serverEnvironmentOf({ env }).configuration();
+  const { mediaBlobStorageOf: storageOf, ...stores } = serverStoresOf({ env, instanceNameOf: preparationInstanceNameOf });
   return {
-    stores: serverStoresOf({ env, instanceNameOf: preparationInstanceNameOf }),
+    stores: { ...stores, mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ storage: storageOf({ ownerId }) }) },
     grants: grantStoreOf({ namespace: env.OAUTH_KV }),
     limiters: {
       authorize: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }),
@@ -225,7 +228,10 @@ export function brainDependenciesOf({
     clientEdgePromptOf: clientEdgeExtractionPromptOf,
     edgeDailySpendCapUsd: environment.edgeDailySpendCapUsd(),
     edgeTotalSpendCapUsd: environment.edgeTotalSpendCapUsd(),
-    chunkEdgeModels: chunkEdgeModelsOf({ env }),
+    chunkEdgeModels: chunkEdgeModelsOver({
+      isConfigured: env.OPENROUTER_API_KEY !== undefined,
+      completionOf: () => edgeCompletionOf({ env }),
+    }),
     chunkJudgmentRepository: sqlChunkJudgmentRepository({ database }),
     judgmentPolicyMemory: storedJudgmentPolicyMemoryOf({ storage }),
     spendLedger: ledger,
@@ -236,7 +242,7 @@ export function brainDependenciesOf({
     storeOwnerRelationshipReview: ownerSettingsWriter.storeRelationshipReview,
     ownerIgnoredChunkKinds,
     storeOwnerIgnoredChunkKinds: ownerSettingsWriter.storeIgnoredChunkKinds,
-    mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ env, ownerId }),
+    mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ storage: mediaBlobStorageOf({ env, ownerId }) }),
     handoffAttachmentBlobStoreOf: ({ ownerId }) =>
       handoffAttachmentBlobStoreOf({ env, keyOf: ({ handoffId, sha256 }) => handoffAttachmentKeyOf({ ownerId, handoffId, sha256 }) }),
     mcpRequestHandlerOf,
