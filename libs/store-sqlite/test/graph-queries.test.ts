@@ -13,6 +13,7 @@ import {
   timelineFactStatusesOf,
   activeEdgeStatusesOf,
   activeFactStatusesOf,
+  enrichmentEligibilityOf,
 } from '@akasha/core';
 import { sqlEntityRepository } from '../src/entity-repository';
 import {
@@ -255,7 +256,11 @@ describe('entities, evidence and sources', () => {
       roleQueueItemStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), sourceId: WORK_SOURCE.id }),
     );
     const pending = await database.all<Row>(
-      rolePendingStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), limit: LIMIT }),
+      rolePendingStatement({
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
+        eligibility: enrichmentEligibilityOf(),
+        limit: LIMIT,
+      }),
     );
     expect(visible).toMatchObject({ id: LEGAL_SOURCE.id, mediaType: 'note' });
     expect(hidden).toBeNull();

@@ -1,11 +1,11 @@
 import {
   CommitmentStatus,
-  DATABASE_FALSE,
-  EnrichmentStatus,
   FactStatus,
   HIDDEN_OWNER_NAME,
   type BoxScope,
   type CurrentFactRule,
+  type EnrichmentEligibility,
+  type SourceEligibility,
   type OpenCommitmentStatuses,
   type TimelineFactStatuses,
   type SqlParameter,
@@ -14,6 +14,7 @@ import {
 } from '@akasha/core';
 import { rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
 import { placeholders } from './graph-queries';
+import { sourceEligibilitySql } from './enrichment-eligibility-sql';
 
 const ROLE_FACT_COLUMNS = `f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,
   f.valid_to AS validTo, f.status AS status, f.source_id AS sourceId, f.domain AS domain, f.sensitivity AS sensitivity`;
@@ -137,25 +138,35 @@ export function roleQueueItemStatement({ boxScope, sourceId }: { boxScope: BoxSc
   };
 }
 
-export function rolePendingStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
+export function rolePendingStatement({
+  boxScope,
+  eligibility,
+  limit,
+}: {
+  boxScope: BoxScope;
+  eligibility: EnrichmentEligibility;
+  limit: number;
+}): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'q.' });
   return {
     sql: `SELECT q.source_id AS itemId, s.media_type AS mediaType, q.text AS text, q.queued_at AS queuedAt,
         q.domain AS domain, q.sensitivity AS sensitivity
       FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
-      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
+      WHERE q.status = ?${sourceEligibilitySql({ rule: eligibility.source, prefix: 's.' })}${filter.sql}
       ORDER BY q.queued_at, q.source_id LIMIT ?`,
-    params: [EnrichmentStatus.Pending, ...filter.params, limit],
+    params: [eligibility.status, ...filter.params, limit],
   };
 }
 
 export function roleQueuedSourcesStatement({
   boxScope,
   sourceIds,
+  eligibility,
   limit,
 }: {
   boxScope: BoxScope;
   sourceIds: string[];
+  eligibility: EnrichmentEligibility;
   limit: number;
 }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'q.' });
@@ -163,17 +174,27 @@ export function roleQueuedSourcesStatement({
     sql: `SELECT q.source_id AS itemId FROM json_each(?) AS ids
       JOIN enrichment_queue q ON q.source_id = ids.value
       JOIN sources s ON s.id = q.source_id
-      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
+      WHERE q.status = ?${sourceEligibilitySql({ rule: eligibility.source, prefix: 's.' })}${filter.sql}
       ORDER BY ids.key LIMIT ?`,
-    params: [JSON.stringify(sourceIds), EnrichmentStatus.Pending, ...filter.params, limit],
+    params: [JSON.stringify(sourceIds), eligibility.status, ...filter.params, limit],
   };
 }
 
-export function roleRecentSourcesStatement({ boxScope, boxId, limit }: { boxScope: BoxScope; boxId: number; limit: number }): SqlStatement {
+export function roleRecentSourcesStatement({
+  boxScope,
+  boxId,
+  sourceEligibility,
+  limit,
+}: {
+  boxScope: BoxScope;
+  boxId: number;
+  sourceEligibility: SourceEligibility;
+  limit: number;
+}): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
   return {
     sql: `SELECT s.title AS title, s.occurred_at AS occurredAt, s.ingested_at AS ingestedAt FROM sources s
-      WHERE s.box_id = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
+      WHERE s.box_id = ?${sourceEligibilitySql({ rule: sourceEligibility, prefix: 's.' })}${filter.sql}
       ORDER BY s.ingested_at DESC, s.id DESC LIMIT ?`,
     params: [boxId, ...filter.params, limit],
   };

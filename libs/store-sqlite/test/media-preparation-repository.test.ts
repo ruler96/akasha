@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MediaJobStatus, MediaPreparationStatus, MediaRenderer, type WriteOperation } from '@akasha/core';
+import {
+  mediaPreparationActivityOf,
+  MediaJobStatus,
+  MediaPreparationStatus,
+  MediaRenderer,
+  type MediaPreparationActivity,
+  type WriteOperation,
+} from '@akasha/core';
 import { registerMediaStatement } from '../src/import-statements';
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlMediaPreparationRepository } from '../src/media-preparation-repository';
@@ -150,9 +157,9 @@ describe('media preparation repository', () => {
     const database = await seeded();
     const repository = sqlMediaPreparationRepository({ database });
     await commitOf({ database, operation: repository.queueOperation({ sha256: MEDIA.sha256, at: NOW }) });
-    expect(await repository.activeCount()).toBe(0);
+    expect(await repository.activeCount({ rule: mediaPreparationActivityOf() })).toBe(0);
     await database.run({ sql: 'UPDATE media_preparations SET uploaded_bytes = 10', params: [] });
-    expect(await repository.activeCount()).toBe(1);
+    expect(await repository.activeCount({ rule: mediaPreparationActivityOf() })).toBe(1);
   });
 
   it('linkedMediaOfSource and sourcesLinkingMedia read both sides of the link', async () => {
@@ -208,7 +215,7 @@ describe('media preparation repository in a restricted box', () => {
     expect(await repository.sourcesLinkingMedia({ sha256: MEDIA.sha256 })).toEqual([RESTRICTED_SOURCE_ID]);
     expect(await repository.linkedMediaOfSource({ sourceId: RESTRICTED_SOURCE_ID })).toEqual([MEDIA.sha256]);
     expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toBeNull();
-    expect(await repository.activeCount()).toBe(0);
+    expect(await repository.activeCount({ rule: mediaPreparationActivityOf() })).toBe(0);
     expect(await repository.inProgressPreparations()).toEqual([]);
   });
 
@@ -234,7 +241,7 @@ describe('media preparation repository in a restricted box', () => {
       operation: repository.renditionOperation({ originalSha256: MEDIA.sha256, renditionSha256: RENDITION.sha256 }),
     });
     expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ status: MediaPreparationStatus.Running });
-    expect(await repository.activeCount()).toBe(1);
+    expect(await repository.activeCount({ rule: mediaPreparationActivityOf() })).toBe(1);
     expect(await repository.inProgressPreparations()).toEqual([{ sourceId: RESTRICTED_SOURCE_ID, pagesRendered: 2, pagesTotal: 9 }]);
     expect(await repository.renditionsOf({ originalSha256: MEDIA.sha256 })).toEqual([RENDITION]);
   });

@@ -46,11 +46,12 @@ export function sqlRoleReadModel({ database }: { database: SqlDatabase }): RoleR
     },
     source: ({ boxScope, sourceId }) => database.first<RoleSource>(roleSourceStatement({ boxScope, sourceId })),
     fact: ({ boxScope, factId }) => database.first<RoleFactDetail>(roleFactStatement({ boxScope, factId })),
-    pending: ({ boxScope, limit }) => database.all<RolePendingItem>(rolePendingStatement({ boxScope, limit })),
+    pending: ({ boxScope, eligibility, limit }) => database.all<RolePendingItem>(rolePendingStatement({ boxScope, eligibility, limit })),
     queueItem: ({ boxScope, sourceId }) => database.first<RoleQueueItem>(roleQueueItemStatement({ boxScope, sourceId })),
-    queuedSources: ({ boxScope, sourceIds, limit }) =>
-      database.all<RoleQueuedSource>(roleQueuedSourcesStatement({ boxScope, sourceIds, limit })),
-    recentSources: ({ boxScope, boxId, limit }) => database.all<RoleRecentSource>(roleRecentSourcesStatement({ boxScope, boxId, limit })),
+    queuedSources: ({ boxScope, sourceIds, eligibility, limit }) =>
+      database.all<RoleQueuedSource>(roleQueuedSourcesStatement({ boxScope, sourceIds, eligibility, limit })),
+    recentSources: ({ boxScope, boxId, sourceEligibility, limit }) =>
+      database.all<RoleRecentSource>(roleRecentSourcesStatement({ boxScope, boxId, sourceEligibility, limit })),
     readableSource: ({ boxScope, sourceId }) => database.first<ReadableSourceRow>(readableSourceStatement({ boxScope, sourceId })),
     sourceMedia: ({ sourceId }) => database.all<SourceMediaRow>(sourceMediaStatement({ sourceId })),
   };
