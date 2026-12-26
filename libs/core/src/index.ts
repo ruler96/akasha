@@ -197,6 +197,8 @@ export * from './byte-text';
 export * from './code-challenge';
 export * from './types/code-challenge.types';
 export * from './session-lock-port';
+export * from './file-session-lock';
+export * from './types/file-session-lock.types';
 export * from './session-authorization-port';
 export * from './authorized-session';
 export * from './session-log-port';
