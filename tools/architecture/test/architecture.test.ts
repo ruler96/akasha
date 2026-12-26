@@ -43,15 +43,19 @@ import {
   portNamesOf,
   portShadowViolationsOf,
   adapterFolderImportViolationsOf,
+  adapterBarrelImportViolationsOf,
+  barrelOriginsOf,
   processorImportViolationsOf,
   localeViolationsOf,
   userTextViolationsOf,
+  databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
   productionTestImportViolationsOf,
   promptFileViolationsOf,
   typeFileViolationsOf,
+  httpStatusConstantViolationsOf,
   localTypeFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
@@ -59,11 +63,11 @@ import {
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   testSupportViolationsOf,
-  type Violation,
   vendorNameViolationsOf,
   ratchetOwnerOf,
   vendorVocabularyViolationsOf,
 } from '../src/rules';
+import type { Violation } from '../src/types/rules.types';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
@@ -104,6 +108,18 @@ describe('deep import adapters only rule', () => {
 
   it('allows the adapters subpath of a package from an adapters folder of a tool', () => {
     expect(deepImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] })).toEqual([]);
+  });
+
+  it('allows a composition root to import a factory file of a package adapters subpath', () => {
+    const text = "import { oauthClientOf } from '@akasha/client/adapters/oauth-client';";
+    expect(
+      deepImportViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: ['tools/cli/src/cli-wiring.ts'] }),
+    ).toEqual([]);
+  });
+
+  it('flags a factory file of a package adapters subpath from tool business code', () => {
+    const text = "import { oauthClientOf } from '@akasha/client/adapters/oauth-client';";
+    expect(deepImportViolationsOf({ file: 'tools/cli/src/business.ts', text, compositionRoots: [] }).length).toBe(1);
   });
 
   it('flags the adapters subpath of a package from tool business code', () => {
@@ -175,6 +191,53 @@ describe('deep import adapters only rule', () => {
   it('ignores a .ts path passed to a command that is not a bundler', () => {
     const sourceFiles = [{ file: 'apps/media-container/e2e/tool-limits.ts', text: "await execute('git', ['show', 'e2e/planted.ts']);" }];
     expect(compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles })).toEqual([]);
+  });
+
+  it('finds the entry points of an esbuild build call, a joined path relative to its source directory', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts'), join(DOCKER_DIRECTORY, 'tcp-forwarder.ts')], bundle: true });",
+      },
+    ];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([
+      'tools/cli/docker/scenarios.ts',
+      'tools/cli/docker/tcp-forwarder.ts',
+    ]);
+  });
+
+  it('finds a string entry point of an esbuild build call relative to its package', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "build({ entryPoints: ['src/worker.ts'], bundle: true });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual(['apps/planted/src/worker.ts']);
+  });
+
+  it('finds the setup files and global setup of a vitest config, relative to its directory', () => {
+    const sourceFiles = [
+      {
+        file: 'tools/e2e/vitest.config.ts',
+        text: "export default defineConfig({ test: { setupFiles: ['./src/e2e-ports.ts'], globalSetup: './src/global-setup.ts' } });",
+      },
+    ];
+    expect(compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles })).toEqual([
+      'tools/e2e/src/e2e-ports.ts',
+      'tools/e2e/src/global-setup.ts',
+    ]);
+  });
+
+  it('lets a vitest setup file import an adapter, and not a sibling that is not a root', () => {
+    const sourceFiles = [{ file: 'tools/e2e/vitest.config.ts', text: "defineConfig({ test: { setupFiles: ['./src/e2e-ports.ts'] } });" }];
+    const compositionRoots = compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles });
+    const text = "import { wranglerDirectoryInspectionOf } from './adapters/wrangler-directory-inspection';";
+    expect(adapterFolderImportViolationsOf({ file: 'tools/e2e/src/e2e-ports.ts', text, compositionRoots })).toEqual([]);
+    expect(adapterFolderImportViolationsOf({ file: 'tools/e2e/src/server.ts', text, compositionRoots }).length).toBe(1);
+  });
+
+  it('ignores a property named entryPoints that is not an array of entries', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "configure({ entryPoints: planted, label: 'src/worker.ts' });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([]);
   });
 
   it('finds the entry points of a package from its scripts, bin and main, and of a wrangler config from its main', () => {
@@ -1089,6 +1152,23 @@ describe('composition roots come from entry points only', () => {
   });
 });
 
+describe('composition root factories', () => {
+  const FACTORY_WIRING = 'export function cliOauthPortsOf() { return { oauthClient: oauthClientOf() }; }';
+  const COMPOSITION_ROOTS = ['tools/cli/src/cli-wiring.ts'];
+
+  it('counts a factory file of a package adapters subpath as an adapter call', () => {
+    const text = `import { oauthClientOf } from '@akasha/client/adapters/oauth-client';
+${FACTORY_WIRING}`;
+    expect(rootContentViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: COMPOSITION_ROOTS })).toEqual([]);
+  });
+
+  it('does not count a factory imported from the package barrel as an adapter call', () => {
+    const text = `import { oauthClientOf } from '@akasha/client';
+${FACTORY_WIRING}`;
+    expect(rootContentViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: COMPOSITION_ROOTS }).length).toBe(1);
+  });
+});
+
 describe('composition root content', () => {
   it('flags a function, an enum, a value or a plain class exported from a root', () => {
     expect(
@@ -1213,6 +1293,15 @@ describe('user-facing text in the command line', () => {
       userTextViolationsOf({ file: 'tools/cli/src/progress.ts', text: 'const label = `${count} files are seen`;' }).length,
     ).toBeGreaterThan(0);
     expect(userTextViolationsOf({ file: 'tools/cli/src/constants.ts', text: "export const USAGE = 'usage: akasha whoami';" }).length).toBe(
+      1,
+    );
+  });
+
+  it('does not count an SQL statement literal as user text, and still counts prose that starts with a capital', () => {
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/adapters/observability-adapter.ts', text: "const sql = 'SELECT * FROM spans';" }),
+    ).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/setup-command.ts', text: "const label = 'Select a box to continue';" }).length).toBe(
       1,
     );
   });
@@ -1381,6 +1470,13 @@ describe('adapter files', () => {
         adapterDirectories: ADAPTER_DIRECTORIES,
       }).length,
     ).toBe(1);
+  });
+
+  it('lets a package entry in an adapters folder re-export its adapters without declaring a runtime export', () => {
+    const file = 'apps/server/src/adapters/client-adapters.ts';
+    const text = "export { oauthClientOf } from './oauth-client';";
+    expect(adapterFileViolationsOf({ file, text, adapterDirectories: ADAPTER_DIRECTORIES, packageEntries: [file] })).toEqual([]);
+    expect(adapterFileViolationsOf({ file, text, adapterDirectories: ADAPTER_DIRECTORIES }).length).toBe(1);
   });
 
   it('skips the test files of an adapters folder', () => {
@@ -1773,8 +1869,29 @@ describe('port shadow rule', () => {
 });
 
 describe('adapter folder import rule', () => {
+  it('allows an adapters folder module imported from an esbuild entry point, but not from another file of the same folder', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts')], bundle: true });",
+      },
+    ];
+    const compositionRoots = compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles });
+    const text = "import { nodeEnvironmentOf } from '../src/adapters/node-adapters';";
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/scenarios.ts', text, compositionRoots })).toEqual([]);
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/groups.ts', text, compositionRoots }).length).toBe(1);
+  });
+
   it('flags a module of an adapters folder imported from business code, whatever its name', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('flags a types file of an adapters folder imported from business code', () => {
+    const text = "import type { OwnerRow } from './adapters/types/d1-directory-store.types';";
     expect(
       adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
     ).toBe(1);
@@ -1968,6 +2085,30 @@ describe('statement import rule', () => {
   it('allows an app to import a repository factory or an operation from the store', () => {
     const text = "import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';";
     expect(statementImportViolationsOf({ file: 'apps/server/test/planted.ts', text })).toEqual([]);
+  });
+
+  it('allows an adapter to import a statement type, since it implements the port', () => {
+    const text = "import type { SqlStatement } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/src/adapters/d1-sql-database.ts', text })).toEqual([]);
+  });
+
+  it('allows an adapter to import a statement type written with the type keyword', () => {
+    const text = "import { type SqlStatement } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/scripts/adapters/rehearsal-files-adapters.ts', text })).toEqual([]);
+  });
+
+  it('refuses an adapter that imports a statement builder as a value', () => {
+    const text = "import { intakeStatements } from '@akasha/store-sqlite';";
+    expect(
+      statementImportViolationsOf({ file: 'apps/server/src/adapters/durable-sql-database.ts', text }).map(({ detail }) => detail),
+    ).toEqual(['@akasha/store-sqlite intakeStatements']);
+  });
+
+  it('refuses a statement type imported outside an adapter', () => {
+    const text = "import type { SqlStatement } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/src/brain-core.ts', text }).map(({ detail }) => detail)).toEqual([
+      '@akasha/store-sqlite SqlStatement',
+    ]);
   });
 
   it('does not check libs, which own the statements', () => {
@@ -2342,6 +2483,7 @@ describe('adapter placement rule', () => {
 
   it('allows an adapter-named file inside an adapters folder, and its unit test', () => {
     expect(adapterPlacementViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts' })).toEqual([]);
+    expect(adapterPlacementViolationsOf({ file: 'apps/server/src/adapters/types/planted-adapter.types.ts' })).toEqual([]);
     expect(adapterPlacementViolationsOf({ file: 'apps/server/test/adapters/planted-adapter.test.ts' })).toEqual([]);
   });
 
@@ -2825,6 +2967,22 @@ describe('type file rule', () => {
     expect(violations).toEqual([]);
   });
 
+  it('accepts a types file in the types folder of an adapters folder', () => {
+    const violations = typeFileViolationsOf({
+      file: 'apps/server/src/adapters/types/d1-directory-store.types.ts',
+      text: 'export type OwnerRow = { id: string };',
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a types file loose in an adapters folder', () => {
+    const violations = typeFileViolationsOf({
+      file: 'apps/server/src/adapters/d1-directory-store.types.ts',
+      text: 'export type OwnerRow = { id: string };',
+    });
+    expect(violations.length).toBe(1);
+  });
+
   it('flags a types file outside a types folder', () => {
     const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.types.ts', text: 'export type Planted = { id: string };' });
     expect(violations.length).toBe(1);
@@ -3271,6 +3429,152 @@ describe('prompt content in adapters comes from a port parameter', () => {
   });
 });
 
+describe('adapter barrel import', () => {
+  const CLIENT_BARREL = 'libs/client/src/index.ts';
+  const CLIENT_ADAPTER = 'libs/client/src/adapters/oauth-client.ts';
+  const CLIENT_CONSTANTS = 'libs/client/src/constants.ts';
+  const origins = barrelOriginsOf({
+    sources: [
+      { file: CLIENT_BARREL, text: "export * from './adapters/oauth-client';\nexport { EnvironmentVariable } from './constants';" },
+      { file: CLIENT_ADAPTER, text: 'export function oauthClientOf() {}' },
+      { file: CLIENT_CONSTANTS, text: 'export enum EnvironmentVariable { Url = "url" }' },
+    ],
+    manifests: [{ file: 'libs/client/package.json', text: '{"name":"@akasha/client"}' }],
+  });
+
+  it('resolves a barrel name to the file it is defined in, through star and named re-exports', () => {
+    expect(origins.get('@akasha/client')?.get('oauthClientOf')).toBe(CLIENT_ADAPTER);
+    expect(origins.get('@akasha/client')?.get('EnvironmentVariable')).toBe(CLIENT_CONSTANTS);
+  });
+
+  it('flags a library or app importing an adapter name through another package barrel', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'tools/cli/src/session.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows type-only imports and names that are not defined in an adapters folder', () => {
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/session.ts',
+        text: "import type { oauthClientOf } from '@akasha/client';",
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/session.ts',
+        text: "import { EnvironmentVariable } from '@akasha/client';",
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows an end-to-end test, which wires the real pieces together', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/e2e/src/cli-session.e2e.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows the composition root, the same package, and a test helper under test/', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'apps/server/src/index.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'libs/client/src/planted.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'tools/cli/test/helper.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+  });
+
+  it('allows a test with the same name as the adapter, and counts any other test', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/oauth-client.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/login-command.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows an esbuild entry point to import the adapter through the barrel, and counts a sibling of it', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts')], bundle: true });",
+      },
+    ];
+    const compositionRoots = compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles });
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(adapterBarrelImportViolationsOf({ file: 'tools/cli/docker/scenarios.ts', text, origins, compositionRoots })).toEqual([]);
+    expect(adapterBarrelImportViolationsOf({ file: 'tools/cli/docker/groups.ts', text, origins, compositionRoots }).length).toBe(1);
+  });
+});
+
+describe('http status constant rule', () => {
+  const SOURCE = 'apps/server/src/planted.ts';
+  const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number =>
+    httpStatusConstantViolationsOf({ file, text }).length;
+
+  it('counts a local constant named with STATUS whose value is an HTTP status code', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_MILLISECONDS = 500;' })).toBe(1);
+  });
+
+  it('counts a local constant named with HTTP_ whose value is an HTTP status code', () => {
+    expect(countedOf({ text: 'const HTTP_CREATED_CODE = 201;' })).toBe(1);
+  });
+
+  it('counts an exported status constant', () => {
+    expect(countedOf({ text: 'export const MAX_STATUS_POLLS = 200;' })).toBe(1);
+  });
+
+  it('counts a status constant in a test file', () => {
+    expect(countedOf({ file: 'apps/server/test/planted.test.ts', text: 'const MAX_STATUS_POLLS = 200;' })).toBe(1);
+  });
+
+  it('does not count a constant whose value is outside the HTTP status range', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_ATTEMPTS = 1800;' })).toBe(0);
+  });
+
+  it('does not count a constant whose name has neither STATUS nor HTTP_', () => {
+    expect(countedOf({ text: 'const POLL_ATTEMPTS = 120;' })).toBe(0);
+  });
+
+  it('does not count a let binding', () => {
+    expect(countedOf({ text: 'let STATUS_POLL_ATTEMPTS = 120;' })).toBe(0);
+  });
+
+  it('does not count a constant that is computed rather than a literal', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_ATTEMPTS = BASE_ATTEMPTS * 2;' })).toBe(0);
+  });
+
+  it('does not count the constants file of libs/core, where the status codes are defined', () => {
+    expect(countedOf({ file: 'libs/core/src/constants.ts', text: 'export const HTTP_OK_STATUS_CODE = 200;' })).toBe(0);
+  });
+});
+
 describe('local type file rule', () => {
   const SOURCE = 'libs/core/src/planted.ts';
   const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number => localTypeFileViolationsOf({ file, text }).length;
@@ -3361,5 +3665,93 @@ describe('local type file rule', () => {
 
   it('exempts a test file', () => {
     expect(countedOf({ file: 'libs/core/src/planted.test.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+});
+
+describe('database access rule', () => {
+  const FILE = 'apps/server/src/planted.ts';
+  const ROOT = 'apps/server/src/main.ts';
+  const ADAPTER_PACKAGE = 'libs/store-sqlite';
+  const violationsOf = ({
+    file = FILE,
+    text,
+    compositionRoots = [],
+    adapterDirectories = [],
+  }: {
+    file?: string;
+    text: string;
+    compositionRoots?: string[];
+    adapterDirectories?: string[];
+  }) => databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots });
+
+  it('flags an SQL statement literal outside an adapter', () => {
+    expect(violationsOf({ text: "const sql = 'SELECT id FROM boxes';" })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'SELECT' },
+    ]);
+    expect(violationsOf({ text: 'const sql = `INSERT INTO boxes ${columns}`;' }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'DELETE FROM facts';" }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'UPDATE facts SET status = ?';" }).length).toBe(1);
+    expect(violationsOf({ text: 'const sql = `id IN (SELECT id FROM sources)`;' }).length).toBe(1);
+  });
+
+  it('flags a database type or API reference outside an adapter', () => {
+    expect(violationsOf({ text: 'function open(database: D1Database): void {}' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'D1Database' },
+    ]);
+    expect(violationsOf({ text: 'const storage = object.storage.sql;' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: '.storage.sql' },
+    ]);
+  });
+
+  it('does not count a prepare call as database access', () => {
+    expect(violationsOf({ text: 'const statement = ports.prepare(query);' })).toEqual([]);
+  });
+
+  it('lets a composition root name the binding type but not query', () => {
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const database: D1Database = env.DB;' })).toEqual([]);
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: "const sql = 'SELECT 1';" }).length).toBe(1);
+  });
+
+  it('exempts adapter folders and libs adapter packages', () => {
+    expect(violationsOf({ file: 'apps/server/src/adapters/d1.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+    expect(
+      violationsOf({ file: `${ADAPTER_PACKAGE}/src/boxes.ts`, adapterDirectories: [ADAPTER_PACKAGE], text: "const sql = 'SELECT 1';" }),
+    ).toEqual([]);
+  });
+
+  it('does not exempt an app package that holds the adapter role', () => {
+    expect(
+      violationsOf({ file: 'apps/server/scripts/cutover.ts', adapterDirectories: ['apps/server'], text: "const sql = 'SELECT 1';" }).length,
+    ).toBe(1);
+  });
+
+  it('ignores imports and ordinary words', () => {
+    expect(violationsOf({ text: "import type { SqlDatabase } from '@akasha/core';" })).toEqual([]);
+    expect(violationsOf({ text: "const label = 'Select a box';" })).toEqual([]);
+  });
+});
+
+describe('composition root wiring', () => {
+  const ROOT_FILE = 'tools/planted/src/ports.ts';
+  const ADAPTER_IMPORT = "import { wranglerOf } from './adapters/wrangler';";
+
+  it('does not count a root function that only returns adapter factory calls and parameters', () => {
+    const text = `${ADAPTER_IMPORT}\nexport function portsOf({ directory }: { directory: string }) {\n  return { inspection: wranglerOf({ directory }), directory };\n}\n`;
+    expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] })).toEqual([]);
+  });
+
+  it('does not count an arrow root that only returns adapter factory calls', () => {
+    const text = `${ADAPTER_IMPORT}\nexport const portsOf = ({ directory }: { directory: string }) => ({ inspection: wranglerOf({ directory }) });\n`;
+    expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] })).toEqual([]);
+  });
+
+  it('counts a root function with a branch as domain logic', () => {
+    const text = `${ADAPTER_IMPORT}\nexport function portsOf({ directory }: { directory: string }) {\n  if (directory === '') return {};\n  return { inspection: wranglerOf({ directory }) };\n}\n`;
+    expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] }).length).toBe(1);
+  });
+
+  it('counts a root function that calls a business function as domain logic', () => {
+    const text = `${ADAPTER_IMPORT}\nexport function portsOf({ directory }: { directory: string }) {\n  return { total: calculateTotal({ directory }) };\n}\n`;
+    expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] }).length).toBe(1);
   });
 });

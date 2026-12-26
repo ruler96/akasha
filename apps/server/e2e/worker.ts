@@ -7,6 +7,7 @@ import { BrainCore } from '../src/brain-core';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { markerTextExtractorOf } from './adapters/marker-text-extractor';
 import { routedResponseOf } from './rows-route';
+import type { E2eEnv } from './types/worker.types';
 
 export * from '../src/index';
 
@@ -23,11 +24,9 @@ export class BrainStore extends DurableBrainStore {
     const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
     const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause });
     super(state, env, {
-      exposeSqlErrorCause,
-      brainOf: ({ runtime, database }) =>
+      brainOf: ({ runtime }) =>
         new BrainCore({
           runtime,
-          database,
           dependencies: {
             ...production,
             mediaAlarm: { extractor: markerTextExtractorOf(), port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }) },
@@ -45,8 +44,6 @@ export class BrainStore extends DurableBrainStore {
     }).all<Record<string, unknown>>({ sql, params });
   }
 }
-
-type E2eEnv = Omit<Cloudflare.Env, 'BRAIN'> & { BRAIN: DurableObjectNamespace<BrainStore> };
 
 export default {
   fetch(request: Request, env: E2eEnv, context: ExecutionContext): Promise<Response> {

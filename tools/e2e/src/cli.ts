@@ -30,6 +30,11 @@ export function hasKeychainItem({ keychainService }: { keychainService: string }
   return status !== KEYCHAIN_ITEM_NOT_FOUND_STATUS;
 }
 
+export function readKeychainSecret({ keychainService }: { keychainService: string }): string {
+  const { stdout } = spawnSync(SECURITY_PROGRAM, ['find-generic-password', '-s', keychainService, '-w'], { encoding: 'utf8' });
+  return stdout.trim();
+}
+
 export function deleteKeychainItems({ keychainService }: { keychainService: string }): void {
   spawnSync(SECURITY_PROGRAM, ['delete-generic-password', '-s', keychainService], { stdio: 'ignore' });
 }

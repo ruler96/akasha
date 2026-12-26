@@ -1,9 +1,10 @@
 import type { JudgedChunk, ChunkRunOutcome } from './types/chunk-judgment-run.types';
 import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind';
-import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgmentRepository } from './chunk-judgment';
+import { ChunkJudgmentStage, effectiveKindsOf } from './chunk-judgment';
+import type { ChunkJudgmentRepository } from './chunk-judgment-port';
 import type { ChunkJudgment } from './types/chunk-judgment.types';
 import { redactedTextOf, screenedEdgesOf, splitWindowOf, textWindowsOf } from './edge-extraction';
-import type { ProposedEdge } from './types/edge-extraction.types';
+
 import { EDGE_SPLIT_MAX_DEPTH } from './constants';
 import { chunkEdgePromptOf, chunkKindPromptOf } from './prompts/edge-extraction.prompt';
 import { CHUNK_EDGE_RESPONSE_JSON_SCHEMA, CHUNK_KIND_RESPONSE_JSON_SCHEMA } from './edge-response-json-schemas';
@@ -15,19 +16,15 @@ import {
   type ChunkJudgmentIdentity,
   type ChunkKindJudge,
   type EdgeExtractionFailure,
-  type EdgeRejection,
 } from './edge-extractor-port';
 import type { VerificationLanguage } from './verification-language';
+import type { ChunkCandidate, ChunkJudgmentStep, ScreenedWindow } from './types/chunk-judgment-run.types';
 
 export enum ChunkRunStatus {
   Judged = 'Judged',
   JudgedSkipped = 'JudgedSkipped',
   Failed = 'Failed',
 }
-
-type ChunkCandidate = { windowIndex: number; window: string; windowSha256: string };
-
-type ChunkJudgmentStep = { judgment: ChunkJudgment; edges: ProposedEdge[]; rejections: EdgeRejection[]; costUsd: number; isNew: boolean };
 
 type ChunkStep = ChunkJudgmentStep | EdgeExtractionFailure;
 
@@ -49,8 +46,6 @@ function costOf({ steps }: { steps: { costUsd: number | null }[] }): number | nu
 function totalCostOf({ steps }: { steps: { costUsd: number }[] }): number {
   return steps.reduce((total, step) => total + step.costUsd, 0);
 }
-
-type ScreenedWindow = { kind: ChunkKind; edges: ProposedEdge[]; rejections: EdgeRejection[]; costUsd: number };
 
 function judgedChunksOf({ extractionSteps }: { extractionSteps: ChunkStep[] }): JudgedChunk[] {
   return extractionSteps

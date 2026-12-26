@@ -10,12 +10,14 @@ import {
   RESTORE_TEXT_PART_TOO_LARGE_MESSAGE,
 } from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
-import { ExportRecordKind, isHighSurrogate, largestFittingEnd } from './export-records';
+import { ExportRecordKind, isHighSurrogate } from './export-records';
 import type { ExportRecord, ExportTextPart } from './types/export-records.types';
 import { CommitmentStatus, FactStatus } from './graph-enums';
-import { recordSha256Of, type RecordDigestPort } from './record-digest';
+import { recordSha256Of } from './record-digest';
+import type { RecordDigestPort } from './record-digest-port';
 import type { AnyRestoreRecord } from './types/restore-records.types';
 import { restoreOrdered } from './restore-references';
+import type { LongestText } from './types/export-records.types';
 
 const nullableText = z.string().nullable();
 
@@ -244,8 +246,6 @@ export async function restoreBatchesOf<Item extends AnyRestoreRecord>({
   );
   return batchesOf({ items: partsOfRecords.flat(), maxItems: maxRecords });
 }
-
-type LongestText = { field: string; text: string };
 
 function longestTextOf<Item extends AnyRestoreRecord>({ record }: { record: Item }): LongestText | null {
   const texts = Object.entries(record).flatMap(([field, value]) =>

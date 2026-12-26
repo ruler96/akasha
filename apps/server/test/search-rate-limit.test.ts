@@ -1,6 +1,6 @@
 import { AgentRole, SEARCH_RATE_LIMIT, SEARCH_RATE_WINDOW_MS, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { primaryOwner } from './owners';
 import { callTool, obtainToken, toolError } from './client';
 import { embedEverySource } from './seed';
@@ -14,7 +14,7 @@ describe('search is rate limited per owner', () => {
   it(
     'refuses a search once the owner has used the window, because each new question costs an embedding call',
     async () => {
-      await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
+      await withBrainPorts({ owner: primaryOwner(), work: (ports) => embedEverySource({ ...ports, embedder: HASHING_EMBEDDER }) });
       const { access_token: token } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
       const questions = Array.from({ length: SEARCH_RATE_LIMIT }, (_, index) => `question ${index}`);
       await questions.reduce(async (previous, question) => {

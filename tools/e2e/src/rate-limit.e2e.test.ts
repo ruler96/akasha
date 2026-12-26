@@ -2,14 +2,13 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { HTTP_SERVICE_UNAVAILABLE_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { migrateDatabase, AiMode, startServer } from './server';
 import type { RunningServer } from './types/server.types';
 
 const TOKEN_ROUTE = '/token';
 const FLOOD_ATTEMPTS = 80;
-const STATUS_TOO_MANY_REQUESTS = 429;
-const STATUS_SERVICE_UNAVAILABLE = 503;
 const SERVER_LOG_TAIL_LINES = 60;
 const JUNK_FORM = 'grant_type=refresh_token&refresh_token=junk';
 
@@ -51,7 +50,7 @@ describe('the token route under a real rate limiter', () => {
     );
     const statuses = attempts.map(({ status }) => status);
     const diagnosis = await diagnosisOf({ attempts, logPath: server.logPath });
-    expect(statuses, diagnosis).toContain(STATUS_TOO_MANY_REQUESTS);
-    expect(statuses, diagnosis).not.toContain(STATUS_SERVICE_UNAVAILABLE);
+    expect(statuses, diagnosis).toContain(HTTP_TOO_MANY_REQUESTS_STATUS_CODE);
+    expect(statuses, diagnosis).not.toContain(HTTP_SERVICE_UNAVAILABLE_STATUS_CODE);
   });
 });

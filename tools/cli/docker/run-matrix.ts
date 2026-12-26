@@ -1,40 +1,17 @@
-import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
 import { nodeFetcher, nodePauseOf } from '../src/adapters/node-adapters';
+import { observabilityOf } from '../src/adapters/observability-adapter';
 import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
-import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
+import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState } from '../src/scenario-groups';
+import type { CheckResult } from '../src/types/scenario-groups.types';
+import type { Faults, GroupResult, GroupRun, MatrixImage, RealServer } from '../src/types/run-matrix.types';
 import { DEFAULT_LOCALE } from '@akasha/core';
-
-type Faults = {
-  rateLimitedCalls: number;
-  retryAfter: string;
-  delayMilliseconds: number;
-  failPartOnce: string;
-  expireAfterBatches: string;
-  nonJson: string;
-  dropImportBatch: string;
-  largeMediaBytes: string;
-  corruptMedia: string;
-};
-
-type GroupRun = { group: ScenarioGroup; faults: Faults; isMemoryConstrained?: boolean };
-
-type MatrixImage = {
-  label: string;
-  base: string;
-  platform: string | null;
-  prepare: string;
-  tools: string;
-  toolState: ToolState;
-  groups: GroupRun[];
-};
-
-type GroupResult = { image: string; group: ScenarioGroup; checks: CheckResult[]; problem: string | null };
 
 const DOCKER_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const CLI_DIRECTORY = resolve(DOCKER_DIRECTORY, '..');
@@ -48,8 +25,6 @@ const RESULTS_PATH = join(BUILD_DIRECTORY, 'matrix-results.json');
 const SERVER_DIRECTORY = resolve(CLI_DIRECTORY, '..', '..', 'apps', 'server');
 const REAL_DEV_PORT = 8790;
 const OBSERVABILITY_ORIGIN = `http://127.0.0.1:${REAL_DEV_PORT}`;
-const OBSERVABILITY_QUERY_PATH = '/cdn-cgi/local/explorer/api/local/observability/query';
-const OBSERVABILITY_QUERIES = ['SELECT * FROM spans', 'SELECT * FROM logs'];
 const REAL_PROXY_PORT = 8787;
 const REAL_ORIGIN = `http://localhost:${REAL_PROXY_PORT}`;
 const REAL_TARGET_HOST = 'host.docker.internal';
@@ -61,7 +36,6 @@ const REAL_PROXY_NAME_PREFIX = 'akasha-real-proxy';
 const REAL_PERSIST_PREFIX = 'real-persist-';
 const EMPTY_OUTPUT = '';
 
-type RealServer = { child: ChildProcess; persistDirectory: string; output: () => string };
 const RUN_IDENTIFIER = `${process.pid}`;
 const NETWORK_NAME = `akasha-matrix-${RUN_IDENTIFIER}`;
 const SIDECAR_NAME = `akasha-fake-${RUN_IDENTIFIER}`;
@@ -503,25 +477,11 @@ async function waitForRealServer({ realServer }: { realServer: RealServer }): Pr
   if (!isReady) throw new Error(`wrangler dev did not start: ${realServer.output().slice(-1000)}`);
 }
 
-async function observabilityDumpOf(): Promise<string> {
-  const dumps = await Promise.all(
-    OBSERVABILITY_QUERIES.map(async (sql) => {
-      const response = await nodeFetcher()(`${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sql }),
-      });
-      return `${sql}\n${await response.text()}`;
-    }),
-  );
-  return dumps.join('\n\n');
-}
-
 async function stopRealServer({ realServer }: { realServer: RealServer }): Promise<void> {
   try {
-    const dump = await observabilityDumpOf().catch(
-      (error: unknown) => `observability dump failed: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    const dump = await observabilityOf({ origin: OBSERVABILITY_ORIGIN, fetcher: nodeFetcher() })
+      .dump()
+      .catch((error: unknown) => `observability dump failed: ${error instanceof Error ? error.message : String(error)}`);
     writeFileSync(REAL_SERVER_LOG, `${realServer.output()}\n${dump}\n`);
   } finally {
     realServer.child.kill();
