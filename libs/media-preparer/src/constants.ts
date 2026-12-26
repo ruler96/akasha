@@ -13,18 +13,10 @@ export const IMAGE_SIZE_PATTERN = /^(\d+) (\d+)/;
 export const BAND_NAME_PREFIX = 'band-';
 export const BAND_NAME_DIGITS = 2;
 export const BAND_IDENTIFY_FORMAT = '%w %h';
-export const SPEECH_CHUNK_SECONDS = 10 * 60;
-export const SPEECH_SAMPLE_RATE = 16_000;
-export const SPEECH_BITRATE = '32k';
-export const SPEECH_CHANNELS = 1;
-export const SPEECH_CHUNK_NAME_PATTERN = 'speech-%03d.mp3';
 export const VIDEO_MIME_PREFIX = 'video/';
-export const PDF_RENDER_DPI = 150;
 export const PDF_TEXT_FILE_NAME = 'text.txt';
-export const PDF_TEXT_ENCODING = 'UTF-8';
 export const PDF_TEXT_READ_ENCODING = 'utf8';
 export const PDF_PAGE_BREAK = '\f';
-export const PDF_SINGLE_FILE_FLAG = '-singlefile';
 export const PDF_TEXT_PART_NAME_PREFIX = 'text-part';
 export const ARCHIVE_MAX_ENTRIES = 1000;
 export const ARCHIVE_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
@@ -41,25 +33,18 @@ export const MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS = 300;
 export const NO_AUDIO_STREAM_REASON = 'no audio stream';
 export const NO_AUDIO_OR_VIDEO_STREAM_REASON = 'no audio or video stream';
 export const NO_PAGES_RENDERED_REASON = 'no pages rendered';
+export const NO_IMAGE_SIZE_FITS_REASON = 'no size fits the image limit';
 export const NO_PAGE_COUNT_REASON = 'no page count';
 export const PDF_PAGE_COUNT_PATTERN = /^Pages:\s+(\d+)$/mu;
-export const VIDEO_STREAM_SELECTOR = 'v';
 export const PDF_PAGE_NAME_PREFIX = 'page';
 export const PDF_SCANNED_PAGE_NAME_PREFIX = 'scanned-page';
 export const JPEG_NAME = 'converted.jpg';
-export const KEYFRAME_MAX_WIDTH = 1280;
 export const KEYFRAME_NAME_PREFIX = 'frame';
 export const KEYFRAME_NAME_DIGITS = 3;
-export const KEYFRAME_QUALITY = 4;
 export const SPEECH_NAME_PREFIX = 'speech-';
-export const FFPROBE_FLAGS = ['-v', 'error'];
-export const VIDEO_DURATION_PROBE_ENTRY = 'stream=duration';
-export const STREAM_PROBE_ENTRY = 'stream=index';
-export const CSV_VALUE_ONLY = 'csv=p=0';
 export const SUCCESS_STATUS = 0;
 export const COMMAND_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
 export const COMMAND_KILL_GRACE_MILLISECONDS = 1_000;
-export const LOCAL_PROTOCOL_FLAGS = ['-protocol_whitelist', 'file'];
 export const TRANSPORT_PACKET_BYTES = 188;
 export const TRANSPORT_PACKETS_CHECKED = 3;
 export const SIGNATURE_READ_BYTES = TRANSPORT_PACKET_BYTES * (TRANSPORT_PACKETS_CHECKED - 1) + 1;
@@ -67,6 +52,38 @@ export const MEDIA_TYPE_CHECK_TOOL = 'media type check';
 export const MEDIA_TYPE_CHECK_REASON_PREFIX = 'the bytes are not';
 
 export const GIF_MAX_FRAMES = 12;
-export const GIF_FRAME_COUNT_PROBE_ENTRY = 'stream=nb_read_frames';
 export const GIF_FRAMES_READ_NOTE_SUFFIX = 'frames read';
-export const FILE_NAME_SORT_LOCALE = 'en';
+
+export enum RenditionStepKind {
+  SpeechChunks = 'speech-chunks',
+  Keyframe = 'keyframe',
+  GifFrames = 'gif-frames',
+  PdfPages = 'pdf-pages',
+  PdfText = 'pdf-text',
+  ScannedPage = 'scanned-page',
+}
+
+export enum ProbeKind {
+  Audio = 'audio',
+  Video = 'video',
+  DurationSeconds = 'duration-seconds',
+  GifFrameCount = 'gif-frame-count',
+  PdfPageCount = 'pdf-page-count',
+}
+
+export enum RefusalKind {
+  NoAudioOrVideo = 'no-audio-or-video',
+  NoAudio = 'no-audio',
+  NoPagesRendered = 'no-pages-rendered',
+  NoTextPagesRendered = 'no-text-pages-rendered',
+  TextOverCeiling = 'text-over-ceiling',
+  NoImageSizeFits = 'no-image-size-fits',
+}
+
+export enum ArchiveSkipReason {
+  UnsafePath = 'unsafe_path',
+  Symlink = 'symlink',
+  UnsupportedMethod = 'unsupported_method',
+  CorruptEntry = 'corrupt_entry',
+  UnsupportedType = 'unsupported_type',
+}

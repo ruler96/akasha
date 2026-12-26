@@ -120,12 +120,6 @@
     "count": 3
   },
   {
-    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 5
-  },
-  {
     "file": "libs/media-preparer/src/adapters/media-tool.ts",
     "rule": "adapter-core-import",
     "owner": "P",
