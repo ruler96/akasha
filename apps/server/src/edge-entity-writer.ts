@@ -1,6 +1,5 @@
 import {
   AgentRole,
-  EDGE_ENTITY_SIMILARITY_THRESHOLD,
   EDGE_CONFIDENCE_BY_KIND,
   EntityRole,
   ValidFromOrigin,
@@ -23,7 +22,6 @@ import {
   type Embedder,
   type EntityCandidate,
   type EntityRepository,
-  type EntityReference,
   type GrantScope,
   type ProposedEdge,
   type AuditLog,
@@ -37,20 +35,15 @@ import {
   type EntityRequest,
   boxScopeOf,
 } from '@akasha/core';
-import { type EdgeWriter, type EdgeChunk } from './types/chunk-edge-runner.types';
+import { type EdgeWriter } from './types/chunk-edge-runner.types';
 import { chunkEdgeOperationsOf } from './edge-origin-operations';
 import { attachEntityNameOperation, ensureEntities, nameDecisionOf, targetOfName, visibleNamesOf } from './entities';
 import { todayIsoDate } from './time';
+import type { EndpointResolution, EdgeValidity } from './types/edge-entity-writer.types';
 
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
 const EMBEDDING_FAILED_MESSAGE = 'the embedder failed while comparing entity names';
 const SOURCE_PLACEMENT_MISSING_MESSAGE = 'the source of the edges is not in the brain';
-
-type EndpointResolution = {
-  reference: EntityReference;
-  operations: WriteOperation[];
-  mergeCandidates: { entityId: number; similarity: number }[];
-};
 
 function tokensOf({ name }: { name: string }): string[] {
   return normalizeText({ text: name })
@@ -172,8 +165,6 @@ async function resolveEndpoint({
       : [];
   return { reference: target.reference, operations: ensured.operations, mergeCandidates };
 }
-
-type EdgeValidity = { validFrom: string; origin: ValidFromOrigin };
 
 function validityOf({ edge, sourceDate, today }: { edge: ProposedEdge; sourceDate: string | null; today: string }): EdgeValidity {
   if (edge.validFrom !== null) return { validFrom: edge.validFrom, origin: ValidFromOrigin.Stated };

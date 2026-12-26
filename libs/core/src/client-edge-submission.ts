@@ -6,6 +6,7 @@ import { screenedEdgesOf } from './edge-extraction';
 import { acceptedEdgesOf } from './edge-response';
 import { EdgeRejectionReason, mergeRejectionsOf } from './edge-extractor-port';
 import { EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES } from './constants';
+import type { PairedWindow } from './types/client-edge-submission.types';
 
 export enum SubmissionStatus {
   Accepted = 'Accepted',
@@ -19,8 +20,6 @@ export enum SubmissionRefusal {
   IgnoredKindWithEdges = 'A window of an ignored kind takes no edges',
   AllEdgesUngrounded = 'Every edge of the submission is ungrounded in its window, so nothing is saved',
 }
-
-type PairedWindow = { window: SubmissionWindow; submission: SubmittedWindow; isVisible: boolean };
 
 function isVisibleOf({ kind, text, ignoredKinds }: { kind: ChunkKind; text: string; ignoredKinds: ChunkKind[] }): boolean {
   const kinds = effectiveKindsOf({ judgment: { kind, injectionSignal: injectionSignalOf({ text }) } });

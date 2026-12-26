@@ -29,10 +29,9 @@ import type { OwnerTimeZone } from './owner-time-zone-port';
 import { SpendCapReachedError } from './spend-ledger';
 import type { EmbeddedChunkVector, EmbeddingBackfill, UnembeddedSource } from './embedding-backfill-port';
 import type { IndexedChunk, VectorIndex } from './vector-index-port';
+import type { ChunkToStore, ClockDeadline, EmbeddedChunk } from './types/source-vectors.types';
 
 class EmbeddingFailedError extends Error {}
-
-type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
 
 export function invalidateChunkCache({ cache }: { cache: SourceVectorCache }): void {
   cache.generation += 1;
@@ -86,13 +85,11 @@ function failureBackoffMillisecondsOf({ attempts }: { attempts: number }): numbe
   return Math.min(EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS * 2 ** attempts, EMBEDDING_FAILURE_BACKOFF_MAX_MILLISECONDS);
 }
 
-type Deadline = { at: number; clock: Clock };
-
-function deadlineOf({ clock, budgetMilliseconds }: { clock: Clock; budgetMilliseconds: number }): Deadline {
+function deadlineOf({ clock, budgetMilliseconds }: { clock: Clock; budgetMilliseconds: number }): ClockDeadline {
   return { at: clock.now() + budgetMilliseconds, clock };
 }
 
-function assertWithinDeadline({ deadline }: { deadline: Deadline }): void {
+function assertWithinDeadline({ deadline }: { deadline: ClockDeadline }): void {
   if (deadline.clock.now() >= deadline.at) throw new Error(VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE);
 }
 
@@ -107,7 +104,7 @@ async function loadPagesInto({
   model: string;
   chunks: ChunkVectorCache;
   afterChunkId: string;
-  deadline: Deadline;
+  deadline: ClockDeadline;
 }): Promise<void> {
   assertWithinDeadline({ deadline });
   const page = await vectorIndex.chunkPage({ model, afterChunkId });
@@ -140,7 +137,7 @@ async function loadChunkCache({
   fingerprint: string;
   count: number;
   dimensions: number;
-  deadline: Deadline;
+  deadline: ClockDeadline;
 }): Promise<ChunkVectorCache> {
   const generation = cache.generation;
   const chunks: ChunkVectorCache = {
@@ -169,7 +166,7 @@ async function chunkCacheOf({
   model: string;
   dimensions: number;
   cacheByteBudget: number;
-  deadline: Deadline;
+  deadline: ClockDeadline;
 }): Promise<ChunkVectorCache | null> {
   const { count, newest, total } = await vectorIndex.fingerprint({ model });
   const key = `${model}:${count}:${newest}:${total}`;
@@ -201,7 +198,7 @@ async function scoreCachedChunks({
   query: Int8Array;
   chunks: ChunkVectorCache;
   bestBySource: Map<string, number>;
-  deadline: Deadline;
+  deadline: ClockDeadline;
 }): Promise<boolean> {
   assertWithinDeadline({ deadline });
   const visibleChunks = await vectorIndex.visibleChunks({ boxScope, model });
@@ -245,8 +242,6 @@ async function chunksOf({ embeddings, source }: { embeddings: EmbeddingBackfill;
   const texts = chunkText({ text: `${source.title}\n${fullText}` });
   return texts.map((text, chunkIndex) => ({ source, chunkIndex, text }));
 }
-
-type EmbeddedChunk = { chunk: ChunkToStore; vector: number[] };
 
 function groupsOf<Item>({ items, size }: { items: Item[]; size: number }): Item[][] {
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
@@ -418,7 +413,7 @@ async function scanFrom({
   query: Int8Array;
   afterChunkId: string;
   bestBySource: Map<string, number>;
-  deadline: Deadline;
+  deadline: ClockDeadline;
 }): Promise<void> {
   assertWithinDeadline({ deadline });
   const page: IndexedChunk[] = await vectorIndex.scanPage({ boxScope, model, afterChunkId });
