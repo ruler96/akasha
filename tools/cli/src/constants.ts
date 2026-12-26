@@ -95,4 +95,4 @@ export const MOVE_PHASE = OutputTextKey.ProgressPhaseMovingSources;
 export const MEDIA_DOWNLOAD_PHASE = OutputTextKey.ProgressPhaseDownloadingMedia;
 export const EXPORT_WRITE_PHASE = OutputTextKey.ProgressPhaseWritingExport;
 
-export const NEVER_ABORTED_SIGNAL = new AbortController().signal;
+export { NEVER_ABORTED_SIGNAL } from '@akasha/core';
