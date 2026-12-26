@@ -1,1 +1,6 @@
-export { oauthClientOf, withRateLimitRetry } from '@akasha/client';
+import { oauthClientOf } from '@akasha/client';
+import type { OAuthClientPort } from '@akasha/core';
+
+export function recallOauthPortsOf(): { oauthClient: OAuthClientPort } {
+  return { oauthClient: oauthClientOf() };
+}
