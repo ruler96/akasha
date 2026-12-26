@@ -5,7 +5,7 @@ import {
   PROVIDER_UNREACHABLE_MESSAGE,
   TIMEOUT_ERROR_NAME,
 } from '../constants';
-import type { Fetcher, RetryAdapters, TimedRequestInit } from '@akasha/core';
+import type { BackoffPolicy, Fetcher, RetryAdapters, TimedRequestInit } from '@akasha/core';
 import { withRateLimitRetry } from './retry-fetcher';
 import { parseJson } from '@akasha/core';
 import { bodyTextOf } from './answer-status';
@@ -48,7 +48,7 @@ export function withProviderCircuit({ fetcher }: { fetcher: Fetcher }): Fetcher 
   };
 }
 
-export function providerFetcherOf({ fetcher, ...adapters }: { fetcher: Fetcher } & RetryAdapters): Fetcher {
+export function providerFetcherOf({ fetcher, ...adapters }: { fetcher: Fetcher; backoff: BackoffPolicy } & RetryAdapters): Fetcher {
   return withRateLimitRetry({ fetcher: withProviderCircuit({ fetcher: withProviderErrors({ fetcher }) }), ...adapters });
 }
 

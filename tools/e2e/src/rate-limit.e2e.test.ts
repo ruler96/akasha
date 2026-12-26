@@ -2,17 +2,27 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parse } from 'smol-toml';
 import { HTTP_SERVICE_UNAVAILABLE_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
-import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
+import { DIRECTORY_PREFIX, RATE_LIMIT_WINDOWS_SPANNED, SERVER_ORIGIN, SERVER_WRANGLER_CONFIG, TOKEN_LIMITER_NAME } from './constants';
 import { migrateDatabase, AiMode, startServer } from './server';
 import type { RunningServer } from './types/server.types';
 
 const TOKEN_ROUTE = '/token';
-const FLOOD_ATTEMPTS = 80;
 const SERVER_LOG_TAIL_LINES = 60;
+type WranglerRatelimit = { name: string; simple: { limit: number } };
 const JUNK_FORM = 'grant_type=refresh_token&refresh_token=junk';
 
 type Attempt = { status: number; startedAt: string; finishedAt: string };
+
+async function tokenRequestsPerWindow(): Promise<number> {
+  const config = parse(await readFile(SERVER_WRANGLER_CONFIG, 'utf8')) as { ratelimits: WranglerRatelimit[] };
+  const tokenLimiter = config.ratelimits.find((binding) => binding.name === TOKEN_LIMITER_NAME);
+  if (tokenLimiter === undefined) throw new Error(`${TOKEN_LIMITER_NAME} has no ratelimits entry in the server wrangler.toml`);
+  return tokenLimiter.simple.limit;
+}
+
+const FLOOD_ATTEMPTS = RATE_LIMIT_WINDOWS_SPANNED * (await tokenRequestsPerWindow()) + 1;
 
 let directory: string;
 let server: RunningServer;

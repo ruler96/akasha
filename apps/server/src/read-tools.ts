@@ -1,4 +1,5 @@
 import {
+  activeEdgeStatusesOf,
   AgentRole,
   DEFAULT_LIMIT,
   OVERDUE_WINDOW_DAYS,
@@ -21,6 +22,9 @@ import {
   VectorLegStatus,
   QUESTION_MAX_LENGTH,
   boxScopeOf,
+  timelineFactStatusesOf,
+  currentFactRuleOf,
+  openCommitmentStatusesOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -192,7 +196,15 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
     },
     async ({ entity, limit }) => {
       const found = await resolveReadEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: entity, scope: null });
-      const records = found === null ? [] : await roleReadModel.timeline({ scope, entityId: found.entityId, limit });
+      const records =
+        found === null
+          ? []
+          : await roleReadModel.timeline({
+              boxScope: boxScopeOf({ scope }),
+              entityId: found.entityId,
+              factStatuses: timelineFactStatusesOf(),
+              limit,
+            });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,
@@ -228,16 +240,24 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         });
         return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       }
-      const boxSlugs = (await context.boxRepository.visibleBoxes({ scope })).filter((box) => box.id === found.boxId).map((box) => box.slug);
-      const currentFacts = await roleReadModel.currentFacts({ scope, entityId: found.entityId, limit });
+      const boxSlugs = (await context.boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) }))
+        .filter((box) => box.id === found.boxId)
+        .map((box) => box.slug);
+      const currentFacts = await roleReadModel.currentFacts({
+        boxScope: boxScopeOf({ scope }),
+        entityId: found.entityId,
+        rule: currentFactRuleOf(),
+        limit,
+      });
       const openCommitments = await roleReadModel.openCommitments({
-        scope,
+        boxScope: boxScopeOf({ scope }),
         entityId: found.entityId,
         from: subtractDays({
           iso: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
           days: OVERDUE_WINDOW_DAYS,
         }),
         until: UNBOUNDED_DATE,
+        commitmentStatuses: openCommitmentStatusesOf(),
         limit,
       });
       const edges = await context.graphReadModel.neighborEdges({
@@ -247,6 +267,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         limit,
         boxScope: boxScopeOf({ scope }),
         ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
       await recordRead({
@@ -284,13 +305,14 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
       const records = isEntityOutOfScope
         ? []
         : await roleReadModel.openCommitments({
-            scope,
+            boxScope: boxScopeOf({ scope }),
             entityId: found?.entityId,
             from: subtractDays({
               iso: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
               days: OVERDUE_WINDOW_DAYS,
             }),
             until: until === undefined ? UNBOUNDED_DATE : until,
+            commitmentStatuses: openCommitmentStatusesOf(),
             limit,
           });
       await recordRead({

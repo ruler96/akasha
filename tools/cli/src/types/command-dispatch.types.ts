@@ -1,3 +1,4 @@
+import type { MediaPreparer } from '@akasha/media-preparer';
 import type {
   BrainConnector,
   CommandRunner,
@@ -36,5 +37,8 @@ export type CommandDependencies = {
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
 };
+
+export type NewLocalPreparer = ({ prefersSips }: { prefersSips: boolean }) => Promise<MediaPreparer>;

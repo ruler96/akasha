@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import type { PdfManifestEntry, PageSpec } from './types/pdf-fixtures.types';
 
 const MEBIBYTE = 1024 * 1024;
 const TEXT_LAYER_FILE = 'text-layer.pdf';
@@ -29,10 +30,6 @@ const OBJECTS_PER_PAGE = 2;
 const TEXT_PAGE_COUNT = 2700;
 const PHOTO_NOISE_STRIDE = 97;
 const IMAGE_PLACEHOLDER = -1;
-
-type ManifestEntry = { file: string; mime: string; size: number; durationSeconds: number | null };
-
-type PageSpec = { content: string; imageObjectNumber: number | null };
 
 function textContentOf({ pageNumber, lineText }: { pageNumber: number; lineText: string }): string {
   const lines = Array.from({ length: LINES_PER_PAGE }, (_, index) => {
@@ -188,7 +185,7 @@ function imageObjectNumberOf(pageCount: number): number {
   return FIRST_PAGE_OBJECT_NUMBER + pageCount * OBJECTS_PER_PAGE;
 }
 
-function entryOf({ file, bytes }: { file: string; bytes: Buffer }): ManifestEntry {
+function entryOf({ file, bytes }: { file: string; bytes: Buffer }): PdfManifestEntry {
   return { file, mime: PDF_MIME, size: bytes.length, durationSeconds: null };
 }
 

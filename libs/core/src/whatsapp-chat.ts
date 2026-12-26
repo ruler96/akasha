@@ -1,8 +1,7 @@
+import type { ChatMessage } from './types/whatsapp-chat.types';
 const CHAT_LINE_PATTERN = /^(\d{1,2}\/\d{1,2}\/\d{2,4}, \d{1,2}:\d{2}) - (.*)$/u;
 const MESSAGE_JOINER = ' ';
 const LINE_SEPARATOR = /\r?\n/u;
-
-type ChatMessage = { date: string | null; body: string };
 
 function chatMessageOf({ line }: { line: string }): ChatMessage | null {
   const match = CHAT_LINE_PATTERN.exec(line);

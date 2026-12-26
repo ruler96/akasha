@@ -16,10 +16,10 @@ import {
   type EdgeExtraction,
   type EdgeExtractionFailure,
   type EdgeExtractor,
+  type EmptyChoicesReply,
 } from '@akasha/core';
 import {
   INVALID_JSON_PATH,
-  MISSING_CHOICE_PATH,
   OPENROUTER_CHAT_COMPLETIONS_PATH,
   OPENROUTER_EDGE_MAX_TOKENS,
   OPENROUTER_EDGE_MODEL,
@@ -37,7 +37,6 @@ import {
 } from './openrouter-enums';
 import type {
   OpenRouterCompletion,
-  EmptyChoicesReply,
   OpenRouterMessage,
   ParseResult,
   OpenRouterCallInput,
@@ -85,16 +84,6 @@ function invalidResponseOf({ costUsd, invalidPath }: { costUsd: number | null; i
   return { reason: EdgeExtractionFailureReason.InvalidResponse, costUsd, invalidPath };
 }
 
-function addCostOf({ costs }: { costs: (number | null)[] }): number | null {
-  const knownCosts = costs.filter((cost): cost is number => cost !== null);
-  if (knownCosts.length !== costs.length) return null;
-  return knownCosts.reduce((total, cost) => total + cost, 0);
-}
-
-function isEmptyChoicesReply(result: OpenRouterCompletion | EdgeExtractionFailure | EmptyChoicesReply): result is EmptyChoicesReply {
-  return 'emptyChoicesCostUsd' in result;
-}
-
 function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: string }): ParseResult<T> {
   let json: unknown;
   try {
@@ -107,7 +96,9 @@ function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: st
   return { invalidPath: firstFieldOf({ error: parsed.error, fallback: ROOT_INVALID_PATH }) };
 }
 
-async function singleCompletionOf(input: OpenRouterCallInput): Promise<OpenRouterCompletion | EdgeExtractionFailure | EmptyChoicesReply> {
+async function openRouterCompletionOf(
+  input: OpenRouterCallInput,
+): Promise<OpenRouterCompletion | EdgeExtractionFailure | EmptyChoicesReply> {
   const { apiKey, baseUrl, fetcher, model, maxTokens, messages, responseFormat } = input;
   let response: Response;
   try {
@@ -137,17 +128,6 @@ async function singleCompletionOf(input: OpenRouterCallInput): Promise<OpenRoute
   return { content: choice.message.content, costUsd };
 }
 
-async function openRouterCompletionOf(input: OpenRouterCallInput): Promise<OpenRouterCompletion | EdgeExtractionFailure> {
-  const first = await singleCompletionOf(input);
-  if (!isEmptyChoicesReply(first)) return first;
-  const retried = await singleCompletionOf(input);
-  if (isEmptyChoicesReply(retried))
-    return invalidResponseOf({ costUsd: first.emptyChoicesCostUsd + retried.emptyChoicesCostUsd, invalidPath: MISSING_CHOICE_PATH });
-  const costUsd = addCostOf({ costs: [first.emptyChoicesCostUsd, retried.costUsd] });
-  if ('reason' in retried) return { ...retried, costUsd };
-  return { content: retried.content, costUsd: first.emptyChoicesCostUsd + retried.costUsd };
-}
-
 export function openRouterEdgeExtractorOf({
   apiKey,
   baseUrl,
@@ -158,7 +138,7 @@ export function openRouterEdgeExtractorOf({
   fetcher?: typeof fetch;
 }): EdgeExtractor {
   return {
-    extract: async ({ text, instructions, responseSchema }): Promise<EdgeExtraction | EdgeExtractionFailure> => {
+    extract: async ({ text, instructions, responseSchema }): Promise<EdgeExtraction | EdgeExtractionFailure | EmptyChoicesReply> => {
       const completion = await openRouterCompletionOf({
         apiKey,
         baseUrl,
@@ -171,7 +151,7 @@ export function openRouterEdgeExtractorOf({
         ],
         responseFormat: responseSchema,
       });
-      if ('reason' in completion) return completion;
+      if ('reason' in completion || 'emptyChoicesCostUsd' in completion) return completion;
       const answer = parseWithSchemaOf({ schema: edgeResponseSchema, text: completion.content });
       if ('invalidPath' in answer) return invalidResponseOf({ costUsd: completion.costUsd, invalidPath: answer.invalidPath });
       return { ...acceptedEdgesOf({ rawEdges: answer.value.edges }), costUsd: completion.costUsd };
@@ -190,7 +170,7 @@ export function openRouterChunkEdgeExtractorOf({
 }): ChunkEdgeExtractor {
   return {
     identity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
-    extract: async ({ text, instructions, responseSchema }): Promise<ChunkEdgeExtraction | EdgeExtractionFailure> => {
+    extract: async ({ text, instructions, responseSchema }): Promise<ChunkEdgeExtraction | EdgeExtractionFailure | EmptyChoicesReply> => {
       const completion = await openRouterCompletionOf({
         apiKey,
         baseUrl,
@@ -203,7 +183,7 @@ export function openRouterChunkEdgeExtractorOf({
         ],
         responseFormat: responseSchema,
       });
-      if ('reason' in completion) return completion;
+      if ('reason' in completion || 'emptyChoicesCostUsd' in completion) return completion;
       const answer = parseWithSchemaOf({ schema: chunkEdgeResponseSchema, text: completion.content });
       if ('invalidPath' in answer) return invalidResponseOf({ costUsd: completion.costUsd, invalidPath: answer.invalidPath });
       return { kind: answer.value.kind, ...acceptedEdgesOf({ rawEdges: answer.value.edges }), costUsd: completion.costUsd };
@@ -222,7 +202,7 @@ export function openRouterChunkKindJudgeOf({
 }): ChunkKindJudge {
   return {
     identity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_KIND_JUDGE_PROMPT_VERSION },
-    judge: async ({ text, instructions, responseSchema }): Promise<ChunkKindJudgment | EdgeExtractionFailure> => {
+    judge: async ({ text, instructions, responseSchema }): Promise<ChunkKindJudgment | EdgeExtractionFailure | EmptyChoicesReply> => {
       const completion = await openRouterCompletionOf({
         apiKey,
         baseUrl,
@@ -235,7 +215,7 @@ export function openRouterChunkKindJudgeOf({
         ],
         responseFormat: responseSchema,
       });
-      if ('reason' in completion) return completion;
+      if ('reason' in completion || 'emptyChoicesCostUsd' in completion) return completion;
       const answer = parseWithSchemaOf({ schema: chunkKindResponseSchema, text: completion.content });
       if ('invalidPath' in answer) return invalidResponseOf({ costUsd: completion.costUsd, invalidPath: answer.invalidPath });
       return { kind: answer.value.kind, costUsd: completion.costUsd };

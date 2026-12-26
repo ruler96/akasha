@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlStatement } from '@akasha/core';
+import type { SqlDatabase, SqlStatement } from '@akasha/store-sqlite';
 import { STORAGE_ERROR_MESSAGE } from '../constants';
 
 export function createDurableDatabase({

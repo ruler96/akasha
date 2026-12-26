@@ -1,6 +1,6 @@
 import { isMissingFile } from './file-errors';
-import { stoppedReasonOf } from './command-runner';
-import { CommandOutcomeKind } from '@akasha/core';
+import { MediaToolFailedError } from '../media-preparer-port';
+import { CommandOutcomeKind, stoppedReasonOf } from '@akasha/core';
 import type { CommandResult, CommandRunner } from '@akasha/core';
 import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from '../constants';
 
@@ -38,17 +38,6 @@ const INSTALL_HINTS: Record<MediaTool, string> = {
 export class MissingToolError extends Error {
   constructor({ tool }: { tool: MediaTool }) {
     super(`${tool} is not installed: ${INSTALL_HINTS[tool]}, then run the same import command again`);
-  }
-}
-
-export class MediaToolFailedError extends Error {
-  readonly tool: string;
-  readonly reason: string;
-
-  constructor({ tool, label, reason }: { tool: string; label: string; reason: string }) {
-    super(`${tool} failed on media ${label}: ${reason}`);
-    this.tool = tool;
-    this.reason = reason;
   }
 }
 

@@ -1,4 +1,6 @@
-import { DATABASE_FALSE, jsonInSql, type BoxScope, type SqlStatement } from '@akasha/core';
+import { DATABASE_FALSE, type BoxScope } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
+import type { SqlStatement } from './types/sql-database.types';
 import { placeholders } from './graph-queries';
 
 export function boxVisibilitySql({ boxScope, alias }: { boxScope: BoxScope; alias: string }): SqlStatement {

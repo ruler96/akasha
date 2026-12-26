@@ -1,4 +1,4 @@
-import { testEnvironment, testWorker } from './adapters/test-worker';
+import { testWorker } from './adapters/test-worker';
 import {
   AgentRole,
   HTTP_BAD_REQUEST_STATUS_CODE,
@@ -24,7 +24,9 @@ import {
   signIn,
   submitSignIn,
 } from './client';
+import type { PasskeyState } from './directory-inspection-port';
 import { createOwner, primaryOwner, suspendOwner, type TestOwner } from './owners';
+import { testPortsOf } from './test-ports';
 
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
 const RATE_LIMIT_ATTEMPTS = 60;
@@ -36,10 +38,8 @@ async function freshUrl(): Promise<string> {
   return authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS });
 }
 
-async function passkeyRow({ owner }: { owner: TestOwner }): Promise<{ counter: number; last_used_at: string | null }> {
-  const row = await testEnvironment.DIRECTORY.prepare('SELECT counter, last_used_at FROM passkeys WHERE owner_id = ?')
-    .bind(owner.ownerId)
-    .first<{ counter: number; last_used_at: string | null }>();
+async function passkeyRow({ owner }: { owner: TestOwner }): Promise<PasskeyState> {
+  const row = await testPortsOf().directoryInspection.passkeyState({ ownerId: owner.ownerId });
   if (row === null) throw new Error('Passkey missing');
   return row;
 }
@@ -165,7 +165,7 @@ describe('passkey sign-in at /authorize', () => {
     expect(new URL(redirectTo).searchParams.get('state')).toBe('test-state');
     const row = await passkeyRow({ owner });
     expect(row.counter).toBe(1);
-    expect(row.last_used_at).not.toBeNull();
+    expect(row.lastUsedAt).not.toBeNull();
   });
 
   it('refuses every flawed assertion with the same answer and issues no code', async () => {
@@ -208,7 +208,7 @@ describe('passkey sign-in at /authorize', () => {
 
   it('refuses a credential that was never registered', async () => {
     const unregistered = await createOwner();
-    await testEnvironment.DIRECTORY.prepare('DELETE FROM passkeys WHERE owner_id = ?').bind(unregistered.ownerId).run();
+    await testPortsOf().directoryInspection.removePasskeysOfOwner({ ownerId: unregistered.ownerId });
     const response = await signIn({ url: await freshUrl(), owner: unregistered, role: AgentRole.Owner });
     expect(response.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
   });
