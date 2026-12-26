@@ -1,16 +1,17 @@
-import { AgentRole, DATABASE_TRUE, type BoxRecord, type ConnectionBoxSelection } from '@akasha/core';
+import {
+  AgentRole,
+  boxesOfSelection,
+  DATABASE_TRUE,
+  type BoxRecord,
+  type Clock,
+  type ConnectionBoxSelection,
+  type Random,
+} from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { APPROVAL_ROUTE_PREFIX, APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../constants';
 import { type ConnectionCapabilityPort } from '../types/capabilities.types';
-import {
-  boxesOfSelection,
-  generateApprovalId,
-  isDiscoverableBox,
-  isSelectedOwner,
-  isWidening,
-  SelectionOutcome,
-} from '../connection-selection';
-import { type SelectionResult } from '../types/connection-selection.types';
+import { generateApprovalId, isDiscoverableBox, isSelectedOwner, isWidening, SelectionOutcome } from '../connection-selection';
+import { type ConnectionSelectionStore, type SelectionResult } from '../types/connection-selection.types';
 import { instantAfter, instantOf } from '../time';
 import type { ConnectionContext } from '../types/connection-capability.types';
 

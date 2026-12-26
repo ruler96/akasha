@@ -54,6 +54,7 @@ type OwnerMoveToolsContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
+  | 'digest'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'intakeRepository'
@@ -162,6 +163,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
         });
         await reapplyHeldJobs({
           clock: context.clock,
+          digest: context.digest,
           repositories: {
             auditLog: context.auditLog,
             edgeJobs: context.edgeJobs,

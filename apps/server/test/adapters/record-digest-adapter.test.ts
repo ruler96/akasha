@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { sha256Hex } from '../src/sha256-hex';
+import { serverRecordDigest } from '../../src/adapters/record-digest';
 
 const ALL_BYTE_VALUES = Array.from({ length: 256 }, (_, code) => String.fromCharCode(code)).join('');
 const REPEATED_CHARACTER = 'a';
 const REPEATED_COUNT = 10000;
 
-describe('sha256Hex keeps the content hash of the sources it replaced byte for byte', () => {
+describe('the record digest adapter keeps the content hash of the sources it replaced byte for byte', () => {
   it.each([
     { name: 'empty text', text: '', hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' },
     { name: 'ASCII', text: 'Hello, akasha! 123', hash: '528ec9f6ec23bfe26925d061e941d757db098786698ad1c2ef583edd91795f9e' },
@@ -22,6 +22,6 @@ describe('sha256Hex keeps the content hash of the sources it replaced byte for b
       hash: '27dd1f61b867b6a0f6e9d8a41c43231de52107e53ae424de8f847b821db4b711',
     },
   ])('matches the hash the previous implementation produced for $name', async ({ text, hash }) => {
-    expect(await sha256Hex({ text })).toBe(hash);
+    expect(await serverRecordDigest.digestOf({ text })).toBe(hash);
   });
 });

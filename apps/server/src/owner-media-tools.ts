@@ -229,6 +229,7 @@ type OwnerMediaToolsContext = Pick<
   | 'boxRepository'
   | 'clock'
   | 'crossBoxCountRepository'
+  | 'digest'
   | 'edgeJobs'
   | 'edgeTotalSpendCapUsd'
   | 'edgeJobIdentity'
@@ -480,6 +481,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         ceiling: await context.ownerEdgeCeiling.current(),
         chunkJudgments: context.chunkJudgments,
         ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        digest: context.digest,
       });
       if (await hasPendingEdgeJobsOf({ edgeJobs: context.edgeJobs })) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });

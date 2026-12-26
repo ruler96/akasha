@@ -29,6 +29,7 @@ type IngestSourceContext = Pick<
   | 'sourceVerifier'
   | 'mediaJobRepository'
   | 'random'
+  | 'digest'
   | 'scheduleMediaExtraction'
   | 'scheduleSourceVectors'
   | 'scope'
