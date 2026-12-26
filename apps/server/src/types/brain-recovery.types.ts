@@ -1,11 +1,5 @@
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus } from '../enums';
 
-export type RecoveryBrain = {
-  bookmark: () => Promise<string>;
-  armRestore: ({ bookmark }: { bookmark: string }) => Promise<void>;
-  restart: () => Promise<void>;
-};
-
 export type RecoveryEvent = {
   ownerId: string;
   kind: BrainRecoveryKind;
@@ -14,20 +8,6 @@ export type RecoveryEvent = {
   reason: string;
   requestedBy: string;
   at: string;
-};
-
-export type RecoveryEvents = {
-  ownerExists: ({ ownerId }: { ownerId: string }) => Promise<boolean>;
-  record: (event: RecoveryEvent) => Promise<number>;
-  settle: ({
-    eventId,
-    status,
-    failure,
-  }: {
-    eventId: number;
-    status: BrainRecoveryStatus;
-    failure: BrainRecoveryFailure | null;
-  }) => Promise<void>;
 };
 
 export type RecoveryOutcome =

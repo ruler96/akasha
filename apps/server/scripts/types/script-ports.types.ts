@@ -1,42 +1,10 @@
-import {
-  type ChunkJudgmentRepository,
-  type Deadline,
-  type Pause,
-  type RecordDigestPort,
-  type RehearsalRepository,
-  type Stopwatch,
-} from '@akasha/core';
+import { type Deadline, type Pause, type RecordDigestPort, type Stopwatch } from '@akasha/core';
 import { type Fetcher } from '@akasha/client';
-
-export type FileRunner = {
-  run: ({ command, args, directory }: { command: string; args: string[]; directory: string }) => Promise<{ stdout: string }>;
-};
-
-export type ServerDatabase = {
-  execute: ({ statement, isRemote, persistTo }: { statement: string; isRemote: boolean; persistTo: string | null }) => void;
-};
-
-export type ServerConfigurationReader = { readText: () => string };
-
-export type ReadOnlyBrain = {
-  rehearsal: RehearsalRepository;
-  judgments: ChunkJudgmentRepository;
-  close: () => void;
-};
-
-export type RehearsalFiles = {
-  namesIn: ({ directory }: { directory: string }) => string[];
-  textOf: ({ path }: { path: string }) => string;
-  isDirectory: ({ path }: { path: string }) => boolean;
-  makeTemporaryDirectory: ({ parent, prefix }: { parent: string | null; prefix: string }) => string;
-  openReadOnlyBrain: ({ path }: { path: string }) => ReadOnlyBrain;
-};
+import { type FileRunner } from '../file-runner-port';
+import { type RehearsalFiles } from '../rehearsal-files-port';
+import { type DevServerLauncher } from '../dev-server-launcher-port';
 
 export type DevServer = { pid: number | undefined; stop: () => Promise<void> };
-
-export type DevServerLauncher = {
-  start: ({ command, args, directory, logPath }: { command: string; args: string[]; directory: string; logPath: string }) => DevServer;
-};
 
 export type ServerScriptPorts = {
   httpFetch: Fetcher;

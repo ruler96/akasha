@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Clock } from '@akasha/core';
 import { applyBrainSchema, BrainSchemaError } from '../src/brain-schema';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
-import type { SchemaStorage } from '../src/types/brain-schema.types';
+import type { SchemaStorage } from '../src/schema-storage-port';
 import { resolveSchemaSql, SCHEMA_NOW_TOKEN } from '../src/schema-clock';
 
 const FIRST_CLOCK_MILLISECONDS = Date.UTC(2026, 11, 25, 12, 0, 0, 123);

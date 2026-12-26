@@ -8,7 +8,7 @@ import {
 import type { Clock, InviteRepository, Random, RecordDigestPort } from '@akasha/core';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
-import { type ServerConfigurationReader } from './types/script-ports.types';
+import { type ServerConfigurationReader } from './server-configuration-reader-port';
 import type { InviteArguments, InviteTarget } from './types/invite-command.types';
 
 const LABEL_FLAG = '--label';

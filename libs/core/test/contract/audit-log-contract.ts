@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import type { AuditLog } from '../../src/audit-log-port';
 import type { AuditEntry } from '../../src/types/audit-log.types';
-import type { UnitOfWork, WriteOperation } from '../../src/types/unit-of-work.types';
+import type { WriteOperation } from '../../src/types/unit-of-work.types';
+import type { UnitOfWork } from '../../src/unit-of-work-port';
 import { AgentRole, Domain, Sensitivity } from '../../src/contract';
 import { AuditedTable } from '../../src/graph-enums';
 import { Tool } from '../../src/tool';

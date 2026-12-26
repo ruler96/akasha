@@ -10,7 +10,7 @@ import { downloadExportMedia } from './media-download';
 
 import { CommandFailure } from './command-failure';
 import type { Manifest } from './types/export-directory.types';
-import type { ProgressReporter } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 
 import type { ExportArguments } from './types/export-command.types';
 

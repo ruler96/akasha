@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import type { InviteRepository, LocalOwnerRepository } from '@akasha/core';
 import type { SqlDatabase, SqlParameter, SqlStatement } from '@akasha/store-sqlite';
 import { sqlInviteRepository, sqlLocalOwnerRepository } from '@akasha/store-sqlite';
-import { type ServerConfigurationReader, type ServerDatabase } from '../types/script-ports.types';
+import { type ServerConfigurationReader } from '../server-configuration-reader-port';
+import { type ServerDatabase } from '../server-database-port';
 
 const PARAMETER_PLACEHOLDER = '?';
 const CONFIGURATION_PATH = 'wrangler.toml';

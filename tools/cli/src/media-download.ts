@@ -15,7 +15,7 @@ import { CommandFailure } from './command-failure';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY, MEDIA_DOWNLOAD_PHASE } from './constants';
 import { ProgressUnit } from './progress';
 import { runWorkerPool } from './worker-pool';
-import type { ProgressReporter } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 
 const PARTIAL_SUFFIX = '.partial';
 async function writeVerifiedDownload({

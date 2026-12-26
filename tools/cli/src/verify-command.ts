@@ -14,7 +14,7 @@ import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS } 
 import { ProgressUnit } from './progress';
 import { dryRunPrefixOf } from './report-output';
 import { CommandFailure } from './command-failure';
-import type { ProgressReporter } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 import type { VerifyReport, VerifyArguments } from './types/verify-command.types';
 
 const verifyPageSchema = z.object({

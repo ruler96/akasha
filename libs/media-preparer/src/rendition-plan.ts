@@ -24,7 +24,9 @@ import {
   PDF_BATCH_PAGES,
   PDF_FIRST_PAGE,
 } from './constants';
-import type { GifPlan, MediaProbe, MediaToolbox, PdfPagesPlan, RenditionStep, ScannedPlan } from './types/rendition-plan.types';
+import type { GifPlan, PdfPagesPlan, RenditionStep, ScannedPlan } from './types/rendition-plan.types';
+import type { MediaProbe } from './media-probe-port';
+import type { MediaToolbox } from './media-toolbox-port';
 import type { PreparationInput, PreparedMedia, PreparedRendition } from './types/media-preparer.types';
 
 export class RenditionRefusedError extends Error {

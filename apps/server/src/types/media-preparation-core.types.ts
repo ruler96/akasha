@@ -1,12 +1,4 @@
 import { type Pause } from '@akasha/core';
-
-export type PreparationContainer = {
-  readonly running: boolean;
-  start(): void;
-  setInactivityTimeout(milliseconds: number): Promise<void>;
-  destroy(): Promise<void>;
-  fetchPort(input: Request | string): Promise<Response>;
-  isReachable(): Promise<boolean>;
-};
+import { type PreparationContainer } from '../preparation-container-port';
 
 export type MediaPreparationCoreInput = { container: () => PreparationContainer | undefined; pause: Pause };

@@ -26,7 +26,7 @@ import type { MediaServer } from '../media-server-port';
 import { isTilesRequest, routeUrlOf, startRequestGuardOf } from './media-rules';
 import type { StartRequest } from '../types/media-rules.types';
 import type { Rendition } from '../types/media-service.types';
-import type { PreparationMachine } from '../types/preparation-machine.types';
+import type { PreparationMachine } from '../preparation-machine-port';
 
 const isStartRequest = startRequestGuardOf({ firstPage: PDF_FIRST_PAGE });
 

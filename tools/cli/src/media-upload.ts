@@ -6,7 +6,7 @@ import { DEFAULT_MEDIA_LIMITS, uploadMedia } from './media-client';
 import type { MediaLimits, MultipartProgress } from './types/media-client.types';
 import type { MediaFile } from './types/media-file.types';
 import { ProgressUnit } from './progress';
-import type { ProgressReporter } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 
 export function uploadFiles({
   media,

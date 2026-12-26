@@ -28,7 +28,7 @@ import { ProgressUnit } from './progress';
 import type { SessionLock } from '@akasha/core';
 import type { MediaFile } from './types/media-file.types';
 import type { MediaLimits } from './types/media-client.types';
-import type { ProgressReporter } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 
 import type { RestorePreparation, RestoreReport } from './types/restore-command.types';
 

@@ -1,7 +1,8 @@
 import { outputTemplateOf, OutputTextKey, type Repeat } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND } from '@akasha/client';
 import { CLOCK_DIGITS, MINUTES_PER_HOUR, PROGRESS_INTERVAL_MILLISECONDS, PROGRESS_START_PHASE, SECONDS_PER_MINUTE } from './constants';
-import type { ProgressReporter, ProgressState } from './types/progress.types';
+import type { ProgressState } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 
 export enum ProgressUnit {
   Records = 'records',

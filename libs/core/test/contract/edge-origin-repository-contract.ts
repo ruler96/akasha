@@ -6,7 +6,7 @@ import { FactStatus, ReviewOrigin } from '../../src/graph-enums';
 import type { GraphRepository } from '../../src/graph-repository-port';
 import type { NewEdgeRequest } from '../../src/types/graph-repository.types';
 import type { EntityReference } from '../../src/types/graph-writes.types';
-import type { UnitOfWork } from '../../src/types/unit-of-work.types';
+import type { UnitOfWork } from '../../src/unit-of-work-port';
 
 export type EdgeOriginRepositoryFixture = {
   repository: EdgeOriginRepository;

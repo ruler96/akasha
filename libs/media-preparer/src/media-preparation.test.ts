@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MEDIA_IMAGE_MAX_BYTES, MediaMime } from '@akasha/core';
 import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX, ArchiveSkipReason, IMAGE_STEPS } from './constants';
 import { mediaPreparationOf, mediaTilerOf } from './media-preparation';
-import type { MediaToolbox } from './types/rendition-plan.types';
+import type { MediaToolbox } from './media-toolbox-port';
 
 const JPEG_PATH = '/work/converted.jpg';
 const TEXT_CEILING_BYTES = 1000;

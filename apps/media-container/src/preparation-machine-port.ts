@@ -1,6 +1,6 @@
-import type { PageBatch } from '@akasha/core';
-import type { StartRequest, TilesRequest } from './media-rules.types';
-import type { ActiveWork, Rendition, ServiceState } from './media-service.types';
+import { type PageBatch } from '@akasha/core';
+import { type StartRequest, type TilesRequest } from './types/media-rules.types';
+import { type ActiveWork, type Rendition, type ServiceState } from './types/media-service.types';
 
 export type PreparationMachine = {
   current: () => Readonly<ServiceState>;

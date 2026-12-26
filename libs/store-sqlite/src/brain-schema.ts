@@ -1,5 +1,5 @@
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
-import type { SchemaStorage } from './types/brain-schema.types';
+import type { SchemaStorage } from './schema-storage-port';
 import { resolveSchemaSql } from './schema-clock';
 import type { Clock } from '@akasha/core';
 

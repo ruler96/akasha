@@ -35,7 +35,7 @@ import type { ItemAnswer } from './types/import-floor.types';
 import type { Preparation, PreparedItem } from './types/import-plan.types';
 import type { MediaFile } from './types/media-file.types';
 import type { MediaLimits } from './types/media-client.types';
-import type { ProgressReporter } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 import type { AttachWork } from './types/rendition-attach.types';
 
 import type {

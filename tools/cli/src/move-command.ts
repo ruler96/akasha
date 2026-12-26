@@ -13,7 +13,7 @@ import { Command, MOVE_PHASE } from './constants';
 import { ProgressUnit } from './progress';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import { CommandFailure } from './command-failure';
-import type { ProgressReporter } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 import type { MoveReport, MoveArguments, MoveFailure } from './types/move-command.types';
 
 const movePageSchema = z.object({

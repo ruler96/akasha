@@ -32,7 +32,7 @@ import { type VerificationFlight } from './types/context.types';
 import { type BrainDependencies, type MediaAlarmDependencies } from './types/brain-dependencies.types';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runChunkEdgeSlice } from './chunk-edge-runner';
-import { type EdgeWriter } from './types/chunk-edge-runner.types';
+import { type EdgeWriter } from './edge-writer-port';
 import { edgeSourceReaderOf } from './edge-source-reader';
 import {
   EXTENSION_ORIGIN_REFUSED_TEXT,
@@ -55,7 +55,8 @@ import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './extension-origin';
 import { registerToolsOf } from './tools-server';
-import type { BrainGrant, BrainRuntime } from './types/brain-core.types';
+import type { BrainGrant } from './types/brain-core.types';
+import type { BrainRuntime } from './brain-runtime-port';
 
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
   return wakes.reduce<string | null>((earliest, wake) => {

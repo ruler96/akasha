@@ -1,4 +1,5 @@
-import type { ModelStubRequest, ModelStubAnswer, ModelStubChunkAnswer, ModelStub } from './types/model-stub.types';
+import type { ModelStubRequest, ModelStubAnswer, ModelStubChunkAnswer } from './types/model-stub.types';
+import type { ModelStub } from './model-stub-port';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { ChunkKind, HTTP_OK_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
 

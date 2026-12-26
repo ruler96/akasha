@@ -1,5 +1,5 @@
 import type { IntakeRepository } from '@akasha/core';
-import { type ChunkEdgeSourceReader } from './types/chunk-edge-runner.types';
+import { type ChunkEdgeSourceReader } from './chunk-edge-source-reader-port';
 
 export function edgeSourceReaderOf({ intakeRepository }: { intakeRepository: IntakeRepository }): ChunkEdgeSourceReader {
   return {

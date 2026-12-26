@@ -23,8 +23,6 @@ export type Fixture = {
 
 export type MediaFixture = Fixture & { file: string; sha256: string };
 
-export type Toolbox = { call: (input: { name: string; args: Record<string, unknown> }) => Promise<unknown>; ownerId: string };
-
 export type FileReport = {
   file: string;
   sourceType: MediaType;

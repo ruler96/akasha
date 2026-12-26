@@ -1,4 +1,5 @@
-import type { VerifierStubRequest, VerifierStub } from './types/verifier-stub.types';
+import type { VerifierStubRequest } from './types/verifier-stub.types';
+import type { VerifierStub } from './verifier-stub-port';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { HTTP_OK_STATUS_CODE } from '@akasha/core';
 import { FAKE_VERIFIER_ANSWERS } from './fake-verifier-answers';

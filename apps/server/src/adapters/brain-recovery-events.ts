@@ -1,4 +1,5 @@
-import { type RecoveryEvent, type RecoveryEvents } from '../types/brain-recovery.types';
+import { type RecoveryEvent } from '../types/brain-recovery.types';
+import { type RecoveryEvents } from '../recovery-events-port';
 
 const SINGLE_CHANGE = 1;
 const OWNER_EXISTS_SQL = 'SELECT id FROM owners WHERE id = ?';

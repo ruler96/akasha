@@ -9,7 +9,8 @@ import {
   textPartsOf,
   videoPlanOf,
 } from './rendition-plan';
-import type { MediaProbe, ProbeAnswers } from './types/rendition-plan.types';
+import type { ProbeAnswers } from './types/rendition-plan.types';
+import type { MediaProbe } from './media-probe-port';
 
 const LABEL = 'clip.mp4';
 const DURATION_SECONDS = 60;

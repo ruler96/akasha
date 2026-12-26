@@ -1,4 +1,4 @@
-import { type DevServerLauncher } from '../types/script-ports.types';
+import { type DevServerLauncher } from '../dev-server-launcher-port';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { openSync } from 'node:fs';
