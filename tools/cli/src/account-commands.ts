@@ -1,5 +1,5 @@
 import type { BrainConnection, CommandRunner, Environment, UserLocale } from '@akasha/core';
-import { SESSION_LOG_TAIL_LINES } from './auth-constants';
+import { SESSION_LOG_TAIL_LINES } from './constants';
 
 import type { RecordDigestPort } from '@akasha/core';
 

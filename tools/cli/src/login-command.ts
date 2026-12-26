@@ -1,8 +1,7 @@
 import { CODE_CHALLENGE_METHOD, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
-import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './auth-constants';
+import { CLI_CLIENT_NAME, Command, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './constants';
 
-import { Command } from './constants';
 import { createCodeChallenge, createState, type Keychain } from '@akasha/core';
 import type { OAuthClientPort, SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';

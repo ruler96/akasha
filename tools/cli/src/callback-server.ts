@@ -1,5 +1,5 @@
 import { LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
-import { CALLBACK_PATH } from './auth-constants';
+import { CALLBACK_PATH } from './constants';
 import { CommandFailure } from './command-failure';
 import {
   HTTP_BAD_REQUEST_STATUS_CODE,

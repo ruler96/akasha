@@ -33,7 +33,7 @@ export interface MediaPreparationPort {
 export type PreparationRequester = {
   send: (request: {
     instance: PreparationInstance;
-    url: string;
+    path: string;
     method: HttpMethod;
     body?: BodyInit;
     headers?: HeadersInit;

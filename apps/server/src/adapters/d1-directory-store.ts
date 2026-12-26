@@ -212,14 +212,53 @@ async function findOpenInvite({
 
 const OPEN_INVITE_CONDITION = 'EXISTS (SELECT 1 FROM invites WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?)';
 
-async function redeemInvite({
+function insertPasskeyStatement({
+  directory,
+  invite,
+  ownerId,
+  passkey,
+  at,
+}: {
+  directory: D1Database;
+  invite: InviteRecord;
+  ownerId: string;
+  passkey: NewPasskey;
+  at: string;
+}): D1PreparedStatement {
+  return directory
+    .prepare(
+      `INSERT INTO passkeys (credential_id, owner_id, public_key, counter, transports, created_at)
+       SELECT ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
+    )
+    .bind(passkey.credentialId, ownerId, passkey.publicKey, passkey.counter, JSON.stringify(passkey.transports), at, invite.tokenHash, at);
+}
+
+async function consumingInvite({
+  directory,
+  invite,
+  statements,
+  at,
+}: {
+  directory: D1Database;
+  invite: InviteRecord;
+  statements: D1PreparedStatement[];
+  at: string;
+}): Promise<boolean> {
+  const consumeInvite = directory
+    .prepare('UPDATE invites SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
+    .bind(at, invite.tokenHash, at);
+  const results = await directory.batch([...statements, consumeInvite]);
+  const consumed = results[statements.length];
+  return consumed !== undefined && consumed.meta.changes === SINGLE_CHANGE;
+}
+
+async function createOwnerFromInvite({
   directory,
   invite,
   ownerId,
   displayName,
   passkey,
   userLocale,
-  overwritableSources,
   newOwnerSettings,
   at,
 }: {
@@ -229,11 +268,9 @@ async function redeemInvite({
   displayName: string;
   passkey: NewPasskey;
   userLocale: UserLocale;
-  overwritableSources: LocaleSource[];
   newOwnerSettings: NewOwnerSettings;
   at: string;
 }): Promise<boolean> {
-  const { tokenHash } = invite;
   const insertOwner = directory
     .prepare(
       `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source, edge_ceiling, relationship_review, ignored_chunk_kinds)
@@ -247,25 +284,35 @@ async function redeemInvite({
       newOwnerSettings.edgeCeiling,
       newOwnerSettings.relationshipReview,
       JSON.stringify(newOwnerSettings.ignoredChunkKinds),
-      tokenHash,
+      invite.tokenHash,
       at,
     );
-  const insertPasskey = directory
-    .prepare(
-      `INSERT INTO passkeys (credential_id, owner_id, public_key, counter, transports, created_at)
-       SELECT ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
-    )
-    .bind(passkey.credentialId, ownerId, passkey.publicKey, passkey.counter, JSON.stringify(passkey.transports), at, tokenHash, at);
+  const insertPasskey = insertPasskeyStatement({ directory, invite, ownerId, passkey, at });
+  return consumingInvite({ directory, invite, statements: [insertOwner, insertPasskey], at });
+}
+
+async function addPasskeyFromInvite({
+  directory,
+  invite,
+  ownerId,
+  passkey,
+  userLocale,
+  overwritableSources,
+  at,
+}: {
+  directory: D1Database;
+  invite: InviteRecord;
+  ownerId: string;
+  passkey: NewPasskey;
+  userLocale: UserLocale;
+  overwritableSources: LocaleSource[];
+  at: string;
+}): Promise<boolean> {
+  const insertPasskey = insertPasskeyStatement({ directory, invite, ownerId, passkey, at });
   const refreshLocale = directory
     .prepare(`UPDATE owners SET ${REFRESH_LOCALE_ASSIGNMENTS} WHERE id = ? AND ${OPEN_INVITE_CONDITION}`)
-    .bind(...refreshLocaleBindings({ userLocale, overwritableSources }), ownerId, tokenHash, at);
-  const consumeInvite = directory
-    .prepare('UPDATE invites SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
-    .bind(at, tokenHash, at);
-  const statements = invite.ownerId === null ? [insertOwner, insertPasskey, consumeInvite] : [insertPasskey, refreshLocale, consumeInvite];
-  const results = await directory.batch(statements);
-  const consumed = results[statements.length - 1];
-  return consumed !== undefined && consumed.meta.changes === SINGLE_CHANGE;
+    .bind(...refreshLocaleBindings({ userLocale, overwritableSources }), ownerId, invite.tokenHash, at);
+  return consumingInvite({ directory, invite, statements: [insertPasskey, refreshLocale], at });
 }
 
 async function claimRefreshToken({
@@ -312,8 +359,10 @@ export function directoryStoreOf({ directory }: { directory: D1Database }): Dire
     recordPasskeyUse: ({ credentialId, previousCounter, counter, at }) =>
       recordPasskeyUse({ directory, credentialId, previousCounter, counter, at }),
     findOpenInvite: ({ tokenHash, at }) => findOpenInvite({ directory, tokenHash, at }),
-    redeemInvite: ({ invite, ownerId, displayName, passkey, userLocale, overwritableSources, newOwnerSettings, at }) =>
-      redeemInvite({ directory, invite, ownerId, displayName, passkey, userLocale, overwritableSources, newOwnerSettings, at }),
+    createOwnerFromInvite: ({ invite, ownerId, displayName, passkey, userLocale, newOwnerSettings, at }) =>
+      createOwnerFromInvite({ directory, invite, ownerId, displayName, passkey, userLocale, newOwnerSettings, at }),
+    addPasskeyFromInvite: ({ invite, ownerId, passkey, userLocale, overwritableSources, at }) =>
+      addPasskeyFromInvite({ directory, invite, ownerId, passkey, userLocale, overwritableSources, at }),
     claimRefreshToken: ({ tokenHash, grantId, ownerId, at, spentBefore }) =>
       claimRefreshToken({ directory, tokenHash, grantId, ownerId, at, spentBefore }),
     releaseRefreshToken: ({ tokenHash }) => releaseRefreshToken({ directory, tokenHash }),

@@ -42,6 +42,7 @@ import {
   OWNER_RELATIONSHIP_REVIEW_KEY,
   OWNER_IGNORED_CHUNK_KINDS_KEY,
   OWNER_TIME_ZONE_KEY,
+  MCP_BODY_MAX_BYTES,
   RESOURCE_ROUTE,
   SOURCE_BACKFILL_RETRY_MILLISECONDS,
   BRAIN_RESTART_REASON,
@@ -402,6 +403,8 @@ export class BrainCore {
         }),
       route: RESOURCE_ROUTE,
     });
-    return cappedResponseOf({ response: await handleMcpRequest(request) });
+    const response = await handleMcpRequest(request);
+    const body = await this.dependencies.boundedBodyReader({ response, maxBytes: MCP_BODY_MAX_BYTES });
+    return cappedResponseOf({ response, body });
   }
 }

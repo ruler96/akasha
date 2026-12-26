@@ -5,15 +5,15 @@ import {
   CLAUDE_PRODUCT_NAME,
   CLAUDE_PROGRAM,
   ClaudeCommand,
+  Command,
   DEFAULT_URL,
   MARKETPLACE_NAME,
   MARKETPLACE_SOURCE,
   PLUGIN_NAME,
-} from './auth-constants';
+} from './constants';
 import { completedOf } from '@akasha/core';
 import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandRunner } from '@akasha/core';
-import { Command } from './constants';
 import type { Keychain } from '@akasha/core';
 import type { OAuthClientPort } from '@akasha/core';
 import { runLogin } from './login-command';
