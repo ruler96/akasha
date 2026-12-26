@@ -1,8 +1,9 @@
-import type { BenchmarkModel } from '../constants';
+import type { ModelOrigin } from '../constants';
 
 export type ModelEstimate = {
-  model: BenchmarkModel;
+  model: string;
   name: string;
+  origin: ModelOrigin;
   variablePrice: boolean;
   supportsReasoning: boolean;
   inputPricePerMillion: number;
