@@ -1,7 +1,7 @@
+import { detailOf } from '@akasha/adapter-support';
 import {
   AuthenticationExpiredError,
   BoundedBodyStatus,
-  detailOf,
   HTTP_UNAUTHORIZED_STATUS_CODE,
   protocolBodyOf,
   readBoundedText,
