@@ -11,8 +11,9 @@ import {
   chunkKindPromptOf,
 } from '@akasha/core';
 import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from './constants';
-import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from './openrouter-edge-extractor-adapter';
 import {
+  chunkEdgeExtractorOver,
+  chunkKindJudgeOver,
   completionOf,
   fakeFetchOf,
   OPENROUTER_TEST_API_KEY,
@@ -37,7 +38,7 @@ const CHUNK_KIND_REQUEST = { instructions: chunkKindPromptOf(), responseSchema: 
 
 function extractionOf({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
-  const extractor = openRouterChunkEdgeExtractorOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
+  const extractor = chunkEdgeExtractorOver({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
   return { outcome: extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, ...CHUNK_EDGE_REQUEST }), requests };
 }
 
@@ -51,7 +52,7 @@ describe('OpenRouter chunk edge extractor', () => {
     const { fetcher, requests } = fakeFetchOf({
       respond: () => completionOf({ content: VALID_CONTENT, costUsd: OPENROUTER_TEST_COST_USD }),
     });
-    const extractor = openRouterChunkEdgeExtractorOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
+    const extractor = chunkEdgeExtractorOver({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
     await extractor.extract({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -168,7 +169,7 @@ describe('OpenRouter chunk edge extractor', () => {
 
 function judgmentOf({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
-  const judge = openRouterChunkKindJudgeOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
+  const judge = chunkKindJudgeOver({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
   return { outcome: judge.judge({ text: TEXT, ...CHUNK_KIND_REQUEST }), requests };
 }
 

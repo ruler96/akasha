@@ -1,3 +1,5 @@
+import type { CollectedPage } from './types/paged-collection.types';
+
 export enum MediaBlobOutcomeKind {
   Stored = 'stored',
   Mismatch = 'mismatch',
@@ -16,13 +18,19 @@ export type MediaBlobWriteOutcome =
 
 export type MediaBlobObject = { body: ReadableStream<Uint8Array>; size: number; mime: string | null };
 
-export type MediaUploadedPart = { partNumber: number; etag: string };
+type MediaUploadedPart = { partNumber: number; etag: string };
 
 type MediaUploadFailure = { kind: MediaUploadOutcomeKind.Failed; errorCode: number | null };
 
-export type MediaPartOutcome = { kind: MediaUploadOutcomeKind.Done; part: MediaUploadedPart } | MediaUploadFailure;
+type MediaStorageUploadFailure = { kind: MediaUploadOutcomeKind.Failed; message: string | null };
+
+type MediaPartOutcome = { kind: MediaUploadOutcomeKind.Done; part: MediaUploadedPart } | MediaUploadFailure;
 
 export type MediaUploadStepOutcome = { kind: MediaUploadOutcomeKind.Done } | MediaUploadFailure;
+
+export type MediaStoragePartOutcome = { kind: MediaUploadOutcomeKind.Done; part: MediaUploadedPart } | MediaStorageUploadFailure;
+
+export type MediaStorageStepOutcome = { kind: MediaUploadOutcomeKind.Done } | MediaStorageUploadFailure;
 
 export interface MediaBlobReader {
   open(input: { sha256: string }): Promise<MediaBlobObject | null>;
@@ -39,13 +47,37 @@ interface MediaBlobErasure {
   deleteAll(): Promise<number>;
 }
 
-interface MediaUploadSession {
+interface MediaUploadStaging {
   startUpload(input: { sha256: string; mime: string }): Promise<string>;
-  uploadPart(input: { sha256: string; uploadId: string; partNumber: number; body: ReadableStream<Uint8Array> }): Promise<MediaPartOutcome>;
-  completeUpload(input: { sha256: string; uploadId: string; parts: MediaUploadedPart[] }): Promise<MediaUploadStepOutcome>;
   openStaged(input: { sha256: string }): Promise<MediaBlobObject | null>;
   deleteStaged(input: { sha256: string }): Promise<void>;
+}
+
+interface MediaUploadSession extends MediaUploadStaging {
+  uploadPart(input: { sha256: string; uploadId: string; partNumber: number; body: ReadableStream<Uint8Array> }): Promise<MediaPartOutcome>;
+  completeUpload(input: { sha256: string; uploadId: string; parts: MediaUploadedPart[] }): Promise<MediaUploadStepOutcome>;
   abortUpload(input: { sha256: string; uploadId: string }): Promise<MediaUploadStepOutcome>;
 }
 
+interface MediaStorageUploadSession extends MediaUploadStaging {
+  uploadPart(input: {
+    sha256: string;
+    uploadId: string;
+    partNumber: number;
+    body: ReadableStream<Uint8Array>;
+  }): Promise<MediaStoragePartOutcome>;
+  completeUpload(input: { sha256: string; uploadId: string; parts: MediaUploadedPart[] }): Promise<MediaStorageStepOutcome>;
+  abortUpload(input: { sha256: string; uploadId: string }): Promise<MediaStorageStepOutcome>;
+}
+
 export type MediaBlobStore = MediaBlobReader & MediaBlobWriter & MediaBlobErasure & MediaUploadSession;
+
+export type MediaBlobPutOutcome =
+  { kind: MediaBlobOutcomeKind.Stored; size: number } | { kind: MediaBlobOutcomeKind.Failed; message: string | null };
+
+export type MediaBlobStorage = MediaBlobReader &
+  MediaStorageUploadSession & {
+    put(input: { sha256: string; mime: string; body: MediaBlobBody }): Promise<MediaBlobPutOutcome>;
+    keysPage(input: { cursor: string | null }): Promise<CollectedPage<string>>;
+    deleteKeys(input: { keys: string[] }): Promise<void>;
+  };

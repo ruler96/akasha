@@ -16,7 +16,7 @@ import {
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledger';
-import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
+import { VERIFIER_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { sourceVerifierUnder } from './source-verifier-under';
 import { FAKE_VERIFIER_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
@@ -42,7 +42,7 @@ function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: t
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher,
     }),
     spend: {
@@ -63,7 +63,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: null,
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher: fetcher as unknown as typeof fetch,
     }).verify({
       text: TEXT,
@@ -88,7 +88,7 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async () => undefined,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher,
       pause: async ({ milliseconds }) => {
         waits.push(milliseconds);
@@ -127,7 +127,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher,
       recordPaidCall: async ({ costUsd }) => {
         recordedCosts.push(costUsd);
@@ -144,7 +144,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher: fetcherAnswering({ status: HTTP_OK_STATUS_CODE, body: ANSWERED }),
     }).verify({
       text: TEXT,
@@ -162,7 +162,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher: fetcherAnswering({ status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, body: {} }),
     }).verify({
       text: TEXT,
@@ -178,7 +178,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher: fetcherAnswering({ status: HTTP_BAD_REQUEST_STATUS_CODE, body }),
     }).verify({
       text: TEXT,
@@ -199,7 +199,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher: fetcherAnswering({ status: HTTP_BAD_REQUEST_STATUS_CODE, body }),
     }).verify({
       text: TEXT,
@@ -219,7 +219,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher,
     }).verify({
       text: TEXT,
@@ -240,7 +240,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher: fetcherAnswering({ status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, body: {} }),
     }).verify({
       text: TEXT,
@@ -282,7 +282,7 @@ describe('sourceVerifierOf', () => {
       key: null,
       clock: systemClock,
       fetcher: fetch,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -301,7 +301,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher: fetcher as unknown as typeof fetch,
     }).verify({
       text: LONG_TEXT,
@@ -318,7 +318,7 @@ describe('sourceVerifierOf', () => {
       pause: noPause,
       key: 'key',
       clock: systemClock,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       fetcher: fetcher as unknown as typeof fetch,
     }).verify({
       text: LONG_TEXT,
