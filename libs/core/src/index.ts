@@ -257,7 +257,6 @@ export * from './verification-repository-port';
 export * from './types/verification-repository.types';
 export type { SqlDatabase, SqlStatement } from './sql-database';
 export type { SqlParameter } from './types/sql-database.types';
-export { jsonInSql } from './sql-database';
 export * from './text';
 export { Tool } from './tool';
 export * from './verifier';
