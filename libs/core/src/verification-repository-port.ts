@@ -1,6 +1,7 @@
 import type { UnverifiedSource, RecentVerification } from './types/verification-repository.types';
 import type { BoxScope } from './types/boxes.types';
 import type { WriteOperation } from './types/unit-of-work.types';
+import type { SourceEligibility } from './types/graph-state-rules.types';
 
 export type VerificationRepository = {
   unverifiedSources({
@@ -9,6 +10,7 @@ export type VerificationRepository = {
     sourceIds,
     afterSourceId,
     includeUnrecorded,
+    sourceEligibility,
     limit,
   }: {
     boxScope: BoxScope;
@@ -16,6 +18,7 @@ export type VerificationRepository = {
     sourceIds: string[];
     afterSourceId: string | null;
     includeUnrecorded: boolean;
+    sourceEligibility: SourceEligibility;
     limit: number;
   }): Promise<UnverifiedSource[]>;
   recentVerifications({ since, limit }: { since: string; limit: number }): Promise<RecentVerification[]>;

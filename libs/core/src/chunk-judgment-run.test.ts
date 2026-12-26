@@ -92,6 +92,25 @@ describe('judging the chunks of a source', () => {
     expect(outcome).toMatchObject({ status: ChunkRunStatus.Judged, costUsd: 2 * COST_USD });
   });
 
+  it('asks the judge and the extractor again when a reply has no choices, charging both attempts', async () => {
+    const models = recordingModelsOf({ kind: ChunkKind.Conversation });
+    const replied = { judge: 0, extract: 0 };
+    const emptyFirst = {
+      ...models,
+      judge: async (request: Parameters<ChunkKindJudge['judge']>[0]) => {
+        replied.judge += 1;
+        return replied.judge === 1 ? { emptyChoicesCostUsd: COST_USD } : models.judge(request);
+      },
+      extract: async (request: Parameters<ChunkEdgeExtractor['extract']>[0]) => {
+        replied.extract += 1;
+        return replied.extract === 1 ? { emptyChoicesCostUsd: COST_USD } : models.extract(request);
+      },
+    };
+    const outcome = await runOf({ text: 'Helena é sócia da Brisa.', models: emptyFirst });
+    expect(replied).toEqual({ judge: 2, extract: 2 });
+    expect(outcome).toMatchObject({ status: ChunkRunStatus.Judged, costUsd: 4 * COST_USD });
+  });
+
   it('judges every chunk and skips the source with no full call when all chunks are ignored', async () => {
     const models = recordingModelsOf({ kind: ChunkKind.Code });
     const outcome = await runOf({ text: textOfWindowCount({ windowCount: 6 }), models });

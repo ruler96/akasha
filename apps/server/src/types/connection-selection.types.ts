@@ -1,5 +1,4 @@
 import { type ConnectionBoxSelection, type GrantSelection } from '@akasha/core';
-import { SelectionOutcome } from '../connection-selection';
 
 export type ApprovalRecord = { id: string; grantId: string; ownerId: string; selection: ConnectionBoxSelection };
 
@@ -26,8 +25,3 @@ export type ConnectionSelectionStore = {
   approveSelection(input: ApprovalApplication): Promise<boolean>;
   consumeApproval(input: { approval: ApprovalRecord; at: string }): Promise<boolean>;
 };
-
-export type SelectionResult =
-  | { outcome: SelectionOutcome.Stored }
-  | { outcome: SelectionOutcome.BoxNotFound }
-  | { outcome: SelectionOutcome.ApprovalRequired; approvalUrl: string; boxesNeedingApproval: string[] };

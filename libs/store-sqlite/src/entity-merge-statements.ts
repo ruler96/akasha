@@ -1,13 +1,5 @@
-import {
-  MergeOrigin,
-  MovedTable,
-  MoveAction,
-  ReservationReason,
-  RUNTIME_MERGE_MIGRATION_RUN,
-  ReviewState,
-  type SqlParameter,
-  type SqlStatement,
-} from '@akasha/core';
+import { MergeOrigin, MovedTable, MoveAction, ReservationReason, RUNTIME_MERGE_MIGRATION_RUN, ReviewState } from '@akasha/core';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import type { Merge } from './types/entity-merge-statements.types';
 
 const NAME_COLUMNS = 'id, entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id';

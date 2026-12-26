@@ -4,10 +4,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBudget } from './budget';
 import { verifierSpendRecorderOf } from './verifier-spend-recorder';
+import { benchmarkFileSystemPortsOf } from './benchmark-wiring';
+
+const { fileSystem } = benchmarkFileSystemPortsOf();
 
 function temporaryBudget() {
   const path = join(mkdtempSync(join(tmpdir(), 'verifier-recorder-')), 'spend.json');
-  return { path, budget: loadBudget({ path, capUsd: 2, marginUsd: 0.1 }) };
+  return { path, budget: loadBudget({ fileSystem, path, capUsd: 2, marginUsd: 0.1 }) };
 }
 
 describe('verifier spend recorder', () => {

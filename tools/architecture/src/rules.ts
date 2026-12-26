@@ -178,7 +178,7 @@ const ENVIRONMENT_TYPE_NAMES = ['NodeJS.ProcessEnv', 'Cloudflare.Env', 'Env'];
 const UNKNOWN_CAST_DETAIL = 'as unknown as';
 const REGISTERED_TOOL_MEMBER = 'registerTool';
 const GRAPH_EDGE_READ_METHODS = ['neighborEdges', 'edgesBetween', 'reachedPath', 'edgesByIds'];
-const IGNORED_CHUNK_KINDS_PROPERTY = 'ignoredChunkKinds';
+const VISIBILITY_PROPERTY = 'visibility';
 const GLOBAL_OBJECT_NAMES = ['window', 'globalThis', 'self'];
 const FORBIDDEN_GLOBALS = ['fetch', 'setTimeout', 'setInterval', 'randomUUID', 'getRandomValues'];
 const FORBIDDEN_MEMBERS: [string, string][] = [
@@ -1267,15 +1267,10 @@ export function adapterFolderImportViolationsOf({
   packageEntries?: string[];
 }): Violation[] {
   if (!isWorkspaceSource({ file })) return [];
-  if (compositionRoots.includes(file) || ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_HELPER_PATTERN.test(file)) return [];
+  if (compositionRoots.includes(file) || ADAPTERS_IN_PATH_PATTERN.test(file)) return [];
   if (packageEntries.includes(file) && isReExportOnly({ file, text })) return [];
   return moduleSpecifiersOf({ file, text })
-    .filter(
-      (specifier) =>
-        isAdapterFolderImport({ file, specifier }) &&
-        !isSameNameTestImport({ file, specifier }) &&
-        !isAllowedAdapterImport({ file, specifier }),
-    )
+    .filter((specifier) => isAdapterFolderImport({ file, specifier }))
     .map((specifier) => ({ file, rule: Rule.AdapterFolderImport, detail: `${specifier}: ${ADAPTER_FOLDER_IMPORT_DETAIL}` }));
 }
 
@@ -1593,9 +1588,8 @@ function isFilteredGraphEdgeRead({ call }: { call: ts.CallExpression }): boolean
   const [request] = call.arguments;
   if (request === undefined || !ts.isObjectLiteralExpression(request)) return false;
   return request.properties.some((property) => {
-    if (ts.isShorthandPropertyAssignment(property)) return property.name.text === IGNORED_CHUNK_KINDS_PROPERTY;
-    if (!ts.isPropertyAssignment(property) || property.name.getText() !== IGNORED_CHUNK_KINDS_PROPERTY) return false;
-    return !(ts.isArrayLiteralExpression(property.initializer) && property.initializer.elements.length === 0);
+    if (ts.isShorthandPropertyAssignment(property)) return property.name.text === VISIBILITY_PROPERTY;
+    return ts.isPropertyAssignment(property) && property.name.getText() === VISIBILITY_PROPERTY;
   });
 }
 

@@ -1837,8 +1837,13 @@ describe('cast, fallback and patch rules', () => {
     expect(graphEdgeReadViolationsOf({ file, text: 'await graph.edgesBetween({ ignoredChunkKinds: [] });' })).toEqual([
       { file, rule: Rule.GraphEdgeRead, detail: 'edgesBetween' },
     ]);
-    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.reachedPath({ ignoredChunkKinds: kinds });' })).toEqual([]);
-    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.neighborEdges({ entityId, ignoredChunkKinds });' })).toEqual([]);
+    expect(
+      graphEdgeReadViolationsOf({
+        file,
+        text: 'await graph.reachedPath({ visibility: visibleOriginPolicyOf({ ignoredChunkKinds: kinds }) });',
+      }),
+    ).toEqual([]);
+    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.neighborEdges({ entityId, visibility });' })).toEqual([]);
     expect(graphEdgeReadViolationsOf({ file: 'apps/server/test/planted.test.ts', text: 'graph.edgesByIds({});' })).toEqual([]);
   });
 });
@@ -1906,18 +1911,11 @@ describe('adapter folder import rule', () => {
     ).toBe(1);
   });
 
-  it('allows an adapters folder module imported from the composition root, a test helper, or an adapter', () => {
+  it('allows an adapters folder module imported from the composition root or from inside an adapters folder', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
     expect(adapterFolderImportViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
       [],
     );
-    expect(
-      adapterFolderImportViolationsOf({
-        file: 'apps/server/test/session-helper.ts',
-        text: "import { lockSession } from '../src/adapters/session-lock';",
-        compositionRoots: TEST_COMPOSITION_ROOTS,
-      }),
-    ).toEqual([]);
     expect(
       adapterFolderImportViolationsOf({
         file: 'apps/server/src/adapters/planted-adapter.ts',
@@ -1925,16 +1923,24 @@ describe('adapter folder import rule', () => {
         compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
-  });
-
-  it('allows a test with the same name as the adapter to import it', () => {
     expect(
       adapterFolderImportViolationsOf({
-        file: 'apps/server/test/session-lock.test.ts',
-        text: "import { lockSession } from '../src/adapters/session-lock';",
+        file: 'apps/server/test/adapters/session-lock.test.ts',
+        text: "import { lockSession } from '../../src/adapters/session-lock';",
         compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
+  });
+
+  it('counts a test or a test helper outside an adapters folder that imports an adapters folder module', () => {
+    const text = "import { lockSession } from '../src/adapters/session-lock';";
+    [
+      'apps/server/test/session-helper.ts',
+      'apps/server/test/session-lock.test.ts',
+      'apps/server/test/session-lock.contract.test.ts',
+    ].forEach((file) => {
+      expect(adapterFolderImportViolationsOf({ file, text, compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(1);
+    });
   });
 
   it('allows a package entry that only re-exports its adapters, and flags one that mixes in logic', () => {

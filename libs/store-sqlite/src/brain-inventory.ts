@@ -1,4 +1,5 @@
-import { BRAIN_INVENTORY_COUNT_MISSING_MESSAGE, type BrainInventory, type SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import { BRAIN_INVENTORY_COUNT_MISSING_MESSAGE, type BrainInventory } from '@akasha/core';
 
 export function sqlBrainInventory({ database }: { database: SqlDatabase }): BrainInventory {
   return {

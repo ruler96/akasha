@@ -1,4 +1,4 @@
-import { CHARACTERS_PER_TOKEN, sanitizeTextOf, sliceTextOf, VERIFIER_CHARACTER_LIMIT, type VerificationQuestionTexts } from '@akasha/core';
+import { sanitizeTextOf, sliceTextOf, verifierInputTokensOf, VERIFIER_CHARACTER_LIMIT, type VerificationQuestionTexts } from '@akasha/core';
 import { buildJevBody } from './jev';
 import type { JevBody } from '../types/jev.types';
 import { estimateJevCostUsd } from './typesafe';
@@ -18,9 +18,7 @@ export function verifierBodyOf({
 }
 
 export function verificationCostUsd({ textLengths }: { textLengths: number[] }): number {
-  const inputTokens = textLengths
-    .map((length) => Math.ceil(Math.min(length, VERIFIER_CHARACTER_LIMIT) / CHARACTERS_PER_TOKEN))
-    .reduce((sum, tokens) => sum + tokens, 0);
+  const inputTokens = textLengths.map((textLength) => verifierInputTokensOf({ textLength })).reduce((sum, tokens) => sum + tokens, 0);
   return jevCostUsd({ inputTokens });
 }
 

@@ -5,10 +5,13 @@ import { loadGold } from './input';
 import { nodeFetcher } from './adapters/node-adapters';
 import { modelGatewayAdapterOf } from './adapters/model-gateway-adapter';
 import { environmentOf } from './adapters/env';
+import { nodeFileSystemOf } from './adapters/node-file-system-adapter';
+
+const fileSystem = nodeFileSystemOf();
 
 async function main(): Promise<void> {
   const { runs, capUsd, only } = readBenchmarkArguments();
-  const golds = loadGold();
+  const golds = loadGold({ fileSystem });
   const models = await modelGatewayAdapterOf({ fetcher: nodeFetcher(), environment: environmentOf() }).fetchListedModels();
   const estimates = estimateAllModels({ models, golds, runs, only });
   const limitUsd = capUsd - MODEL_SAFETY_MARGIN_USD;

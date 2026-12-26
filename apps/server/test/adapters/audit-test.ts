@@ -1,5 +1,5 @@
-import type { SqlDatabase } from '@akasha/core';
 import type { AuditDetail, AuditSummary, AuditTestPort, ReadAuditDetail, WriteAuditEntry } from '../audit-test-port';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import { countOf } from './sql-count';
 
 const NO_AUDIT_MESSAGE = 'Audit without rows';

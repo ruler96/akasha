@@ -48,7 +48,6 @@ import {
   MEDIA_PREPARATION_RUNNING_REASON,
 } from '../src/constants';
 import { PreparationInstanceStatus } from '../src/enums';
-import { htmlTextOf } from '../src/html-text';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
@@ -57,7 +56,7 @@ import {
 } from '../src/media-preparation-port';
 import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
-import { extractorOf } from '../src/index';
+import { extractorOf, htmlTextPortOf } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
 import { describeRecordDigestContract, fakePause } from '@akasha/core/test-support';
@@ -263,7 +262,14 @@ function runSlice({
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
   return runInTestObject(brainOf({ owner }), (instance) =>
-    instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: async () => null, port }),
+    instance.runMediaExtractionSlice({
+      random: testRandom,
+      clock: systemClock,
+      extractor,
+      htmlText: htmlTextPortOf(),
+      verify: async () => null,
+      port,
+    }),
   );
 }
 
@@ -1135,7 +1141,7 @@ describe('html text extraction', () => {
     <h1>Titulo</h1><p>Primeira &amp; segunda</p><div>Bloco<span> inline</span></div><ul><li>um</li><li>dois</li></ul>linha<br>quebrada</body></html>`;
 
   it('drops script, style, noscript and template content and puts newlines around block elements', async () => {
-    const text = await htmlTextOf({ bytes: new TextEncoder().encode(PAGE).buffer as ArrayBuffer });
+    const text = await htmlTextPortOf()({ bytes: new TextEncoder().encode(PAGE).buffer as ArrayBuffer });
     expect(text).toBe('Fatura\nTitulo\nPrimeira & segunda\nBloco inline\num\ndois\nlinha\nquebrada');
   });
 

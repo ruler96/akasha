@@ -13,7 +13,6 @@ import {
   EdgeExtractionFailureReason,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
   ATTACH_MEDIA_MAX_SHA256S,
-  EXTERNAL_REFERENCE_MAX_LENGTH,
   isPreparableMediaOf,
   mediaJobStatusOf,
   MediaJobStatus,
@@ -25,6 +24,7 @@ import {
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
+  JOB_RESET_ATTEMPTS,
   MEDIA_RETRY_FAILED_MAX_JOBS,
   boxSlugSchema,
   NotImportedReason,
@@ -57,14 +57,7 @@ import { rerunEdgeExtractionOf } from './edge-rerun';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { instantOf } from './time';
-
-type AttachmentResult = {
-  externalReference: string;
-  outcome: AttachmentOutcome;
-  sourceId: string | null;
-  reason: string | null;
-  refusedMedia: RefusedMedia[];
-};
+import type { AttachmentResult } from './types/owner-media-tools.types';
 
 const notImportedItemSchema = z.object({
   box: boxSlugSchema,
@@ -459,12 +452,16 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       });
       await unitOfWork.commit({
         operations: [
-          mediaPreparationRepository.retryFailedOperation({ at }),
-          mediaJobRepository.retryFailedOperation({ at }),
+          mediaPreparationRepository.retryFailedOperation({ at, resetAttempts: JOB_RESET_ATTEMPTS }),
+          mediaJobRepository.retryFailedOperation({ at, resetAttempts: JOB_RESET_ATTEMPTS }),
           ...requeued.map(({ sourceId, sha256 }) => mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, at })),
         ],
       });
-      await context.edgeJobs.requeueFailed({ at, skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse });
+      await context.edgeJobs.requeueFailed({
+        at,
+        skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse,
+        resetAttempts: JOB_RESET_ATTEMPTS,
+      });
       const retried = failedCount + requeued.length + failedEdgeCount;
       if (retried > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried } });
