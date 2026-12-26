@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
-import { serverDatabaseOf, wranglerSqlWriterOf } from '../../scripts/adapters/server-tooling';
+import { LocaleSource, type LocalEnrollmentRecord } from '@akasha/core';
+import { serverDatabaseOf, serverLocalOwnerRepositoryOf, wranglerSqlWriterOf } from '../../scripts/adapters/server-tooling';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
@@ -66,5 +67,49 @@ describe('wrangler SQL writer', () => {
       ],
       STDIO,
     );
+  });
+});
+
+describe('local owner enrollment SQL', () => {
+  const CREATED_AT = '2026-12-16T00:00:00.000Z';
+  const PASSKEY = { credentialId: 'cred', publicKeyHex: 'abcd', createdAt: CREATED_AT };
+  const PASSKEY_SQL = `INSERT INTO passkeys (credential_id, owner_id, public_key, counter, transports, created_at) VALUES ('cred', 'owner-1', X'abcd', 0, '["internal"]', '${CREATED_AT}')`;
+
+  function enrollOf({ displayName, newOwner }: { displayName: string; newOwner: boolean }): LocalEnrollmentRecord {
+    return {
+      ownerId: 'owner-1',
+      passkey: PASSKEY,
+      newOwner: newOwner
+        ? { displayName, locale: 'en-US', localeSource: LocaleSource.Fallback, timeZone: 'UTC', timeZoneSource: LocaleSource.Fallback }
+        : null,
+    };
+  }
+
+  function executedOf(): string {
+    const [, args] = vi.mocked(execFileSync).mock.lastCall as [string, string[], unknown];
+    return args[args.length - 1];
+  }
+
+  it('enrolls a new owner with the same SQL the script built before', async () => {
+    await serverLocalOwnerRepositoryOf({ database: serverDatabaseOf(), persistTo: null }).enrollPasskey({
+      enrollment: enrollOf({ displayName: 'Local owner', newOwner: true }),
+    });
+    expect(executedOf()).toBe(
+      `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source) VALUES ('owner-1', 'Local owner', '${CREATED_AT}', 'en-US', 'fallback', 'UTC', 'fallback'); ${PASSKEY_SQL}`,
+    );
+  });
+
+  it('adds only a passkey for an existing owner, the same SQL the script built before', async () => {
+    await serverLocalOwnerRepositoryOf({ database: serverDatabaseOf(), persistTo: null }).enrollPasskey({
+      enrollment: enrollOf({ displayName: 'unused', newOwner: false }),
+    });
+    expect(executedOf()).toBe(PASSKEY_SQL);
+  });
+
+  it('escapes a quote in the owner name the way the invite does', async () => {
+    await serverLocalOwnerRepositoryOf({ database: serverDatabaseOf(), persistTo: null }).enrollPasskey({
+      enrollment: enrollOf({ displayName: "O'Brien", newOwner: true }),
+    });
+    expect(executedOf()).toContain(`VALUES ('owner-1', 'O''Brien', '${CREATED_AT}'`);
   });
 });
