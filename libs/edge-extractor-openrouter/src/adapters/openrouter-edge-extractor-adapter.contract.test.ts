@@ -8,7 +8,7 @@ import {
   OPENROUTER_TEST_API_KEY,
   OPENROUTER_TEST_BASE_URL,
   OPENROUTER_TEST_COST_USD,
-} from '../../test/openrouter-test-responses';
+} from '../../test/adapters/openrouter-test-responses';
 
 describe('OpenRouter chunk contracts', () => {
   const { fetcher } = fakeFetchOf({

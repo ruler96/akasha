@@ -1,7 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   AgentRole,
   ConnectionBoxMode,
@@ -13,6 +11,7 @@ import {
   restoreBatchesOf,
   restoreRecordSchema,
 } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser } from './browser';
 import type { SignedInBrowser } from './types/browser.types';
@@ -23,6 +22,8 @@ import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { AiMode, migrateDatabase, startServer } from './server';
 import type { RunningServer } from './types/server.types';
+
+const fileSystem = nodeFileSystemOf();
 
 const WORK = { slug: 'work-personal', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const LEGAL = { slug: 'legal-secret', domain: Domain.Legal, sensitivity: Sensitivity.Secret };
@@ -92,7 +93,7 @@ async function readsOf({ token }: { token: string }): Promise<string> {
 }
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   migrateDatabase({ directory });
   server = await startServer({ directory, ai: AiMode.Local });
   ownerBrowser = await openBrowser();
@@ -104,7 +105,7 @@ afterAll(async () => {
   await ownerBrowser?.browser.close();
   await restoredBrowser?.browser.close();
   await server?.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 describe('cutover on the real worker: migration, two connections, export v2 and restore', () => {

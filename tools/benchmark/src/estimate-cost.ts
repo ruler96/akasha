@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   const { runs, capUsd, only } = readBenchmarkArguments({ modelOfProviderId: modelGateway.modelOfProviderId });
   const golds = loadGold({ fileSystem });
   const models = await modelGateway.fetchListedModels();
-  const estimates = estimateAllModels({ models, golds, runs, only });
+  const estimates = estimateAllModels({ models, descriptors: modelGateway.models(), golds, runs, only });
   const limitUsd = capUsd - MODEL_SAFETY_MARGIN_USD;
   process.stdout.write(`${formatTable({ estimates })}\n${summarizeProjection({ estimates, capUsd, limitUsd })}\n`);
 }

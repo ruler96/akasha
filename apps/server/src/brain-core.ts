@@ -52,7 +52,7 @@ import { readMediaOf, runExtractionSlice } from './media-extraction-runner';
 import { type MediaVerifier } from './types/media-extraction-runner.types';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
-import { isExtensionOriginOf } from './configuration';
+import { isExtensionOriginOf } from './extension-origin';
 import { registerToolsOf } from './tools-server';
 import type { BrainGrant, BrainRuntime } from './types/brain-core.types';
 
@@ -97,11 +97,11 @@ export class BrainCore {
   }
 
   async bookmark(): Promise<string> {
-    return this.runtime.storage.getCurrentBookmark();
+    return this.runtime.storage.snapshotMarker();
   }
 
   async armRestore({ bookmark }: { bookmark: string }): Promise<void> {
-    await this.runtime.storage.onNextSessionRestoreBookmark(bookmark);
+    await this.runtime.storage.restoreOnNextStart(bookmark);
   }
 
   async restart(): Promise<void> {
@@ -109,8 +109,8 @@ export class BrainCore {
   }
 
   async deleteAll(): Promise<void> {
-    await this.runtime.storage.deleteAlarm();
-    await this.runtime.storage.deleteAll();
+    await this.runtime.storage.clearWake();
+    await this.runtime.storage.eraseAll();
     this.sourceVectorCache.queryVectors.clear();
     invalidateChunkCache({ cache: this.sourceVectorCache });
     await this.runtime.applySchema();
@@ -139,7 +139,7 @@ export class BrainCore {
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
     await this.runtime.storage.put(MEDIA_OWNER_ID_KEY, ownerId);
-    await this.runtime.storage.setAlarm(this.dependencies.clock.now());
+    await this.runtime.storage.scheduleWake(this.dependencies.clock.now());
   }
 
   async runMediaExtractionSlice({
@@ -248,7 +248,7 @@ export class BrainCore {
   }
 
   async scheduleSourceVectors(): Promise<void> {
-    await this.runtime.storage.setAlarm(this.dependencies.clock.now());
+    await this.runtime.storage.scheduleWake(this.dependencies.clock.now());
   }
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
@@ -295,7 +295,7 @@ export class BrainCore {
       nowIso: instantOf({ clock: this.dependencies.clock }),
     });
     if (wake === null) return;
-    await this.runtime.storage.setAlarm(Date.parse(wake));
+    await this.runtime.storage.scheduleWake(Date.parse(wake));
   }
 
   async serveMcp({

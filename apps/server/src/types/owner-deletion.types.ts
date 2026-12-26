@@ -1,3 +1,4 @@
+import type { CollectedPage } from '@akasha/core';
 import { OwnerDeletionRefusal } from '../enums';
 
 export type OwnerDirectoryCounts = {
@@ -25,14 +26,14 @@ export type OwnerDeletionStore = {
 };
 
 export type OauthStateStore = {
-  keysOf: ({ ownerId }: { ownerId: string }) => Promise<string[]>;
-  deleteAll: ({ ownerId }: { ownerId: string }) => Promise<number>;
+  keysPage: ({ prefix, cursor }: { prefix: string; cursor: string | null }) => Promise<CollectedPage<string>>;
+  remove: ({ name }: { name: string }) => Promise<void>;
 };
 
 export type BrainDeletionStore = {
   sourceCount: ({ ownerId }: { ownerId: string }) => Promise<number>;
   mediaSha256s: ({ ownerId }: { ownerId: string }) => Promise<string[]>;
-  destroyPreparations: ({ ownerId, sha256s }: { ownerId: string; sha256s: string[] }) => Promise<void>;
+  destroyPreparation: ({ ownerId, sha256 }: { ownerId: string; sha256: string }) => Promise<void>;
   erase: ({ ownerId }: { ownerId: string }) => Promise<void>;
 };
 

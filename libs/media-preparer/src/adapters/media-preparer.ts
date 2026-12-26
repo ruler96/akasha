@@ -22,7 +22,6 @@ import {
   BAND_NAME_PREFIX,
   CSV_VALUE_ONLY,
   VIDEO_DURATION_PROBE_ENTRY,
-  FFMPEG_FLAGS,
   FFPROBE_FLAGS,
   IMAGE_SIZE_PATTERN,
   IMAGE_STEPS,
@@ -66,6 +65,7 @@ import {
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
 } from '../constants';
+import { FFMPEG_FLAGS } from './constants';
 import type { ImageConverter } from '../image-converters-port';
 import { assertDeclaredMedia } from './media-signature';
 import { ArchiveRejectedError, ArchiveSkipReason, readArchive } from './zip-archive';
