@@ -84,42 +84,6 @@
     "count": 2
   },
   {
-    "file": "tools/benchmark/src/budget.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/file-spend-ledger.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/fixtures.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/model-benchmark.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/rules-baseline.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/verifier-spend-recorder.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/docker/fake-akasha-server.ts",
     "rule": "tooling-infra",
     "owner": "N",
