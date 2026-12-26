@@ -1,5 +1,5 @@
 import { JEV_ERROR_EXCERPT_MAX_LENGTH } from '../constants';
-import { decisionWithRefusalRetry, runJev } from './jev-client';
+import { decisionWithinLimit, isJevRefusal, runJev } from './jev-client';
 import type { JevTransport } from '../types/jev-client.types';
 import { buildJevBody, decideByJev } from './jev';
 import { failureKindOfError } from './jev-failure';
@@ -12,14 +12,10 @@ import {
   ProviderFailureKind,
   sanitizeTextOf,
   sliceTextOf,
-  VERIFIER_MAX_PAID_CALLS,
-  verifiedWithRetry,
   type VerificationLanguage,
   type VerificationVerdict,
   type PaidCallRecorder,
   type Verifier,
-  type Pause,
-  type PaidCallBudget,
   type VerificationAttempt,
   type Clock,
   VERIFICATION_QUESTION_TEXTS,
@@ -28,36 +24,7 @@ import {
   type VerificationAnswerCaller,
 } from '@akasha/core';
 
-export function typeSafeVerifierOf({
-  key,
-  urlOf,
-  clock,
-  fetcher,
-  pause,
-  recordPaidCall,
-}: {
-  key: string | null;
-  urlOf: () => string;
-  clock: Clock;
-  fetcher: typeof fetch;
-  pause: Pause;
-  recordPaidCall: PaidCallRecorder;
-}): Verifier {
-  return {
-    verify: ({ text, language }) =>
-      verifiedWithRetry({
-        attempt: attemptOf({ key, urlOf, clock, fetcher, recordPaidCall }),
-        text,
-        language,
-        pause,
-        maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
-      }),
-    estimateCostUsd: ({ texts, language }) => verificationRequestCostUsd({ texts, questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
-    costOfUsage: ({ inputTokens }) => jevCostUsd({ inputTokens }),
-  };
-}
-
-function attemptOf({
+export function typeSafeVerificationAttemptOf({
   key,
   urlOf,
   clock,
@@ -70,46 +37,63 @@ function attemptOf({
   fetcher: typeof fetch;
   recordPaidCall: PaidCallRecorder;
 }): VerificationAttempt {
-  return ({ text, language, budget }) => verdictOf({ text, language, key, urlOf, clock, fetcher, budget, recordPaidCall });
+  return ({ text, language, characterLimit }) => verdictOf({ text, language, characterLimit, key, urlOf, clock, fetcher, recordPaidCall });
 }
+
+export function typeSafeVerifierCostsOf(): Pick<Verifier, 'estimateCostUsd' | 'costOfUsage'> {
+  return {
+    estimateCostUsd: ({ texts, language }) => verificationRequestCostUsd({ texts, questionTexts: VERIFICATION_QUESTION_TEXTS[language] }),
+    costOfUsage: ({ inputTokens }) => jevCostUsd({ inputTokens }),
+  };
+}
+
+type VerificationFailure = Omit<Extract<VerificationVerdict, { status: VerificationVerdictStatus.Failed }>, 'status'>;
 
 async function verdictOf({
   text,
   language,
+  characterLimit,
   key,
   urlOf,
   clock,
   fetcher,
-  budget,
   recordPaidCall,
 }: {
   text: string;
   language: VerificationLanguage;
+  characterLimit: number;
   key: string | null;
   urlOf: () => string;
   clock: Clock;
   fetcher: typeof fetch;
-  budget: PaidCallBudget;
   recordPaidCall: PaidCallRecorder;
 }): Promise<VerificationVerdict> {
   if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null, retryAfterMilliseconds: null });
   const transport: JevTransport = { url: urlOf(), clock, fetcher };
   try {
-    const decision = await decisionWithRefusalRetry({
+    const decision = await decisionWithinLimit({
       text,
       key,
       questionTexts: VERIFICATION_QUESTION_TEXTS[language],
       transport,
-      budget,
+      characterLimit,
       recordPaidCall,
     });
     return { status: VerificationVerdictStatus.Decided, decision };
   } catch (error) {
-    const failureKind = failureKindOfError({ error });
-    const detail = detailOf({ error });
-    console.error(VERIFIER_UNAVAILABLE_MESSAGE, failureKind, detail);
-    return failedVerdictOf({ failureKind, detail, retryAfterMilliseconds: retryAfterMillisecondsOf({ error }) });
+    const failure = failureOf({ error });
+    if (isJevRefusal(error)) return { status: VerificationVerdictStatus.Refused, message: error.message, ...failure };
+    console.error(VERIFIER_UNAVAILABLE_MESSAGE, failure.failureKind, failure.detail);
+    return failedVerdictOf(failure);
   }
+}
+
+function failureOf({ error }: { error: unknown }): VerificationFailure {
+  return {
+    failureKind: failureKindOfError({ error }),
+    detail: detailOf({ error }),
+    retryAfterMilliseconds: retryAfterMillisecondsOf({ error }),
+  };
 }
 
 function failedVerdictOf({

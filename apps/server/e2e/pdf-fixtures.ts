@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { ManifestEntry, PageSpec } from './types/pdf-fixtures.types';
+import type { PdfManifestEntry, PageSpec } from './types/pdf-fixtures.types';
 
 const MEBIBYTE = 1024 * 1024;
 const TEXT_LAYER_FILE = 'text-layer.pdf';
@@ -185,7 +185,7 @@ function imageObjectNumberOf(pageCount: number): number {
   return FIRST_PAGE_OBJECT_NUMBER + pageCount * OBJECTS_PER_PAGE;
 }
 
-function entryOf({ file, bytes }: { file: string; bytes: Buffer }): ManifestEntry {
+function entryOf({ file, bytes }: { file: string; bytes: Buffer }): PdfManifestEntry {
   return { file, mime: PDF_MIME, size: bytes.length, durationSeconds: null };
 }
 

@@ -14,12 +14,20 @@ import {
   subtractDays,
   DEFAULT_TIME_ZONE,
   systemClock,
-  type SqlDatabase,
-  type SqlStatement,
 } from '@akasha/core';
 import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { systemPause } from '@akasha/timing';
 import { todayIsoDate } from '../src/time';
+import type { BrainTestPorts } from './adapters/brain';
+import type {
+  BrainSeed,
+  SeedCommitment,
+  SeedEntityAlias,
+  SeedEntityName,
+  SeedFact,
+  SeedHandoff,
+  SeedSearchEntry,
+} from './brain-seeding-port';
 import { defaultBoxIdOf } from './default-boxes';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 
@@ -214,127 +222,113 @@ function boxesOf({ entity }: { entity: (typeof ENTITIES)[number] }): { domain: D
   );
 }
 
-function entityStatements(): SqlStatement[] {
-  return ENTITIES.flatMap((entity): SqlStatement[] => [
-    {
-      sql: 'INSERT INTO entities_unified (id, created_at) VALUES (?, ?)',
-      params: [entity.id, SEED_INSTANT],
-    },
-    ...boxesOf({ entity }).flatMap((box) =>
-      [...new Set([entity.name, ...entity.aliases])].map((name): SqlStatement => ({
-        sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        params: [
-          entity.id,
-          name,
-          normalizeText({ text: name }),
-          entity.kind,
-          entity.origin,
-          SEED_INSTANT,
-          box.domain,
-          box.sensitivity,
-          defaultBoxIdOf(box),
-        ],
+function seedEntityIdsOf(): BrainSeed['entityIds'] {
+  return ENTITIES.map(({ id }) => ({ id, createdAt: SEED_INSTANT }));
+}
+
+function seedNamesOf(): SeedEntityName[] {
+  return ENTITIES.flatMap((entity) =>
+    boxesOf({ entity }).flatMap((box) =>
+      [...new Set([entity.name, ...entity.aliases])].map((name): SeedEntityName => ({
+        entityId: entity.id,
+        name,
+        normalizedName: normalizeText({ text: name }),
+        kind: entity.kind,
+        originSourceId: entity.origin,
+        createdAt: SEED_INSTANT,
+        domain: box.domain,
+        sensitivity: box.sensitivity,
+        boxId: defaultBoxIdOf(box),
       })),
     ),
-    ...entity.aliases.map((alias): SqlStatement => ({
-      sql: 'INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      params: [normalizeText({ text: alias }), alias, entity.id, entity.domain, entity.sensitivity, defaultBoxIdOf(entity), entity.origin],
+  );
+}
+
+function seedAliasesOf(): SeedEntityAlias[] {
+  return ENTITIES.flatMap((entity) =>
+    entity.aliases.map((alias): SeedEntityAlias => ({
+      normalizedAlias: normalizeText({ text: alias }),
+      alias,
+      entityId: entity.id,
+      domain: entity.domain,
+      sensitivity: entity.sensitivity,
+      boxId: defaultBoxIdOf(entity),
+      originSourceId: entity.origin,
     })),
-  ]);
+  );
 }
 
-function factStatements(): SqlStatement[] {
-  return FACTS.flatMap((fact): SqlStatement[] => [
-    {
-      sql: `INSERT INTO facts_unified (id, subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, superseded_by, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity, box_id)
-        VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 1, ?, ?, ?, NULL, ?, ?, ?)`,
-      params: [
-        fact.id,
-        fact.subject,
-        fact.predicate,
-        fact.object,
-        fact.validFrom,
-        fact.validTo,
-        fact.supersededBy,
-        SEED_MODEL,
-        fact.status,
-        fact.source.id,
-        fact.source.domain,
-        fact.source.sensitivity,
-        defaultBoxIdOf(fact.source),
-      ],
-    },
-    {
-      sql: 'INSERT INTO search_index (text, kind, reference, source_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      params: [
-        fact.indexText,
-        SearchKind.Fact,
-        fact.id,
-        fact.source.id,
-        fact.source.domain,
-        fact.source.sensitivity,
-        defaultBoxIdOf(fact.source),
-      ],
-    },
-  ]);
-}
-
-function commitmentStatements(): SqlStatement[] {
-  const today = todayIsoDate({ clock: systemClock, timeZone: DEFAULT_TIME_ZONE });
-  const inDays = (days: number): string => subtractDays({ iso: today, days: -days });
-  const commitments = COMMITMENTS.map((commitment) => ({ ...commitment, dueDate: inDays(commitment.days) }));
-  return commitments.map((commitment): SqlStatement => ({
-    sql: `INSERT INTO commitments_unified (id, owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id)
-      VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
-    params: [
-      commitment.id,
-      commitment.owner,
-      commitment.description,
-      commitment.dueDate,
-      CommitmentStatus.Open,
-      commitment.source.id,
-      commitment.source.domain,
-      commitment.source.sensitivity,
-      defaultBoxIdOf(commitment.source),
-    ],
+function seedFactsOf(): SeedFact[] {
+  return FACTS.map((fact): SeedFact => ({
+    id: fact.id,
+    subjectEntityId: fact.subject,
+    predicate: fact.predicate,
+    objectText: fact.object,
+    validFrom: fact.validFrom,
+    validTo: fact.validTo,
+    supersededBy: fact.supersededBy,
+    model: SEED_MODEL,
+    status: fact.status,
+    sourceId: fact.source.id,
+    domain: fact.source.domain,
+    sensitivity: fact.source.sensitivity,
+    boxId: defaultBoxIdOf(fact.source),
   }));
 }
 
-function handoffStatements(): SqlStatement[] {
+function seedSearchEntriesOf(): SeedSearchEntry[] {
+  return FACTS.map((fact): SeedSearchEntry => ({
+    text: fact.indexText,
+    kind: SearchKind.Fact,
+    reference: fact.id,
+    sourceId: fact.source.id,
+    domain: fact.source.domain,
+    sensitivity: fact.source.sensitivity,
+    boxId: defaultBoxIdOf(fact.source),
+  }));
+}
+
+function seedCommitmentsOf(): SeedCommitment[] {
+  const today = todayIsoDate({ clock: systemClock, timeZone: DEFAULT_TIME_ZONE });
+  const inDays = (days: number): string => subtractDays({ iso: today, days: -days });
+  return COMMITMENTS.map((commitment): SeedCommitment => ({
+    id: commitment.id,
+    ownerEntityId: commitment.owner,
+    description: commitment.description,
+    dueDate: inDays(commitment.days),
+    status: CommitmentStatus.Open,
+    sourceId: commitment.source.id,
+    domain: commitment.source.domain,
+    sensitivity: commitment.source.sensitivity,
+    boxId: defaultBoxIdOf(commitment.source),
+  }));
+}
+
+function seedHandoffsOf(): SeedHandoff[] {
   const source = SOURCES.rafaelWork;
   return [
     {
-      sql: `INSERT INTO handoffs (id, title, goal, current_state, decisions, next_steps, open_questions, source_ids, model, target_hint,
-        domain, sensitivity, box_id, injection_suspected, created_at, closed_at)
-        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 0, ?, NULL)`,
-      params: [
-        'Seed handoff',
-        'Send the Vento Sul report',
-        'The draft is written',
-        JSON.stringify(['Use the Vento Sul template']),
-        JSON.stringify(['Send the report']),
-        JSON.stringify([]),
-        JSON.stringify([source.id]),
-        SEED_MODEL,
-        source.domain,
-        source.sensitivity,
-        defaultBoxIdOf(source),
-        SEED_INSTANT,
-      ],
-    },
-    {
-      sql: 'INSERT INTO handoff_pickups (id, handoff_id, model, picked_up_at) VALUES (1, 1, ?, ?)',
-      params: [SEED_MODEL, SEED_INSTANT],
+      id: 1,
+      title: 'Seed handoff',
+      goal: 'Send the Vento Sul report',
+      currentState: 'The draft is written',
+      decisions: ['Use the Vento Sul template'],
+      nextSteps: ['Send the report'],
+      openQuestions: [],
+      sourceIds: [source.id],
+      model: SEED_MODEL,
+      domain: source.domain,
+      sensitivity: source.sensitivity,
+      boxId: defaultBoxIdOf(source),
+      createdAt: SEED_INSTANT,
     },
   ];
 }
 
-export async function seedBrain({ database }: { database: SqlDatabase }): Promise<void> {
+export async function seedBrain({ repositories, seeding }: Pick<BrainTestPorts, 'repositories' | 'seeding'>): Promise<void> {
   const sources = Object.values(SOURCES);
-  const intakeRepository = sqlIntakeRepository({ database });
   const sourceOperations = sources.map((source) =>
-    intakeRepository.insertOperation({
+    repositories.intakeRepository.insertOperation({
       sourceId: source.id,
       mediaType: source.mediaType,
       contentHash: createHash('sha256').update(source.text).digest('hex'),
@@ -353,17 +347,31 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
       externalReference: null,
     }),
   );
-  await sqlUnitOfWork({ database }).commit({ operations: sourceOperations });
-  await database.transaction([...entityStatements(), ...factStatements(), ...commitmentStatements(), ...handoffStatements()]);
-  await embedEverySource({ database, embedder: HASHING_EMBEDDER });
+  await repositories.unitOfWork.commit({ operations: sourceOperations });
+  await seeding.seed({
+    seed: {
+      entityIds: seedEntityIdsOf(),
+      names: seedNamesOf(),
+      aliases: seedAliasesOf(),
+      facts: seedFactsOf(),
+      searchEntries: seedSearchEntriesOf(),
+      commitments: seedCommitmentsOf(),
+      handoffs: seedHandoffsOf(),
+      handoffPickups: [{ id: 1, handoffId: 1, model: SEED_MODEL, pickedUpAt: SEED_INSTANT }],
+    },
+  });
+  await embedEverySource({ repositories, embedder: HASHING_EMBEDDER });
 }
 
-export async function embedEverySource({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<void> {
+export async function embedEverySource({
+  repositories,
+  embedder,
+}: Pick<BrainTestPorts, 'repositories'> & { embedder: Embedder }): Promise<void> {
   const embeddedCount = await backfillSourceVectors({
     clock: systemClock,
-    embeddings: sqlEmbeddingBackfill({ database }),
+    embeddings: repositories.embeddingBackfill,
     embedder,
     pause: systemPause,
   });
-  if (embeddedCount > 0) await embedEverySource({ database, embedder });
+  if (embeddedCount > 0) await embedEverySource({ repositories, embedder });
 }
