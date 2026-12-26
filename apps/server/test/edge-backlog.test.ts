@@ -21,7 +21,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { enqueueEdgeBacklogOf } from '../src/edge-backlog';
 import { EDGE_BACKLOG_PAGE_SIZE } from '../src/constants';
-import { sha256Hex } from '../src/sha256-hex';
+import { fakeRecordDigest } from './fake-record-digest';
 
 const ELIGIBLE_TEXT = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira.';
 const GROWN_TEXT = `${ELIGIBLE_TEXT}\n\nTranscricao do audio: a Ana aceitou revisar o orcamento.`;
@@ -84,7 +84,7 @@ function pagedCatalogOf({
 }
 
 async function keyOf({ sourceId, text }: { sourceId: string; text: string }): Promise<EdgeJobKey> {
-  return { sourceId, contentSha256: await sha256Hex({ text }) };
+  return { sourceId, contentSha256: await fakeRecordDigest.digestOf({ text }) };
 }
 
 function jobRepositoryOf({
@@ -121,6 +121,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const enqueued: string[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources, requestedLimits, largestPage }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -155,6 +156,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const enqueued: string[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [await keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -179,6 +181,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
   it('reports the edge rejections of the jobs by reason, and zero for the reasons never refused', async () => {
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources: [], requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({
         queuedKeys: [],
@@ -211,6 +214,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const enqueued: string[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -238,6 +242,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const enqueued: string[] = [];
 
     const grown = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [await keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -259,6 +264,7 @@ describe('enqueueEdgeBacklogOf', () => {
     expect(enqueued).toEqual([sourceIdOf({ index: 0 })]);
 
     const queued = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [await keyOf({ sourceId: sourceIdOf({ index: 0 }), text: GROWN_TEXT })], enqueued: [] }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -286,7 +292,7 @@ describe('enqueueEdgeBacklogOf', () => {
       jobs: [
         {
           sourceId: sourceIdOf({ index: 0 }),
-          contentSha256: await sha256Hex({ text: ELIGIBLE_TEXT }),
+          contentSha256: await fakeRecordDigest.digestOf({ text: ELIGIBLE_TEXT }),
           promptVersion: 'older-prompt',
           model: 'fixture-model',
           at: AT,
@@ -295,6 +301,7 @@ describe('enqueueEdgeBacklogOf', () => {
     });
 
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs,
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v3' },
@@ -322,6 +329,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const enqueued: string[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [{ sourceId: sourceIdOf({ index: 0 }), contentSha256: RAW_INTAKE_HASH }], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -352,6 +360,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const enqueued: string[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -385,6 +394,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const enqueued: string[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -413,6 +423,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
   it('counts the judged kinds of the winning judgments as visible or ignored under the owner ignored kinds', async () => {
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources: [sourceOf({ index: 0, text: ELIGIBLE_TEXT })], requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued: [] }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -449,6 +460,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const enqueued: string[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources: [readOnce(sourceIdOf({ index: 0 }), ELIGIBLE_TEXT)], requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
@@ -475,6 +487,7 @@ describe('enqueueEdgeBacklogOf', () => {
     } as unknown as EdgeJobRepository;
 
     await enqueueEdgeBacklogOf({
+      digest: fakeRecordDigest,
       edgeSources: pagedCatalogOf({ sources: [sourceOf({ index: 0, text: ELIGIBLE_TEXT })], requestedLimits: [], largestPage: [] }),
       edgeJobs,
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },

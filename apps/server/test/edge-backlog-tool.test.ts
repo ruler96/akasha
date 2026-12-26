@@ -11,11 +11,10 @@ import {
   Sensitivity,
   Tool,
   type EdgeIneligibility,
-  type SqlDatabase,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { createOwner, type TestOwner } from './owners';
 import { EDGE_BACKLOG_MAX_LIMIT } from '../src/constants';
 
@@ -89,24 +88,19 @@ async function ownerWithSources(): Promise<{ owner: TestOwner; token: string }> 
   return { owner, token };
 }
 
+const OLD_PROMPT_VERSION = 'v2';
 const scheduledAlarms: (Date | number)[] = [];
 
 async function recordAlarmsOf({ owner }: { owner: TestOwner }): Promise<void> {
   scheduledAlarms.length = 0;
-  await withBrain({
+  await withBrainPorts({
     owner,
-    work: async (_database, storage) => {
-      const setAlarm = storage.setAlarm.bind(storage);
-      storage.setAlarm = (scheduledTime) => {
-        scheduledAlarms.push(scheduledTime);
-        return setAlarm(scheduledTime);
-      };
-    },
+    work: async ({ alarm }) => alarm.recordSchedules({ onSchedule: (scheduledTime) => scheduledAlarms.push(scheduledTime) }),
   });
 }
 
 async function clearEdgeJobs({ owner }: { owner: TestOwner }): Promise<void> {
-  await withBrain({ owner, work: (database: SqlDatabase) => database.run({ sql: 'DELETE FROM edge_jobs', params: [] }) });
+  await withBrainPorts({ owner, work: ({ edgeJobTest }) => edgeJobTest.clearEdgeJobs() });
 }
 
 describe('edge extraction backlog tool', () => {
@@ -246,15 +240,15 @@ describe('edge re-run tool', () => {
       sensitivity: Sensitivity.Personal,
       text: ELIGIBLE_TEXT,
     });
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database: SqlDatabase) => {
-        await database.run({
-          sql: `INSERT INTO edge_jobs (source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at)
-            SELECT id, ?, 'v2', 'test-model', ?, 1, NULL, 0, NULL, ? FROM sources LIMIT 1`,
-          params: [OLD_CONTENT_SHA256, EdgeJobState.Done, NOW_INSTANT],
-        });
-      },
+      work: ({ edgeJobTest }) =>
+        edgeJobTest.insertEdgeJobOfFirstSource({
+          contentSha256: OLD_CONTENT_SHA256,
+          promptVersion: OLD_PROMPT_VERSION,
+          state: EdgeJobState.Done,
+          updatedAt: NOW_INSTANT,
+        }),
     });
     const content = toolContent(
       await callTool({ token, name: Tool.EdgeExtractionRerun, args: { scope: EdgeRerunScope.OlderPrompt, limit: BACKLOG_LIMIT } }),

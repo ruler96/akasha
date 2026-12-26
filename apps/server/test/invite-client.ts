@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { testWorker } from './adapters/test-worker';
 import { testPortsOf } from './test-ports';
 import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
@@ -22,7 +23,7 @@ export async function seedInvite({
   expiresInSeconds: number;
 }): Promise<SeededInvite> {
   const token = generateInviteToken({ random: testRandom });
-  const tokenHash = await hashInviteToken({ token });
+  const tokenHash = await hashInviteToken({ digest: fakeRecordDigest, token });
   const now = Date.now();
   await testPortsOf().directory.insertInvite({
     invite: {

@@ -1,18 +1,17 @@
-import { AgentRole, OAuthErrorKind, OAuthPortError, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
-import { z } from 'zod';
+import { OAuthErrorKind, OAuthPortError, roleOfGrant, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
 import { CONNECTIONS_LIMIT } from './constants';
-import { type ConnectionSelectionStore } from './types/connection-selection.types';
-import type { GrantIdentity } from './types/grants.types';
+import type { GrantIdentity, GrantRevocationPort } from './types/grants.types';
+import type { AccountCapabilityPort, Connection } from './types/capabilities.types';
 
-const grantMetadataSchema = z.object({ role: z.enum(AgentRole) });
-
-export function roleOfGrant({ grant }: { grant: OAuthGrant }): AgentRole {
-  return grantMetadataSchema.parse(grant.metadata).role;
-}
-
-export async function clientNameOf({ oauth, clientId }: { oauth: OAuthProviderPort; clientId: string }): Promise<string | null> {
+async function clientNameOf({
+  lookupClient,
+  clientId,
+}: {
+  lookupClient: OAuthProviderPort['lookupClient'];
+  clientId: string;
+}): Promise<string | null> {
   try {
-    const client = await oauth.lookupClient({ clientId });
+    const client = await lookupClient({ clientId });
     if (client === null || client.clientName === undefined) return null;
     return client.clientName;
   } catch (error) {
@@ -33,22 +32,27 @@ export async function grantIdentityOf({
   const { items } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT });
   const grant = items.find((item) => item.id === grantId);
   if (grant === undefined) return null;
-  return { clientName: await clientNameOf({ oauth, clientId: grant.clientId }), role: roleOfGrant({ grant }) };
+  return { clientName: await clientNameOf({ lookupClient: oauth.lookupClient, clientId: grant.clientId }), role: roleOfGrant({ grant }) };
 }
 
-export async function revokeGrantWithBoxes({
-  oauth,
-  selections,
-  grantId,
-  ownerId,
-}: {
-  oauth: OAuthProviderPort;
-  selections: ConnectionSelectionStore;
-  grantId: string;
-  ownerId: string;
-}): Promise<void> {
-  await oauth.revokeGrant({ grantId, userId: ownerId });
-  await selections.deleteSelection({ grantId });
+export async function connectionsWithClientNamesOf({ account }: { account: AccountCapabilityPort }): Promise<Connection[]> {
+  const connections = await account.listConnections();
+  return Promise.all(
+    connections.map(async (connection) => ({
+      grantId: connection.grantId,
+      clientName: await clientNameOf({ lookupClient: account.lookupClient, clientId: connection.clientId }),
+      clientId: connection.clientId,
+      redirectHost: connection.redirectHost,
+      role: connection.role,
+      createdAt: connection.createdAt,
+      boxes: connection.boxes,
+    })),
+  );
+}
+
+export async function revokeGrantWithBoxes({ revocation, grantId }: { revocation: GrantRevocationPort; grantId: string }): Promise<void> {
+  await revocation.revokeGrant({ grantId });
+  await revocation.deleteSelection({ grantId });
 }
 
 export enum GrantStoreFailure {

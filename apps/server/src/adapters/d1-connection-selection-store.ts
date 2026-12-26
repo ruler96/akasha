@@ -1,11 +1,10 @@
-import { ConnectionBoxMode, type ConnectionBoxSelection } from '@akasha/core';
+import { ConnectionBoxMode, type ConnectionBoxSelection, type GrantSelection } from '@akasha/core';
 import { z } from 'zod';
 import {
   type ApprovalApplication,
   type ApprovalInsert,
   type ApprovalRecord,
   type ConnectionSelectionStore,
-  type GrantSelection,
   type SelectionSave,
 } from '../types/connection-selection.types';
 
