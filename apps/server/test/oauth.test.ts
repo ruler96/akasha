@@ -1,4 +1,4 @@
-import { createTestExecutionContext, testEnvironment, testWorker, waitOnTestExecutionContext } from './adapters/test-worker';
+import { testEnvironment, testWorker } from './adapters/test-worker';
 import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE, HTTP_FORBIDDEN_STATUS_CODE, HTTP_UNAUTHORIZED_STATUS_CODE } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -97,16 +97,13 @@ describe('owner authorization', () => {
   it('a token issued for another audience is refused by this server resource', async () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const otherServer = unusedOAuthServerOf({ resource: 'https://other.example/mcp' });
-    const executionContext = createTestExecutionContext();
     const response = await otherServer.serve(
       new Request(RESOURCE_ADDRESS, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${token.access_token}`, host: 'localhost:8787' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
       }),
-      executionContext,
     );
-    await waitOnTestExecutionContext(executionContext);
     expect(response.status).toBe(HTTP_UNAUTHORIZED_STATUS_CODE);
     expect(await response.text()).toContain('not bound to the configured resource');
   });

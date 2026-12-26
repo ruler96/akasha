@@ -1,24 +1,44 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBudget } from './budget';
-import { ESTIMATED_RUNS, ModelOrigin, BenchmarkModel } from './constants';
+import { ESTIMATED_RUNS, ModelOrigin } from './constants';
 import { loadGold } from './input';
 import { consolidateModel, formatRanking, loadReference, median, rankRows, runBenchmark, runModel } from './model-benchmark';
 import { estimateAllModels } from './model-cost';
-import { ChatRole, type ListedModel, type ModelGatewayPort } from './model-gateway-port';
+import { ChatRole, type ListedModel, type ModelDescriptor, type ModelGatewayPort } from './model-gateway-port';
 import { HAIKU_REFERENCE_PATH, RULES_REFERENCE_PATH } from './paths';
 import { required } from './required';
 import type { BenchmarkRow } from './types/model-benchmark.types';
 import type { ModelEstimate } from './types/model-cost.types';
+import { benchmarkFileSystemPortsOf } from './benchmark-wiring';
+
+const { fileSystem } = benchmarkFileSystemPortsOf();
+
+const DESCRIPTORS: ModelDescriptor[] = [
+  'gpt-nano',
+  'gpt-mini',
+  'gpt-nano-cheaper',
+  'gpt-mini-cheaper',
+  'haiku',
+  'gemini-flash-lite',
+  'gpt-luna',
+  'gpt-luna-previous',
+  'verifier-router',
+  'deepseek-flash',
+  'qwen-flash',
+  'qwen-moe',
+  'glm-flash',
+  'minimax-flash',
+  'tencent-flash',
+  'xiaomi-flash',
+].map((name) => ({ name, origin: ModelOrigin.Western, verifierComparison: false }));
 
 const COST_PER_CALL_USD = 0.02;
 const BATCHES_PER_RUN = 3;
 
-function cheapModels(): Map<BenchmarkModel, ListedModel> {
+function cheapModels(): Map<string, ListedModel> {
   return new Map(
-    Object.values(BenchmarkModel).map((model, index): [BenchmarkModel, ListedModel] => [
+    DESCRIPTORS.map(({ name: model }, index): [string, ListedModel] => [
       model,
       { id: model, price: { input: (index + 1) * 1e-12, output: (index + 1) * 1e-12 }, supportsReasoning: index % 2 === 0 },
     ]),
@@ -26,12 +46,20 @@ function cheapModels(): Map<BenchmarkModel, ListedModel> {
 }
 
 function temporaryBudget({ limitUsd }: { limitUsd: number }) {
-  return loadBudget({ path: join(mkdtempSync(join(tmpdir(), 'benchmark-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
+  return loadBudget({
+    fileSystem,
+    path: join(fileSystem.makeTemporaryDirectory({ prefix: 'benchmark-' }), 'spend.json'),
+    capUsd: limitUsd,
+    marginUsd: 0,
+  });
 }
 
 function simulatedFetch({ cost }: { cost: number | null }): { modelGateway: ModelGatewayPort; bodies: string[] } {
   const bodies: string[] = [];
   const modelGateway: ModelGatewayPort = {
+    models: () => DESCRIPTORS,
+    providerIdOf: () => 'fixture/provider-id',
+    modelOfProviderId: () => null,
     fetchAccountUsage: async () => ({ usageUsd: 0, limitUsd: null }),
     fetchListedModels: async () => cheapModels(),
     chat: async ({ messages }) => {
@@ -74,8 +102,8 @@ function estimateAt({ estimates, index }: { estimates: ModelEstimate[]; index: n
 }
 
 describe('benchmark run with a simulated fetch', () => {
-  const golds = loadGold();
-  const estimates = estimateAllModels({ models: cheapModels(), golds });
+  const golds = loadGold({ fileSystem });
+  const estimates = estimateAllModels({ models: cheapModels(), descriptors: DESCRIPTORS, golds });
 
   it('runs 3 runs of 3 batches, records the actual spend', async () => {
     const budget = temporaryBudget({ limitUsd: 100 });
@@ -159,8 +187,8 @@ describe('consolidation and ranking', () => {
   });
 
   it('consolidates actual cost and cost per thousand items', async () => {
-    const golds = loadGold();
-    const estimate = estimateAt({ estimates: estimateAllModels({ models: cheapModels(), golds }), index: 0 });
+    const golds = loadGold({ fileSystem });
+    const estimate = estimateAt({ estimates: estimateAllModels({ models: cheapModels(), descriptors: DESCRIPTORS, golds }), index: 0 });
     const { modelGateway } = simulatedFetch({ cost: COST_PER_CALL_USD });
     const runs = await runModel({
       estimate,
@@ -169,7 +197,7 @@ describe('consolidation and ranking', () => {
       budget: temporaryBudget({ limitUsd: 100 }),
       modelGateway,
     });
-    const consolidated = consolidateModel({ model: estimate.model, name: estimate.name, runs });
+    const consolidated = consolidateModel({ origin: estimate.origin, name: estimate.name, runs });
     expect(consolidated.totalCostUsd).toBeCloseTo(COST_PER_CALL_USD * ESTIMATED_RUNS * BATCHES_PER_RUN, 10);
     expect(consolidated.costPerThousandItemsUsd).toBeCloseTo((consolidated.totalCostUsd / (golds.length * ESTIMATED_RUNS)) * 1000, 10);
     expect(consolidated.invalidJson).toBe(golds.length * ESTIMATED_RUNS);
@@ -196,11 +224,11 @@ describe('consolidation and ranking', () => {
   });
 
   it('loads the rules and Haiku references when they exist and ignores a missing file', () => {
-    const rules = loadReference({ path: RULES_REFERENCE_PATH, name: 'rules' });
-    const haiku = loadReference({ path: HAIKU_REFERENCE_PATH, name: 'haiku' });
+    const rules = loadReference({ fileSystem, path: RULES_REFERENCE_PATH, name: 'rules' });
+    const haiku = loadReference({ fileSystem, path: HAIKU_REFERENCE_PATH, name: 'haiku' });
     if (rules === null || haiku === null) throw new Error('References missing in results/');
     expect(rules.origin).toBe(ModelOrigin.Reference);
     expect(haiku.quality).toBeGreaterThan(rules.quality);
-    expect(loadReference({ path: '/missing.json', name: 'x' })).toBeNull();
+    expect(loadReference({ fileSystem, path: '/missing.json', name: 'x' })).toBeNull();
   });
 });

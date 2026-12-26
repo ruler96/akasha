@@ -10,23 +10,14 @@ import {
 } from '@akasha/core';
 import type { OAuthProviderPort } from '@akasha/core';
 import { issuedTokenPartsOf } from './issued-token';
-import { DirectoryUnavailableError } from './directory';
+import { DIRECTORY_UNAVAILABLE_MESSAGE, DirectoryUnavailableError } from './directory';
 import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './types/capabilities.types';
 import { type BrainGrant } from './types/brain-core.types';
 import { type BrainStub } from './types/brain-stub.types';
 import { propsSchema } from './token-props';
 import { type ServerStores } from './types/server-stores.types';
-import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
 import { type ServerPorts } from './types/server-ports.types';
-import type { PreparationInstance } from './media-preparation-port';
 import type { OpenBrain } from './types/brain-routing.types';
-
-const DIRECTORY_UNAVAILABLE_MESSAGE = 'The directory cannot be read';
-
-// NB ADR 0018: a preparation container is named by its owner and original, so no container is ever shared across owners.
-export function preparationInstanceNameOf({ ownerId, sha256 }: PreparationInstance): string {
-  return `${ownerId}${MEDIA_PREPARATION_INSTANCE_SEPARATOR}${sha256}`;
-}
 
 // NB ADR 0004: adapters/object-stubs-adapter.ts is the only module that turns an owner id into a Durable Object stub; the id comes only from verified token props and the owner is re-checked in the directory on every call.
 // NB ADR 0009: the grant box set is read from the directory on every call, so a change applies at once; no row means unanswered and behaves as every non-restricted box.
@@ -71,7 +62,6 @@ export async function openBrain({
     ownerId,
     grantId: issued.grantId,
     origin: new URL(publicOrigin).origin,
-    clock,
   });
   return {
     brain: brainOf({ ownerId }),

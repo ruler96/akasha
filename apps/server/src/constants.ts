@@ -77,7 +77,6 @@ export const OWNER_SELECTION_LIMITED_MESSAGE =
 export const VERIFICATION_BATCH_OVER_WINDOW_MESSAGE = 'A verification batch is larger than the owner rate window';
 export const VERIFICATION_RUNNING_MESSAGE = 'Verification already running; wait for it to finish';
 export const MEDIA_PROVIDER_BUDGET_MILLISECONDS = 120_000;
-export const MEDIA_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const MEDIA_VISION_MAX_COMPLETION_TOKENS = 4096;
 export const MEDIA_VISION_TRUNCATED_MESSAGE = 'Vision answer was cut at the completion limit';
 export const MEDIA_VISION_THINKING_ENABLED = false;
@@ -109,7 +108,6 @@ export const MEDIA_SOURCE_NOT_FOUND_REASON = 'No live source has this external r
 export const MEDIA_SOURCE_AMBIGUOUS_REASON = 'More than one live source has this external reference';
 export const MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS = 1000;
 export const MEDIA_CONVERSION_FAILED_MESSAGE = 'Document conversion failed';
-export const SOURCE_EMBEDDING_MODEL = '@cf/baai/bge-m3';
 export const SOURCE_EMBEDDING_DIMENSION = 1024;
 export const SOURCE_BACKFILL_RETRY_MILLISECONDS = 60_000;
 export const MEDIA_UNSUPPORTED_KIND_MESSAGE = 'Unsupported media kind';
@@ -122,7 +120,6 @@ export const MEDIA_PREPARATION_CONTAINER_PORT = 8080;
 export const MEDIA_PREPARATION_INACTIVITY_MILLISECONDS = 15 * 60 * 1000;
 export const MEDIA_PREPARATION_PORT_ATTEMPTS = 30;
 export const MEDIA_PREPARATION_PORT_DELAY_MILLISECONDS = 1000;
-export const MEDIA_PREPARATION_INSTANCE_SEPARATOR = ':';
 export const MEDIA_PREPARATION_INPUT_PATH = '/input';
 export const MEDIA_PREPARATION_START_PATH = '/start';
 export const MEDIA_PREPARATION_STATUS_PATH = '/status';
@@ -142,7 +139,9 @@ export const MEDIA_PREPARATION_FAILED_REASON = 'Media preparation failed';
 export const MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE = 'Media preparation reported failure without a reason';
 export const MEDIA_PREPARATION_EMPTY_REASON = 'Media preparation produced no renditions';
 export const MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE = 'Media preparation container did not accept connections';
-export const MEDIA_PREPARATION_NO_CONTAINER_MESSAGE = 'Container is not enabled for this Durable Object';
+export const MEDIA_PREPARATION_NO_CONTAINER_MESSAGE = 'Media preparation container is not available';
+export const MEDIA_UPLOAD_REFUSED_ERROR_CODES: number[] = [10024, 10025];
+export const MEDIA_PREPARATION_CLEANUP_FAILED_MESSAGE = 'Media preparation cleanup failed';
 export const MEDIA_PREPARATION_CONCURRENCY_PER_OWNER = 2;
 export const MEDIA_PREPARATION_AWAITING_SLOT_REASON = 'Waiting for a free preparation container slot';
 export const MEDIA_PREPARATION_RUNNING_REASON = 'Being prepared in the container';
@@ -162,27 +161,6 @@ export const MEDIA_EMAIL_HEADER_LABELS: [string, string][] = [
 ];
 export const MEDIA_EMAIL_TEXT_MIME = 'text/plain';
 export const MEDIA_EMAIL_BLOCK_SEPARATOR = '\n\n';
-export const HTML_SKIPPED_SELECTOR = 'script, style, noscript, template';
-export const HTML_BLOCK_SELECTOR =
-  'p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, tr, table, section, article, header, footer, nav, aside, main, blockquote, pre, form, fieldset, figure, figcaption, dl, dt, dd';
-export const HTML_BREAK_SELECTOR = 'br, hr';
-export const HTML_ELEMENT_SELECTOR = '*';
-export const HTML_NAMED_ENTITIES: ReadonlyMap<string, string> = new Map([
-  ['amp', '&'],
-  ['lt', '<'],
-  ['gt', '>'],
-  ['quot', '"'],
-  ['apos', "'"],
-  ['nbsp', ' '],
-]);
-export const HTML_ENTITY_PATTERN = /&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi;
-export const HTML_MAX_CODE_POINT = 0x10ffff;
-export const HTML_SURROGATE_MIN = 0xd800;
-export const HTML_SURROGATE_MAX = 0xdfff;
-export const HTML_HEX_RADIX = 16;
-export const HTML_DECIMAL_RADIX = 10;
-export const HTML_INLINE_WHITESPACE_PATTERN = /[^\S\n]+/g;
-export const HTML_LINE_BREAKS_PATTERN = /\n+/g;
 export const OPERATOR_ROUTE = '/operator/owner-deletion';
 export const BRAIN_RECOVERY_ROUTE = '/operator/brain-recovery';
 export const BRAIN_RESTART_REASON = 'point-in-time restore';

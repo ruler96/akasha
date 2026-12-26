@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { toCap, toModels, toRuns } from './benchmark-arguments';
-import { DEFAULT_BENCHMARK_RUNS, MODEL_SPEND_CAP_USD, BenchmarkModel } from './constants';
+import { DEFAULT_BENCHMARK_RUNS, MODEL_SPEND_CAP_USD } from './constants';
+
+const FIXTURE_PROVIDER_ID = 'fixture/provider-id';
+const modelOfProviderId = (providerId: string): string | null => (providerId === FIXTURE_PROVIDER_ID ? 'gpt-nano' : null);
 
 describe('benchmark arguments', () => {
   it('defaults to one run and validates the integer', () => {
@@ -17,7 +20,7 @@ describe('benchmark arguments', () => {
   });
 
   it('parses the model list and rejects an unknown id', () => {
-    expect(toModels({ value: 'openai/gpt-5-nano,qwen/qwen3.8-flash' })).toEqual([BenchmarkModel.GptNanoCheaper, BenchmarkModel.QwenFlash]);
-    expect(() => toModels({ value: 'x/y' })).toThrow('Invalid');
+    expect(toModels({ value: FIXTURE_PROVIDER_ID, modelOfProviderId })).toEqual(['gpt-nano']);
+    expect(() => toModels({ value: 'x/y', modelOfProviderId })).toThrow('Invalid');
   });
 });

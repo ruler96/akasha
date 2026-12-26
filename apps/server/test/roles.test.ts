@@ -128,7 +128,7 @@ describe('scope per role at query time', () => {
     expect(JSON.stringify(response)).toContain('not found');
     const remaining = await withBrainPorts({
       owner: primaryOwner(),
-      work: ({ sourceInspection }) => sourceInspection.sourceIdsById({ sourceId: SOURCES.carlaLegal.id }),
+      work: ({ sources }) => sources.sourceIdsById({ sourceId: SOURCES.carlaLegal.id }),
     });
     expect(remaining).toHaveLength(1);
   });

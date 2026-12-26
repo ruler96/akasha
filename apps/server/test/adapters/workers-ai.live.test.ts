@@ -17,7 +17,9 @@ import {
   LIVE_WAV_SAMPLE_RATE,
 } from './live-constants';
 import { PDF_MIME, PPTX_MIME } from '@akasha/core';
-import { MEDIA_VISION_MODEL, SOURCE_EMBEDDING_DIMENSION, SOURCE_EMBEDDING_MODEL } from '../../src/constants';
+import { SOURCE_EMBEDDING_DIMENSION } from '../../src/constants';
+import { SOURCE_EMBEDDING_MODEL } from '../../src/adapters/embedder-adapter';
+import { MEDIA_VISION_MODEL } from '../../src/adapters/extractor-adapter';
 
 const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 

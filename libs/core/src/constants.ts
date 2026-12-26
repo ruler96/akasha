@@ -2,6 +2,10 @@ export const FILE_MODE = 0o600;
 
 export const DIRECTORY_MODE = 0o700;
 
+export const DIGEST_CHUNK_BYTES = 64 * 1024;
+
+export const PERMISSION_BITS_MASK = 0o777;
+
 import { NotImportedReason } from './not-imported-reason';
 
 export enum ChunkKind {
@@ -111,6 +115,7 @@ export const PREDICATE_SEPARATOR_CHARACTER = '_';
 export const SEARCH_FALLBACK_MIN_SOURCES = 3;
 export const SEARCH_LINES_PER_SOURCE = 5;
 export const SEARCH_PREFIX_MIN_LENGTH = 4;
+export const MEDIA_PREPARATION_INSTANCE_SEPARATOR = ':';
 export const SEARCH_SNIPPET_TOKENS = 24;
 export const SEARCH_SNIPPET_OPENING = '[';
 export const SEARCH_SNIPPET_CLOSING = ']';
@@ -330,3 +335,9 @@ export const ACCESS_TOKEN_PATTERN = /[^\s:]+:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{32}
 export const COMMAND_TIMED_OUT_REASON = 'timed out';
 export const COMMAND_ABORTED_REASON = 'was aborted';
 export const COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX = 'was stopped by';
+
+export const NEVER_ABORTED_SIGNAL = new AbortController().signal;
+export const SESSION_LOCK_STALE_MILLISECONDS = 30 * MILLISECONDS_PER_SECOND;
+export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 180 * MILLISECONDS_PER_SECOND;
+export const SESSION_LOCK_RETRY_MILLISECONDS = 50;
+export const SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW = 3;

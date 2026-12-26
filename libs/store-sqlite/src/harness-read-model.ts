@@ -15,10 +15,10 @@ export function sqlHarnessReadModel({ database }: { database: SqlDatabase }): Ha
       });
       return row.count;
     },
-    proposedCounts: ({ boxScope, ignoredChunkKinds }) =>
+    proposedCounts: ({ boxScope, visibility }) =>
       firstRowOf<ProposedCounts>({
         database,
-        statement: roleProposedCountStatement({ boxScope, ignoredChunkKinds }),
+        statement: roleProposedCountStatement({ boxScope, visibility }),
         message: HARNESS_COUNT_MISSING_MESSAGE,
       }),
   };

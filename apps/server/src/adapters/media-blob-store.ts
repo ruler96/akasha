@@ -1,16 +1,22 @@
 import {
   MediaBlobOutcomeKind,
+  MediaUploadOutcomeKind,
   type MediaBlobBody,
   type MediaBlobObject,
   type MediaBlobStore,
   type MediaBlobWriteOutcome,
   type MediaBlobWriter,
+  type MediaPartOutcome,
+  type MediaUploadStepOutcome,
   type MediaUploadedPart,
+  mediaKeyOf,
+  ownerObjectsPrefixOf,
+  stagingKeyOf,
 } from '@akasha/core';
 import { OBJECT_DELETE_MAX_KEYS } from '../constants';
-import { mediaKeyOf, ownerObjectsPrefixOf, stagingKeyOf } from '../media-key';
 
 const R2_CHECKSUM_MISMATCH_TEXT = 'SHA-256 checksum you specified did not match';
+const R2_ERROR_CODE_PATTERN = /\((\d+)\)\s*$/;
 
 async function listStoredKeys({
   bucket,
@@ -44,6 +50,11 @@ async function deleteStoredObjects({ bucket, ownerId }: { bucket: R2Bucket; owne
 
 function isChecksumMismatch({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.message.includes(R2_CHECKSUM_MISMATCH_TEXT);
+}
+
+function failedUploadOf({ error }: { error: unknown }): { kind: MediaUploadOutcomeKind.Failed; errorCode: number | null } {
+  const match = error instanceof Error ? R2_ERROR_CODE_PATTERN.exec(error.message) : null;
+  return { kind: MediaUploadOutcomeKind.Failed, errorCode: match === null || match[1] === undefined ? null : Number(match[1]) };
 }
 
 function objectOf({ object }: { object: R2ObjectBody }): MediaBlobObject {
@@ -93,15 +104,19 @@ export function mediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerI
       return bucket
         .resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
         .uploadPart(partNumber, body)
-        .then((part): MediaUploadedPart | null => ({ partNumber: part.partNumber, etag: part.etag }))
-        .catch(() => null);
+        .then(
+          (part): MediaPartOutcome => ({ kind: MediaUploadOutcomeKind.Done, part: { partNumber: part.partNumber, etag: part.etag } }),
+          (error: unknown): MediaPartOutcome => failedUploadOf({ error }),
+        );
     },
     completeUpload({ sha256, uploadId, parts }) {
       return bucket
         .resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
         .complete(parts)
-        .then(() => true)
-        .catch(() => false);
+        .then(
+          (): MediaUploadStepOutcome => ({ kind: MediaUploadOutcomeKind.Done }),
+          (error: unknown): MediaUploadStepOutcome => failedUploadOf({ error }),
+        );
     },
     async openStaged({ sha256 }) {
       const object = await bucket.get(stagingKeyOf({ ownerId, sha256 }));
@@ -115,8 +130,10 @@ export function mediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerI
       return bucket
         .resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
         .abort()
-        .then(() => true)
-        .catch(() => false);
+        .then(
+          (): MediaUploadStepOutcome => ({ kind: MediaUploadOutcomeKind.Done }),
+          (error: unknown): MediaUploadStepOutcome => failedUploadOf({ error }),
+        );
     },
   };
 }

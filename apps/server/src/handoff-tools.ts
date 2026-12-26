@@ -10,6 +10,7 @@ import {
   assessIntake,
   boxSlugSchema,
   boxScopeOf,
+  instantOf,
 } from '@akasha/core';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -50,7 +51,6 @@ import {
 import { chooseBox } from './source-intake';
 import { handoffFitMessage, handoffLiveSinceOf, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf } from './handoffs';
 import { identifierSchema } from './schemas';
-import { instantOf } from './time';
 import { type ToolServer } from './types/tool-registrar.types';
 import {
   HANDOFF_DESCRIPTION,

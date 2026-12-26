@@ -6,22 +6,23 @@ import {
   ExportRecordKind,
   IMPORT_BATCH_MAX_BYTES,
   importBatchBytes,
+  instantOf,
   joinExportTextParts,
   LEGACY_EXPORT_FORMAT_VERSION,
   recordSha256Of,
+  RESTORE_BATCH_MAX_RECORDS,
   restoreExternalReferences,
   restoreLegacyRecordSchema,
+  RestoreRecordConflictError,
   restoreRecordSchema,
   restoreTextPartSchema,
-  RESTORE_BATCH_MAX_RECORDS,
-  RestoreRecordConflictError,
   Tool,
   type AnyRestoreRecord,
   type ExportRecord,
+  type RecordDigestPort,
   type RestoreReference,
   type RestoreTextPart,
   type RestoreTextPartKey,
-  type RecordDigestPort,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -30,7 +31,7 @@ import { recordRead } from './audit';
 import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
-import { instantOf } from './time';
+import type { CompletedRecords } from './types/owner-restore-tools.types';
 import { RESTORE_RECORDS_DESCRIPTION } from './prompts/owner-restore-tool-descriptions.prompt';
 
 const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has sources';
@@ -96,8 +97,6 @@ class TextPartsRefusedError extends Error {
     this.key = key;
   }
 }
-
-type CompletedRecords = { records: AnyRestoreRecord[]; keys: RestoreTextPartKey[]; pieceCount: number };
 
 function partKeysOf({ parts }: { parts: RestoreTextPart[] }): RestoreTextPartKey[] {
   const keys = parts.map((part) => ({ kind: part.record, oldId: String(part.id) }));
