@@ -6,6 +6,8 @@ import { testDirectoryStoreOf } from './adapters/directory-store';
 import { directoryOwnerRowsOf } from './adapters/directory-owner-rows';
 import { ownerDeletionBindingsOf } from './adapters/owner-deletion-bindings';
 import { testUnavailablePreparationOf } from './adapters/unavailable-preparation';
+import { workerFetcherOf } from './adapters/worker-fetcher';
+import { oauthClientTestOf } from './adapters/oauth-client-test';
 import type { DirectoryInspectionPort } from './directory-inspection-port';
 import type { DirectoryOwnerRowsPort } from './directory-owner-rows-port';
 import type { OwnerDeletionBindingsPort } from './owner-deletion-bindings-port';
@@ -13,6 +15,7 @@ import type { DirectoryRecoveryPort } from './directory-recovery-port';
 import type { DirectoryTestPort } from './directory-test-port';
 import type { DirectoryStore } from '../src/types/directory.types';
 import type { MediaPreparationPort } from '../src/media-preparation-port';
+import type { Fetcher, OAuthClientPort } from '@akasha/core';
 
 export function testPortsOf(): {
   directory: DirectoryTestPort;
@@ -22,6 +25,8 @@ export function testPortsOf(): {
   unavailablePreparation: MediaPreparationPort;
   ownerRows: DirectoryOwnerRowsPort;
   ownerDeletionBindings: OwnerDeletionBindingsPort;
+  workerFetcher: Fetcher;
+  oauthClient: OAuthClientPort;
 } {
   return {
     directory: directoryTestOf({ database: testEnvironment.DIRECTORY }),
@@ -31,5 +36,7 @@ export function testPortsOf(): {
     unavailablePreparation: testUnavailablePreparationOf(),
     ownerRows: directoryOwnerRowsOf({ database: testEnvironment.DIRECTORY }),
     ownerDeletionBindings: ownerDeletionBindingsOf(),
+    workerFetcher: workerFetcherOf(),
+    oauthClient: oauthClientTestOf(),
   };
 }
