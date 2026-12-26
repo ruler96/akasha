@@ -8,7 +8,7 @@ import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMetho
 import { isAuthorized } from './operator-route';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
-import { instantOf } from './time';
+import { instantOf } from '@akasha/core';
 
 const NOT_FOUND_TEXT = 'Not found';
 const UNAUTHORIZED_TEXT = 'Unauthorized';
