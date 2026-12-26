@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { BrainMovePort, DependentBoxRow, EdgeEndpointBoxes, EntityNameRow, EntityNameTotal } from '../brain-move-port';
 
 export function sqlBrainMoveOf({ database }: { database: SqlDatabase }): BrainMovePort {

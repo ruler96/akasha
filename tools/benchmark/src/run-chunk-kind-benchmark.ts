@@ -7,6 +7,7 @@ import {
   VerificationLanguage,
   chunkEdgePromptOf,
   chunkKindPromptOf,
+  retryOnEmptyChoicesOf,
 } from '@akasha/core';
 import { loadBudget, recordSpend, requireBalance } from './budget';
 import { chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
@@ -84,10 +85,13 @@ async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; b
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_JUDGE_ESTIMATE_USD });
     const durationsBefore = durations.length;
-    const outcome = await judge.judge({
-      text: row.text,
-      instructions: chunkKindPromptOf(),
-      responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+    const outcome = await retryOnEmptyChoicesOf({
+      attempt: () =>
+        judge.judge({
+          text: row.text,
+          instructions: chunkKindPromptOf(),
+          responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+        }),
     });
     const latencyMs = sumOf({ values: durations.slice(durationsBefore) });
     if ('reason' in outcome) {
@@ -106,11 +110,14 @@ async function extractCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[];
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_EXTRACT_ESTIMATE_USD });
     const durationsBefore = durations.length;
-    const outcome = await extractor.extract({
-      text: row.text,
-      language: EXTRACT_LANGUAGE,
-      instructions: chunkEdgePromptOf(),
-      responseSchema: CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+    const outcome = await retryOnEmptyChoicesOf({
+      attempt: () =>
+        extractor.extract({
+          text: row.text,
+          language: EXTRACT_LANGUAGE,
+          instructions: chunkEdgePromptOf(),
+          responseSchema: CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+        }),
     });
     const latencyMs = sumOf({ values: durations.slice(durationsBefore) });
     if ('reason' in outcome) {

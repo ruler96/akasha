@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { createBoxStatement } from '../src/boxes';
-import { AgentRole, Domain, MediaType, segmentsOf, Sensitivity, type GrantScope, type SqlDatabase } from '@akasha/core';
+import { AgentRole, Domain, MediaType, segmentsOf, Sensitivity, type GrantScope } from '@akasha/core';
 import { intakeStatements } from '../src/graph-statements';
+import type { SqlDatabase } from '../src/sql-database-port';
 import type { NodeSqliteDatabase } from './node-sqlite-database';
 
 export const NOW = '2026-12-01T00:00:00.000Z';

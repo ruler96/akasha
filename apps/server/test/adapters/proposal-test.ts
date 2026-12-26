@@ -1,5 +1,5 @@
-import type { SqlDatabase } from '@akasha/core';
 import type { ProposalStatus, ProposalTestPort, ProposedEdge } from '../proposal-test-port';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import { countOf } from './sql-count';
 
 function statusesSqlOf({ table }: { table: string }): string {

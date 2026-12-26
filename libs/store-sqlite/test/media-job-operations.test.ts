@@ -152,8 +152,8 @@ describe('media job operations', () => {
       sql: 'UPDATE media_jobs SET status = ?, attempts = 5, last_error = ? WHERE source_id = ? AND sha256 = ?',
       params: [MediaJobStatus.Failed, 'boom', WORK_SOURCE.id, MEDIA.sha256],
     });
-    await commitOf({ database, operation: sqlMediaJobRepository({ database }).retryFailedOperation({ at: LATER }) });
-    expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: null, nextAttemptAt: LATER });
+    await commitOf({ database, operation: sqlMediaJobRepository({ database }).retryFailedOperation({ at: LATER, resetAttempts: 2 }) });
+    expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 2, lastError: null, nextAttemptAt: LATER });
     expect(await sqlMediaJobRepository({ database }).retryableFailedMediaJobCount()).toBe(0);
   });
 
