@@ -7,9 +7,16 @@ import {
   MediaMime,
   PreparationKind,
   gifFrameIndicesOf,
+  isScannedPage,
   keyframeTimesOf,
   mediaMimeOf,
+  pdfBatchRangeOf,
+  pdfNextPageOf,
   preparationKindOf,
+  repeatedFramePathsOf,
+  scannedBatchOf,
+  TextPartStep,
+  textPartStepOf,
   tileBandsOf,
 } from '@akasha/core';
 import { scopedRunOf } from './command-runner';
@@ -278,9 +285,7 @@ async function withoutRepeatedFrames({ paths }: { paths: string[] }): Promise<Pr
         .digest('hex'),
     })),
   );
-  const repeated = frames
-    .filter((frame, index) => frames.findIndex((other) => other.digest === frame.digest) !== index)
-    .map(({ path }) => path);
+  const repeated = repeatedFramePathsOf({ frames });
   await Promise.all(repeated.map((path) => unlink(path)));
   return paths.filter((path) => !repeated.includes(path)).map((path) => ({ path, mime: MediaMime.Jpeg }));
 }
@@ -321,8 +326,7 @@ async function pdfPageCountOf({ run, input }: { run: CommandRunner; input: Prepa
 
 async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
   const pageCount = await pdfPageCountOf({ run, input });
-  const firstPage = input.fromPage;
-  const lastPage = Math.min(pageCount, firstPage + PDF_BATCH_PAGES - 1);
+  const { firstPage, lastPage } = pdfBatchRangeOf({ pageCount, firstPage: input.fromPage, batchPages: PDF_BATCH_PAGES });
   const renderFailure = await invoke({
     run,
     tool: MediaTool.Pdftoppm,
@@ -351,8 +355,11 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
   if (pages.length === 0 && renderFailure !== null) throw renderFailure;
   if (pages.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });
-  const nextPage = firstPage + pages.length;
-  return { renditions: pages, note: null, pageBatch: { nextPage: nextPage > pageCount ? null : nextPage, pageTotal: pageCount } };
+  return {
+    renditions: pages,
+    note: null,
+    pageBatch: { nextPage: pdfNextPageOf({ firstPage, renderedCount: pages.length, pageCount }), pageTotal: pageCount },
+  };
 }
 
 function renderedPageNumberOf({ path, label }: { path: string; label: string }): number {
@@ -380,7 +387,7 @@ async function scannedPageNumbersOf({ path }: { path: string }): Promise<number[
   const pageNumbers: number[] = [];
   let pageNumber = PDF_FIRST_PAGE;
   for await (const pageText of pdfPageTextsOf({ path })) {
-    if (pageText.trim().length === 0) pageNumbers.push(pageNumber);
+    if (isScannedPage({ pageText })) pageNumbers.push(pageNumber);
     pageNumber += 1;
   }
   return pageNumbers;
@@ -411,13 +418,14 @@ async function pdfTextRenditionsOf({
   let partBytes = 0;
   for await (const pageText of pdfPageTextsOf({ path })) {
     const pageBytes = Buffer.byteLength(pageText);
-    if (pageBytes > ceilingBytes)
+    const step = textPartStepOf({ partBytes, pageBytes, ceilingBytes });
+    if (step === TextPartStep.OverCeiling)
       throw new MediaToolFailedError({
         tool: MediaTool.Pdftotext,
         label: input.label,
         reason: pdfTextOverCeilingReasonOf({ ceilingBytes }),
       });
-    if (partBytes + pageBytes > ceilingBytes) {
+    if (step === TextPartStep.Flush) {
       renditions.push(...(await pdfTextPartOf({ directory: input.directory, index: renditions.length + 1, text: part })));
       part = '';
       partBytes = 0;
@@ -470,8 +478,7 @@ async function pdfTextLayerRenditions({
   const textPath = await pdfTextFileOf({ run, input });
   const scannedPageNumbers = await scannedPageNumbersOf({ path: textPath });
   const textRenditions = input.fromPage === PDF_FIRST_PAGE ? await pdfTextRenditionsOf({ input, path: textPath, ceilingBytes }) : [];
-  const batchPages = scannedPageNumbers.filter((pageNumber) => pageNumber >= input.fromPage);
-  const renderedPages = batchPages.slice(0, PDF_BATCH_PAGES);
+  const { renderedPages, nextPage } = scannedBatchOf({ scannedPageNumbers, fromPage: input.fromPage, batchPages: PDF_BATCH_PAGES });
   const scannedRenditions = await renderedPages.reduce<Promise<PreparedRendition[]>>(
     async (previous, pageNumber) => [...(await previous), await scannedPageRenditionOf({ run, input, pageNumber })],
     Promise.resolve([]),
@@ -479,8 +486,6 @@ async function pdfTextLayerRenditions({
   const renditions = [...textRenditions, ...scannedRenditions];
   if (renditions.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: NO_PAGES_RENDERED_REASON });
-  const [pageAfterBatch] = batchPages.slice(PDF_BATCH_PAGES);
-  const nextPage = pageAfterBatch === undefined ? null : pageAfterBatch;
   return { renditions, note: null, pageBatch: { nextPage, pageTotal: scannedPageNumbers.length } };
 }
 
