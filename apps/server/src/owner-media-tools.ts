@@ -238,7 +238,6 @@ type OwnerMediaToolsContext = Pick<
   | 'clock'
   | 'crossBoxCountRepository'
   | 'digest'
-  | 'database'
   | 'edgeJobs'
   | 'edgeTotalSpendCapUsd'
   | 'edgeJobIdentity'
@@ -265,7 +264,7 @@ async function hasPendingEdgeJobsOf({ edgeJobs }: { edgeJobs: EdgeJobRepository 
 }
 
 export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: OwnerMediaToolsContext }): void {
-  const { database, scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
+  const { scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
 
   server.registerTool(
     Tool.RecordNotImported,

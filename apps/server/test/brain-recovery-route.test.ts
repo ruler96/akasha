@@ -23,6 +23,7 @@ const unusedPasskeyLibrary: PasskeyLibrary = {
   verifyAuthentication: unusedPasskeyCall,
 };
 import { createOwner, type TestOwner } from './owners';
+import { testPortsOf } from './test-ports';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
 const OPERATOR_TOKEN = 'test-operator-token';
@@ -113,12 +114,7 @@ async function callRoute({
 }
 
 async function rowsOf({ ownerId }: { ownerId: string }): Promise<RecordedRow[]> {
-  const rows = await testEnvironment.DIRECTORY.prepare(
-    'SELECT kind, status, failure, bookmark, reason, requested_by FROM brain_recovery_events WHERE owner_id = ? ORDER BY id',
-  )
-    .bind(ownerId)
-    .all<RecordedRow>();
-  return rows.results;
+  return testPortsOf().recovery.recoveryEventRows({ ownerId });
 }
 
 function bookmarkBody({ owner }: { owner: TestOwner }): Record<string, unknown> {

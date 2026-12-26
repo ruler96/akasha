@@ -1,5 +1,6 @@
 import { fakeRecordDigest } from './fake-record-digest';
-import { testEnvironment, testWorker } from './adapters/test-worker';
+import { testWorker } from './adapters/test-worker';
+import { testPortsOf } from './test-ports';
 import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { ORIGIN_ADDRESS, RELYING_PARTY_ID, browserHeaders } from './client';
@@ -24,17 +25,15 @@ export async function seedInvite({
   const token = generateInviteToken({ random: testRandom });
   const tokenHash = await hashInviteToken({ digest: fakeRecordDigest, token });
   const now = Date.now();
-  await testEnvironment.DIRECTORY.prepare(
-    'INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
-  )
-    .bind(
+  await testPortsOf().directory.insertInvite({
+    invite: {
       tokenHash,
-      'Test invite',
+      label: 'Test invite',
       ownerId,
-      new Date(now).toISOString(),
-      new Date(now + expiresInSeconds * MILLISECONDS_PER_SECOND).toISOString(),
-    )
-    .run();
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + expiresInSeconds * MILLISECONDS_PER_SECOND).toISOString(),
+    },
+  });
   return { token, tokenHash };
 }
 
@@ -116,8 +115,6 @@ export async function enroll({
   return { response, owner: { ownerId: userIdTextOf({ userId: options.user.id }), authenticator } };
 }
 
-export async function countRows({ table }: { table: string }): Promise<number> {
-  const row = await testEnvironment.DIRECTORY.prepare(`SELECT COUNT(*) AS total FROM ${table}`).first<{ total: number }>();
-  if (row === null) throw new Error('Count unavailable');
-  return row.total;
+export function countRows({ table }: { table: string }): Promise<number> {
+  return testPortsOf().directory.countRows({ table });
 }

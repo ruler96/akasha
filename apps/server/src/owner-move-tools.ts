@@ -59,7 +59,6 @@ type OwnerMoveToolsContext = Pick<
   | 'boxRepository'
   | 'clock'
   | 'digest'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'intakeRepository'
@@ -75,7 +74,7 @@ type OwnerMoveToolsContext = Pick<
 >;
 
 export function registerOwnerMoveTools({ server, context }: { server: ToolServer; context: OwnerMoveToolsContext }): void {
-  const { database, scope, boxRepository } = context;
+  const { scope, boxRepository } = context;
   const { role } = scope;
 
   async function locate({ requested, isReference }: { requested: string; isReference: boolean }): Promise<Located[]> {
