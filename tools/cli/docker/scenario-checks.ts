@@ -1,4 +1,3 @@
-import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -93,11 +92,12 @@ function akasha({
   args: string[];
   environment?: NodeJS.ProcessEnv;
 }): Outcome {
-  const result = spawnSync('akasha', args, {
+  const result = context.processSpawner.runSync({
+    program: 'akasha',
+    args,
     env: environment,
-    encoding: 'utf8',
-    timeout: COMMAND_TIMEOUT_MILLISECONDS,
-    maxBuffer: MAX_OUTPUT_BYTES,
+    timeoutMilliseconds: COMMAND_TIMEOUT_MILLISECONDS,
+    maxBufferBytes: MAX_OUTPUT_BYTES,
   });
   return {
     status: result.status === null ? SIGNAL_STATUS : result.status,
@@ -919,7 +919,7 @@ function runInterrupted({
   isReached: (output: string) => boolean;
 }): Promise<{ signal: NodeJS.Signals | null; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn('akasha', args, { env: environment });
+    const child = context.processSpawner.start({ program: 'akasha', args, env: environment });
     let collected = '';
     const watch = context.repeat({
       milliseconds: INTERRUPT_POLL_MILLISECONDS,

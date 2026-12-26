@@ -87,13 +87,13 @@
     "file": "tools/cli/docker/run-matrix.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/cli/docker/scenario-checks.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/cli/docker/tcp-forwarder.ts",
