@@ -1,8 +1,7 @@
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock } from '@akasha/core';
 import { commandRunnerOf, createMediaPreparer, invoke, MediaTool, PDF_FIRST_PAGE } from '@akasha/media-preparer';
-import { magickImageConverter } from '@akasha/media-preparer/adapters';
-import { mkdtemp, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { imageConverterOf } from '../src/adapters/image-converter';
 import { join } from 'node:path';
 import {
   FIXTURE_DIRECTORY_IN_CONTAINER,
@@ -15,17 +14,19 @@ import { runToolLimitsProbe } from './tool-limits-probe-run';
 const probeRunner = commandRunnerOf({ timeoutMilliseconds: PROBE_TIMEOUT_MILLISECONDS });
 const preparationRunner = commandRunnerOf({ timeoutMilliseconds: PREPARATION_TIMEOUT_MILLISECONDS });
 
+const fileSystem = nodeFileSystemOf();
+
 runToolLimitsProbe({
   clock: systemClock,
   probeRunner,
   prepare: createMediaPreparer({
     run: preparationRunner,
-    imageConverter: magickImageConverter({ run: preparationRunner }),
+    imageConverter: imageConverterOf({ run: preparationRunner }),
     textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
   }),
   invokeSyntheticFfmpeg: () => invoke({ run: preparationRunner, tool: MediaTool.Ffmpeg, label: 'synthetic', args: RAW_VIDEO_ARGS }),
-  createDirectory: () => mkdtemp(join(tmpdir(), 'probe-')),
-  fileSizeOf: async (path: string) => (await stat(path)).size,
+  createDirectory: () => fileSystem.makeTemporaryDirectory({ parent: fileSystem.temporaryParent(), prefix: 'probe-' }),
+  fileSizeOf: async (path: string) => (await fileSystem.statOf({ path })).size,
   fixturePathOf: (name) => join(FIXTURE_DIRECTORY_IN_CONTAINER, name),
   firstPage: PDF_FIRST_PAGE,
 }).catch((error: unknown) => {
