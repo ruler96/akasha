@@ -1,7 +1,7 @@
-import { AgentRole, HIDDEN_OWNER_NAME, Tool } from '@akasha/core';
+import { AgentRole, defaultBoxSlug, Domain, HIDDEN_OWNER_NAME, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, sourcesOf, toolContent, toolError } from './client';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 
@@ -76,12 +76,19 @@ describe('scope per role at query time', () => {
   });
 
   it('names no owner entity outside the scope of the role', async () => {
-    await withBrain({
+    await withBrainPorts({
       owner: primaryOwner(),
-      work: (database) =>
-        database.run({
-          sql: "INSERT INTO commitments_unified (owner_entity_id, description, due_date, status, source_id, domain, sensitivity, box_id) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal', (SELECT id FROM boxes WHERE slug = 'home-personal'))",
-          params: [new Date(Date.now() + 86400000).toISOString().slice(0, 10), SOURCES.rafaelWork.id],
+      work: ({ sourceSeeding }) =>
+        sourceSeeding.insertOpenCommitment({
+          commitment: {
+            ownerEntityId: 3,
+            description: 'Water the plants',
+            dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+            sourceId: SOURCES.rafaelWork.id,
+            domain: Domain.Home,
+            sensitivity: Sensitivity.Personal,
+            boxSlug: defaultBoxSlug({ domain: Domain.Home, sensitivity: Sensitivity.Personal }),
+          },
         }),
     });
     const asMentor = (await callAs({ role: AgentRole.Mentor, name: Tool.OpenCommitments, args: {} })) as {
@@ -119,10 +126,9 @@ describe('scope per role at query time', () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const response = await callTool({ token: token.access_token, name: Tool.Forget, args: { sourceId: SOURCES.carlaLegal.id } });
     expect(JSON.stringify(response)).toContain('not found');
-    const remaining = await queryBrain({
+    const remaining = await withBrainPorts({
       owner: primaryOwner(),
-      sql: 'SELECT id FROM sources WHERE id = ?',
-      params: [SOURCES.carlaLegal.id],
+      work: ({ sourceInspection }) => sourceInspection.sourceIdsById({ sourceId: SOURCES.carlaLegal.id }),
     });
     expect(remaining).toHaveLength(1);
   });

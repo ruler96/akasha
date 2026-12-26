@@ -1,7 +1,7 @@
 import { AgentRole, Domain, EnrichmentStatus, MediaType, Sensitivity, Tool } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ENRICHMENT_HINT_MAX_COUNT, BRIEF_SOURCES_PER_BOX } from '../src/harness-constants';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
 
@@ -51,11 +51,7 @@ async function createVault(): Promise<void> {
 }
 
 function queueRowsOf({ title }: { title: string }): Promise<Row[]> {
-  return queryBrain({
-    owner: primaryOwner(),
-    sql: `SELECT q.source_id AS itemId, q.status AS status FROM enrichment_queue q JOIN sources s ON s.id = q.source_id WHERE s.title = ?`,
-    params: [title],
-  });
+  return withBrainPorts({ owner: primaryOwner(), work: ({ inspection }) => inspection.enrichmentQueueRows({ title }) });
 }
 
 beforeEach(async () => {
