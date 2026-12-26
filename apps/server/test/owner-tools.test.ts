@@ -1,5 +1,6 @@
 import { testEnvironment } from './adapters/test-worker';
 import { PasskeyRevocation } from '../src/capabilities';
+import { type OwnerRecord } from '../src/types/directory.types';
 import { revokeConnectionOf, revokePasskeyOf } from '../src/owner-tools';
 import { serverPortsOf } from '../src/index';
 import {
@@ -7,6 +8,7 @@ import {
   ConnectionBoxMode,
   FactStatus,
   HTTP_UNAUTHORIZED_STATUS_CODE,
+  LocaleSource,
   Tool,
   systemClock,
   type OAuthGrant,
@@ -68,6 +70,17 @@ async function ownerToken(): Promise<{ accessToken: string; clientId: string; re
 
 async function connectionsOf({ token }: { token: string }): Promise<Connection[]> {
   return toolContent(await callTool({ token, name: Tool.ListConnections, args: {} })) as Connection[];
+}
+
+async function directoryOwnerOf({ ownerId }: { ownerId: string }): Promise<OwnerRecord> {
+  const owner = await serverPortsOf({ env: testEnvironment }).stores.directory.findOwner({ ownerId });
+  if (owner === null) throw new Error('Owner missing');
+  return owner;
+}
+
+async function directoryPasskeyCountOf({ ownerId }: { ownerId: string }): Promise<number> {
+  const passkeys = await serverPortsOf({ env: testEnvironment }).stores.directory.listPasskeys({ ownerId });
+  return passkeys.length;
 }
 
 describe('owner-only tools', () => {
@@ -277,10 +290,7 @@ describe('list_passkeys and revoke_passkey', () => {
     });
     expect(toolError(foreign)).toBe('Passkey not found');
     expect(toolError(unknown)).toBe('Passkey not found');
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
-      .bind(other.ownerId)
-      .first<{ total: number }>();
-    expect(row?.total).toBe(1);
+    expect(await directoryPasskeyCountOf({ ownerId: other.ownerId })).toBe(1);
   });
 
   it('refuses a prefix shorter than the listed one', async () => {
@@ -292,10 +302,7 @@ describe('list_passkeys and revoke_passkey', () => {
 
 describe('revoke_passkey when the grants cannot be revoked', () => {
   async function passkeyCount({ ownerId }: { ownerId: string }): Promise<number> {
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
-      .bind(ownerId)
-      .first<{ total: number }>();
-    return row === null ? 0 : row.total;
+    return directoryPasskeyCountOf({ ownerId });
   }
 
   it('keeps the passkey, so the same call works again once revoking works', async () => {
@@ -382,10 +389,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT sessions_valid_after FROM owners WHERE id = ?')
-      .bind(owner.ownerId)
-      .first<{ sessions_valid_after: string | null }>();
-    expect(row).toEqual({ sessions_valid_after: null });
+    expect((await directoryOwnerOf({ ownerId: owner.ownerId })).sessionsValidAfter).toBeNull();
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 
@@ -413,12 +417,12 @@ describe('set_user_locale', () => {
       args: { locale: 'en-gb', timeZone: 'Europe/London' },
     });
     expect(toolContent(response)).toEqual({ locale: 'en-GB', timeZone: 'Europe/London' });
-    const row = await testEnvironment.DIRECTORY.prepare(
-      'SELECT locale, locale_source, time_zone, time_zone_source FROM owners WHERE id = ?',
-    )
-      .bind(primaryOwner().ownerId)
-      .first();
-    expect(row).toEqual({ locale: 'en-GB', locale_source: 'owner_set', time_zone: 'Europe/London', time_zone_source: 'owner_set' });
+    expect((await directoryOwnerOf({ ownerId: primaryOwner().ownerId })).userLocale).toEqual({
+      locale: 'en-GB',
+      localeSource: LocaleSource.OwnerSet,
+      timeZone: 'Europe/London',
+      timeZoneSource: LocaleSource.OwnerSet,
+    });
   });
 
   it('is returned by status, so the command line reads the same owner values', async () => {
@@ -473,10 +477,7 @@ describe('set_edge_extraction_ceiling', () => {
     const owner = await ownerToken();
     const response = await callTool({ token: owner.accessToken, name: Tool.SetEdgeExtractionCeiling, args: { ceiling: 'secret' } });
     expect(toolContent(response)).toEqual({ ceiling: 'secret' });
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?')
-      .bind(primaryOwner().ownerId)
-      .first();
-    expect(row).toEqual({ edge_ceiling: 'secret' });
+    expect((await directoryOwnerOf({ ownerId: primaryOwner().ownerId })).edgeCeiling).toBe('secret');
     const status = toolContent(await callTool({ token: owner.accessToken, name: Tool.Status, args: {} })) as {
       edgeExtractionCeiling: string;
     };
@@ -491,10 +492,7 @@ describe('set_edge_extraction_ceiling', () => {
     const owner = await ownerToken();
     const response = await callTool({ token: owner.accessToken, name: Tool.SetEdgeExtractionCeiling, args: { ceiling: 'top-secret' } });
     expect(toolError(response)).not.toBeNull();
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?')
-      .bind(primaryOwner().ownerId)
-      .first();
-    expect(row).toEqual({ edge_ceiling: 'personal' });
+    expect((await directoryOwnerOf({ ownerId: primaryOwner().ownerId })).edgeCeiling).toBe('personal');
   });
 });
 
@@ -554,10 +552,7 @@ describe('revoke_passkey when the second revoke pass fails after the passkey is 
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     await expect(revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
     expect(revokeCalls).toBe(2);
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
-      .bind(existing.ownerId)
-      .first<{ total: number }>();
-    expect(row?.total).toBe(1);
+    expect(await directoryPasskeyCountOf({ ownerId: existing.ownerId })).toBe(1);
     expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.NotFound);
   });
 });
