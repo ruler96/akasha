@@ -25,6 +25,7 @@ type OwnerEdgeClientToolsContext = Pick<
   | 'ownerIgnoredChunkKinds'
   | 'ownerLanguage'
   | 'random'
+  | 'digest'
   | 'unitOfWork'
   | 'clock'
   | 'clientEdgePromptOf'
@@ -50,6 +51,7 @@ export function registerOwnerEdgeClientTools({ server, context }: { server: Tool
           sources: context.edgeSourceReader,
           ownerEdgeCeiling: context.ownerEdgeCeiling,
           clientPromptOf: context.clientEdgePromptOf,
+          digest: context.digest,
         }),
       }),
   );
@@ -74,6 +76,7 @@ export function registerOwnerEdgeClientTools({ server, context }: { server: Tool
         sources: context.edgeSourceReader,
         ownerEdgeCeiling: context.ownerEdgeCeiling,
         clock: context.clock,
+        digest: context.digest,
       });
       if (outcome.status === SubmissionStatus.Refused) return errorResult({ message: outcome.refusal });
       return simpleResult({ content: outcome.window });
@@ -103,6 +106,7 @@ export function registerOwnerEdgeClientTools({ server, context }: { server: Tool
         unitOfWork: context.unitOfWork,
         writer: context.edgeWriterFor({ originModel: model }),
         clock: context.clock,
+        digest: context.digest,
       });
       if (outcome.status === SubmissionStatus.Refused) return errorResult({ message: outcome.refusal });
       return simpleResult({
