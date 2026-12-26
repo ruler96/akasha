@@ -118,10 +118,10 @@ export function retryableFailedMediaJobCountStatement(): SqlStatement {
   };
 }
 
-export function retryFailedMediaJobsStatement({ at }: { at: string }): SqlStatement {
+export function retryFailedMediaJobsStatement({ at, resetAttempts }: { at: string; resetAttempts: number }): SqlStatement {
   return {
-    sql: `UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE (source_id, sha256) IN (${FAILED_JOB_KEYS_CAPPED})`,
-    params: [MediaJobStatus.Pending, at, at, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
+    sql: `UPDATE media_jobs SET status = ?, attempts = ?, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE (source_id, sha256) IN (${FAILED_JOB_KEYS_CAPPED})`,
+    params: [MediaJobStatus.Pending, resetAttempts, at, at, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
   };
 }
 

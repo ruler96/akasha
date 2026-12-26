@@ -266,7 +266,8 @@ export function sqlMediaJobRepository({ database }: { database: SqlDatabase }): 
     retryOperation: (request) => sqlWriteOperation({ statements: [retryMediaJobStatement(request)] }),
     requeueOperation: (request) => sqlWriteOperation({ statements: [requeueMediaJobStatement(request)] }),
     progressOperation: (request) => sqlWriteOperation({ statements: [progressMediaJobStatement(request)] }),
-    retryFailedOperation: ({ at }) => sqlWriteOperation({ statements: [retryFailedMediaJobsStatement({ at })] }),
+    retryFailedOperation: ({ at, resetAttempts }) =>
+      sqlWriteOperation({ statements: [retryFailedMediaJobsStatement({ at, resetAttempts })] }),
     failPendingOperation: (request) => sqlWriteOperation({ statements: [failPendingMediaJobsStatement(request)] }),
     reschedulePendingOperation: (request) => sqlWriteOperation({ statements: [reschedulePendingMediaJobsStatement(request)] }),
     renderedOperation: (request) => sqlWriteOperation({ statements: [renderedMediaJobStatement(request)] }),
