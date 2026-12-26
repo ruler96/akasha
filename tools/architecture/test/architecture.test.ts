@@ -43,9 +43,12 @@ import {
   portNamesOf,
   portShadowViolationsOf,
   adapterFolderImportViolationsOf,
+  adapterBarrelImportViolationsOf,
+  barrelOriginsOf,
   processorImportViolationsOf,
   localeViolationsOf,
   userTextViolationsOf,
+  databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
@@ -3312,6 +3315,110 @@ describe('prompt content in adapters comes from a port parameter', () => {
   });
 });
 
+describe('adapter barrel import', () => {
+  const CLIENT_BARREL = 'libs/client/src/index.ts';
+  const CLIENT_ADAPTER = 'libs/client/src/adapters/oauth-client.ts';
+  const CLIENT_CONSTANTS = 'libs/client/src/constants.ts';
+  const origins = barrelOriginsOf({
+    sources: [
+      { file: CLIENT_BARREL, text: "export * from './adapters/oauth-client';\nexport { EnvironmentVariable } from './constants';" },
+      { file: CLIENT_ADAPTER, text: 'export function oauthClientOf() {}' },
+      { file: CLIENT_CONSTANTS, text: 'export enum EnvironmentVariable { Url = "url" }' },
+    ],
+    manifests: [{ file: 'libs/client/package.json', text: '{"name":"@akasha/client"}' }],
+  });
+
+  it('resolves a barrel name to the file it is defined in, through star and named re-exports', () => {
+    expect(origins.get('@akasha/client')?.get('oauthClientOf')).toBe(CLIENT_ADAPTER);
+    expect(origins.get('@akasha/client')?.get('EnvironmentVariable')).toBe(CLIENT_CONSTANTS);
+  });
+
+  it('flags a library or app importing an adapter name through another package barrel', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'tools/cli/src/session.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows type-only imports and names that are not defined in an adapters folder', () => {
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/session.ts',
+        text: "import type { oauthClientOf } from '@akasha/client';",
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/session.ts',
+        text: "import { EnvironmentVariable } from '@akasha/client';",
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows an end-to-end test, which wires the real pieces together', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/e2e/src/cli-session.e2e.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows the composition root, the same package, and a test helper under test/', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'apps/server/src/index.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'libs/client/src/planted.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'tools/cli/test/helper.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+  });
+
+  it('allows a test with the same name as the adapter, and counts any other test', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/oauth-client.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/login-command.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows an esbuild entry point to import the adapter through the barrel, and counts a sibling of it', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts')], bundle: true });",
+      },
+    ];
+    const compositionRoots = compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles });
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(adapterBarrelImportViolationsOf({ file: 'tools/cli/docker/scenarios.ts', text, origins, compositionRoots })).toEqual([]);
+    expect(adapterBarrelImportViolationsOf({ file: 'tools/cli/docker/groups.ts', text, origins, compositionRoots }).length).toBe(1);
+  });
+});
+
 describe('http status constant rule', () => {
   const SOURCE = 'apps/server/src/planted.ts';
   const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number =>
@@ -3444,5 +3551,68 @@ describe('local type file rule', () => {
 
   it('exempts a test file', () => {
     expect(countedOf({ file: 'libs/core/src/planted.test.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+});
+
+describe('database access rule', () => {
+  const FILE = 'apps/server/src/planted.ts';
+  const ROOT = 'apps/server/src/main.ts';
+  const ADAPTER_PACKAGE = 'libs/store-sqlite';
+  const violationsOf = ({
+    file = FILE,
+    text,
+    compositionRoots = [],
+    adapterDirectories = [],
+  }: {
+    file?: string;
+    text: string;
+    compositionRoots?: string[];
+    adapterDirectories?: string[];
+  }) => databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots });
+
+  it('flags an SQL statement literal outside an adapter', () => {
+    expect(violationsOf({ text: "const sql = 'SELECT id FROM boxes';" })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'SELECT' },
+    ]);
+    expect(violationsOf({ text: 'const sql = `INSERT INTO boxes ${columns}`;' }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'DELETE FROM facts';" }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'UPDATE facts SET status = ?';" }).length).toBe(1);
+    expect(violationsOf({ text: 'const sql = `id IN (SELECT id FROM sources)`;' }).length).toBe(1);
+  });
+
+  it('flags a database type or API reference outside an adapter', () => {
+    expect(violationsOf({ text: 'function open(database: D1Database): void {}' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'D1Database' },
+    ]);
+    expect(violationsOf({ text: 'const storage = object.storage.sql;' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: '.storage.sql' },
+    ]);
+    expect(violationsOf({ text: 'const statement = database.prepare(query);' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: '.prepare(' },
+    ]);
+  });
+
+  it('lets a composition root name the binding type but not query', () => {
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const database: D1Database = env.DB;' })).toEqual([]);
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: "const sql = 'SELECT 1';" }).length).toBe(1);
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const statement = database.prepare(query);' }).length).toBe(1);
+  });
+
+  it('exempts adapter folders and libs adapter packages', () => {
+    expect(violationsOf({ file: 'apps/server/src/adapters/d1.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+    expect(
+      violationsOf({ file: `${ADAPTER_PACKAGE}/src/boxes.ts`, adapterDirectories: [ADAPTER_PACKAGE], text: "const sql = 'SELECT 1';" }),
+    ).toEqual([]);
+  });
+
+  it('does not exempt an app package that holds the adapter role', () => {
+    expect(
+      violationsOf({ file: 'apps/server/scripts/cutover.ts', adapterDirectories: ['apps/server'], text: "const sql = 'SELECT 1';" }).length,
+    ).toBe(1);
+  });
+
+  it('ignores imports and ordinary words', () => {
+    expect(violationsOf({ text: "import type { SqlDatabase } from '@akasha/core';" })).toEqual([]);
+    expect(violationsOf({ text: "const label = 'Select a box';" })).toEqual([]);
   });
 });
