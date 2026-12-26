@@ -12,12 +12,6 @@
     "count": 4
   },
   {
-    "file": "libs/edge-extractor-openrouter/src/openrouter-enums.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "P",
-    "count": 5
-  },
-  {
     "file": "libs/media-preparer/src/constants.ts",
     "rule": "vendor-vocabulary",
     "owner": "P",
