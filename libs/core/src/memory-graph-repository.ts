@@ -1,10 +1,11 @@
-import type { Domain, RelationKind, Sensitivity } from './contract';
+import type { MemoryGraphEntity, MemoryGraphFact, MemoryGraphState } from './types/memory-graph-repository.types';
+
 import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus, ReviewOrigin } from './graph-enums';
+import type { GraphRepository } from './graph-repository-port';
 import type {
   CompleteQueueRequest,
   CorrectFactRequest,
   ForgetSourceRequest,
-  GraphRepository,
   InformedCommitmentRequest,
   InformedDateRequest,
   LinkIdentityRequest,
@@ -13,104 +14,11 @@ import type {
   ReviewEdgeRequest,
   ReviewFactRequest,
   SubmitClassificationRequest,
-} from './graph-repository';
-import type { EntityReference, ProposedFact } from './graph-writes';
+} from './types/graph-repository.types';
+import type { EntityReference, ProposedFact } from './types/graph-writes.types';
 import { isSymmetricRelation } from './relations';
-import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
-
-type MemoryGraphSource = { id: string };
-
-type MemoryGraphQueueItem = { sourceId: string; status: EnrichmentStatus };
-
-type MemoryGraphEntity = {
-  id: number;
-  canonicalName: string;
-  boxId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  originSourceId: string;
-};
-
-type MemoryGraphAlias = { entityId: number; alias: string; originSourceId: string };
-
-type MemoryGraphEntityName = { entityId: number; name: string; boxId: number };
-
-type MemoryGraphFact = {
-  id: number;
-  subjectEntityId: number;
-  predicate: string;
-  objectText: string;
-  validFrom: string;
-  validTo: string | null;
-  supersededBy: number | null;
-  status: FactStatus;
-  sourceId: string;
-  boxId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-};
-
-type MemoryGraphEdge = {
-  id: number;
-  fromEntityId: number;
-  toEntityId: number;
-  relation: RelationKind;
-  validFrom: string;
-  status: FactStatus;
-  reviewOrigin: ReviewOrigin;
-  sourceId: string;
-  boxId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-};
-
-type MemoryIdentityLink = { entityAId: number; entityBId: number; confirmedAt: string };
-
-type MemoryGraphEvidence = {
-  id: number;
-  sourceId: string;
-  kind: EvidenceKind;
-  quote: string;
-  isoDate: string | null;
-  boxId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-};
-
-type MemoryGraphCommitment = {
-  id: number;
-  ownerEntityId: number;
-  description: string;
-  dueDate: string;
-  status: CommitmentStatus;
-  sourceId: string;
-  boxId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-};
-
-type MemoryEdgeOrigin = {
-  id: number;
-  edgeId: number;
-  sourceId: string;
-  windowIndex: number | null;
-  windowSha256: string | null;
-  promptVersion: string | null;
-};
-
-export type MemoryGraphState = {
-  sources: MemoryGraphSource[];
-  edgeOrigins: MemoryEdgeOrigin[];
-  queue: MemoryGraphQueueItem[];
-  entities: MemoryGraphEntity[];
-  entityNames: MemoryGraphEntityName[];
-  aliases: MemoryGraphAlias[];
-  facts: MemoryGraphFact[];
-  edges: MemoryGraphEdge[];
-  identityLinks: MemoryIdentityLink[];
-  evidence: MemoryGraphEvidence[];
-  commitments: MemoryGraphCommitment[];
-};
+import { memoryWriteOperationOf } from './unit-of-work';
+import type { WriteOperation } from './types/unit-of-work.types';
 
 type NewMemoryGraphFact = Omit<MemoryGraphFact, 'id' | 'supersededBy'>;
 

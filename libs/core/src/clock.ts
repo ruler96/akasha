@@ -1,3 +1,3 @@
-export type Clock = { now: () => number };
+import type { Clock } from './clock-port';
 
 export const systemClock: Clock = { now: () => Date.now() };

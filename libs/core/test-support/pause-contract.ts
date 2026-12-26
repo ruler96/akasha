@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { Pause } from '../src/pause';
+import type { Pause } from '../src/pause-port';
 
 export function describePauseContract({ implementations }: { implementations: { name: string; pause: Pause }[] }): void {
   for (const { name, pause } of implementations) {

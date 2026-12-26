@@ -1,3 +1,4 @@
+import type { SensitivityJudgment } from './types/verification-decision.types';
 import { Domain, Sensitivity } from './contract';
 import {
   VERIFICATION_COMMITMENT_THRESHOLD,
@@ -7,8 +8,6 @@ import {
 } from './constants';
 import { SENSITIVITY_DANGEROUS_MINIMUM_RANK, SENSITIVITY_RANK } from './sensitivity-rank';
 import type { VerificationDecision } from './verifier-port';
-
-export type SensitivityJudgment = { choice: Sensitivity; probabilities: Record<Sensitivity, number> };
 
 function raiseToSensitivityFloor({
   chosen,

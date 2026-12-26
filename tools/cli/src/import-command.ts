@@ -8,7 +8,6 @@ import {
   OutputTextKey,
   Tool,
   type BrainConnection,
-  type Fetcher,
   type FileSystem,
   type RecordDigestPort,
 } from '@akasha/core';
@@ -16,62 +15,42 @@ import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
 import { dryRunPrefixOf } from './report-output';
 import { Command, EXPORT_STATE_FILE, SEND_BATCHES_PHASE, STATE_FILE_SUFFIX } from './constants';
-import { boxDifferenceTextOf, ensureBoxes, NO_BOXES_OUTCOME, type BoxDefinition, type BoxDifference } from './import-boxes';
+import { boxDifferenceTextOf, ensureBoxes, NO_BOXES_OUTCOME } from './import-boxes';
+import type { BoxDefinition } from './types/import-boxes.types';
 import { runExtractionStatus } from './extraction-command';
-import { FloorPolicy, itemAnswerSchema, reroutesOf, type BoxMove, type ItemAnswer } from './import-floor';
-import { readPlan, type Preparation, type PreparedItem } from './import-plan';
-import { completionKey, loadState, saveState, type ImportState } from './import-state';
-import type { MediaFile } from './media-file';
-import type { MediaLimits } from './media-client';
+import { FloorPolicy, itemAnswerSchema, reroutesOf } from './import-floor';
+import { readPlan } from './import-plan';
+import { completionKey, loadState, saveState } from './import-state';
+import type { ImportState } from './types/import-state.types';
+
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import { uploadFiles } from './media-upload';
-import { ProgressUnit, SILENT_PROGRESS, type ProgressReporter } from './progress';
-import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
-import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import { ProgressUnit, SILENT_PROGRESS } from './progress';
+import { attachRenditions } from './rendition-attach';
+
+import type { SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
+
+import type { ItemAnswer } from './types/import-floor.types';
+import type { Preparation, PreparedItem } from './types/import-plan.types';
+import type { MediaFile } from './types/media-file.types';
+import type { MediaLimits } from './types/media-client.types';
+import type { ProgressReporter } from './types/progress.types';
+import type { AttachWork } from './types/rendition-attach.types';
+
+import type {
+  ImportReport,
+  ImportArguments,
+  ImportRefusal,
+  ImportFailure,
+  VerifyCostEstimator,
+  ImportPlan,
+} from './types/import-command.types';
 
 export enum ImportSourceKind {
   Plan = 'plan',
   Export = 'export',
 }
-
-export type ImportArguments = {
-  kind: ImportSourceKind;
-  path: string;
-  dryRun: boolean;
-  maxVerifyUsd: number | null;
-  boxesPath: string | null;
-  floorPolicy: FloorPolicy;
-  prepareLocally: boolean;
-};
-
-export type ImportFailure = { externalReference: string | null; reason: string };
-
-export type ImportRefusal = { externalReference: string | null; sha256: string; reason: string };
-
-export type ImportReport = {
-  dryRun: boolean;
-  planned: number;
-  alreadyDone: number;
-  batches: number;
-  mediaToUpload: number;
-  estimatedVerifyUsd: number;
-  created: number;
-  skipped: number;
-  superseded: number;
-  withExceptions: number;
-  failures: ImportFailure[];
-  refusedMedia: ImportRefusal[];
-  moved: BoxMove[];
-  boxesCreated: string[];
-  boxesDiffering: BoxDifference[];
-  attachable: number;
-  duplicatesNotAttached: string[];
-  attached: number;
-  renditionFailures: RenditionFailure[];
-  attachFailures: AttachFailure[];
-};
 
 type Totals = Pick<ImportReport, 'created' | 'skipped' | 'superseded' | 'withExceptions' | 'failures' | 'refusedMedia' | 'moved'>;
 
@@ -347,10 +326,6 @@ function addTotals({ first, second }: { first: Totals; second: Totals }): Totals
     moved: [...first.moved, ...second.moved],
   };
 }
-
-export type ImportPlan = { state: ImportState; batches: PreparedItem[][]; files: MediaFile[]; report: ImportReport };
-
-export type VerifyCostEstimator = ({ items }: { items: PreparedItem[] }) => number;
 
 export async function planImport({
   preparation,

@@ -26,7 +26,8 @@ import {
 import { magickImageConverter, sipsImageConverter } from './image-converters';
 const MIDDLE_CHANNEL_MIN = 150;
 import { KEYFRAME_INTERVAL_SECONDS, KEYFRAME_MAX_COUNT, keyframeTimesOf } from '@akasha/core';
-import { createMediaPreparation, createMediaPreparer, type MediaPreparer } from './media-preparer';
+import { createMediaPreparation, createMediaPreparer } from './media-preparer';
+import type { MediaPreparer } from '../media-preparer-port';
 import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
 
 const SUCCESS_STATUS = 0;
@@ -1043,6 +1044,40 @@ describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg'
     });
     expect(prepared.renditions).toHaveLength(GIF_MAX_FRAMES);
     expect(prepared.note).toBe(`${GIF_MAX_FRAMES} of 30 frames read`);
+  });
+
+  it('extracts every frame of a long gif with one ffmpeg process', async () => {
+    const path = join(workspace, 'spawn.gif');
+    execFileSync('ffmpeg', [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=duration=3:size=64x64:rate=10',
+      '-y',
+      path,
+    ]);
+    const programs: string[] = [];
+    const countingRun: CommandRunner = (invocation) => {
+      programs.push(invocation.program);
+      return runCommand(invocation);
+    };
+    const file: StoredFile = {
+      inputPath: path,
+      mime: 'image/gif',
+      size: (await stat(path)).size,
+      label: 'spawn',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
+    await createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run: countingRun,
+      imageConverter: sipsImageConverter({ run: countingRun }),
+    })({ ...file, directory: await directoryOf() });
+    expect(programs.filter((program) => program === MediaTool.Ffmpeg)).toHaveLength(1);
   });
 
   it('keeps one frame when the animated gif repeats the same frame', async () => {

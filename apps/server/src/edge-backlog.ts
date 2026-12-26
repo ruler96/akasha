@@ -18,25 +18,7 @@ import {
 } from '@akasha/core';
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
 import { sha256Hex } from './sha256-hex';
-
-export type EdgeBacklog = {
-  enqueued: number;
-  alreadyQueued: number;
-  ineligible: number;
-  ineligibleByReason: Record<EdgeIneligibility, number>;
-  rejectedByReason: Record<EdgeRejectionReason, number>;
-  remaining: number;
-  byJudgedKind: Record<ChunkKind, KindVisibilityCounts>;
-};
-
-type PendingBacklogSource = { sourceId: string; contentSha256: string };
-
-type BacklogTally = {
-  ineligibleByReason: Record<EdgeIneligibility, number>;
-  alreadyQueued: number;
-  pendingCount: number;
-  pending: PendingBacklogSource[];
-};
+import type { EdgeBacklog, BacklogTally, HashedBacklogSource } from './types/edge-backlog.types';
 
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
@@ -66,8 +48,6 @@ function edgeKeyOf({ sourceId, contentSha256 }: EdgeJobKey): string {
 function ineligibleTotalOf({ ineligibleByReason }: { ineligibleByReason: Record<EdgeIneligibility, number> }): number {
   return Object.values(ineligibleByReason).reduce((total, count) => total + count, 0);
 }
-
-type HashedBacklogSource = { source: EdgeBacklogSource; text: string; contentSha256: string };
 
 function tallyOf({
   tally,

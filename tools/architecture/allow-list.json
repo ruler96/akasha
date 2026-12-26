@@ -9,13 +9,6 @@
   {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
-    "detail": "../../../tools/cli/src/code-challenge",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "import",
     "detail": "../../../tools/cli/test/fakes/fake-keychain",
     "area": "server",
     "adr": "0030"
@@ -24,20 +17,6 @@
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
     "detail": "../../../tools/cli/src/session",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "import",
-    "detail": "../../../tools/cli/src/session-lock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "import",
-    "detail": "../../../tools/cli/src/whoami-command",
     "area": "server",
     "adr": "0030"
   },
@@ -132,20 +111,6 @@
     "area": "processors",
     "adr": "0038",
     "removedBy": "L6"
-  },
-  {
-    "file": "tools/cli/docker/scenarios.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/commands.ts",
-    "rule": "forbidden-api",
-    "detail": "process.env",
-    "area": "recall-eval",
-    "adr": "0030"
   },
   {
     "file": "libs/media-preparer/src/adapters/media-preparer.ts",

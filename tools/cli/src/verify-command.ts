@@ -11,13 +11,11 @@ import {
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';
-import { ProgressUnit, type ProgressReporter } from './progress';
+import { ProgressUnit } from './progress';
 import { dryRunPrefixOf } from './report-output';
 import { CommandFailure } from './command-failure';
-
-export type VerifyArguments = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean };
-
-export type VerifyReport = { pages: number; sources: number; verified: number; unavailable: number; estimatedUsd: number };
+import type { ProgressReporter } from './types/progress.types';
+import type { VerifyReport, VerifyArguments } from './types/verify-command.types';
 
 const verifyPageSchema = z.object({
   sources: z.number(),

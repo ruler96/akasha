@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { changedFilesOf, removedPathsOf, type SeenFile, type WatchedFile } from './watch-changes';
+import { changedFilesOf, removedPathsOf } from './watch-changes';
+import type { SeenFile, WatchedFile } from './types/watch-changes.types';
 
 const RECEIPT: WatchedFile = {
   path: '/box/receipt.pdf',
