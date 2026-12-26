@@ -21,7 +21,6 @@ import {
   RenditionMime,
   STATUS_TIMEOUT_MILLISECONDS,
   STRESS_CONTAINER_COUNT,
-  STRESS_FIXTURE,
   STRESS_FLAG,
   NEVER_ABORTED_SIGNAL,
 } from './constants';
@@ -198,7 +197,8 @@ export async function runMeasurements(): Promise<void> {
   const onlyIndex = flags.indexOf(FILTER_FLAG);
   const only = onlyIndex === -1 ? null : flags[onlyIndex + 1];
   if (flags.includes(STRESS_FLAG)) {
-    const entry = manifest.find(({ file }) => file === (only ?? STRESS_FIXTURE));
+    if (!only) throw new Error('--stress needs --only <file>');
+    const entry = manifest.find(({ file }) => file === only);
     if (entry === undefined) throw new Error('stress fixture not in manifest');
     const startedAt = clock.now();
     const settled = await Promise.allSettled(

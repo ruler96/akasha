@@ -1,7 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { AgentRole, ConnectionBoxMode, Divergence, Domain, MediaType, Sensitivity, Tool } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser } from './browser';
 import type { SignedInBrowser } from './types/browser.types';
@@ -12,6 +11,8 @@ import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { migrateDatabase, AiMode, startServer } from './server';
 import type { RunningServer } from './types/server.types';
+
+const fileSystem = nodeFileSystemOf();
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const MEMO_TEXT = 'Roadmap memo\nPending: send the synthetic roadmap to Marta';
@@ -26,7 +27,7 @@ let browser: SignedInBrowser;
 let owner: Connection;
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   migrateDatabase({ directory });
   server = await startServer({ directory, ai: AiMode.Local });
   browser = await openBrowser();
@@ -40,7 +41,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser.browser.close();
   await server.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 describe('Jev verification with no key configured', () => {

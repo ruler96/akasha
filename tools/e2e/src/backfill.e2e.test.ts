@@ -1,6 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   AgentRole,
   Domain,
@@ -8,9 +6,11 @@ import {
   QUESTION_MAX_LENGTH,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
   Sensitivity,
+  SymlinkPolicy,
   Tool,
   VectorLegStatus,
 } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser } from './browser';
 import type { SignedInBrowser } from './types/browser.types';
@@ -21,6 +21,8 @@ import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { AiMode, migrateDatabase, startServer } from './server';
 import type { RunningServer } from './types/server.types';
+
+const fileSystem = nodeFileSystemOf();
 
 const BACKFILL_SOURCE_COUNT = SOURCE_BACKFILL_SOURCES_PER_ALARM + 2;
 const BACKFILL_TIMEOUT_MILLISECONDS = 180 * 1000;
@@ -58,7 +60,7 @@ let sourceIds: string[] = [];
 
 beforeAll(async () => {
   if (!CLOUDFLARE_CREDENTIALS_PRESENT) return;
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   migrateDatabase({ directory });
   server = await startServer({ directory, ai: AiMode.Remote });
   browser = await openBrowser();
@@ -88,7 +90,7 @@ afterAll(async () => {
   if (!CLOUDFLARE_CREDENTIALS_PRESENT) return;
   await browser?.browser.close();
   await server?.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 async function searchOf({ question }: { question: string }): Promise<SearchResult> {
@@ -116,7 +118,7 @@ describe.skipIf(!CLOUDFLARE_CREDENTIALS_PRESENT)('embedding backfill over severa
         },
         { timeout: BACKFILL_TIMEOUT_MILLISECONDS, interval: BACKFILL_POLL_INTERVAL_MILLISECONDS },
       );
-      expect(await readFile(server.logPath, 'utf8')).not.toContain(REMOTE_BINDING_ERROR);
+      expect(await fileSystem.readText({ path: server.logPath, symlinkPolicy: SymlinkPolicy.Follow })).not.toContain(REMOTE_BINDING_ERROR);
       const topHits = await TOPICS.reduce<Promise<string[]>>(async (previous, topic) => {
         const hits = await previous;
         const answer = await searchOf({ question: topic });

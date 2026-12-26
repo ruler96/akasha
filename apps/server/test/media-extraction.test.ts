@@ -232,10 +232,10 @@ async function unsupportedLegacyImport({
 }): Promise<{ sourceId: string; sha: string }> {
   const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(EMAIL_MARKER) });
   const sourceId = await importWithMedia({ token, externalReference, media: [sha] });
-  await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.setMediaMime({ sha256: sha, mime }) });
+  await inspect({ owner, work: ({ media }) => media.setMediaMime({ sha256: sha, mime }) });
   await inspect({
     owner,
-    work: ({ mediaInspection }) => mediaInspection.setJobStatus({ sourceId, status: MediaJobStatus.Unsupported }),
+    work: ({ media }) => media.setJobStatus({ sourceId, status: MediaJobStatus.Unsupported }),
   });
   return { sourceId, sha };
 }
@@ -259,7 +259,7 @@ function runSlice({
 }
 
 async function jobOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row> {
-  const [job] = await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.mediaJobsOfSource({ sourceId }) });
+  const [job] = await inspect({ owner, work: ({ media }) => media.mediaJobsOfSource({ sourceId }) });
   if (job === undefined) throw new Error('no media job for source');
   return job;
 }
@@ -267,14 +267,14 @@ async function jobOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }
 async function holdJob({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
   await inspect({
     owner,
-    work: ({ mediaInspection }) => mediaInspection.setJobNextAttempt({ sourceId, nextAttemptAt: FAR_FUTURE_INSTANT }),
+    work: ({ media }) => media.setJobNextAttempt({ sourceId, nextAttemptAt: FAR_FUTURE_INSTANT }),
   });
 }
 
 async function makeDueNow({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
   await inspect({
     owner,
-    work: ({ mediaInspection }) => mediaInspection.setJobNextAttempt({ sourceId, nextAttemptAt: instantOf({ clock: systemClock }) }),
+    work: ({ media }) => media.setJobNextAttempt({ sourceId, nextAttemptAt: instantOf({ clock: systemClock }) }),
   });
 }
 
@@ -609,8 +609,8 @@ describe('media text extraction', () => {
       const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('stress body of 24 bytes') });
       const sourceIds = await inspect({
         owner,
-        work: async ({ repositories, mediaInspection }) => {
-          const boxId = await mediaInspection.boxIdOfSlug({ slug: 'career' });
+        work: async ({ repositories, media }) => {
+          const boxId = await media.boxIdOfSlug({ slug: 'career' });
           const at = instantOf({ clock: systemClock });
           const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
           const { intakeRepository, mediaJobRepository } = repositories;
@@ -678,7 +678,7 @@ describe('attach_media', () => {
     expect(toolContent(await callTool({ token, name: Tool.AttachMedia, args }))).toEqual({
       results: [{ externalReference: 'pdf-later', outcome: 'unchanged', sourceId, reason: null, refusedMedia: [] }],
     });
-    const jobs = await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.mediaJobCountOfSource({ sourceId }) });
+    const jobs = await inspect({ owner, work: ({ media }) => media.mediaJobCountOfSource({ sourceId }) });
     expect(jobs).toBe(1);
   });
 
@@ -747,12 +747,12 @@ describe('Jev on extracted text', () => {
     );
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain(EXTRACTED_MARKER);
-    const [source] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceDivergences({ sourceId }) });
-    const [flagged] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceInjection({ sourceId }) });
+    const [source] = await inspect({ owner, work: ({ sources }) => sources.sourceDivergences({ sourceId }) });
+    const [flagged] = await inspect({ owner, work: ({ sources }) => sources.sourceInjection({ sourceId }) });
     expect(String(source?.divergences)).toContain(Divergence.DomainMismatch);
     expect(String(source?.divergences)).toContain(Divergence.HigherSensitivity);
     expect(flagged?.injection).toBe(1);
-    expect(await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.verificationTimes({ sourceId }) })).toEqual([
+    expect(await inspect({ owner, work: ({ sources }) => sources.verificationTimes({ sourceId }) })).toEqual([
       { verifiedAt: expect.any(String) },
     ]);
   });
@@ -803,11 +803,9 @@ describe('Jev on extracted text', () => {
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
-    const [source] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceDivergences({ sourceId }) });
+    const [source] = await inspect({ owner, work: ({ sources }) => sources.sourceDivergences({ sourceId }) });
     expect(String(source?.divergences)).toBe('[]');
-    expect(await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.verificationTimes({ sourceId }) })).toEqual([
-      { verifiedAt: null },
-    ]);
+    expect(await inspect({ owner, work: ({ sources }) => sources.verificationTimes({ sourceId }) })).toEqual([{ verifiedAt: null }]);
   });
 
   it('does not call Jev for a source without a verification request', async () => {
@@ -849,15 +847,13 @@ describe('Jev on extracted text', () => {
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
-    expect(await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.verificationTimes({ sourceId }) })).toEqual([
-      { verifiedAt: null },
-    ]);
+    expect(await inspect({ owner, work: ({ sources }) => sources.verificationTimes({ sourceId }) })).toEqual([{ verifiedAt: null }]);
   });
 });
 
 describe('media rows follow move_sources and forget', () => {
   async function boxOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string> {
-    const [row] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceBoxSlug({ sourceId }) });
+    const [row] = await inspect({ owner, work: ({ sources }) => sources.sourceBoxSlug({ sourceId }) });
     if (row === undefined) throw new Error('source not found');
     return String(row.box);
   }
@@ -871,7 +867,7 @@ describe('media rows follow move_sources and forget', () => {
     const pendingSource = await importWithMedia({ token, externalReference: 'move-pending', media: [pendingSha] });
     await inspect({
       owner,
-      work: ({ mediaInspection }) => mediaInspection.setJobNextAttempt({ sourceId: pendingSource, nextAttemptAt: FAR_FUTURE_INSTANT }),
+      work: ({ media }) => media.setJobNextAttempt({ sourceId: pendingSource, nextAttemptAt: FAR_FUTURE_INSTANT }),
     });
     const pendingBefore = await jobOf({ owner, sourceId: pendingSource });
     expect(
@@ -881,7 +877,7 @@ describe('media rows follow move_sources and forget', () => {
     expect(await boxOf({ owner, sourceId: doneSource })).toBe(VAULT.slug);
     expect(await jobOf({ owner, sourceId: doneSource })).toMatchObject({ status: MediaJobStatus.Done });
     expect(await jobOf({ owner, sourceId: pendingSource })).toMatchObject({ status: MediaJobStatus.Pending });
-    const lines = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.excerptBoxSlugs({ sourceId: doneSource }) });
+    const lines = await inspect({ owner, work: ({ sources }) => sources.excerptBoxSlugs({ sourceId: doneSource }) });
     expect(lines).toEqual([{ box: VAULT.slug }]);
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['vencimento'] } })) });
     expect(found.map((source) => source.sourceId)).toContain(doneSource);
@@ -893,7 +889,7 @@ describe('media rows follow move_sources and forget', () => {
     const sourceId = await importWithMedia({ token, externalReference: 'forget', media: [sha] });
     await runSlice({ owner, extractor: echoExtractor().extractor });
     expect(toolError(await callTool({ token, name: Tool.Forget, args: { sourceId } }))).toBeNull();
-    expect(await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.mediaJobCountOfSource({ sourceId }) })).toBe(0);
+    expect(await inspect({ owner, work: ({ media }) => media.mediaJobCountOfSource({ sourceId }) })).toBe(0);
   });
 });
 
@@ -907,7 +903,7 @@ describe('media jobs survive export and restore', () => {
     const waitingSource = await importWithMedia({ token, externalReference: 'restore-waiting', media: [waitingSha] });
     await inspect({
       owner,
-      work: ({ mediaInspection }) => mediaInspection.setJobNextAttempt({ sourceId: waitingSource, nextAttemptAt: FAR_FUTURE_INSTANT }),
+      work: ({ media }) => media.setJobNextAttempt({ sourceId: waitingSource, nextAttemptAt: FAR_FUTURE_INSTANT }),
     });
     const exported = await exportEverything({ token });
     const jobRecords = exported.filter((record) => record.record === ExportRecordKind.MediaJob);
@@ -937,7 +933,7 @@ describe('media jobs survive export and restore', () => {
     const sourceStatus = await extractionStatus({ token });
     const restoredStatus = await extractionStatus({ token: targetToken });
     expect(restoredStatus.counts).toEqual(sourceStatus.counts);
-    const jobsOf = (owner: TestOwner) => inspect({ owner, work: ({ mediaInspection }) => mediaInspection.mediaJobSummaries() });
+    const jobsOf = (owner: TestOwner) => inspect({ owner, work: ({ media }) => media.mediaJobSummaries() });
     expect(await jobsOf(target)).toEqual(await jobsOf(owner));
     expect(await jobOf({ owner: target, sourceId: doneSource })).toMatchObject({ status: MediaJobStatus.Done });
     expect(await jobOf({ owner: target, sourceId: waitingSource })).toMatchObject({ status: MediaJobStatus.Pending });
@@ -976,9 +972,9 @@ describe('held extracted text in an open box', () => {
     sourceId: string;
   }): Promise<{ stored: string[]; expected: string[] }> {
     await withBrainPorts({ owner, work: (ports) => embedEverySource({ ...ports, embedder: HASHING_EMBEDDER }) });
-    const stored = await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.chunkVectors({ sourceId }) });
-    const [source] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceTitle({ sourceId }) });
-    const [queued] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.queuedTexts({ sourceId }) });
+    const stored = await inspect({ owner, work: ({ media }) => media.chunkVectors({ sourceId }) });
+    const [source] = await inspect({ owner, work: ({ sources }) => sources.sourceTitle({ sourceId }) });
+    const [queued] = await inspect({ owner, work: ({ sources }) => sources.queuedTexts({ sourceId }) });
     const answer = await HASHING_EMBEDDER.embed({ texts: chunkText({ text: `${String(source?.title)}\n${String(queued?.text)}` }) });
     if (answer.outcome !== EmbedOutcomeKind.Vectors) throw new Error('hashing embedder failed');
     return {
@@ -988,7 +984,7 @@ describe('held extracted text in an open box', () => {
   }
 
   async function queuedTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string> {
-    const [queued] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.queuedTexts({ sourceId }) });
+    const [queued] = await inspect({ owner, work: ({ sources }) => sources.queuedTexts({ sourceId }) });
     return foldedOf({ text: String(queued?.text) });
   }
 
@@ -1034,7 +1030,7 @@ describe('held extracted text in an open box', () => {
   }
 
   async function holdTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row[]> {
-    return inspect({ owner, work: ({ mediaInspection }) => mediaInspection.heldTextOfSource({ sourceId }) });
+    return inspect({ owner, work: ({ media }) => media.heldTextOfSource({ sourceId }) });
   }
 
   it('holds extracted text that raises an open box: not indexed, invisible to the content role, listed in status', async () => {
@@ -1068,7 +1064,7 @@ describe('held extracted text in an open box', () => {
     const held = await indexedVectorsOf({ owner, sourceId });
     expect(held.stored).toEqual(held.expected);
     expect(await queuedTextOf({ owner, sourceId })).not.toContain(HELD_MARKER_QUERY);
-    expect(await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.queuedTexts({ sourceId }) })).not.toEqual([
+    expect(await inspect({ owner, work: ({ sources }) => sources.queuedTexts({ sourceId }) })).not.toEqual([
       { text: expect.stringContaining(PSYCHIATRIST_TEXT) },
     ]);
     const status = await extractionStatus({ token });
@@ -1114,7 +1110,7 @@ describe('held extracted text in an open box', () => {
       if (nextPageSourceId === undefined) throw new Error('the second page has no item');
       await inspect({
         owner,
-        work: ({ mediaInspection }) => mediaInspection.setJobUpdatedAt({ sourceId: nextPageSourceId, updatedAt: FAR_FUTURE_INSTANT }),
+        work: ({ media }) => media.setJobUpdatedAt({ sourceId: nextPageSourceId, updatedAt: FAR_FUTURE_INSTANT }),
       });
       const secondPage = (await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT })).map((item) => item.sourceId);
       expect(secondPage.filter((sourceId) => firstPage.includes(sourceId))).toEqual([]);
@@ -1218,7 +1214,7 @@ describe('held extracted text in an open box', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, lastError: null });
     expect(await holdTextOf({ owner, sourceId })).toEqual([{ heldText: null }]);
     expect(await findsByTerm({ token, term: 'psiquiatra' })).toContain(sourceId);
-    const [source] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceDivergences({ sourceId }) });
+    const [source] = await inspect({ owner, work: ({ sources }) => sources.sourceDivergences({ sourceId }) });
     expect(String(source?.divergences)).toContain(Divergence.HigherSensitivity);
   });
 
@@ -1250,7 +1246,7 @@ describe('held extracted text in an open box', () => {
     await runSlice({ owner, extractor: psychiatristExtractor() });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
     expect(await findsByTerm({ token, term: 'psiquiatra' })).toContain(sourceId);
-    const [source] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceDivergences({ sourceId }) });
+    const [source] = await inspect({ owner, work: ({ sources }) => sources.sourceDivergences({ sourceId }) });
     expect(String(source?.divergences)).toContain(Divergence.HigherSensitivity);
   });
 
@@ -1282,7 +1278,7 @@ describe('held extracted text in an open box', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held });
     expect(toolError(await callTool({ token, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: DIARY.slug } }))).toBeNull();
     expect(calls).toHaveLength(1);
-    const [source] = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceDivergences({ sourceId }) });
+    const [source] = await inspect({ owner, work: ({ sources }) => sources.sourceDivergences({ sourceId }) });
     expect(String(source?.divergences)).toContain(Divergence.DomainMismatch);
   });
 
@@ -1328,9 +1324,7 @@ describe('injection flags of extracted text', () => {
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('anexo') });
     const sourceId = await importWithMedia({ token, externalReference: 'extracted-injection', media: [sha] });
     await runSlice({ owner, extractor: fixedExtractor({ outcome: { outcome: ExtractionOutcome.Text, text: INJECTION_TEXT } }) });
-    expect(await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceInjection({ sourceId }) })).toEqual([
-      { injection: 1 },
-    ]);
+    expect(await inspect({ owner, work: ({ sources }) => sources.sourceInjection({ sourceId }) })).toEqual([{ injection: 1 }]);
     expect(toolContent(await callTool({ token, name: Tool.ReadSource, args: { sourceId } }))).toMatchObject({ injectionSuspected: true });
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['notes'] } })) });
     expect(found).toEqual(expect.arrayContaining([expect.objectContaining({ sourceId, injectionSuspected: true })]));
@@ -1468,7 +1462,7 @@ describe('intake answers for media with no text to index', () => {
       refusedMedia: [{ sha256: fontSha, reason: `not supported: font/woff2, ${MEDIA_FONT_NO_TEXT_REASON}` }],
     });
     expect(await mediaJobOf({ owner, sourceId, sha256: textSha })).toMatchObject({ status: MediaJobStatus.Pending });
-    expect(await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.mediaJobCountOfMedia({ sha256: fontSha }) })).toBe(0);
+    expect(await inspect({ owner, work: ({ media }) => media.mediaJobCountOfMedia({ sha256: fontSha }) })).toBe(0);
   });
 
   it('attach_media answers an unsupported yet type with the not supported yet reason and links nothing', async () => {
@@ -1503,7 +1497,7 @@ describe('intake answers for media with no text to index', () => {
       refusedMedia: [{ sha256: fontSha, reason: `not supported: font/woff2, ${MEDIA_FONT_NO_TEXT_REASON}` }],
     });
     expect(result?.sourceId).not.toBeNull();
-    expect(await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.mediaJobCountOfMedia({ sha256: fontSha }) })).toBe(0);
+    expect(await inspect({ owner, work: ({ media }) => media.mediaJobCountOfMedia({ sha256: fontSha }) })).toBe(0);
   });
 
   it('import_sources refuses an item with no text whose only media is not supported yet, and creates no source', async () => {
@@ -1523,7 +1517,7 @@ describe('intake answers for media with no text to index', () => {
     expect(
       await inspect({
         owner,
-        work: ({ sourceInspection }) => sourceInspection.sourceCountOfReference({ externalReference: 'import-legacy-ppt' }),
+        work: ({ sources }) => sources.sourceCountOfReference({ externalReference: 'import-legacy-ppt' }),
       }),
     ).toBe(0);
   });
@@ -1570,8 +1564,8 @@ describe('generic declared mime', () => {
     const sourceId = await importWithMedia({ token, externalReference: 'requeue-octet-woff2', media: [sha] });
     await inspect({
       owner,
-      work: ({ mediaInspection }) =>
-        mediaInspection.setJobStatusWithError({
+      work: ({ media }) =>
+        media.setJobStatusWithError({
           sourceId,
           status: MediaJobStatus.Unsupported,
           lastError: 'The content is not a type with text to index',
@@ -1742,12 +1736,12 @@ function partsOfTextOf({ text }: { text: string }): string[] {
 }
 
 async function partTextsOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string[]> {
-  const rows = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.partTexts({ sourceId }) });
+  const rows = await inspect({ owner, work: ({ sources }) => sources.partTexts({ sourceId }) });
   return rows.map(({ text }) => String(text));
 }
 
 async function partsOfSourceOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row[]> {
-  return inspect({ owner, work: ({ sourceInspection }) => sourceInspection.sourceParts({ sourceId }) });
+  return inspect({ owner, work: ({ sources }) => sources.sourceParts({ sourceId }) });
 }
 
 async function runUntilDone({
@@ -1778,12 +1772,12 @@ async function runUntilDone({
 const EMAIL_MARKER = 'EXTRATO DE TESTE';
 
 async function sourceTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string> {
-  const rows = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.queuedTexts({ sourceId }) });
+  const rows = await inspect({ owner, work: ({ sources }) => sources.queuedTexts({ sourceId }) });
   return rows.map(({ text }) => String(text)).join('\n');
 }
 
 async function mediaJobOf({ owner, sourceId, sha256 }: { owner: TestOwner; sourceId: string; sha256: string }): Promise<Row> {
-  const [job] = await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.mediaJobsOfMedia({ sourceId, sha256 }) });
+  const [job] = await inspect({ owner, work: ({ media }) => media.mediaJobsOfMedia({ sourceId, sha256 }) });
   if (job === undefined) throw new Error('no media job for the attachment');
   return job;
 }
@@ -1833,7 +1827,7 @@ describe('email charsets', () => {
     const sha = await storeMedia({ owner, mime: 'message/rfc822', bytes: new TextEncoder().encode(message) });
     const sourceId = await importWithMedia({ token, externalReference: 'email-charset', media: [sha] });
     await runUntilDone({ owner, sourceId, status: MediaJobStatus.Failed });
-    const [job] = await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.mediaJobsOfMedia({ sourceId, sha256: sha }) });
+    const [job] = await inspect({ owner, work: ({ media }) => media.mediaJobsOfMedia({ sourceId, sha256: sha }) });
     expect(job).toMatchObject({ status: MediaJobStatus.Failed, lastError: 'unknown charset x-made-up' });
   });
 });
@@ -2092,7 +2086,7 @@ describe('splitting oversized text into linked parts', () => {
     });
     const parts = await partsOfSourceOf({ owner, sourceId });
     expect(calls).toHaveLength(parts.length);
-    const verified = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.requestedVerificationIds() });
+    const verified = await inspect({ owner, work: ({ sources }) => sources.requestedVerificationIds() });
     expect(verified.map(({ sourceId: id }) => id).sort()).toEqual(parts.map(({ id }) => id).sort());
   });
 
@@ -2157,7 +2151,7 @@ describe('splitting oversized text into linked parts', () => {
     await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done, verify: refusingVerify });
     const parts = await partsOfSourceOf({ owner, sourceId });
     expect(parts).toHaveLength(partsOfTextOf({ text }).length);
-    const verifiedIds = await inspect({ owner, work: ({ sourceInspection }) => sourceInspection.requestedVerificationIds() });
+    const verifiedIds = await inspect({ owner, work: ({ sources }) => sources.requestedVerificationIds() });
     expect(verifiedIds.map(({ sourceId: id }) => id)).not.toContain(parts[1]?.id);
     expect(verifiedIds).toHaveLength(parts.length - 1);
   });
@@ -2169,8 +2163,7 @@ describe('splitting oversized text into linked parts', () => {
     const sourceId = await importWithMedia({ token, externalReference: 'jev-progress', media: [sha] });
     await inspect({
       owner,
-      work: ({ mediaInspection }) =>
-        mediaInspection.setJobAttempts({ sourceId, attempts: MEDIA_JOB_MAX_ATTEMPTS - 1, lastError: JEV_TRANSIENT_REASON }),
+      work: ({ media }) => media.setJobAttempts({ sourceId, attempts: MEDIA_JOB_MAX_ATTEMPTS - 1, lastError: JEV_TRANSIENT_REASON }),
     });
     await makeDueNow({ owner, sourceId });
     await runSlice({ owner, extractor: echoExtractor().extractor });
@@ -2181,8 +2174,8 @@ describe('splitting oversized text into linked parts', () => {
     const { owner, token } = await setupOwner();
     const sha = await registerMediaMetadata({ owner, mime: 'text/plain', size: MEDIA_MAX_BYTES + 1 });
     const sourceId = await importWithMedia({ token, externalReference: 'retry-large', media: [sha] });
-    await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.setJobStatus({ sourceId, status: MediaJobStatus.TooLarge }) });
-    await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.setMediaSize({ sha256: sha, size: TEN_MEGABYTES }) });
+    await inspect({ owner, work: ({ media }) => media.setJobStatus({ sourceId, status: MediaJobStatus.TooLarge }) });
+    await inspect({ owner, work: ({ media }) => media.setMediaSize({ sha256: sha, size: TEN_MEGABYTES }) });
     expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending });
   });
@@ -2208,7 +2201,7 @@ describe('splitting oversized text into linked parts', () => {
       mime: 'application/x-akasha-unknown',
     });
     expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Unsupported });
-    await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.setMediaMime({ sha256: sha, mime: 'text/plain' }) });
+    await inspect({ owner, work: ({ media }) => media.setMediaMime({ sha256: sha, mime: 'text/plain' }) });
     expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
     await makeDueNow({ owner, sourceId });
     await runSlice({ owner, extractor: echoExtractor().extractor });
@@ -2225,9 +2218,9 @@ describe('splitting oversized text into linked parts', () => {
     });
     await inspect({
       owner,
-      work: ({ mediaInspection }) => mediaInspection.setJobErrorOfMedia({ sha256: sha, lastError: 'stale refusal' }),
+      work: ({ media }) => media.setJobErrorOfMedia({ sha256: sha, lastError: 'stale refusal' }),
     });
-    await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.setMediaMime({ sha256: sha, mime: 'text/plain' }) });
+    await inspect({ owner, work: ({ media }) => media.setMediaMime({ sha256: sha, mime: 'text/plain' }) });
     expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
     expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Pending, lastError: null });
   });
@@ -2237,9 +2230,7 @@ describe('media intake', () => {
   it('stores the mime type in lower case, so a PDF sent as Application/PDF is still a PDF', async () => {
     const { owner } = await setupOwner();
     const sha = await registerMediaMetadata({ owner, mime: 'Application/PDF', size: TEN_MEGABYTES });
-    expect(await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.mediaMimes({ sha256: sha }) })).toEqual([
-      { mime: 'application/pdf' },
-    ]);
+    expect(await inspect({ owner, work: ({ media }) => media.mediaMimes({ sha256: sha }) })).toEqual([{ mime: 'application/pdf' }]);
   });
 });
 
@@ -2250,16 +2241,16 @@ describe('edges follow media text', () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('Fatura de cartão') });
     const sourceId = await importWithMedia({ token, externalReference: 'edge-media-text', media: [sha] });
-    await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.setEdgeJobState({ sourceId, state: EdgeJobState.Done }) });
+    await inspect({ owner, work: ({ media }) => media.setEdgeJobState({ sourceId, state: EdgeJobState.Done }) });
     await runSlice({ owner, extractor: echoExtractor().extractor });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
-    const edgeJobs = await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.edgeJobsOfSource({ sourceId }) });
+    const edgeJobs = await inspect({ owner, work: ({ media }) => media.edgeJobsOfSource({ sourceId }) });
     expect(edgeJobs).toEqual([
       { state: EdgeJobState.Done, contentSha256: expect.any(String) },
       { state: EdgeJobState.Pending, contentSha256: expect.any(String) },
     ]);
     expect(edgeJobs[0]?.contentSha256).not.toEqual(edgeJobs[1]?.contentSha256);
     await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: EDGE_BACKLOG_LIMIT } });
-    expect(await inspect({ owner, work: ({ mediaInspection }) => mediaInspection.edgeJobCountOfSource({ sourceId }) })).toBe(2);
+    expect(await inspect({ owner, work: ({ media }) => media.edgeJobCountOfSource({ sourceId }) })).toBe(2);
   });
 });

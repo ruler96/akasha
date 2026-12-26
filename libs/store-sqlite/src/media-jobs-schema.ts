@@ -1,4 +1,5 @@
 import { MediaJobStatus } from '@akasha/core';
+import { SCHEMA_NOW_TOKEN } from './schema-clock';
 
 const STATUS_LIST = Object.values(MediaJobStatus)
   .map((status) => `'${status}'`)
@@ -26,6 +27,6 @@ export const MEDIA_JOBS_SCHEMA_SQL = `${mediaJobsTableSql({ name: 'media_jobs' }
 CREATE INDEX media_jobs_by_status ON media_jobs (status, next_attempt_at);
 
 INSERT INTO media_jobs (source_id, sha256, status, attempts, next_attempt_at, updated_at)
-  SELECT sm.source_id, sm.sha256, 'pending', 0, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-  FROM source_media sm;
+  SELECT sm.source_id, sm.sha256, 'pending', 0, stamp.value, stamp.value
+  FROM source_media sm CROSS JOIN (SELECT '${SCHEMA_NOW_TOKEN}' AS value) AS stamp;
 `;
