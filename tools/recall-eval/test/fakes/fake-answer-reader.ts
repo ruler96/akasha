@@ -1,4 +1,5 @@
-import { AuthenticationExpiredError, protocolBodyOf, type ProtocolAnswerReader, HTTP_UNAUTHORIZED_STATUS_CODE } from '@akasha/core';
+import { protocolBodyOf } from '@akasha/adapter-support';
+import { AuthenticationExpiredError, type ProtocolAnswerReader, HTTP_UNAUTHORIZED_STATUS_CODE } from '@akasha/core';
 
 export const fakeAnswerReader: ProtocolAnswerReader = async ({ response }) => {
   if (response.status === HTTP_UNAUTHORIZED_STATUS_CODE) throw new AuthenticationExpiredError();

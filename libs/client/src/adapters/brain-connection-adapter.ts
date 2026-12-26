@@ -1,6 +1,5 @@
-import { detailOf } from '@akasha/adapter-support';
+import { detailOf, protocolBodyOf } from '@akasha/adapter-support';
 import {
-  protocolBodyOf,
   Tool,
   ToolRefusedError,
   untrustedContentOf,

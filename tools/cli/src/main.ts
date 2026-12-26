@@ -1,5 +1,5 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
-import { createProcessLock } from './adapters/session-lock-adapter';
+import { createProcessLock } from './process-lock';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
 import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
