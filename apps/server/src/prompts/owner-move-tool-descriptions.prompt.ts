@@ -1,0 +1,2 @@
+export const MOVE_SOURCES_DESCRIPTION =
+  'Moves sources, with their facts, relationships, commitments, evidence, excerpts, media links and verification, to another box in one transaction. Source ids and relationships are kept; an entity shared with a source that stays is copied into the target box, never moved. Superseded versions move with the current one. Moving out of a restricted box or to a lower sensitivity is audited. At most 50 sources per call. Owner only.';
