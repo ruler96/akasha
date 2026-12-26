@@ -24,9 +24,9 @@ import {
 } from '../constants';
 import type { MediaServer } from '../media-server-port';
 import { isTilesRequest, routeUrlOf, startRequestGuardOf } from './media-rules';
-import type { MediaProtocol } from '../media-protocol-port';
 import type { StartRequest } from '../types/media-rules.types';
-import type { Rendition, ServiceState } from '../types/media-service.types';
+import type { Rendition } from '../types/media-service.types';
+import type { PreparationMachine } from '../types/preparation-machine.types';
 
 const isStartRequest = startRequestGuardOf({ firstPage: PDF_FIRST_PAGE });
 
@@ -77,53 +77,46 @@ function describeFailure(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function publishedOf({ name, mime, size }: Rendition): { name: string; mime: string; size: number } {
+  return { name, mime, size };
+}
+
 function mediaListenerOf({
-  protocol,
   preparer,
   tiler,
   workDirectory,
   uploadMaxBytes = UPLOAD_MAX_BYTES,
+  machine,
 }: {
-  protocol: MediaProtocol;
   preparer: MediaPreparation;
   tiler: MediaTiler;
   workDirectory: string;
   uploadMaxBytes?: number;
+  machine: PreparationMachine;
 }): RequestListener {
   const inputPath = join(workDirectory, INPUT_FILE_NAME);
   const renditionsDirectory = join(workDirectory, RENDITIONS_DIRECTORY_NAME);
-  const state: ServiceState = {
-    status: PreparationStatus.Idle,
-    reason: null,
-    receivedBytes: 0,
-    isUploading: false,
-    generation: 0,
-    renditions: [],
-    note: null,
-    pageBatch: null,
-    work: null,
-  };
 
   async function receiveInput({ request, response, offset }: { request: IncomingMessage; response: ServerResponse; offset: number }) {
-    if (!protocol.isReceivable({ state, offset }))
-      return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
-    state.isUploading = true;
+    if (!machine.canReceive({ offset }))
+      return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: machine.current().receivedBytes } });
+    machine.beginUpload();
     try {
       await mkdir(workDirectory, { recursive: true });
       await pipeline(
         request,
-        uploadLimitOf({ remainingBytes: uploadMaxBytes - state.receivedBytes }),
+        uploadLimitOf({ remainingBytes: uploadMaxBytes - machine.current().receivedBytes }),
         createWriteStream(inputPath, { flags: 'a', mode: FILE_MODE }),
       );
-      state.receivedBytes = (await stat(inputPath)).size;
+      machine.completeUpload({ receivedBytes: (await stat(inputPath)).size });
     } catch (error) {
-      await truncate(inputPath, state.receivedBytes);
+      await truncate(inputPath, machine.current().receivedBytes);
       if (error instanceof UploadTooLargeError) return sendStatus({ response, status: HttpStatus.PayloadTooLarge });
       return sendStatus({ response, status: HttpStatus.InternalServerError });
     } finally {
-      state.isUploading = false;
+      machine.cancelUpload();
     }
-    return sendJson({ response, status: HttpStatus.Ok, body: { receivedBytes: state.receivedBytes } });
+    return sendJson({ response, status: HttpStatus.Ok, body: { receivedBytes: machine.current().receivedBytes } });
   }
 
   async function prepare({
@@ -139,15 +132,9 @@ function mediaListenerOf({
       const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory, extractText, fromPage, signal };
       const { renditions: produced, note, pageBatch } = await preparer(input);
       const renditions = await renditionsOf({ produced });
-      if (generation !== state.generation) return;
-      state.renditions = renditions;
-      state.note = note;
-      state.pageBatch = pageBatch;
-      state.status = PreparationStatus.Done;
+      machine.completePreparation({ generation, renditions, note, pageBatch });
     } catch (error) {
-      if (generation !== state.generation) return;
-      state.reason = describeFailure(error);
-      state.status = PreparationStatus.Failed;
+      machine.failPreparation({ generation, reason: describeFailure(error) });
     }
   }
 
@@ -165,10 +152,9 @@ function mediaListenerOf({
   async function tiles({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
     if (!isTilesRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
-    if (!protocol.isTilable({ state, body }))
-      return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
-    state.status = PreparationStatus.Running;
-    const { generation } = state;
+    if (!machine.canTile({ body }))
+      return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: machine.current().receivedBytes } });
+    const generation = machine.markRunning();
     const controller = new AbortController();
     const tiling = mkdir(renditionsDirectory, { recursive: true }).then(() =>
       tiler({
@@ -181,58 +167,59 @@ function mediaListenerOf({
         signal: controller.signal,
       }),
     );
-    state.work = { controller, settled: settledOf(tiling) };
-    const isStale = () => generation !== state.generation;
+    machine.attachWork({ work: { controller, settled: settledOf(tiling) } });
     try {
       const produced = await tiling;
       const renditions = await renditionsOf({ produced });
-      if (isStale()) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
-      state.renditions = renditions;
-      state.status = PreparationStatus.Done;
-      const published = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
-      return sendJson({ response, status: HttpStatus.Ok, body: { renditions: published } });
+      if (machine.isStale({ generation }))
+        return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: machine.current().receivedBytes } });
+      machine.completeTiling({ generation, renditions });
+      return sendJson({ response, status: HttpStatus.Ok, body: { renditions: renditions.map(publishedOf) } });
     } catch (error) {
-      if (isStale()) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
-      state.reason = describeFailure(error);
-      state.status = PreparationStatus.Failed;
-      return sendJson({ response, status: HttpStatus.UnprocessableEntity, body: { reason: state.reason } });
+      if (machine.isStale({ generation }))
+        return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: machine.current().receivedBytes } });
+      const reason = describeFailure(error);
+      machine.failPreparation({ generation, reason });
+      return sendJson({ response, status: HttpStatus.UnprocessableEntity, body: { reason } });
     }
   }
 
   async function start({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
     if (!isStartRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
-    if (!protocol.isStartable({ state, body }))
-      return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
-    state.status = PreparationStatus.Running;
+    if (!machine.canStart({ body }))
+      return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: machine.current().receivedBytes } });
+    const generation = machine.markRunning();
     const controller = new AbortController();
-    state.work = {
-      controller,
-      settled: settledOf(
-        prepare({
-          mime: body.mime,
-          size: body.size,
-          extractText: body.extractText,
-          fromPage: body.fromPage,
-          generation: state.generation,
-          signal: controller.signal,
-        }),
-      ),
-    };
+    machine.attachWork({
+      work: {
+        controller,
+        settled: settledOf(
+          prepare({
+            mime: body.mime,
+            size: body.size,
+            extractText: body.extractText,
+            fromPage: body.fromPage,
+            generation,
+            signal: controller.signal,
+          }),
+        ),
+      },
+    });
     return sendJson({ response, status: HttpStatus.Accepted, body: { status: PreparationStatus.Running } });
   }
 
   function reportStatus(response: ServerResponse): void {
-    const renditions = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
+    const { status, reason, note, pageBatch, renditions } = machine.current();
     sendJson({
       response,
       status: HttpStatus.Ok,
-      body: { status: state.status, reason: state.reason, note: state.note, pageBatch: state.pageBatch, renditions },
+      body: { status, reason, note, pageBatch, renditions: renditions.map(publishedOf) },
     });
   }
 
   function sendRendition({ response, name }: { response: ServerResponse; name: string }): void {
-    const rendition = state.renditions.find((candidate) => candidate.name === name);
+    const rendition = machine.current().renditions.find((candidate) => candidate.name === name);
     if (rendition === undefined) return sendStatus({ response, status: HttpStatus.NotFound });
     response.writeHead(HttpStatus.Ok, { [HttpHeader.ContentType]: rendition.mime, [HttpHeader.ContentLength]: rendition.size });
     const stream = createReadStream(rendition.path);
@@ -247,18 +234,13 @@ function mediaListenerOf({
   }
 
   async function wipe(response: ServerResponse): Promise<void> {
-    state.generation += 1;
-    if (state.work !== null) {
-      state.work.controller.abort();
-      await state.work.settled;
+    const work = machine.startWipe();
+    if (work !== null) {
+      work.controller.abort();
+      await work.settled;
     }
     await emptyWorkDirectory();
-    state.status = PreparationStatus.Idle;
-    state.reason = null;
-    state.receivedBytes = 0;
-    state.renditions = [];
-    state.note = null;
-    state.pageBatch = null;
+    machine.finishWipe();
     sendStatus({ response, status: HttpStatus.Ok });
   }
 
@@ -289,19 +271,19 @@ function mediaListenerOf({
 }
 
 export function mediaServerOf({
-  protocol,
   preparer,
   tiler,
   workDirectory,
   uploadMaxBytes = UPLOAD_MAX_BYTES,
+  machine,
 }: {
-  protocol: MediaProtocol;
   preparer: MediaPreparation;
   tiler: MediaTiler;
   workDirectory: string;
   uploadMaxBytes?: number;
+  machine: PreparationMachine;
 }): MediaServer {
-  const server = createServer(mediaListenerOf({ protocol, preparer, tiler, workDirectory, uploadMaxBytes }));
+  const server = createServer(mediaListenerOf({ preparer, tiler, workDirectory, uploadMaxBytes, machine }));
   return {
     listen: ({ port }) =>
       new Promise<number>((resolve, reject) => {
