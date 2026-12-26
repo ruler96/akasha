@@ -12,6 +12,7 @@ import {
   Tool,
   type ExtractionInput,
   type MediaTextExtractor,
+  mediaKeyOf,
 } from '@akasha/core';
 import { testEnvironment } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
@@ -21,7 +22,6 @@ import { callTool, obtainToken, toolContent, toolError } from './client';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { createOwner, type TestOwner } from './owners';
 import { armMediaAlarm, armSourceEmbedder } from './worker-entry';
-import { mediaKeyOf } from '../src/media-key';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ORIGINAL_DATE = '2026-03-04';

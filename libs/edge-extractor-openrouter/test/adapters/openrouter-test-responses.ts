@@ -1,4 +1,4 @@
-import { OpenRouterFinishReason } from '../../src/openrouter-enums';
+import { OpenRouterFinishReason } from '../../src/adapters/openrouter-enums';
 
 export const OPENROUTER_TEST_BASE_URL = 'https://openrouter.test/api/v1';
 export const OPENROUTER_TEST_API_KEY = 'fake-key-for-tests';

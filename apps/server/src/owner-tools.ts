@@ -8,6 +8,7 @@ import {
   Sensitivity,
   Tool,
   type Domain,
+  instantOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -17,7 +18,6 @@ import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH, RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE } from './constants';
 import { type RoleContext } from './types/context.types';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { instantOf } from './time';
 import { acceptProposedRelationships } from './relationship-review';
 import { connectionsWithClientNamesOf, revokeGrantWithBoxes } from './grants';
 
