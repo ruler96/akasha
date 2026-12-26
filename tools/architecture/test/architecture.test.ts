@@ -2087,6 +2087,30 @@ describe('statement import rule', () => {
     expect(statementImportViolationsOf({ file: 'apps/server/test/planted.ts', text })).toEqual([]);
   });
 
+  it('allows an adapter to import a statement type, since it implements the port', () => {
+    const text = "import type { SqlStatement } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/src/adapters/d1-sql-database.ts', text })).toEqual([]);
+  });
+
+  it('allows an adapter to import a statement type written with the type keyword', () => {
+    const text = "import { type SqlStatement } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/scripts/adapters/rehearsal-files-adapters.ts', text })).toEqual([]);
+  });
+
+  it('refuses an adapter that imports a statement builder as a value', () => {
+    const text = "import { intakeStatements } from '@akasha/store-sqlite';";
+    expect(
+      statementImportViolationsOf({ file: 'apps/server/src/adapters/durable-sql-database.ts', text }).map(({ detail }) => detail),
+    ).toEqual(['@akasha/store-sqlite intakeStatements']);
+  });
+
+  it('refuses a statement type imported outside an adapter', () => {
+    const text = "import type { SqlStatement } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/src/brain-core.ts', text }).map(({ detail }) => detail)).toEqual([
+      '@akasha/store-sqlite SqlStatement',
+    ]);
+  });
+
   it('does not check libs, which own the statements', () => {
     const text = "import { intakeStatements } from '@akasha/store-sqlite';";
     expect(statementImportViolationsOf({ file: 'libs/store-sqlite/test/planted.ts', text })).toEqual([]);

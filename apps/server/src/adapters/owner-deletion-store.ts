@@ -38,9 +38,16 @@ async function deleteDirectoryRows({ directory, ownerId }: { directory: D1Databa
   await directory.batch(OWNER_DIRECTORY_TABLES.map((table) => directory.prepare(`DELETE FROM ${table} WHERE owner_id = ?`).bind(ownerId)));
 }
 
-// NB ADR 0023: the owner row goes last and only while the owner is suspended, so an interrupted deletion can always be resumed.
-async function deleteOwnerRow({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<boolean> {
-  const result = await directory.prepare('DELETE FROM owners WHERE id = ? AND suspended_at IS NOT NULL').bind(ownerId).run();
+async function deleteOwnerRow({
+  directory,
+  ownerId,
+  suspendedAt,
+}: {
+  directory: D1Database;
+  ownerId: string;
+  suspendedAt: string;
+}): Promise<boolean> {
+  const result = await directory.prepare('DELETE FROM owners WHERE id = ? AND suspended_at = ?').bind(ownerId, suspendedAt).run();
   return result.meta.changes === SINGLE_CHANGE;
 }
 
@@ -71,7 +78,7 @@ export function ownerDeletionStoreOf({ directory }: { directory: D1Database }): 
   return {
     countOwnerDirectoryRows: ({ ownerId }) => countOwnerDirectoryRows({ directory, ownerId }),
     deleteDirectoryRows: ({ ownerId }) => deleteDirectoryRows({ directory, ownerId }),
-    deleteOwnerRow: ({ ownerId }) => deleteOwnerRow({ directory, ownerId }),
+    deleteOwnerRow: ({ ownerId, suspendedAt }) => deleteOwnerRow({ directory, ownerId, suspendedAt }),
     startOwnerDeletionAudit: ({ ownerId, removed, at }) => startOwnerDeletionAudit({ directory, ownerId, removed, at }),
     finishOwnerDeletionAudit: ({ auditId, at }) => finishOwnerDeletionAudit({ directory, auditId, at }),
   };
