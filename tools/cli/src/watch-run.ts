@@ -1,4 +1,5 @@
 import type { Fetcher, Pause, OAuthClientPort } from '@akasha/core';
+import type { NewLocalPreparer } from './types/command-dispatch.types';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem, RecordDigestPort } from '@akasha/core';
@@ -144,6 +145,7 @@ function importFilesOf({
   lock,
   attempts,
   newProviderFetcher,
+  newLocalPreparer,
   oauthClient,
   random,
 }: {
@@ -162,6 +164,7 @@ function importFilesOf({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
   random: Random;
 }): ImportFiles {
@@ -187,6 +190,7 @@ function importFilesOf({
       lock,
       attempts,
       newProviderFetcher,
+      newLocalPreparer,
       oauthClient,
       random,
     });
@@ -258,6 +262,7 @@ async function watchCycleCommandOf({
   lock,
   attempts,
   newProviderFetcher,
+  newLocalPreparer,
   oauthClient,
   random,
 }: {
@@ -276,6 +281,7 @@ async function watchCycleCommandOf({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
   random: Random;
 }): Promise<WatchCycleOutcome> {
@@ -312,6 +318,7 @@ async function watchCycleCommandOf({
       lock,
       attempts,
       newProviderFetcher,
+      newLocalPreparer,
       oauthClient,
       random,
     }),
@@ -360,6 +367,7 @@ export async function watchCommand({
   lock,
   attempts,
   newProviderFetcher,
+  newLocalPreparer,
   oauthClient,
 }: {
   argv: string[];
@@ -377,6 +385,7 @@ export async function watchCommand({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
   random: Random;
   pause: Pause;
@@ -450,6 +459,7 @@ export async function watchCommand({
       lock,
       attempts,
       newProviderFetcher,
+      newLocalPreparer,
       oauthClient,
     });
   if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
