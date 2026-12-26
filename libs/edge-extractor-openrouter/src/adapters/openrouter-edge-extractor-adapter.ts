@@ -34,7 +34,7 @@ import {
   OpenRouterFinishReason,
   OpenRouterReasoningEffort,
   OpenRouterResponseFormatType,
-} from './openrouter-enums';
+} from '../openrouter-enums';
 import type {
   OpenRouterCompletion,
   OpenRouterMessage,
