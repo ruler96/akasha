@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { ManifestEntry } from './types/media-fixtures.types';
 
 const MANIFEST_FILE_NAME = 'manifest.json';
 const SPEECH_VOICE = 'Luciana';
@@ -34,8 +35,6 @@ enum FixtureMime {
   Heic = 'image/heic',
   Wav = 'audio/wav',
 }
-
-type ManifestEntry = { file: string; mime: string; size: number; durationSeconds: number | null };
 
 function run({ program, args, cwd }: { program: string; args: string[]; cwd: string }): void {
   execFileSync(program, args, { cwd, stdio: ['ignore', 'ignore', 'inherit'] });
