@@ -7,8 +7,8 @@ import type {
   NeighborEdgesQuery,
   PathQuery,
   PathRow,
-  SqlDatabase,
 } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
 import {
   edgeByIdStatement,
   edgesBetweenStatement,

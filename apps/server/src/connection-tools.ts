@@ -7,6 +7,11 @@ import {
   type BoxRecord,
   type ConnectionBoxSelection,
   boxScopeOf,
+  generateApprovalId,
+  isDiscoverableBox,
+  isSelectedOwner,
+  selectionDecisionOf,
+  SelectionOutcome,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -16,7 +21,6 @@ import { boxView } from './box-tools';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { CONNECTION_BOXES_MAX_COUNT } from './constants';
 import { type RoleContext } from './types/context.types';
-import { isDiscoverableBox, isSelectedOwner, SelectionOutcome } from './connection-selection';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { CONNECTION_SETUP_DESCRIPTION, SET_CONNECTION_BOXES_DESCRIPTION } from './prompts/connection-tool-descriptions.prompt';
 
@@ -36,10 +40,10 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
   return box !== null;
 }
 
-type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'scope'>;
+type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'random' | 'scope'>;
 
 export function registerConnectionTools({ server, context }: { server: ToolServer; context: ConnectionToolsContext }): void {
-  const { scope, connection, boxRepository } = context;
+  const { scope, connection, boxRepository, random } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -97,18 +101,20 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
       );
       const foundBoxes = reachable.filter(isBox);
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };
-      const result = await connection.select({ selection, foundBoxes, role });
-      if (result.outcome === SelectionOutcome.BoxNotFound) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
-      if (result.outcome === SelectionOutcome.ApprovalRequired) {
+      const decision = selectionDecisionOf({ role, stored: await connection.selection(), selection, foundBoxes });
+      if (decision.outcome === SelectionOutcome.BoxNotFound) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
+      if (decision.outcome === SelectionOutcome.ApprovalRequired) {
+        const approvalUrl = await connection.requestApproval({ id: generateApprovalId({ random }), selection });
         return simpleResult({
           content: {
-            state: result.outcome,
-            approval_url: result.approvalUrl,
-            boxes_needing_approval: result.boxesNeedingApproval,
+            state: decision.outcome,
+            approval_url: approvalUrl,
+            boxes_needing_approval: decision.boxesNeedingApproval,
             note: APPROVAL_NOTE,
           },
         });
       }
+      await connection.save({ selection });
       return simpleResult({ content: { state: connectionBoxStateOf({ selection }), boxes: slugs } });
     },
   );

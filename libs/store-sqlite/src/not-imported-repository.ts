@@ -1,13 +1,7 @@
-import {
-  type Domain,
-  type NotImportedRepository,
-  type NotImportedRow,
-  type Sensitivity,
-  type SqlDatabase,
-  type SqlStatement,
-  type BoxScope,
-} from '@akasha/core';
+import { type Domain, type NotImportedRepository, type NotImportedRow, type Sensitivity, type BoxScope } from '@akasha/core';
 import { boxScopeConditionSql } from './box-scope-sql';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import { auditStatement } from './audit-statements';
 
 function recordNotImportedStatement({

@@ -1,9 +1,4 @@
-import {
-  type HandoffAttachmentReadRecord,
-  type HandoffAttachmentRecord,
-  type HandoffAttachmentRepository,
-  type SqlDatabase,
-} from '@akasha/core';
+import { type HandoffAttachmentReadRecord, type HandoffAttachmentRecord, type HandoffAttachmentRepository } from '@akasha/core';
 import {
   deleteHandoffAttachmentsStatements,
   handoffAttachmentReadsStatement,
@@ -15,6 +10,7 @@ import {
   openHandoffAttachmentBytesStatement,
   recordHandoffAttachmentReadStatement,
 } from './handoff-attachment-statements';
+import type { SqlDatabase } from './sql-database-port';
 import { sqlWriteOperation } from './unit-of-work';
 
 const HANDOFF_ATTACHMENT_BYTES_MISSING_MESSAGE = 'Summing the attachment bytes returned no row';

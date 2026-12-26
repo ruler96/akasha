@@ -1,5 +1,3 @@
-import type { SqlDatabase, SqlStatement } from '@akasha/core';
-
 export async function firstRowOf<Row>({
   database,
   statement,
@@ -13,3 +11,5 @@ export async function firstRowOf<Row>({
   if (row === null) throw new Error(message);
   return row;
 }
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
