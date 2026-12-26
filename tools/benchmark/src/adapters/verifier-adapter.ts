@@ -2,7 +2,11 @@ import type { Environment, VerificationAnswerCaller } from '@akasha/core';
 import { systemClock } from '@akasha/core';
 import { VERIFIER_URL } from '@akasha/processors';
 import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
-import { VERIFIER_API_KEY_VARIABLE } from '../constants';
+
+const VERIFIER_API_KEY_VARIABLE = 'TYPESAFE_API_KEY';
+export const VERIFIER_SPEND_FILE_NAME = 'spend-typesafe.json';
+export const VERIFIER_BENCHMARK_FILE_NAME = 'benchmark-jev.json';
+export const VERIFIER_STRATEGY_NAME = 'jev hybrid';
 
 function verifierKeyOf({ environment }: { environment: Environment }): string {
   const key = environment.valueOf({ name: VERIFIER_API_KEY_VARIABLE });

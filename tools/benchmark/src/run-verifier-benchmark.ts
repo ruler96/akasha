@@ -1,10 +1,16 @@
 import { VerificationLanguage } from '@akasha/core';
-import { verifierAdapterOf } from './adapters/verifier-adapter';
+import {
+  verifierAdapterOf,
+  VERIFIER_BENCHMARK_FILE_NAME,
+  VERIFIER_SPEND_FILE_NAME,
+  VERIFIER_STRATEGY_NAME,
+} from './adapters/verifier-adapter';
 import { environmentOf } from './adapters/env';
 import { nodeFileSystemOf } from './adapters/node-file-system-adapter';
+import { nodeFetcher } from './adapters/node-adapters';
+import { modelGatewayAdapterOf, MODEL_BENCHMARK_FILE_NAME } from './adapters/model-gateway-adapter';
 import { loadBudget } from './budget';
 import { verifierSpendRecorderOf } from './verifier-spend-recorder';
-import { MODEL_GATEWAY_IDS } from './constants';
 import {
   COST_DECIMALS,
   JSON_INDENT,
@@ -16,11 +22,14 @@ import {
 import { loadGold } from './input';
 import { formatVerifierComparison, loadModelGatewayRows, runVerifierBenchmark } from './verifier-benchmark';
 import { formatRanking, loadReference, QUALITY_NOTE, roundRow } from './model-benchmark';
-import { VERIFIER_BENCHMARK_PATH, MODEL_BENCHMARK_PATH, RULES_REFERENCE_PATH, VERIFIER_SPEND_PATH } from './paths';
+import { resultPathOf, RULES_REFERENCE_PATH } from './paths';
 import type { VerifierRun } from './types/verifier-benchmark.types';
 import type { BenchmarkRow } from './types/model-benchmark.types';
 
 const fileSystem = nodeFileSystemOf();
+const VERIFIER_SPEND_PATH = resultPathOf({ fileName: VERIFIER_SPEND_FILE_NAME });
+const VERIFIER_BENCHMARK_PATH = resultPathOf({ fileName: VERIFIER_BENCHMARK_FILE_NAME });
+const MODEL_BENCHMARK_PATH = resultPathOf({ fileName: MODEL_BENCHMARK_FILE_NAME });
 
 async function main(): Promise<void> {
   const golds = loadGold({ fileSystem });
@@ -31,8 +40,12 @@ async function main(): Promise<void> {
     fileSystem,
   });
   const verifier = verifierAdapterOf({ recordPaidCall: verifierSpendRecorderOf({ budget }), environment: environmentOf() });
+  const modelGateway = modelGatewayAdapterOf({ fetcher: nodeFetcher(), environment: environmentOf() });
   const runs = await Object.values(VerificationLanguage).reduce<Promise<VerifierRun[]>>(
-    async (accumulated, language) => [...(await accumulated), await runVerifierBenchmark({ golds, language, budget, verifier })],
+    async (accumulated, language) => [
+      ...(await accumulated),
+      await runVerifierBenchmark({ golds, language, strategyName: VERIFIER_STRATEGY_NAME, budget, verifier }),
+    ],
     Promise.resolve([]),
   );
   const verifierRows = runs.map((run) => run.row);
@@ -42,7 +55,7 @@ async function main(): Promise<void> {
     rules,
     ...loadModelGatewayRows({
       path: MODEL_BENCHMARK_PATH,
-      names: VERIFIER_COMPARISON_MODELS.map((model) => MODEL_GATEWAY_IDS[model]),
+      names: VERIFIER_COMPARISON_MODELS.map((model) => modelGateway.providerIdOf(model)),
       fileSystem,
     }),
     ...verifierRows,

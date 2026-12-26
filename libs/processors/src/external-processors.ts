@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { VERIFIER_CHARACTER_LIMIT } from '@akasha/core';
+import { DEFAULT_LOCALE, VERIFIER_CHARACTER_LIMIT } from '@akasha/core';
 import processorsData from '../processors.json';
 import type { ExternalProcessorDisclosure } from './types/external-processors.types';
 
@@ -42,7 +42,10 @@ export const EXTERNAL_PROCESSOR_DISCLOSURES: Record<ExternalProcessor, ExternalP
   ...registry.processors,
   [ExternalProcessor.Verifier]: {
     ...verifierRegistration,
-    receives: verifierRegistration.receives.replace(VERIFIER_CHARACTER_LIMIT_PLACEHOLDER, VERIFIER_CHARACTER_LIMIT.toLocaleString('en-US')),
+    receives: verifierRegistration.receives.replace(
+      VERIFIER_CHARACTER_LIMIT_PLACEHOLDER,
+      VERIFIER_CHARACTER_LIMIT.toLocaleString(DEFAULT_LOCALE),
+    ),
   },
 };
 

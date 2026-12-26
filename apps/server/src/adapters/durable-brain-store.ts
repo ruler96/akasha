@@ -3,19 +3,37 @@ import type { AgentRole, Clock, Random, VerificationLanguage, ChunkKind, Relatio
 import { applyBrainSchema, BRAIN_MIGRATIONS } from '@akasha/store-sqlite';
 import { type AccountCapabilityPort, type ConnectionCapabilityPort } from '../types/capabilities.types';
 import type { BrainCore } from '../brain-core';
-import { type BrainGrant, type BrainPort, type BrainRuntime } from '../types/brain-core.types';
+import { type BrainGrant, type BrainPort, type BrainRuntime, type BrainStorage } from '../types/brain-core.types';
 import { type MediaAlarmDependencies } from '../types/brain-dependencies.types';
 import { type MediaVerifier } from '../types/media-extraction-runner.types';
+
+function brainStorageOf({ storage }: { storage: DurableObjectStorage }): BrainStorage {
+  return {
+    snapshotMarker: () => storage.getCurrentBookmark(),
+    restoreOnNextStart: async (marker) => {
+      await storage.onNextSessionRestoreBookmark(marker);
+    },
+    clearWake: () => storage.deleteAlarm(),
+    eraseAll: () => storage.deleteAll(),
+    get: <Value>(key: string) => storage.get<Value>(key),
+    put: <Value>(key: string, value: Value) => storage.put(key, value),
+    scheduleWake: (timeMilliseconds) => storage.setAlarm(timeMilliseconds),
+  };
+}
 
 export class DurableBrainStore extends DurableObject<Cloudflare.Env> implements BrainPort {
   private readonly brain: BrainCore;
 
-  constructor(state: DurableObjectState, env: Cloudflare.Env, { brainOf }: { brainOf: (input: { runtime: BrainRuntime }) => BrainCore }) {
+  constructor(
+    state: DurableObjectState,
+    env: Cloudflare.Env,
+    { brainOf, clock }: { brainOf: (input: { runtime: BrainRuntime }) => BrainCore; clock: Clock },
+  ) {
     super(state, env);
-    const applySchema = async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS });
+    const applySchema = async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS, clock });
     this.brain = brainOf({
       runtime: {
-        storage: state.storage,
+        storage: brainStorageOf({ storage: state.storage }),
         abort: (reason) => this.ctx.abort(reason),
         applySchema,
       },

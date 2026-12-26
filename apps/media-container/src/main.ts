@@ -3,6 +3,7 @@ import { createMediaPreparation, createMediaTiler, runCommand } from '@akasha/me
 import { CONTAINER_PORT, WORK_DIRECTORY } from './constants';
 import { imageConverterOf } from './adapters/image-converter';
 import { mediaServerOf } from './adapters/media-service';
+import { mediaProtocolOf } from './media-protocol';
 import { serveOrExit } from './serve-or-exit';
 
 const preparer = createMediaPreparation({
@@ -14,7 +15,7 @@ const preparer = createMediaPreparation({
 const tiler = createMediaTiler({ run: runCommand });
 
 void serveOrExit({
-  listen: mediaServerOf({ preparer, tiler, workDirectory: WORK_DIRECTORY }).listen,
+  listen: mediaServerOf({ protocol: mediaProtocolOf(), preparer, tiler, workDirectory: WORK_DIRECTORY }).listen,
   port: CONTAINER_PORT,
   report: (message) => console.error(message),
   setExitCode: (code) => {

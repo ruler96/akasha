@@ -54,11 +54,12 @@ function oauthProviderPortOf({ helpers }: { helpers: OAuthHelpers }): OAuthProvi
 
 export function oauthServerOf({
   env,
+  executionContext,
   resource,
   origin,
   routes,
   oversizedRegistrationDescriptionOf,
-}: OAuthServerInput & { env: Cloudflare.Env }): OAuthServer {
+}: OAuthServerInput & { env: Cloudflare.Env; executionContext: ExecutionContext }): OAuthServer {
   const options: OAuthProviderOptions<Cloudflare.Env> = {
     apiHandlers: {
       [RESOURCE_ROUTE]: {
@@ -102,6 +103,6 @@ export function oauthServerOf({
   const application = new OAuthProvider(options);
   return {
     oauth: oauthProviderPortOf({ helpers: getOAuthApi(options, env) }),
-    serve: (request, executionContext) => application.fetch(request, env, executionContext),
+    serve: (request) => application.fetch(request, env, executionContext),
   };
 }
