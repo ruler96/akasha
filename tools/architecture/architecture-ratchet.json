@@ -6,19 +6,7 @@
     "count": 1
   },
   {
-    "file": "libs/client/test/vitest.workers.config.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "P",
-    "count": 4
-  },
-  {
     "file": "libs/media-preparer/src/constants.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/media-preparer/src/index.ts",
     "rule": "vendor-vocabulary",
     "owner": "P",
     "count": 1
