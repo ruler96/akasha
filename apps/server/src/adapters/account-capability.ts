@@ -1,16 +1,17 @@
 import {
   boxesOfSelection,
   connectionBoxStateOf,
+  instantOf,
   redirectHostOf,
   roleOfGrant,
   selectionOfGrant,
   type AgentRole,
+  type ChunkKind,
   type Clock,
   type ConnectionBoxSelection,
   type ConnectionBoxState,
   type OAuthGrant,
   type OAuthProviderPort,
-  type ChunkKind,
   type RelationshipReview,
   type Sensitivity,
 } from '@akasha/core';
@@ -20,7 +21,6 @@ import { type ConnectionSelectionStore } from '../types/connection-selection.typ
 import { type DirectoryStore } from '../types/directory.types';
 import { type AccountCapabilityPort, type GrantConnection, type GrantIdPage, type PasskeyListing } from '../types/capabilities.types';
 
-import { instantOf } from '../time';
 import type { AccountContext } from '../types/account-capability.types';
 
 // NB ADR 0007: the only way an owner tool touches the directory or the OAuth grants; the owner id is fixed at construction from verified token props. Revoking a passkey revokes every grant of the owner first and deletes the passkey last, so a failure leaves it in place to retry.
