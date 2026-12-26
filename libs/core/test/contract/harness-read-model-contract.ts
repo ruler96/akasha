@@ -4,7 +4,7 @@ import { boxScopeOf } from '../../src/boxes';
 import type { GrantScope } from '../../src/types/boxes.types';
 import { HIDDEN_OWNER_NAME } from '../../src/constants';
 import { FactStatus } from '../../src/graph-enums';
-import type { HarnessReadModel } from '../../src/harness-read-model';
+import type { HarnessReadModel } from '../../src/harness-read-model-port';
 
 type BoxSeed = { slug: string; domain: Domain; sensitivity: Sensitivity; restricted: boolean; archived: boolean };
 

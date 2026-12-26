@@ -103,12 +103,5 @@
     "detail": "./adapters/openrouter-edge-extractor-adapter",
     "area": "edge-extractor-openrouter",
     "adr": "0030"
-  },
-  {
-    "file": "tools/cli/docker/scenarios.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
   }
 ]

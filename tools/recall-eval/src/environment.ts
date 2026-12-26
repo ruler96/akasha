@@ -1,7 +1,8 @@
 import { EnvironmentVariable } from '@akasha/client';
 import type { Fetcher } from '@akasha/client';
 import type { Environment, FileSystem, ProtocolAnswerReader } from '@akasha/core';
-import { createGateway, type Gateway } from './gateway';
+import { createGateway } from './gateway';
+import type { Gateway } from './types/gateway.types';
 import { fileTokenSource, staticTokenSource } from './token-source';
 
 type GatewayVariable = EnvironmentVariable.Url | EnvironmentVariable.Token;

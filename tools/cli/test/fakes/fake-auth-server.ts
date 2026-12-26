@@ -1,14 +1,20 @@
 import { type Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
-import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, Tool, type BrainConnection } from '@akasha/core';
+import {
+  DEFAULT_LOCALE,
+  DEFAULT_TIME_ZONE,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  LocaleSource,
+  Tool,
+  type BrainConnection,
+} from '@akasha/core';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
 
 export const ORIGIN = 'https://akasha.example';
 export const CLIENT_IDENTIFIER = 'client-1';
 export const AUTHORIZATION_CODE = 'code-1';
 export const ACCESS_LIFETIME_SECONDS = 900;
-const STATUS_UNAUTHORIZED = 401;
-const STATUS_BAD_REQUEST = 400;
 
 type FakeAuthRequest = { path: string; authorization: string | null; form: Record<string, string> };
 
@@ -73,17 +79,17 @@ export function createFakeAuthServer(): FakeAuthServer {
 
   function exchange({ form }: { form: Record<string, string> }): Response {
     const { code, code_verifier: verifier, resource } = form;
-    if (verifier === undefined) return new Response('invalid_grant', { status: STATUS_BAD_REQUEST });
+    if (verifier === undefined) return new Response('invalid_grant', { status: HTTP_BAD_REQUEST_STATUS_CODE });
     const verifierHash = createHash('sha256').update(verifier).digest('base64url');
     const isValid = code === AUTHORIZATION_CODE && verifierHash === challenge && resource === `${ORIGIN}/mcp`;
-    return isValid ? issue() : new Response('invalid_grant', { status: STATUS_BAD_REQUEST });
+    return isValid ? issue() : new Response('invalid_grant', { status: HTTP_BAD_REQUEST_STATUS_CODE });
   }
 
   function refresh({ form }: { form: Record<string, string> }): Response {
     const isCurrent = form.refresh_token === refreshToken && !isRevoked;
     if (isCurrent) return issue();
     isRevoked = true;
-    return new Response('invalid_grant', { status: STATUS_BAD_REQUEST });
+    return new Response('invalid_grant', { status: HTTP_BAD_REQUEST_STATUS_CODE });
   }
 
   const fetcher: Fetcher = async (input, init) => {
@@ -99,7 +105,7 @@ export function createFakeAuthServer(): FakeAuthServer {
     }
     if (pathname === '/token') return form.grant_type === 'authorization_code' ? exchange({ form }) : refresh({ form });
     if (isRejectingAccessTokens || !authorizations.has(headers.get('authorization')))
-      return new Response('Unauthorized', { status: STATUS_UNAUTHORIZED });
+      return new Response('Unauthorized', { status: HTTP_UNAUTHORIZED_STATUS_CODE });
     return Response.json({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: statusText() }] } });
   };
 

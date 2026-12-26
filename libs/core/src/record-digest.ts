@@ -1,7 +1,4 @@
-export interface RecordDigestPort {
-  digestOf({ text }: { text: string }): Promise<string>;
-  digestOfBytes({ bytes }: { bytes: Uint8Array<ArrayBuffer> }): Promise<string>;
-}
+import type { RecordDigestPort } from './record-digest-port';
 
 function sortedKeysOf({ value }: { value: unknown }): unknown {
   if (Array.isArray(value)) return value.map((item: unknown) => sortedKeysOf({ value: item }));

@@ -1,12 +1,8 @@
 import { MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES, MediaUploadGoneError, type FileSystem, type MediaTransferPort } from '@akasha/core';
 import { z } from 'zod';
-import { readRange, type MediaFile } from './media-file';
-
-export type MediaLimits = { singleMaxBytes: number; partBytes: number };
-
-export type MultipartProgress = z.infer<typeof multipartProgressSchema>;
-
-export type Checkpoint = (progress: MultipartProgress | null) => Promise<void>;
+import { readRange } from './media-file';
+import type { MediaFile } from './types/media-file.types';
+import type { MediaLimits, Checkpoint, MultipartProgress } from './types/media-client.types';
 
 const partSchema = z.object({ partNumber: z.number().int(), etag: z.string() });
 export const multipartProgressSchema = z.object({ uploadId: z.string(), parts: z.array(partSchema) });

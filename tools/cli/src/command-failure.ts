@@ -9,8 +9,8 @@ import {
   type UserLocale,
 } from '@akasha/core';
 import { EntityNotInExportError } from './markdown';
-
-export type FailureValues = Record<string, string | number>;
+import type { FailureValues } from './types/command-failure.types';
+import type { FailureLocale } from './types/command-failure.types';
 
 export class CommandFailure extends Error {
   readonly key: OutputTextKey;
@@ -38,8 +38,6 @@ export function errorTextOf({ error, locale }: { error: unknown; locale: string 
   if (error instanceof Error) return error.message;
   return String(error);
 }
-
-type FailureLocale = { locale: string; unavailableNote: string | null };
 
 export async function failureOutputOf({
   error,

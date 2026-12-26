@@ -2,7 +2,6 @@ import {
   PROVIDER_TIMEOUT_MESSAGE,
   PROVIDER_UNREACHABLE_MESSAGE,
   TIMEOUT_ERROR_NAME,
-  HTTP_TOO_MANY_REQUESTS,
   PROVIDER_FAILURE_LIMIT,
   PROVIDER_OVERSIZED_MESSAGE,
   PROVIDER_UNAVAILABLE_MESSAGE,
@@ -11,7 +10,7 @@ import {
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
-import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, HTTP_OK_STATUS_CODE, systemClock } from '@akasha/core';
+import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, HTTP_OK_STATUS_CODE, systemClock, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 
 const TARGET = 'https://akasha.example/mcp';
@@ -72,7 +71,7 @@ describe('providerFetcherOf', () => {
     let calls = 0;
     const inner: Fetcher = async () => {
       calls += 1;
-      if (calls === 1) return new Response('', { status: HTTP_TOO_MANY_REQUESTS, headers: { [RETRY_AFTER_HEADER]: '1' } });
+      if (calls === 1) return new Response('', { status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, headers: { [RETRY_AFTER_HEADER]: '1' } });
       return new Response('ok', { status: HTTP_OK_STATUS_CODE });
     };
     const fetcher = providerFetcherOf({

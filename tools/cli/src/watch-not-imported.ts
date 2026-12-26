@@ -11,28 +11,16 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { NOT_IMPORTED_DETAIL_MAX_LENGTH, NOT_IMPORTED_RECORD_BATCH_SIZE, WATCH_UNIDENTIFIED_BINARY_MIME } from './constants';
-import type { ImportFailure, ImportRefusal } from './import-command';
+
 import { chunksOf } from './watch-batches';
-import type { RenditionFailure } from './rendition-attach';
-import { isIdentifiedFile, type IdentifiedFile, type WatchedFile } from './watch-changes';
+
+import { isIdentifiedFile } from './watch-changes';
 import { WATCH_REFERENCE_PREFIX } from './watch-plan';
 import { CommandFailure } from './command-failure';
-
-export type NotImportedItem = {
-  box: string;
-  name: string;
-  mime: string;
-  size: number;
-  sha256: string;
-  reason: NotImportedReason;
-  detail: string | null;
-};
-
-export type WatchImportOutcome = {
-  refusedMedia: ImportRefusal[];
-  renditionFailures: RenditionFailure[];
-  failures: ImportFailure[];
-};
+import type { ImportFailure, ImportRefusal } from './types/import-command.types';
+import type { RenditionFailure } from './types/rendition-attach.types';
+import type { IdentifiedFile, WatchedFile } from './types/watch-changes.types';
+import type { NotImportedItem, WatchImportOutcome } from './types/watch-not-imported.types';
 
 const recordAnswerSchema = z.object({ recorded: z.number().int().min(0) });
 

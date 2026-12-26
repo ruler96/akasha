@@ -1,6 +1,7 @@
 import type { JudgedChunk, ChunkRunOutcome } from './types/chunk-judgment-run.types';
 import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind';
-import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgmentRepository } from './chunk-judgment';
+import { ChunkJudgmentStage, effectiveKindsOf } from './chunk-judgment';
+import type { ChunkJudgmentRepository } from './chunk-judgment-port';
 import type { ChunkJudgment } from './types/chunk-judgment.types';
 import { redactedTextOf, screenedEdgesOf, splitWindowOf, textWindowsOf } from './edge-extraction';
 import type { ProposedEdge } from './types/edge-extraction.types';
