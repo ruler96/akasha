@@ -5,7 +5,7 @@ import {
   MILLISECONDS_PER_SECOND,
   OWNER_INVITE_TTL_SECONDS,
 } from '../src/constants';
-import type { Clock, Random } from '@akasha/core';
+import type { Clock, Random, RecordDigestPort } from '@akasha/core';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
 import { type ServerConfigurationReader, type ServerDatabase } from './types/script-ports.types';
@@ -64,18 +64,20 @@ export async function createInviteLinkOf({
   database,
   random,
   clock,
+  digest,
 }: {
   args: string[];
   configuration: ServerConfigurationReader;
   database: ServerDatabase;
   random: Random;
   clock: Clock;
+  digest: RecordDigestPort;
 }): Promise<string> {
   const { label, ownerId, isRemote, persistTo } = parseInviteArguments({ args });
   const origin = publicOriginOf({ configuration: configuration.readText(), isRemote });
   const token = generateInviteToken({ random });
   const statement = inviteStatement({
-    tokenHash: await hashInviteToken({ token }),
+    tokenHash: await hashInviteToken({ token, digest }),
     label,
     ownerId,
     createdAt: new Date(clock.now()),
