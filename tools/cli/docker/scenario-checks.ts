@@ -30,7 +30,14 @@ import { PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import type { Outcome, Scenario, ScenarioContext } from '../src/types/scenario-checks.types';
 import { MEDIA_DIRECTORY } from '../src/constants';
-import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
+import {
+  DEFAULT_LOCALE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  OutputTextKey,
+  outputTemplateOf,
+  PORTUGUESE_LOCALE,
+  outputTextOf,
+} from '@akasha/core';
 
 const WORK_ROOT = '/work';
 const COMMAND_TIMEOUT_MILLISECONDS = 120_000;
@@ -1207,7 +1214,11 @@ const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
 const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
-const REAL_TOKEN_REJECTED = 'token was rejected';
+const REAL_TOKEN_REJECTED = outputTemplateOf({
+  key: OutputTextKey.TokenRejected,
+  locale: PORTUGUESE_LOCALE,
+  values: { status: HTTP_UNAUTHORIZED_STATUS_CODE },
+}).text;
 const REAL_LOCALE = PORTUGUESE_LOCALE;
 const PLACEHOLDER_SEPARATOR = /\{(\w+)\}/;
 const REGEX_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;

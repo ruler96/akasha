@@ -1,5 +1,3 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget, recordSpend, requireBalance } from './budget';
@@ -8,7 +6,7 @@ import { benchmarkFileSystemPortsOf } from './benchmark-wiring';
 const { fileSystem } = benchmarkFileSystemPortsOf();
 
 function temporaryPath(): string {
-  return join(mkdtempSync(join(tmpdir(), 'budget-')), 'spend.json');
+  return join(fileSystem.makeTemporaryDirectory({ prefix: 'budget-' }), 'spend.json');
 }
 
 describe('budget', () => {
@@ -28,7 +26,7 @@ describe('budget', () => {
     const budget = loadBudget({ fileSystem, path, capUsd: 2, marginUsd: 0.1 });
     recordSpend({ budget, costUsd: 0.3 });
     recordSpend({ budget, costUsd: 0.2 });
-    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ spentUsd: 0.5, calls: 2 });
+    expect(JSON.parse(fileSystem.readText({ path }))).toEqual({ spentUsd: 0.5, calls: 2 });
     const resumed = loadBudget({ fileSystem, path, capUsd: 2, marginUsd: 0.1 });
     expect(resumed.spentUsd).toBe(0.5);
     expect(resumed.calls).toBe(2);
@@ -36,7 +34,7 @@ describe('budget', () => {
 
   it('fails loudly on a corrupted spend file', () => {
     const path = temporaryPath();
-    writeFileSync(path, '{"spentUsd":"x"}');
+    fileSystem.writeText({ path, text: '{"spentUsd":"x"}' });
     expect(() => loadBudget({ fileSystem, path, capUsd: 2, marginUsd: 0.1 })).toThrow();
   });
 

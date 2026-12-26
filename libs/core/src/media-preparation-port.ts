@@ -1,3 +1,4 @@
+import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
 import type { ProviderFailureKind } from './provider-failure';
 
 enum PreparationInstanceStatus {
@@ -12,7 +13,12 @@ export enum PreparationOutcomeKind {
   Failed = 'failed',
 }
 
-type PreparationInstance = { ownerId: string; sha256: string };
+export type PreparationInstance = { ownerId: string; sha256: string };
+
+// NB ADR 0018: a preparation container is named by its owner and original, so no container is ever shared across owners.
+export function preparationInstanceNameOf({ ownerId, sha256 }: PreparationInstance): string {
+  return `${ownerId}${MEDIA_PREPARATION_INSTANCE_SEPARATOR}${sha256}`;
+}
 
 type PreparedRenditionInfo = { name: string; mime: string; size: number };
 

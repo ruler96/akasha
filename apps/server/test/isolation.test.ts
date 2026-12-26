@@ -53,13 +53,13 @@ async function call({ token, name, args }: { token: string; name: string; args: 
 }
 
 function sourceIdsOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }) {
-  return withBrainPorts({ owner, work: ({ sourceInspection }) => sourceInspection.sourceIdsById({ sourceId }) });
+  return withBrainPorts({ owner, work: ({ sources }) => sources.sourceIdsById({ sourceId }) });
 }
 
 function proposedFactIdsOf({ owner }: { owner: TestOwner }) {
   return withBrainPorts({
     owner,
-    work: ({ sourceInspection }) => sourceInspection.factIdsByPredicate({ predicate: PROPOSED_PREDICATE }),
+    work: ({ facts }) => facts.factIdsByPredicate({ predicate: PROPOSED_PREDICATE }),
   });
 }
 
@@ -119,7 +119,7 @@ describe('owner isolation through every tool', () => {
     expect(other.alreadyRegistered).toBe(false);
     expect((await remember({ token: ownToken, args: { text: SHARED_TEXT } })).alreadyRegistered).toBe(true);
     const countByTitle = (owner: TestOwner) =>
-      withBrainPorts({ owner, work: ({ sourceInspection }) => sourceInspection.sourceCountByTitle({ title: BASIC_INTAKE.title }) });
+      withBrainPorts({ owner, work: ({ sources }) => sources.sourceCountByTitle({ title: BASIC_INTAKE.title }) });
     expect(await countByTitle(primaryOwner())).toEqual([{ total: 1 }]);
     expect(await countByTitle(rival)).toEqual([{ total: 1 }]);
   });
@@ -143,7 +143,7 @@ describe('owner isolation through every tool', () => {
     await call({ token: ownToken, name: Tool.CorrectFact, args: { factId: 1, newObject: 'Corrected only here', validFrom: '2026-03-01' } });
     const rivalFact = await withBrainPorts({
       owner: rival,
-      work: ({ sourceInspection }) => sourceInspection.factObjectValidity({ factId: 1 }),
+      work: ({ facts }) => facts.factObjectValidity({ factId: 1 }),
     });
     expect(rivalFact).toEqual([{ object: 'Mapa Criativo Ltda', validTo: null }]);
     const missing = await callTool({
@@ -181,7 +181,7 @@ describe('owner isolation through every tool', () => {
     expect(toolError(foreignReview)).not.toBeNull();
     const status = await withBrainPorts({
       owner: rival,
-      work: ({ sourceInspection }) => sourceInspection.factStatusesById({ factId: proposedId }),
+      work: ({ facts }) => facts.factStatusesById({ factId: proposedId }),
     });
     expect(status).toEqual([{ status: FactStatus.Proposed }]);
     expect(await proposedFactIdsOf({ owner: primaryOwner() })).toEqual([]);

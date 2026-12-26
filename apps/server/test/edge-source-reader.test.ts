@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultBoxSlug, Domain, Sensitivity } from '@akasha/core';
 import { withBrainPorts } from './adapters/brain';
 import { createOwner } from './owners';
-import type { SourceInspectionPort } from './source-inspection-port';
+import type { BrainSourcePort } from './brain-source-port';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
 
 const NOW = '2026-12-22T10:00:00.000Z';
@@ -10,14 +10,8 @@ const SOURCE_ID = 'source-reader';
 const CONTENT_HASH = 'c'.repeat(64);
 const TEXT = 'Helena é sócia da Brisa Tecnologia.';
 
-function seedSource({
-  sourceInspection,
-  injectionSuspected,
-}: {
-  sourceInspection: SourceInspectionPort;
-  injectionSuspected: boolean;
-}): Promise<void> {
-  return sourceInspection.queueSource({
+function seedSource({ sources, injectionSuspected }: { sources: BrainSourcePort; injectionSuspected: boolean }): Promise<void> {
+  return sources.queueSource({
     source: {
       sourceId: SOURCE_ID,
       contentHash: CONTENT_HASH,
@@ -36,8 +30,8 @@ describe('edge source reader', () => {
     const owner = await createOwner();
     await withBrainPorts({
       owner,
-      work: async ({ sourceInspection, repositories }) => {
-        await seedSource({ sourceInspection, injectionSuspected: true });
+      work: async ({ sources, repositories }) => {
+        await seedSource({ sources, injectionSuspected: true });
         const source = await edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }).readSource({
           sourceId: SOURCE_ID,
         });
@@ -50,8 +44,8 @@ describe('edge source reader', () => {
     const owner = await createOwner();
     await withBrainPorts({
       owner,
-      work: async ({ sourceInspection, repositories }) => {
-        await seedSource({ sourceInspection, injectionSuspected: false });
+      work: async ({ sources, repositories }) => {
+        await seedSource({ sources, injectionSuspected: false });
         const source = await edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }).readSource({
           sourceId: SOURCE_ID,
         });
