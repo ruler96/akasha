@@ -114,8 +114,8 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     return passkeys.map((passkey) => passkey.credentialId);
   }
 
-  async deletePasskey({ credentialId }: { credentialId: string }): Promise<boolean> {
+  async deletePasskey({ credentialId, passkeyCount }: { credentialId: string; passkeyCount: number }): Promise<boolean> {
     const { directory, ownerId, clock } = this.#context;
-    return directory.deletePasskey({ ownerId, credentialId, at: instantOf({ clock }) });
+    return directory.deletePasskey({ ownerId, credentialId, passkeyCount, at: instantOf({ clock }) });
   }
 }

@@ -104,7 +104,6 @@ export async function ingestSource({
   shouldVerify: boolean;
 }): Promise<IntakeOutcome> {
   const {
-    database,
     scope,
     boxRepository,
     auditLog,

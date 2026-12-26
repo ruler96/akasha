@@ -8,7 +8,7 @@ import {
   type OwnerLanguagePort,
   type UserLocale,
 } from '@akasha/core';
-import { testEnvironment } from './adapters/test-worker';
+import { testPortsOf } from './test-ports';
 import { instantOf } from '../src/time';
 import { SoftwareAuthenticator } from '@akasha/software-authenticator';
 
@@ -16,7 +16,7 @@ export type TestOwner = { ownerId: string; authenticator: SoftwareAuthenticator 
 
 const TEST_DISPLAY_NAME = 'Test owner';
 const INITIAL_COUNTER = 0;
-const TRANSPORTS = JSON.stringify(['internal']);
+const TRANSPORTS = ['internal'];
 export const TEST_OWNER_LANGUAGE: OwnerLanguagePort = { current: async () => ownerLanguageOf({ locale: DEFAULT_LOCALE }) };
 
 export const TEST_USER_LOCALE: UserLocale = {
@@ -31,37 +31,28 @@ export async function createOwner(): Promise<TestOwner> {
   const ownerId = crypto.randomUUID();
   const authenticator = await SoftwareAuthenticator.create({ ownerId });
   const at = instantOf({ clock: systemClock });
-  await testEnvironment.DIRECTORY.batch([
-    testEnvironment.DIRECTORY.prepare(
-      'INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source, edge_ceiling) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(
+  await testPortsOf().directory.insertOwner({
+    owner: {
       ownerId,
-      TEST_DISPLAY_NAME,
-      at,
-      TEST_USER_LOCALE.locale,
-      TEST_USER_LOCALE.localeSource,
-      TEST_USER_LOCALE.timeZone,
-      TEST_USER_LOCALE.timeZoneSource,
-      DEFAULT_OWNER_EDGE_CEILING,
-    ),
-    testEnvironment.DIRECTORY.prepare(
-      'INSERT INTO passkeys (credential_id, owner_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    ).bind(authenticator.credentialIdText, ownerId, authenticator.publicKeyCose, INITIAL_COUNTER, TRANSPORTS, at),
-  ]);
+      displayName: TEST_DISPLAY_NAME,
+      createdAt: at,
+      userLocale: TEST_USER_LOCALE,
+      edgeCeiling: DEFAULT_OWNER_EDGE_CEILING,
+      credentialId: authenticator.credentialIdText,
+      publicKey: authenticator.publicKeyCose,
+      counter: INITIAL_COUNTER,
+      transports: TRANSPORTS,
+    },
+  });
   return { ownerId, authenticator };
 }
 
 export async function suspendOwner({ owner }: { owner: TestOwner }): Promise<void> {
-  await testEnvironment.DIRECTORY.prepare('UPDATE owners SET suspended_at = ? WHERE id = ?')
-    .bind(instantOf({ clock: systemClock }), owner.ownerId)
-    .run();
+  await testPortsOf().directory.suspendOwner({ ownerId: owner.ownerId, suspendedAt: instantOf({ clock: systemClock }) });
 }
 
 export async function removeOwnerRow({ owner }: { owner: TestOwner }): Promise<void> {
-  await testEnvironment.DIRECTORY.batch([
-    testEnvironment.DIRECTORY.prepare('DELETE FROM passkeys WHERE owner_id = ?').bind(owner.ownerId),
-    testEnvironment.DIRECTORY.prepare('DELETE FROM owners WHERE id = ?').bind(owner.ownerId),
-  ]);
+  await testPortsOf().directory.removeOwner({ ownerId: owner.ownerId });
 }
 
 export function setPrimaryOwner({ owner }: { owner: TestOwner }): void {
