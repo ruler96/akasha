@@ -1,14 +1,14 @@
-import { testEnvironment } from './adapters/test-worker';
+import { testEnvironment } from './test-worker';
 import { AgentRole, systemClock } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { consumeChallenge, saveChallenge } from '../src/challenges';
-import { type ChallengeRecord } from '../src/types/challenges.types';
-import { challengeStoreOf } from '../src/adapters/challenge-store';
-import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
-import { ChallengeKind } from '../src/enums';
-import { authorizationUrl, generateVerifierPair, registerClient, requestSignInOptions, RESOURCE_ADDRESS } from './client';
-import { countRows } from './invite-client';
-import { testPortsOf } from './test-ports';
+import { consumeChallenge, saveChallenge } from '../../src/challenges';
+import { type ChallengeRecord } from '../../src/types/challenges.types';
+import { challengeStoreOf } from '../../src/adapters/challenge-store';
+import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../../src/constants';
+import { ChallengeKind } from '../../src/enums';
+import { authorizationUrl, generateVerifierPair, registerClient, requestSignInOptions, RESOURCE_ADDRESS } from '../client';
+import { countRows } from '../invite-client';
+import { testPortsOf } from '../test-ports';
 
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
 const CLOCKED_AT_MILLISECONDS = Date.UTC(2026, 11, 21, 12);

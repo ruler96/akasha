@@ -18,12 +18,12 @@ import {
   type Tool,
   type WriteOperation,
   boxScopeOf,
+  instantOf,
 } from '@akasha/core';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { type RoleContext } from './types/context.types';
 import { classificationOperations } from './intake';
 import { type ClassificationOutcome, type ReviewedClassification } from './types/intake.types';
-import { instantOf } from './time';
 import type { Provenance, IntakeOutcome, BoxChoice, IngestSourceContext } from './types/source-intake.types';
 
 export enum IntakeStatus {

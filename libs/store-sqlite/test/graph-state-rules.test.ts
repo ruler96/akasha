@@ -10,6 +10,7 @@ import {
   boxScopeOf,
   type GrantScope,
   type ProposedRelationship,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { pathsStatement, proposedEdgeIdsStatement, truthAtStatement } from '../src/graph-read-statements';
 import { insertEdgeStatement } from '../src/graph-statements';
@@ -108,7 +109,7 @@ describe('paths follow the active edge policy', () => {
         asOf: AS_OF,
         targetEntityId: paulo,
         boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
         activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     );

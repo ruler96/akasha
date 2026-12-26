@@ -20,10 +20,18 @@ export type EdgeJobRepository = {
   queuedKeys: ({ model }: { model: string }) => Promise<EdgeJobKey[]>;
   rerunCandidates: ({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }) => Promise<EdgeJobKey[]>;
   failedCandidates: ({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }) => Promise<EdgeJobKey[]>;
-  requeueFailedJobOperation: (job: NewEdgeJob) => WriteOperation;
+  requeueFailedJobOperation: (job: NewEdgeJob & { resetAttempts: number }) => WriteOperation;
   resetStaleRunning: ({ staleBefore, at }: { staleBefore: string; at: string }) => Promise<void>;
   requeueJudgedSkipped: ({ at }: { at: string }) => Promise<void>;
-  requeueFailed: ({ at, skippedReasonPrefix }: { at: string; skippedReasonPrefix: string }) => Promise<void>;
+  requeueFailed: ({
+    at,
+    skippedReasonPrefix,
+    resetAttempts,
+  }: {
+    at: string;
+    skippedReasonPrefix: string;
+    resetAttempts: number;
+  }) => Promise<void>;
   countRequeueableFailed: ({ skippedReasonPrefix }: { skippedReasonPrefix: string }) => Promise<number>;
   dueJobs: ({ limit }: { limit: number }) => Promise<DueEdgeJob[]>;
   leaseDue: ({ limit, leaseId, at }: { limit: number; leaseId: string; at: string }) => Promise<LeasedEdgeJob[]>;

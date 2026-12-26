@@ -14,6 +14,7 @@ import {
   activeEdgeStatusesOf,
   activeFactStatusesOf,
   enrichmentEligibilityOf,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { sqlEntityRepository } from '../src/entity-repository';
 import {
@@ -333,7 +334,7 @@ describe('paths', () => {
         asOf: ASOF,
         ...extra,
         ...(scope === undefined ? {} : { boxScope: boxScopeOf({ scope }) }),
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
         activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     );
@@ -367,7 +368,7 @@ describe('paths', () => {
         limit: LIMIT,
         boxId: otherBoxId,
         asOf: ASOF,
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
         activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     );

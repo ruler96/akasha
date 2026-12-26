@@ -1,5 +1,7 @@
 export * from './boxes';
 export * from './types/boxes.types';
+export * from './graph-state-rules';
+export * from './types/graph-state-rules.types';
 export * from './boxes-port';
 export * from './types/boxes.types';
 export {
@@ -220,6 +222,8 @@ export * from './source-chunks';
 export * from './clock';
 export * from './graph-state-rules';
 export * from './clock-port';
+export * from './instant';
+export * from './media-key';
 export * from './output-text';
 export * from './types/output-text.types';
 export * from './random-port';
