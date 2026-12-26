@@ -26,6 +26,7 @@ export const DEFAULT_LIMIT = 20;
 export const OVERDUE_WINDOW_DAYS = 30;
 export const STORAGE_PREFIX = 'raw';
 export const DATABASE_TRUE = 1;
+export const APPROVAL_ID_BYTES = 32;
 export const DATABASE_FALSE = 0;
 export const PREDICATE_SEPARATOR = /_/g;
 export const VERIFIER_CHARACTER_LIMIT = 90_000;

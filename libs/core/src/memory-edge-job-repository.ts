@@ -1,5 +1,5 @@
 import { EdgeJobState } from './edge-job';
-import { EdgeRejectionReason, mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
+import { mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
 import type { EdgeJobRepository } from './edge-job-repository-port';
 import type {
   DueEdgeJob,
@@ -225,7 +225,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         },
       });
     },
-    ungroundedClientCandidates: async ({ identity, limit }): Promise<UngroundedClientJob[]> =>
+    ungroundedClientCandidates: async ({ identity, policy, limit }): Promise<UngroundedClientJob[]> =>
       jobs
         .filter(
           (job) =>
@@ -234,7 +234,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
             job.model === identity.model &&
             job.promptVersion === identity.promptVersion &&
             job.rejections.length > 0 &&
-            job.rejections.every(({ reason }) => reason === EdgeRejectionReason.Ungrounded),
+            job.rejections.every((rejection) => rejection.reason === policy.rejectionReason),
         )
         .slice(0, limit)
         .map((job) => ({ id: job.id, sourceId: job.sourceId, contentSha256: job.contentSha256 })),

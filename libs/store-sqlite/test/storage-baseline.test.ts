@@ -8,6 +8,7 @@ import {
   type GrantScope,
   type SqlDatabase,
   type SqlStatement,
+  timelineFactStatusesOf,
 } from '@akasha/core';
 import { roleTimelineStatement } from '../src/role-statements';
 import { sqlSpendLedger } from '../src';
@@ -74,7 +75,12 @@ async function runScenarios(): Promise<{ recorder: RecordingDatabase; inner: Nod
   await recorder.all(visibleBoxesStatement({ boxScope: boxScopeOf({ scope: OWNER_SCOPE }) }));
   await recorder.first(visibleBoxBySlugStatement({ boxScope: boxScopeOf({ scope: OWNER_SCOPE }), slug: 'career' }));
   await recorder.all(
-    roleTimelineStatement({ boxScope: boxScopeOf({ scope: OWNER_SCOPE }), entityId: SCENARIO_ENTITY_ID, limit: SCENARIO_LIMIT }),
+    roleTimelineStatement({
+      factStatuses: timelineFactStatusesOf(),
+      boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
+      entityId: SCENARIO_ENTITY_ID,
+      limit: SCENARIO_LIMIT,
+    }),
   );
   await recorder.all(
     exportRowsStatement({

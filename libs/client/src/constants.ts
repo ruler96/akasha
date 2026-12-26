@@ -1,4 +1,4 @@
-import { LOOPBACK_HOST } from '@akasha/core';
+import { LOOPBACK_HOST, type BackoffPolicy, type TransferTimeoutPolicy } from '@akasha/core';
 export enum EnvironmentVariable {
   Url = 'AKASHA_URL',
   Token = 'AKASHA_TOKEN',
@@ -15,6 +15,11 @@ export const UPLOADS_SEGMENT = 'uploads';
 export const MEDIA_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
 export const MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND = 125 * 1000;
 
+export const MEDIA_TRANSFER_TIMEOUT: TransferTimeoutPolicy = {
+  baseMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+  floorBytesPerSecond: MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND,
+};
+
 export const SERVER_ERROR_MAX_RETRIES = 3;
 
 export enum HttpMethod {
@@ -24,6 +29,11 @@ export enum HttpMethod {
 export const RATE_LIMIT_BASE_DELAY_MILLISECONDS = 2 * 1000;
 
 export const RATE_LIMIT_MAX_DELAY_MILLISECONDS = 60 * 1000;
+
+export const RATE_LIMIT_BACKOFF: BackoffPolicy = {
+  baseDelayMilliseconds: RATE_LIMIT_BASE_DELAY_MILLISECONDS,
+  maxDelayMilliseconds: RATE_LIMIT_MAX_DELAY_MILLISECONDS,
+};
 
 export const RATE_LIMIT_MAX_RETRIES = 12;
 

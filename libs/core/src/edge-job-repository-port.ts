@@ -10,6 +10,7 @@ import type {
 } from './types/edge-job-repository.types';
 import type { EdgeJobState } from './edge-job';
 import type { ChunkJudgmentIdentity, EdgeRejection } from './edge-extractor-port';
+import type { UngroundedClientJobPolicy } from './types/graph-state-rules.types';
 import type { WriteOperation } from './types/unit-of-work.types';
 
 export type EdgeJobRepository = {
@@ -68,7 +69,15 @@ export type EdgeJobRepository = {
     at: string;
   }) => Promise<void>;
   finishOperation: (job: FinishEdgeJob) => WriteOperation;
-  ungroundedClientCandidates: ({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }) => Promise<UngroundedClientJob[]>;
+  ungroundedClientCandidates: ({
+    identity,
+    policy,
+    limit,
+  }: {
+    identity: ChunkJudgmentIdentity;
+    policy: UngroundedClientJobPolicy;
+    limit: number;
+  }) => Promise<UngroundedClientJob[]>;
   deleteJobOperation: ({ id }: { id: number }) => WriteOperation;
   countByState: () => Promise<EdgeJobCount[]>;
   failures: ({ limit }: { limit: number }) => Promise<EdgeJobFailure[]>;

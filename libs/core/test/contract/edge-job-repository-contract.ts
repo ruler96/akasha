@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { EdgeJobState } from '../../src/edge-job';
 import { EdgeRejectionReason } from '../../src/edge-extractor-port';
+import { ungroundedClientJobPolicyOf } from '../../src/graph-state-rules';
 import type { EdgeJobRepository } from '../../src/edge-job-repository-port';
 import type { DueEdgeJob, NewEdgeJob } from '../../src/types/edge-job-repository.types';
 import type { UnitOfWork } from '../../src/types/unit-of-work.types';
@@ -291,7 +292,7 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
       ],
     });
     const identity = { model: MODEL, promptVersion: PROMPT_VERSION };
-    expect(await repository.ungroundedClientCandidates({ identity, limit: 10 })).toEqual([
+    expect(await repository.ungroundedClientCandidates({ identity, policy: ungroundedClientJobPolicyOf(), limit: 10 })).toEqual([
       { id: ungroundedJob.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT },
     ]);
     await unitOfWork.commit({
@@ -300,7 +301,7 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
         repository.enqueueOperation(jobOf({ sourceId: FIRST_SOURCE, at: LATER })),
       ],
     });
-    expect(await repository.ungroundedClientCandidates({ identity, limit: 10 })).toEqual([]);
+    expect(await repository.ungroundedClientCandidates({ identity, policy: ungroundedClientJobPolicyOf(), limit: 10 })).toEqual([]);
     expect((await repository.dueJobs({ limit: 10 })).map((job) => job.sourceId)).toEqual([FIRST_SOURCE]);
   });
 }

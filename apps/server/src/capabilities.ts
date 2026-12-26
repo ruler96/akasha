@@ -7,7 +7,6 @@ import type {
   RelationshipReview,
   Sensitivity,
 } from '@akasha/core';
-import { type SelectionResult } from './types/connection-selection.types';
 
 export enum PasskeyRevocation {
   Revoked = 'revoked',

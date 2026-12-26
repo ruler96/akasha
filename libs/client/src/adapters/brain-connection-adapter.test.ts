@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MEDIA_TRANSFER_TIMEOUT } from '../constants';
 import { brainConnectionOf } from './brain-connection-adapter';
 import {
   HTTP_SERVER_ERROR_STATUS_CODE,
@@ -25,12 +26,20 @@ function textResult(text: string, isError = false): { content: { type: 'text'; t
 
 describe('brainConnectionOf', () => {
   it('returns the text of the tool answer', async () => {
-    const connection = brainConnectionOf({ session: SESSION, fetcher: answeringWith(textResult('plain answer')) });
+    const connection = brainConnectionOf({
+      session: SESSION,
+      fetcher: answeringWith(textResult('plain answer')),
+      transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+    });
     expect(await connection.callToolText({ name: 'search', toolArguments: {} })).toBe('plain answer');
   });
 
   it('parses the tool answer with the given parser', async () => {
-    const connection = brainConnectionOf({ session: SESSION, fetcher: answeringWith(textResult('{"count":2}')) });
+    const connection = brainConnectionOf({
+      session: SESSION,
+      fetcher: answeringWith(textResult('{"count":2}')),
+      transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+    });
     const answer = await connection.callTool({
       name: 'search',
       toolArguments: {},
@@ -41,7 +50,11 @@ describe('brainConnectionOf', () => {
 
   it('unwraps the untrusted content block before parsing', async () => {
     const wrapped = `${UNTRUSTED_NOTICE}\n${UNTRUSTED_OPENING_TAG} source="box">${TAG_LINE_END}{"count":3}\n${UNTRUSTED_CLOSING_TAG}`;
-    const connection = brainConnectionOf({ session: SESSION, fetcher: answeringWith(textResult(wrapped)) });
+    const connection = brainConnectionOf({
+      session: SESSION,
+      fetcher: answeringWith(textResult(wrapped)),
+      transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+    });
     const answer = await connection.callTool({
       name: 'search',
       toolArguments: {},
@@ -51,7 +64,11 @@ describe('brainConnectionOf', () => {
   });
 
   it('refuses a tool answer flagged as an error', async () => {
-    const connection = brainConnectionOf({ session: SESSION, fetcher: answeringWith(textResult('no such box', true)) });
+    const connection = brainConnectionOf({
+      session: SESSION,
+      fetcher: answeringWith(textResult('no such box', true)),
+      transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+    });
     await expect(connection.callToolText({ name: 'search', toolArguments: {} })).rejects.toBeInstanceOf(ToolRefusedError);
   });
 });
@@ -73,7 +90,7 @@ const COUNT_ANSWER = z.object({ count: z.number() });
 
 function countOutcomeOf({ fetcher }: { fetcher: Fetcher }): Promise<Outcome> {
   return outcomeOf(() =>
-    brainConnectionOf({ session: SESSION, fetcher }).callTool({
+    brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT }).callTool({
       name: 'search',
       toolArguments: {},
       parse: (value) => COUNT_ANSWER.parse(value),
@@ -107,7 +124,11 @@ describe('brainConnectionOf callTool', () => {
 describe('brainConnectionOf unauthorized answers', () => {
   it('refuses an unauthorized response with the authentication error', async () => {
     const outcome = await outcomeOf(() =>
-      brainConnectionOf({ session: SESSION, fetcher: responding(new Response('{}', { status: 401 })) }).callToolText({
+      brainConnectionOf({
+        session: SESSION,
+        fetcher: responding(new Response('{}', { status: 401 })),
+        transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+      }).callToolText({
         name: 'search',
         toolArguments: {},
       }),
@@ -123,7 +144,10 @@ const SHORT_OWNER_TOKEN = 'owner-7:fAl-NmXIgFaYmdCs:Fzfwr8ZMswsHwj-tasKh4BFP5TV2
 
 async function failureOf({ fetcher }: { fetcher: Fetcher }): Promise<string> {
   try {
-    await brainConnectionOf({ session: SESSION, fetcher }).callToolText({ name: 'search', toolArguments: {} });
+    await brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT }).callToolText({
+      name: 'search',
+      toolArguments: {},
+    });
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -148,7 +172,7 @@ describe('brainConnectionOf server errors', () => {
     );
     const fetcher = responding(new Response(body, { status: 200 }));
     await expect(
-      brainConnectionOf({ session: SESSION, fetcher }).media.putSingle({
+      brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT }).media.putSingle({
         sha256: 'a'.repeat(64),
         mime: 'text/plain',
         bytes: new Uint8Array(1),
