@@ -2,6 +2,7 @@ import { Domain, RelationKind, Sensitivity } from '@akasha/core';
 import { EXACT_NAME_MIN_TOKENS, SINGLE_TOKEN_COUNT } from '@akasha/core';
 import { sqlList } from './boxes-schema';
 import { edgeOriginKindsViewSql } from './chunk-judgment-schema';
+import { foldedNameSql } from './name-fold-sql';
 import {
   CandidateReason,
   CandidateStatus,
@@ -17,7 +18,6 @@ import {
   ReviewState,
   ValidFromOrigin,
 } from '@akasha/core';
-import { foldedNameSql } from '@akasha/core';
 import type { LegacyTableNames } from './types/unified-entities-migration-schema.types';
 
 export const LIVE_LEGACY_TABLE_NAMES: LegacyTableNames = {

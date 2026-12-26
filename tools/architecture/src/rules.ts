@@ -864,6 +864,12 @@ const SQL_SHAPE_PATTERN =
   /^\s*(select\s[\s\S]+\sfrom\s|insert\s+into\s|update\s+\w+\s+set\s|delete\s+from\s|pragma\s+\w|with\s+\w+\s+as\s*\()|\bfrom\s+\w+\s+where\b/i;
 const SQL_DRIVER_TYPE_NAMES: string[] = ['SqlDatabase', 'SqlStatement', 'SqlParameter'];
 const SQL_PREPARE_NAME = 'prepare';
+const SQL_FRAGMENT_PATTERN = /\b(replace|lower|upper|trim|coalesce|substr|instr)\($/;
+
+function sqlFragmentDetailsOf({ value }: { value: string }): string[] {
+  const fragmentMatch = SQL_FRAGMENT_PATTERN.exec(value);
+  return fragmentMatch === null ? [] : [fragmentMatch[0]];
+}
 
 function isNoSqlInCoreScope({ file }: { file: string }): boolean {
   return file.startsWith('libs/core/src/') && !TEST_PATTERN.test(file);
@@ -885,7 +891,8 @@ function sqlTextDetailsOf({ value }: { value: string }): string[] {
   const keywordMatch = SQL_UPPERCASE_PATTERN.exec(value);
   if (keywordMatch !== null) return [keywordMatch[0]];
   const shapeMatch = SQL_SHAPE_PATTERN.exec(value);
-  return shapeMatch === null ? [] : [shapeMatch[0].trim()];
+  if (shapeMatch !== null) return [shapeMatch[0].trim()];
+  return sqlFragmentDetailsOf({ value });
 }
 
 function sqlImportDetailsOf({ node }: { node: ts.ImportDeclaration }): string[] {
@@ -947,7 +954,8 @@ function isInTypePosition({ node }: { node: ts.Node }): boolean {
 
 function databaseStatementDetailsOf({ value }: { value: string }): string[] {
   const match = DATABASE_STATEMENT_PATTERN.exec(value);
-  return match === null ? [] : [match[0].trim()];
+  if (match !== null) return [match[0].trim()];
+  return sqlFragmentDetailsOf({ value });
 }
 
 function databaseAccessDetailsOf({ node, isCompositionRoot }: { node: ts.Node; isCompositionRoot: boolean }): string[] {
@@ -2688,6 +2696,7 @@ function typeScriptViolationsOf({
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
     ...databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots }),
+    ...noSqlInCoreViolationsOf({ file, text }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...adapterFolderImportViolationsOf({ file, text, compositionRoots, packageEntries }),

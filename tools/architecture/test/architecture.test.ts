@@ -1351,6 +1351,13 @@ describe('no SQL in the core rule', () => {
     expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'pragma table_info(boxes)';" }).length).toBe(1);
   });
 
+  it('flags a SQL function fragment built in a template, which has no statement keyword', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const folded = `replace(${column}, 'a', 'b')`;" })).toEqual([
+      { file: CORE_FILE, rule: 'no-sql-in-core', detail: 'replace(' },
+    ]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: 'const folded = `trim(lower(${column}))`;' }).length).toBe(1);
+  });
+
   it('does not flag prose that happens to start with a verb', () => {
     expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'select a box';" })).toEqual([]);
     expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'delete the source';" })).toEqual([]);
@@ -3729,6 +3736,12 @@ describe('database access rule', () => {
     compositionRoots?: string[];
     adapterDirectories?: string[];
   }) => databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots });
+
+  it('flags an SQL function fragment built in a template outside an adapter', () => {
+    expect(violationsOf({ text: 'const folded = `lower(${column})`;' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'lower(' },
+    ]);
+  });
 
   it('flags an SQL statement literal outside an adapter', () => {
     expect(violationsOf({ text: "const sql = 'SELECT id FROM boxes';" })).toEqual([
