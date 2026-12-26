@@ -1,4 +1,4 @@
-import { assertAnswered, recordsOfKind, timedInit, type ExportedRecord, type Fetcher } from '@akasha/client';
+import { recordsOfKind, type ExportedRecord } from '@akasha/client';
 import { join } from 'node:path';
 import {
   DigestAlgorithm,
@@ -9,34 +9,34 @@ import {
   type FileSystem,
   DIRECTORY_MODE,
   FILE_MODE,
+  type MediaTransferPort,
 } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY, MEDIA_DOWNLOAD_PHASE } from './constants';
-import { authorization, DEFAULT_MEDIA_LIMITS, mediaAddress, transferTimeoutOf } from './media-client';
-import { ProgressUnit, type ProgressReporter } from './progress';
-import type { Session } from './session';
+import { ProgressUnit } from './progress';
 import { runWorkerPool } from './worker-pool';
+import type { ProgressReporter } from './types/progress.types';
 
 const PARTIAL_SUFFIX = '.partial';
 async function writeVerifiedDownload({
-  response,
+  body,
   sha256,
   file,
   fileSystem,
 }: {
-  response: Response;
+  body: ReadableStream<Uint8Array> | null;
   sha256: string;
   file: string;
   fileSystem: FileSystem;
 }): Promise<void> {
-  if (response.body === null) throw new CommandFailure({ key: OutputTextKey.MediaArrivedEmpty, values: { sha256 } });
+  if (body === null) throw new CommandFailure({ key: OutputTextKey.MediaArrivedEmpty, values: { sha256 } });
   const partial = `${file}${PARTIAL_SUFFIX}`;
   const write = ({ bytes, disposition }: { bytes: Uint8Array; disposition: WriteDisposition }): Promise<void> =>
     fileSystem.writeBytes({ path: partial, bytes, mode: FILE_MODE, disposition, symlinkPolicy: SymlinkPolicy.Refuse });
   await fileSystem.remove({ path: partial });
   await write({ bytes: new Uint8Array(), disposition: WriteDisposition.ExclusiveCreate });
   try {
-    for await (const chunk of response.body) {
+    for await (const chunk of body) {
       await write({ bytes: chunk, disposition: WriteDisposition.Append });
     }
   } catch (error) {
@@ -52,44 +52,37 @@ async function writeVerifiedDownload({
 }
 
 export async function downloadExportMedia({
-  session,
-  fetcher,
+  media,
   directory,
   records,
   progress,
   fileSystem,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  media: MediaTransferPort;
   directory: string;
   records: ExportedRecord[];
   progress: ProgressReporter;
   fileSystem: FileSystem;
 }): Promise<void> {
-  const media = [...new Map(recordsOfKind({ records, kind: ExportRecordKind.SourceMedia }).map((entry) => [entry.sha256, entry])).values()];
+  const sourceMedia = [
+    ...new Map(recordsOfKind({ records, kind: ExportRecordKind.SourceMedia }).map((entry) => [entry.sha256, entry])).values(),
+  ];
   const target = join(directory, MEDIA_DIRECTORY);
   await fileSystem.makeDirectory({ path: target, mode: DIRECTORY_MODE });
   await fileSystem.setMode({ path: target, mode: DIRECTORY_MODE });
   const downloaded = { count: 0 };
   await runWorkerPool({
-    items: media,
+    items: sourceMedia,
     size: MEDIA_DOWNLOAD_CONCURRENCY,
     work: async ({ sha256, size }) => {
-      const response = await fetcher(
-        mediaAddress({ session, sha256 }),
-        timedInit({
-          init: { headers: authorization({ session }) },
-          timeoutMilliseconds: transferTimeoutOf({ base: DEFAULT_MEDIA_LIMITS.requestBaseMilliseconds, bytes: size }),
-        }),
-      );
-      await assertAnswered({ response });
-      await writeVerifiedDownload({ response, sha256, file: join(target, sha256), fileSystem });
+      const body = await media.openMedia({ sha256, size });
+      await writeVerifiedDownload({ body, sha256, file: join(target, sha256), fileSystem });
       downloaded.count += 1;
       progress.update({
         phase: MEDIA_DOWNLOAD_PHASE,
         unit: ProgressUnit.Files,
         done: downloaded.count,
-        total: media.length,
+        total: sourceMedia.length,
         alreadyDone: 0,
       });
     },

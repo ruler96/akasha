@@ -1,27 +1,9 @@
 import { CONNECTION_SETUP_HINT } from '@akasha/core';
 import type { z } from 'zod';
 import { OWNER_SELECTION_LIMITED_MESSAGE, TEXT_RESPONSE_TYPE } from './constants';
-import { errorResult, type ToolResult } from './envelope';
-
-type ToolAnnotations = {
-  readOnlyHint?: boolean;
-  destructiveHint?: boolean;
-  idempotentHint?: boolean;
-  openWorldHint?: boolean;
-};
-
-export type ToolConfig<InputArgs extends z.ZodObject> = {
-  title?: string;
-  description?: string;
-  inputSchema: InputArgs;
-  annotations?: ToolAnnotations;
-};
-
-export type ToolHandler<InputArgs extends z.ZodObject> = (args: z.infer<InputArgs>) => ToolResult | Promise<ToolResult>;
-
-export type ToolServer = {
-  registerTool: <InputArgs extends z.ZodObject>(name: string, config: ToolConfig<InputArgs>, handler: ToolHandler<InputArgs>) => void;
-};
+import { errorResult } from './envelope';
+import { type ToolResult } from './types/envelope.types';
+import type { ToolServer } from './types/tool-registrar.types';
 
 const HINT_CONTENT = { type: TEXT_RESPONSE_TYPE, text: JSON.stringify(CONNECTION_SETUP_HINT) } as const;
 

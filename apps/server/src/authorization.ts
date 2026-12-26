@@ -1,6 +1,7 @@
 import {
   AgentRole,
   OAuthPortError,
+  OVERWRITABLE_LOCALE_SOURCES,
   outputTextOf,
   OutputTextKey,
   roleDescription,
@@ -24,8 +25,8 @@ import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
-import type { TokenProps } from './token-props';
-import type { ServerPorts } from './server-ports';
+import { type TokenProps } from './types/token-props.types';
+import { type ServerPorts } from './types/server-ports.types';
 import { utf8OfBase64Url } from './base64-url';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
@@ -219,6 +220,7 @@ async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: 
   await ports.stores.directory.refreshUserLocale({
     ownerId: passkey.ownerId,
     userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+    overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
   });
   const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId, signedInAt };
   const { redirectTo } = await oauth.completeAuthorization({

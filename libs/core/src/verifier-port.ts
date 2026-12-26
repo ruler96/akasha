@@ -1,6 +1,6 @@
 import type { Domain, Sensitivity } from './contract';
 import type { VerificationLanguage } from './verification-language';
-import type { Pause } from './pause';
+import type { Pause } from './pause-port';
 import { FailureDisposition, dispositionOf, ProviderConsumer, ProviderFailureKind } from './provider-failure';
 import { VERIFIER_RETRY_AFTER_MAX_MILLISECONDS, VERIFIER_RETRY_BASE_DELAY_MILLISECONDS } from './constants';
 

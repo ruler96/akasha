@@ -1,3 +1,4 @@
+import type { UserLocale } from './types/locale.types';
 import { MILLISECONDS_PER_SECOND, UTC_DAY_STEP, UTC_MIDNIGHT_SUFFIX } from './constants';
 import { addDays } from './text';
 
@@ -16,12 +17,7 @@ export enum LocaleSource {
   OwnerSet = 'owner_set',
 }
 
-export type UserLocale = {
-  locale: string;
-  timeZone: string;
-  localeSource: LocaleSource;
-  timeZoneSource: LocaleSource;
-};
+export const OVERWRITABLE_LOCALE_SOURCES: LocaleSource[] = [LocaleSource.Browser, LocaleSource.Fallback];
 
 export function canonicalLocaleOf({ candidate }: { candidate: unknown }): string | null {
   if (typeof candidate !== 'string') return null;

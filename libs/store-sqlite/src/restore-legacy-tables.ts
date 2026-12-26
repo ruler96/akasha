@@ -1,4 +1,5 @@
-import { LIVE_LEGACY_TABLE_NAMES, type LegacyTableNames } from './unified-entities-migration-schema';
+import { LIVE_LEGACY_TABLE_NAMES } from './unified-entities-migration-schema';
+import type { LegacyTableNames } from './types/unified-entities-migration-schema.types';
 
 export const LEGACY_STAGING_TABLE_NAMES: LegacyTableNames = {
   entities: 'legacy_entities',

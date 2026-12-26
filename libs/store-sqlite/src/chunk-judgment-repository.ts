@@ -1,11 +1,4 @@
-import type {
-  ChunkJudgment,
-  ChunkJudgmentKey,
-  ChunkJudgmentRepository,
-  ChunkJudgmentTally,
-  EdgeOriginRepository,
-  SqlDatabase,
-} from '@akasha/core';
+import type { ChunkJudgment, ChunkJudgmentKey, ChunkJudgmentRepository, EdgeOriginRepository, SqlDatabase } from '@akasha/core';
 import { DATABASE_TRUE } from '@akasha/core';
 import {
   chunkJudgmentByKeyStatement,
@@ -17,10 +10,7 @@ import {
   winningChunkJudgmentTalliesStatement,
 } from './chunk-judgment-statements';
 import { sqlWriteOperation } from './unit-of-work';
-
-type ChunkJudgmentRow = Omit<ChunkJudgment, 'injectionSignal'> & { injectionSignal: number };
-
-type ChunkJudgmentTallyRow = Omit<ChunkJudgmentTally, 'injectionSignal'> & { injectionSignal: number };
+import type { ChunkJudgmentRow, ChunkJudgmentTallyRow } from './types/chunk-judgment-repository.types';
 
 export function sqlChunkJudgmentRepository({ database }: { database: SqlDatabase }): ChunkJudgmentRepository {
   return {

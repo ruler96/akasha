@@ -5,20 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { loadBudget } from './budget';
 import { ESTIMATED_RUNS, ModelOrigin, BenchmarkModel } from './constants';
 import { loadGold } from './input';
-import {
-  consolidateModel,
-  formatRanking,
-  loadReference,
-  median,
-  rankRows,
-  runBenchmark,
-  runModel,
-  type BenchmarkRow,
-} from './model-benchmark';
-import { estimateAllModels, type ModelEstimate } from './model-cost';
+import { consolidateModel, formatRanking, loadReference, median, rankRows, runBenchmark, runModel } from './model-benchmark';
+import { estimateAllModels } from './model-cost';
 import { ChatRole, type ListedModel, type ModelGatewayPort } from './model-gateway-port';
 import { HAIKU_REFERENCE_PATH, RULES_REFERENCE_PATH } from './paths';
 import { required } from './required';
+import type { BenchmarkRow } from './types/model-benchmark.types';
+import type { ModelEstimate } from './types/model-cost.types';
 
 const COST_PER_CALL_USD = 0.02;
 const BATCHES_PER_RUN = 3;

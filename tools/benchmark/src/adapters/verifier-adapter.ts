@@ -2,7 +2,7 @@ import type { Environment, VerificationAnswerCaller } from '@akasha/core';
 import { systemClock } from '@akasha/core';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
-import { VERIFIER_API_KEY_VARIABLE } from './constants';
+import { VERIFIER_API_KEY_VARIABLE } from '../constants';
 
 function verifierKeyOf({ environment }: { environment: Environment }): string {
   const key = environment.valueOf({ name: VERIFIER_API_KEY_VARIABLE });

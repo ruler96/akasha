@@ -2,7 +2,8 @@ import { describe } from 'vitest';
 import { DATABASE_FALSE, DATABASE_TRUE } from '../src/constants';
 import { runHarnessReadModelContract, type HarnessSeed } from './contract/harness-read-model-contract';
 import { EnrichmentStatus, ReviewOrigin } from '../src/graph-enums';
-import { emptyMemoryHarnessState, memoryHarnessReadModel, type MemoryHarnessState } from '../src/memory-harness-read-model';
+import { emptyMemoryHarnessState, memoryHarnessReadModel } from '../src/memory-harness-read-model';
+import type { MemoryHarnessState } from '../src/types/memory-harness-read-model.types';
 
 const ARCHIVED_AT = '2026-12-20T09:00:00.000Z';
 
