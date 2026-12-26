@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError, toolText, type ProtocolResponse } from './client';
 import { approve } from './approval-client';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { createOwner, primaryOwner } from './owners';
 import { HttpStatus } from '../src/enums';
 
@@ -367,10 +367,7 @@ describe('handoff isolation across owners', () => {
 
 async function backdateHandoff({ handoffId, milliseconds }: { handoffId: number; milliseconds: number }): Promise<void> {
   const createdAt = new Date(Date.now() - milliseconds).toISOString();
-  await withBrain({
-    owner: primaryOwner(),
-    work: (database) => database.run({ sql: 'UPDATE handoffs SET created_at = ? WHERE id = ?', params: [createdAt, handoffId] }),
-  });
+  await withBrainPorts({ owner: primaryOwner(), work: ({ inspection }) => inspection.backdateHandoff({ handoffId, createdAt }) });
 }
 
 describe('handoff lifetime and supersede', () => {

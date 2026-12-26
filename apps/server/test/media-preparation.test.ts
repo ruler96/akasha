@@ -1,4 +1,4 @@
-import { unavailablePreparationOf } from './adapters/unavailable-preparation';
+import { testPortsOf } from './test-ports';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
@@ -28,16 +28,9 @@ import {
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import {
-  sqlCrossBoxCountRepository,
-  sqlEdgeJobRepository,
-  sqlEdgeSourceCatalog,
-  sqlMediaJobRepository,
-  sqlMediaPreparationRepository,
-  sqlNotImportedRepository,
-  sqlUnitOfWork,
-} from '@akasha/store-sqlite';
-import { queryBrain, withBrain } from './adapters/brain';
+import { sqlUnitOfWork } from '@akasha/store-sqlite';
+import { withBrain, withBrainPorts, type TestRepositories } from './adapters/brain';
+import { BrainTable } from './enums';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { preparationInstanceNameOf } from '../src/brain-routing';
@@ -249,9 +242,9 @@ function pageTextExtractor(): MediaTextExtractor {
 }
 
 async function sourceTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string> {
-  const [row] = await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] });
-  if (row === undefined) throw new Error('no source text for the source');
-  return String(row.text);
+  const text = await withBrainPorts({ owner, work: ({ sources }) => sources.enrichmentTextOf({ sourceId }) });
+  if (text === null) throw new Error('no source text for the source');
+  return text;
 }
 
 function runSlice({
@@ -269,13 +262,9 @@ function runSlice({
 }
 
 async function makeDueNow({ owner }: { owner: TestOwner }): Promise<void> {
-  await withBrain({
+  await withBrainPorts({
     owner,
-    work: (database) =>
-      database.run({
-        sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE status = ?',
-        params: [instantOf({ clock: systemClock }), MediaJobStatus.Pending],
-      }),
+    work: ({ media }) => media.makeMediaJobsDue({ status: MediaJobStatus.Pending, nextAttemptAt: instantOf({ clock: systemClock }) }),
   });
 }
 
@@ -353,11 +342,7 @@ async function importLinked({
 }
 
 async function jobsOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row[]> {
-  return queryBrain({
-    owner,
-    sql: 'SELECT sha256, status, attempts, last_error AS lastError FROM media_jobs WHERE source_id = ? ORDER BY sha256',
-    params: [sourceId],
-  });
+  return withBrainPorts({ owner, work: ({ media }) => media.mediaJobRows({ sourceId }) });
 }
 
 async function jobOf({ owner, sourceId, sha256 }: { owner: TestOwner; sourceId: string; sha256: string }): Promise<Row> {
@@ -367,20 +352,12 @@ async function jobOf({ owner, sourceId, sha256 }: { owner: TestOwner; sourceId: 
 }
 
 async function preparationOf({ owner, sha256 }: { owner: TestOwner; sha256: string }): Promise<Row | undefined> {
-  const [row] = await queryBrain({
-    owner,
-    sql: 'SELECT status, attempts, uploaded_bytes AS uploadedBytes, rendered_by AS renderedBy, last_error AS lastError FROM media_preparations WHERE original_sha256 = ?',
-    params: [sha256],
-  });
-  return row;
+  const row = await withBrainPorts({ owner, work: ({ media }) => media.mediaPreparationOf({ sha256 }) });
+  return row === null ? undefined : row;
 }
 
 async function childrenOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row[]> {
-  return queryBrain({
-    owner,
-    sql: 'SELECT id, title, box_id AS boxId, part_index AS partIndex FROM sources WHERE part_of_source_id = ? ORDER BY part_index',
-    params: [sourceId],
-  });
+  return withBrainPorts({ owner, work: ({ sources }) => sources.childrenOf({ parentSourceId: sourceId }) });
 }
 
 function textPartOf({ name, text }: { name: string; text: string }): Rendition {
@@ -388,12 +365,7 @@ function textPartOf({ name, text }: { name: string; text: string }): Rendition {
 }
 
 async function renditionsOf({ owner, sha256 }: { owner: TestOwner; sha256: string }): Promise<string[]> {
-  const rows = await queryBrain({
-    owner,
-    sql: 'SELECT rendition_sha256 AS sha256 FROM media_renditions WHERE original_sha256 = ? ORDER BY rendition_sha256',
-    params: [sha256],
-  });
-  return rows.map((row) => String(row.sha256));
+  return withBrainPorts({ owner, work: ({ media }) => media.renditionHashesOf({ originalSha256: sha256 }) });
 }
 
 function attach({ token, attachment }: { token: string; attachment: Record<string, unknown> }) {
@@ -575,12 +547,8 @@ describe('server media preparation', () => {
     await runSlice({ owner, port: container.port });
     const waiting = await jobOf({ owner, sourceId, sha256: video });
     expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, lastError: 'container starting' });
-    const [due] = await queryBrain({
-      owner,
-      sql: 'SELECT next_attempt_at AS nextAttemptAt FROM media_jobs WHERE source_id = ?',
-      params: [sourceId],
-    });
-    expect(Date.parse(String(due?.nextAttemptAt))).toBeGreaterThan(Date.now());
+    const [nextAttemptAt] = await withBrainPorts({ owner, work: ({ media }) => media.mediaJobNextAttempts({ sourceId }) });
+    expect(Date.parse(String(nextAttemptAt))).toBeGreaterThan(Date.now());
     expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Pending, attempts: 1 });
     await Array.from({ length: MEDIA_JOB_MAX_ATTEMPTS - 1 }).reduce<Promise<void>>(async (previous) => {
       await previous;
@@ -660,10 +628,7 @@ describe('server media preparation', () => {
     const waiting = originals.find((sha256) => !containers.started.has(sha256));
     const [running] = [...containers.started];
     if (waiting === undefined || running === undefined) throw new Error('expected one waiting and one running original');
-    await withBrain({
-      owner,
-      work: (database) => database.run({ sql: 'DELETE FROM media_jobs WHERE sha256 = ?', params: [running] }),
-    });
+    await withBrainPorts({ owner, work: ({ media }) => media.deleteMediaJobs({ sha256: running }) });
     await makeDueNow({ owner });
     await runSlice({ owner, port: containers.port });
     expect(containers.started.has(waiting)).toBe(true);
@@ -755,7 +720,7 @@ describe('server media preparation', () => {
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
     const children = await childrenOf({ owner, sourceId });
-    const [parent] = await queryBrain({ owner, sql: 'SELECT title, box_id AS boxId FROM sources WHERE id = ?', params: [sourceId] });
+    const parent = await withBrainPorts({ owner, work: ({ sources }) => sources.titleAndBoxOf({ sourceId }) });
     expect(children.map(({ title, partIndex }) => ({ title, partIndex }))).toEqual([
       { title: textPartTitleOf({ title: String(parent?.title), index: 1, count: 2 }), partIndex: 1 },
       { title: textPartTitleOf({ title: String(parent?.title), index: 2, count: 2 }), partIndex: 2 },
@@ -785,7 +750,7 @@ describe('server media preparation', () => {
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
     const children = await childrenOf({ owner, sourceId });
     const [firstChild] = children;
-    const [box] = await queryBrain({ owner, sql: 'SELECT slug, restricted FROM boxes WHERE id = ?', params: [Number(firstChild?.boxId)] });
+    const box = await withBrainPorts({ owner, work: ({ sources }) => sources.boxOf({ boxId: Number(firstChild?.boxId) }) });
     expect(children).toHaveLength(2);
     expect(box).toMatchObject({ slug: CLIENT.slug, restricted: 1 });
     expect(children.every(({ boxId }) => boxId === children[0]?.boxId)).toBe(true);
@@ -806,7 +771,10 @@ describe('server media preparation', () => {
     const childIds = (await childrenOf({ owner, sourceId })).map(({ id }) => String(id));
     expect(childIds).toHaveLength(2);
     expect(toolError(await callTool({ token, name: Tool.Forget, args: { sourceId } }))).toBeNull();
-    const remaining = await queryBrain({ owner, sql: 'SELECT id FROM sources WHERE id IN (?, ?, ?)', params: [sourceId, ...childIds] });
+    const remaining = await withBrainPorts({
+      owner,
+      work: ({ sources }) => sources.existingSourceIds({ sourceIds: [sourceId, ...childIds] }),
+    });
     expect(remaining).toEqual([]);
   });
 
@@ -888,7 +856,7 @@ describe('server media preparation', () => {
     const videoSource = await importLinked({ owner, token, externalReference: 'video', media: [video] });
     const heicSource = await importLinked({ owner, token, externalReference: 'heic', media: [heic] });
     const largeSource = await importLinked({ owner, token, externalReference: 'large', media: ['a'.repeat(64)] });
-    await runSlice({ owner, port: unavailablePreparationOf() });
+    await runSlice({ owner, port: testPortsOf().unavailablePreparation });
     expect(await jobOf({ owner, sourceId: videoSource, sha256: video })).toMatchObject({
       status: MediaJobStatus.Unsupported,
       lastError: MEDIA_PREPARATION_UNAVAILABLE_REASON,
@@ -905,7 +873,7 @@ describe('server media preparation', () => {
     const scanBytes = new TextEncoder().encode('scanned pdf without preparer');
     const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: scanBytes });
     const sourceId = await importLinked({ owner, token, externalReference: 'scan-no-preparer', media: [scan] });
-    await runSlice({ owner, port: unavailablePreparationOf(), extractor: noTextExtractor() });
+    await runSlice({ owner, port: testPortsOf().unavailablePreparation, extractor: noTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).toMatchObject({ status: MediaJobStatus.Failed });
     expect(await preparationOf({ owner, sha256: shaOf({ bytes: scanBytes }) })).toBeUndefined();
   });
@@ -964,7 +932,7 @@ describe('media preparation batches', () => {
         await runPreparation({
           repositories: { ...repositories, unitOfWork: recordingUnitOfWork },
           environment: {
-            port: unavailablePreparationOf(),
+            port: testPortsOf().unavailablePreparation,
             ownerId: owner.ownerId,
             readRange: async () => {
               throw new Error('a done preparation reads no range');
@@ -1014,7 +982,7 @@ describe('attach_media with renditionOf', () => {
     const { owner, token } = await setupOwner();
     const original = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned') });
     const sourceId = await importLinked({ owner, token, externalReference: 'failed-scan', media: [original] });
-    await runSlice({ owner, port: unavailablePreparationOf(), extractor: noTextExtractor() });
+    await runSlice({ owner, port: testPortsOf().unavailablePreparation, extractor: noTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: original })).toMatchObject({ status: MediaJobStatus.Failed });
     const page = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('page one') });
     await attach({ token, attachment: { externalReference: 'failed-scan', sha256s: [page], renditionOf: original } });
@@ -1035,7 +1003,7 @@ describe('attach_media with renditionOf', () => {
       await attach({ token, attachment: { externalReference: 'refusals', sha256s: [frame], renditionOf: frame } }),
     ) as { results: { outcome: string; reason: string | null }[] };
     expect(itself.results).toEqual([expect.objectContaining({ outcome: 'error', reason: MEDIA_RENDITION_OF_ORIGINAL_REASON })]);
-    expect(await queryBrain({ owner, sql: 'SELECT COUNT(*) AS total FROM media_renditions', params: [] })).toEqual([{ total: 0 }]);
+    expect(await withBrainPorts({ owner, work: ({ tables }) => tables.countRows({ table: BrainTable.MediaRenditions }) })).toBe(0);
   });
 
   it('refuses a rendition whose type the media preparer never makes', async () => {
@@ -1094,7 +1062,7 @@ describe('attach_media with renditionOf', () => {
 });
 
 describe('extraction_status preparesMedia', () => {
-  function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
+  function handlerOf({ preparesMedia, repositories }: { preparesMedia: boolean; repositories: TestRepositories }) {
     const handlers = new Map<
       string,
       (args: {
@@ -1109,13 +1077,12 @@ describe('extraction_status preparesMedia', () => {
     registerOwnerMediaTools({
       server,
       context: {
-        database,
-        notImportedRepository: sqlNotImportedRepository({ database }),
-        mediaJobRepository: sqlMediaJobRepository({ database }),
-        mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
-        edgeJobs: sqlEdgeJobRepository({ database }),
-        crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
-        edgeSources: sqlEdgeSourceCatalog({ database }),
+        notImportedRepository: repositories.notImportedRepository,
+        mediaJobRepository: repositories.mediaJobRepository,
+        mediaPreparationRepository: repositories.mediaPreparationRepository,
+        edgeJobs: repositories.edgeJobs,
+        crossBoxCountRepository: repositories.crossBoxCountRepository,
+        edgeSources: repositories.edgeSources,
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
@@ -1133,10 +1100,10 @@ describe('extraction_status preparesMedia', () => {
     const owner = await createOwner();
     const text = await withBrain({
       owner,
-      work: async (database) =>
+      work: async (_database, _storage, repositories) =>
         String(
           (
-            await handlerOf({ preparesMedia, database })({
+            await handlerOf({ preparesMedia, repositories })({
               offset: 0,
               awaitingOffset: 0,
               pendingOffset: 0,

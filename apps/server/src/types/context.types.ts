@@ -45,7 +45,6 @@ import {
   type RestoreRepository,
   type SpendCap,
   type SpendLedger,
-  type SqlDatabase,
   type BoxRepository,
   type EmbeddingBackfill,
   type LexicalIndex,
@@ -60,7 +59,6 @@ export type VerificationFlight = { isRunning: boolean };
 export type RoleContext = {
   scope: GrantScope;
   clientId: string;
-  database: SqlDatabase;
   boxRepository: BoxRepository;
   sourceVerifier: Verifier;
   ownerLanguage: OwnerLanguage;
