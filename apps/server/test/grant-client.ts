@@ -1,12 +1,6 @@
 import { testEnvironment } from './adapters/test-worker';
 import { testPortsOf } from './test-ports';
-import {
-  DEFAULT_IGNORED_CHUNK_KINDS,
-  DEFAULT_OWNER_EDGE_CEILING,
-  DEFAULT_RELATIONSHIP_REVIEW,
-  systemClock,
-  type AgentRole,
-} from '@akasha/core';
+import { DEFAULT_IGNORED_CHUNK_KINDS, DEFAULT_OWNER_EDGE_CEILING, DEFAULT_RELATIONSHIP_REVIEW, type AgentRole } from '@akasha/core';
 import { PROTOCOL_HEADERS, readProtocolBody, RESOURCE_ADDRESS, type ProtocolResponse } from './client';
 import { TEST_USER_LOCALE, type TestOwner } from './owners';
 import { testRandom } from './system-random';
@@ -36,7 +30,6 @@ export async function callToolWithGrant({
     ownerId: owner.ownerId,
     grantId: crypto.randomUUID(),
     origin: new URL(testEnvironment.PUBLIC_ORIGIN).origin,
-    clock: systemClock,
   });
   const grant = { role, clientId: GRANT_CLIENT_ID, allowedBoxes, isSetupNeeded: false };
   const response = await brain.serveMcp({

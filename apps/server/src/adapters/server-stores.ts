@@ -30,7 +30,6 @@ export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStores {
     }),
     accountCapabilityOf: ({ ownerId, oauth, clock }) =>
       new AccountCapability({ ownerId, directory: directoryStore, connectionSelections, oauth, clock }),
-    connectionCapabilityOf: ({ ownerId, grantId, origin, clock }) =>
-      new ConnectionCapability({ ownerId, grantId, connectionSelections, origin, clock }),
+    connectionCapabilityOf: ({ ownerId, grantId, origin }) => new ConnectionCapability({ ownerId, grantId, connectionSelections, origin }),
   };
 }

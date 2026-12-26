@@ -71,7 +71,6 @@ export async function openBrain({
     ownerId,
     grantId: issued.grantId,
     origin: new URL(publicOrigin).origin,
-    clock,
   });
   return {
     brain: brainOf({ ownerId }),

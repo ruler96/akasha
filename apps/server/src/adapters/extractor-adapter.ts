@@ -39,7 +39,7 @@ import {
 } from '../constants';
 import { z } from 'zod';
 import { VisionFinishReason } from '../enums';
-import { htmlTextOf } from '../html-text';
+import { htmlTextOf } from './html-text-adapter';
 
 const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const TRANSCRIPT_SCHEMA = z.object({ text: z.string().optional() });
