@@ -14,7 +14,7 @@ export type StoredEntity = { id: number; kind: string; domain: string; sensitivi
 
 export type EntityAudit = { actor: string; detail: string };
 
-export type StoredEdge = { status: string; relation: string };
+export type StoredEdgeStatus = { status: string; relation: string };
 
 export type IntakeInspectionPort = {
   factsOfPredicate({ predicate }: { predicate: string }): Promise<StoredFact[]>;
@@ -26,7 +26,7 @@ export type IntakeInspectionPort = {
   seededFactCount({ sourceId, boxId }: { sourceId: string; boxId: number }): Promise<number>;
   commitmentsOfSource({ sourceId }: { sourceId: string }): Promise<StoredCommitment[]>;
   evidenceDatesOfSource({ sourceId }: { sourceId: string }): Promise<{ date: string }[]>;
-  edges(): Promise<StoredEdge[]>;
+  edges(): Promise<StoredEdgeStatus[]>;
   entityIdsNamed({ name, domain }: { name: string; domain: string }): Promise<{ id: number }[]>;
   entitiesNamed({ name }: { name: string }): Promise<StoredEntity[]>;
   entityDomainsNamed({ name }: { name: string }): Promise<{ domain: string }[]>;

@@ -1,13 +1,25 @@
 import { testEnvironment } from './adapters/test-worker';
 import { PasskeyRevocation } from '../src/capabilities';
+import { type OwnerRecord } from '../src/types/directory.types';
+import { revokeConnectionOf, revokePasskeyOf } from '../src/owner-tools';
 import { serverPortsOf } from '../src/index';
-import { AgentRole, FactStatus, HTTP_UNAUTHORIZED_STATUS_CODE, Tool, systemClock, type OAuthProviderPort } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  FactStatus,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  LocaleSource,
+  Tool,
+  systemClock,
+  type OAuthGrant,
+  type OAuthProviderPort,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
 import {
   callProtocol,
   callTool,
-  type IssuedToken,
+  type IssuedTokenResponse,
   listTools,
   oauthPort,
   obtainToken,
@@ -16,7 +28,7 @@ import {
   toolError,
   toolText,
 } from './client';
-import { queryBrain } from './adapters/brain';
+import { factInspectionOf } from './adapters/fact-inspection';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner } from './owners';
 import { SOURCES } from './seed';
@@ -60,6 +72,17 @@ async function connectionsOf({ token }: { token: string }): Promise<Connection[]
   return toolContent(await callTool({ token, name: Tool.ListConnections, args: {} })) as Connection[];
 }
 
+async function directoryOwnerOf({ ownerId }: { ownerId: string }): Promise<OwnerRecord> {
+  const owner = await serverPortsOf({ env: testEnvironment }).stores.directory.findOwner({ ownerId });
+  if (owner === null) throw new Error('Owner missing');
+  return owner;
+}
+
+async function directoryPasskeyCountOf({ ownerId }: { ownerId: string }): Promise<number> {
+  const passkeys = await serverPortsOf({ env: testEnvironment }).stores.directory.listPasskeys({ ownerId });
+  return passkeys.length;
+}
+
 describe('owner-only tools', () => {
   it('list the owner tools only for the owner role', async () => {
     const owner = await ownerToken();
@@ -98,16 +121,9 @@ describe('forget and correct_fact', () => {
       expect(JSON.stringify(forgotten)).toContain('not found');
       expect(JSON.stringify(corrected)).toContain('not found');
     }
-    const sources = await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT id FROM sources WHERE id = ?',
-      params: [SOURCES.rafaelWork.id],
-    });
-    const facts = await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT valid_to AS validTo FROM facts_unified WHERE id = 1',
-      params: [],
-    });
+    const inspection = factInspectionOf({ owner: primaryOwner() });
+    const sources = await inspection.sourcesWithId({ sourceId: SOURCES.rafaelWork.id });
+    const facts = await inspection.factValidTo({ factId: 1 });
     expect(sources).toHaveLength(1);
     expect(facts).toEqual([{ validTo: null }]);
   });
@@ -121,7 +137,7 @@ describe('review_fact', () => {
       const reviewed = await callTool({ token, name: Tool.ReviewFact, args: { factId: 1, verdict: FactStatus.Rejected } });
       expect(JSON.stringify(reviewed)).toContain('not found');
     }
-    const facts = await queryBrain({ owner: primaryOwner(), sql: 'SELECT status FROM facts_unified WHERE id = 1', params: [] });
+    const facts = await factInspectionOf({ owner: primaryOwner() }).factStatus({ factId: 1 });
     expect(facts).toEqual([{ status: FactStatus.Accepted }]);
   });
 });
@@ -267,10 +283,7 @@ describe('list_passkeys and revoke_passkey', () => {
     });
     expect(toolError(foreign)).toBe('Passkey not found');
     expect(toolError(unknown)).toBe('Passkey not found');
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
-      .bind(other.ownerId)
-      .first<{ total: number }>();
-    expect(row?.total).toBe(1);
+    expect(await directoryPasskeyCountOf({ ownerId: other.ownerId })).toBe(1);
   });
 
   it('refuses a prefix shorter than the listed one', async () => {
@@ -282,10 +295,7 @@ describe('list_passkeys and revoke_passkey', () => {
 
 describe('revoke_passkey when the grants cannot be revoked', () => {
   async function passkeyCount({ ownerId }: { ownerId: string }): Promise<number> {
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
-      .bind(ownerId)
-      .first<{ total: number }>();
-    return row === null ? 0 : row.total;
+    return directoryPasskeyCountOf({ ownerId });
   }
 
   it('keeps the passkey, so the same call works again once revoking works', async () => {
@@ -301,14 +311,14 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       oauth: failingOauth,
       clock: systemClock,
     });
-    await expect(broken.revokePasskey({ credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
+    await expect(revokePasskeyOf({ account: broken, credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
     const working = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth,
       clock: systemClock,
     });
-    expect(await working.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await revokePasskeyOf({ account: working, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
   });
 
@@ -317,7 +327,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { owner: added } = await enroll({ token, flaws: {} });
     const oauth = oauthPort();
-    const lateSessions: IssuedToken[] = [];
+    const lateSessions: IssuedTokenResponse[] = [];
     const racingOauth: OAuthProviderPort = {
       ...oauth,
       listUserGrants: async (listing) => {
@@ -332,7 +342,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       clock: systemClock,
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(lateSessions).toHaveLength(1);
     const statuses = await Promise.all(
       lateSessions.map(async (late) => (await callProtocol({ token: late.access_token, method: 'tools/list', params: {} })).status),
@@ -353,7 +363,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       clock: systemClock,
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect((await callProtocol({ token: before.access_token, method: 'tools/list', params: {} })).status).toBe(401);
     const refreshed = await refreshToken({ clientId: before.clientId, refreshToken: before.refresh_token });
     const { access_token: refreshedAccess } = await refreshed.json<{ access_token: string }>();
@@ -371,11 +381,8 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       clock: systemClock,
     });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT sessions_valid_after FROM owners WHERE id = ?')
-      .bind(owner.ownerId)
-      .first<{ sessions_valid_after: string | null }>();
-    expect(row).toEqual({ sessions_valid_after: null });
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
+    expect((await directoryOwnerOf({ ownerId: owner.ownerId })).sessionsValidAfter).toBeNull();
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 
@@ -389,7 +396,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       clock: systemClock,
     });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 });
@@ -403,12 +410,12 @@ describe('set_user_locale', () => {
       args: { locale: 'en-gb', timeZone: 'Europe/London' },
     });
     expect(toolContent(response)).toEqual({ locale: 'en-GB', timeZone: 'Europe/London' });
-    const row = await testEnvironment.DIRECTORY.prepare(
-      'SELECT locale, locale_source, time_zone, time_zone_source FROM owners WHERE id = ?',
-    )
-      .bind(primaryOwner().ownerId)
-      .first();
-    expect(row).toEqual({ locale: 'en-GB', locale_source: 'owner_set', time_zone: 'Europe/London', time_zone_source: 'owner_set' });
+    expect((await directoryOwnerOf({ ownerId: primaryOwner().ownerId })).userLocale).toEqual({
+      locale: 'en-GB',
+      localeSource: LocaleSource.OwnerSet,
+      timeZone: 'Europe/London',
+      timeZoneSource: LocaleSource.OwnerSet,
+    });
   });
 
   it('is returned by status, so the command line reads the same owner values', async () => {
@@ -463,10 +470,7 @@ describe('set_edge_extraction_ceiling', () => {
     const owner = await ownerToken();
     const response = await callTool({ token: owner.accessToken, name: Tool.SetEdgeExtractionCeiling, args: { ceiling: 'secret' } });
     expect(toolContent(response)).toEqual({ ceiling: 'secret' });
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?')
-      .bind(primaryOwner().ownerId)
-      .first();
-    expect(row).toEqual({ edge_ceiling: 'secret' });
+    expect((await directoryOwnerOf({ ownerId: primaryOwner().ownerId })).edgeCeiling).toBe('secret');
     const status = toolContent(await callTool({ token: owner.accessToken, name: Tool.Status, args: {} })) as {
       edgeExtractionCeiling: string;
     };
@@ -481,9 +485,67 @@ describe('set_edge_extraction_ceiling', () => {
     const owner = await ownerToken();
     const response = await callTool({ token: owner.accessToken, name: Tool.SetEdgeExtractionCeiling, args: { ceiling: 'top-secret' } });
     expect(toolError(response)).not.toBeNull();
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?')
-      .bind(primaryOwner().ownerId)
-      .first();
-    expect(row).toEqual({ edge_ceiling: 'personal' });
+    expect((await directoryOwnerOf({ ownerId: primaryOwner().ownerId })).edgeCeiling).toBe('personal');
+  });
+});
+
+describe('revoke_connection order of the provider revoke and the selection delete', () => {
+  it('keeps the box selection when the provider refuses the revoke, and deletes it once the revoke succeeds', async () => {
+    const existing = await createOwner();
+    const token = await obtainToken({ owner: existing, role: AgentRole.Owner });
+    const [connection] = await connectionsOf({ token: token.access_token });
+    if (connection === undefined) throw new Error('the owner has no connection');
+    const stores = serverPortsOf({ env: testEnvironment }).stores;
+    await stores.connectionSelections.saveSelection({
+      grantId: connection.grantId,
+      ownerId: existing.ownerId,
+      selection: { mode: ConnectionBoxMode.Selected, boxes: [] },
+      at: new Date().toISOString(),
+    });
+    const oauth = oauthPort();
+    const failingOauth: OAuthProviderPort = { ...oauth, revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)) };
+    const refused = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
+      ownerId: existing.ownerId,
+      oauth: failingOauth,
+      clock: systemClock,
+    });
+    await expect(revokeConnectionOf({ account: refused, grantId: connection.grantId })).rejects.toThrow(REVOKE_FAILURE);
+    expect(await stores.connectionSelections.findSelection({ grantId: connection.grantId })).not.toBeNull();
+    const working = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
+      ownerId: existing.ownerId,
+      oauth,
+      clock: systemClock,
+    });
+    expect(await revokeConnectionOf({ account: working, grantId: connection.grantId })).toBe(true);
+    expect(await stores.connectionSelections.findSelection({ grantId: connection.grantId })).toBeNull();
+  });
+});
+
+describe('revoke_passkey when the second revoke pass fails after the passkey is deleted', () => {
+  it('leaves the passkey deleted, fails the call, and answers the retry as not found', async () => {
+    const existing = await createOwner();
+    const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
+    const { owner: added } = await enroll({ token, flaws: {} });
+    const oauth = oauthPort();
+    const staleGrant: OAuthGrant = { id: 'grant-listed-twice', clientId: 'client-listed-twice', metadata: {}, createdAt: 0 };
+    let revokeCalls = 0;
+    const secondPassFailingOauth: OAuthProviderPort = {
+      ...oauth,
+      listUserGrants: async () => ({ items: [staleGrant] }),
+      revokeGrant: async () => {
+        revokeCalls += 1;
+        if (revokeCalls > 1) throw new Error(REVOKE_FAILURE);
+      },
+    };
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
+      ownerId: existing.ownerId,
+      oauth: secondPassFailingOauth,
+      clock: systemClock,
+    });
+    const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    await expect(revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
+    expect(revokeCalls).toBe(2);
+    expect(await directoryPasskeyCountOf({ ownerId: existing.ownerId })).toBe(1);
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.NotFound);
   });
 });

@@ -1,4 +1,4 @@
-import { type Clock, type OAuthProviderPort, type Random, type TimingSafeComparer } from '@akasha/core';
+import { type Clock, type OAuthProviderPort, type Random, type RecordDigestPort, type TimingSafeComparer } from '@akasha/core';
 import { type ServerPorts } from './server-ports.types';
 
 export type OAuthRouteInput = { request: Request; oauth: OAuthProviderPort; props: unknown };
@@ -16,4 +16,10 @@ export type OAuthServer = {
   serve: (request: Request, executionContext: ExecutionContext) => Promise<Response>;
 };
 
-export type RouteContext = { ports: ServerPorts; clock: Clock; random: Random; timingSafeComparer: TimingSafeComparer };
+export type RouteContext = {
+  ports: ServerPorts;
+  clock: Clock;
+  random: Random;
+  timingSafeComparer: TimingSafeComparer;
+  digest: RecordDigestPort;
+};
