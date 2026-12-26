@@ -57,6 +57,8 @@ import {
   typeFileViolationsOf,
   httpStatusConstantViolationsOf,
   localTypeFileViolationsOf,
+  duplicatedTypeNameKeysOf,
+  duplicateTypeNameViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
@@ -3665,6 +3667,44 @@ describe('local type file rule', () => {
 
   it('exempts a test file', () => {
     expect(countedOf({ file: 'libs/core/src/planted.test.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+});
+
+describe('duplicate type name rule', () => {
+  const countedOf = ({ sources, file }: { sources: { file: string; text: string }[]; file: string }): number => {
+    const source = sources.find((candidate) => candidate.file === file);
+    if (source === undefined) throw new Error(`no source for ${file}`);
+    return duplicateTypeNameViolationsOf({ file, text: source.text, duplicatedKeys: duplicatedTypeNameKeysOf({ sources }) }).length;
+  };
+
+  it('counts a type name that another file of the same package also exports, in each declaring file', () => {
+    const sources = [
+      { file: 'apps/planted/src/a.ts', text: 'export type Planted = { id: string };' },
+      { file: 'apps/planted/src/b.ts', text: 'export interface Planted { id: string }' },
+    ];
+    expect(countedOf({ sources, file: 'apps/planted/src/a.ts' })).toBe(1);
+    expect(countedOf({ sources, file: 'apps/planted/src/b.ts' })).toBe(1);
+  });
+
+  it('does not count the same name in another package', () => {
+    const sources = [
+      { file: 'apps/planted/src/a.ts', text: 'export type Planted = { id: string };' },
+      { file: 'libs/planted/src/b.ts', text: 'export type Planted = { id: string };' },
+    ];
+    expect(countedOf({ sources, file: 'apps/planted/src/a.ts' })).toBe(0);
+  });
+
+  it('does not count a name exported once', () => {
+    const sources = [{ file: 'apps/planted/src/a.ts', text: 'export type Planted = { id: string };' }];
+    expect(countedOf({ sources, file: 'apps/planted/src/a.ts' })).toBe(0);
+  });
+
+  it('counts a duplicate in a test file too, the same as type-file', () => {
+    const sources = [
+      { file: 'apps/planted/src/a.ts', text: 'export type Planted = { id: string };' },
+      { file: 'apps/planted/test/a.test.ts', text: 'export type Planted = { id: string };' },
+    ];
+    expect(countedOf({ sources, file: 'apps/planted/test/a.test.ts' })).toBe(1);
   });
 });
 

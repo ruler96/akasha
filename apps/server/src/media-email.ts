@@ -8,13 +8,13 @@ import {
   type ExtractedText,
   type ParsedEmail,
   type WriteOperation,
+  type RecordDigestPort,
 } from '@akasha/core';
 import { type HtmlTextPort } from './html-text-port';
 import { linkAttachmentOperationsOf } from './media-attachments';
 import { MEDIA_EMAIL_BLOCK_SEPARATOR, MEDIA_EMAIL_HEADER_LABELS, MEDIA_EMAIL_TEXT_MIME, MEDIA_HTML_MIMES } from './constants';
 import { type RoleContext } from './types/context.types';
 import { type WriteMedia } from './types/media-preparation-runner.types';
-import { bytesSha256Hex } from './sha256-hex';
 import type { EmailAttachmentRepositories } from './types/media-email.types';
 
 function headerLinesOf({ email }: { email: ParsedEmail }): string[] {
@@ -49,18 +49,20 @@ export async function linkEmailAttachmentsOf({
   parts,
   writeMedia,
   at,
+  digest,
 }: {
   repositories: EmailAttachmentRepositories;
   job: DueMediaJob;
   parts: EmailPart[];
   writeMedia: WriteMedia;
   at: string;
+  digest: RecordDigestPort;
 }): Promise<void> {
   const attachments = await Promise.all(
     parts
       .filter((part) => part.isAttachment)
       .map(async (part) => {
-        const sha256 = await bytesSha256Hex({ bytes: part.bytes });
+        const sha256 = await digest.digestOfBytes({ bytes: new Uint8Array(part.bytes) });
         await writeMedia({ sha256, mime: part.mime, bytes: part.bytes });
         return { sha256, mime: part.mime, size: part.bytes.byteLength };
       }),

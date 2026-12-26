@@ -54,6 +54,7 @@ export enum Rule {
   TypeFile = 'type-file',
   LocalTypeFile = 'local-type-file',
   HttpStatusConstant = 'http-status-constant',
+  DuplicateTypeName = 'duplicate-type-name',
   AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
   Locale = 'locale',
@@ -2277,6 +2278,35 @@ function isTypeOwnerFile({ file }: { file: string }): boolean {
   return file.endsWith(TYPES_FILE_SUFFIX) || file.endsWith(PORT_FILE_SUFFIX) || file.endsWith(DECLARATION_FILE_SUFFIX);
 }
 
+const DUPLICATE_TYPE_NAME_DETAIL = 'type name also exported from another file of the same package; keep one declaration and import it';
+
+function typeNameKeyOf({ file, name }: { file: string; name: string }): string {
+  return `${packageDirOf({ file })}:${name}`;
+}
+
+export function duplicatedTypeNameKeysOf({ sources }: { sources: { file: string; text: string }[] }): string[] {
+  const declarations = sources.flatMap(({ file, text }) =>
+    namesMatchedBy({ text, pattern: EXPORTED_TYPE_NAME_PATTERN }).map((name) => ({ file, key: typeNameKeyOf({ file, name }) })),
+  );
+  return declarations
+    .filter(({ file, key }) => declarations.some((other) => other.key === key && other.file !== file))
+    .map(({ key }) => key);
+}
+
+export function duplicateTypeNameViolationsOf({
+  file,
+  text,
+  duplicatedKeys,
+}: {
+  file: string;
+  text: string;
+  duplicatedKeys: string[];
+}): Violation[] {
+  return namesMatchedBy({ text, pattern: EXPORTED_TYPE_NAME_PATTERN })
+    .filter((name) => duplicatedKeys.includes(typeNameKeyOf({ file, name })))
+    .map(() => ({ file, rule: Rule.DuplicateTypeName, detail: DUPLICATE_TYPE_NAME_DETAIL }));
+}
+
 const RECORD_TYPE_NAME = 'Record';
 const LOCAL_TYPE_DETAIL = 'data type declared outside a types folder; move it to a types file';
 
@@ -2543,6 +2573,7 @@ export function checkRepository({ root }: { root: string }): Report {
     text: readFileSync(join(root, file), 'utf8'),
   }));
   const portNames = portNamesOf({ sources });
+  const duplicatedTypeKeys = duplicatedTypeNameKeysOf({ sources: sources.filter(({ file }) => SOURCE_PATTERN.test(file)) });
   const domainPortNames = domainPortNamesOf({ sources });
   const portTypeNames = sources.filter(({ file }) => file.startsWith('libs/')).flatMap(({ text }) => exportedTypeNamesOf({ text }));
   const systemNames = portSystemNamesOf({ sources });
@@ -2585,6 +2616,7 @@ export function checkRepository({ root }: { root: string }): Report {
           packageDirs,
           runtimeAllowed,
           portNames,
+          duplicatedTypeKeys,
           systemNames,
           adapterDirectories,
           domainPortNames,
@@ -2627,6 +2659,7 @@ function typeScriptViolationsOf({
   packageDirs,
   runtimeAllowed,
   portNames,
+  duplicatedTypeKeys,
   systemNames,
   adapterDirectories,
   domainPortNames,
@@ -2642,6 +2675,7 @@ function typeScriptViolationsOf({
   packageDirs: Record<string, string>;
   runtimeAllowed: string[];
   portNames: string[];
+  duplicatedTypeKeys: string[];
   systemNames: string[];
   adapterDirectories: string[];
   domainPortNames: string[];
@@ -2686,6 +2720,7 @@ function typeScriptViolationsOf({
     ...typeFileViolationsOf({ file, text }),
     ...localTypeFileViolationsOf({ file, text }),
     ...httpStatusConstantViolationsOf({ file, text }),
+    ...duplicateTypeNameViolationsOf({ file, text, duplicatedKeys: duplicatedTypeKeys }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),
     ...userTextViolationsOf({ file, text }),

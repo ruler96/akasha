@@ -1,20 +1,16 @@
 import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent } from './client';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
+import type { AuditTestPort } from './audit-test-port';
 import { primaryOwner } from './owners';
 
-type Row = Record<string, unknown>;
-
-async function firstRow({ sql }: { sql: string }): Promise<Row> {
-  const [row] = await queryBrain({ owner: primaryOwner(), sql, params: [] });
-  if (row === undefined) throw new Error('Query without rows');
-  return row;
+function auditsOf<Result>({ work }: { work: (audits: AuditTestPort) => Promise<Result> }): Promise<Result> {
+  return withBrainPorts({ owner: primaryOwner(), work: ({ audits }) => work(audits) });
 }
 
-async function countReads(): Promise<number> {
-  const row = await firstRow({ sql: 'SELECT COUNT(*) AS total FROM read_audit' });
-  return row.total as number;
+function countReads(): Promise<number> {
+  return auditsOf({ work: (audits) => audits.readAuditCount() });
 }
 
 describe('read audit', () => {
@@ -25,7 +21,7 @@ describe('read audit', () => {
       content: toolContent(await callTool({ token: token.access_token, name: Tool.Search, args: { terms: ['Rafael'] } })),
     });
     expect(await countReads()).toBe(before + 1);
-    const last = await firstRow({ sql: 'SELECT role, client_id AS clientId, tool, count FROM read_audit ORDER BY id DESC LIMIT 1' });
+    const last = await auditsOf({ work: (audits) => audits.lastReadAudit() });
     expect(last).toEqual({ role: AgentRole.Mentor, clientId: token.clientId, tool: Tool.Search, count: result.length });
   });
 
@@ -36,7 +32,7 @@ describe('read audit', () => {
       content: toolContent(await callTool({ token: token.access_token, name: Tool.Search, args: { terms: ['nonexistentterm'] } })),
     });
     expect(await countReads()).toBe(before + 1);
-    const last = await firstRow({ sql: 'SELECT count FROM read_audit ORDER BY id DESC LIMIT 1' });
+    const last = await auditsOf({ work: (audits) => audits.lastReadAudit() });
     expect(last.count).toBe(result.length);
   });
 
@@ -47,10 +43,8 @@ describe('read audit', () => {
       name: Tool.Remember,
       args: { ...BASIC_INTAKE, text: 'Audit note', domain: Domain.Home, sensitivity: Sensitivity.Personal },
     });
-    const row = await firstRow({
-      sql: "SELECT actor, action, target_table AS table_name FROM audit WHERE action = 'remember' ORDER BY id DESC LIMIT 1",
-    });
-    expect(row).toEqual({ actor: AgentRole.Mentor, action: Tool.Remember, table_name: 'sources' });
+    const row = await auditsOf({ work: (audits) => audits.lastWriteAuditOfAction({ action: Tool.Remember }) });
+    expect(row).toEqual({ actor: AgentRole.Mentor, action: Tool.Remember, tableName: 'sources' });
   });
 
   it('a read never stores the values of its arguments', async () => {
@@ -59,9 +53,9 @@ describe('read audit', () => {
     await callTool({ token: token.access_token, name: Tool.Search, args: { terms: [secretTerm] } });
     await callTool({ token: token.access_token, name: Tool.Person, args: { name: 'Rafael Lima' } });
     await callTool({ token: token.access_token, name: Tool.Timeline, args: { entity: 'Rafael Lima' } });
-    const columns = await queryBrain({ owner: primaryOwner(), sql: "SELECT name FROM pragma_table_info('read_audit')", params: [] });
-    expect(columns.map((column) => column.name)).not.toContain('arguments');
-    const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT * FROM read_audit', params: [] });
+    const columns = await auditsOf({ work: (audits) => audits.readAuditColumnNames() });
+    expect(columns).not.toContain('arguments');
+    const rows = await auditsOf({ work: (audits) => audits.readAuditRecords() });
     expect(JSON.stringify(rows)).not.toContain(secretTerm);
     expect(JSON.stringify(rows)).not.toContain('Rafael');
     expect(rows.map((row) => row.tool)).toEqual([Tool.Search, Tool.Person, Tool.Timeline]);
@@ -94,11 +88,7 @@ describe('read audit', () => {
       name: Tool.CorrectFact,
       args: { factId: 1, newObject: secretObject, validFrom: '2026-03-01' },
     });
-    const rows = await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT action, target_id AS target, detail FROM audit ORDER BY id',
-      params: [],
-    });
+    const rows = await auditsOf({ work: (audits) => audits.auditSummaries() });
     expect(rows).toEqual([
       { action: Tool.Remember, target: remembered.sourceId, detail: 'entity created by claude-app' },
       { action: Tool.Remember, target: remembered.sourceId, detail: 'note by claude-app' },

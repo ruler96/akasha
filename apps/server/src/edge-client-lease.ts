@@ -5,6 +5,7 @@ import {
   type EdgeJobRepository,
   type LeasedEdgeJob,
   type OwnerEdgeCeiling,
+  type RecordDigestPort,
 } from '@akasha/core';
 import { isJobTextCurrentOf } from './chunk-edge-runner';
 import { type ChunkEdgeSource, type ChunkEdgeSourceReader } from './types/chunk-edge-runner.types';
@@ -52,15 +53,17 @@ export async function leasedSourceOf({
   edgeJobs,
   sources,
   ownerEdgeCeiling,
+  digest,
 }: {
   leased: LeasedEdgeJob;
   at: string;
   edgeJobs: EdgeJobRepository;
   sources: ChunkEdgeSourceReader;
   ownerEdgeCeiling: OwnerEdgeCeiling;
+  digest: RecordDigestPort;
 }): Promise<{ refusal: EdgeClientRefusal } | { source: ChunkEdgeSource }> {
   const source = await sources.readSource({ sourceId: leased.sourceId });
-  if (source === null || !(await isJobTextCurrentOf({ edgeJobs, job: leased, source }))) {
+  if (source === null || !(await isJobTextCurrentOf({ edgeJobs, job: leased, source, digest }))) {
     await edgeJobs.releaseLease({ id: leased.id, at });
     return { refusal: EdgeClientRefusal.SourceNotCurrent };
   }
