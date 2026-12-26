@@ -2,6 +2,8 @@ export const FILE_MODE = 0o600;
 
 export const DIRECTORY_MODE = 0o700;
 
+export const DIGEST_CHUNK_BYTES = 64 * 1024;
+
 import { NotImportedReason } from './not-imported-reason';
 
 export enum ChunkKind {
