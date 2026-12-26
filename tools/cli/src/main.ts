@@ -1,7 +1,7 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
 import { createProcessLock } from './adapters/session-lock-adapter';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
-import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
+import { DEFAULT_LOCALE, MEDIA_PDF_TEXT_CEILING_BYTES, systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { localToolboxOf, mediaPreparerOf, runCommand } from '@akasha/media-preparer';
