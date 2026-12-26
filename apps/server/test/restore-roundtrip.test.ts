@@ -31,8 +31,9 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MEDIA_ROUTE } from '../src/constants';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
-import { serverRecordDigest } from '../src/sha256-hex';
-import { brainOf, queryBrain, withBrain } from './adapters/brain';
+import { fakeRecordDigest } from './fake-record-digest';
+import { brainOf, withBrain, withBrainPorts, type BrainTestPorts } from './adapters/brain';
+import { BrainTable } from './enums';
 import { callProtocol, callTool, listTools, obtainToken, ORIGIN_ADDRESS, toolContent, toolError, type ProtocolResponse } from './client';
 import { defaultBoxIdOf } from './default-boxes';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
@@ -40,7 +41,6 @@ import { createOwner, type TestOwner } from './owners';
 import { testRandom } from './system-random';
 
 type Restored = { restored: number; finished: boolean };
-type Row = Record<string, unknown>;
 
 const WINDOW_SHA256 = 'a'.repeat(64);
 const OTHER_WINDOW_SHA256 = 'b'.repeat(64);
@@ -67,6 +67,7 @@ const EXPORT_PAGE_LIMIT = 7;
 const MISSING_ENTITY_ID = 987654;
 const FLOOR_TEXT = 'Cotas da sociedade e minuta do aditivo';
 const FLOOR_SOURCE_ID = 'legacy-floor-source';
+const LARGE_TEXT_LENGTH = 1000000;
 const NORMALIZED_FIELDS = [
   'boxAId',
   'boxBId',
@@ -251,49 +252,28 @@ async function uploadMedia({ token }: { token: string }): Promise<void> {
   expect(response.ok).toBe(true);
 }
 
-function rowsOf({ owner, sql, params = [] }: { owner: TestOwner; sql: string; params?: (string | number)[] }): Promise<Row[]> {
-  return queryBrain({ owner, sql, params });
+function inspectBrain<Result>({ owner, work }: { owner: TestOwner; work: (ports: BrainTestPorts) => Promise<Result> }): Promise<Result> {
+  return withBrainPorts({ owner, work });
 }
 
-async function idOf({ owner, sql, params = [] }: { owner: TestOwner; sql: string; params?: (string | number)[] }): Promise<number> {
-  const [row] = await rowsOf({ owner, sql, params });
-  expect(row).toBeDefined();
-  return Number(Object.values(row as Row)[0]);
+function countOf({ owner, table }: { owner: TestOwner; table: BrainTable }): Promise<number> {
+  return inspectBrain({ owner, work: ({ tables }) => tables.countRows({ table }) });
+}
+
+async function sourceIdOf({ owner, externalReference }: { owner: TestOwner; externalReference: string }): Promise<string> {
+  const sourceId = await inspectBrain({ owner, work: ({ restoreInspection }) => restoreInspection.sourceIdOf({ externalReference }) });
+  if (sourceId === null) throw new Error(`No source for ${externalReference}`);
+  return sourceId;
 }
 
 async function seedExtras({ owner }: { owner: TestOwner }): Promise<void> {
-  await withBrain({
+  await withBrainPorts({
     owner,
-    work: async (database) => {
-      await database.run({ sql: "UPDATE entity_names SET kind = 'company' WHERE name = 'Bruno Lima'", params: [] });
-      await database.run({
-        sql: `INSERT INTO evidence_unified (source_id, kind, quote, entity_id, domain, sensitivity, box_id)
-          SELECT s.id, 'mention', 'Bruno', e.entity_id, s.domain, s.sensitivity, s.box_id FROM sources s JOIN entity_names e ON e.box_id = s.box_id
-          WHERE s.external_reference = 'notion:roadmap' AND s.superseded_by IS NULL AND e.name = 'Bruno Lima'`,
-        params: [],
-      });
-      await database.run({
-        sql: `UPDATE facts_unified SET object_entity_id = (SELECT entity_id FROM entity_names WHERE name = 'Ana Souza' AND box_id = facts_unified.box_id),
-          evidence_id = (SELECT id FROM evidence_unified WHERE source_id = facts_unified.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
-          WHERE predicate = 'works_at'`,
-        params: [],
-      });
-      await database.run({
-        sql: `UPDATE commitments_unified SET evidence_id = (SELECT id FROM evidence_unified WHERE source_id = commitments_unified.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
-          WHERE status = 'open'`,
-        params: [],
-      });
-      await database.run({
-        sql: "UPDATE sources SET occurred_at = '2018-12-31', injection_suspected = 1, divergences = '[\"higher_sensitivity\"]' WHERE external_reference = 'drive:vault'",
-        params: [],
-      });
-      await database.run({
-        sql: "UPDATE enrichment_queue SET status = 'done' WHERE source_id IN (SELECT id FROM sources WHERE title = 'Garden')",
-        params: [],
-      });
-      await sqlUnitOfWork({ database }).commit({
+    work: async ({ repositories, restoreSeeding }) => {
+      await restoreSeeding.applyExtras();
+      await repositories.unitOfWork.commit({
         operations: [
-          sqlIntakeRepository({ database }).insertOperation({
+          repositories.intakeRepository.insertOperation({
             sourceId: FLOOR_SOURCE_ID,
             mediaType: MediaType.Note,
             contentHash: createHash('sha256').update(FLOOR_TEXT).digest('hex'),
@@ -318,36 +298,25 @@ async function seedExtras({ owner }: { owner: TestOwner }): Promise<void> {
 }
 
 async function seedRendition({ owner }: { owner: TestOwner }): Promise<void> {
-  const [source] = await rowsOf({
+  const sourceId = await inspectBrain({
     owner,
-    sql: 'SELECT id FROM sources WHERE external_reference = ? AND superseded_by IS NULL',
-    params: [RENDERED_SOURCE_REFERENCE],
+    work: ({ restoreInspection }) => restoreInspection.currentSourceIdOf({ externalReference: RENDERED_SOURCE_REFERENCE }),
   });
-  const sourceId = String(source?.id);
-  await withBrain({
+  if (sourceId === null) throw new Error('rendered source missing');
+  await inspectBrain({
     owner,
-    work: async (database) => {
-      await database.transaction([
-        {
-          sql: 'INSERT OR IGNORE INTO media (sha256, mime, size, uploaded_at) VALUES (?, ?, ?, ?)',
-          params: [RENDITION_SHA, RENDITION_MIME, RENDITION_BYTES.byteLength, RENDITION_AT],
+    work: ({ restoreSeeding }) =>
+      restoreSeeding.seedRendition({
+        rendition: {
+          sourceId,
+          originalSha256: MEDIA_SHA,
+          originalBytes: BYTES.byteLength,
+          renditionSha256: RENDITION_SHA,
+          renditionMime: RENDITION_MIME,
+          renditionBytes: RENDITION_BYTES.byteLength,
+          at: RENDITION_AT,
         },
-        { sql: 'INSERT INTO source_media (source_id, sha256) VALUES (?, ?)', params: [sourceId, RENDITION_SHA] },
-        {
-          sql: 'INSERT OR IGNORE INTO media_renditions (original_sha256, rendition_sha256) VALUES (?, ?)',
-          params: [MEDIA_SHA, RENDITION_SHA],
-        },
-      ]);
-      await database.run({
-        sql: `INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, last_error, rendered_by, updated_at)
-          VALUES (?, 'done', 0, ?, ?, NULL, 'server', ?)`,
-        params: [MEDIA_SHA, BYTES.byteLength, RENDITION_AT, RENDITION_AT],
-      });
-      await database.run({
-        sql: "UPDATE media_jobs SET status = 'rendered', updated_at = ? WHERE source_id = ? AND sha256 = ?",
-        params: [RENDITION_AT, sourceId, MEDIA_SHA],
-      });
-    },
+      }),
   });
 }
 
@@ -358,99 +327,30 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
   const imported = (await call({ token, name: Tool.ImportSources, args: { items: ITEMS } })) as { counts: Record<string, number> };
   expect(imported.counts).toMatchObject({ created: 5, superseded: 1, error: 0 });
   await call({ token, name: Tool.ArchiveBox, args: { slug: ARCHIVED_BOX.slug } });
-  await withBrain({
+  await inspectBrain({
     owner,
-    work: async (database) => {
-      const clientBox = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [CLIENT_BOX.slug] });
-      const source = await database.first<{ id: string }>({
-        sql: 'SELECT id FROM sources WHERE external_reference = ? AND superseded_by IS NULL',
-        params: [RENDERED_SOURCE_REFERENCE],
-      });
-      await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
-      const clientEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
-      if (clientBox === null || source === null || clientEntity === null) throw new Error('client seed rows missing');
-      await database.run({
-        sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
-          VALUES (?, 0, ?, ?, 0, ?, 'test', 'v1', '2020-01-01T00:00:00.000Z')`,
-        params: [source.id, WINDOW_SHA256, ChunkKind.PersonalNote, ChunkJudgmentStage.Full],
-      });
-      await database.run({
-        sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
-          VALUES (?, 'Ana Souza', 'ana souza', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)`,
-        params: [clientEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
-      });
-      await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
-      const doraEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
-      await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
-      const nunesEntity = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
-      if (doraEntity === null || nunesEntity === null) throw new Error('candidate seed entities missing');
-      await database.transaction([
-        {
-          sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (?, 'Dora Nunes', 'dora nunes', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)",
-          params: [doraEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
+    work: ({ restoreSeeding }) =>
+      restoreSeeding.seedClientRows({
+        rows: {
+          box: CLIENT_BOX,
+          sourceExternalReference: RENDERED_SOURCE_REFERENCE,
+          windowSha256: WINDOW_SHA256,
+          judgmentKind: ChunkKind.PersonalNote,
+          judgmentStage: ChunkJudgmentStage.Full,
         },
-        {
-          sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (?, 'D. Nunes', 'd nunes', ?, ?, '2020-01-01T00:00:00.000Z', ?, ?, ?)",
-          params: [nunesEntity.id, EntityKind.Person, source.id, CLIENT_BOX.domain, CLIENT_BOX.sensitivity, clientBox.id],
-        },
-        {
-          sql: 'INSERT INTO entity_merge_candidates (entity_a_id, box_a_id, entity_b_id, box_b_id, reason, status) VALUES (?, ?, ?, ?, ?, ?)',
-          params: [
-            Math.min(doraEntity.id, nunesEntity.id),
-            clientBox.id,
-            Math.max(doraEntity.id, nunesEntity.id),
-            clientBox.id,
-            CandidateReason.AliasOnly,
-            CandidateStatus.Pending,
-          ],
-        },
-      ]);
-    },
-  });
-  const linked = await withBrain({
-    owner,
-    work: (database) =>
-      database.first<{ entityAId: number; entityBId: number }>({
-        sql: `SELECT work.entity_id AS entityAId, client.entity_id AS entityBId FROM entity_names work JOIN entity_names client ON client.normalized_name = work.normalized_name
-          WHERE work.normalized_name = 'ana souza' AND work.box_id <> client.box_id AND work.entity_id <> client.entity_id ORDER BY work.entity_id LIMIT 1`,
-        params: [],
       }),
   });
+  const linked = await inspectBrain({ owner, work: ({ restoreSeeding }) => restoreSeeding.findLinkablePair() });
   if (linked === null) throw new Error('no pair of entities to link');
-  await withBrain({
-    owner,
-    work: async (database) => {
-      const source = await database.first<{ id: string; box_id: number; domain: string; sensitivity: string }>({
-        sql: "SELECT id, box_id, domain, sensitivity FROM sources WHERE external_reference IS NOT 'tmp:gone' ORDER BY id LIMIT 1",
-        params: [],
-      });
-      if (source === null) throw new Error('link seed source missing');
-      await database.run({
-        sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
-          VALUES (?, ?, ?, NULL, '2026-01-01', NULL, 0.9, 'test', ?, 'quote', ?, ?, ?, ?, ?)`,
-        params: [
-          linked.entityAId,
-          linked.entityBId,
-          RelationKind.Friend,
-          FactStatus.Accepted,
-          source.id,
-          ReviewOrigin.Owner,
-          source.domain,
-          source.sensitivity,
-          source.box_id,
-        ],
-      });
-    },
-  });
+  await inspectBrain({ owner, work: ({ restoreSeeding }) => restoreSeeding.seedFriendEdge({ pair: linked }) });
   await call({ token, name: Tool.LinkIdentity, args: { entityAId: linked.entityAId, entityBId: linked.entityBId } });
-  const accepted = await idOf({
+  const accepted = await inspectBrain({
     owner,
-    sql: "SELECT id FROM facts_unified WHERE predicate = 'role' AND object_text = 'product lead'",
+    work: ({ restoreInspection }) => restoreInspection.factIdByObject({ predicate: 'role', objectText: 'product lead' }),
   });
   await call({ token, name: Tool.CorrectFact, args: { factId: accepted, newObject: 'head of product', validFrom: '2020-01-01' } });
   await seedExtras({ owner });
-  const [gone] = await rowsOf({ owner, sql: "SELECT id FROM sources WHERE external_reference = 'tmp:gone'" });
-  await call({ token, name: Tool.Forget, args: { sourceId: gone?.id } });
+  await call({ token, name: Tool.Forget, args: { sourceId: await sourceIdOf({ owner, externalReference: 'tmp:gone' }) } });
   await seedRendition({ owner });
   const handoff = (await call({
     token,
@@ -477,46 +377,9 @@ async function seedJudgedEdges({ owner }: { owner: TestOwner }): Promise<void> {
     { validFrom: '2026-01-01', windowIndex: 2, windowSha256: WINDOW_SHA256, kind: ChunkKind.Financial },
     { validFrom: '2026-02-01', windowIndex: 3, windowSha256: OTHER_WINDOW_SHA256, kind: ChunkKind.Code },
   ];
-  await withBrain({
+  await inspectBrain({
     owner,
-    work: async (database) => {
-      const source = await database.first<{ id: string; box_id: number; domain: string; sensitivity: string }>({
-        sql: 'SELECT id, box_id, domain, sensitivity FROM sources WHERE external_reference = ? AND superseded_by IS NULL',
-        params: [RENDERED_SOURCE_REFERENCE],
-      });
-      const entities = await database.all<{ id: number }>({ sql: 'SELECT id FROM entities_unified ORDER BY id LIMIT 2', params: [] });
-      const [fromEntity, toEntity] = entities;
-      if (source === null || fromEntity === undefined || toEntity === undefined) throw new Error('judged edge seed rows missing');
-      await database.transaction(
-        judgedEdges.flatMap((judged) => [
-          {
-            sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
-              VALUES (?, ?, ?, NULL, ?, NULL, 0.9, 'test', ?, 'quote', ?, ?, ?, ?, ?)`,
-            params: [
-              fromEntity.id,
-              toEntity.id,
-              RelationKind.Friend,
-              judged.validFrom,
-              FactStatus.Accepted,
-              source.id,
-              ReviewOrigin.Owner,
-              source.domain,
-              source.sensitivity,
-              source.box_id,
-            ],
-          },
-          {
-            sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
-              VALUES (?, ?, ?, ?, 0, ?, 'test', 'v1', '2020-01-01T00:00:00.000Z')`,
-            params: [source.id, judged.windowIndex, judged.windowSha256, judged.kind, ChunkJudgmentStage.Full],
-          },
-          {
-            sql: 'INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256) VALUES ((SELECT MAX(id) FROM edges_unified), ?, ?, ?)',
-            params: [source.id, judged.windowIndex, judged.windowSha256],
-          },
-        ]),
-      );
-    },
+    work: ({ restoreSeeding }) => restoreSeeding.seedJudgedEdges({ sourceExternalReference: RENDERED_SOURCE_REFERENCE, judgedEdges }),
   });
 }
 
@@ -540,7 +403,7 @@ async function restoreAll({
   records: RestoreRecord[];
   batchSize?: number;
 }): Promise<Restored[]> {
-  const batches = await restoreBatchesOf({ records, maxRecords: batchSize, digest: serverRecordDigest });
+  const batches = await restoreBatchesOf({ records, maxRecords: batchSize, digest: fakeRecordDigest });
   return batches.reduce<Promise<Restored[]>>(async (previous, batch, index) => {
     const done = await previous;
     const isLastBatch = index === batches.length - 1;
@@ -612,11 +475,8 @@ describe('restore_records', () => {
     const targetToken = await tokenOf({ owner: target });
     await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
 
-    const originKindsOf = (owner: TestOwner): Promise<Row[]> =>
-      rowsOf({
-        owner,
-        sql: 'SELECT kind, injection_signal AS injectionSignal, COUNT(*) AS total FROM edge_origin_kinds GROUP BY kind, injection_signal ORDER BY kind',
-      });
+    const originKindsOf = (owner: TestOwner) =>
+      inspectBrain({ owner, work: ({ restoreInspection }) => restoreInspection.originKindTotals() });
     const sourceKinds = await originKindsOf(source);
     expect(sourceKinds.map((row) => row.kind)).toEqual(expect.arrayContaining([ChunkKind.Code, ChunkKind.Financial]));
     expect(await originKindsOf(target)).toEqual(sourceKinds);
@@ -646,31 +506,17 @@ describe('restore_records', () => {
     const targetToken = await tokenOf({ owner: target });
     await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
 
-    const redirectsOf = (owner: TestOwner): Promise<Row[]> =>
-      rowsOf({
-        owner,
-        sql: `SELECT r.merge_origin AS mergeOrigin, r.review_state AS reviewState,
-          (SELECT GROUP_CONCAT(name) FROM entity_names WHERE entity_id = r.to_entity_id) AS survivorNames
-          FROM entity_redirects r ORDER BY survivorNames`,
-      });
+    const redirectsOf = (owner: TestOwner) => inspectBrain({ owner, work: ({ restoreInspection }) => restoreInspection.redirectRows() });
     const sourceRedirects = await redirectsOf(source);
     expect(sourceRedirects.length).toBeGreaterThan(0);
     expect(await redirectsOf(target)).toEqual(sourceRedirects);
-    expect(
-      await rowsOf({
-        owner: target,
-        sql: 'SELECT COUNT(*) AS total FROM entity_redirects r JOIN entities_unified e ON e.id = r.from_entity_id',
-      }),
-    ).toEqual([{ total: 0 }]);
+    expect(await inspectBrain({ owner: target, work: ({ restoreInspection }) => restoreInspection.redirectsOfLiveEntities() })).toBe(0);
 
-    const freshAndDead = await withBrain({
+    const freshAndDead = await inspectBrain({
       owner: target,
-      work: async (database) => {
-        const dead = await database.all<{ id: number }>({ sql: 'SELECT from_entity_id AS id FROM entity_redirects', params: [] });
-        await database.run({ sql: "INSERT INTO entities_unified (created_at) VALUES ('2020-01-01T00:00:00.000Z')", params: [] });
-        const fresh = await database.first<{ id: number }>({ sql: 'SELECT MAX(id) AS id FROM entities_unified', params: [] });
-        if (fresh === null) throw new Error('fresh entity missing');
-        return { freshId: fresh.id, deadIds: dead.map((row) => row.id) };
+      work: async ({ restoreInspection, restoreSeeding }) => {
+        const deadIds = await restoreInspection.redirectedEntityIds();
+        return { freshId: await restoreSeeding.createFreshEntity(), deadIds };
       },
     });
     expect(freshAndDead.deadIds).not.toContain(freshAndDead.freshId);
@@ -698,31 +544,27 @@ describe('restore_records', () => {
     });
     expect(withoutIdFields({ value: targetIdentity })).toEqual(withoutIdFields({ value: sourceIdentity }));
 
-    const [redirect] = await rowsOf({
+    const [redirectedEntityId] = await inspectBrain({
       owner: target,
-      sql: "SELECT from_entity_id AS fromEntityId FROM entity_redirects WHERE merge_origin = 'owner_approved'",
+      work: ({ restoreInspection }) => restoreInspection.ownerApprovedRedirectSources(),
     });
-    if (redirect === undefined) throw new Error('restored brain has no owner approved redirect');
-    await withBrain({
+    if (redirectedEntityId === undefined) throw new Error('restored brain has no owner approved redirect');
+    await inspectBrain({
       owner: target,
-      work: (database, _storage, repositories) =>
-        sqlUnitOfWork({ database }).commit({
-          operations: [repositories.unifiedEntityRepository.unmergeOperation({ mergedEntityId: redirect.fromEntityId as number })],
+      work: ({ repositories }) =>
+        repositories.unitOfWork.commit({
+          operations: [repositories.unifiedEntityRepository.unmergeOperation({ mergedEntityId: redirectedEntityId })],
         }),
     });
     expect(
-      await rowsOf({
-        owner: target,
-        sql: "SELECT COUNT(*) AS total FROM entity_redirects WHERE merge_origin = 'owner_approved'",
-      }),
-    ).toEqual([{ total: 0 }]);
+      await inspectBrain({ owner: target, work: ({ restoreInspection }) => restoreInspection.ownerApprovedRedirectSources() }),
+    ).toEqual([]);
     expect(
-      await rowsOf({
+      await inspectBrain({
         owner: target,
-        sql: 'SELECT COUNT(*) AS total FROM entity_names WHERE entity_id = ?',
-        params: [redirect.fromEntityId as number],
+        work: ({ restoreInspection }) => restoreInspection.entityNameTotal({ entityId: redirectedEntityId }),
       }),
-    ).not.toEqual([{ total: 0 }]);
+    ).not.toBe(0);
   });
 
   it('refuses a restore whose merge ledger names an entity that is never restored, and writes nothing', async () => {
@@ -741,7 +583,7 @@ describe('restore_records', () => {
     const batches = await restoreBatchesOf({
       records: restoreRecordsOf({ exported: tampered }),
       maxRecords: BATCH_SIZE,
-      digest: serverRecordDigest,
+      digest: fakeRecordDigest,
     });
     const errors = await batches.reduce<Promise<(string | null)[]>>(async (previous, batch, index) => {
       const done = await previous;
@@ -754,7 +596,7 @@ describe('restore_records', () => {
     }, Promise.resolve([]));
 
     expect(errors.join('\n')).toContain(`entity ${MISSING_ENTITY_ID}`);
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM entities_unified' })).toEqual([{ total: 0 }]);
+    expect(await countOf({ owner: target, table: BrainTable.EntitiesUnified })).toBe(0);
   });
 
   it('restores an export into an empty brain so that a second export is identical but for the remapped ids', async () => {
@@ -822,20 +664,17 @@ describe('restore_records', () => {
       model: 'split-test',
     }));
     await call({ token: sourceToken, name: Tool.ImportSources, args: { items: [split, ...parts] } });
-    const [original] = await rowsOf({ owner: source, sql: "SELECT id FROM sources WHERE external_reference = 'split:whole'" });
-    const originalId = String(original?.id);
-    await withBrain({
+    const originalId = await sourceIdOf({ owner: source, externalReference: 'split:whole' });
+    await inspectBrain({
       owner: source,
-      work: async (database) => {
-        await database.run({
-          sql: "UPDATE sources SET part_of_source_id = ?, part_index = ? WHERE external_reference = 'split:part-1'",
-          params: [originalId, 1],
-        });
-        await database.run({
-          sql: "UPDATE sources SET part_of_source_id = ?, part_index = ? WHERE external_reference = 'split:part-2'",
-          params: [originalId, 2],
-        });
-      },
+      work: ({ restoreSeeding }) =>
+        restoreSeeding.linkSplitParts({
+          parentSourceId: originalId,
+          parts: [
+            { externalReference: 'split:part-1', partIndex: 1 },
+            { externalReference: 'split:part-2', partIndex: 2 },
+          ],
+        }),
     });
 
     const target = await createOwner();
@@ -843,14 +682,11 @@ describe('restore_records', () => {
     const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
     await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported }) });
 
-    const restoredParts = await rowsOf({
-      owner: target,
-      sql: "SELECT part_of_source_id AS parent, part_index AS partIndex FROM sources WHERE external_reference LIKE 'split:part-%' ORDER BY part_index",
-    });
-    const [restoredOriginal] = await rowsOf({ owner: target, sql: "SELECT id FROM sources WHERE external_reference = 'split:whole'" });
+    const restoredParts = await inspectBrain({ owner: target, work: ({ restoreInspection }) => restoreInspection.splitParts() });
+    const restoredOriginalId = await sourceIdOf({ owner: target, externalReference: 'split:whole' });
     expect(restoredParts).toEqual([
-      { parent: restoredOriginal?.id, partIndex: 1 },
-      { parent: restoredOriginal?.id, partIndex: 2 },
+      { parent: restoredOriginalId, partIndex: 1 },
+      { parent: restoredOriginalId, partIndex: 2 },
     ]);
   });
 
@@ -868,15 +704,12 @@ describe('restore_records', () => {
     const targetToken = await tokenOf({ owner: target });
     await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
 
-    const restoredPreparations = await rowsOf({
+    const restoredPreparations = await inspectBrain({
       owner: target,
-      sql: 'SELECT original_sha256 AS originalSha256, status, rendered_by AS renderedBy FROM media_preparations',
+      work: ({ restoreInspection }) => restoreInspection.preparationRows(),
     });
     expect(restoredPreparations).toEqual([{ originalSha256: MEDIA_SHA, status: 'done', renderedBy: 'server' }]);
-    const restoredRenditions = await rowsOf({
-      owner: target,
-      sql: 'SELECT original_sha256 AS originalSha256, rendition_sha256 AS renditionSha256 FROM media_renditions',
-    });
+    const restoredRenditions = await inspectBrain({ owner: target, work: ({ restoreInspection }) => restoreInspection.renditionRows() });
     expect(restoredRenditions).toEqual([{ originalSha256: MEDIA_SHA, renditionSha256: RENDITION_SHA }]);
 
     const calls: string[] = [];
@@ -937,28 +770,28 @@ describe('restore_records', () => {
     const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
     const target = await createOwner();
     await restoreAll({ token: await tokenOf({ owner: target }), records: restoreRecordsOf({ exported: original }) });
-    expect(await rowsOf({ owner: target, sql: "SELECT kind FROM entity_names WHERE name = 'Bruno Lima'" })).toEqual([{ kind: 'company' }]);
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources WHERE superseded_by IS NOT NULL' })).toEqual([
-      { total: 1 },
-    ]);
     expect(
-      await rowsOf({
+      await inspectBrain({ owner: target, work: ({ restoreInspection }) => restoreInspection.entityKindsOf({ name: 'Bruno Lima' }) }),
+    ).toEqual(['company']);
+    expect(await inspectBrain({ owner: target, work: ({ restoreInspection }) => restoreInspection.supersededSourceTotal() })).toBe(1);
+    expect(
+      await inspectBrain({
         owner: target,
-        sql: "SELECT occurred_at AS occurredAt, original_date AS originalDate FROM sources WHERE external_reference = 'drive:vault'",
+        work: ({ restoreInspection }) => restoreInspection.sourceDatesOf({ externalReference: 'drive:vault' }),
       }),
     ).toEqual([{ occurredAt: '2018-12-31', originalDate: '2020-02-02' }]);
     expect(
-      await rowsOf({
+      await inspectBrain({
         owner: target,
-        sql: "SELECT restricted, archived_at IS NOT NULL AS archived FROM boxes WHERE slug IN ('client-alpha', 'old-notes') ORDER BY slug",
+        work: ({ restoreInspection }) => restoreInspection.boxFlagsOf({ slugs: [CLIENT_BOX.slug, ARCHIVED_BOX.slug] }),
       }),
     ).toEqual([
       { restricted: 1, archived: 0 },
       { restricted: 0, archived: 1 },
     ]);
-    expect(await rowsOf({ owner: target, sql: 'SELECT id FROM sources WHERE id = ?', params: [FLOOR_SOURCE_ID] })).toEqual([
-      { id: FLOOR_SOURCE_ID },
-    ]);
+    expect(
+      await inspectBrain({ owner: target, work: ({ sources }) => sources.existingSourceIds({ sourceIds: [FLOOR_SOURCE_ID] }) }),
+    ).toEqual([FLOOR_SOURCE_ID]);
   });
 
   it('rebuilds the search index and leaves no restore state behind', async () => {
@@ -970,15 +803,11 @@ describe('restore_records', () => {
     const targetToken = await tokenOf({ owner: target });
     await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
     const indexOf = ({ owner }: { owner: TestOwner }) =>
-      rowsOf({ owner, sql: 'SELECT text, kind, source_id AS sourceId FROM search_index ORDER BY kind, text' });
+      inspectBrain({ owner, work: ({ restoreInspection }) => restoreInspection.searchIndexRows() });
     expect(await indexOf({ owner: target })).toEqual(await indexOf({ owner: source }));
     expect((await indexOf({ owner: target })).length).toBeGreaterThan(0);
     expect((await indexOf({ owner: target })).some((row) => row.kind === SearchKind.Title)).toBe(true);
-    const leftovers = await rowsOf({
-      owner: target,
-      sql: 'SELECT (SELECT COUNT(*) FROM restore_session) + (SELECT COUNT(*) FROM restore_map) + (SELECT COUNT(*) FROM restore_pending) AS total',
-    });
-    expect(leftovers).toEqual([{ total: 0 }]);
+    expect(await inspectBrain({ owner: target, work: ({ restoreInspection }) => restoreInspection.restoreLeftovers() })).toBe(0);
   });
 
   it('refuses a brain that already has sources, finished restore included', async () => {
@@ -1001,9 +830,7 @@ describe('restore_records', () => {
       args: { records: records.slice(0, 3), format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
     });
     expect(toolError(again)).toContain('empty brain');
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual(
-      await rowsOf({ owner: source, sql: 'SELECT COUNT(*) AS total FROM sources' }),
-    );
+    expect(await countOf({ owner: target, table: BrainTable.Sources })).toBe(await countOf({ owner: source, table: BrainTable.Sources }));
   });
 
   it('restores verbatim without the keyword floor, classification or Jev', async () => {
@@ -1013,10 +840,9 @@ describe('restore_records', () => {
     const records = restoreRecordsOf({ exported: await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT }) });
     const target = await createOwner();
     await restoreAll({ token: await tokenOf({ owner: target }), records });
-    const restored = await rowsOf({
+    const restored = await inspectBrain({
       owner: target,
-      sql: 'SELECT sensitivity, domain FROM sources WHERE id = ?',
-      params: [FLOOR_SOURCE_ID],
+      work: ({ restoreInspection }) => restoreInspection.sourceBoxOf({ sourceId: FLOOR_SOURCE_ID }),
     });
     expect(restored).toEqual([{ sensitivity: Sensitivity.Personal, domain: Domain.Home }]);
   });
@@ -1035,7 +861,7 @@ describe('restore_records', () => {
       args: { records: facts, format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
     });
     expect(toolError(refused)).toContain('not restored yet');
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM facts_unified' })).toEqual([{ total: 0 }]);
+    expect(await countOf({ owner: target, table: BrainTable.FactsUnified })).toBe(0);
   });
 
   it('refuses a restore whose format is malformed or of another version, and writes nothing', async () => {
@@ -1058,7 +884,7 @@ describe('restore_records', () => {
       args: { records: boxes, format: { record: 'format', version: UNSUPPORTED_EXPORT_VERSION }, isLastBatch: false },
     });
     expect(toolError(otherVersion)).toContain(`Export format ${UNSUPPORTED_EXPORT_VERSION} is not supported`);
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([{ total: 0 }]);
+    expect(await countOf({ owner: target, table: BrainTable.Sources })).toBe(0);
   });
 
   it('discards a restore once a batch is refused, refuses a new attempt without restart, and restores everything when restarted', async () => {
@@ -1068,7 +894,7 @@ describe('restore_records', () => {
     const records = restoreRecordsOf({ exported: await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT }) });
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const batches = await restoreBatchesOf({ records, digest: fakeRecordDigest, maxRecords: BATCH_SIZE });
     const [firstBatch] = batches;
     if (firstBatch === undefined) throw new Error('The export has no batch');
     const facts = records.filter((record) => record.record === ExportRecordKind.Fact);
@@ -1092,15 +918,15 @@ describe('restore_records', () => {
       args: { records: firstBatch, format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
     });
     expect(toolError(withoutRestart)).toBe(SESSION_DISCARDED_REPLY);
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM entities_unified' })).toEqual([{ total: 0 }]);
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([{ total: 0 }]);
+    expect(await countOf({ owner: target, table: BrainTable.EntitiesUnified })).toBe(0);
+    expect(await countOf({ owner: target, table: BrainTable.Sources })).toBe(0);
 
     const restarted = await sendSequence({ token: targetToken, batches, restartFirst: true });
     expect(await lastErrorOf({ replies: restarted })).toBeNull();
     expect(restarted.map((reply) => toolError(reply)).every((error) => error === null)).toBe(true);
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([
-      { total: records.filter((record) => record.record === ExportRecordKind.Source).length },
-    ]);
+    expect(await countOf({ owner: target, table: BrainTable.Sources })).toBe(
+      records.filter((record) => record.record === ExportRecordKind.Source).length,
+    );
   });
 
   it('refuses a batch whose format differs from the open restore session', async () => {
@@ -1132,7 +958,7 @@ describe('restore_records', () => {
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
     const withoutTarget = records.filter((record) => !(record.record === ExportRecordKind.Fact && record.id === factIds[0]));
-    const batches = await restoreBatchesOf({ records: withoutTarget, digest: serverRecordDigest });
+    const batches = await restoreBatchesOf({ records: withoutTarget, digest: fakeRecordDigest });
     const closing = await batches.reduce<Promise<string | null>>(async (previous, batch, index) => {
       await previous;
       const response = await callTool({
@@ -1191,7 +1017,7 @@ describe('restore_records', () => {
         }),
       ),
     ).not.toBeNull();
-    expect(await rowsOf({ owner, sql: "SELECT COUNT(*) AS total FROM boxes WHERE slug = 'extra'" })).toEqual([{ total: 0 }]);
+    expect(await inspectBrain({ owner, work: ({ restoreInspection }) => restoreInspection.boxTotalWithSlug({ slug: 'extra' }) })).toBe(0);
   });
 
   it('is listed for the owner only and refused to every other role', async () => {
@@ -1304,8 +1130,8 @@ async function firstErrorOf({ replies }: { replies: ProtocolResponse[] }): Promi
   return first === undefined ? null : first;
 }
 
-async function sourcesWithTextOf({ owner, text }: { owner: TestOwner; text: string }): Promise<Row[]> {
-  return rowsOf({ owner, sql: 'SELECT COUNT(*) AS total FROM enrichment_queue WHERE text = ?', params: [text] });
+async function sourcesWithTextOf({ owner, text }: { owner: TestOwner; text: string }): Promise<number> {
+  return inspectBrain({ owner, work: ({ restoreInspection }) => restoreInspection.enrichmentTotalWithText({ text }) });
 }
 
 describe('restore_records of records above one request', () => {
@@ -1337,7 +1163,7 @@ describe('restore_records of records above one request', () => {
       await seedBrain({ owner: source, token: sourceToken });
       const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
       const { records, sourceId } = withLargeTextOf({ records: exported });
-      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: records }), digest: serverRecordDigest });
+      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: records }), digest: fakeRecordDigest });
       const withGap = batches.map((batch) =>
         batch.filter((record) => !(record.record === ExportRecordKind.Source && record.id === sourceId && isLaterPartOf({ record }))),
       );
@@ -1356,11 +1182,11 @@ describe('restore_records of records above one request', () => {
 
       const [lastReply] = replies.slice(-1);
       expect(lastReply === undefined ? null : toolError(lastReply)).toMatch(TEXT_PART_MISSING_PATTERN);
-      const restoredLarge = await rowsOf({
+      const restoredLarge = await inspectBrain({
         owner: target,
-        sql: 'SELECT COUNT(*) AS total FROM enrichment_queue WHERE length(text) > 1000000',
+        work: ({ restoreInspection }) => restoreInspection.enrichmentTotalLongerThan({ length: LARGE_TEXT_LENGTH }),
       });
-      expect(restoredLarge).toEqual([{ total: 0 }]);
+      expect(restoredLarge).toBe(0);
     },
     STRESS_TIMEOUT_MILLISECONDS,
   );
@@ -1372,7 +1198,7 @@ describe('restore_records of records above one request', () => {
       await seedBrain({ owner: source, token: sourceToken });
       const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
       const { records, sourceText } = withLargeTextOf({ records: exported });
-      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: records }), digest: serverRecordDigest });
+      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: records }), digest: fakeRecordDigest });
       const retried = batches.flatMap((batch) => (batch.every((record) => 'textPart' in record) ? [batch, batch] : [batch]));
 
       const target = await createOwner();
@@ -1403,7 +1229,7 @@ describe('restore_records of records above one request', () => {
       const subset = records.filter(
         (record) => record.record === ExportRecordKind.Box || (record.record === ExportRecordKind.Source && record.id === sourceId),
       );
-      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }), digest: serverRecordDigest });
+      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }), digest: fakeRecordDigest });
       const tampered = batches.map((batch) =>
         batch.map((record) => (partOffsetOf({ record }) === 0 ? withTamperedText({ record }) : record)),
       );
@@ -1412,7 +1238,7 @@ describe('restore_records of records above one request', () => {
       const targetToken = await tokenOf({ owner: target });
       const replies = await sendSequence({ token: targetToken, batches: tampered });
       expect(await firstErrorOf({ replies })).toMatch(/digest/);
-      expect(await sourcesWithTextOf({ owner: target, text: sourceText })).toEqual([{ total: 0 }]);
+      expect(await sourcesWithTextOf({ owner: target, text: sourceText })).toBe(0);
 
       expect(await lastErrorOf({ replies: await sendSequence({ token: targetToken, batches }) })).toBeNull();
       const restored = joinExportTextParts({ records: await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT }) });
@@ -1432,7 +1258,7 @@ describe('restore_records of records above one request', () => {
       const subset = records.filter(
         (record) => record.record === ExportRecordKind.Box || (record.record === ExportRecordKind.Source && record.id === sourceId),
       );
-      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }), digest: serverRecordDigest });
+      const batches = await restoreBatchesOf({ records: restoreRecordsOf({ exported: subset }), digest: fakeRecordDigest });
       const partBatches = partBatchesOf({ batches });
       const divergentBatches = partBatches.slice(0, 1).map((batch) => batch.map((record) => withTamperedText({ record })));
 
@@ -1461,7 +1287,7 @@ describe('restore_records of a record sent again under the same id', () => {
 
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const batches = await restoreBatchesOf({ records, digest: fakeRecordDigest, maxRecords: BATCH_SIZE });
     const [firstBatch] = batches;
     if (firstBatch === undefined) throw new Error('The export has no batch');
     const first = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: firstBatch, isLastBatch: false } });
@@ -1486,7 +1312,7 @@ describe('restore_records of a source sent again under the same id', () => {
 
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const batches = await restoreBatchesOf({ records, digest: fakeRecordDigest, maxRecords: BATCH_SIZE });
     const sourceBatchIndex = batches.findIndex((batch) => batch.some((record) => record.record === ExportRecordKind.Source));
     const sourceBatch = batches[sourceBatchIndex];
     if (sourceBatch === undefined || sourceBatchIndex === batches.length - 1)
@@ -1524,7 +1350,7 @@ describe('restore_records whose final commit fails', () => {
 
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const batches = await restoreBatchesOf({ records, digest: serverRecordDigest, maxRecords: BATCH_SIZE });
+    const batches = await restoreBatchesOf({ records, digest: fakeRecordDigest, maxRecords: BATCH_SIZE });
     const sendAll = async (sent: RestoreRecord[][]): Promise<ProtocolResponse[]> => sendSequence({ token: targetToken, batches: sent });
 
     const failed = await sendAll([...batches, [copy]]);

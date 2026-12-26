@@ -1,4 +1,5 @@
-import { type Fetcher, RATE_LIMIT_BACKOFF, withRateLimitRetry } from '@akasha/client';
+import type { Fetcher } from '@akasha/client';
+import { cliFetcherPortsOf } from './cli-wiring';
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -85,7 +86,16 @@ function limitedServer({ media }: { media: Record<string, string> }) {
     state.isPaused = false;
     state.served = 0;
   }
-  return { state, fetcher: withRateLimitRetry({ backoff: RATE_LIMIT_BACKOFF, clock: systemClock.now, jitter: () => 0, fetcher, pause }) };
+  return {
+    state,
+    fetcher: cliFetcherPortsOf({
+      clock: systemClock.now,
+      jitter: () => 0,
+      fetcher,
+      pause,
+      timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
+    }).fetcher,
+  };
 }
 
 describe('export media download', () => {

@@ -29,15 +29,13 @@ import {
   type NewEdgeJob,
   RelationKind,
   Sensitivity,
-  type SqlDatabase,
   VerificationLanguage,
 } from '@akasha/core';
-import { sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
 import { type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/types/chunk-edge-runner.types';
-import { sha256Hex } from '../src/sha256-hex';
+import { fakeRecordDigest } from './fake-record-digest';
 
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 
@@ -146,7 +144,7 @@ async function seededJobsOf(): Promise<EdgeJobRepository> {
 }
 
 async function runWith({
-  database,
+  ports,
   edgeJobs,
   extractor,
   source,
@@ -159,7 +157,7 @@ async function runWith({
   totalSpendLimitUsd = TOTAL_SPEND_LIMIT_USD,
   sources = readerOf({ source }),
 }: {
-  database: SqlDatabase;
+  ports: BrainTestPorts;
   edgeJobs: EdgeJobRepository;
   extractor: ChunkEdgeExtractor & ChunkKindJudge;
   source: ChunkEdgeSource;
@@ -173,6 +171,7 @@ async function runWith({
   sources?: ChunkEdgeSourceReader;
 }): Promise<string | null> {
   return runChunkEdgeSlice({
+    digest: fakeRecordDigest,
     language: VerificationLanguage.Portuguese,
     judge: extractor,
     judgeIdentity: JUDGE_IDENTITY,
@@ -188,7 +187,7 @@ async function runWith({
     judgmentPolicy,
     windowSha256Of,
     edgeJobs,
-    spendLedger: sqlSpendLedger({ database }),
+    spendLedger: ports.repositories.spendLedger,
     extractor,
     sources,
     writer,
@@ -198,9 +197,9 @@ async function runWith({
   });
 }
 
-async function withOwnerBrain(work: (database: SqlDatabase) => Promise<void>): Promise<void> {
+async function withOwnerBrain(work: (ports: BrainTestPorts) => Promise<void>): Promise<void> {
   const owner = await createOwner();
-  await withBrain({ owner, work });
+  await withBrainPorts({ owner, work });
 }
 
 const PERSONAL_TEXT = 'Helena é sócia da Brisa Tecnologia.';
@@ -214,12 +213,14 @@ const EXTRACTION_COST_USD = 0.02;
 
 describe('chunk edge runner', () => {
   it('answers a pending job keyed by the raw intake hash with the job of the grown text, at no cost, when the grown text is queued', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = memoryEdgeJobRepository();
-      await edgeJobs.enqueueAll({ jobs: [jobOf(), { ...jobOf(), contentSha256: await sha256Hex({ text: GROWN_TEXT }) }] });
+      await edgeJobs.enqueueAll({
+        jobs: [jobOf(), { ...jobOf(), contentSha256: await fakeRecordDigest.digestOf({ text: GROWN_TEXT }) }],
+      });
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor,
         source: { text: GROWN_TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal },
@@ -230,12 +231,12 @@ describe('chunk edge runner', () => {
   });
 
   it('finishes a job whose key matches neither the current text nor the raw intake hash, without judging it', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = memoryEdgeJobRepository();
       await edgeJobs.enqueueAll({ jobs: [{ ...jobOf(), contentSha256: UNKNOWN_CONTENT_HASH }] });
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor,
         source: { text: GROWN_TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal },
@@ -246,7 +247,7 @@ describe('chunk edge runner', () => {
   });
 
   it('runs a job queued under an older prompt version with the current extraction identity, and claims it under that identity', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = memoryEdgeJobRepository();
       await edgeJobs.enqueueAll({ jobs: [{ ...jobOf(), promptVersion: OLDER_PROMPT_VERSION }] });
@@ -259,7 +260,7 @@ describe('chunk edge runner', () => {
         },
       };
       await runWith({
-        database,
+        ports,
         edgeJobs: recordingJobs,
         extractor,
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
@@ -271,11 +272,11 @@ describe('chunk edge runner', () => {
   });
 
   it('keeps running while today is under a configured daily cap above the default', async () => {
-    await withOwnerBrain(async (database) => {
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: TODAY_DAY, costUsd: 2.5 });
+    await withOwnerBrain(async (ports) => {
+      await ports.repositories.spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: TODAY_DAY, costUsd: 2.5 });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       await runWith({
-        database,
+        ports,
         edgeJobs: await seededJobsOf(),
         extractor,
         dailySpendLimitUsd: 3,
@@ -286,11 +287,11 @@ describe('chunk edge runner', () => {
   });
 
   it('stops at the total limit even while the configured daily cap still has room', async () => {
-    await withOwnerBrain(async (database) => {
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
+    await withOwnerBrain(async (ports) => {
+      await ports.repositories.spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const next = await runWith({
-        database,
+        ports,
         edgeJobs: await seededJobsOf(),
         extractor,
         dailySpendLimitUsd: 3,
@@ -302,11 +303,11 @@ describe('chunk edge runner', () => {
   });
 
   it('keeps running while the total spend is under a configured total cap above the default', async () => {
-    await withOwnerBrain(async (database) => {
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: 4.6 });
+    await withOwnerBrain(async (ports) => {
+      await ports.repositories.spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: 4.6 });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       await runWith({
-        database,
+        ports,
         edgeJobs: await seededJobsOf(),
         extractor,
         totalSpendLimitUsd: 6,
@@ -317,11 +318,11 @@ describe('chunk edge runner', () => {
   });
 
   it('stops at the configured total cap even while the daily cap still has room', async () => {
-    await withOwnerBrain(async (database) => {
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: 6 });
+    await withOwnerBrain(async (ports) => {
+      await ports.repositories.spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: 6 });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const next = await runWith({
-        database,
+        ports,
         edgeJobs: await seededJobsOf(),
         extractor,
         totalSpendLimitUsd: 6,
@@ -334,7 +335,7 @@ describe('chunk edge runner', () => {
   });
 
   it('never goes past the daily cap, even with parallel waves', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation, costUsd: DAILY_SPEND_LIMIT_USD });
       const edgeJobs = memoryEdgeJobRepository();
       const sourceIds = [0, 1, 2].map((index) => `source-parallel-${index}`);
@@ -342,7 +343,7 @@ describe('chunk edge runner', () => {
         jobs: sourceIds.map((sourceId, index) => ({ ...jobOf(), sourceId, contentSha256: String(index).repeat(64) })),
       });
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor,
         jobReservationUsd: DAILY_SPEND_LIMIT_USD,
@@ -355,26 +356,26 @@ describe('chunk edge runner', () => {
           }),
         },
       });
-      const spentUsd = await sqlSpendLedger({ database }).spentOn({ provider: EDGE_SPEND_PROVIDER, day: TODAY_DAY });
+      const spentUsd = await ports.repositories.spendLedger.spentOn({ provider: EDGE_SPEND_PROVIDER, day: TODAY_DAY });
       expect(extractor.calls).toBeLessThanOrEqual(1);
       expect(spentUsd).toBeLessThanOrEqual(DAILY_SPEND_LIMIT_USD);
     });
   });
 
   it('holds a requeued failed job at the total limit: it is not dispatched and calls no model', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const edgeJobs = await seededJobsOf();
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor: failingExtractor(),
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       await edgeJobs.requeueFailed({ at: NOW, skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse });
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
+      await ports.repositories.spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor,
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
@@ -385,12 +386,12 @@ describe('chunk edge runner', () => {
   });
 
   it('stops without calling the model when the total spend has reached the total limit', async () => {
-    await withOwnerBrain(async (database) => {
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
+    await withOwnerBrain(async (ports) => {
+      await ports.repositories.spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = await seededJobsOf();
       const next = await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor,
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
@@ -402,27 +403,27 @@ describe('chunk edge runner', () => {
   });
 
   it('does not dispatch a job whose reservation would cross the total limit, and keeps the spend as it was', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const spentBeforeUsd = TOTAL_SPEND_LIMIT_USD - 0.02;
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: spentBeforeUsd });
+      await ports.repositories.spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: spentBeforeUsd });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = await seededJobsOf();
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor,
         jobReservationUsd: 0.05,
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       expect(extractor.calls).toBe(0);
-      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(spentBeforeUsd);
+      expect(await ports.repositories.spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(spentBeforeUsd);
     });
   });
 
   it('defers a re-run that would cross the total limit, writes nothing, and keeps the spend as it was', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const spentBeforeUsd = TOTAL_SPEND_LIMIT_USD - 0.02;
-      await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: spentBeforeUsd });
+      await ports.repositories.spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: spentBeforeUsd });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = await seededJobsOf();
       let writeCount = 0;
@@ -433,7 +434,7 @@ describe('chunk edge runner', () => {
         },
       };
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor,
         writer: countingWriter,
@@ -443,12 +444,12 @@ describe('chunk edge runner', () => {
       expect(extractor.calls).toBe(0);
       expect(writeCount).toBe(0);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
-      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(spentBeforeUsd);
+      expect(await ports.repositories.spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(spentBeforeUsd);
     });
   });
 
   it('settles the reservation back out when the judge throws, and rethrows', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const crashing = {
         ...chunkExtractorOf({ kind: ChunkKind.Conversation }),
         judge: async (): Promise<never> => {
@@ -458,24 +459,24 @@ describe('chunk edge runner', () => {
       const edgeJobs = await seededJobsOf();
       await expect(
         runWith({
-          database,
+          ports,
           edgeJobs,
           extractor: crashing,
           jobReservationUsd: 0.05,
           source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
         }),
       ).rejects.toThrow(JUDGE_CRASH_MESSAGE);
-      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(0);
+      expect(await ports.repositories.spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(0);
     });
   });
 
   it('makes one full call for a one-chunk source and writes its edges', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = await seededJobsOf();
       const writer = recordingWriter();
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor,
         writer,
@@ -488,13 +489,13 @@ describe('chunk edge runner', () => {
   });
 
   it('writes the edges of the chunks extracted before a failure, so the retry writes each chunk once', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const edgeJobs = await seededJobsOf();
       const judgments = memoryChunkJudgmentRepository();
       const writer = recordingWriter();
       const source = { text: textOfWindowCount({ windowCount: 2 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH };
-      await runWith({ database, edgeJobs, extractor: extractsOnceThenFailsExtractor(), writer, judgments, source });
-      await runWith({ database, edgeJobs, extractor: extractsEveryChunkExtractor(), writer, judgments, source });
+      await runWith({ ports, edgeJobs, extractor: extractsOnceThenFailsExtractor(), writer, judgments, source });
+      await runWith({ ports, edgeJobs, extractor: extractsEveryChunkExtractor(), writer, judgments, source });
       expect(writer.writes).toEqual([
         { sourceId: SOURCE_ID, edges: [PARTIAL_EDGE] },
         { sourceId: SOURCE_ID, edges: [PARTIAL_EDGE] },
@@ -503,7 +504,7 @@ describe('chunk edge runner', () => {
   });
 
   it('keeps the edges the model proposed and the server refused, counted by reason on their job', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const refusingExtractor = {
         ...extractor,
@@ -519,7 +520,7 @@ describe('chunk edge runner', () => {
       };
       const edgeJobs = await seededJobsOf();
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor: refusingExtractor,
         writer: recordingWriter(),
@@ -533,12 +534,12 @@ describe('chunk edge runner', () => {
   });
 
   it('judges every chunk of a six-chunk source and makes no full call when every chunk is ignored', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Code });
       const edgeJobs = await seededJobsOf();
       const writer = recordingWriter();
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor,
         writer,
@@ -552,27 +553,27 @@ describe('chunk edge runner', () => {
   });
 
   it('requeues a judged-skipped job when the ignored kinds change and makes full calls only on chunks without one', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Code });
       const edgeJobs = await seededJobsOf();
       const judgments = memoryChunkJudgmentRepository();
       const judgmentPolicy = memoryJudgmentPolicyOf();
       const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH };
-      await runWith({ database, edgeJobs, extractor, source, judgments, judgmentPolicy });
-      await runWith({ database, edgeJobs, extractor, source, judgments, judgmentPolicy, ignoredKinds: [] });
+      await runWith({ ports, edgeJobs, extractor, source, judgments, judgmentPolicy });
+      await runWith({ ports, edgeJobs, extractor, source, judgments, judgmentPolicy, ignoredKinds: [] });
       expect(extractor.calls).toBe(6);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
     });
   });
 
   it('leaves a judged-skipped job alone while the ignored kinds are unchanged', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Code });
       const edgeJobs = await seededJobsOf();
       const judgmentPolicy = memoryJudgmentPolicyOf();
       const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH };
-      await runWith({ database, edgeJobs, extractor, source, judgmentPolicy });
-      await runWith({ database, edgeJobs, extractor, source, judgmentPolicy });
+      await runWith({ ports, edgeJobs, extractor, source, judgmentPolicy });
+      await runWith({ ports, edgeJobs, extractor, source, judgmentPolicy });
       expect(extractor.calls).toBe(0);
       expect(judgmentPolicy.remembered).toHaveLength(1);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.JudgedSkipped, count: 1 }]);
@@ -580,7 +581,7 @@ describe('chunk edge runner', () => {
   });
 
   it('defers a job while the daily spend is over its limit, and writes nothing so the edges already there stay', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const edgeJobs = await seededJobsOf();
       let writeCount = 0;
       const countingWriter: EdgeWriter = {
@@ -589,13 +590,13 @@ describe('chunk edge runner', () => {
           return [];
         },
       };
-      await sqlSpendLedger({ database }).record({
+      await ports.repositories.spendLedger.record({
         provider: EDGE_SPEND_PROVIDER,
         day: localDayOf({ milliseconds: NOW_MILLISECONDS, timeZone: 'UTC' }),
         costUsd: DAILY_SPEND_LIMIT_USD,
       });
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor: chunkExtractorOf({ kind: ChunkKind.Conversation }),
         writer: countingWriter,
@@ -608,7 +609,7 @@ describe('chunk edge runner', () => {
   });
 
   it('saves no judgment when writing the edges fails, so the chunk is judged again on the next slice', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = await seededJobsOf();
       const judgments = memoryChunkJudgmentRepository();
@@ -624,7 +625,7 @@ describe('chunk edge runner', () => {
       };
       await expect(
         runWith({
-          database,
+          ports,
           edgeJobs,
           extractor,
           writer: failingWriter,
@@ -655,7 +656,7 @@ describe('chunk edge runner', () => {
   });
 
   it('never swaps the earlier edges when the job fails for good, so its v2 origins stay', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const edgeJobs = await seededJobsOf();
       let writeCount = 0;
       const countingWriter: EdgeWriter = {
@@ -665,7 +666,7 @@ describe('chunk edge runner', () => {
         },
       };
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor: failingExtractor(),
         writer: countingWriter,
@@ -677,10 +678,10 @@ describe('chunk edge runner', () => {
   });
 
   it('fails the job once its attempts run out when every sample call fails', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const edgeJobs = await seededJobsOf();
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor: failingExtractor(),
         source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
@@ -690,7 +691,7 @@ describe('chunk edge runner', () => {
   });
 
   it('fails a job at once when the answer was truncated at the token limit, without a retry', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const truncatedAnswer = {
         identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
         extracted: 0,
@@ -702,7 +703,7 @@ describe('chunk edge runner', () => {
       };
       const edgeJobs = await seededJobsOf();
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor: truncatedAnswer,
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
@@ -713,7 +714,7 @@ describe('chunk edge runner', () => {
   });
 
   it('fails a job with the unknown cost labelled, and charges the reservation instead of zero', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const unreadableAnswer = {
         identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
         extracted: 0,
@@ -725,18 +726,18 @@ describe('chunk edge runner', () => {
       };
       const edgeJobs = await seededJobsOf();
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor: unreadableAnswer,
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       expect(await edgeJobs.failures({ limit: 1 })).toEqual([{ sourceId: SOURCE_ID, lastError: 'InvalidResponse:json:unknown-cost' }]);
-      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeGreaterThan(0);
+      expect(await ports.repositories.spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeGreaterThan(0);
     });
   });
 
   it('fails a job at once on an invalid paid answer, with one paid call recorded and the path that failed', async () => {
-    await withOwnerBrain(async (database) => {
+    await withOwnerBrain(async (ports) => {
       const invalidAnswer = {
         identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
         extracted: 0,
@@ -746,21 +747,20 @@ describe('chunk edge runner', () => {
           return { reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: EXTRACTION_COST_USD, invalidPath: 'validFrom' };
         },
       };
-      await database.run({
-        sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
-          VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
-        params: [
-          SOURCE_ID,
-          CONTENT_HASH,
-          `r2-${SOURCE_ID}`,
-          NOW,
-          defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal }),
-        ],
+      await ports.sourceSeeding.insertNote({
+        note: {
+          sourceId: SOURCE_ID,
+          contentHash: CONTENT_HASH,
+          ingestedAt: NOW,
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          boxSlug: defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal }),
+        },
       });
-      const edgeJobs = sqlEdgeJobRepository({ database });
+      const edgeJobs = ports.repositories.edgeJobs;
       await edgeJobs.enqueueAll({ jobs: [jobOf()] });
       await runWith({
-        database,
+        ports,
         edgeJobs,
         extractor: invalidAnswer,
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
@@ -768,13 +768,8 @@ describe('chunk edge runner', () => {
       expect(await edgeJobs.failures({ limit: 1 })).toEqual([{ sourceId: SOURCE_ID, lastError: 'InvalidResponse:validFrom' }]);
       const expectedCostUsd = JUDGE_COST_USD + EXTRACTION_COST_USD;
       expect(invalidAnswer.extracted).toBe(1);
-      expect(await sqlSpendLedger({ database }).totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(expectedCostUsd);
-      expect(
-        await database.all<{ costUsd: number; attempts: number }>({
-          sql: 'SELECT cost_usd AS costUsd, attempts FROM edge_jobs',
-          params: [],
-        }),
-      ).toEqual([{ costUsd: expect.closeTo(expectedCostUsd), attempts: 1 }]);
+      expect(await ports.repositories.spendLedger.totalSpentOn({ provider: EDGE_SPEND_PROVIDER })).toBeCloseTo(expectedCostUsd);
+      expect(await ports.edgeJobTest.jobCosts()).toEqual([{ costUsd: expect.closeTo(expectedCostUsd), attempts: 1 }]);
     });
   });
 });

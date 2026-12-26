@@ -4,7 +4,7 @@ import { systemPasskeyAuthenticator } from '@akasha/software-authenticator';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { issueLocalTokenOf } from '../scripts/token-local-command';
 import { type LocalTokenPorts } from '../scripts/types/token-local-command.types';
-import { bytesSha256Hex, sha256Hex } from '../src/sha256-hex';
+import { fakeRecordDigest } from './fake-record-digest';
 import { testRandom } from './system-random';
 
 const ORIGIN = 'http://localhost:8787';
@@ -38,7 +38,7 @@ function portsWithStatements(statements: { statement: string; isRemote: boolean;
       },
     },
     random: testRandom,
-    digest: { digestOf: sha256Hex, digestOfBytes: bytesSha256Hex },
+    digest: fakeRecordDigest,
     clock: systemClock,
     authenticators: { create: systemPasskeyAuthenticator },
   };

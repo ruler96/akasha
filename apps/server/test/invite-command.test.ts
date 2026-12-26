@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { describe, expect, it } from 'vitest';
 import { INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
 import { INVITE_TOKEN_PATTERN, generateInviteToken, hashInviteToken } from '../src/invite-token';
@@ -26,7 +27,9 @@ describe('invite token', () => {
   });
 
   it('is stored as the SHA-256 hex digest of the token', async () => {
-    expect(await hashInviteToken({ token: 'abc' })).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    expect(await hashInviteToken({ digest: fakeRecordDigest, token: 'abc' })).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
   });
 });
 
@@ -81,7 +84,12 @@ describe('invite statement', () => {
 
   it('never contains the token, only what the caller passes as the hash', async () => {
     const token = generateInviteToken({ random: testRandom });
-    const statement = inviteStatement({ tokenHash: await hashInviteToken({ token }), label: 'Mom', ownerId: null, createdAt: CREATED_AT });
+    const statement = inviteStatement({
+      tokenHash: await hashInviteToken({ digest: fakeRecordDigest, token }),
+      label: 'Mom',
+      ownerId: null,
+      createdAt: CREATED_AT,
+    });
     expect(statement).not.toContain(token);
   });
 });
@@ -99,6 +107,7 @@ describe('invite creation', () => {
   it('records the invite in the database and returns its link', async () => {
     const statements: { statement: string; isRemote: boolean; persistTo: string | null }[] = [];
     const link = await createInviteLinkOf({
+      digest: fakeRecordDigest,
       args: ['--label', 'Maria', '--owner', OWNER_ID],
       configuration: { readText: () => CONFIGURATION },
       database: {
