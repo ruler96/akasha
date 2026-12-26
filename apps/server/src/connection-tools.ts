@@ -7,6 +7,7 @@ import {
   type BoxRecord,
   type ConnectionBoxSelection,
   boxScopeOf,
+  generateApprovalId,
   isDiscoverableBox,
   isSelectedOwner,
   selectionDecisionOf,
@@ -38,10 +39,13 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
   return box !== null;
 }
 
-type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'database' | 'scope'>;
+type ConnectionToolsContext = Pick<
+  RoleContext,
+  'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'database' | 'random' | 'scope'
+>;
 
 export function registerConnectionTools({ server, context }: { server: ToolServer; context: ConnectionToolsContext }): void {
-  const { database, scope, connection, boxRepository } = context;
+  const { database, scope, connection, boxRepository, random } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -104,7 +108,7 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
       const decision = selectionDecisionOf({ role, stored: await connection.selection(), selection, foundBoxes });
       if (decision.outcome === SelectionOutcome.BoxNotFound) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       if (decision.outcome === SelectionOutcome.ApprovalRequired) {
-        const approvalUrl = await connection.requestApproval({ selection });
+        const approvalUrl = await connection.requestApproval({ id: generateApprovalId({ random }), selection });
         return simpleResult({
           content: {
             state: decision.outcome,
