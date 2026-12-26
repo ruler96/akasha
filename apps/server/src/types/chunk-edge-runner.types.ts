@@ -19,7 +19,7 @@ import {
   type SpendLedger,
 } from '@akasha/core';
 
-export type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
+type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
 
 export type EdgeWriter = {
   operationsOf: ({

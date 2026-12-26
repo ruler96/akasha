@@ -13,8 +13,7 @@ import { VectorLegStatus, type SearchKind } from './graph-enums';
 import type { LexicalIndex, SearchSource } from './lexical-index-port';
 import type { VectorIndex } from './vector-index-port';
 import type { Stopwatch } from './stopwatch-port';
-
-type VectorLegOutcome = { status: VectorLegStatus; sourceIds: string[] };
+import type { VectorLegOutcome } from './types/hybrid-sources.types';
 
 export function vectorQueryOf({ question, terms }: { question: string | undefined; terms: string[] }): string {
   if (question === undefined) return terms.join(' ');

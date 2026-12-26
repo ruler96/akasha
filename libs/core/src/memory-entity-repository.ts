@@ -1,4 +1,4 @@
-import type { MemoryEntity, MemoryAlias, MemoryEntityRepository } from './types/memory-entity-repository.types';
+import type { RecordedEntity, MemoryEntityRepository } from './types/memory-entity-repository.types';
 import type { BoxRecord } from './types/boxes.types';
 import type { BoxScope } from './types/boxes.types';
 
@@ -10,8 +10,7 @@ import { isRowInBoxScope } from './memory-box-visibility';
 import { normalizeText } from './text';
 import { memoryWriteOperationOf } from './unit-of-work';
 import type { WriteOperation } from './types/unit-of-work.types';
-
-type EntityState = { entities: MemoryEntity[]; aliases: MemoryAlias[]; lastEntityId: number };
+import type { EntityState } from './types/memory-entity-repository.types';
 
 export function memoryEntityRepository({ boxes }: { boxes: BoxRecord[] }): MemoryEntityRepository {
   const state: EntityState = { entities: [], aliases: [], lastEntityId: 0 };
@@ -106,7 +105,7 @@ export function memoryEntityRepository({ boxes }: { boxes: BoxRecord[] }): Memor
   };
 }
 
-function candidateOf(entity: MemoryEntity): EntityCandidate {
+function candidateOf(entity: RecordedEntity): EntityCandidate {
   return {
     entityId: entity.entityId,
     name: entity.name,

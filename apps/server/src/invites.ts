@@ -1,4 +1,6 @@
 import {
+  newOwnerSettingsOf,
+  OVERWRITABLE_LOCALE_SOURCES,
   outputTextOf,
   OutputTextKey,
   RE_ENROLL_USER_NAME,
@@ -169,6 +171,8 @@ async function respondWithVerification({ request, ports, stores, invite, clock, 
       displayName: record.displayName,
       passkey,
       userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
+      newOwnerSettings: newOwnerSettingsOf(),
       at: instantOf({ clock }),
     })
     .catch(() => false);
