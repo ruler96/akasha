@@ -15,6 +15,7 @@ import {
 import { scopedRunOf } from './command-runner';
 import { type CommandRunner } from '@akasha/core';
 import {
+  FILE_NAME_SORT_LOCALE,
   STREAM_PROBE_ENTRY,
   BAND_IDENTIFY_FORMAT,
   BAND_NAME_DIGITS,
@@ -81,7 +82,7 @@ const IMAGE_FIT_TOOL = 'image conversion';
 async function outputsOf({ directory, prefix, mime }: { directory: string; prefix: string; mime: string }): Promise<PreparedRendition[]> {
   const names = (await readdir(directory))
     .filter((name) => name.startsWith(prefix))
-    .sort((first, second) => first.localeCompare(second, 'en', { numeric: true }));
+    .sort((first, second) => first.localeCompare(second, FILE_NAME_SORT_LOCALE, { numeric: true }));
   return names.map((name) => ({ path: join(directory, name), mime }));
 }
 
