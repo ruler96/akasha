@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createFakeSessionLog } from '../test/fakes/fake-session-log';
-import { SESSION_LOCK_TIMEOUT_MILLISECONDS } from './auth-constants';
+import { SESSION_LOCK_TIMEOUT_MILLISECONDS } from './constants';
 import { createSerialLock } from '../test/fakes/fake-session-lock';
 import { createTemporaryLock } from '../test/adapters/temporary-lock';
 import {

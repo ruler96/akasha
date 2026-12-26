@@ -1,10 +1,9 @@
-import { CLI_CLIENT_NAME } from './auth-constants';
+import { CLI_CLIENT_NAME, SESSION_LOCK_STALE_MILLISECONDS } from './constants';
 import { BATCH_REQUEST_TIMEOUT_MILLISECONDS, REQUEST_TIMEOUT_MILLISECONDS, type Fetcher, type TimeoutSignal } from '@akasha/client';
 import { cliFetcherPortsOf, cliOauthPortsOf } from './cli-wiring';
 import { systemClock, Tool } from '@akasha/core';
 import { cliBrainPortsOf } from './cli-wiring';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SESSION_LOCK_STALE_MILLISECONDS } from './auth-constants';
 
 const { oauthClient } = cliOauthPortsOf();
 

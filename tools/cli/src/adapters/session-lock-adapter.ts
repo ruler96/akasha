@@ -16,14 +16,14 @@ import {
 } from '@akasha/core';
 import { dirname, join } from 'node:path';
 import {
+  NEVER_ABORTED_SIGNAL,
   SESSION_LOCK_DIRECTORY,
   SESSION_LOCK_FILE,
   SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW,
   SESSION_LOCK_RETRY_MILLISECONDS,
   SESSION_LOCK_STALE_MILLISECONDS,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
-} from '../auth-constants';
-import { NEVER_ABORTED_SIGNAL } from '../constants';
+} from '../constants';
 import type { LockOptions } from '../types/session-lock.types';
 
 const FILE_EXISTS_CODE = 'EEXIST';
