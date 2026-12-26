@@ -11,7 +11,7 @@ import {
   SECURITY_SERVICE_FLAG,
   SECURITY_UPDATE_FLAG,
   SecurityCommand,
-} from './auth-constants';
+} from './constants';
 import { completedOf } from '@akasha/core';
 import type { CommandRunner, Keychain, StoredCredentials } from '@akasha/core';
 import { CommandFailure } from './command-failure';

@@ -41,7 +41,7 @@ Closed as won't change. The audit proposed that split parts verify with Jev only
 ## Evidence
 
 - `libs/core/test/provider-failure.test.ts` pins the twelve kinds and the disposition of each consumer.
-- `libs/core/test/bounded-body.test.ts` pins the byte cap, including a body split across chunks.
+- `libs/adapter-support/src/bounded-text.test.ts` pins the byte cap, including a body split across chunks.
 
 ## Revisit when
 
