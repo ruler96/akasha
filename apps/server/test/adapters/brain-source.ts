@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { BoxSlugRestriction, BrainSourcePort, ChildSourceRow, SourceTitleAndBox } from '../brain-source-port';
 
 export function sqlBrainSourceOf({ database }: { database: SqlDatabase }): BrainSourcePort {

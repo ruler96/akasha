@@ -1,8 +1,16 @@
 import { createHash } from 'node:crypto';
 import { testEnvironment } from './adapters/test-worker';
-import { AgentRole, Domain, HANDOFF_LIFETIME_DAYS, HandoffAttachmentMime, MILLISECONDS_PER_DAY, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  HANDOFF_LIFETIME_DAYS,
+  HandoffAttachmentMime,
+  MILLISECONDS_PER_DAY,
+  Sensitivity,
+  Tool,
+  handoffAttachmentKeyOf,
+} from '@akasha/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { handoffAttachmentKeyOf } from '../src/media-key';
 import {
   HANDOFF_ATTACHMENT_DELETE_FAILED_MESSAGE,
   HANDOFF_ATTACHMENT_MAX_BYTES,

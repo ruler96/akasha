@@ -1,8 +1,6 @@
-import { type JsonResponseSchema } from '@akasha/core';
+import { type EmptyChoicesReply, type JsonResponseSchema } from '@akasha/core';
 
 export type OpenRouterCompletion = { content: string; costUsd: number };
-
-export type EmptyChoicesReply = { emptyChoicesCostUsd: number };
 
 export type OpenRouterMessage = { role: string; content: string };
 

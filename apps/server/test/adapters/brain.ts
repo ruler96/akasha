@@ -1,5 +1,5 @@
 import { testEnvironment, runInTestObject } from './test-worker';
-import type { OwnerIgnoredChunkKinds, SqlDatabase, SqlParameter } from '@akasha/core';
+import type { OwnerIgnoredChunkKinds } from '@akasha/core';
 import {
   sqlAuditLog,
   sqlBoxRepository,
@@ -91,6 +91,7 @@ import type { NotImportedTestPort } from '../not-imported-test-port';
 import { sqlNotImportedTestOf } from './not-imported-test';
 import type { ProposalTestPort } from '../proposal-test-port';
 import { sqlProposalTestOf } from './proposal-test';
+import type { SqlDatabase, SqlParameter } from '@akasha/store-sqlite';
 import type { TestOwner } from '../owners';
 
 type Row = Record<string, unknown>;

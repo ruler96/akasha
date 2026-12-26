@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlStatement } from '@akasha/core';
+import type { SqlDatabase, SqlStatement } from '@akasha/store-sqlite';
 import type { BrainSeedingPort } from '../brain-seeding-port';
 
 export function sqlBrainSeedingOf({ database }: { database: SqlDatabase }): BrainSeedingPort {

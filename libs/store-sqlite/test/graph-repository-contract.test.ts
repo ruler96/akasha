@@ -71,12 +71,12 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
       );
       return lastIdOf({ database, table: 'facts_unified' });
     },
-    edge: async ({ fromEntityId, toEntityId, relation, status, sourceId, boxId, domain, sensitivity }) => {
+    edge: async ({ fromEntityId, toEntityId, relation, label, status, sourceId, boxId, domain, sensitivity }) => {
       await database.transaction([
         insertEdgeStatement({
           from: { entityId: fromEntityId },
           to: { entityId: toEntityId },
-          relationship: { relation, label: null, validFrom: NOW, validTo: null, confidence: 1, evidence: 'contract' },
+          relationship: { relation, label, validFrom: NOW, validTo: null, confidence: 1, evidence: 'contract' },
           originModel: 'test',
           sourceId,
           domain,

@@ -10,7 +10,7 @@ import {
 import type { AccountUsage, ListedModel, ModelGatewayPort, ModelGatewayResponse } from '../model-gateway-port';
 import type { ChunkEdgeExtractorPort, ChunkKindJudgePort } from '../chunk-kind-port';
 import type { Environment } from '@akasha/core';
-import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter';
+import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter/adapters';
 import type { ChatChoice } from '../types/model-gateway.types';
 
 const OPENROUTER_MAX_OUTPUT_TOKENS = 16_000;
