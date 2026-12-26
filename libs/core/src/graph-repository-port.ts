@@ -12,8 +12,9 @@ import type {
   CompleteQueueRequest,
 } from './types/graph-repository.types';
 import type { WriteOperation } from './types/unit-of-work.types';
+import type { EdgeAutoAcceptRule } from './types/graph-state-rules.types';
 
-type AcceptAutomaticallyRequest = { limit: number };
+type AcceptAutomaticallyRequest = { limit: number; rule: EdgeAutoAcceptRule };
 
 export type GraphRepository = {
   correctFactOperation(request: CorrectFactRequest): WriteOperation;

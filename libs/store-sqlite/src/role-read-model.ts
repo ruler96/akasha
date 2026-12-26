@@ -34,10 +34,14 @@ function ownerNameOf({ name }: { name: string | null }): string {
 
 export function sqlRoleReadModel({ database }: { database: SqlDatabase }): RoleReadModel {
   return {
-    timeline: ({ boxScope, entityId, limit }) => database.all<RoleFact>(roleTimelineStatement({ boxScope, entityId, limit })),
-    currentFacts: ({ boxScope, entityId, limit }) => database.all<RoleFact>(roleCurrentFactsStatement({ boxScope, entityId, limit })),
-    openCommitments: async ({ boxScope, entityId, from, until, limit }) => {
-      const rows = await database.all<RoleCommitmentRow>(roleOpenCommitmentsStatement({ boxScope, entityId, from, until, limit }));
+    timeline: ({ boxScope, entityId, factStatuses, limit }) =>
+      database.all<RoleFact>(roleTimelineStatement({ boxScope, entityId, factStatuses, limit })),
+    currentFacts: ({ boxScope, entityId, rule, limit }) =>
+      database.all<RoleFact>(roleCurrentFactsStatement({ boxScope, entityId, rule, limit })),
+    openCommitments: async ({ boxScope, entityId, from, until, commitmentStatuses, limit }) => {
+      const rows = await database.all<RoleCommitmentRow>(
+        roleOpenCommitmentsStatement({ boxScope, entityId, from, until, commitmentStatuses, limit }),
+      );
       return rows.map((row) => ({ ...row, owner: ownerNameOf({ name: row.owner }) }));
     },
     source: ({ boxScope, sourceId }) => database.first<RoleSource>(roleSourceStatement({ boxScope, sourceId })),

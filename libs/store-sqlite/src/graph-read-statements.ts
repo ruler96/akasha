@@ -1,14 +1,17 @@
 import { boxScopeConditionSql, rowScopeClauseSql } from './box-scope-sql';
 import { edgeVisibilitySql } from './edge-visibility-sql';
+import { placeholders } from './graph-queries';
 import {
   ChunkKind,
   CommitmentStatus,
-  EDGE_MERGE_CANDIDATE_LABEL,
   EvidenceKind,
   FactStatus,
   HIDDEN_OWNER_NAME,
   jsonInSql,
+  type ActiveEdgeStatuses,
+  type ActiveFactStatuses,
   type BoxScope,
+  type EdgeAutoAcceptRule,
   type RelationKind,
   type SqlParameter,
   type SqlStatement,
@@ -44,8 +47,8 @@ const EDGE_JOINS = 'edges_unified e';
 
 const NEXT_ENTITY_SQL = 'CASE WHEN a.from_entity_id = p.entity_id THEN a.to_entity_id ELSE a.from_entity_id END';
 
-function activeEdgeCondition({ prefix }: { prefix: string }): string {
-  return `${prefix}status = '${FactStatus.Accepted}' AND ${prefix}valid_from <= ? AND (${prefix}valid_to IS NULL OR ${prefix}valid_to > ?)`;
+function activeEdgeCondition({ prefix, statuses }: { prefix: string; statuses: FactStatus[] }): string {
+  return `${prefix}status IN (${placeholders({ values: statuses })}) AND ${prefix}valid_from <= ? AND (${prefix}valid_to IS NULL OR ${prefix}valid_to > ?)`;
 }
 
 export function factByIdStatement({ factId }: { factId: number }): SqlStatement {
@@ -74,13 +77,23 @@ export function predicateVersionsStatement({
   };
 }
 
-export function truthAtStatement({ entityId, predicate, date }: { entityId: number; predicate: string; date: string }): SqlStatement {
+export function truthAtStatement({
+  entityId,
+  predicate,
+  date,
+  activeFacts,
+}: {
+  entityId: number;
+  predicate: string;
+  date: string;
+  activeFacts: ActiveFactStatuses;
+}): SqlStatement {
   return {
     sql: `SELECT ${FACT_COLUMNS} FROM facts_unified
-      WHERE subject_entity_id = ? AND predicate = ? AND status = '${FactStatus.Accepted}'
+      WHERE subject_entity_id = ? AND predicate = ? AND status IN (${placeholders({ values: activeFacts.statuses })})
         AND valid_from <= ? AND (valid_to IS NULL OR valid_to > ?)
       ORDER BY valid_from DESC, id DESC LIMIT 1`,
-    params: [entityId, predicate, date, date],
+    params: [entityId, predicate, ...activeFacts.statuses, date, date],
   };
 }
 
@@ -93,6 +106,7 @@ export function pathsStatement({
   targetEntityId,
   boxScope,
   ignoredChunkKinds,
+  activeEdgeStatuses,
 }: {
   entityId: number;
   depth: number;
@@ -102,6 +116,7 @@ export function pathsStatement({
   targetEntityId?: number;
   boxScope?: BoxScope;
   ignoredChunkKinds: ChunkKind[];
+  activeEdgeStatuses: ActiveEdgeStatuses;
 }): SqlStatement {
   const scopeFilter = boxScope === undefined ? { sql: '', params: [] } : rowScopeClauseSql({ boxScope, prefix: 'a.' });
   const visibilityFilter = edgeVisibilitySql({ prefix: 'a.', ignoredChunkKinds });
@@ -113,7 +128,7 @@ export function pathsStatement({
         UNION ALL
         SELECT ${NEXT_ENTITY_SQL}, p.depth + 1, p.trail || ${NEXT_ENTITY_SQL} || ',', p.edge_trail || a.id || ','
         FROM walk p JOIN edges_unified a ON a.from_entity_id = p.entity_id OR a.to_entity_id = p.entity_id
-        WHERE p.depth < ? AND a.box_id = ? AND ${activeEdgeCondition({ prefix: 'a.' })}
+        WHERE p.depth < ? AND a.box_id = ? AND ${activeEdgeCondition({ prefix: 'a.', statuses: activeEdgeStatuses.statuses })}
           AND instr(p.trail, ',' || ${NEXT_ENTITY_SQL} || ',') = 0${scopeFilter.sql}${visibilityFilter.sql}
       )
       SELECT entity_id AS entityId, MIN(depth) AS depth, edge_trail AS edgeTrail FROM walk
@@ -123,6 +138,7 @@ export function pathsStatement({
       entityId,
       depth,
       boxId,
+      ...activeEdgeStatuses.statuses,
       asOf,
       asOf,
       ...scopeFilter.params,
@@ -141,6 +157,7 @@ export function neighborEdgesStatement({
   limit,
   boxScope,
   ignoredChunkKinds,
+  activeEdgeStatuses,
 }: {
   entityId: number;
   boxId: number | null;
@@ -149,6 +166,7 @@ export function neighborEdgesStatement({
   limit: number;
   boxScope: BoxScope;
   ignoredChunkKinds: ChunkKind[];
+  activeEdgeStatuses: ActiveEdgeStatuses;
 }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
@@ -158,13 +176,14 @@ export function neighborEdgesStatement({
   const columns = edgeColumnsOf({ boxScope });
   return {
     sql: `SELECT ${columns.sql} FROM ${EDGE_JOINS}
-      WHERE (e.from_entity_id = ? OR e.to_entity_id = ?)${boxFilter.sql} AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
+      WHERE (e.from_entity_id = ? OR e.to_entity_id = ?)${boxFilter.sql} AND ${activeEdgeCondition({ prefix: 'e.', statuses: activeEdgeStatuses.statuses })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
     params: [
       ...columns.params,
       entityId,
       entityId,
       ...boxFilter.params,
+      ...activeEdgeStatuses.statuses,
       asOf,
       asOf,
       ...relationFilter.params,
@@ -245,11 +264,19 @@ export function edgeByIdStatement({ edgeId, boxScope }: { edgeId: number; boxSco
   };
 }
 
-export function proposedEdgeIdsStatement({ limit, boxScope }: { limit: number; boxScope: BoxScope }): SqlStatement {
+export function proposedEdgeIdsStatement({
+  limit,
+  boxScope,
+  rule,
+}: {
+  limit: number;
+  boxScope: BoxScope;
+  rule: EdgeAutoAcceptRule;
+}): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   return {
     sql: `SELECT e.id AS id FROM edges_unified e WHERE e.status = ? AND e.label IS NOT ?${scopeFilter.sql} ORDER BY e.id LIMIT ?`,
-    params: [FactStatus.Proposed, EDGE_MERGE_CANDIDATE_LABEL, ...scopeFilter.params, limit],
+    params: [rule.status, rule.excludedLabel, ...scopeFilter.params, limit],
   };
 }
 

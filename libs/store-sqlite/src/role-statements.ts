@@ -5,11 +5,15 @@ import {
   FactStatus,
   HIDDEN_OWNER_NAME,
   type BoxScope,
+  type CurrentFactRule,
+  type OpenCommitmentStatuses,
+  type TimelineFactStatuses,
   type SqlParameter,
   EntityRole,
   type SqlStatement,
 } from '@akasha/core';
 import { rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
+import { placeholders } from './graph-queries';
 
 const ROLE_FACT_COLUMNS = `f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,
   f.valid_to AS validTo, f.status AS status, f.source_id AS sourceId, f.domain AS domain, f.sensitivity AS sensitivity`;
@@ -17,36 +21,41 @@ const ROLE_FACT_COLUMNS = `f.id AS id, f.predicate AS predicate, f.object_text A
 export function roleTimelineStatement({
   boxScope,
   entityId,
+  factStatuses,
   limit,
 }: {
   boxScope: BoxScope;
   entityId: number;
+  factStatuses: TimelineFactStatuses;
   limit: number;
 }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
   return {
     sql: `SELECT ${ROLE_FACT_COLUMNS} FROM facts_unified f
-      WHERE f.subject_entity_id = ? AND f.status <> ?${filter.sql}
+      WHERE f.subject_entity_id = ? AND f.status NOT IN (${placeholders({ values: factStatuses.excludedStatuses })})${filter.sql}
       ORDER BY f.valid_from, f.id LIMIT ?`,
-    params: [entityId, FactStatus.Rejected, ...filter.params, limit],
+    params: [entityId, ...factStatuses.excludedStatuses, ...filter.params, limit],
   };
 }
 
 export function roleCurrentFactsStatement({
   boxScope,
   entityId,
+  rule,
   limit,
 }: {
   boxScope: BoxScope;
   entityId: number;
+  rule: CurrentFactRule;
   limit: number;
 }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
+  const openEndedFilter = rule.openEndedOnly ? ' AND f.valid_to IS NULL' : '';
   return {
     sql: `SELECT ${ROLE_FACT_COLUMNS} FROM facts_unified f
-      WHERE f.subject_entity_id = ? AND f.status = ? AND f.valid_to IS NULL${filter.sql}
+      WHERE f.subject_entity_id = ? AND f.status IN (${placeholders({ values: rule.statuses })})${openEndedFilter}${filter.sql}
       ORDER BY f.valid_from, f.id LIMIT ?`,
-    params: [entityId, FactStatus.Accepted, ...filter.params, limit],
+    params: [entityId, ...rule.statuses, ...filter.params, limit],
   };
 }
 
@@ -55,12 +64,14 @@ export function roleOpenCommitmentsStatement({
   entityId,
   from,
   until,
+  commitmentStatuses,
   limit,
 }: {
   boxScope: BoxScope;
   entityId: number | undefined;
   from: string;
   until: string;
+  commitmentStatuses: OpenCommitmentStatuses;
   limit: number;
 }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'c.' });
@@ -71,12 +82,12 @@ export function roleOpenCommitmentsStatement({
     sql: `SELECT c.id AS id, COALESCE((SELECT n.name FROM entity_names n WHERE n.entity_id = c.owner_entity_id AND ${ownerNameScope.sql} ORDER BY n.id LIMIT 1), ?) AS owner,
         c.description AS description, c.due_date AS dueDate, c.status AS status, c.source_id AS sourceId, c.domain AS domain, c.sensitivity AS sensitivity
       FROM commitments_unified c
-      WHERE c.status = ? AND c.due_date >= ? AND c.due_date <= ?${ownerFilter.sql}${filter.sql}
+      WHERE c.status IN (${placeholders({ values: commitmentStatuses.statuses })}) AND c.due_date >= ? AND c.due_date <= ?${ownerFilter.sql}${filter.sql}
       ORDER BY c.due_date, c.id LIMIT ?`,
     params: [
       ...ownerNameScope.params,
       HIDDEN_OWNER_NAME,
-      CommitmentStatus.Open,
+      ...commitmentStatuses.statuses,
       from,
       until,
       ...ownerFilter.params,
