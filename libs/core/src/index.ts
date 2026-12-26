@@ -171,6 +171,7 @@ export * from './record-digest-port';
 export * from './restore-records';
 export * from './types/restore-records.types';
 export * from './restore-references';
+export * from './restore-session';
 export * from './types/restore-references.types';
 export * from './restore-repository';
 export * from './restore-repository-port';

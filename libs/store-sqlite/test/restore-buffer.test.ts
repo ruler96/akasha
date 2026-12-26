@@ -12,6 +12,7 @@ import {
 } from '@akasha/core';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlRestoreRepository } from '../src';
+import { restoreSessionOpenedBeforeOf } from '@akasha/core';
 import { forgetSourceStatements } from '../src/graph-statements';
 
 const AT = '2026-12-20T00:00:00.000Z';
@@ -97,11 +98,15 @@ describe('restore buffer', () => {
     const repository = sqlRestoreRepository({ database });
     await repository.stageBatch({ records: [entityOf({ id: 1 })], at: AT, isSessionOpen: false, formatVersion: EXPORT_FORMAT_VERSION });
 
-    await repository.abandonExpiredSession({ at: new Date(Date.parse(AT) + LIFETIME_MS - 1).toISOString() });
+    await repository.abandonSessionOpenedBefore({
+      openedBefore: restoreSessionOpenedBeforeOf({ at: new Date(Date.parse(AT) + LIFETIME_MS - 1).toISOString() }),
+    });
     expect(await countOf({ database, table: 'restore_buffer' })).toBe(1);
     expect(await repository.isSessionOpen()).toBe(true);
 
-    await repository.abandonExpiredSession({ at: new Date(Date.parse(AT) + LIFETIME_MS).toISOString() });
+    await repository.abandonSessionOpenedBefore({
+      openedBefore: restoreSessionOpenedBeforeOf({ at: new Date(Date.parse(AT) + LIFETIME_MS).toISOString() }),
+    });
     expect(await countOf({ database, table: 'restore_buffer' })).toBe(0);
     expect(await repository.isSessionOpen()).toBe(false);
   });

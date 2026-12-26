@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MediaJobStatus, MediaPreparationStatus, MediaRenderer, type WriteOperation } from '@akasha/core';
+import { MEDIA_RETRY_FAILED_MAX_JOBS, MediaJobStatus, MediaPreparationStatus, MediaRenderer, type WriteOperation } from '@akasha/core';
 import { registerMediaStatement } from '../src/import-statements';
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlMediaPreparationRepository } from '../src/media-preparation-repository';
@@ -124,7 +124,7 @@ describe('media preparation repository', () => {
       params: [MediaPreparationStatus.Failed, 'boom'],
     });
     await database.run({ sql: 'UPDATE media_jobs SET status = ?', params: [MediaJobStatus.Failed] });
-    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER }) });
+    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER, limit: MEDIA_RETRY_FAILED_MAX_JOBS }) });
     expect(await rowOf({ database })).toMatchObject({
       status: MediaPreparationStatus.Pending,
       attempts: 0,
@@ -246,7 +246,7 @@ describe('media preparation repository in a restricted box', () => {
     expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ renderedBy: MediaRenderer.Client });
     await database.run({ sql: 'UPDATE media_preparations SET status = ?', params: [MediaPreparationStatus.Failed] });
     await database.run({ sql: 'UPDATE media_jobs SET status = ?', params: [MediaJobStatus.Failed] });
-    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER }) });
+    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER, limit: MEDIA_RETRY_FAILED_MAX_JOBS }) });
     expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ status: MediaPreparationStatus.Pending });
     await commitOf({ database, operation: repository.doneOperation({ sha256: MEDIA.sha256, at: LATER }) });
     expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ status: MediaPreparationStatus.Done });

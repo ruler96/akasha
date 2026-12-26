@@ -3,7 +3,7 @@ import type { ExportRecordKind } from './export-records';
 import type { AnyRestoreRecord, RestoreTextPart } from './types/restore-records.types';
 
 export type RestoreRepository = {
-  abandonExpiredSession({ at }: { at: string }): Promise<void>;
+  abandonSessionOpenedBefore({ openedBefore }: { openedBefore: string }): Promise<void>;
   isSessionOpen(): Promise<boolean>;
   sessionFormatVersion(): Promise<number | null>;
   isSessionRefused(): Promise<boolean>;

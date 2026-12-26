@@ -447,7 +447,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       annotations: WRITE_ANNOTATIONS,
     },
     async () => {
-      const failedCount = await mediaJobRepository.retryableFailedMediaJobCount();
+      const failedCount = await mediaJobRepository.retryableFailedMediaJobCount({ limit: MEDIA_RETRY_FAILED_MAX_JOBS });
       const at = instantOf({ clock: context.clock });
       const tooLarge = await mediaJobRepository.mediaJobsWithStatus({ status: MediaJobStatus.TooLarge });
       const restorable = tooLarge.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Pending);
@@ -459,8 +459,8 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       });
       await unitOfWork.commit({
         operations: [
-          mediaPreparationRepository.retryFailedOperation({ at }),
-          mediaJobRepository.retryFailedOperation({ at }),
+          mediaPreparationRepository.retryFailedOperation({ at, limit: MEDIA_RETRY_FAILED_MAX_JOBS }),
+          mediaJobRepository.retryFailedOperation({ at, limit: MEDIA_RETRY_FAILED_MAX_JOBS }),
           ...requeued.map(({ sourceId, sha256 }) => mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, at })),
         ],
       });

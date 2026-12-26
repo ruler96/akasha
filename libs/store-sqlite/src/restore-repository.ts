@@ -9,9 +9,7 @@ import {
   jsonInSql,
   LEGACY_EXPORT_FORMAT_VERSION,
   type LegacyRestoreRecord,
-  MILLISECONDS_PER_DAY,
   PREDICATE_SEPARATOR_CHARACTER,
-  RESTORE_SESSION_LIFETIME_DAYS,
   MOVED_ROW_KIND,
   jsonReferencesOf,
   restoreOrdered,
@@ -791,14 +789,12 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
   }
 
   return {
-    abandonExpiredSession: async ({ at }) => {
+    abandonSessionOpenedBefore: async ({ openedBefore }) => {
       const session = await database.first<{ startedAt: string }>({
-        sql: 'SELECT started_at AS startedAt FROM restore_session',
-        params: [],
+        sql: 'SELECT started_at AS startedAt FROM restore_session WHERE started_at <= ?',
+        params: [openedBefore],
       });
       if (session === null) return;
-      const expiresAt = Date.parse(session.startedAt) + RESTORE_SESSION_LIFETIME_DAYS * MILLISECONDS_PER_DAY;
-      if (Date.parse(at) < expiresAt) return;
       await database.transaction(closeRestoreStatements());
     },
     isSessionOpen: async () => (await totalOf({ statement: restoreSessionStatement() })) > 0,

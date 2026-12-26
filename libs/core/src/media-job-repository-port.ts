@@ -30,7 +30,7 @@ export type MediaJobRepository = {
   awaitingAttachmentCount({ pointerPrefix }: { pointerPrefix: string }): Promise<number>;
   heldMediaJobs({ sourceIds }: { sourceIds: string[] }): Promise<HeldMediaJob[]>;
   mediaJobsWithStatus({ status }: { status: MediaJobStatus }): Promise<MediaJobWithMedia[]>;
-  retryableFailedMediaJobCount(): Promise<number>;
+  retryableFailedMediaJobCount({ limit }: { limit: number }): Promise<number>;
   linkOperation({ sourceId, media, at }: { sourceId: string; media: LinkableMedia[]; at: string }): WriteOperation;
   holdOperation({
     sourceId,
@@ -116,7 +116,7 @@ export type MediaJobRepository = {
     nextAttemptAt: string;
     at: string;
   }): WriteOperation;
-  retryFailedOperation({ at }: { at: string }): WriteOperation;
+  retryFailedOperation({ at, limit }: { at: string; limit: number }): WriteOperation;
   failPendingOperation({ sha256, attempts, reason, at }: { sha256: string; attempts: number; reason: string; at: string }): WriteOperation;
   reschedulePendingOperation({
     sha256,

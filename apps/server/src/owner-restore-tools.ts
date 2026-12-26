@@ -6,6 +6,7 @@ import {
   ExportRecordKind,
   IMPORT_BATCH_MAX_BYTES,
   importBatchBytes,
+  restoreSessionOpenedBeforeOf,
   joinExportTextParts,
   LEGACY_EXPORT_FORMAT_VERSION,
   recordSha256Of,
@@ -266,7 +267,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
       const formatVersion = format === undefined ? LEGACY_EXPORT_FORMAT_VERSION : format.version;
       const at = instantOf({ clock: context.clock });
       try {
-        await restoreRepository.abandonExpiredSession({ at });
+        await restoreRepository.abandonSessionOpenedBefore({ openedBefore: restoreSessionOpenedBeforeOf({ at }) });
         const wasOpen = await restoreRepository.isSessionOpen();
         const hasSources = await restoreRepository.hasSources();
         if (!wasOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });

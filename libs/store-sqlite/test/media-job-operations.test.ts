@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MediaJobStatus, mediaJobStatusOf, type WriteOperation } from '@akasha/core';
+import { MEDIA_RETRY_FAILED_MAX_JOBS, MediaJobStatus, mediaJobStatusOf, type WriteOperation } from '@akasha/core';
 import { registerMediaStatement } from '../src/import-statements';
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
@@ -152,9 +152,26 @@ describe('media job operations', () => {
       sql: 'UPDATE media_jobs SET status = ?, attempts = 5, last_error = ? WHERE source_id = ? AND sha256 = ?',
       params: [MediaJobStatus.Failed, 'boom', WORK_SOURCE.id, MEDIA.sha256],
     });
-    await commitOf({ database, operation: sqlMediaJobRepository({ database }).retryFailedOperation({ at: LATER }) });
+    await commitOf({
+      database,
+      operation: sqlMediaJobRepository({ database }).retryFailedOperation({ at: LATER, limit: MEDIA_RETRY_FAILED_MAX_JOBS }),
+    });
     expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: null, nextAttemptAt: LATER });
-    expect(await sqlMediaJobRepository({ database }).retryableFailedMediaJobCount()).toBe(0);
+    expect(await sqlMediaJobRepository({ database }).retryableFailedMediaJobCount({ limit: MEDIA_RETRY_FAILED_MAX_JOBS })).toBe(0);
+  });
+
+  it('retryFailedOperation and the count retry only as many failed jobs as the limit the caller passes', async () => {
+    const database = await seeded();
+    await linkedJob({ database });
+    await database.run({
+      sql: 'UPDATE media_jobs SET status = ? WHERE source_id = ? AND sha256 = ?',
+      params: [MediaJobStatus.Failed, WORK_SOURCE.id, MEDIA.sha256],
+    });
+    const repository = sqlMediaJobRepository({ database });
+    expect(await repository.retryableFailedMediaJobCount({ limit: 0 })).toBe(0);
+    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER, limit: 0 }) });
+    expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Failed });
+    expect(await repository.retryableFailedMediaJobCount({ limit: 1 })).toBe(1);
   });
 
   it('failPendingOperation fails the pending jobs of one media with the reason', async () => {

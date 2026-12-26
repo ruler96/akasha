@@ -33,5 +33,5 @@ export type MediaPreparationRepository = {
   clientRenderedOperation({ sha256, at }: { sha256: string; at: string }): WriteOperation;
   doneOperation({ sha256, at }: { sha256: string; at: string }): WriteOperation;
   renditionOperation({ originalSha256, renditionSha256 }: { originalSha256: string; renditionSha256: string }): WriteOperation;
-  retryFailedOperation({ at }: { at: string }): WriteOperation;
+  retryFailedOperation({ at, limit }: { at: string; limit: number }): WriteOperation;
 };
