@@ -9,7 +9,6 @@ import {
   AuditedTable,
   targetOfEntity,
   type AuditEntry,
-  JOB_INITIAL_ATTEMPTS,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlAuditLog, sqlEdgeJobRepository, sqlGraphRepository, sqlUnitOfWork } from '../src';
@@ -46,16 +45,7 @@ describe('sqlGraphRepository', () => {
     const database = new NodeSqliteDatabase();
     await seedSources({ database, sources: [WORK_SOURCE] });
     await sqlEdgeJobRepository({ database }).enqueueAll({
-      jobs: [
-        {
-          sourceId: WORK_SOURCE.id,
-          contentSha256: 'hash',
-          promptVersion: 'v1',
-          model: 'test-model',
-          attempts: JOB_INITIAL_ATTEMPTS,
-          at: NOW,
-        },
-      ],
+      jobs: [{ sourceId: WORK_SOURCE.id, contentSha256: 'hash', promptVersion: 'v1', model: 'test-model', at: NOW }],
     });
 
     await sqlUnitOfWork({ database }).commit({

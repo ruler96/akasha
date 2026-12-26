@@ -4,7 +4,6 @@ import { EdgeRejectionReason } from '../../src/edge-extractor-port';
 import type { EdgeJobRepository } from '../../src/edge-job-repository-port';
 import type { DueEdgeJob, NewEdgeJob } from '../../src/types/edge-job-repository.types';
 import type { UnitOfWork } from '../../src/types/unit-of-work.types';
-import { JOB_INITIAL_ATTEMPTS, JOB_RESET_ATTEMPTS } from '../../src/constants';
 
 export type EdgeJobRepositoryFixture = {
   repository: EdgeJobRepository;
@@ -29,7 +28,7 @@ function jobOf({
   promptVersion = PROMPT_VERSION,
   model = MODEL,
 }: Partial<NewEdgeJob> & { sourceId: string }): NewEdgeJob {
-  return { sourceId, contentSha256, promptVersion, model, attempts: JOB_INITIAL_ATTEMPTS, at: AT };
+  return { sourceId, contentSha256, promptVersion, model, at: AT };
 }
 
 function onlyJobOf(jobs: DueEdgeJob[]): DueEdgeJob {
@@ -110,37 +109,12 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     expect(await repository.dueJobs({ limit: 2 })).toEqual([skippedJob]);
   });
 
-  it('enqueues each job with the attempts the caller passes', async () => {
-    const { repository } = await seededFixture(createFixture);
-    await repository.enqueueAll({ jobs: [{ ...jobOf({ sourceId: FIRST_SOURCE }), attempts: 2 }] });
-    expect(onlyJobOf(await repository.dueJobs({ limit: 1 })).attempts).toBe(2);
-  });
-
-  it('requeues failed jobs from the attempts the caller passes', async () => {
-    const { repository } = await seededFixture(createFixture);
-    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
-    const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
-    await repository.claim({ id: job.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
-    await repository.finish({ id: job.id, state: EdgeJobState.Failed, attempts: 3, lastError: 'Timeout', costUsd: 0, at: LATER });
-    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse', resetAttempts: 1 });
-    expect(onlyJobOf(await repository.dueJobs({ limit: 1 })).attempts).toBe(1);
-  });
-
-  it('keeps a running job whose claim is not strictly older than the lease cutoff', async () => {
-    const { repository } = await seededFixture(createFixture);
-    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
-    const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
-    await repository.claim({ id: job.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
-    await repository.resetStaleRunning({ leaseExpiredBefore: AT, at: LATER });
-    expect(await repository.dueJobs({ limit: 1 })).toEqual([]);
-  });
-
   it('returns running jobs older than the stale mark to pending', async () => {
     const { repository } = await seededFixture(createFixture);
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
     const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
     await repository.claim({ id: job.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
-    await repository.resetStaleRunning({ leaseExpiredBefore: LATER, at: LATER });
+    await repository.resetStaleRunning({ staleBefore: LATER, at: LATER });
     expect(await repository.dueJobs({ limit: 1 })).toEqual([
       { id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, promptVersion: PROMPT_VERSION, model: MODEL, attempts: 0 },
     ]);
@@ -163,9 +137,9 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
       at: LATER,
     });
     expect(await repository.countRequeueableFailed({ skippedReasonPrefix: 'InvalidResponse' })).toBe(1);
-    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse', resetAttempts: JOB_RESET_ATTEMPTS });
-    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse', resetAttempts: JOB_RESET_ATTEMPTS });
-    expect(await repository.dueJobs({ limit: 2 })).toEqual([{ ...transientJob, attempts: 0 }]);
+    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse', resetAttempts: 2 });
+    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse', resetAttempts: 2 });
+    expect(await repository.dueJobs({ limit: 2 })).toEqual([{ ...transientJob, attempts: 2 }]);
     expect(await repository.failures({ limit: 5 })).toEqual([{ sourceId: SECOND_SOURCE, lastError: 'InvalidResponse:choices' }]);
   });
 
@@ -239,8 +213,8 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
           contentSha256: CONTENT,
           promptVersion: PROMPT_VERSION,
           model: MODEL,
-          attempts: JOB_RESET_ATTEMPTS,
           at: LATER,
+          resetAttempts: 0,
         }),
       ],
     });
@@ -283,7 +257,7 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
     const [leased] = await repository.leaseDue({ limit: 1, leaseId: LEASE_ID, at: AT });
     if (leased === undefined) throw new Error(NO_JOB_MESSAGE);
-    await repository.resetStaleRunning({ leaseExpiredBefore: LATER, at: LATER });
+    await repository.resetStaleRunning({ staleBefore: LATER, at: LATER });
     expect(await repository.leasedJob({ id: leased.id })).toBeNull();
     expect((await repository.dueJobs({ limit: 10 })).map((job) => job.id)).toEqual([leased.id]);
   });

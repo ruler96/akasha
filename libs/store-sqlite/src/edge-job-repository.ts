@@ -47,7 +47,7 @@ export function sqlEdgeJobRepository({ database }: { database: SqlDatabase }): E
     rerunCandidates: ({ identity, limit }) => database.all<EdgeJobKey>(rerunCandidatesStatement({ identity, limit })),
     failedCandidates: ({ identity, limit }) => database.all<EdgeJobKey>(failedCandidatesStatement({ identity, limit })),
     requeueFailedJobOperation: (job) => sqlWriteOperation({ statements: [requeueFailedJobStatement(job)] }),
-    resetStaleRunning: ({ leaseExpiredBefore, at }) => database.run(staleRunningJobsStatement({ leaseExpiredBefore, at })),
+    resetStaleRunning: ({ staleBefore, at }) => database.run(staleRunningJobsStatement({ staleBefore, at })),
     requeueJudgedSkipped: ({ at }) => database.run(requeueJudgedSkippedStatement({ at })),
     requeueFailed: ({ at, skippedReasonPrefix, resetAttempts }) =>
       database.run(requeueFailedStatement({ at, skippedReasonPrefix, resetAttempts })),

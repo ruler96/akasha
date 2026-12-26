@@ -1,8 +1,7 @@
-import { AgentRole, defaultBoxSlug, Domain, EdgeJobState, Sensitivity, Tool, type SqlDatabase, JOB_INITIAL_ATTEMPTS } from '@akasha/core';
-import { sqlEdgeJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
+import { AgentRole, defaultBoxSlug, Domain, EdgeJobState, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, toolContent } from './client';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
 import { createOwner, type TestOwner } from './owners';
 
 const FAILED_SOURCE_ID = 'source-retry-failed';
@@ -17,35 +16,24 @@ const MODEL = 'test-model';
 const NOW = new Date().toISOString();
 
 async function seedJobOf({
-  database,
+  repositories,
+  sources,
   sourceId,
   contentSha256,
   state,
   lastError,
 }: {
-  database: SqlDatabase;
+  repositories: BrainTestPorts['repositories'];
+  sources: BrainTestPorts['sources'];
   sourceId: string;
   contentSha256: string;
   state: EdgeJobState;
   lastError: string | null;
 }): Promise<void> {
-  await database.run({
-    sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
-      VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
-    params: [sourceId, contentSha256, `r2-${sourceId}`, NOW, BOX_SLUG],
-  });
-  const edgeJobs = sqlEdgeJobRepository({ database });
-  await sqlUnitOfWork({ database }).commit({
-    operations: [
-      edgeJobs.enqueueOperation({
-        sourceId,
-        contentSha256,
-        promptVersion: PROMPT_VERSION,
-        model: MODEL,
-        attempts: JOB_INITIAL_ATTEMPTS,
-        at: NOW,
-      }),
-    ],
+  await sources.insertNoteSource({ sourceId, contentSha256, ingestedAt: NOW, boxSlug: BOX_SLUG });
+  const { edgeJobs } = repositories;
+  await repositories.unitOfWork.commit({
+    operations: [edgeJobs.enqueueOperation({ sourceId, contentSha256, promptVersion: PROMPT_VERSION, model: MODEL, at: NOW })],
   });
   const job = (await edgeJobs.dueJobs({ limit: 10 })).find((candidate) => candidate.sourceId === sourceId);
   if (job === undefined) throw new Error(`No job queued for ${sourceId}`);
@@ -63,24 +51,33 @@ async function seedJobOf({
 async function ownerWithEdgeJobs(): Promise<{ owner: TestOwner; token: string }> {
   const owner = await createOwner();
   const { access_token: token } = await obtainToken({ owner, role: AgentRole.Owner });
-  await withBrain({
+  await withBrainPorts({
     owner,
-    work: async (database) => {
+    work: async ({ repositories, sources }) => {
       await seedJobOf({
-        database,
+        repositories,
+        sources,
         sourceId: FAILED_SOURCE_ID,
         contentSha256: FAILED_CONTENT_HASH,
         state: EdgeJobState.Failed,
         lastError: 'Unavailable',
       });
       await seedJobOf({
-        database,
+        repositories,
+        sources,
         sourceId: INVALID_SOURCE_ID,
         contentSha256: INVALID_CONTENT_HASH,
         state: EdgeJobState.Failed,
         lastError: 'InvalidResponse:choices',
       });
-      await seedJobOf({ database, sourceId: DONE_SOURCE_ID, contentSha256: DONE_CONTENT_HASH, state: EdgeJobState.Done, lastError: null });
+      await seedJobOf({
+        repositories,
+        sources,
+        sourceId: DONE_SOURCE_ID,
+        contentSha256: DONE_CONTENT_HASH,
+        state: EdgeJobState.Done,
+        lastError: null,
+      });
     },
   });
   return { owner, token };
@@ -90,10 +87,9 @@ describe('extraction retry tool for edge jobs', () => {
   it('requeues a failed edge job from its first attempt and leaves a done one alone', async () => {
     const { owner, token } = await ownerWithEdgeJobs();
     expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        const edgeJobs = sqlEdgeJobRepository({ database });
+      work: async ({ repositories: { edgeJobs } }) => {
         const due = await edgeJobs.dueJobs({ limit: 10 });
         expect(due.map(({ sourceId, attempts }) => ({ sourceId, attempts }))).toEqual([{ sourceId: FAILED_SOURCE_ID, attempts: 0 }]);
         expect(await edgeJobs.failures({ limit: 10 })).toEqual([{ sourceId: INVALID_SOURCE_ID, lastError: 'InvalidResponse:choices' }]);

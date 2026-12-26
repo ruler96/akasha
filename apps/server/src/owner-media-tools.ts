@@ -25,13 +25,12 @@ import {
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
+  JOB_RESET_ATTEMPTS,
   MEDIA_RETRY_FAILED_MAX_JOBS,
   boxSlugSchema,
   NotImportedReason,
   NOT_IMPORTED_LIST_LIMIT,
   boxScopeOf,
-  JOB_INITIAL_ATTEMPTS,
-  JOB_RESET_ATTEMPTS,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -208,7 +207,7 @@ async function attachOne({
   const at = instantOf({ clock: context.clock });
   await unitOfWork.commit({
     operations: [
-      mediaJobRepository.linkOperation({ sourceId: source.sourceId, media: unlinked, initialAttempts: JOB_INITIAL_ATTEMPTS, at }),
+      mediaJobRepository.linkOperation({ sourceId: source.sourceId, media: unlinked, at }),
       auditLog.auditOperation({
         entry: {
           role: scope.role,
@@ -239,7 +238,7 @@ type OwnerMediaToolsContext = Pick<
   | 'boxRepository'
   | 'clock'
   | 'crossBoxCountRepository'
-  | 'database'
+  | 'digest'
   | 'edgeJobs'
   | 'edgeTotalSpendCapUsd'
   | 'edgeJobIdentity'
@@ -266,7 +265,7 @@ async function hasPendingEdgeJobsOf({ edgeJobs }: { edgeJobs: EdgeJobRepository 
 }
 
 export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: OwnerMediaToolsContext }): void {
-  const { database, scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
+  const { scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
 
   server.registerTool(
     Tool.RecordNotImported,
@@ -449,7 +448,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       annotations: WRITE_ANNOTATIONS,
     },
     async () => {
-      const failedCount = await mediaJobRepository.retryableFailedMediaJobCount({ limit: MEDIA_RETRY_FAILED_MAX_JOBS });
+      const failedCount = await mediaJobRepository.retryableFailedMediaJobCount();
       const at = instantOf({ clock: context.clock });
       const tooLarge = await mediaJobRepository.mediaJobsWithStatus({ status: MediaJobStatus.TooLarge });
       const restorable = tooLarge.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Pending);
@@ -461,11 +460,9 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       });
       await unitOfWork.commit({
         operations: [
-          mediaPreparationRepository.retryFailedOperation({ at, limit: MEDIA_RETRY_FAILED_MAX_JOBS, resetAttempts: JOB_RESET_ATTEMPTS }),
-          mediaJobRepository.retryFailedOperation({ at, limit: MEDIA_RETRY_FAILED_MAX_JOBS, resetAttempts: JOB_RESET_ATTEMPTS }),
-          ...requeued.map(({ sourceId, sha256 }) =>
-            mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, resetAttempts: JOB_RESET_ATTEMPTS, at }),
-          ),
+          mediaPreparationRepository.retryFailedOperation({ at, resetAttempts: JOB_RESET_ATTEMPTS }),
+          mediaJobRepository.retryFailedOperation({ at, resetAttempts: JOB_RESET_ATTEMPTS }),
+          ...requeued.map(({ sourceId, sha256 }) => mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, at })),
         ],
       });
       await context.edgeJobs.requeueFailed({
@@ -497,6 +494,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         ceiling: await context.ownerEdgeCeiling.current(),
         chunkJudgments: context.chunkJudgments,
         ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        digest: context.digest,
       });
       if (await hasPendingEdgeJobsOf({ edgeJobs: context.edgeJobs })) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });

@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { describe, expect, it } from 'vitest';
 import { REHEARSAL_FAILED_MESSAGE, rehearseCutoverOf } from '../scripts/cutover-rehearse-command';
 import { type ServerScriptPorts } from '../scripts/types/script-ports.types';
@@ -36,6 +37,7 @@ function portsOf({ isDirectory, textOf }: { isDirectory: boolean; textOf: (path:
     },
     freePort: unexpectedCall,
     devServers: { start: unexpectedCall },
+    digest: fakeRecordDigest,
     files: {
       namesIn: unexpectedCall,
       textOf: ({ path }) => textOf(path),

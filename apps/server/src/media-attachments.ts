@@ -1,4 +1,4 @@
-import { type DueMediaJob, type LinkableMedia, type WriteOperation, JOB_INITIAL_ATTEMPTS } from '@akasha/core';
+import type { DueMediaJob, LinkableMedia, WriteOperation } from '@akasha/core';
 import { type RenditionRepositories } from './types/media-renditions.types';
 
 export async function linkAttachmentOperationsOf({
@@ -17,12 +17,7 @@ export async function linkAttachmentOperationsOf({
   return Promise.all(
     sourceIds.map(async (sourceId) => {
       const linked = await mediaPreparationRepository.linkedMediaOfSource({ sourceId });
-      return mediaJobRepository.linkOperation({
-        sourceId,
-        media: attachments.filter((media) => !linked.includes(media.sha256)),
-        initialAttempts: JOB_INITIAL_ATTEMPTS,
-        at,
-      });
+      return mediaJobRepository.linkOperation({ sourceId, media: attachments.filter((media) => !linked.includes(media.sha256)), at });
     }),
   );
 }

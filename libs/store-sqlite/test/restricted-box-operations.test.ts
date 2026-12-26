@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EntityKind, Domain, MediaType, Sensitivity, type IntakeInsert, EntityRole, JOB_INITIAL_ATTEMPTS } from '@akasha/core';
+import { EntityKind, Domain, MediaType, Sensitivity, type IntakeInsert, EntityRole } from '@akasha/core';
 import { createBoxStatement } from '../src/boxes';
 import {
   sqlEntityRepository,
@@ -75,7 +75,7 @@ describe('restricted box operations', () => {
     await sqlUnitOfWork({ database }).commit({
       operations: [
         sqlIntakeRepository({ database }).registerMediaOperation({ sha256: MEDIA.sha256, mime: MEDIA.mime, size: MEDIA.size, at: NOW }),
-        repository.linkOperation({ sourceId: SOURCE_ID, media: [MEDIA], initialAttempts: JOB_INITIAL_ATTEMPTS, at: NOW }),
+        repository.linkOperation({ sourceId: SOURCE_ID, media: [MEDIA], at: NOW }),
       ],
     });
     expect(

@@ -8,6 +8,7 @@ import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants
 import { ChallengeKind } from '../src/enums';
 import { authorizationUrl, generateVerifierPair, registerClient, requestSignInOptions, RESOURCE_ADDRESS } from './client';
 import { countRows } from './invite-client';
+import { testPortsOf } from './test-ports';
 
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
 const CLOCKED_AT_MILLISECONDS = Date.UTC(2026, 11, 21, 12);
@@ -32,10 +33,8 @@ describe('webauthn challenges in the directory', () => {
 
   it('expire a fixed time after the injected clock reads, not after the wall clock', async () => {
     await saveChallenge({ store, challenge: 'clocked-challenge', details: DETAILS, clock: { now: () => CLOCKED_AT_MILLISECONDS } });
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT expires_at AS expiresAt FROM challenges WHERE challenge = ?')
-      .bind('clocked-challenge')
-      .first<{ expiresAt: string }>();
-    expect(row?.expiresAt).toBe(new Date(CLOCKED_AT_MILLISECONDS + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString());
+    const expiresAt = await testPortsOf().directoryInspection.challengeExpiry({ challenge: 'clocked-challenge' });
+    expect(expiresAt).toBe(new Date(CLOCKED_AT_MILLISECONDS + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString());
   });
 
   it('are consumed by exactly one of two simultaneous presentations', async () => {
@@ -79,8 +78,7 @@ describe('webauthn challenges in the directory', () => {
       await consumeChallenge({ store, clock: systemClock, challenge: 'old-challenge', kind: DETAILS.kind, binding: DETAILS.binding }),
     ).toBeNull();
     await saveChallenge({ store, clock: systemClock, challenge: 'new-challenge', details: DETAILS });
-    const rows = await testEnvironment.DIRECTORY.prepare('SELECT challenge FROM challenges').all<{ challenge: string }>();
-    expect(rows.results.map((row) => row.challenge)).toEqual(['new-challenge']);
+    expect(await testPortsOf().directoryInspection.challengeValues()).toEqual(['new-challenge']);
     expect(
       await consumeChallenge({ store, clock: systemClock, challenge: 'new-challenge', kind: DETAILS.kind, binding: DETAILS.binding }),
     ).toEqual(DETAILS);

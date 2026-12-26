@@ -56,7 +56,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
       promptVersion: job.promptVersion,
       model: job.model,
       state: EdgeJobState.Pending,
-      attempts: job.attempts,
+      attempts: 0,
       lastError: null,
       costUsd: 0,
       startedAt: null,
@@ -131,7 +131,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         .filter((job) => job.state === EdgeJobState.Failed && job.promptVersion === identity.promptVersion && job.model === identity.model)
         .slice(0, limit)
         .map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 })),
-    requeueFailedJobOperation: (job: NewEdgeJob): WriteOperation => {
+    requeueFailedJobOperation: (job: NewEdgeJob & { resetAttempts: number }): WriteOperation => {
       let previous: StoredEdgeJob[] = [];
       return memoryWriteOperationOf({
         apply: () => {
@@ -142,7 +142,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
             other.contentSha256 === job.contentSha256 &&
             other.promptVersion === job.promptVersion &&
             other.model === job.model
-              ? { ...other, state: EdgeJobState.Pending, attempts: job.attempts, lastError: null, updatedAt: job.at }
+              ? { ...other, state: EdgeJobState.Pending, attempts: job.resetAttempts, lastError: null, updatedAt: job.at }
               : other,
           );
         },
@@ -151,9 +151,9 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         },
       });
     },
-    resetStaleRunning: async ({ leaseExpiredBefore, at }) => {
+    resetStaleRunning: async ({ staleBefore, at }) => {
       updateWhere({
-        matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < leaseExpiredBefore,
+        matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < staleBefore,
         change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at, leaseId: null }),
       });
     },

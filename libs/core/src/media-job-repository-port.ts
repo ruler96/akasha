@@ -30,18 +30,8 @@ export type MediaJobRepository = {
   awaitingAttachmentCount({ pointerPrefix }: { pointerPrefix: string }): Promise<number>;
   heldMediaJobs({ sourceIds }: { sourceIds: string[] }): Promise<HeldMediaJob[]>;
   mediaJobsWithStatus({ status }: { status: MediaJobStatus }): Promise<MediaJobWithMedia[]>;
-  retryableFailedMediaJobCount({ limit }: { limit: number }): Promise<number>;
-  linkOperation({
-    sourceId,
-    media,
-    initialAttempts,
-    at,
-  }: {
-    sourceId: string;
-    media: LinkableMedia[];
-    initialAttempts: number;
-    at: string;
-  }): WriteOperation;
+  retryableFailedMediaJobCount(): Promise<number>;
+  linkOperation({ sourceId, media, at }: { sourceId: string; media: LinkableMedia[]; at: string }): WriteOperation;
   holdOperation({
     sourceId,
     sha256,
@@ -108,29 +98,25 @@ export type MediaJobRepository = {
     sourceId,
     sha256,
     nextAttemptAt,
-    resetAttempts,
     at,
   }: {
     sourceId: string;
     sha256: string;
     nextAttemptAt: string;
-    resetAttempts: number;
     at: string;
   }): WriteOperation;
   progressOperation({
     sourceId,
     sha256,
     nextAttemptAt,
-    resetAttempts,
     at,
   }: {
     sourceId: string;
     sha256: string;
     nextAttemptAt: string;
-    resetAttempts: number;
     at: string;
   }): WriteOperation;
-  retryFailedOperation({ at, limit, resetAttempts }: { at: string; limit: number; resetAttempts: number }): WriteOperation;
+  retryFailedOperation({ at, resetAttempts }: { at: string; resetAttempts: number }): WriteOperation;
   failPendingOperation({ sha256, attempts, reason, at }: { sha256: string; attempts: number; reason: string; at: string }): WriteOperation;
   reschedulePendingOperation({
     sha256,

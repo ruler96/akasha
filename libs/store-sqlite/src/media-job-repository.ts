@@ -3,7 +3,6 @@ import {
   MEDIA_PENDING_LIST_LIMIT,
   MEDIA_SHA256_LENGTH,
   MEDIA_UNSUPPORTED_LIST_LIMIT,
-  jsonInSql,
   MediaJobStatus,
   type AttentionMediaJob,
   type AwaitingAttachment,
@@ -20,6 +19,7 @@ import {
   type SqlStatement,
   type UnsupportedMediaJob,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import {
   finishMediaJobStatement,
   holdMediaJobStatement,
@@ -259,17 +259,16 @@ export function sqlMediaJobRepository({ database }: { database: SqlDatabase }): 
     awaitingAttachmentCount: ({ pointerPrefix }) => countOf({ statement: awaitingAttachmentCountStatement({ pointerPrefix }) }),
     heldMediaJobs: ({ sourceIds }) => database.all<HeldMediaJob>(heldMediaJobsStatement({ sourceIds })),
     mediaJobsWithStatus: ({ status }) => database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status })),
-    retryableFailedMediaJobCount: ({ limit }) => countOf({ statement: retryableFailedMediaJobCountStatement({ limit }) }),
-    linkOperation: ({ sourceId, media, initialAttempts, at }) =>
-      sqlWriteOperation({ statements: linkMediaStatements({ sourceId, media, initialAttempts, at }) }),
+    retryableFailedMediaJobCount: () => countOf({ statement: retryableFailedMediaJobCountStatement() }),
+    linkOperation: ({ sourceId, media, at }) => sqlWriteOperation({ statements: linkMediaStatements({ sourceId, media, at }) }),
     holdOperation: (request) => sqlWriteOperation({ statements: [holdMediaJobStatement(request)] }),
     finishOperation: (request) => sqlWriteOperation({ statements: [finishMediaJobStatement(request)] }),
     rescheduleOperation: (request) => sqlWriteOperation({ statements: [rescheduleMediaJobStatement(request)] }),
     retryOperation: (request) => sqlWriteOperation({ statements: [retryMediaJobStatement(request)] }),
     requeueOperation: (request) => sqlWriteOperation({ statements: [requeueMediaJobStatement(request)] }),
     progressOperation: (request) => sqlWriteOperation({ statements: [progressMediaJobStatement(request)] }),
-    retryFailedOperation: ({ at, limit, resetAttempts }) =>
-      sqlWriteOperation({ statements: [retryFailedMediaJobsStatement({ at, limit, resetAttempts })] }),
+    retryFailedOperation: ({ at, resetAttempts }) =>
+      sqlWriteOperation({ statements: [retryFailedMediaJobsStatement({ at, resetAttempts })] }),
     failPendingOperation: (request) => sqlWriteOperation({ statements: [failPendingMediaJobsStatement(request)] }),
     reschedulePendingOperation: (request) => sqlWriteOperation({ statements: [reschedulePendingMediaJobsStatement(request)] }),
     renderedOperation: (request) => sqlWriteOperation({ statements: [renderedMediaJobStatement(request)] }),

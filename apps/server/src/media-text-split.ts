@@ -22,7 +22,7 @@ import {
   type Random,
   type VerificationDecision,
   VERIFIER_UNAVAILABLE_MESSAGE,
-  JOB_RESET_ATTEMPTS,
+  type RecordDigestPort,
 } from '@akasha/core';
 import { type RoleContext } from './types/context.types';
 import { type MediaVerifier, type ReadMedia } from './types/media-extraction-runner.types';
@@ -39,7 +39,6 @@ import {
   MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS,
   MEDIA_TEXT_WINDOW_BYTES,
 } from './constants';
-import { sha256Hex } from './sha256-hex';
 import { instantOf } from './time';
 import type { TextLayout, TextSplitRepositories } from './types/media-text-split.types';
 
@@ -113,6 +112,7 @@ export async function runTextSplitStep({
   verify,
   clock,
   random,
+  digest,
 }: {
   repositories: TextSplitRepositories;
   job: DueMediaJob;
@@ -121,6 +121,7 @@ export async function runTextSplitStep({
   verify: MediaVerifier;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
 }): Promise<SplitOutcome> {
   const { intakeRepository, mediaJobRepository, splitRepository, unitOfWork, verificationRepository } = repositories;
   const parent = await splitRepository.parentOf({ sourceId: job.sourceId });
@@ -142,12 +143,7 @@ export async function runTextSplitStep({
   const nextOffset = progress.byteOffset + consumedBytes;
   const at = instantOf({ clock });
   const sourceKey = { sourceId: job.sourceId, sha256: job.sha256 };
-  const resumeOperation = mediaJobRepository.progressOperation({
-    ...sourceKey,
-    nextAttemptAt: nextAttemptAtOf({ clock }),
-    resetAttempts: JOB_RESET_ATTEMPTS,
-    at,
-  });
+  const resumeOperation = mediaJobRepository.progressOperation({ ...sourceKey, nextAttemptAt: nextAttemptAtOf({ clock }), at });
 
   if (progress.phase === SplitPhase.Check) {
     const heldReason = take.parts
@@ -184,7 +180,7 @@ export async function runTextSplitStep({
     async (previousPromise, rawPart, index) => {
       const previous = await previousPromise;
       const part = withHeaderOf({ layout, text: sanitizeTextOf({ text: rawPart }) });
-      const contentHash = await sha256Hex({ text: part });
+      const contentHash = await digest.digestOf({ text: part });
       const isWrittenHere = (await intakeRepository.sourceIdByParentHash({ parentId: job.sourceId, contentHash })) !== null;
       if (isWrittenHere) return previous;
       const isStoredDuplicate = (await intakeRepository.sourceIdByHash({ contentHash, boxId: original.boxId })) !== null;

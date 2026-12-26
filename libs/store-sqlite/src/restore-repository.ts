@@ -6,10 +6,11 @@ import {
   restoreIdentityOf,
   FACT_INDEX_SEPARATOR,
   EXPORT_FORMAT_VERSION,
-  jsonInSql,
   LEGACY_EXPORT_FORMAT_VERSION,
   type LegacyRestoreRecord,
+  MILLISECONDS_PER_DAY,
   PREDICATE_SEPARATOR_CHARACTER,
+  RESTORE_SESSION_LIFETIME_DAYS,
   MOVED_ROW_KIND,
   jsonReferencesOf,
   restoreOrdered,
@@ -26,6 +27,7 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import { registerMediaStatement, sourceMediaStatements } from './import-statements';
 import { legacyCommitStatements } from './legacy-restore-statements';
 import type { Total } from './types/restore-repository.types';
@@ -789,12 +791,14 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
   }
 
   return {
-    abandonSessionOpenedBefore: async ({ openedBefore }) => {
+    abandonExpiredSession: async ({ at }) => {
       const session = await database.first<{ startedAt: string }>({
-        sql: 'SELECT started_at AS startedAt FROM restore_session WHERE started_at <= ?',
-        params: [openedBefore],
+        sql: 'SELECT started_at AS startedAt FROM restore_session',
+        params: [],
       });
       if (session === null) return;
+      const expiresAt = Date.parse(session.startedAt) + RESTORE_SESSION_LIFETIME_DAYS * MILLISECONDS_PER_DAY;
+      if (Date.parse(at) < expiresAt) return;
       await database.transaction(closeRestoreStatements());
     },
     isSessionOpen: async () => (await totalOf({ statement: restoreSessionStatement() })) > 0,

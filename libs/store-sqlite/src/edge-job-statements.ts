@@ -17,20 +17,18 @@ export function enqueueEdgeJobStatement({
   contentSha256,
   promptVersion,
   model,
-  attempts,
   at,
 }: {
   sourceId: string;
   contentSha256: string;
   promptVersion: string;
   model: string;
-  attempts: number;
   at: string;
 }): SqlStatement {
   return {
     sql: `INSERT OR IGNORE INTO edge_jobs (source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, NULL, 0, NULL, ?)`,
-    params: [sourceId, contentSha256, promptVersion, model, EdgeJobState.Pending, attempts, at],
+      VALUES (?, ?, ?, ?, ?, 0, NULL, 0, NULL, ?)`,
+    params: [sourceId, contentSha256, promptVersion, model, EdgeJobState.Pending, at],
   };
 }
 
@@ -38,10 +36,10 @@ export function deleteEdgeJobsForSourceStatement({ sourceId }: { sourceId: strin
   return { sql: 'DELETE FROM edge_jobs WHERE source_id = ?', params: [sourceId] };
 }
 
-export function staleRunningJobsStatement({ leaseExpiredBefore, at }: { leaseExpiredBefore: string; at: string }): SqlStatement {
+export function staleRunningJobsStatement({ staleBefore, at }: { staleBefore: string; at: string }): SqlStatement {
   return {
     sql: 'UPDATE edge_jobs SET state = ?, updated_at = ?, lease_id = NULL WHERE state = ? AND updated_at < ?',
-    params: [EdgeJobState.Pending, at, EdgeJobState.Running, leaseExpiredBefore],
+    params: [EdgeJobState.Pending, at, EdgeJobState.Running, staleBefore],
   };
 }
 
@@ -65,20 +63,20 @@ export function requeueFailedJobStatement({
   contentSha256,
   promptVersion,
   model,
-  attempts,
   at,
+  resetAttempts,
 }: {
   sourceId: string;
   contentSha256: string;
   promptVersion: string;
   model: string;
-  attempts: number;
   at: string;
+  resetAttempts: number;
 }): SqlStatement {
   return {
     sql: `UPDATE edge_jobs SET state = ?, attempts = ?, last_error = NULL, updated_at = ?
       WHERE source_id = ? AND content_sha256 = ? AND prompt_version = ? AND model = ? AND state = ?`,
-    params: [EdgeJobState.Pending, attempts, at, sourceId, contentSha256, promptVersion, model, EdgeJobState.Failed],
+    params: [EdgeJobState.Pending, resetAttempts, at, sourceId, contentSha256, promptVersion, model, EdgeJobState.Failed],
   };
 }
 
