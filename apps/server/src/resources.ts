@@ -11,7 +11,8 @@ import {
 import { type RoleContext } from './types/context.types';
 import { JSON_MIME_TYPE, MARKDOWN_MIME_TYPE } from './harness-constants';
 import { ResourceName } from './harness-enums';
-import type { ResourcesContext, ResourceServer } from './types/resources.types';
+import type { ResourcesContext } from './types/resources.types';
+import type { ResourceServer } from './resource-server-port';
 import { MEMORY_PROTOCOL_RESOURCE_DESCRIPTION, CURRENT_SCOPES_RESOURCE_DESCRIPTION } from './prompts/resource-descriptions.prompt';
 
 export function registerResources({ server, context }: { server: ResourceServer; context: ResourcesContext }): void {

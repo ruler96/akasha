@@ -1,5 +1,5 @@
 import { SubmissionStatus, Tool, judgedKindSchema, instantOf } from '@akasha/core';
-import { type ToolServer } from './types/tool-registrar.types';
+import { type ToolServer } from './tool-server-port';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { EDGE_CLIENT_CLAIM_MAX_LIMIT } from './constants';

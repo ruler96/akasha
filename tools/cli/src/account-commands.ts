@@ -10,7 +10,7 @@ import { reportingFailures } from './session-log';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
 import { FALLBACK_USER_LOCALE, fetchWhoami } from '@akasha/core';
-import type { StartCallbackServer } from './types/callback-server.types';
+import type { StartCallbackServer } from './callback-server-port';
 import type { OpenedSession } from './types/session.types';
 import type { ProcessSessionInputs } from './types/account-commands.types';
 

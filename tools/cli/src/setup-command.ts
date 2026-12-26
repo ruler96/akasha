@@ -1,4 +1,4 @@
-import type { StartCallbackServer } from './types/callback-server.types';
+import type { StartCallbackServer } from './callback-server-port';
 import type { Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import {

@@ -1,4 +1,4 @@
-import { type BrainDeletionStore, type OauthStateStore } from '../types/owner-deletion.types';
+import { type BrainDeletionStore, type OauthStateStore } from '../owner-deletion-port';
 import { type BrainRouter } from '../types/server-ports.types';
 import type { PreparationDestroyer } from '../media-preparation-port';
 

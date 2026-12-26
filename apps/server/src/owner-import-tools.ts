@@ -15,7 +15,7 @@ import {
   type ImportItem,
   type RefusedMedia,
 } from '@akasha/core';
-import { type ToolServer } from './types/tool-registrar.types';
+import { type ToolServer } from './tool-server-port';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';

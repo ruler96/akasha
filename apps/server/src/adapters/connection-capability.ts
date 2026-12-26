@@ -1,7 +1,7 @@
 import { type ConnectionBoxSelection } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { APPROVAL_ROUTE_PREFIX } from '../constants';
-import { type ConnectionCapabilityPort } from '../types/capabilities.types';
+import { type ConnectionCapabilityPort } from '../connection-capability-port';
 import type { ConnectionContext } from '../types/connection-capability.types';
 
 // NB ADR 0009: the only way a tool reads or writes the box selection of a connection; owner and grant are fixed at construction from the verified token, so a tool cannot name another connection.

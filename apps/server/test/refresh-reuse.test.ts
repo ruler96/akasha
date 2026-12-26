@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { HttpStatus } from '../src/enums';
 import { GrantStoreFailure } from '../src/grants';
-import { type GrantStore } from '../src/types/grants.types';
+import { type GrantStore } from '../src/grant-port';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, oauthPort, obtainToken, ORIGIN_ADDRESS, refreshToken, type IssuedTokenResponse } from './client';
 import { primaryOwner } from './owners';

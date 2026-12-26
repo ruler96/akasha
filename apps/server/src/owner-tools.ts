@@ -10,10 +10,10 @@ import {
   type Domain,
   instantOf,
 } from '@akasha/core';
-import { type ToolServer } from './types/tool-registrar.types';
+import { type ToolServer } from './tool-server-port';
 import { z } from 'zod';
 import { PasskeyRevocation } from './capabilities';
-import { type AccountCapabilityPort } from './types/capabilities.types';
+import { type AccountCapabilityPort } from './account-capability-port';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH, RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE } from './constants';
 import { type RoleContext } from './types/context.types';

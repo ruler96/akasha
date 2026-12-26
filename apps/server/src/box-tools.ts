@@ -1,5 +1,5 @@
 import { DATABASE_TRUE, Tool, type BoxRecord, boxScopeOf } from '@akasha/core';
-import { type ToolServer } from './types/tool-registrar.types';
+import { type ToolServer } from './tool-server-port';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';

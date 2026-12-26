@@ -2,7 +2,7 @@ import { EnvironmentVariable } from '@akasha/client';
 import type { Fetcher } from '@akasha/client';
 import type { Environment, FileSystem, OAuthClientPort, ProtocolAnswerReader } from '@akasha/core';
 import { createGateway } from './gateway';
-import type { Gateway } from './types/gateway.types';
+import type { Gateway } from './gateway-port';
 import { fileTokenSource, staticTokenSource } from './token-source';
 
 type GatewayVariable = EnvironmentVariable.Url | EnvironmentVariable.Token;

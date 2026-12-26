@@ -1,4 +1,4 @@
-import { type GrantStore } from '../types/grants.types';
+import { type GrantStore } from '../grant-port';
 
 export function grantStoreOf({ namespace }: { namespace: KVNamespace }): GrantStore {
   return {

@@ -2,7 +2,7 @@ import { SOURCE_PAGE_MAX_CHARACTERS, Tool } from '@akasha/core';
 import { FIRST_PAGE_OFFSET, SEARCH_LIMIT } from './constants';
 
 import { parseSourcePage, searchSourceIds } from './tool-results';
-import type { Gateway } from './types/gateway.types';
+import type { Gateway } from './gateway-port';
 import type { SearchRunner } from './types/search-runner.types';
 
 function textOrFailure({ tool, text, isError }: { tool: string; text: string | null; isError: boolean }): string {

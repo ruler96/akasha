@@ -1,9 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { AgentRole, Clock, Random, VerificationLanguage, ChunkKind, RelationshipReview, Sensitivity, UserLocale } from '@akasha/core';
 import { applyBrainSchema, BRAIN_MIGRATIONS } from '@akasha/store-sqlite';
-import { type AccountCapabilityPort, type ConnectionCapabilityPort } from '../types/capabilities.types';
+import { type AccountCapabilityPort } from '../account-capability-port';
+import { type ConnectionCapabilityPort } from '../connection-capability-port';
 import type { BrainCore } from '../brain-core';
-import { type BrainGrant, type BrainPort, type BrainRuntime, type BrainStorage } from '../types/brain-core.types';
+import { type BrainGrant, type BrainRuntime, type BrainStorage } from '../types/brain-core.types';
+import { type BrainPort } from '../brain-port';
 import { type MediaAlarmDependencies } from '../types/brain-dependencies.types';
 import { type MediaVerifier } from '../types/media-extraction-runner.types';
 

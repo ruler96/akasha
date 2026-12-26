@@ -4,9 +4,9 @@ import {
   type ApprovalApplication,
   type ApprovalInsert,
   type ApprovalRecord,
-  type ConnectionSelectionStore,
   type SelectionSave,
 } from '../types/connection-selection.types';
+import { type ConnectionSelectionStore } from '../connection-selection-port';
 
 const SINGLE_CHANGE = 1;
 const UNCONSUMED = 0;

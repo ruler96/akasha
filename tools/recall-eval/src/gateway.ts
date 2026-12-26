@@ -5,7 +5,8 @@ import { HTTP_UNAUTHORIZED_STATUS_CODE, type ProtocolAnswerReader } from '@akash
 import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
 import { JSON_CONTENT_TYPE } from './constants';
 import type { TokenSource } from './types/token-source.types';
-import type { ToolReply, Gateway } from './types/gateway.types';
+import type { ToolReply } from './types/gateway.types';
+import type { Gateway } from './gateway-port';
 
 const replySchema = z.object({
   result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })) }),

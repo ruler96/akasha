@@ -1,5 +1,5 @@
-import { type PromptServer } from './prompts.types';
-import { type ResourceServer } from './resources.types';
-import { type ToolServer } from './tool-registrar.types';
+import { type PromptServer } from '../prompt-server-port';
+import { type ResourceServer } from '../resource-server-port';
+import { type ToolServer } from '../tool-server-port';
 
 export type ToolsServerPorts = { tools: ToolServer; prompts: PromptServer; resources: ResourceServer };

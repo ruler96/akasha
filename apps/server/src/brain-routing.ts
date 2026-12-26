@@ -11,7 +11,8 @@ import {
 import type { OAuthProviderPort } from '@akasha/core';
 import { issuedTokenPartsOf } from './issued-token';
 import { DIRECTORY_UNAVAILABLE_MESSAGE, DirectoryUnavailableError } from './directory';
-import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './types/capabilities.types';
+import { type AccountCapabilityPort } from './account-capability-port';
+import { type ConnectionCapabilityPort } from './connection-capability-port';
 import { type BrainGrant } from './types/brain-core.types';
 import { type BrainStub } from './types/brain-stub.types';
 import { propsSchema } from './token-props';

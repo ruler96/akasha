@@ -7,7 +7,7 @@ import { createCodeChallenge, createState, type Keychain } from '@akasha/core';
 import type { OAuthClientPort, SessionLock } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, outputTemplateOf, type Random, type RecordDigestPort } from '@akasha/core';
-import type { StartCallbackServer } from './types/callback-server.types';
+import type { StartCallbackServer } from './callback-server-port';
 import type { LoginArguments } from './types/login-command.types';
 
 export function parseLoginCommandLine({ argv }: { argv: string[] }): LoginArguments {

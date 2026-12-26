@@ -26,7 +26,8 @@ import {
   boxScopeOf,
   instantOf,
 } from '@akasha/core';
-import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './types/capabilities.types';
+import { type AccountCapabilityPort } from './account-capability-port';
+import { type ConnectionCapabilityPort } from './connection-capability-port';
 import { type VerificationFlight } from './types/context.types';
 import { type BrainDependencies, type MediaAlarmDependencies } from './types/brain-dependencies.types';
 import { edgeWriterOf } from './edge-entity-writer';

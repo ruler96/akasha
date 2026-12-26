@@ -5,7 +5,7 @@ import { recordRead } from './audit';
 import { INTAKE_DUPLICATE_DEFAULT_LIMIT, INTAKE_DUPLICATE_MAX_LIMIT } from './constants';
 import { type RoleContext } from './types/context.types';
 import { simpleResult } from './envelope';
-import { type ToolServer } from './types/tool-registrar.types';
+import { type ToolServer } from './tool-server-port';
 import { INTAKE_DUPLICATES_DESCRIPTION } from './prompts/owner-intake-tool-descriptions.prompt';
 
 function sourceMembersOf({ groups }: { groups: DuplicateSourceGroup[] }): number {

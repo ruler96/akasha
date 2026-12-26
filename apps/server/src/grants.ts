@@ -10,8 +10,10 @@ import {
   type OAuthProviderPort,
 } from '@akasha/core';
 import { CONNECTIONS_LIMIT, MILLISECONDS_PER_SECOND } from './constants';
-import type { GrantIdentity, GrantRevocationPort } from './types/grants.types';
-import type { AccountCapabilityPort, Connection, ConnectionSources, GrantConnection, GrantPage } from './types/capabilities.types';
+import type { GrantIdentity } from './types/grants.types';
+import type { GrantRevocationPort } from './grant-port';
+import type { Connection, ConnectionSources, GrantConnection, GrantPage } from './types/capabilities.types';
+import type { AccountCapabilityPort } from './account-capability-port';
 
 async function clientNameOf({
   lookupClient,

@@ -12,7 +12,7 @@ import {
   Tool,
   type BoxRecord,
 } from '@akasha/core';
-import { type ToolServer } from './types/tool-registrar.types';
+import { type ToolServer } from './tool-server-port';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';

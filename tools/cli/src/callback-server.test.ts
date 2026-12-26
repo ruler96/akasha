@@ -2,7 +2,7 @@ import { DEFAULT_LOCALE, HTTP_BAD_REQUEST_STATUS_CODE, HTTP_NOT_FOUND_STATUS_COD
 import { afterEach, describe, expect, it } from 'vitest';
 import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
-import type { CallbackServer } from './types/callback-server.types';
+import type { CallbackServer } from './callback-server-port';
 
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 

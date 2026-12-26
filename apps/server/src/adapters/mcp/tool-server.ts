@@ -1,6 +1,7 @@
 import type { McpServer, StandardSchemaWithJSON, ToolCallback } from '@modelcontextprotocol/server';
 import type { z } from 'zod';
-import { type ToolConfig, type ToolHandler, type ToolServer } from '../../types/tool-registrar.types';
+import { type ToolConfig, type ToolHandler } from '../../types/tool-registrar.types';
+import { type ToolServer } from '../../tool-server-port';
 
 export function mcpToolServerOf({ server }: { server: McpServer }): ToolServer {
   return {

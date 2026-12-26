@@ -5,7 +5,8 @@ import { TEXT_RESPONSE_TYPE } from './constants';
 import { PROMPT_TOPIC_MAX_LENGTH, PROMPT_USER_ROLE } from './harness-constants';
 import { PromptName } from './harness-enums';
 import { recallPromptOf, rememberThisPromptOf, weeklyReviewPromptOf } from './prompts/memory-workflow.prompt';
-import type { PromptResult, PromptServer, PromptsContext } from './types/prompts.types';
+import type { PromptResult, PromptsContext } from './types/prompts.types';
+import type { PromptServer } from './prompt-server-port';
 import {
   RECALL_PROMPT_DESCRIPTION,
   REMEMBER_THIS_PROMPT_DESCRIPTION,

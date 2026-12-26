@@ -58,6 +58,7 @@ export enum Rule {
   PromptFile = 'prompt-file',
   TypeFile = 'type-file',
   LocalTypeFile = 'local-type-file',
+  PortInTypesFile = 'port-in-types-file',
   HttpStatusConstant = 'http-status-constant',
   DuplicateTypeName = 'duplicate-type-name',
   AdapterPromptContent = 'adapter-prompt-content',
@@ -2471,6 +2472,22 @@ export function duplicateTypeNameViolationsOf({
     .map(() => ({ file, rule: Rule.DuplicateTypeName, detail: DUPLICATE_TYPE_NAME_DETAIL }));
 }
 
+const PORT_TYPE_NAME_PATTERN = /(Port|Store|Server|Gateway)$/;
+const PORT_IN_TYPES_FILE_DETAIL = 'a port is declared in its own *-port.ts file next to its consumer, not in a types file';
+
+export function portInTypesFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (TEST_PATTERN.test(file) || !file.endsWith(TYPES_FILE_SUFFIX)) return [];
+  return sourceOf({ file, text })
+    .statements.filter((statement) => isExportedStatement({ statement }) && isTypeDeclaration({ statement }))
+    .filter((statement) => isPortNamed({ statement }))
+    .map(() => ({ file, rule: Rule.PortInTypesFile, detail: PORT_IN_TYPES_FILE_DETAIL }));
+}
+
+function isPortNamed({ statement }: { statement: ts.Statement }): boolean {
+  const name = declaredNameOf({ statement });
+  return name !== null && PORT_TYPE_NAME_PATTERN.test(name);
+}
+
 const RECORD_TYPE_NAME = 'Record';
 const LOCAL_TYPE_DETAIL = 'data type declared outside a types folder; move it to a types file';
 
@@ -2883,6 +2900,7 @@ function typeScriptViolationsOf({
     ...promptFileViolationsOf({ file, text }),
     ...typeFileViolationsOf({ file, text }),
     ...localTypeFileViolationsOf({ file, text }),
+    ...portInTypesFileViolationsOf({ file, text }),
     ...httpStatusConstantViolationsOf({ file, text }),
     ...duplicateTypeNameViolationsOf({ file, text, duplicatedKeys: duplicatedTypeKeys }),
     ...localeViolationsOf({ file, text }),

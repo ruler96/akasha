@@ -1,4 +1,4 @@
-import { type ConnectionCapabilityPort } from './capabilities.types';
+import { type ConnectionCapabilityPort } from '../connection-capability-port';
 import { type ChunkEdgeSourceReader, type EdgeWriter } from './chunk-edge-runner.types';
 import {
   type Clock,

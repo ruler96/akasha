@@ -64,6 +64,7 @@ import {
   typeFileViolationsOf,
   httpStatusConstantViolationsOf,
   localTypeFileViolationsOf,
+  portInTypesFileViolationsOf,
   duplicatedTypeNameKeysOf,
   duplicateTypeNameViolationsOf,
   Rule,
@@ -4219,5 +4220,24 @@ describe('composition root wiring', () => {
   it('counts a root function that calls a business function as domain logic', () => {
     const text = `${ADAPTER_IMPORT}\nexport function portsOf({ directory }: { directory: string }) {\n  return { total: calculateTotal({ directory }) };\n}\n`;
     expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] }).length).toBe(1);
+  });
+});
+
+describe('port in types file rule', () => {
+  const SOURCE = 'apps/server/src/types/planted.types.ts';
+
+  it.each(['DirectoryStore', 'ToolServer', 'BrainPort', 'Gateway'])('flags the port %s declared in a types file', (name) => {
+    const text = `export type ${name} = { run: () => Promise<void> };`;
+    expect(portInTypesFileViolationsOf({ file: SOURCE, text }).length).toBe(1);
+  });
+
+  it('allows a data type, a port in its own port file and a test file', () => {
+    expect(portInTypesFileViolationsOf({ file: SOURCE, text: 'export type DirectoryRow = { id: string };' })).toEqual([]);
+    expect(
+      portInTypesFileViolationsOf({ file: 'apps/server/src/directory-port.ts', text: 'export type DirectoryStore = { run: () => void };' }),
+    ).toEqual([]);
+    expect(
+      portInTypesFileViolationsOf({ file: 'apps/server/test/planted.types.ts', text: 'export type FakeStore = { run: () => void };' }),
+    ).toEqual([]);
   });
 });

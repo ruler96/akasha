@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { GrantStoreError, GrantStoreFailure } from './grants';
 import { TOKEN_PART_SEPARATOR } from './issued-token';
-import type { GrantStore, GrantTokenIds } from './types/grants.types';
+import type { GrantTokenIds } from './types/grants.types';
+import type { GrantStore } from './grant-port';
 
 const GRANT_KEY_PREFIX = 'grant';
 
