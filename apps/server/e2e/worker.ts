@@ -1,7 +1,9 @@
 import { Sensitivity, VerificationVerdictStatus, type SqlParameter, type VerificationDecision, type Verifier } from '@akasha/core';
-import index, { brainDependenciesOf, preparationPortOf, sqlErrorCauseExposedOf } from '../src/index';
+import index, { brainDependenciesOf, sqlErrorCauseExposedOf } from '../src/index';
+import { mediaPreparationPortOf } from '../src/adapters/media-preparation-adapter';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
-import { BrainStore as CoreBrainStore } from '../src/brain-store';
+import { DurableBrainStore } from '../src/adapters/durable-brain-store';
+import { BrainCore } from '../src/brain-core';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { markerTextExtractorOf } from './adapters/marker-text-extractor';
 import { routedResponseOf } from './rows-route';
@@ -16,13 +18,23 @@ const cleanVerifier: Verifier = {
   costOfUsage: () => 0,
 };
 
-export class BrainStore extends CoreBrainStore {
+export class BrainStore extends DurableBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
+    const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
+    const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause });
     super(state, env, {
-      ...brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause: sqlErrorCauseExposedOf({ env }) }),
-      mediaAlarm: { extractor: markerTextExtractorOf(), port: preparationPortOf({ env }) },
-      sourceEmbedder: HASHING_EMBEDDER,
-      sourceVerifier: cleanVerifier,
+      exposeSqlErrorCause,
+      brainOf: ({ runtime, database }) =>
+        new BrainCore({
+          runtime,
+          database,
+          dependencies: {
+            ...production,
+            mediaAlarm: { extractor: markerTextExtractorOf(), port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }) },
+            sourceEmbedder: HASHING_EMBEDDER,
+            sourceVerifier: cleanVerifier,
+          },
+        }),
     });
   }
 
@@ -34,14 +46,16 @@ export class BrainStore extends CoreBrainStore {
   }
 }
 
+type E2eEnv = Omit<Cloudflare.Env, 'BRAIN'> & { BRAIN: DurableObjectNamespace<BrainStore> };
+
 export default {
-  fetch: (request: Request, env: Cloudflare.Env, context: ExecutionContext) =>
-    routedResponseOf({
+  fetch(request: Request, env: E2eEnv, context: ExecutionContext): Promise<Response> {
+    return routedResponseOf({
       request,
       env,
       context,
-      fallback: ({ request: fallbackRequest, env: fallbackEnv, context: fallbackContext }) =>
-        index.fetch(fallbackRequest, fallbackEnv, fallbackContext),
-      brainOf: ({ env: brainEnv, ownerId }) => brainEnv.BRAIN.get(brainEnv.BRAIN.idFromName(ownerId)) as unknown as BrainStore,
-    }),
-} satisfies ExportedHandler<Cloudflare.Env>;
+      fallback: ({ request, env, context }) => index.fetch(request, env, context),
+      brainOf: ({ env, ownerId }) => env.BRAIN.get(env.BRAIN.idFromName(ownerId)),
+    });
+  },
+} satisfies ExportedHandler<E2eEnv>;

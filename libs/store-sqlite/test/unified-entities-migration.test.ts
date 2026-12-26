@@ -3,8 +3,8 @@ import {
   LIVE_LEGACY_TABLE_NAMES,
   unifiedEntitiesMigrationSql,
   UNIFIED_ENTITIES_MIGRATION_SQL,
-  type LegacyTableNames,
 } from '../src/unified-entities-migration-schema';
+import type { LegacyTableNames } from '../src/types/unified-entities-migration-schema.types';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 import { seedTwoBoxPeople, type TwoBoxPeople } from './unified-entities-fixture';

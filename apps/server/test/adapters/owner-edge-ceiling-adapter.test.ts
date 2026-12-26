@@ -23,7 +23,7 @@ import { edgeSourceReaderOf } from '../../src/edge-source-reader';
 import { storedOwnerEdgeCeilingOf } from '../../src/adapters/owner-edge-ceiling-adapter';
 import { describeOwnerEdgeCeilingContract } from '../../../../libs/core/test/contract/owner-edge-ceiling-contract';
 import { callTool, obtainToken, toolContent } from '../client';
-import { withBrain } from '../brain';
+import { withBrain } from './brain';
 import { primaryOwner } from '../owners';
 import { testRandom } from '../system-random';
 

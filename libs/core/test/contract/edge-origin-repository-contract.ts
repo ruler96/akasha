@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import { Domain, RelationKind, Sensitivity } from '../../src/contract';
-import type { EdgeKey, EdgeOriginRepository } from '../../src/edge-origin';
+import type { EdgeOriginRepository } from '../../src/edge-origin-port';
+import type { EdgeKey } from '../../src/types/edge-origin.types';
 import { FactStatus, ReviewOrigin } from '../../src/graph-enums';
-import type { GraphRepository, NewEdgeRequest } from '../../src/graph-repository';
-import type { EntityReference } from '../../src/graph-writes';
-import type { UnitOfWork } from '../../src/unit-of-work';
+import type { GraphRepository } from '../../src/graph-repository-port';
+import type { NewEdgeRequest } from '../../src/types/graph-repository.types';
+import type { EntityReference } from '../../src/types/graph-writes.types';
+import type { UnitOfWork } from '../../src/types/unit-of-work.types';
 
 export type EdgeOriginRepositoryFixture = {
   repository: EdgeOriginRepository;

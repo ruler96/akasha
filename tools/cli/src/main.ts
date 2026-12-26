@@ -1,277 +1,74 @@
-import { systemClock } from '@akasha/core';
+import { brainConnectionOf } from '@akasha/client/adapters';
+import { createProcessLock } from './adapters/session-lock-adapter';
+import { createProcessSessionLog } from './adapters/session-log-adapter';
+import { systemClock, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
 import { verifyCostEstimatorOf } from './adapters/verifier-cost-adapter';
-import { startCallbackServer } from './callback-server';
+import { callbackServerStarterOf } from './callback-server';
+import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
-import { Command, RETRY_FAILED_FLAG } from './constants';
-import { nodeEnvironmentOf, nodeHomeDirectoryOf, nodeRepeatOf, nodePauseOf } from './adapters/node-adapters';
-import { nodeFileSystemOf } from './adapters/file-system-adapter';
-import { runWithProgress } from './progress';
-import { readBoxDefinitions } from './import-boxes';
-import { runPlannedImport } from './planned-import';
-import { keychainServiceOfEnvironment, processLockOf } from './session';
-import { createKeychain } from './keychain';
-import { parseCommandLine, runExport } from './export-command';
-import { watchCommand } from './watch-run';
-import { ImportSourceKind, importReportLines, parseImportCommandLine, planImport, prepareImport, statePathOf } from './import-command';
-import { extractionReportLines, extractionRetryLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
-import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
-import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
-import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
-import { isHelpRequest, usageOfCommand } from './usage';
-import packageDescriptor from '../package.json';
-import { outputTemplateOf, OutputTextKey } from '@akasha/core';
-import { dryRunPrefixOf, writeReportOf } from './report-output';
+import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG } from './constants';
+import {
+  nodeEnvironmentOf,
+  nodeFetcher,
+  nodeHomeDirectoryOf,
+  nodeRepeatOf,
+  nodePauseOf,
+  nodeRetryAdapters,
+} from './adapters/node-adapters';
+import { oauthClientOf, providerFetcherOf } from '@akasha/client';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
+import { dispatchCommand } from './command-dispatch';
+import type { CommandDependencies } from './types/command-dispatch.types';
 import { failureOutputOf } from './command-failure';
+import { keychainServiceOfEnvironment } from './session';
+import { createKeychain } from './keychain';
 
+const connectBrain: BrainConnector = brainConnectionOf;
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
 const homeDirectory = nodeHomeDirectoryOf();
 const recordDigest = nodeRecordDigest();
+const temporaryParent = fileSystem.temporaryParent();
+const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 const environment = nodeEnvironmentOf();
 const keychain = createKeychain({
   platform: process.platform,
   runner: runCommand,
   service: keychainServiceOfEnvironment({ environment }),
 });
-const VERSION_FLAG = '--version';
 
-const FAILURE_EXIT_CODE = 1;
+const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
+const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
+const newProviderFetcher = () => providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() });
+const oauthClient = oauthClientOf();
 
-async function announceUsageOf({ command }: { command: string | undefined }): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
-  process.stdout.write(`${usageOfCommand({ command, locale })}\n`);
-}
+const dependencies: CommandDependencies = {
+  clock,
+  random,
+  environment,
+  keychain,
+  fileSystem,
+  homeDirectory,
+  connectBrain,
+  lock: processLock,
+  attempts: processSessionLog,
+  newProviderFetcher,
+  oauthClient,
+  digest: recordDigest,
+  startCallback: startCallbackServer,
+  temporaryParent,
+  platform: process.platform,
+  estimateCostUsd: verifyCostEstimatorOf(),
+  repeat: nodeRepeatOf(),
+  pause: nodePauseOf(),
+  runner: runCommand,
+};
 
-function announceVersion(): void {
-  process.stdout.write(`${packageDescriptor.version}\n`);
-}
-
-function restoreReportLines({ report, locale }: { report: RestoreReport; locale: string }): string[] {
-  const prefix = dryRunPrefixOf({ dryRun: report.dryRun, locale });
-  return [
-    outputTemplateOf({
-      key: OutputTextKey.RestoreSummary,
-      locale,
-      values: {
-        prefix,
-        records: report.records,
-        batches: report.batches,
-        alreadyDone: report.alreadyDone,
-        mediaToUpload: report.mediaToUpload,
-      },
-    }).text,
-    ...(report.mediaMissing === 0
-      ? []
-      : [outputTemplateOf({ key: OutputTextKey.RestoreMediaMissing, locale, values: { mediaMissing: report.mediaMissing } }).text]),
-    ...(report.dryRun
-      ? []
-      : [outputTemplateOf({ key: OutputTextKey.RestoreRestored, locale, values: { restored: report.restored } }).text]),
-  ];
-}
-
-async function restoreCommand({ directory, dryRun }: { directory: string; dryRun: boolean }): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
-  const finished = await runWithProgress({
-    locale,
-    clock,
-    repeat: nodeRepeatOf(),
-    label: Command.Import,
-    run: async (progress) => {
-      const preparation = await readRestorePreparation({ directory, digest: recordDigest });
-      const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
-      const planned = await planRestore({ preparation, statePath, dryRun });
-      if (dryRun) return planned.report;
-      return runRestore({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
-        preparation,
-        state: planned.state,
-        report: planned.report,
-        statePath,
-        progress,
-        lock: processLockOf({ environment: environment, clock, random, fileSystem, homeDirectory }),
-      });
-    },
-  });
-  writeReportOf({ lines: restoreReportLines({ report: finished, locale }), locale });
-}
-
-async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
-  const { arguments: exportArguments } = parseCommandLine({ argv });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
-  const manifest = await runWithProgress({
-    locale,
-    clock,
-    repeat: nodeRepeatOf(),
-    label: Command.Export,
-    run: async (progress) =>
-      runExport({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
-        ...exportArguments,
-        progress,
-      }),
-  });
-  writeReportOf({
-    lines: [
-      outputTemplateOf({
-        key: OutputTextKey.ExportDone,
-        locale,
-        values: { files: manifest.files.length, directory: exportArguments.directory },
-      }).text,
-    ],
-    locale,
-  });
-}
-
-async function importCommand({ argv }: { argv: string[] }): Promise<void> {
-  const { arguments: importArguments } = parseImportCommandLine({ argv });
-  const { kind, path, dryRun, maxVerifyUsd, boxesPath, floorPolicy, prepareLocally } = importArguments;
-  if (kind === ImportSourceKind.Export) return restoreCommand({ directory: path, dryRun });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
-  const report = await runWithProgress({
-    locale,
-    clock,
-    repeat: nodeRepeatOf(),
-    label: Command.Import,
-    run: async (progress) => {
-      const preparation = await prepareImport({ path });
-      const statePath = statePathOf({ kind, path });
-      const plan = await planImport({ estimateCostUsd: verifyCostEstimatorOf(), preparation, statePath, dryRun, maxVerifyUsd });
-      const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
-      return dryRun
-        ? plan.report
-        : runPlannedImport({
-            preparation,
-            plan,
-            statePath,
-            boxes,
-            floorPolicy,
-            prepareLocally,
-            progress,
-            locale,
-            clock,
-            environment,
-            platform: process.platform,
-            random,
-            keychain,
-            fileSystem,
-            homeDirectory,
-          });
-    },
-  });
-  writeReportOf({ lines: importReportLines({ report, locale }), locale });
-  if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
-}
-
-async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
-  if (argv.includes(RETRY_FAILED_FLAG)) {
-    const { retried } = await runWithProgress({
-      locale,
-      clock,
-      repeat: nodeRepeatOf(),
-      label: Command.Extraction,
-      run: async (progress) =>
-        runExtractionRetryFailed({
-          ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
-          progress,
-        }),
-    });
-    writeReportOf({ lines: extractionRetryLines({ retried, locale }), locale });
-    return;
-  }
-  const report = await runWithProgress({
-    locale,
-    clock,
-    repeat: nodeRepeatOf(),
-    label: Command.Extraction,
-    run: async (progress) =>
-      runExtractionStatus({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
-        progress,
-      }),
-  });
-  writeReportOf({ lines: extractionReportLines({ report, locale }), locale });
-}
-
-async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
-  const { boxSlug, dryRun, includeUnrecorded } = parseVerifyCommandLine({ argv });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
-  const report = await runWithProgress({
-    locale,
-    clock,
-    repeat: nodeRepeatOf(),
-    label: Command.Verify,
-    run: async (progress) =>
-      runVerify({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
-        boxSlug,
-        dryRun,
-        includeUnrecorded,
-        progress,
-        pause: nodePauseOf(),
-      }),
-  });
-  writeReportOf({ lines: verifyReportLines({ report, dryRun, locale }), locale });
-}
-
-async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
-  const { toBox, sourceIds, externalReferences } = parseMoveCommandLine({ argv });
-  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory });
-  const report = await runWithProgress({
-    locale,
-    clock,
-    repeat: nodeRepeatOf(),
-    label: Command.Move,
-    run: async (progress) =>
-      runMove({
-        ...(await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale })),
-        toBox,
-        sourceIds,
-        externalReferences,
-        progress,
-      }),
-  });
-  writeReportOf({ lines: moveReportLines({ report, locale }), locale });
-  if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
-}
-
-async function main(): Promise<void> {
-  const argv = process.argv.slice(2);
-  const [command] = argv;
-  if (isHelpRequest({ argv })) return announceUsageOf({ command });
-  if (command === VERSION_FLAG) return announceVersion();
-  if (command === Command.Import) return importCommand({ argv });
-  if (command === Command.Verify) return verifyCommand({ argv });
-  if (command === Command.Extraction) return extractionCommand({ argv });
-  if (command === Command.Move) return moveCommand({ argv });
-  if (command === Command.Watch)
-    return watchCommand({
-      argv,
-      estimateCostUsd: verifyCostEstimatorOf(),
-      clock,
-      environment,
-      platform: process.platform,
-      random,
-      keychain,
-      fileSystem,
-      homeDirectory,
-    });
-  if (command === Command.Login)
-    return loginCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory, startCallback: startCallbackServer });
-  if (command === Command.Logout) return logoutCommand({ clock, random, environment, keychain, fileSystem, homeDirectory });
-  if (command === Command.Whoami) return whoamiCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory });
-  if (command === Command.Setup)
-    return setupCommand({ argv, clock, random, environment, keychain, fileSystem, homeDirectory, startCallback: startCallbackServer });
-  return exportCommand({ argv });
-}
-
-main().catch(async (error: unknown) => {
-  process.stderr.write(
-    `${await failureOutputOf({ error, userLocaleOf: () => processLocaleOrFallback({ clock, random, environment, keychain, fileSystem, homeDirectory }) })}\n`,
-  );
+dispatchCommand({ argv: process.argv.slice(2), dependencies }).catch(async (error: unknown) => {
+  process.stderr.write(`${await failureOutputOf({ error, userLocaleOf: () => processLocaleOrFallback(dependencies) })}\n`);
   process.exit(FAILURE_EXIT_CODE);
 });

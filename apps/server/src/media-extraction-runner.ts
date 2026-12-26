@@ -51,22 +51,18 @@ import {
   type WriteOperation,
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError } from './media-preparation-port';
 import { mediaTilerOf } from './media-tiler';
-import { runPreparation, type PreparationEnvironment, type WriteMedia } from './media-preparation-runner';
+import { runPreparation } from './media-preparation-runner';
+import { type PreparationEnvironment, type WriteMedia } from './types/media-preparation-runner.types';
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
 import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
 import { sha256Hex } from './sha256-hex';
-
-type MediaRange = { offset: number; length: number };
-
-export type ReadMedia = ({ sha256, range }: { sha256: string; range: MediaRange | null }) => Promise<ArrayBuffer | null>;
-
-export type MediaVerifier = ({ text }: { text: string }) => Promise<VerificationDecision | null>;
+import type { ReadMedia, MediaVerifier, MediaRunnerRepositories } from './types/media-extraction-runner.types';
 
 export function readMediaOf({ blobs }: { blobs: MediaBlobReader }): ReadMedia {
   return async ({ sha256, range }) => {
@@ -77,19 +73,6 @@ export function readMediaOf({ blobs }: { blobs: MediaBlobReader }): ReadMedia {
     }
   };
 }
-
-type MediaRunnerRepositories = Pick<
-  RoleContext,
-  | 'auditLog'
-  | 'edgeJobs'
-  | 'edgeJobIdentity'
-  | 'intakeRepository'
-  | 'mediaJobRepository'
-  | 'mediaPreparationRepository'
-  | 'splitRepository'
-  | 'unitOfWork'
-  | 'verificationRepository'
->;
 
 async function extractedTextOperationsOf({
   repositories,
@@ -572,7 +555,7 @@ async function runJob({
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
   verify: MediaVerifier;
-  preparation: PreparationEnvironment | null;
+  preparation: PreparationEnvironment;
   deadline: number;
   writeMedia: WriteMedia;
   clock: Clock;
@@ -618,19 +601,19 @@ async function runJob({
         kind: MediaKind.Document,
         extracted,
         verify,
-        isPreparationAvailable: preparation !== null,
+        isPreparationAvailable: preparation.port.isAvailable,
       });
       return;
     }
     const mime = contentMimeOf({ declaredMime: job.mime, bytes: new Uint8Array(bytes) });
     const kind = mediaKindOf({ mime });
-    const tiler = preparation === null ? null : mediaTilerOf({ port: preparation.port, ownerId: preparation.ownerId });
+    const tiler = preparation.port.isAvailable ? mediaTilerOf({ port: preparation.port, ownerId: preparation.ownerId }) : null;
     const extracted = await extractWithTilesOf({
       extractor,
       tiler,
       input: { bytes, mime, kind, name: job.sha256 },
     });
-    await completeJob({ clock, repositories, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
+    await completeJob({ clock, repositories, job, kind, extracted, verify, isPreparationAvailable: preparation.port.isAvailable });
   } catch (error) {
     await failJob({ random, clock, repositories, job, error, ownerTimeZone });
   }
@@ -652,7 +635,7 @@ export async function runExtractionSlice({
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
   verify: MediaVerifier;
-  preparation: PreparationEnvironment | null;
+  preparation: PreparationEnvironment;
   writeMedia: WriteMedia;
   clock: Clock;
   random: Random;

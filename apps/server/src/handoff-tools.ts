@@ -33,9 +33,9 @@ import {
   NAME_MAX_LENGTH,
   TITLE_MAX_LENGTH,
 } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { HANDOFF_ATTACHMENT_READ_INSTRUCTION } from './handoff-attachments.prompt';
+import { HANDOFF_ATTACHMENT_READ_INSTRUCTION } from './prompts/handoff-attachments.prompt';
 import {
   attachmentChunkOf,
   base64Of,
@@ -50,7 +50,7 @@ import { chooseBox } from './source-intake';
 import { handoffFitMessage, handoffLiveSinceOf, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf } from './handoffs';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);

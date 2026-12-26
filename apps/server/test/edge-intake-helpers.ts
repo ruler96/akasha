@@ -1,5 +1,5 @@
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+import { edgeExtractionIdentityOf } from '../src/index';
 import {
   ownerLanguageOf,
   constantOwnerEdgeCeilingOf,
@@ -20,11 +20,10 @@ import {
   Tool,
   VerificationLanguage,
   type SqlDatabase,
-  CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { ConnectionCapability } from '../src/adapters/connection-capability';
-import type { RoleContext } from '../src/context';
+import { type RoleContext } from '../src/types/context.types';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
   sqlExportRepository,
@@ -97,7 +96,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     splitRepository: sqlSplitRepository({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
-    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
+    edgeJobIdentity: edgeExtractionIdentityOf(),
     edgeSources: sqlEdgeSourceCatalog({ database }),
     entityRepository: sqlEntityRepository({ database }),
     unifiedEntityRepository: sqlUnifiedEntityRepository({ database }),

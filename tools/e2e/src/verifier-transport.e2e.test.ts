@@ -6,6 +6,7 @@ import {
   ConnectionBoxMode,
   Divergence,
   Domain,
+  HTTP_BAD_REQUEST_STATUS_CODE,
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   MediaType,
   Sensitivity,
@@ -13,19 +14,22 @@ import {
   VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
-import { connect, type Connection } from './oauth';
-import { startVerifierStub, type VerifierStub } from './verifier-stub';
-import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { connect } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { startVerifierStub } from './verifier-stub';
+import type { VerifierStub } from './types/verifier-stub.types';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const STUB_KEY = 'e2e-stub-key';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const MEMO_TEXT = 'Roadmap memo\nPending: send the synthetic roadmap to Marta';
 const VERIFY_BATCH = { maxSources: 5 };
-const REFUSED_STATUS_CODE = 400;
 const CAP_BILLED_INPUT_TOKENS = 1_000_000_000;
 const CAP_MEMO_TEXT = 'Cap memo\nPending: send the synthetic cap check to Marta';
 const RETRY_MEMO_TEXT = 'Retry memo\nPending: send the synthetic retry check to Marta';
@@ -104,7 +108,7 @@ describe('Verifier through the injected transport pointed at a local stub', () =
   it('spends one paid call on a refused request and one on each transient retry, then stops at the budget', async () => {
     const requestsBefore = stub.requests.length;
     stub.script({
-      statuses: [REFUSED_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE],
+      statuses: [HTTP_BAD_REQUEST_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE],
     });
     const stored = await rememberMemo({ text: REFUSED_MEMO_TEXT });
     expect(stored.divergences).toContain(Divergence.VerifierUnavailable);

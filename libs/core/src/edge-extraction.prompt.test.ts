@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ChunkKind } from './chunk-kind';
 import { CHUNK_EDGE_PROMPT_VERSION, CHUNK_KIND_JUDGE_PROMPT_VERSION, JUDGED_CHUNK_KINDS } from './constants';
 import { RelationKind } from './contract';
-import { chunkEdgePromptOf, chunkKindPromptOf, edgePromptOf } from './edge-extraction.prompt';
+import { chunkEdgePromptOf, chunkKindPromptOf, edgePromptOf } from './prompts/edge-extraction.prompt';
 
 describe('edge prompt', () => {
   it('lists every relation the schema accepts and keeps the pt-BR rules and examples', () => {

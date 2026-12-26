@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkKind, DEFAULT_IGNORED_CHUNK_KINDS } from './chunk-kind';
-import { ChunkJudgmentStage, type ChunkJudgment, type ChunkJudgmentRepository } from './chunk-judgment';
+import { ChunkJudgmentStage } from './chunk-judgment';
+import type { ChunkJudgmentRepository } from './chunk-judgment-port';
+import type { ChunkJudgment } from './types/chunk-judgment.types';
 import { memoryUnitOfWork } from './unit-of-work';
 import { ChunkRunStatus, judgeSourceChunksOf } from './chunk-judgment-run';
 import { EDGE_SPLIT_MAX_DEPTH, EDGE_WINDOW_MAX_CHARACTERS, EDGE_WINDOW_OVERLAP_CHARACTERS } from './constants';

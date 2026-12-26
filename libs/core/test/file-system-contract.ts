@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SymlinkPolicy, WriteDisposition, type FileSystem } from '../src/file-system';
+import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition } from '../src/file-system';
+import type { FileSystem } from '../src/file-system-port';
 
 const FILE_MODE = 0o600;
 const DIRECTORY_MODE = 0o700;
@@ -10,6 +11,7 @@ const TEMPORARY_PREFIX = 'staging-';
 const MISSING_FILE_CODE = 'ENOENT';
 const EXISTS_CODE = 'EEXIST';
 const BINARY_BYTES = Uint8Array.from([0, 255, 10, 128]);
+const TEXT_SHA256 = 'b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41';
 
 export type FileSystemWorkspace = { fileSystem: FileSystem; root: string };
 
@@ -61,6 +63,34 @@ export function describeFileSystemContract({
         },
       );
       expect(await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })).toBe(TEXT);
+    });
+
+    it('reads the lines of a file, with CRLF, blank lines, and an optional final line break', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await fileSystem.writeText({
+        path: `${root}/lines.txt`,
+        text: 'first\r\nsecond\n\nthird',
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Follow,
+      });
+      const lines: string[] = [];
+      for await (const line of fileSystem.linesOf({ path: `${root}/lines.txt`, symlinkPolicy: SymlinkPolicy.Follow })) lines.push(line);
+      expect(lines).toEqual(['first', 'second', '', 'third']);
+    });
+
+    it('reports whether a file or a directory exists', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await fileSystem.writeText({
+        path: `${root}/present.txt`,
+        text: TEXT,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Follow,
+      });
+      expect(await fileSystem.existsOf({ path: `${root}/present.txt` })).toBe(true);
+      expect(await fileSystem.existsOf({ path: root })).toBe(true);
+      expect(await fileSystem.existsOf({ path: `${root}/absent.txt` })).toBe(false);
     });
 
     it('reports a missing file as ENOENT', async () => {
@@ -170,6 +200,30 @@ export function describeFileSystemContract({
       const temporary = await fileSystem.makeTemporaryDirectory({ parent: root, prefix: TEMPORARY_PREFIX });
       expect(temporary.startsWith(`${root}/${TEMPORARY_PREFIX}`)).toBe(true);
       expect(await fileSystem.listNames({ path: root })).toContain(temporary.slice(root.length + 1));
+    });
+
+    it('reports a temporary parent that is an existing directory', async () => {
+      const { fileSystem } = await createWorkspace();
+      expect(await fileSystem.listNames({ path: fileSystem.temporaryParent() })).toBeInstanceOf(Array);
+    });
+
+    it('lists entries with their kind', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await fileSystem.makeDirectory({ path: `${root}/kinds/nested`, mode: null });
+      await writeOf({ fileSystem, path: `${root}/kinds/note.txt`, text: TEXT, disposition: WriteDisposition.Truncate });
+      expect(await fileSystem.entriesOf({ path: `${root}/kinds` })).toEqual(
+        expect.arrayContaining([
+          { name: 'note.txt', kind: FileEntryKind.File },
+          { name: 'nested', kind: FileEntryKind.Directory },
+        ]),
+      );
+    });
+
+    it('digests a file with sha256 without reading it whole into the caller', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/digest.txt`;
+      await writeOf({ fileSystem, path, text: TEXT, disposition: WriteDisposition.Truncate });
+      expect(await fileSystem.digestOf({ path, algorithm: DigestAlgorithm.Sha256 })).toBe(TEXT_SHA256);
     });
   });
 }

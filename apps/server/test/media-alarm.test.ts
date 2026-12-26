@@ -1,3 +1,4 @@
+import { unavailablePreparationOf } from './adapters/unavailable-preparation';
 import {
   AgentRole,
   Domain,
@@ -14,7 +15,7 @@ import {
 import { testEnvironment } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { createOwner, type TestOwner } from './owners';
@@ -27,7 +28,7 @@ const EXTRACTED_TEXT = 'texto extraido pelo alarme';
 const PNG_MIME = 'image/png';
 const PENDING_STATUS = 'pending';
 const DONE_STATUS = 'done';
-const MAX_STATUS_POLLS = 200;
+const MAX_POLLS = 200;
 const NEGATIVE_WAIT_TIMEOUT_MILLISECONDS = 20_000;
 
 function brainOf({ owner }: { owner: TestOwner }) {
@@ -85,9 +86,9 @@ async function jobStatusOf({ owner, sourceId }: { owner: TestOwner; sourceId: st
 }
 
 async function observedJobStatus({ owner, sourceId, status }: { owner: TestOwner; sourceId: string; status: string }): Promise<string> {
-  const observed = await Array.from({ length: MAX_STATUS_POLLS }).reduce<Promise<string>>(async (previous, _, index) => {
+  const observed = await Array.from({ length: MAX_POLLS }).reduce<Promise<string>>(async (previous, _, index) => {
     const current = await previous;
-    if (current === status || index === MAX_STATUS_POLLS - 1) return current;
+    if (current === status || index === MAX_POLLS - 1) return current;
     return jobStatusOf({ owner, sourceId });
   }, jobStatusOf({ owner, sourceId }));
   return observed;
@@ -122,7 +123,7 @@ describe('media alarm', () => {
     const { extractor, calls } = recordingExtractor();
 
     armSourceEmbedder({ embedder: FAILING_EMBEDDER });
-    armMediaAlarm({ dependencies: { extractor, port: null } });
+    armMediaAlarm({ dependencies: { extractor, port: unavailablePreparationOf() } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);
@@ -134,7 +135,7 @@ describe('media alarm', () => {
     const sha256 = await storeImage({ owner });
     const { extractor, calls } = recordingExtractor();
 
-    armMediaAlarm({ dependencies: { extractor, port: null } });
+    armMediaAlarm({ dependencies: { extractor, port: unavailablePreparationOf() } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);

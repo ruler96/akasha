@@ -1,4 +1,5 @@
-import { RelationKind, Sensitivity } from './contract';
+import type { ProposedEdge, EdgeEligibilityInput } from './types/edge-extraction.types';
+
 import {
   EDGE_CNPJ_PATTERN,
   EDGE_CPF_PATTERN,
@@ -20,16 +21,6 @@ export const EDGE_CONFIDENCE_BY_KIND: Record<EdgeConfidence, number> = {
   [EdgeConfidence.Implied]: 0.6,
 };
 
-export type ProposedEdge = {
-  from: string;
-  relation: RelationKind;
-  label: string;
-  to: string;
-  evidence: string;
-  validFrom: string | null;
-  confidence: EdgeConfidence;
-};
-
 const REDACTION_PATTERNS: RegExp[] = [EDGE_CNPJ_PATTERN, EDGE_CPF_PATTERN, EDGE_PHONE_PATTERN, EDGE_LONG_DIGIT_RUN_PATTERN];
 
 export enum EdgeEligibility {
@@ -37,10 +28,6 @@ export enum EdgeEligibility {
   EmptyText = 'empty_text',
   AboveCeiling = 'above_ceiling',
 }
-
-export type EdgeIneligibility = Exclude<EdgeEligibility, EdgeEligibility.Eligible>;
-
-export type EdgeEligibilityInput = { text: string; sensitivity: Sensitivity; ceiling: Sensitivity };
 
 export function edgeEligibilityOf({ text, sensitivity, ceiling }: EdgeEligibilityInput): EdgeEligibility {
   if (text.trim() === '') return EdgeEligibility.EmptyText;

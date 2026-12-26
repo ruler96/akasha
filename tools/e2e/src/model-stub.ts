@@ -1,34 +1,20 @@
+import type { ModelStubRequest, ModelStubAnswer, ModelStubChunkAnswer, ModelStub } from './types/model-stub.types';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
-import { ChunkKind } from '@akasha/core';
+import { ChunkKind, HTTP_OK_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const BASE_PATH = '/api/v1';
-const STATUS_OK = 200;
-const STATUS_RATE_LIMITED = 429;
 const FAKE_COST_USD = 0.002;
 
 enum StubFinishReason {
   Stop = 'stop',
 }
 
-enum ModelSchemaName {
+export enum ModelSchemaName {
   Edges = 'edges',
   Chunk = 'chunk',
   ChunkKind = 'chunk_kind',
 }
-
-type ModelStubRequest = { authorization: string | undefined; body: string; schemaName: ModelSchemaName };
-type ModelStubAnswer = { edges: unknown[]; kind: ChunkKind };
-type ModelStubChunkAnswer = ModelStubAnswer | null;
-
-export type ModelStub = {
-  baseUrl: string;
-  requests: ModelStubRequest[];
-  answer: (answer: ModelStubAnswer) => void;
-  refuseNextChunks: ({ count }: { count: number }) => void;
-  respondTo: ({ marker, answer }: { marker: string; answer: ModelStubChunkAnswer }) => void;
-  stop: () => Promise<void>;
-};
 
 async function bodyOf({ request }: { request: IncomingMessage }): Promise<string> {
   const chunks: Buffer[] = [];
@@ -80,13 +66,13 @@ export async function startModelStub({ edges, kind }: ModelStubAnswer): Promise<
     requests.push({ authorization: request.headers.authorization, body, schemaName });
     if (schemaName === ModelSchemaName.Chunk && refusalsLeft > 0) {
       refusalsLeft -= 1;
-      response.writeHead(STATUS_RATE_LIMITED, { 'content-type': 'application/json' });
+      response.writeHead(HTTP_TOO_MANY_REQUESTS_STATUS_CODE, { 'content-type': 'application/json' });
       response.end(JSON.stringify({ error: { message: 'refused by the e2e stub' } }));
       return;
     }
     const chosen = schemaName === ModelSchemaName.Chunk ? chunkAnswerOf({ body, rules: chunkRules, fallback: answer }) : answer;
     const content = chosen === null ? 'not an edge response' : JSON.stringify(contentOf({ schemaName, answer: chosen }));
-    response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
+    response.writeHead(HTTP_OK_STATUS_CODE, { 'content-type': 'application/json' });
     response.end(
       JSON.stringify({ choices: [{ message: { content }, finish_reason: StubFinishReason.Stop }], usage: { cost: FAKE_COST_USD } }),
     );
@@ -107,8 +93,6 @@ export async function startModelStub({ edges, kind }: ModelStubAnswer): Promise<
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }
-
-export { ModelSchemaName };
 
 export function requestsNamedOf({ stub, schemaName }: { stub: ModelStub; schemaName: ModelSchemaName }): ModelStubRequest[] {
   return stub.requests.filter((request) => request.schemaName === schemaName);
