@@ -14,19 +14,20 @@ import { JSON_INDENT, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD } from './con
 import { environmentOf } from './adapters/env';
 import { nodeFileSystemOf } from './adapters/node-file-system-adapter';
 import { durationRecordingFetcherOf, nodeFetcher } from './adapters/node-adapters';
-import { chunkEdgeExtractorOf, chunkKindJudgeOf } from './adapters/model-gateway-adapter';
+import { chunkEdgeExtractorOf, chunkKindJudgeOf, MODEL_SPEND_FILE_NAME } from './adapters/model-gateway-adapter';
 import {
   CHUNK_KIND_ANSWER_KEY_PATH,
   CHUNK_KIND_CORPUS_PATH,
   CHUNK_KIND_EXTRACTOR_PREDICTIONS_PATH,
   CHUNK_KIND_PREDICTIONS_PATH,
-  MODEL_SPEND_PATH,
+  resultPathOf,
 } from './paths';
 import type { Budget } from './types/budget.types';
 import type { ChunkKindCorpusRow, ChunkPrediction } from './types/chunk-kind-summary.types';
 import type { ExtractorPrediction } from './types/run-chunk-kind-benchmark.types';
 
 const fileSystem = nodeFileSystemOf();
+const MODEL_SPEND_PATH = resultPathOf({ fileName: MODEL_SPEND_FILE_NAME });
 
 enum RunMode {
   Judge = 'judge',
