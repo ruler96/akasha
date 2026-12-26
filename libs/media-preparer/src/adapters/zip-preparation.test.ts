@@ -3,11 +3,10 @@ import { MEDIA_PDF_TEXT_CEILING_BYTES, MediaMime } from '@akasha/core';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX } from '../constants';
-import { createMediaPreparation } from './media-preparer';
+import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX, ArchiveSkipReason } from '../constants';
+import { createMediaPreparation } from '../../test/adapters/preparation-fixtures';
 import { sipsImageConverter } from './image-converters';
 import { zipOf, STORED } from './zip-fixture';
-import { ArchiveSkipReason } from './zip-archive';
 
 const CHAT = '01/12/2026, 10:00 - Maria: Oi\nisso é um teste\n01/12/2026, 10:01 - João: Certo\n';
 const JPEG_BYTES = Buffer.from('ffd8ffe0', 'hex');
