@@ -7,9 +7,12 @@ import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { runCommand, USAGE } from './commands';
 import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
+import { recallOauthPortsOf } from './recall-wiring';
 
 import { jsonLinesOf } from './json-files';
 import { QUESTIONS } from './fixtures';
+
+const { oauthClient } = recallOauthPortsOf();
 
 const PERMISSION_MASK = 0o777;
 const PRIVATE_FILE_MODE = 0o600;
@@ -68,6 +71,7 @@ const network = {
   fetcher: () => Promise.reject(new Error('no network in this test')),
   clock: () => 0,
   readAnswer: fakeAnswerReader,
+  oauthClient,
 };
 
 describe('recall-eval commands', () => {

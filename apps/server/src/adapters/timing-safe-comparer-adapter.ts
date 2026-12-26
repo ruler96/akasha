@@ -1,5 +1,5 @@
 import type { TimingSafeComparer } from '@akasha/core';
-import type { TimingSafeSubtleCrypto } from '../types/timing-safe-comparer.types';
+import type { TimingSafeSubtleCrypto } from './types/timing-safe-comparer-adapter.types';
 
 export function systemTimingSafeComparer(): TimingSafeComparer {
   return {

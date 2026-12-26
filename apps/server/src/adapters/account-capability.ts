@@ -102,6 +102,7 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     const isDeleted = await directory.deletePasskey({
       ownerId,
       credentialId: match.credentialId,
+      passkeyCount: passkeys.length,
       at: instantOf({ clock: this.#context.clock }),
     });
     if (!isDeleted) return PasskeyRevocation.LastPasskey;
