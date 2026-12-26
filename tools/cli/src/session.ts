@@ -15,7 +15,7 @@ import {
   type StoredCredentials,
 } from '@akasha/core';
 import { MCP_ROUTE, EnvironmentVariable, TIMEOUT_ERROR_NAME, type Fetcher } from '@akasha/client';
-import { BEARER_SCHEME, DEFAULT_URL, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
+import { BEARER_SCHEME, DEFAULT_URL, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './constants';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
 import type { Session, OpenedSession } from './types/session.types';
