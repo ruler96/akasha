@@ -7,7 +7,7 @@ import {
   VerificationLanguage,
   edgePromptOf,
 } from '@akasha/core';
-import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from '../constants';
+import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from './constants';
 import { OpenRouterFinishReason } from '../openrouter-enums';
 import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
 
