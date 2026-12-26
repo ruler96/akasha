@@ -10,6 +10,7 @@ import {
   compositionRootsOf,
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
+  adapterCoreImportViolationsOf,
   adapterDependencyViolationsOf,
   constantNamesOf,
   adapterPackageImportViolationsOf,
@@ -3397,6 +3398,43 @@ describe('adapter dependency rule', () => {
         adapterDirectories: [],
       }),
     ).toEqual([]);
+  });
+});
+
+describe('adapter core import rule', () => {
+  it('flags a runtime import of a core function from an adapter', () => {
+    const text = "import { destroyOwnerPreparations } from '@akasha/core';";
+    expect(
+      adapterCoreImportViolationsOf({ file: 'apps/server/src/adapters/owner-deletion-stores.ts', text, constantNames: [] }).length,
+    ).toBe(1);
+  });
+
+  it('flags each function of a mixed runtime import and not the constants', () => {
+    const text = "import { EdgeJobState, instantOf, sha256Of } from '@akasha/core';";
+    const violations = adapterCoreImportViolationsOf({
+      file: 'apps/server/src/adapters/edge-adapter.ts',
+      text,
+      constantNames: ['EdgeJobState'],
+    });
+    expect(violations.map(({ detail }) => detail.split(':')[0])).toEqual(['instantOf', 'sha256Of']);
+  });
+
+  it('allows type-only imports, constants and imports of other packages', () => {
+    const text = [
+      "import type { Clock } from '@akasha/core';",
+      "import { type Fetcher } from '@akasha/core';",
+      "import { MediaMime } from '@akasha/core';",
+      "import { z } from 'zod';",
+    ].join('\n');
+    expect(adapterCoreImportViolationsOf({ file: 'apps/server/src/adapters/box-adapter.ts', text, constantNames: ['MediaMime'] })).toEqual(
+      [],
+    );
+  });
+
+  it('does not check files outside an adapters folder or tests', () => {
+    const text = "import { destroyOwnerPreparations } from '@akasha/core';";
+    expect(adapterCoreImportViolationsOf({ file: 'apps/server/src/owner-deletion.ts', text, constantNames: [] })).toEqual([]);
+    expect(adapterCoreImportViolationsOf({ file: 'apps/server/src/adapters/box-adapter.test.ts', text, constantNames: [] })).toEqual([]);
   });
 });
 
