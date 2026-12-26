@@ -48,12 +48,6 @@
     "count": 3
   },
   {
-    "file": "libs/client/src/adapters/brain-connection-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 2
-  },
-  {
     "file": "libs/jev-client/src/adapters/jev-client.ts",
     "rule": "adapter-core-import",
     "owner": "P",

@@ -15,7 +15,7 @@ import {
   MEDIA_TRANSFER_POLICY,
   MILLISECONDS_PER_SECOND,
 } from '../constants';
-import { brainConnectionOf } from './brain-connection-adapter';
+import { brainConnectionOf } from '../../test/adapters/brain-connection-composition';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp/', token: 'session-token' };
 const SHA256 = 'a'.repeat(64);

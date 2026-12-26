@@ -3,7 +3,7 @@ import { ListenerLifetime, PortBinding, systemClock } from '@akasha/core';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
-import { cliBrainPortsOf } from './cli-wiring';
+import { cliBrainPortsOf } from '../test/adapters/cli-brain-ports';
 import { TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
 import { uploadMedia } from './media-client';

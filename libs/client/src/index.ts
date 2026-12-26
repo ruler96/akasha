@@ -10,3 +10,5 @@ export * from './provider-fetcher';
 export * from './adapters/provider-fetch';
 export { exportPageSchema, exportRecordSchema, recordsOfKind } from '@akasha/core';
 export type { ExportedPage, ExportedRecord, ExportedRecordOf } from '@akasha/core';
+export * from './brain-connection';
+export * from './tool-transport-port';
