@@ -123,12 +123,6 @@
     "file": "tools/cli/src/adapters/session-lock-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/src/adapters/session-log-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "N",
     "count": 1
   },
   {

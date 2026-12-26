@@ -6,12 +6,11 @@ import { cliBrainPortsOf } from '../../test/adapters/cli-brain-ports';
 import { createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../../test/fakes/fake-keychain';
 import { openSession } from '../session';
-import { homedir } from 'node:os';
 import { environmentLockOf } from '../session';
 import { fakeEnvironmentOf } from '../../test/fakes/fake-environment';
 import { createLockWorkspace } from '../../test/fakes/fake-session-lock';
 import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';
-import { SymlinkPolicy, WriteDisposition, type FileSystem, type SessionLock } from '@akasha/core';
+import { HomeDirectoryMissingError, SymlinkPolicy, WriteDisposition, type FileSystem, type SessionLock } from '@akasha/core';
 import { createFileLock, createProcessLock } from './session-lock-adapter';
 import { fakeRandom } from '../../test/fakes/fake-random';
 import { nodePauseOf, nodeRepeatOf } from './node-adapters';
@@ -363,7 +362,7 @@ describe('session lock', () => {
       fileSystem: createFakeFileSystem({ clock: systemClock.now }),
       clock: systemClock.now,
       random: fakeRandom,
-      homeDirectory: { path: () => null },
+      homeDirectory: missingHomeDirectory,
     });
     await expect(lock.run(async () => 'held')).rejects.toThrow('No home directory');
   });
@@ -426,28 +425,25 @@ describe('session lock', () => {
   });
 });
 
-vi.mock('node:os', async (importOriginal) => {
-  const original = await importOriginal<typeof import('node:os')>();
-  return { ...original, homedir: vi.fn(original.homedir) };
-});
+function missingHomeDirectory(): string {
+  throw new HomeDirectoryMissingError();
+}
 
 const TOKEN_ENVIRONMENT = fakeEnvironmentOf({ values: { AKASHA_URL: 'https://akasha.example', AKASHA_TOKEN: 'token-for-tests' } });
 
 describe('environmentLockOf', () => {
   it('runs the work without touching the home directory when the token comes from the environment', async () => {
-    vi.mocked(homedir).mockImplementationOnce(() => {
-      throw new Error('uv_os_homedir ENOENT');
-    });
+    const homeDirectory = vi.fn(missingHomeDirectory);
     const processLock = createProcessLock({
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       clock: systemClock.now,
       random: fakeRandom,
       fileSystem: createFakeFileSystem({ clock: systemClock.now }),
-      homeDirectory: { path: () => null },
+      homeDirectory,
     });
     await expect(environmentLockOf({ environment: TOKEN_ENVIRONMENT, processLock }).run(async () => 'written')).resolves.toBe('written');
-    expect(vi.mocked(homedir)).not.toHaveBeenCalled();
+    expect(homeDirectory).not.toHaveBeenCalled();
   });
 });
 
