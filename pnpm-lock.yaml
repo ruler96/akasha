@@ -285,6 +285,10 @@ importers:
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   tools/architecture:
+    dependencies:
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
     devDependencies:
       '@types/node':
         specifier: 24.19.2
@@ -394,6 +398,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
       '@akasha/free-port':
         specifier: workspace:*
         version: link:../../libs/free-port

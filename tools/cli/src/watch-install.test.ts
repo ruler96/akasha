@@ -1,6 +1,5 @@
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
-import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, SymlinkPolicy } from '@akasha/core';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +23,7 @@ async function installWith({
   bootstrap: LaunchctlResult;
   locale?: string;
 }) {
-  const home = await mkdtemp(join(tmpdir(), 'akasha-install-'));
+  const home = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-install-' });
   const calls: string[][] = [];
   const outcome = await installLaunchAgentOf({
     fileSystem,
@@ -50,7 +49,7 @@ describe('installLaunchAgentOf', () => {
       ['bootstrap', `gui/${USER_ID}`, outcome.path],
     ]);
     expect(outcome.steps).toEqual(['unloaded the running watch agent', `loaded dev.akasha.watch from ${outcome.path}`]);
-    const plist = await readFile(outcome.path, 'utf8');
+    const plist = await fileSystem.readText({ path: outcome.path, symlinkPolicy: SymlinkPolicy.Follow });
     expect(plist).toContain('<string>/usr/local/bin/akasha</string>');
   });
 

@@ -1,9 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { join } from 'node:path';
+import { SymlinkPolicy } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { describe, expect, it } from 'vitest';
 import { FEATURES_DIRECTORY, FEATURES_INDEX_FILE, REPOSITORY_ROOT } from './constants';
 import { featureFolderNamesOf, featureIndexFoldersOf, featureIndexProblemsOf } from './feature-index';
+
+const fileSystem = nodeFileSystemOf();
 
 const INDEX_HEADER = ['| Feature | Delivers | Status |', '| ------- | -------- | ------ |'];
 const ALPHA_ROW = '| [Alpha](alpha/spec.md) | Alpha delivers | Building |';
@@ -36,8 +38,8 @@ describe('feature index', () => {
 
 describe('feature index in the repository', () => {
   it('has exactly one row per feature folder and no row without a folder', async () => {
-    const folders = await featureFolderNamesOf({ fileSystem: nodeFileSystemOf(), directory: join(REPOSITORY_ROOT, FEATURES_DIRECTORY) });
-    const indexText = readFileSync(join(REPOSITORY_ROOT, FEATURES_INDEX_FILE), 'utf8');
+    const folders = await featureFolderNamesOf({ fileSystem, directory: join(REPOSITORY_ROOT, FEATURES_DIRECTORY) });
+    const indexText = await fileSystem.readText({ path: join(REPOSITORY_ROOT, FEATURES_INDEX_FILE), symlinkPolicy: SymlinkPolicy.Follow });
     expect(featureIndexProblemsOf({ folders, indexFolders: featureIndexFoldersOf({ text: indexText }) })).toEqual([]);
   });
 });
