@@ -1,30 +1,10 @@
-import { CommandOutcomeKind, type CommandOutcome, type CommandResult, type CommandRunner, type CommandStop } from '@akasha/core';
+import { CommandOutcomeKind, MEDIA_PDF_TEXT_CEILING_BYTES, type CommandOutcome, type CommandRunner, type CommandStop } from '@akasha/core';
 import { spawn } from 'node:child_process';
-import {
-  COMMAND_ABORTED_REASON,
-  COMMAND_ERROR_OUTPUT_MAX_BYTES,
-  COMMAND_KILL_GRACE_MILLISECONDS,
-  COMMAND_OUTPUT_MAX_BYTES,
-  COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX,
-  COMMAND_TIMED_OUT_REASON,
-  COMMAND_TIMEOUT_MILLISECONDS,
-} from '../constants';
+import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_KILL_GRACE_MILLISECONDS, COMMAND_TIMEOUT_MILLISECONDS } from '../constants';
 
 export enum CommandSignal {
   Terminate = 'SIGTERM',
   Kill = 'SIGKILL',
-}
-
-export function stoppedReasonOf({ outcome }: { outcome: CommandStop }): string {
-  if (outcome.kind === CommandOutcomeKind.TimedOut) return COMMAND_TIMED_OUT_REASON;
-  if (outcome.kind === CommandOutcomeKind.Killed) return `${COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX} ${outcome.signal}`;
-  if (outcome.kind === CommandOutcomeKind.Aborted) return COMMAND_ABORTED_REASON;
-  return `printed more than ${COMMAND_OUTPUT_MAX_BYTES} bytes`;
-}
-
-export function completedOf({ program, outcome }: { program: string; outcome: CommandOutcome }): CommandResult {
-  if (outcome.kind === CommandOutcomeKind.Completed) return outcome;
-  throw new Error(`${program} ${stoppedReasonOf({ outcome })}`);
 }
 
 export function scopedRunOf({ run, signal }: { run: CommandRunner; signal: AbortSignal | undefined }): CommandRunner {
@@ -63,7 +43,7 @@ export function commandRunnerOf({ timeoutMilliseconds }: { timeoutMilliseconds: 
       if (signal?.aborted === true) abort();
       child.stdout.on('data', (chunk: Buffer) => {
         outputBytes += chunk.length;
-        if (outputBytes > COMMAND_OUTPUT_MAX_BYTES) return stopWith({ outcome: { kind: CommandOutcomeKind.OutputTooLarge } });
+        if (outputBytes > MEDIA_PDF_TEXT_CEILING_BYTES) return stopWith({ outcome: { kind: CommandOutcomeKind.OutputTooLarge } });
         chunks.push(chunk);
       });
       child.stderr.on('data', (chunk: Buffer) => {

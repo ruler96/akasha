@@ -1,16 +1,14 @@
 import { AgentRole, Domain, FactStatus, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 
 type Registration = { sourceId: string; alreadyRegistered: boolean };
 type PendingItem = { itemId: string };
-type Row = Record<string, unknown>;
-
-function queryDatabase(sql: string, parameters: (string | number)[] = []): Promise<Row[]> {
-  return queryBrain({ owner: primaryOwner(), sql, params: parameters });
+function inspectBrain<Result>(work: (ports: BrainTestPorts) => Promise<Result>): Promise<Result> {
+  return withBrainPorts({ owner: primaryOwner(), work });
 }
 
 async function mentorToken(): Promise<string> {
@@ -76,8 +74,8 @@ describe('owner writes within scope', () => {
       }),
     ) as Registration;
     expect(again).toEqual({ sourceId: second.sourceId, alreadyRegistered: true });
-    const stored = await queryDatabase('SELECT COUNT(*) AS total FROM sources WHERE title = ?', [BASIC_INTAKE.title]);
-    expect(stored).toEqual([{ total: 2 }]);
+    const stored = await inspectBrain(({ sources }) => sources.countSourcesWithTitle({ title: BASIC_INTAKE.title }));
+    expect(stored).toBe(2);
   });
 
   it('remember outside the role scope is refused', async () => {
@@ -106,18 +104,14 @@ describe('owner writes within scope', () => {
       },
     });
     expect(toolContent(response)).toEqual({ itemId: SOURCES.rafaelWork.id, proposedFacts: 2 });
-    const proposed = await queryDatabase(
-      "SELECT status, origin_model AS origin, source_id AS source, domain, sensitivity FROM facts_unified WHERE predicate = 'lives_in'",
-    );
+    const proposed = await inspectBrain(({ facts }) => facts.factsWithPredicate({ predicate: 'lives_in' }));
     expect(proposed).toEqual([
       { status: 'proposed', origin: 'grok-test', source: SOURCES.rafaelWork.id, domain: 'work', sensitivity: 'personal' },
     ]);
-    const accepted = await queryDatabase('SELECT status, object_text AS object FROM facts_unified WHERE id = 1');
-    expect(accepted).toEqual([{ status: 'accepted', object: 'Mapa Criativo Ltda' }]);
-    const owners = await queryDatabase(
-      "SELECT status FROM facts_unified WHERE predicate = 'owner_of' AND subject_entity_id = 5 ORDER BY id",
-    );
-    expect(owners.map((row) => row.status)).toEqual(['proposed']);
+    const accepted = await inspectBrain(({ facts }) => facts.factObjectOf({ factId: 1 }));
+    expect(accepted).toEqual({ status: 'accepted', object: 'Mapa Criativo Ltda' });
+    const owners = await inspectBrain(({ facts }) => facts.factStatuses({ predicate: 'owner_of', subjectEntityId: 5 }));
+    expect(owners).toEqual(['proposed']);
     const pending = toolContent(await callTool({ token, name: Tool.PendingEnrichment, args: {} })) as PendingItem[];
     expect(pending.map((item) => item.itemId)).not.toContain(SOURCES.rafaelWork.id);
   });
@@ -157,8 +151,8 @@ describe('owner writes within scope', () => {
       },
     });
     expect(toolError(response)).toContain('Subject without entity');
-    const stored = await queryDatabase("SELECT COUNT(*) AS total FROM facts_unified WHERE predicate = 'x'");
-    expect(stored).toEqual([{ total: 0 }]);
+    const stored = await inspectBrain(({ facts }) => facts.countFacts({ predicate: 'x' }));
+    expect(stored).toBe(0);
   });
 
   it('review_fact accepts a proposed fact and refuses to review an accepted one', async () => {
@@ -174,8 +168,8 @@ describe('owner writes within scope', () => {
         },
       },
     });
-    const [proposed] = await queryDatabase("SELECT id FROM facts_unified WHERE predicate = 'lives_in'");
-    const factId = Number(proposed?.id);
+    const [factId] = await inspectBrain(({ facts }) => facts.factIdsWithPredicate({ predicate: 'lives_in' }));
+    if (factId === undefined) throw new Error('No proposed fact');
     const accepted = toolContent(await callTool({ token, name: Tool.ReviewFact, args: { factId, verdict: FactStatus.Accepted } }));
     expect(accepted).toEqual({ factId, status: FactStatus.Accepted });
     const reviewedAgain = await callTool({ token, name: Tool.ReviewFact, args: { factId, verdict: FactStatus.Rejected } });
@@ -194,9 +188,9 @@ describe('owner writes within scope', () => {
       }),
     );
     expect(corrected).toEqual({ oldFactId: 1, effectiveFrom: '2026-03-01' });
-    const old = await queryDatabase('SELECT valid_to AS validTo, superseded_by AS supersededBy FROM facts_unified WHERE id = 1');
-    expect(old[0]?.validTo).toBe('2026-03-01');
-    expect(old[0]?.supersededBy).not.toBeNull();
+    const old = await inspectBrain(({ facts }) => facts.factValidityOf({ factId: 1 }));
+    expect(old?.validTo).toBe('2026-03-01');
+    expect(old?.supersededBy).not.toBeNull();
     const profile = toolContent(await callTool({ token, name: Tool.Person, args: { name: 'Rafael Lima' } })) as {
       currentFacts: { object: string }[];
     };
@@ -220,11 +214,9 @@ describe('owner writes within scope', () => {
     expect(forgotten).toEqual({ sourceId: SOURCES.rafaelWork.id, forgotten: true });
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['Mapa'] } })) });
     expect(found.map((source) => source.sourceId)).not.toContain(SOURCES.rafaelWork.id);
-    const sources = await queryDatabase('SELECT COUNT(*) AS total FROM sources WHERE id = ?', [SOURCES.rafaelWork.id]);
-    expect(sources).toEqual([{ total: 0 }]);
-    const commitments = await queryDatabase('SELECT COUNT(*) AS total FROM commitments_unified WHERE source_id = ?', [
-      SOURCES.rafaelWork.id,
-    ]);
-    expect(commitments).toEqual([{ total: 0 }]);
+    const sources = await inspectBrain(({ sources: sourcePort }) => sourcePort.existingSourceIds({ sourceIds: [SOURCES.rafaelWork.id] }));
+    expect(sources).toEqual([]);
+    const commitments = await inspectBrain(({ facts }) => facts.countCommitmentsOfSource({ sourceId: SOURCES.rafaelWork.id }));
+    expect(commitments).toBe(0);
   });
 });
