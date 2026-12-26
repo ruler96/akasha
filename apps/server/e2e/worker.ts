@@ -1,4 +1,11 @@
-import { Sensitivity, systemClock, VerificationVerdictStatus, type VerificationDecision, type Verifier } from '@akasha/core';
+import {
+  Sensitivity,
+  preparationInstanceNameOf,
+  systemClock,
+  VerificationVerdictStatus,
+  type VerificationDecision,
+  type Verifier,
+} from '@akasha/core';
 import index, { brainDependenciesOf, htmlTextPortOf, sqlErrorCauseExposedOf } from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
 import { preparationRequesterOf } from '../src/adapters/object-stubs-adapter';
@@ -37,7 +44,7 @@ export class BrainStore extends DurableBrainStore {
               htmlText: htmlTextPortOf(),
               port: mediaPreparationPortOf({
                 isBound: env.MEDIA_PREPARER !== undefined,
-                requesterOf: () => preparationRequesterOf({ namespace: env.MEDIA_PREPARER }),
+                requesterOf: () => preparationRequesterOf({ namespace: env.MEDIA_PREPARER, instanceNameOf: preparationInstanceNameOf }),
               }),
             },
             sourceEmbedder: HASHING_EMBEDDER,

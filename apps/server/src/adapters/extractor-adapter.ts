@@ -1,44 +1,19 @@
-import {
-  ExtractionOutcome,
-  unrecognizedKindOf,
-  MediaKind,
-  PDF_MIME,
-  QuotaExhaustedError,
-  TransientExtractionError,
-  UnsupportedMediaError,
-  VisionTruncatedError,
-  imageDimensionsOf,
-  imageTooSmallReasonOf,
-  pdfBodyTextOf,
-  type ImageDimensions,
-  type ExtractedText,
-  type ExtractionInput,
-  type MediaTextExtractor,
-  type Pause,
-  DeadlineExceededError,
-  normalizeChatText,
-  withProviderBudget,
-  type OwnerLanguagePort,
-} from '@akasha/core';
+import { DeadlineExceededError, QuotaExhaustedError, TransientExtractionError, VisionTruncatedError } from '@akasha/core';
 import {
   MEDIA_BASE64_CHUNK_BYTES,
   MEDIA_AI_NOT_CONFIGURED_MESSAGE,
   MEDIA_CONVERSION_FAILED_MESSAGE,
   MEDIA_MALFORMED_ANSWER_MESSAGE,
-  MEDIA_PROVIDER_BUDGET_MILLISECONDS,
   MEDIA_QUOTA_EXHAUSTED_PATTERN,
   MEDIA_DATA_URL_PREFIX,
-  MEDIA_HTML_MIMES,
   MEDIA_TRANSIENT_ERROR_PATTERN,
-  MEDIA_UNRECOGNIZED_CONTENT_PREFIX,
-  MEDIA_UNSUPPORTED_KIND_MESSAGE,
   MEDIA_VISION_MAX_COMPLETION_TOKENS,
   MEDIA_VISION_THINKING_ENABLED,
   MEDIA_VISION_TRUNCATED_MESSAGE,
 } from '../constants';
 import { z } from 'zod';
 import { VisionFinishReason } from '../enums';
-import { htmlTextOf } from './html-text-adapter';
+import { type MediaAiPort, type ProviderBudget } from '../media-ai-port';
 
 export const MEDIA_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
@@ -73,115 +48,61 @@ function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
   return btoa(chunks.join(''));
 }
 
-function textOutcome({ text }: { text: string }): ExtractedText {
-  if (text.trim().length === 0) return { outcome: ExtractionOutcome.NoText };
-  return { outcome: ExtractionOutcome.Text, text };
-}
-
-export function plainTextExtractor(): MediaTextExtractor {
-  return {
-    async extract({ bytes }: ExtractionInput): Promise<ExtractedText> {
-      return { outcome: ExtractionOutcome.Text, text: normalizeChatText({ text: new TextDecoder('utf-8').decode(bytes) }) };
-    },
-  };
-}
-
-export function extractorOf({
-  ai,
-  pause,
-  ownerLanguage,
-  visionPrompt,
-}: {
-  ai: Ai | undefined;
-  pause: Pause;
-  ownerLanguage: OwnerLanguagePort;
-  visionPrompt: string;
-}): MediaTextExtractor {
-  const textExtractor = plainTextExtractor();
-
+export function mediaAiOf({ ai, budget }: { ai: Ai | undefined; budget: ProviderBudget }): MediaAiPort {
   function aiOrThrow(): Ai {
     if (ai === undefined) throw new Error(MEDIA_AI_NOT_CONFIGURED_MESSAGE);
     return ai;
   }
 
-  async function documentText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
-    if (MEDIA_HTML_MIMES.includes(input.mime.toLowerCase())) return textOutcome({ text: await htmlTextOf({ bytes: input.bytes }) });
-    const converted = await withProviderBudget({
-      work: aiOrThrow().toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }]),
-      budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
-      pause,
-    }).catch((error: unknown) => {
+  function guarded<Value>({ work }: { work: Promise<Value> }): Promise<Value> {
+    return budget({ work }).catch((error: unknown) => {
       throw classifyAiError({ error });
     });
-    const result = parsedAnswerOf({ answer: converted, schema: MARKDOWN_SCHEMA })[0];
-    if (result === undefined || result.data === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
-    if (input.mime.toLowerCase() === PDF_MIME) return textOutcome({ text: pdfBodyTextOf({ markdown: result.data }) });
-    return textOutcome({ text: result.data });
-  }
-
-  async function imageText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
-    const unrecognizedKind = unrecognizedKindOf({ bytes: new Uint8Array(input.bytes) });
-    if (unrecognizedKind !== null) throw new Error(`${MEDIA_UNRECOGNIZED_CONTENT_PREFIX}${unrecognizedKind}`);
-    const tooSmallReason = imageTooSmallReasonOf({ dimensions: imageDimensionsOf({ bytes: new Uint8Array(input.bytes) }) });
-    if (tooSmallReason !== null) throw new UnsupportedMediaError(tooSmallReason);
-    const dataUrl = `${MEDIA_DATA_URL_PREFIX}${input.mime};base64,${base64Of({ bytes: input.bytes })}`;
-    const response = parsedAnswerOf({
-      answer: await withProviderBudget({
-        work: aiOrThrow().run(MEDIA_VISION_MODEL, {
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: visionPrompt },
-                { type: 'image_url', image_url: { url: dataUrl } },
-              ],
-            },
-          ],
-          max_completion_tokens: MEDIA_VISION_MAX_COMPLETION_TOKENS,
-          chat_template_kwargs: { enable_thinking: MEDIA_VISION_THINKING_ENABLED },
-        }),
-        budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
-        pause,
-      }).catch((error: unknown) => {
-        throw classifyAiError({ error });
-      }),
-      schema: VISION_SCHEMA,
-    });
-    const choice = response.choices[0];
-    if (choice === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
-    const isTruncated = choice.finish_reason === VisionFinishReason.Length;
-    if (isTruncated) throw new VisionTruncatedError(MEDIA_VISION_TRUNCATED_MESSAGE);
-    if (choice.message === undefined) throw new Error(MEDIA_MALFORMED_ANSWER_MESSAGE);
-    const answer = choice.message.content;
-    if (answer === null) return { outcome: ExtractionOutcome.NoText };
-    return textOutcome({ text: answer });
-  }
-
-  async function audioText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
-    const transcript = parsedAnswerOf({
-      answer: await withProviderBudget({
-        work: aiOrThrow().run(MEDIA_TRANSCRIPTION_MODEL, {
-          audio: base64Of({ bytes: input.bytes }),
-          language: (await ownerLanguage.current()).transcription,
-        }),
-        budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
-        pause,
-      }).catch((error: unknown) => {
-        throw classifyAiError({ error });
-      }),
-      schema: TRANSCRIPT_SCHEMA,
-    });
-    if (transcript.text === undefined) throw new Error(MEDIA_MALFORMED_ANSWER_MESSAGE);
-    return textOutcome({ text: transcript.text });
   }
 
   return {
-    extract(input: ExtractionInput): Promise<ExtractedText> {
-      if (input.kind === MediaKind.Text) return textExtractor.extract(input);
-      if (input.kind === MediaKind.Document) return documentText({ input });
-      if (input.kind === MediaKind.Image) return imageText({ input });
-      if (input.kind === MediaKind.Audio) return audioText({ input });
-      throw new Error(MEDIA_UNSUPPORTED_KIND_MESSAGE);
+    async markdownOf({ name, mime, bytes }) {
+      const converted = await guarded({ work: aiOrThrow().toMarkdown([{ name, blob: new Blob([bytes], { type: mime }) }]) });
+      const result = parsedAnswerOf({ answer: converted, schema: MARKDOWN_SCHEMA })[0];
+      if (result === undefined || result.data === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
+      return result.data;
+    },
+
+    async visionTextOf({ mime, bytes, prompt }) {
+      const dataUrl = `${MEDIA_DATA_URL_PREFIX}${mime};base64,${base64Of({ bytes })}`;
+      const response = parsedAnswerOf({
+        answer: await guarded({
+          work: aiOrThrow().run(MEDIA_VISION_MODEL, {
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: prompt },
+                  { type: 'image_url', image_url: { url: dataUrl } },
+                ],
+              },
+            ],
+            max_completion_tokens: MEDIA_VISION_MAX_COMPLETION_TOKENS,
+            chat_template_kwargs: { enable_thinking: MEDIA_VISION_THINKING_ENABLED },
+          }),
+        }),
+        schema: VISION_SCHEMA,
+      });
+      const choice = response.choices[0];
+      if (choice === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
+      const isTruncated = choice.finish_reason === VisionFinishReason.Length;
+      if (isTruncated) throw new VisionTruncatedError(MEDIA_VISION_TRUNCATED_MESSAGE);
+      if (choice.message === undefined) throw new Error(MEDIA_MALFORMED_ANSWER_MESSAGE);
+      return choice.message.content;
+    },
+
+    async transcriptOf({ bytes, language }) {
+      const transcript = parsedAnswerOf({
+        answer: await guarded({ work: aiOrThrow().run(MEDIA_TRANSCRIPTION_MODEL, { audio: base64Of({ bytes }), language }) }),
+        schema: TRANSCRIPT_SCHEMA,
+      });
+      if (transcript.text === undefined) throw new Error(MEDIA_MALFORMED_ANSWER_MESSAGE);
+      return transcript.text;
     },
   };
 }
