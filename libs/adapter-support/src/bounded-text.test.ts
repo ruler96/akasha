@@ -1,5 +1,6 @@
+import { BoundedBodyStatus } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BoundedBodyStatus, readBoundedText } from '../src/bounded-body';
+import { readBoundedText } from './bounded-text';
 
 const ENCODER = new TextEncoder();
 
