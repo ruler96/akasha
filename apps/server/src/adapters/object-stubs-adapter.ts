@@ -3,6 +3,7 @@ import { type BrainStub } from '../types/brain-stub.types';
 import { serverEnvironmentOf } from './environment';
 import { type BrainRouter } from '../types/server-ports.types';
 import type { PreparationDestroyer, PreparationInstance, PreparationInstanceNameOf, PreparationRequester } from '../media-preparation-port';
+import { MEDIA_PREPARATION_NO_CONTAINER_MESSAGE } from '../constants';
 
 type PreparationNamespace = NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
 
@@ -27,16 +28,23 @@ export function brainRouterOf({ env }: { env: Cloudflare.Env }): BrainRouter {
   return ({ ownerId }) => brainStubOf({ namespace, ownerId });
 }
 
+export const MEDIA_PREPARATION_CONTAINER_ORIGIN = 'http://container';
+
 export function preparationRequesterOf({
   namespace,
   instanceNameOf,
 }: {
-  namespace: PreparationNamespace;
+  namespace: PreparationNamespace | undefined;
   instanceNameOf: PreparationInstanceNameOf;
 }): PreparationRequester {
+  if (namespace === undefined) throw new Error(MEDIA_PREPARATION_NO_CONTAINER_MESSAGE);
   return {
-    send: ({ instance, url, method, body, headers }) =>
-      preparationStubOf({ namespace, instanceNameOf, instance }).fetch(url, { method, body, headers }),
+    send: ({ instance, path, method, body, headers }) =>
+      preparationStubOf({ namespace, instanceNameOf, instance }).fetch(`${MEDIA_PREPARATION_CONTAINER_ORIGIN}${path}`, {
+        method,
+        body,
+        headers,
+      }),
   };
 }
 

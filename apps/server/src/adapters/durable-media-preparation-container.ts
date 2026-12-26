@@ -7,13 +7,13 @@ import {
   MEDIA_PREPARATION_STATUS_PATH,
   MEDIA_PREPARATION_INSTANCE_SIZE,
 } from '../constants';
+import { MEDIA_PREPARATION_CONTAINER_ORIGIN } from './object-stubs-adapter';
 import type { MediaPreparationCore } from '../media-preparation-core';
 import {
   type MediaPreparationContainerPort,
   type MediaPreparationCoreInput,
   type PreparationContainer,
 } from '../types/media-preparation-core.types';
-import { MEDIA_PREPARATION_CONTAINER_ORIGIN } from './media-preparation-adapter';
 
 export function systemPreparationContainerOf({ container }: { container: Container }): PreparationContainer {
   return {

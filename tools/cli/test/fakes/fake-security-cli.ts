@@ -7,7 +7,7 @@ import {
   SECURITY_PROGRAM,
   SECURITY_SERVICE_FLAG,
   SecurityCommand,
-} from '../../src/auth-constants';
+} from '../../src/constants';
 
 const HEXADECIMAL_ENCODING = 'hex';
 const SUCCESS_STATUS = 0;

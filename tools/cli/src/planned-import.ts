@@ -10,7 +10,7 @@ import type { BoxDefinition } from './types/import-boxes.types';
 import { FloorPolicy } from './import-floor';
 import { preparerOf, runImport } from './import-command';
 
-import { Platform } from './auth-constants';
+import { Platform } from './constants';
 
 import { environmentLockOf } from './session';
 import type { SessionLock } from '@akasha/core';
