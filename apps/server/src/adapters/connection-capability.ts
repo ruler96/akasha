@@ -1,4 +1,4 @@
-import { AgentRole, DATABASE_TRUE, type BoxRecord, type Clock, type ConnectionBoxSelection, type Random } from '@akasha/core';
+import { AgentRole, DATABASE_TRUE, type BoxRecord, type ConnectionBoxSelection } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { APPROVAL_ROUTE_PREFIX, APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../constants';
 import { type ConnectionCapabilityPort } from '../types/capabilities.types';
@@ -10,17 +10,9 @@ import {
   isWidening,
   SelectionOutcome,
 } from '../connection-selection';
-import { type ConnectionSelectionStore, type SelectionResult } from '../types/connection-selection.types';
+import { type SelectionResult } from '../types/connection-selection.types';
 import { instantAfter, instantOf } from '../time';
-
-type ConnectionContext = {
-  ownerId: string;
-  grantId: string;
-  connectionSelections: ConnectionSelectionStore;
-  origin: string;
-  clock: Clock;
-  random: Random;
-};
+import type { ConnectionContext } from '../types/connection-capability.types';
 
 // NB ADR 0009: the only way a tool reads or writes the box selection of a connection; owner and grant are fixed at construction from the verified token, so a tool cannot name another connection.
 export class ConnectionCapability extends RpcTarget implements ConnectionCapabilityPort {

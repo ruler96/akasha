@@ -13,7 +13,6 @@ import {
   EdgeExtractionFailureReason,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
   ATTACH_MEDIA_MAX_SHA256S,
-  EXTERNAL_REFERENCE_MAX_LENGTH,
   isPreparableMediaOf,
   mediaJobStatusOf,
   MediaJobStatus,
@@ -57,14 +56,7 @@ import { rerunEdgeExtractionOf } from './edge-rerun';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { instantOf } from './time';
-
-type AttachmentResult = {
-  externalReference: string;
-  outcome: AttachmentOutcome;
-  sourceId: string | null;
-  reason: string | null;
-  refusedMedia: RefusedMedia[];
-};
+import type { AttachmentResult } from './types/owner-media-tools.types';
 
 const notImportedItemSchema = z.object({
   box: boxSlugSchema,

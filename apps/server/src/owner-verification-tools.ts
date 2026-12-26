@@ -28,6 +28,7 @@ import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { instantBefore, instantOf } from './time';
+import type { SourceVerdict } from './types/owner-verification-tools.types';
 
 const verifyInputSchema = z.object({
   maxSources: z.number().int().min(1).max(VERIFY_SOURCES_MAX_COUNT),
@@ -39,7 +40,6 @@ const verifyInputSchema = z.object({
 });
 
 type VerifyInput = z.infer<typeof verifyInputSchema>;
-type SourceVerdict = { isVerified: boolean; isInjection: boolean };
 
 const SOURCE_VERIFIED_DETAIL = 'verified after storage';
 

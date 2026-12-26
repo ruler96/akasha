@@ -31,6 +31,7 @@ import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { serverRecordDigest } from './sha256-hex';
 import { instantOf } from './time';
+import type { CompletedRecords } from './types/owner-restore-tools.types';
 
 const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has sources';
 const SUPPORTED_FORMAT_VERSIONS = [LEGACY_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION];
@@ -95,8 +96,6 @@ class TextPartsRefusedError extends Error {
     this.key = key;
   }
 }
-
-type CompletedRecords = { records: AnyRestoreRecord[]; keys: RestoreTextPartKey[]; pieceCount: number };
 
 function partKeysOf({ parts }: { parts: RestoreTextPart[] }): RestoreTextPartKey[] {
   const keys = parts.map((part) => ({ kind: part.record, oldId: String(part.id) }));

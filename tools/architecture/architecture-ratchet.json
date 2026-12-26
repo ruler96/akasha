@@ -60,28 +60,10 @@
     "count": 4
   },
   {
-    "file": "apps/server/src/adapters/account-capability.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/adapters/connection-capability.ts",
     "rule": "adapter-dependency",
     "owner": "T",
     "count": 2
-  },
-  {
-    "file": "apps/server/src/adapters/connection-capability.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/d1-directory-store.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 4
   },
   {
     "file": "apps/server/src/adapters/extractor-adapter.ts",
@@ -114,100 +96,10 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/adapters/owner-deletion-store.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/timing-safe-comparer-adapter.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/authorization.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/brain-core.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 2
-  },
-  {
-    "file": "apps/server/src/budget.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/connection-approval.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/edge-entity-writer.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/src/index.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/invites.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/media-multipart.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/owner-import-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/owner-media-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/owner-move-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 3
-  },
-  {
-    "file": "apps/server/src/owner-restore-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/owner-verification-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/refresh-reuse.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
   },
   {
     "file": "apps/server/src/types/context.types.ts",
