@@ -29,14 +29,14 @@ describe('intake enqueues edge jobs for eligible sources only', () => {
     const owner = await createOwner();
     await withBrainPorts({
       owner,
-      work: async ({ repositories, edgeJobs }) => {
+      work: async ({ repositories, edgeJobTest }) => {
         const outcome = await rememberIn({
           repositories,
           slug: defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal }),
           text: ELIGIBLE_TEXT,
         });
         if (outcome.status !== IntakeStatus.Created) throw new Error('expected a created source');
-        expect(await edgeJobs.edgeJobRows()).toEqual([
+        expect(await edgeJobTest.edgeJobRows()).toEqual([
           {
             sourceId: outcome.sourceId,
             state: EdgeJobState.Pending,
@@ -53,13 +53,13 @@ describe('intake enqueues edge jobs for eligible sources only', () => {
     const owner = await createOwner();
     await withBrainPorts({
       owner,
-      work: async ({ repositories, edgeJobs }) => {
+      work: async ({ repositories, edgeJobTest }) => {
         await rememberIn({
           repositories,
           slug: defaultBoxSlug({ domain: Domain.Health, sensitivity: Sensitivity.Intimate }),
           text: ELIGIBLE_TEXT,
         });
-        expect(await edgeJobs.edgeJobRows()).toEqual([]);
+        expect(await edgeJobTest.edgeJobRows()).toEqual([]);
       },
     });
   });

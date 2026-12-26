@@ -52,8 +52,8 @@ function directoryCountsOf({ ownerId }: { ownerId: string }): Promise<Record<str
   return testPortsOf().ownerRows.ownerScopedRowCounts({ ownerId });
 }
 
-function ownerRowCountOf({ ownerId }: { ownerId: string }): Promise<number> {
-  return testPortsOf().ownerRows.ownerRowCount({ ownerId });
+function ownerExistsOf({ ownerId }: { ownerId: string }): Promise<boolean> {
+  return testPortsOf().directoryInspection.ownerExists({ ownerId });
 }
 
 function sourceCountOf({ owner }: { owner: TestOwner }): Promise<number> {
@@ -178,13 +178,13 @@ describe('owner deletion plan', () => {
         clock: systemClock,
       }),
     ).rejects.toThrow(INTERRUPTION_MESSAGE);
-    expect(await ownerRowCountOf({ ownerId: owner.ownerId })).toBe(1);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(true);
     const interrupted = await testPortsOf().ownerRows.deletionAudits({ ownerId: owner.ownerId });
     expect(interrupted.map((run) => run.finishedAt)).toEqual([null]);
     await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });
     const runs = await testPortsOf().ownerRows.deletionAudits({ ownerId: owner.ownerId });
     expect(runs.map((run) => run.finishedAt === null)).toEqual([true, false]);
-    expect(await ownerRowCountOf({ ownerId: owner.ownerId })).toBe(NOTHING_LEFT);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(false);
   });
 });
 
@@ -204,7 +204,7 @@ describe('owner deletion', () => {
       spent_refresh_tokens: NOTHING_LEFT,
       challenges: NOTHING_LEFT,
     });
-    expect(await ownerRowCountOf({ ownerId: owner.ownerId })).toBe(NOTHING_LEFT);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(false);
   });
 
   it('writes an audit row with the counts and its finish time, and keeps no owner data in it', async () => {
@@ -233,7 +233,7 @@ describe('owner deletion', () => {
       spent_refresh_tokens: 1,
       challenges: 1,
     });
-    expect(await ownerRowCountOf({ ownerId: rival.ownerId })).toBe(1);
+    expect(await ownerExistsOf({ ownerId: rival.ownerId })).toBe(true);
   });
 
   it('is idempotent: a second run after completion is refused as not found', async () => {
@@ -257,7 +257,7 @@ describe('owner deletion', () => {
     const result = await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });
     expect(result.refusal).toBeNull();
     expect(await sourceCountOf({ owner })).toBe(NOTHING_LEFT);
-    expect(await ownerRowCountOf({ ownerId: owner.ownerId })).toBe(NOTHING_LEFT);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(false);
   });
 });
 
@@ -387,7 +387,7 @@ describe('owner deletion stores', () => {
       spent_refresh_tokens: NOTHING_LEFT,
       challenges: NOTHING_LEFT,
     });
-    expect(await ownerRowCountOf({ ownerId: owner.ownerId })).toBe(1);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(true);
   });
 
   it('deletes the owner row only when the suspension instant it is given is the stored one', async () => {

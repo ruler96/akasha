@@ -13,7 +13,6 @@ type OwnerDeletionAudit = { startedAt: string; finishedAt: string | null; remove
 export type DirectoryOwnerRowsPort = {
   insertOwnerScopedRows({ rows }: { rows: OwnerScopedRowsSeed }): Promise<void>;
   ownerScopedRowCounts({ ownerId }: { ownerId: string }): Promise<Record<string, number>>;
-  ownerRowCount({ ownerId }: { ownerId: string }): Promise<number>;
   brainRecoveryEventCount({ ownerId }: { ownerId: string }): Promise<number>;
   deletionAudits({ ownerId }: { ownerId: string }): Promise<OwnerDeletionAudit[]>;
   insertSpentRefreshToken({ token }: { token: SpentRefreshTokenSeed }): Promise<void>;

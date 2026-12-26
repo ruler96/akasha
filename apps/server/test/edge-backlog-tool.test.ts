@@ -100,7 +100,7 @@ async function recordAlarmsOf({ owner }: { owner: TestOwner }): Promise<void> {
 }
 
 async function clearEdgeJobs({ owner }: { owner: TestOwner }): Promise<void> {
-  await withBrainPorts({ owner, work: ({ edgeJobs }) => edgeJobs.clearEdgeJobs() });
+  await withBrainPorts({ owner, work: ({ edgeJobTest }) => edgeJobTest.clearEdgeJobs() });
 }
 
 describe('edge extraction backlog tool', () => {
@@ -242,8 +242,8 @@ describe('edge re-run tool', () => {
     });
     await withBrainPorts({
       owner,
-      work: ({ edgeJobs }) =>
-        edgeJobs.insertEdgeJobOfFirstSource({
+      work: ({ edgeJobTest }) =>
+        edgeJobTest.insertEdgeJobOfFirstSource({
           contentSha256: OLD_CONTENT_SHA256,
           promptVersion: OLD_PROMPT_VERSION,
           state: EdgeJobState.Done,

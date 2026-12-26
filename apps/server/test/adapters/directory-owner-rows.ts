@@ -54,7 +54,6 @@ export function directoryOwnerRowsOf({ database }: { database: D1Database }): Di
       );
       return Object.fromEntries(entries);
     },
-    ownerRowCount: ({ ownerId }) => countOf({ database, sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [ownerId] }),
     brainRecoveryEventCount: ({ ownerId }) =>
       countOf({ database, sql: 'SELECT COUNT(*) AS count FROM brain_recovery_events WHERE owner_id = ?', params: [ownerId] }),
     deletionAudits: async ({ ownerId }) => {
