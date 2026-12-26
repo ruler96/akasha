@@ -1,4 +1,5 @@
 import { failureMessageOf } from './arguments';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { createInviteLinkOf } from './invite-command';
 import { systemRandomOf } from './adapters/node-adapters';
 import { systemClockOf } from './adapters/system-clock-adapter';
@@ -15,6 +16,7 @@ createInviteLinkOf({
   database: serverDatabase,
   random: systemRandomOf(),
   clock: systemClockOf(),
+  digest: serverRecordDigest,
 })
   .then((link) => console.log(link))
   .catch((error: unknown) => {

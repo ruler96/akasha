@@ -10,6 +10,7 @@ export {
   localDayOf,
   LocaleSource,
   nextLocalMidnightMilliseconds,
+  OVERWRITABLE_LOCALE_SOURCES,
   localeOfAcceptLanguage,
   PORTUGUESE_LOCALE,
   userLocaleOf,
@@ -110,6 +111,7 @@ export * from './types/loopback-listener.types';
 export * from './loopback-listener-port';
 export * from './types/loopback-listener.types';
 export * from './command-runner';
+export * from './command-outcome';
 export * from './types/command-runner.types';
 export * from './command-runner-port';
 export * from './home-directory-port';
@@ -117,6 +119,8 @@ export * from './free-port-finder-port';
 export * from './retry-after';
 export * from './owner-time-zone';
 export * from './owner-time-zone-port';
+export * from './new-owner-settings';
+export * from './types/new-owner-settings.types';
 export * from './owner-edge-ceiling';
 export * from './owner-edge-ceiling-port';
 export * from './owner-relationship-review';
@@ -253,7 +257,6 @@ export * from './verification-repository-port';
 export * from './types/verification-repository.types';
 export type { SqlDatabase, SqlStatement } from './sql-database';
 export type { SqlParameter } from './types/sql-database.types';
-export { jsonInSql } from './sql-database';
 export * from './text';
 export { Tool } from './tool';
 export * from './verifier';

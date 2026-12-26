@@ -32,7 +32,6 @@ type WriteToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
@@ -45,6 +44,7 @@ type WriteToolsContext = Pick<
   | 'mediaJobRepository'
   | 'ownerEdgeCeiling'
   | 'random'
+  | 'digest'
   | 'roleReadModel'
   | 'scheduleMediaExtraction'
   | 'scheduleSourceVectors'
@@ -54,7 +54,7 @@ type WriteToolsContext = Pick<
 >;
 
 export function registerWriteTools({ server, context }: { server: ToolServer; context: WriteToolsContext }): void {
-  const { database, scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
+  const { scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(

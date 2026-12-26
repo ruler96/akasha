@@ -12,15 +12,14 @@ import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import { type ServerStores } from './types/server-stores.types';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
+import type { UploadRoute } from './types/media-multipart.types';
 
-enum UploadStep {
+export enum UploadStep {
   Create = 'create',
   Part = 'part',
   Complete = 'complete',
   Abort = 'abort',
 }
-
-type UploadRoute = { sha256: string; step: UploadStep; uploadId: string | null; partNumber: number | null };
 
 const COMPLETE_SEGMENT = 'complete';
 const SEGMENT_SEPARATOR = '/';
