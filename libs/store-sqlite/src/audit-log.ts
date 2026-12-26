@@ -1,5 +1,6 @@
-import { type AuditLog, type RecentRead, type SqlDatabase } from '@akasha/core';
+import { type AuditLog, type RecentRead } from '@akasha/core';
 import { auditStatement, readAuditStatement, recentReadsStatement } from './audit-statements';
+import type { SqlDatabase } from './sql-database-port';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlAuditLog({ database }: { database: SqlDatabase }): AuditLog {

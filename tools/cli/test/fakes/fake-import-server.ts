@@ -18,7 +18,7 @@ import {
   Tool,
   refusedMediaOf,
 } from '@akasha/core';
-import { nodePauseOf } from '../../src/adapters/node-adapters';
+import { testPauseOf } from '../adapters/node-pause';
 import { NEVER_ABORTED_SIGNAL } from '../../src/constants';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
 import { brainConnectionOf } from '../adapters/brain-connection';
@@ -160,7 +160,7 @@ export function createFakeImportServer({
   }
 
   async function pauseOf(): Promise<void> {
-    if (delayMilliseconds > 0) await nodePauseOf()({ milliseconds: delayMilliseconds, signal: NEVER_ABORTED_SIGNAL });
+    if (delayMilliseconds > 0) await testPauseOf()({ milliseconds: delayMilliseconds, signal: NEVER_ABORTED_SIGNAL });
   }
 
   function isExpired({ name }: { name: string }): boolean {

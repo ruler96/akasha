@@ -1,10 +1,10 @@
 import { type ReadOnlyBrain, type RehearsalFiles } from '../types/script-ports.types';
-import type { SqlDatabase, SqlStatement } from '@akasha/core';
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { SqlDatabase, SqlStatement } from '@akasha/store-sqlite';
 import { sqlRehearsalRepository } from './rehearsal-repository-adapters';
 
 const READ_ONLY_MESSAGE = 'The rehearsal reads the local brain only';

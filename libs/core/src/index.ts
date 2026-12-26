@@ -262,8 +262,6 @@ export * from './types/source-move-repository.types';
 export * from './verification-repository';
 export * from './verification-repository-port';
 export * from './types/verification-repository.types';
-export type { SqlDatabase, SqlStatement } from './sql-database';
-export type { SqlParameter } from './types/sql-database.types';
 export * from './text';
 export { Tool } from './tool';
 export * from './verifier';

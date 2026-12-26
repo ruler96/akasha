@@ -1,4 +1,4 @@
-import { Sensitivity, VerificationVerdictStatus, type SqlParameter, type VerificationDecision, type Verifier } from '@akasha/core';
+import { Sensitivity, VerificationVerdictStatus, type VerificationDecision, type Verifier } from '@akasha/core';
 import index, { brainDependenciesOf, sqlErrorCauseExposedOf } from '../src/index';
 import { mediaPreparationPortOf } from '../src/adapters/media-preparation-adapter';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
@@ -7,6 +7,7 @@ import { BrainCore } from '../src/brain-core';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { markerTextExtractorOf } from './adapters/marker-text-extractor';
 import { routedResponseOf } from './rows-route';
+import type { SqlParameter } from '@akasha/store-sqlite';
 import type { E2eEnv } from './types/worker.types';
 
 export * from '../src/index';

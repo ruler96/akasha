@@ -131,7 +131,7 @@ describe('media preparation repository', () => {
       params: [MediaPreparationStatus.Failed, 'boom'],
     });
     await database.run({ sql: 'UPDATE media_jobs SET status = ?', params: [MediaJobStatus.Failed] });
-    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER }) });
+    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER, resetAttempts: 0 }) });
     expect(await rowOf({ database })).toMatchObject({
       status: MediaPreparationStatus.Pending,
       attempts: 0,
@@ -253,7 +253,7 @@ describe('media preparation repository in a restricted box', () => {
     expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ renderedBy: MediaRenderer.Client });
     await database.run({ sql: 'UPDATE media_preparations SET status = ?', params: [MediaPreparationStatus.Failed] });
     await database.run({ sql: 'UPDATE media_jobs SET status = ?', params: [MediaJobStatus.Failed] });
-    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER }) });
+    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER, resetAttempts: 0 }) });
     expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ status: MediaPreparationStatus.Pending });
     await commitOf({ database, operation: repository.doneOperation({ sha256: MEDIA.sha256, at: LATER }) });
     expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ status: MediaPreparationStatus.Done });

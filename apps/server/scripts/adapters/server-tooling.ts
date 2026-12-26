@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import type { InviteRepository, LocalOwnerRepository, SqlDatabase, SqlParameter, SqlStatement } from '@akasha/core';
+import type { InviteRepository, LocalOwnerRepository } from '@akasha/core';
+import type { SqlDatabase, SqlParameter, SqlStatement } from '@akasha/store-sqlite';
 import { sqlInviteRepository, sqlLocalOwnerRepository } from '@akasha/store-sqlite';
 import { type ServerConfigurationReader, type ServerDatabase } from '../types/script-ports.types';
 
