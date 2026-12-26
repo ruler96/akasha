@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { dirname, join, sep } from 'node:path';
 import { SESSION_LOCK_FILE } from '../../src/constants';
 import type { FileSystem } from '@akasha/core';

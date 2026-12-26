@@ -11,7 +11,8 @@ import {
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
-import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, HTTP_OK_STATUS_CODE, systemClock, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
+import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, HTTP_OK_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 
 const TARGET = 'https://akasha.example/mcp';

@@ -12,6 +12,7 @@
     "baseline:rules": "tsx src/run-rules-baseline.ts"
   },
   "dependencies": {
+    "@akasha/clock-adapters": "workspace:*",
     "@akasha/core": "workspace:*",
     "@akasha/edge-extractor-openrouter": "workspace:*",
     "@akasha/jev-client": "workspace:*",

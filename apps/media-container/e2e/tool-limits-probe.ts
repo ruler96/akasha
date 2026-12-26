@@ -1,4 +1,5 @@
-import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock } from '@akasha/core';
+import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { commandRunnerOf, invoke, MediaTool, PDF_FIRST_PAGE, mediaPreparerOf, toolboxFactoryOf } from '@akasha/media-preparer';
 import { magickImageConverter } from '@akasha/media-preparer/adapters';
 import { mkdtemp, stat } from 'node:fs/promises';

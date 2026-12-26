@@ -1,4 +1,5 @@
-import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState, SESSION_LOCK_TIMEOUT_MILLISECONDS, systemClock } from '@akasha/core';
+import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState, SESSION_LOCK_TIMEOUT_MILLISECONDS } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, type Fetcher } from '@akasha/client';
 import { cliBrainPortsOf, cliOauthPortsOf } from './cli-wiring';
 import { timedProviderFetcherOf } from '../test/timed-provider-fetcher';

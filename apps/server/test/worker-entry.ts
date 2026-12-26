@@ -1,4 +1,5 @@
-import { systemClock, type Embedder, type Verifier } from '@akasha/core';
+import { type Embedder, type Verifier } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { BrainCore } from '../src/brain-core';
 import { DurableBrainStore } from '../src/index';
 import { type MediaAlarmDependencies } from '../src/types/brain-dependencies.types';

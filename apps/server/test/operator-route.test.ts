@@ -1,5 +1,5 @@
 import { fakeRecordDigest } from './fake-record-digest';
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { serverPortsOf } from '../src/index';
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';

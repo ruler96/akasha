@@ -1,4 +1,5 @@
-import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { cliOauthPortsOf } from './cli-wiring';
 import { describe, expect, it } from 'vitest';
 import { fakeRandom } from '../test/fakes/fake-random';

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { SymlinkPolicy, systemClock, WriteDisposition, type FileSystem } from '@akasha/core';
+import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MediaLocationKind, describeMediaFile, describeMemoryFile, filePathOf, readRange } from './media-file';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';

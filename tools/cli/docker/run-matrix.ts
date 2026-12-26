@@ -2,7 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { build } from 'esbuild';
 import { nodeFetcher, nodePauseOf } from '../src/adapters/node-adapters';
 import { nodeProcessSpawnerOf } from '../src/adapters/process-spawner-adapter';

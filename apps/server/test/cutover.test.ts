@@ -11,8 +11,8 @@ import {
   restoreBatchesOf,
   restoreLegacyRecordSchema,
   restoreRecordSchema,
-  systemClock,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from '@akasha/store-sqlite';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';

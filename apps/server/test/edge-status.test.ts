@@ -7,9 +7,9 @@ import {
   EDGE_SPEND_PROVIDER,
   EdgeJobState,
   Sensitivity,
-  systemClock,
   localDayOf,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { describe, expect, it } from 'vitest';
 import { edgeExtractionStatusOf } from '../src/edge-status';

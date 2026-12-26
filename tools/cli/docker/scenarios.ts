@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { nodeEnvironmentOf, nodePauseOf, nodeRepeatOf } from '../src/adapters/node-adapters';
 import { ScenarioGroup, ToolState } from '../src/scenario-groups';
 import type { CheckResult } from '../src/types/scenario-groups.types';

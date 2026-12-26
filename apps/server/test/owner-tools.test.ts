@@ -10,10 +10,10 @@ import {
   HTTP_UNAUTHORIZED_STATUS_CODE,
   LocaleSource,
   Tool,
-  systemClock,
   type OAuthGrant,
   type OAuthProviderPort,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
 import {

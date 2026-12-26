@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { JSON_INDENT } from './constants';
 import { loadGold } from './input';
 import { nodeFileSystemOf } from './adapters/node-file-system-adapter';

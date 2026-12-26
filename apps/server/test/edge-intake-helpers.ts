@@ -17,10 +17,10 @@ import {
   EmbedOutcomeKind,
   MediaType,
   Sensitivity,
-  systemClock,
   Tool,
   VerificationLanguage,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import type { ConnectionCapabilityPort } from '../src/types/capabilities.types';
 import { type RoleContext } from '../src/types/context.types';

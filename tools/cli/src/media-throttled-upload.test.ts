@@ -1,5 +1,6 @@
 import { MILLISECONDS_PER_SECOND } from '@akasha/client';
-import { ListenerLifetime, PortBinding, systemClock } from '@akasha/core';
+import { ListenerLifetime, PortBinding } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';

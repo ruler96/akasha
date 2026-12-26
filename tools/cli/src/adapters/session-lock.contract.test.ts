@@ -1,4 +1,5 @@
-import { systemClock, type SessionLock } from '@akasha/core';
+import { type SessionLock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { createLockWorkspace, createSerialLock } from '../../test/fakes/fake-session-lock';
 import { fakeRandom } from '../../test/fakes/fake-random';

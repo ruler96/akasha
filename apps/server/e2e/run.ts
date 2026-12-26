@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { freePortFinderOf } from '@akasha/free-port';
 import { rowsMediaInspectionOf } from './adapters/rows-media-inspection';
 import { httpFetchOf, pauseOf } from './adapters/node-adapters';

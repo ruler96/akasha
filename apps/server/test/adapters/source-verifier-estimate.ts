@@ -1,4 +1,5 @@
-import { systemClock, type VerificationLanguage } from '@akasha/core';
+import { type VerificationLanguage } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { sourceVerifierUnder } from './source-verifier-under';
 import { systemPause } from '@akasha/timing';
 

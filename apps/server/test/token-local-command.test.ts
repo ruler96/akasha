@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { systemClock, AgentRole, LocaleSource, type LocalEnrollmentRecord } from '@akasha/core';
+import { AgentRole, LocaleSource, type LocalEnrollmentRecord } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { systemPasskeyAuthenticator } from '@akasha/software-authenticator';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { issueLocalTokenOf } from '../scripts/token-local-command';

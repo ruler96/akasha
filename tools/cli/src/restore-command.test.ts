@@ -13,11 +13,11 @@ import {
   RESTORE_BATCH_MAX_RECORDS,
   Sensitivity,
   SymlinkPolicy,
-  systemClock,
   Tool,
   WriteDisposition,
   type FileSystem,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EXPORT_STATE_FILE } from './constants';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';

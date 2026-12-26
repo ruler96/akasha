@@ -1,5 +1,6 @@
 import { cliOauthPortsOf } from './cli-wiring';
-import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 

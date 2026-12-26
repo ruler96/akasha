@@ -1,4 +1,5 @@
-import { MEDIA_BLOB_DELETE_MAX_KEYS, destroyOwnerPreparations, systemClock, mediaKeyOf, ownerObjectsPrefixOf } from '@akasha/core';
+import { MEDIA_BLOB_DELETE_MAX_KEYS, destroyOwnerPreparations, mediaKeyOf, ownerObjectsPrefixOf } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX } from '../src/constants';

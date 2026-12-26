@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AgentRole, preparationInstanceNameOf, systemClock, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
+import { AgentRole, preparationInstanceNameOf, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { connectionsWithClientNamesOf } from '../../src/grants';
 import { serverStoresOf } from '../../src/adapters/server-stores';
 import { oauthPort } from '../client';

@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';

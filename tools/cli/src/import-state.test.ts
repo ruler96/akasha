@@ -1,4 +1,5 @@
-import { systemClock, type FileSystem, FILE_MODE } from '@akasha/core';
+import { type FileSystem, FILE_MODE } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_STATE, loadState, saveState } from './import-state';
 import type { SessionLock } from '@akasha/core';

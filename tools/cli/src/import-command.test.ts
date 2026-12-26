@@ -11,13 +11,13 @@ import {
   OutputTextKey,
   PORTUGUESE_LOCALE,
   SymlinkPolicy,
-  systemClock,
   Tool,
   TEXT_MAX_LENGTH,
   WriteDisposition,
   type FileSystem,
   MediaMime,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
 import { runExport } from './export-command';

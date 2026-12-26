@@ -6,7 +6,7 @@ import {
   type Fetcher,
   withRateLimitRetry,
 } from '@akasha/client';
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { createFakeImportServer } from '../test/fakes/fake-import-server';
 

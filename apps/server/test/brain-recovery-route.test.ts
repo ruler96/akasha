@@ -1,6 +1,7 @@
 import { fakeRecordDigest } from './fake-record-digest';
 import { testEnvironment } from './adapters/test-worker';
-import { AgentRole, systemClock } from '@akasha/core';
+import { AgentRole } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS, obtainToken } from './client';
 import { BRAIN_RECOVERY_ROUTE, BRAIN_RESTART_REASON } from '../src/constants';

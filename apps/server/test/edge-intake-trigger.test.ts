@@ -7,7 +7,6 @@ import {
   EmbedOutcomeKind,
   MediaType,
   Sensitivity,
-  systemClock,
   Tool,
   VerificationLanguage,
   defaultBoxSlug,

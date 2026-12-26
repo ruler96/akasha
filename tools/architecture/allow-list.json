@@ -1,9 +1,1 @@
-[
-  {
-    "file": "libs/core/src/clock.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "area": "core",
-    "adr": "0030"
-  }
-]
+[]

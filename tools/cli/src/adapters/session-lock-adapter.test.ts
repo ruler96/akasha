@@ -1,5 +1,6 @@
 import { oauthClientOf } from '@akasha/client';
-import { systemClock, tokenFailureOf } from '@akasha/core';
+import { tokenFailureOf } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { dirname } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cliBrainPortsOf } from '../cli-wiring';

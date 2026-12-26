@@ -2,11 +2,11 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   mediaBlobStoreOf,
   paidCallRecorderOf,
-  systemClock,
   withEmbeddingSpendCap,
   withSpendCap,
   type SpendCap,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import {
   sqlAuditLog,
   sqlImportRepository,

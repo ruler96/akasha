@@ -1,15 +1,6 @@
 import { env } from 'cloudflare:test';
-import {
-  AgentRole,
-  decisionOf,
-  Divergence,
-  Domain,
-  systemClock,
-  VerificationLanguage,
-  Sensitivity,
-  Tool,
-  verifierDivergences,
-} from '@akasha/core';
+import { AgentRole, decisionOf, Divergence, Domain, VerificationLanguage, Sensitivity, Tool, verifierDivergences } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { VERIFIER_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from '../client';

@@ -6,10 +6,10 @@ import {
   Sensitivity,
   newOwnerSettingsOf,
   OVERWRITABLE_LOCALE_SOURCES,
-  systemClock,
   userLocaleOf,
   instantOf,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { type NewPasskey } from '../src/types/directory.types';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 import { testPortsOf } from './test-ports';

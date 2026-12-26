@@ -12,9 +12,9 @@ import {
   VerificationLanguage,
   VerificationVerdictStatus,
   ProviderFailureKind,
-  systemClock,
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledger';
 import { VERIFIER_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';

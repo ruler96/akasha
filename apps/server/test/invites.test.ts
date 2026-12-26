@@ -10,9 +10,9 @@ import {
   HTTP_SERVICE_UNAVAILABLE_STATUS_CODE,
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   RE_ENROLL_USER_NAME,
-  systemClock,
   Tool,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { callTool, nextClientAddress, obtainToken, ORIGIN_ADDRESS, sourcesOf, toolContent } from './client';

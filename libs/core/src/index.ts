@@ -226,7 +226,6 @@ export * from './types/hybrid-sources.types';
 export * from './search-sources';
 export * from './types/search-sources.types';
 export * from './source-chunks';
-export * from './clock';
 export * from './graph-state-rules';
 export * from './clock-port';
 export * from './instant';

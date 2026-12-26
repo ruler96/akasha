@@ -1,11 +1,5 @@
-import {
-  Sensitivity,
-  preparationInstanceNameOf,
-  systemClock,
-  VerificationVerdictStatus,
-  type VerificationDecision,
-  type Verifier,
-} from '@akasha/core';
+import { Sensitivity, preparationInstanceNameOf, VerificationVerdictStatus, type VerificationDecision, type Verifier } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import index, { brainDependenciesOf, htmlTextPortOf, sqlErrorCauseExposedOf } from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
 import { preparationRequesterOf } from '../src/adapters/object-stubs-adapter';

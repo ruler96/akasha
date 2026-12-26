@@ -1,5 +1,6 @@
 import { withTimeoutSignal, type Fetcher, type RetryAdapters, type TimeoutSignal } from '@akasha/client';
-import { type Environment, type HomeDirectory, type Pause, type Repeat, type Timer, systemClock } from '@akasha/core';
+import { type Environment, type HomeDirectory, type Pause, type Repeat, type Timer } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { homedir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 

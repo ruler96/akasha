@@ -23,6 +23,9 @@ importers:
 
   apps/media-container:
     dependencies:
+      '@akasha/clock-adapters':
+        specifier: workspace:*
+        version: link:../../libs/clock-adapters
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
@@ -48,6 +51,9 @@ importers:
       '@akasha/adapter-support':
         specifier: workspace:*
         version: link:../../libs/adapter-support
+      '@akasha/clock-adapters':
+        specifier: workspace:*
+        version: link:../../libs/clock-adapters
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
@@ -333,6 +339,9 @@ importers:
 
   tools/benchmark:
     dependencies:
+      '@akasha/clock-adapters':
+        specifier: workspace:*
+        version: link:../../libs/clock-adapters
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
@@ -364,6 +373,9 @@ importers:
       '@akasha/client':
         specifier: workspace:*
         version: link:../../libs/client
+      '@akasha/clock-adapters':
+        specifier: workspace:*
+        version: link:../../libs/clock-adapters
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core

@@ -4,11 +4,11 @@ import {
   DEFAULT_TIME_ZONE,
   LocaleSource,
   ownerLanguageOf,
-  systemClock,
   type OwnerLanguagePort,
   type UserLocale,
   instantOf,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { testPortsOf } from './test-ports';
 import { SoftwareAuthenticator } from '@akasha/software-authenticator';
 
