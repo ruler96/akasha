@@ -1,15 +1,16 @@
 import {
   AuditedTable,
+  boxScopeOf,
   boxSlugSchema,
   DEFAULT_LIMIT,
   Domain,
+  enrichmentEligibilityOf,
   EnrichmentStatus,
+  instantOf,
   MediaType,
   Sensitivity,
   targetOfEntity,
   Tool,
-  boxScopeOf,
-  instantOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -111,7 +112,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const records = await roleReadModel.pending({ boxScope: boxScopeOf({ scope }), limit });
+      const records = await roleReadModel.pending({ boxScope: boxScopeOf({ scope }), eligibility: enrichmentEligibilityOf(), limit });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,

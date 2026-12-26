@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, boxScopeOf, DATABASE_MAX_BOUND_PARAMETERS, ExportRecordKind, SearchKind, TermMatch } from '@akasha/core';
+import {
+  AgentRole,
+  boxScopeOf,
+  DATABASE_MAX_BOUND_PARAMETERS,
+  ExportRecordKind,
+  SearchKind,
+  TermMatch,
+  unverifiedSourceEligibilityOf,
+} from '@akasha/core';
 import { registeredMediaStatement } from '../src/import-statements';
 import {
   sqlBoxRepository,
@@ -129,6 +137,7 @@ describe('statements with a variable-size list bind no more than DATABASE_MAX_BO
       sourceIds: idsWithRealOf({ prefix: 'missing-source', real: REAL_SOURCE_ID }),
       afterSourceId: null,
       includeUnrecorded: true,
+      sourceEligibility: unverifiedSourceEligibilityOf(),
       limit: LIMIT,
     });
     expect(sources.map((source) => source.sourceId)).toEqual([REAL_SOURCE_ID]);

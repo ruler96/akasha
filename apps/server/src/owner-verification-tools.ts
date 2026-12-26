@@ -1,20 +1,21 @@
 import {
   AuditedTable,
+  boxScopeOf,
   boxSlugSchema,
   decisionOf,
   Divergence,
+  instantBefore,
+  instantOf,
   Tool,
-  verifierDivergences,
-  verificationRateLimitMessage,
-  VERIFY_SOURCES_MAX_COUNT,
-  VERIFY_SOURCES_RATE_LIMIT,
-  VERIFY_SOURCES_RATE_WINDOW_MS,
   type Clock,
   type UnverifiedSource,
   type VerificationRepository,
-  boxScopeOf,
-  instantBefore,
-  instantOf,
+  unverifiedSourceEligibilityOf,
+  verificationRateLimitMessage,
+  verifierDivergences,
+  VERIFY_SOURCES_MAX_COUNT,
+  VERIFY_SOURCES_RATE_LIMIT,
+  VERIFY_SOURCES_RATE_WINDOW_MS,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -135,6 +136,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
       sourceIds: sourceIds === undefined ? [] : sourceIds,
       afterSourceId: cursor === undefined ? null : cursor,
       includeUnrecorded: includeUnrecorded === true,
+      sourceEligibility: unverifiedSourceEligibilityOf(),
       limit: maxSources,
     });
     const last = sources.at(-1);
