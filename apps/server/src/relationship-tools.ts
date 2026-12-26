@@ -1,4 +1,13 @@
-import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity, boxScopeOf, visibleOriginPolicyOf } from '@akasha/core';
+import {
+  activeEdgeStatusesOf,
+  boxSlugSchema,
+  DEFAULT_LIMIT,
+  RelationKind,
+  Tool,
+  type ResolvedEntity,
+  boxScopeOf,
+  visibleOriginPolicyOf,
+} from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
@@ -99,6 +108,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         limit,
         boxScope: boxScopeOf({ scope }),
         visibility: visibleOriginPolicyOf({ ignoredChunkKinds }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       });
       await recordRead({
         auditLog: context.auditLog,
@@ -151,6 +161,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         targetEntityId: target.entity.entityId,
         boxScope: boxScopeOf({ scope }),
         visibility: visibleOriginPolicyOf({ ignoredChunkKinds: await ownerIgnoredChunkKinds.current() }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       });
       if (reached === null) {
         await recordRead({

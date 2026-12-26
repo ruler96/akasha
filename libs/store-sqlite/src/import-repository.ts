@@ -1,6 +1,5 @@
 import {
   FactStatus,
-  jsonInSql,
   type AcceptSelection,
   type CurrentSource,
   type ImportRepository,
@@ -9,6 +8,7 @@ import {
   type SqlStatement,
   type BoxScope,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import { rowScopeClauseSql } from './box-scope-sql';
 import { auditStatement } from './audit-statements';
 

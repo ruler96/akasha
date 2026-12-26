@@ -7,6 +7,7 @@ import {
   FactStatus,
   HIDDEN_OWNER_NAME,
   RelationKind,
+  activeEdgeStatusesOf,
   visibleOriginPolicyOf,
 } from '@akasha/core';
 import { insertEdgeStatement } from '../src/graph-statements';
@@ -64,6 +65,7 @@ describe('an edge in a box the grant sees, whose endpoint sits in a box the gran
       limit: LIMIT,
       boxScope: boxScopeOf({ scope: careerOnly }),
       visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(rows.map((row) => row.fromName)).not.toContain(ANA);
   });
@@ -107,6 +109,7 @@ describe('an edge in a box the grant sees, whose endpoint sits in a box the gran
       limit: LIMIT,
       boxScope: boxScopeOf({ scope: careerOnly }),
       visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(rows.map((row) => row.toName)).toEqual([HIDDEN_OWNER_NAME]);
     expect(rows.map((row) => row.toName)).not.toContain(OWNER_NAME);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AgentRole, boxScopeOf } from '@akasha/core';
+import { AgentRole, boxScopeOf, unverifiedSourceEligibilityOf } from '@akasha/core';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 import { VERIFICATION_SCHEMA_SQL } from '../src/verification-schema';
 import { MEDIA_JOBS_SCHEMA_SQL } from '../src/media-jobs-schema';
@@ -37,6 +37,7 @@ function unverifiedIds({
         sourceIds: [],
         afterSourceId,
         includeUnrecorded: true,
+        sourceEligibility: unverifiedSourceEligibilityOf(),
         limit: LIMIT,
       }),
     )
@@ -72,6 +73,7 @@ describe('source verification', () => {
             sourceIds: [],
             afterSourceId: null,
             includeUnrecorded,
+            sourceEligibility: unverifiedSourceEligibilityOf(),
             limit: LIMIT,
           }),
         )

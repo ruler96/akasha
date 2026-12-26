@@ -1,4 +1,4 @@
-import { AgentRole, boxScopeOf, Domain, Sensitivity, type GrantScope, visibleOriginPolicyOf } from '@akasha/core';
+import { AgentRole, boxScopeOf, Domain, Sensitivity, type GrantScope, enrichmentEligibilityOf, visibleOriginPolicyOf } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlHarnessReadModel } from '../src';
 import { createBoxStatement } from '../src/boxes';
@@ -43,7 +43,7 @@ describe('sqlHarnessReadModel', () => {
     const boxScope = boxScopeOf({ scope: ownerScopeOf({ allowedBoxes: null }) });
 
     expect(await readModel.recentFacts({ boxScope, limit: 5 })).toEqual([]);
-    expect(await readModel.pendingEnrichmentCount({ boxScope })).toBe(0);
+    expect(await readModel.pendingEnrichmentCount({ boxScope, eligibility: enrichmentEligibilityOf() })).toBe(0);
     expect(await readModel.proposedCounts({ boxScope, visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }) })).toEqual({
       facts: 0,
       relationships: 0,

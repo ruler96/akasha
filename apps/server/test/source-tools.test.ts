@@ -12,7 +12,7 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_NOT_FOUND_MESSAGE } from '../src/constants';
-import { queryBrain, withBrainPorts } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, sourcesOf, toolContent, toolError, toolText, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { createOwner, primaryOwner } from './owners';
@@ -162,16 +162,15 @@ describe('read_source', () => {
   it('is audited by count without the id or the text', async () => {
     await readAs({ role: AgentRole.Mentor, sourceId: SOURCES.rafaelWork.id });
     await readAs({ role: AgentRole.Mentor, sourceId: 'source-unknown' });
-    const rows = await queryBrain({
+    const rows = await withBrainPorts({
       owner: primaryOwner(),
-      sql: "SELECT tool, count FROM read_audit WHERE tool = 'read_source' ORDER BY id DESC LIMIT 2",
-      params: [],
+      work: ({ audit }) => audit.latestReadAuditsOfTool({ tool: Tool.ReadSource, limit: 2 }),
     });
     expect(rows).toEqual([
       { tool: Tool.ReadSource, count: 0 },
       { tool: Tool.ReadSource, count: 1 },
     ]);
-    const everything = JSON.stringify(await queryBrain({ owner: primaryOwner(), sql: 'SELECT * FROM read_audit', params: [] }));
+    const everything = JSON.stringify(await withBrainPorts({ owner: primaryOwner(), work: ({ audit }) => audit.everyReadAudit() }));
     expect(everything).not.toContain(SOURCES.rafaelWork.id);
   });
 });
@@ -240,13 +239,12 @@ describe('read_source guided by a query', () => {
     const { careerId } = await seedBoxes();
     const token = await ownerToken();
     await callTool({ token, name: Tool.ReadSource, args: { sourceId: careerId, query: 'roadmap' } });
-    const rows = await queryBrain({
+    const rows = await withBrainPorts({
       owner: primaryOwner(),
-      sql: "SELECT tool, count FROM read_audit WHERE tool = 'read_source' ORDER BY id DESC LIMIT 1",
-      params: [],
+      work: ({ audit }) => audit.latestReadAuditsOfTool({ tool: Tool.ReadSource, limit: 1 }),
     });
     expect(rows).toEqual([{ tool: Tool.ReadSource, count: 1 }]);
-    const everything = JSON.stringify(await queryBrain({ owner: primaryOwner(), sql: 'SELECT * FROM read_audit', params: [] }));
+    const everything = JSON.stringify(await withBrainPorts({ owner: primaryOwner(), work: ({ audit }) => audit.everyReadAudit() }));
     expect(everything).not.toContain('roadmap');
   });
 });
@@ -326,13 +324,12 @@ describe('read_sources', () => {
   it('is audited by the number of sources read, without ids or the query', async () => {
     const { careerId, clientId } = await seedBoxes();
     await readSourcesAs({ role: AgentRole.Mentor, sourceIds: [careerId, clientId, 'source-unknown'], query: 'roadmap' });
-    const rows = await queryBrain({
+    const rows = await withBrainPorts({
       owner: primaryOwner(),
-      sql: "SELECT tool, count FROM read_audit WHERE tool = 'read_sources'",
-      params: [],
+      work: ({ audit }) => audit.readAuditsOfTool({ tool: Tool.ReadSources }),
     });
     expect(rows).toEqual([{ tool: Tool.ReadSources, count: 1 }]);
-    const everything = JSON.stringify(await queryBrain({ owner: primaryOwner(), sql: 'SELECT * FROM read_audit', params: [] }));
+    const everything = JSON.stringify(await withBrainPorts({ owner: primaryOwner(), work: ({ audit }) => audit.everyReadAudit() }));
     expect(everything).not.toContain(careerId);
     expect(everything).not.toContain('roadmap');
   });

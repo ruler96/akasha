@@ -1,4 +1,5 @@
-import { FactStatus, jsonInSql, type SqlStatement } from '@akasha/core';
+import { FactStatus, type SqlStatement } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 
 export function supersedeSourceStatements({ previousSourceId, sourceId }: { previousSourceId: string; sourceId: string }): SqlStatement[] {
   return [
