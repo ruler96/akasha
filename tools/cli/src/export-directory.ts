@@ -2,7 +2,6 @@ import { dirname, join } from 'node:path';
 import type { ExportRecordKind } from '@akasha/core';
 import { ExportFileName, TEMPORARY_DIRECTORY_PREFIX } from './constants';
 
-import { isMissingFile } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, DIRECTORY_MODE, FILE_MODE } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort } from '@akasha/core';
@@ -12,12 +11,9 @@ import type { Manifest } from './types/export-directory.types';
 const MANIFEST_INDENT = 2;
 
 async function isNonEmptyDirectory({ directory, fileSystem }: { directory: string; fileSystem: FileSystem }): Promise<boolean> {
-  try {
-    return (await fileSystem.listNames({ path: directory })).length > 0;
-  } catch (error) {
-    if (isMissingFile({ error })) return false;
-    throw error;
-  }
+  const names = await fileSystem.listNamesIfPresent({ path: directory });
+  if (names === null) return false;
+  return names.length > 0;
 }
 
 export async function assertWritable({

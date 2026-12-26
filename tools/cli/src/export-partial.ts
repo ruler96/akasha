@@ -1,7 +1,6 @@
 import { exportPageSchema, type ExportedPage } from '@akasha/client';
 import { basename, dirname, join } from 'node:path';
 import { PARTIAL_EXPORT_SUFFIX, PARTIAL_REPAIR_SUFFIX } from './constants';
-import { isMissingFile } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, FILE_MODE } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
@@ -13,12 +12,7 @@ export function partialExportPathOf({ directory }: { directory: string }): strin
 }
 
 async function readTextIfPresent({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<string | null> {
-  try {
-    return await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Refuse });
-  } catch (error) {
-    if (isMissingFile({ error })) return null;
-    throw error;
-  }
+  return fileSystem.readTextIfPresent({ path, symlinkPolicy: SymlinkPolicy.Refuse });
 }
 
 export async function readPartialPages({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<ExportedPage[]> {
