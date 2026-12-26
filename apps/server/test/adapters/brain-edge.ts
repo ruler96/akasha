@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { BrainEdgePort, EdgeRow } from '../brain-edge-port';
 
 export function sqlBrainEdgeOf({ database }: { database: SqlDatabase }): BrainEdgePort {

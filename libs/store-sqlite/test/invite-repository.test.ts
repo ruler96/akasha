@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SqlStatement } from '@akasha/core';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { sqlInviteRepository } from '../src/invite-repository';
 
 describe('sqlInviteRepository', () => {

@@ -1,9 +1,6 @@
 import {
   Tool,
   type RecentVerification,
-  type SqlDatabase,
-  type SqlParameter,
-  type SqlStatement,
   type UnverifiedSource,
   type VerificationRepository,
   type BoxScope,
@@ -18,6 +15,8 @@ import {
 } from './verification-statements';
 import { rowScopeClauseSql } from './box-scope-sql';
 import { sourceEligibilitySql } from './enrichment-eligibility-sql';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function unverifiedSourcesStatement({

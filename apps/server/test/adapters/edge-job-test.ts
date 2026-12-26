@@ -1,4 +1,5 @@
-import { EdgeJobState, type SqlDatabase } from '@akasha/core';
+import { EdgeJobState } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { EdgeJobRow, EdgeJobSummary, EdgeJobTestPort } from '../edge-job-test-port';
 
 async function totalOf({ database, sql, params }: { database: SqlDatabase; sql: string; params: (string | number)[] }): Promise<number> {
