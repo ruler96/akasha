@@ -5,8 +5,6 @@ export type ScenarioPorts = { fetcher: Fetcher; pause: Pause; clock: Clock; orig
 
 export type ManifestEntry = { file: string; mime: string; size: number };
 
-export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
-
 export type Fixture = {
   sourceType: MediaType;
   file: string | null;
