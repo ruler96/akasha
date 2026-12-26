@@ -1,4 +1,4 @@
-import { testEnvironment, testWorker } from './adapters/test-worker';
+import { testWorker } from './adapters/test-worker';
 import {
   AgentRole,
   CONNECTION_BOX_PROTOCOL,
@@ -30,6 +30,7 @@ import {
 import { approvalOptions, approvalRoute, approve, postApproval, submitApproval } from './approval-client';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { testPortsOf } from './test-ports';
 
 type BoxView = { slug: string; restricted: boolean };
 type Setup = { state: ConnectionBoxState; boxes: BoxView[]; selection: { mode: string; boxes: string[] } | null; how_to_change: string };
@@ -398,9 +399,10 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const expired = await requestApproval({ token, boxes: [CLIENT.slug] });
     const consumed = await requestApproval({ token, boxes: [CLIENT.slug] });
     await approve({ id: consumed.id, owner: primaryOwner() });
-    await testEnvironment.DIRECTORY.prepare('UPDATE box_approvals SET expires_at = ? WHERE id = ?')
-      .bind(new Date(Date.now() - MINUTE_MS).toISOString(), expired.id)
-      .run();
+    await testPortsOf().directoryInspection.expireApproval({
+      approvalId: expired.id,
+      expiresAt: new Date(Date.now() - MINUTE_MS).toISOString(),
+    });
     const unknownId = 'A'.repeat(expired.id.length);
     const answers = await Promise.all(
       [unknownId, expired.id, consumed.id].map(async (id) => {
@@ -456,15 +458,9 @@ describe('listing and revoking connections', () => {
     expect(of(answered)?.boxes).toEqual({ state: 'selected', boxes: [CAREER.slug] });
     expect(of(pending)?.boxes).toEqual({ state: 'unanswered', boxes: [] });
     expect(of(unanswered)?.boxes).toEqual({ state: 'unanswered', boxes: [] });
-    const countRows = async (grantId: string): Promise<number> => {
-      const selections = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM connection_boxes WHERE grant_id = ?')
-        .bind(grantId)
-        .first<{ total: number }>();
-      const approvals = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM box_approvals WHERE grant_id = ?')
-        .bind(grantId)
-        .first<{ total: number }>();
-      return (selections?.total ?? 0) + (approvals?.total ?? 0);
-    };
+    const countRows = async (grantId: string): Promise<number> =>
+      (await testPortsOf().directoryInspection.selectionCountOfGrant({ grantId })) +
+      (await testPortsOf().directoryInspection.approvalCountOfGrant({ grantId }));
     const answeredGrant = of(answered)?.grantId;
     const pendingGrant = of(pending)?.grantId;
     if (answeredGrant === undefined || pendingGrant === undefined) throw new Error('Grant missing');
@@ -483,13 +479,10 @@ describe('listing and revoking connections', () => {
     const session = await tokenOf({ role: AgentRole.Owner, owner: existing });
     const mentor = await tokenOf({ role: AgentRole.Mentor, owner: existing });
     await setBoxes({ token: mentor.access_token, mode: 'all' });
-    const selections = () =>
-      testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM connection_boxes WHERE owner_id = ?')
-        .bind(existing.ownerId)
-        .first<{ total: number }>();
-    expect((await selections())?.total).toBe(1);
+    const selections = () => testPortsOf().directoryInspection.selectionCountOfOwner({ ownerId: existing.ownerId });
+    expect(await selections()).toBe(1);
     const addedPrefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     await content({ token: session.access_token, name: Tool.RevokePasskey, args: { credentialIdPrefix: addedPrefix } });
-    expect((await selections())?.total).toBe(0);
+    expect(await selections()).toBe(0);
   });
 });
