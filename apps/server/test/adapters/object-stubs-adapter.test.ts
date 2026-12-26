@@ -1,6 +1,7 @@
 import { preparationInstanceNameOf } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { preparationRequesterOf } from '../../src/adapters/object-stubs-adapter';
+import { MEDIA_PREPARATION_NO_CONTAINER_MESSAGE } from '../../src/constants';
 import { HttpMethod } from '../../src/enums';
 
 describe('the preparation container stub', () => {
@@ -26,13 +27,13 @@ describe('the preparation container stub', () => {
     const instance = { ownerId: 'owner-one', sha256: 'b'.repeat(64) };
     const upload = await requester.send({
       instance,
-      url: 'http://container/input?offset=0&mime=video%2Fmp4',
+      path: '/input?offset=0&mime=video%2Fmp4',
       method: HttpMethod.Put,
       body: new Uint8Array(3).buffer,
     });
     expect(await upload.json()).toEqual({ receivedBytes: 3 });
-    await requester.send({ instance, url: 'http://container/start', method: HttpMethod.Post });
-    const status = await requester.send({ instance, url: 'http://container/status', method: HttpMethod.Get });
+    await requester.send({ instance, path: '/start', method: HttpMethod.Post });
+    const status = await requester.send({ instance, path: '/status', method: HttpMethod.Get });
     expect(status.status).toBe(404);
     expect(names).toEqual(Array.from({ length: 3 }, () => `owner-one:${'b'.repeat(64)}`));
     expect(requests).toEqual([
@@ -40,5 +41,11 @@ describe('the preparation container stub', () => {
       { method: 'POST', path: '/start' },
       { method: 'GET', path: '/status' },
     ]);
+  });
+
+  it('refuses to build a requester without a bound container', () => {
+    expect(() => preparationRequesterOf({ namespace: undefined, instanceNameOf: preparationInstanceNameOf })).toThrow(
+      MEDIA_PREPARATION_NO_CONTAINER_MESSAGE,
+    );
   });
 });

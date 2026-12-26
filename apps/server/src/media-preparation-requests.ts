@@ -6,9 +6,9 @@ import {
   MEDIA_PREPARATION_STATUS_PATH,
   MEDIA_PREPARATION_TILES_PATH,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
-} from '../constants';
+} from './constants';
 import { z } from 'zod';
-import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationInstanceStatus } from '../enums';
+import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationInstanceStatus } from './enums';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
@@ -16,9 +16,7 @@ import {
   type PreparationRequester,
   type PreparationStatus,
   type PreparedRenditionInfo,
-  type PreparationInstanceNameOf,
-} from '../media-preparation-port';
-import { preparationRequesterOf } from './object-stubs-adapter';
+} from './media-preparation-port';
 
 const SERVER_ERROR_FLOOR = 500;
 
@@ -40,8 +38,6 @@ const UPLOAD_SCHEMA = z.object({ receivedBytes: z.number().int().nonnegative() }
 
 const REFUSAL_SCHEMA = z.object({ reason: z.string() });
 
-type PreparationNamespace = NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-
 const MALFORMED_MESSAGE = 'Media preparation container answered a malformed body';
 
 async function parsedOf<Schema extends z.ZodType>({ response, schema }: { response: Response; schema: Schema }): Promise<z.infer<Schema>> {
@@ -55,8 +51,6 @@ function failureOf({ response }: { response: Response }): Error {
   if (response.status >= SERVER_ERROR_FLOOR) return new TransientPreparationError(message);
   return new Error(message);
 }
-
-export const MEDIA_PREPARATION_CONTAINER_ORIGIN = 'http://container';
 
 async function refusedOperation(): Promise<never> {
   throw new Error(MEDIA_PREPARATION_UNAVAILABLE_REASON);
@@ -75,14 +69,14 @@ export function unavailablePreparationOf(): MediaPreparationPort {
 }
 
 export function mediaPreparationPortOf({
-  namespace,
-  instanceNameOf,
+  isBound,
+  requesterOf,
 }: {
-  namespace: PreparationNamespace | undefined;
-  instanceNameOf: PreparationInstanceNameOf;
+  isBound: boolean;
+  requesterOf: () => PreparationRequester;
 }): MediaPreparationPort {
-  if (namespace === undefined) return unavailablePreparationOf();
-  return containerPreparationPort({ requester: preparationRequesterOf({ namespace, instanceNameOf }) });
+  if (!isBound) return unavailablePreparationOf();
+  return containerPreparationPort({ requester: requesterOf() });
 }
 
 export function containerPreparationPort({ requester }: { requester: PreparationRequester }): MediaPreparationPort {
@@ -99,11 +93,9 @@ export function containerPreparationPort({ requester }: { requester: Preparation
     body?: BodyInit;
     headers?: HeadersInit;
   }): Promise<Response> {
-    return requester
-      .send({ instance, url: `${MEDIA_PREPARATION_CONTAINER_ORIGIN}${path}`, method, body, headers })
-      .catch((error: unknown) => {
-        throw new TransientPreparationError(error instanceof Error ? error.message : String(error));
-      });
+    return requester.send({ instance, path, method, body, headers }).catch((error: unknown) => {
+      throw new TransientPreparationError(error instanceof Error ? error.message : String(error));
+    });
   }
 
   return {

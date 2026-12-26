@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import type { Environment } from '@akasha/core';
 import { ENV_KEY_VALUE_SEPARATOR, ENV_QUOTE_PATTERN, FILE_NOT_FOUND_CODE, LINE_SEPARATOR } from '../constants';
-import { ENV_PATH } from '../paths';
+
+const ENV_PATH = fileURLToPath(new URL('../../../../.env', import.meta.url));
 
 function valueFromEnvContent({ envContent, name }: { envContent: string; name: string }): string | null {
   const rawValue = envContent

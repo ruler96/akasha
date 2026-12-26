@@ -1,4 +1,5 @@
 import {
+  type BoundedBodyReader,
   type OwnerEdgeCeiling,
   type OwnerRelationshipReview,
   type RelationshipReview,
@@ -104,6 +105,7 @@ export type BrainDependencies = {
   vectorIndex: VectorIndex;
   embeddingBackfill: EmbeddingBackfill;
   stopwatch: Stopwatch;
+  boundedBodyReader: BoundedBodyReader;
   mediaAlarm: MediaAlarmDependencies | null;
   preparesMedia: boolean;
   chunkEdgeModels: ChunkEdgeModels | null;

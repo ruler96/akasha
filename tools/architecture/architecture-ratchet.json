@@ -54,16 +54,22 @@
     "count": 1
   },
   {
+    "file": "apps/server/src/adapters/extractor-adapter.ts",
+    "rule": "adapter-classification",
+    "owner": "T",
+    "count": 5
+  },
+  {
+    "file": "apps/server/src/adapters/html-text-adapter.ts",
+    "rule": "adapter-classification",
+    "owner": "T",
+    "count": 6
+  },
+  {
     "file": "apps/server/src/adapters/media-blob-store.ts",
     "rule": "adapter-core-import",
     "owner": "T",
     "count": 3
-  },
-  {
-    "file": "libs/client/src/adapters/answer-status.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 1
   },
   {
     "file": "libs/client/src/adapters/brain-connection-adapter.ts",
@@ -75,7 +81,7 @@
     "file": "libs/jev-client/src/adapters/jev-client.ts",
     "rule": "adapter-core-import",
     "owner": "P",
-    "count": 2
+    "count": 1
   },
   {
     "file": "libs/jev-client/src/adapters/jev.ts",
@@ -102,16 +108,46 @@
     "count": 3
   },
   {
+    "file": "libs/media-preparer/src/adapters/image-converters.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-tool.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 4
+  },
+  {
     "file": "libs/media-preparer/src/adapters/media-tool.ts",
     "rule": "adapter-core-import",
     "owner": "P",
     "count": 1
   },
   {
+    "file": "libs/media-preparer/src/adapters/media-toolbox-constants.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-toolbox.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 6
+  },
+  {
     "file": "libs/media-preparer/src/adapters/media-toolbox.ts",
     "rule": "adapter-contract-import",
     "owner": "P",
     "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/zip-archive.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 2
   },
   {
     "file": "tools/architecture/test/architecture.test.ts",
@@ -121,7 +157,7 @@
   },
   {
     "file": "tools/benchmark/src/adapters/env.ts",
-    "rule": "adapter-contract-import",
+    "rule": "adapter-classification",
     "owner": "N",
     "count": 1
   },
@@ -169,21 +205,9 @@
   },
   {
     "file": "tools/cli/src/adapters/session-lock-adapter.ts",
-    "rule": "adapter-contract-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/adapters/session-lock-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/cli/src/adapters/session-log-adapter.ts",
-    "rule": "adapter-contract-import",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/cli/src/adapters/session-log-adapter.ts",
@@ -303,6 +327,6 @@
     "file": "tools/recall-eval/src/adapters/mcp-answer-adapters.ts",
     "rule": "adapter-core-import",
     "owner": "N",
-    "count": 2
+    "count": 1
   }
 ]
