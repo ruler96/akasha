@@ -1,23 +1,22 @@
 import {
   createFileSessionLock,
-  requiredHomeDirectoryOf,
   type FileSessionLockSettings,
   type FileSystem,
-  type HomeDirectory,
+  type RequiredHomeDirectory,
   type Pause,
   type Random,
   type Repeat,
   type SessionLock,
 } from '@akasha/core';
 import { dirname, join } from 'node:path';
-import { SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE } from '../constants';
+import { SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE } from './constants';
 
 export function createFileLock(settings: Omit<FileSessionLockSettings, 'directoryPath'>): SessionLock {
   return createFileSessionLock({ ...settings, directoryPath: dirname(settings.path) });
 }
 
-function processLockPathOf({ homeDirectory }: { homeDirectory: HomeDirectory }): string {
-  return join(requiredHomeDirectoryOf({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
+function processLockPathOf({ homeDirectory }: { homeDirectory: RequiredHomeDirectory }): string {
+  return join(homeDirectory(), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
 }
 
 export function createProcessLock({
@@ -31,7 +30,7 @@ export function createProcessLock({
   clock: () => number;
   random: Random;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: RequiredHomeDirectory;
   pause: Pause;
   repeat: Repeat;
 }): SessionLock {

@@ -1,6 +1,6 @@
 import { toolTransportOf } from '@akasha/client/adapters';
 import { mediaTransferOf } from '@akasha/client/adapters/media-transfer-adapter';
-import { createProcessLock } from './adapters/session-lock-adapter';
+import { createProcessLock } from './process-lock';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
 import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
@@ -14,7 +14,7 @@ import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG } from './constants';
 import {
   nodeEnvironmentOf,
   nodeFetcher,
-  nodeHomeDirectoryOf,
+  nodeRequiredHomeDirectoryOf,
   nodeRepeatOf,
   nodePauseOf,
   nodeRetryAdapters,
@@ -36,7 +36,7 @@ const connectBrain: BrainConnector = ({ session, fetcher }) =>
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
-const homeDirectory = nodeHomeDirectoryOf();
+const homeDirectory = nodeRequiredHomeDirectoryOf();
 const recordDigest = nodeRecordDigest();
 const temporaryParent = fileSystem.temporaryParent();
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });

@@ -3,12 +3,11 @@ import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from 
 import {
   DIRECTORY_MODE,
   FILE_MODE,
-  requiredHomeDirectoryOf,
   SymlinkPolicy,
   WriteDisposition,
   type AttemptFacts,
   type FileSystem,
-  type HomeDirectory,
+  type RequiredHomeDirectory,
   type SessionLog,
 } from '@akasha/core';
 
@@ -67,11 +66,11 @@ export function createProcessSessionLog({
 }: {
   clock: () => number;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: RequiredHomeDirectory;
 }): SessionLog {
   const processSessionLogOf = (): SessionLog =>
     createSessionLog({
-      path: join(requiredHomeDirectoryOf({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
+      path: join(homeDirectory(), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
       pid: process.pid,
       command: process.argv.slice(2, 3).join(''),
       clock,
