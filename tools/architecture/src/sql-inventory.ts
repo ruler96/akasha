@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { SymlinkPolicy } from '../../../libs/core/src/file-system';
+import type { FileSystem } from '../../../libs/core/src/file-system-port';
 import { noSqlInCoreViolationsOf } from './rules';
 import type { Violation } from './types/rules.types';
 
@@ -31,13 +32,18 @@ export function storagePrLabelOf({ file }: { file: string }): string {
   return entry === undefined ? UNASSIGNED : `PR ${entry.pr}`;
 }
 
-export function coreSqlViolationsOf({ root }: { root: string }): Violation[] {
-  return readdirSync(join(root, CORE_SOURCE))
-    .filter((name) => name.endsWith('.ts') && !name.endsWith(TEST_SUFFIX))
-    .flatMap((name) => {
+export async function coreSqlViolationsOf({ root, fileSystem }: { root: string; fileSystem: FileSystem }): Promise<Violation[]> {
+  const names = (await fileSystem.listNames({ path: join(root, CORE_SOURCE) })).filter(
+    (name) => name.endsWith('.ts') && !name.endsWith(TEST_SUFFIX),
+  );
+  const perFile = await Promise.all(
+    names.map(async (name) => {
       const file = `${CORE_SOURCE}/${name}`;
-      return noSqlInCoreViolationsOf({ file, text: readFileSync(join(root, file), 'utf8') });
-    });
+      const text = await fileSystem.readText({ path: join(root, file), symlinkPolicy: SymlinkPolicy.Follow });
+      return noSqlInCoreViolationsOf({ file, text });
+    }),
+  );
+  return perFile.flat();
 }
 
 function sitesPerStoragePrOf({ violations }: { violations: Violation[] }): Record<string, number> {

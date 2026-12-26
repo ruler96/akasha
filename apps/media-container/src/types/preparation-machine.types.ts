@@ -1,4 +1,5 @@
 import type { PageBatch } from '@akasha/core';
+import type { StartRequest, TilesRequest } from './media-rules.types';
 import type { ActiveWork, Rendition, ServiceState } from './media-service.types';
 
 export type PreparationMachine = {
@@ -7,8 +8,8 @@ export type PreparationMachine = {
   beginUpload: () => void;
   completeUpload: ({ receivedBytes }: { receivedBytes: number }) => void;
   cancelUpload: () => void;
-  canStart: ({ size, fromPage }: { size: number; fromPage: number }) => boolean;
-  canTile: ({ size }: { size: number }) => boolean;
+  canStart: ({ body }: { body: StartRequest }) => boolean;
+  canTile: ({ body }: { body: TilesRequest }) => boolean;
   markRunning: () => number;
   attachWork: ({ work }: { work: ActiveWork }) => void;
   isStale: ({ generation }: { generation: number }) => boolean;

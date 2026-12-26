@@ -1,4 +1,5 @@
 import { PreparationStatus } from './constants';
+import { isReceivableOf, isStartableOf, isTilableOf } from './media-protocol';
 import type { ServiceState } from './types/media-service.types';
 import type { PreparationMachine } from './types/preparation-machine.types';
 
@@ -15,12 +16,10 @@ export function createPreparationMachine(): PreparationMachine {
     work: null,
   };
   const isCurrent = ({ generation }: { generation: number }): boolean => generation === state.generation;
-  const isIdle = (): boolean => state.status === PreparationStatus.Idle;
-  const isNextBatch = ({ fromPage }: { fromPage: number }): boolean => state.pageBatch !== null && state.pageBatch.nextPage === fromPage;
 
   return {
     current: () => state,
-    canReceive: ({ offset }) => offset === state.receivedBytes && !state.isUploading && isIdle(),
+    canReceive: ({ offset }) => isReceivableOf({ state, offset }),
     beginUpload: () => {
       state.isUploading = true;
     },
@@ -31,11 +30,8 @@ export function createPreparationMachine(): PreparationMachine {
     cancelUpload: () => {
       state.isUploading = false;
     },
-    canStart: ({ size, fromPage }) =>
-      (isIdle() || (state.status === PreparationStatus.Done && isNextBatch({ fromPage }))) &&
-      !state.isUploading &&
-      size === state.receivedBytes,
-    canTile: ({ size }) => isIdle() && !state.isUploading && size === state.receivedBytes,
+    canStart: ({ body }) => isStartableOf({ state, body }),
+    canTile: ({ body }) => isTilableOf({ state, body }),
     markRunning: () => {
       state.status = PreparationStatus.Running;
       return state.generation;

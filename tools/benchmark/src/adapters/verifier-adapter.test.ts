@@ -10,9 +10,10 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from '../budget';
-import { ModelOrigin, BenchmarkModel } from '../constants';
+import { ModelOrigin } from '../constants';
 import { loadGold } from '../input';
 import { formatVerifierComparison, verifierRowName, loadModelGatewayRows, runVerifierBenchmark } from '../verifier-benchmark';
+import { VERIFIER_STRATEGY_NAME } from './verifier-adapter';
 
 import { required } from '../required';
 import type { BenchmarkRow } from '../types/model-benchmark.types';
@@ -71,11 +72,12 @@ describe('runVerifierBenchmark', () => {
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.Portuguese,
+      strategyName: VERIFIER_STRATEGY_NAME,
       budget,
       verifier: answerCallerWith({ complete: true, texts }),
     });
     expect(texts).toEqual(golds.map((gold) => required({ value: gold, name: 'gold' }).groundTruthText));
-    expect(run.row.name).toBe(verifierRowName({ language: VerificationLanguage.Portuguese }));
+    expect(run.row.name).toBe(verifierRowName({ language: VerificationLanguage.Portuguese, strategyName: VERIFIER_STRATEGY_NAME }));
     expect(run.row.origin).toBe(ModelOrigin.Hybrid);
     expect(run.row.invalidJson).toBe(0);
     expect(run.row.totalCostUsd).toBeCloseTo(COST_PER_RESPONSE_USD * golds.length, 10);
@@ -88,6 +90,7 @@ describe('runVerifierBenchmark', () => {
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.English,
+      strategyName: VERIFIER_STRATEGY_NAME,
       budget: temporaryBudget({ limitUsd: 1 }),
       verifier: answerCallerWith({ complete: false, texts: [] }),
     });
@@ -101,6 +104,7 @@ describe('runVerifierBenchmark', () => {
       runVerifierBenchmark({
         golds,
         language: VerificationLanguage.Portuguese,
+        strategyName: VERIFIER_STRATEGY_NAME,
         budget: temporaryBudget({ limitUsd: 1e-9 }),
         verifier: answerCallerWith({ complete: true, texts }),
       }),
@@ -115,14 +119,14 @@ describe('comparison', () => {
     writeFileSync(
       path,
       JSON.stringify({
-        rows: [row({ name: BenchmarkModel.GlmFlash, domainsF1: 0.836 }), row({ name: BenchmarkModel.GptNano, domainsF1: 0.1 })],
+        rows: [row({ name: 'glm-flash', domainsF1: 0.836 }), row({ name: 'gpt-nano', domainsF1: 0.1 })],
       }),
     );
-    const rows = loadModelGatewayRows({ fileSystem, path, names: [BenchmarkModel.GlmFlash] });
-    expect(rows.map((item) => item.name)).toEqual([BenchmarkModel.GlmFlash]);
+    const rows = loadModelGatewayRows({ fileSystem, path, names: ['glm-flash'] });
+    expect(rows.map((item) => item.name)).toEqual(['glm-flash']);
     const table = formatVerifierComparison({ rows });
     expect(table.split('\n')).toHaveLength(3);
     expect(table).toContain('0.836');
-    expect(table).toContain(BenchmarkModel.GlmFlash);
+    expect(table).toContain('glm-flash');
   });
 });

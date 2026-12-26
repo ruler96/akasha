@@ -152,7 +152,7 @@ function mediaListenerOf({
   async function tiles({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
     if (!isTilesRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
-    if (!machine.canTile({ size: body.size }))
+    if (!machine.canTile({ body }))
       return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: machine.current().receivedBytes } });
     const generation = machine.markRunning();
     const controller = new AbortController();
@@ -187,7 +187,7 @@ function mediaListenerOf({
   async function start({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
     if (!isStartRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
-    if (!machine.canStart({ size: body.size, fromPage: body.fromPage }))
+    if (!machine.canStart({ body }))
       return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: machine.current().receivedBytes } });
     const generation = machine.markRunning();
     const controller = new AbortController();

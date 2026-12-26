@@ -17,4 +17,4 @@
 
 ## Design
 
-- `apps/server/src/adapters/pause-adapter.ts`: the promise rejects with `signal.reason` on abort, clears the timer, and rejects immediately when the signal is already aborted.
+- `libs/timing/src/adapters/pause-adapter.ts`: the promise rejects with `signal.reason` on abort, clears the timer, and rejects immediately when the signal is already aborted.

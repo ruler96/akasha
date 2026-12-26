@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { PreparationStatus } from './constants';
+import type { StartRequest } from './types/media-rules.types';
 import { createPreparationMachine } from './preparation-machine';
+
+const startBodyOf = ({ size, fromPage }: { size: number; fromPage: number }): StartRequest => ({
+  mime: 'application/pdf',
+  size,
+  extractText: false,
+  fromPage,
+});
 
 const RENDITION = { name: 'page-1.png', mime: 'image/png', size: 10, path: '/work/renditions/page-1.png' };
 
@@ -26,8 +34,8 @@ describe('preparation machine', () => {
   it('starts from idle, and continues a batch only from the cursor the last one left', () => {
     const machine = createPreparationMachine();
     machine.completeUpload({ receivedBytes: 4 });
-    expect(machine.canStart({ size: 4, fromPage: 1 })).toBe(true);
-    expect(machine.canStart({ size: 3, fromPage: 1 })).toBe(false);
+    expect(machine.canStart({ body: startBodyOf({ size: 4, fromPage: 1 }) })).toBe(true);
+    expect(machine.canStart({ body: startBodyOf({ size: 3, fromPage: 1 }) })).toBe(false);
     machine.markRunning();
     machine.completePreparation({
       generation: machine.current().generation,
@@ -35,14 +43,14 @@ describe('preparation machine', () => {
       note: null,
       pageBatch: { nextPage: 3, pageTotal: 9 },
     });
-    expect(machine.canStart({ size: 4, fromPage: 3 })).toBe(true);
-    expect(machine.canStart({ size: 4, fromPage: 2 })).toBe(false);
+    expect(machine.canStart({ body: startBodyOf({ size: 4, fromPage: 3 }) })).toBe(true);
+    expect(machine.canStart({ body: startBodyOf({ size: 4, fromPage: 2 }) })).toBe(false);
   });
 
   it('refuses to start while running', () => {
     const machine = createPreparationMachine();
     machine.markRunning();
-    expect(machine.canStart({ size: 0, fromPage: 1 })).toBe(false);
+    expect(machine.canStart({ body: startBodyOf({ size: 0, fromPage: 1 }) })).toBe(false);
   });
 
   it('keeps the result of a preparation that is still current', () => {
