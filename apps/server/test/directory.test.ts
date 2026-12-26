@@ -7,10 +7,10 @@ import {
   newOwnerSettingsOf,
   OVERWRITABLE_LOCALE_SOURCES,
   userLocaleOf,
+  instantOf,
 } from '@akasha/core';
 import { systemClock } from '@akasha/clock-adapters';
 import { type NewPasskey } from '../src/types/directory.types';
-import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 import { testPortsOf } from './test-ports';
 

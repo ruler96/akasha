@@ -1,10 +1,11 @@
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/clock-adapters';
 import { build } from 'esbuild';
 import { nodeFetcher, nodePauseOf } from '../src/adapters/node-adapters';
+import { nodeProcessSpawnerOf } from '../src/adapters/process-spawner-adapter';
 import { observabilityOf } from '../src/adapters/observability-adapter';
 import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
@@ -175,12 +176,17 @@ const MATRIX: MatrixImage[] = [
   },
 ];
 
+const processSpawner = nodeProcessSpawnerOf();
+
 function run({ program, args, cwd = CLI_DIRECTORY }: { program: string; args: string[]; cwd?: string }): string {
-  return execFileSync(program, args, { cwd, encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES, stdio: ['ignore', 'pipe', 'pipe'] });
+  const result = processSpawner.runSync({ program, args, cwd, maxBufferBytes: MAX_OUTPUT_BYTES });
+  if (result.error !== undefined) throw result.error;
+  if (result.status !== 0) throw new Error(result.stderr);
+  return result.stdout;
 }
 
 function dockerStatus({ args }: { args: string[] }): { status: number; output: string } {
-  const result = spawnSync('docker', args, { encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES });
+  const result = processSpawner.runSync({ program: 'docker', args, maxBufferBytes: MAX_OUTPUT_BYTES });
   return { status: result.status === null ? -1 : result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -386,9 +392,9 @@ function runClient({
   memoryArguments: string[];
   mountArguments: string[];
 }): GroupResult {
-  const client = spawnSync(
-    'docker',
-    [
+  const client = processSpawner.runSync({
+    program: 'docker',
+    args: [
       'run',
       '--rm',
       ...memoryArguments,
@@ -412,8 +418,9 @@ function runClient({
       '/opt/akasha-matrix/scenarios.mjs',
       group,
     ],
-    { encoding: 'utf8', timeout: CLIENT_TIMEOUT_MILLISECONDS, maxBuffer: MAX_OUTPUT_BYTES },
-  );
+    timeoutMilliseconds: CLIENT_TIMEOUT_MILLISECONDS,
+    maxBufferBytes: MAX_OUTPUT_BYTES,
+  });
   const checks = parseChecks({ output: client.stdout });
   const problem =
     checks.length === 0
@@ -441,9 +448,9 @@ function startRealServer(): RealServer {
     args: ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DIRECTORY', '--local', '--persist-to', persistDirectory],
     cwd: SERVER_DIRECTORY,
   });
-  const child = spawn(
-    'pnpm',
-    [
+  const child = processSpawner.start({
+    program: 'pnpm',
+    args: [
       'exec',
       'wrangler',
       'dev',
@@ -457,8 +464,8 @@ function startRealServer(): RealServer {
       '--var',
       `PUBLIC_ORIGIN:${REAL_ORIGIN}`,
     ],
-    { cwd: SERVER_DIRECTORY, stdio: ['ignore', 'pipe', 'pipe'] },
-  );
+    cwd: SERVER_DIRECTORY,
+  });
   let output = EMPTY_OUTPUT;
   child.stdout.on('data', (chunk: Buffer) => {
     output += chunk.toString();

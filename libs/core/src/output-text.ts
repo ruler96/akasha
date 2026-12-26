@@ -113,6 +113,7 @@ export enum OutputTextKey {
   KeychainReadFailed = 'keychainReadFailed',
   KeychainWriteFailed = 'keychainWriteFailed',
   KeychainDeleteFailed = 'keychainDeleteFailed',
+  TokenRejected = 'tokenRejected',
   LoginOpening = 'loginOpening',
   LoginDone = 'loginDone',
   LogoutDone = 'logoutDone',
@@ -298,6 +299,8 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.KeychainReadFailed]: 'Keychain read failed with status {status}',
   [OutputTextKey.KeychainWriteFailed]: 'Keychain write failed with status {status}',
   [OutputTextKey.KeychainDeleteFailed]: 'Keychain delete failed with status {status}',
+  [OutputTextKey.TokenRejected]:
+    'Server answered {status}: the token was rejected or has expired; run akasha login (or set a fresh AKASHA_TOKEN) and run the same command again',
   [OutputTextKey.LoginOpening]: 'Opening {address} (PKCE {method}); sign in with your passkey and choose the role',
   [OutputTextKey.LoginDone]: 'Signed in to {origin}; the refresh token is in the macOS Keychain',
   [OutputTextKey.LogoutDone]: 'Signed out of {url}: the Keychain item was deleted',
@@ -482,6 +485,8 @@ const PORTUGUESE_TEXTS: OutputTexts = {
   [OutputTextKey.KeychainReadFailed]: 'A leitura do Keychain falhou com o status {status}',
   [OutputTextKey.KeychainWriteFailed]: 'A gravação no Keychain falhou com o status {status}',
   [OutputTextKey.KeychainDeleteFailed]: 'A exclusão no Keychain falhou com o status {status}',
+  [OutputTextKey.TokenRejected]:
+    'O servidor respondeu {status}: o token foi recusado ou expirou; rode akasha login (ou defina um AKASHA_TOKEN novo) e execute o mesmo comando de novo',
   [OutputTextKey.LoginOpening]: 'Abrindo {address} (PKCE {method}); entre com sua chave de acesso e escolha o papel',
   [OutputTextKey.LoginDone]: 'Conectado a {origin}; o token de renovação está no Keychain do macOS',
   [OutputTextKey.LogoutDone]: 'Desconectado de {url}: o item do Keychain foi apagado',

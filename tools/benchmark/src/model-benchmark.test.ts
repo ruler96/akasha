@@ -1,5 +1,3 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBudget } from './budget';
@@ -12,6 +10,9 @@ import { HAIKU_REFERENCE_PATH, RULES_REFERENCE_PATH } from './paths';
 import { required } from './required';
 import type { BenchmarkRow } from './types/model-benchmark.types';
 import type { ModelEstimate } from './types/model-cost.types';
+import { benchmarkFileSystemPortsOf } from './benchmark-wiring';
+
+const { fileSystem } = benchmarkFileSystemPortsOf();
 
 const COST_PER_CALL_USD = 0.02;
 const BATCHES_PER_RUN = 3;
@@ -26,12 +27,19 @@ function cheapModels(): Map<BenchmarkModel, ListedModel> {
 }
 
 function temporaryBudget({ limitUsd }: { limitUsd: number }) {
-  return loadBudget({ path: join(mkdtempSync(join(tmpdir(), 'benchmark-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
+  return loadBudget({
+    fileSystem,
+    path: join(fileSystem.makeTemporaryDirectory({ prefix: 'benchmark-' }), 'spend.json'),
+    capUsd: limitUsd,
+    marginUsd: 0,
+  });
 }
 
 function simulatedFetch({ cost }: { cost: number | null }): { modelGateway: ModelGatewayPort; bodies: string[] } {
   const bodies: string[] = [];
   const modelGateway: ModelGatewayPort = {
+    providerIdOf: () => 'fixture/provider-id',
+    modelOfProviderId: () => null,
     fetchAccountUsage: async () => ({ usageUsd: 0, limitUsd: null }),
     fetchListedModels: async () => cheapModels(),
     chat: async ({ messages }) => {
@@ -74,7 +82,7 @@ function estimateAt({ estimates, index }: { estimates: ModelEstimate[]; index: n
 }
 
 describe('benchmark run with a simulated fetch', () => {
-  const golds = loadGold();
+  const golds = loadGold({ fileSystem });
   const estimates = estimateAllModels({ models: cheapModels(), golds });
 
   it('runs 3 runs of 3 batches, records the actual spend', async () => {
@@ -159,7 +167,7 @@ describe('consolidation and ranking', () => {
   });
 
   it('consolidates actual cost and cost per thousand items', async () => {
-    const golds = loadGold();
+    const golds = loadGold({ fileSystem });
     const estimate = estimateAt({ estimates: estimateAllModels({ models: cheapModels(), golds }), index: 0 });
     const { modelGateway } = simulatedFetch({ cost: COST_PER_CALL_USD });
     const runs = await runModel({
@@ -196,11 +204,11 @@ describe('consolidation and ranking', () => {
   });
 
   it('loads the rules and Haiku references when they exist and ignores a missing file', () => {
-    const rules = loadReference({ path: RULES_REFERENCE_PATH, name: 'rules' });
-    const haiku = loadReference({ path: HAIKU_REFERENCE_PATH, name: 'haiku' });
+    const rules = loadReference({ fileSystem, path: RULES_REFERENCE_PATH, name: 'rules' });
+    const haiku = loadReference({ fileSystem, path: HAIKU_REFERENCE_PATH, name: 'haiku' });
     if (rules === null || haiku === null) throw new Error('References missing in results/');
     expect(rules.origin).toBe(ModelOrigin.Reference);
     expect(haiku.quality).toBeGreaterThan(rules.quality);
-    expect(loadReference({ path: '/missing.json', name: 'x' })).toBeNull();
+    expect(loadReference({ fileSystem, path: '/missing.json', name: 'x' })).toBeNull();
   });
 });

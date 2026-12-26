@@ -1,19 +1,21 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { FILE_MODE, SymlinkPolicy, WriteDisposition } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { buildGold, readSourceTexts } from './gold';
 import { QUESTIONS } from './fixtures';
 
+const fileSystem = nodeFileSystemOf();
+
 let workspace: string;
 
 beforeEach(async () => {
-  workspace = await mkdtemp(join(tmpdir(), 'recall-eval-'));
+  workspace = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'recall-eval-' });
 });
 
 afterEach(async () => {
-  await rm(workspace, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: workspace });
 });
 
 function sourceRecord({ id, externalReference, text }: { id: string; externalReference: string | null; text: string | null }): string {
@@ -41,7 +43,13 @@ function sourceRecord({ id, externalReference, text }: { id: string; externalRef
 
 async function writeRecords({ lines }: { lines: string[] }): Promise<string> {
   const path = join(workspace, 'records.jsonl');
-  await writeFile(path, `${lines.join('\n')}\n`);
+  await fileSystem.writeText({
+    path,
+    text: `${lines.join('\n')}\n`,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
   return path;
 }
 
@@ -54,7 +62,7 @@ describe('gold mapping', () => {
         sourceRecord({ id: 'source-empty', externalReference: null, text: null }),
       ],
     });
-    const { referenceToIds, idToText } = await readSourceTexts({ fileSystem: nodeFileSystemOf(), recordsPath });
+    const { referenceToIds, idToText } = await readSourceTexts({ fileSystem, recordsPath });
     expect([...referenceToIds.entries()]).toEqual([['notes:house/mortgage.md', ['source-mortgage']]]);
     expect(idToText.get('source-mortgage')).toBe('body');
     expect(idToText.get('source-empty')).toBe('');

@@ -12,6 +12,7 @@ import {
   boxScopeOf,
   normalizeText,
   activeEdgeStatusesOf,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { forgetSourceStatements, insertEdgeStatement } from '../src/graph-statements';
 import { reviewEdgeStatement } from '../src/graph-statements';
@@ -100,7 +101,7 @@ const neighbors = async ({ entityId, scope = OWNER, relation }: { entityId: numb
       relation,
       limit: LIMIT,
       boxScope: boxScopeOf({ scope }),
-      ignoredChunkKinds: [],
+      visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
       activeEdgeStatuses: activeEdgeStatusesOf(),
     }),
   );
@@ -183,7 +184,7 @@ describe('reading relationships', () => {
         asOf: '2025-06-01',
         limit: LIMIT,
         boxScope: boxScopeOf({ scope: OWNER }),
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
         activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     );
@@ -208,7 +209,7 @@ describe('reading relationships', () => {
         boxId: await careerBoxId(),
         limit: LIMIT,
         boxScope: boxScopeOf({ scope: OWNER }),
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
       }),
     );
     expect(between.map((row) => row.relation)).toEqual([RelationKind.Friend, RelationKind.WorksWith]);
@@ -228,7 +229,7 @@ describe('reading relationships', () => {
           asOf: AS_OF,
           limit: LIMIT,
           boxScope: boxScopeOf({ scope }),
-          ignoredChunkKinds: [],
+          visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
           activeEdgeStatuses: activeEdgeStatusesOf(),
         }),
       );
@@ -240,7 +241,7 @@ describe('reading relationships', () => {
           boxId: clientBoxId,
           limit: LIMIT,
           boxScope: boxScopeOf({ scope }),
-          ignoredChunkKinds: [],
+          visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
         }),
       );
     const walk = (scope: GrantScope) =>
@@ -252,7 +253,7 @@ describe('reading relationships', () => {
           boxId: clientBoxId,
           asOf: AS_OF,
           boxScope: boxScopeOf({ scope }),
-          ignoredChunkKinds: [],
+          visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
           activeEdgeStatuses: activeEdgeStatusesOf(),
         }),
       );

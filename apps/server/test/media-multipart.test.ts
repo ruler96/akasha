@@ -12,10 +12,11 @@ import {
   MEDIA_MULTIPART_MAX_PARTS,
   MEDIA_PART_MAX_BYTES,
   Tool,
+  mediaKeyOf,
+  stagingKeyOf,
 } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
-import { mediaKeyOf, stagingKeyOf } from '../src/media-key';
 import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -146,7 +147,7 @@ describe('multipart media upload', () => {
     const completed = await complete({ token, uploadId, parts });
     expect(completed.status).toBe(STATUS.ok);
     expect(await completed.json()).toEqual({ sha256: SHA256, size: FIRST_PART.length + LAST_PART.length });
-    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ sourceInspection }) => sourceInspection.mediaRows() })).toEqual([
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ media }) => media.mediaRows() })).toEqual([
       { sha256: SHA256, mime: VIDEO, size: FIRST_PART.length + LAST_PART.length },
     ]);
     const served = await testWorker.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${SHA256}`, { headers: authorized({ token }) });
@@ -164,9 +165,7 @@ describe('multipart media upload', () => {
     const completed = await complete({ token, uploadId, parts, sha256: WRONG_SHA256 });
     expect(completed.status).toBe(STATUS.mismatch);
     expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: WRONG_SHA256 }))).toBeNull();
-    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ sourceInspection }) => sourceInspection.mediaCounts() })).toEqual([
-      { total: 0 },
-    ]);
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ media }) => media.mediaCounts() })).toEqual([{ total: 0 }]);
   });
 
   it('answers 503 and registers nothing when the verified copy cannot be written', async () => {
@@ -177,9 +176,7 @@ describe('multipart media upload', () => {
     const completed = await complete({ token, uploadId, parts });
     failingPut.mockRestore();
     expect(completed.status).toBe(STATUS.unavailable);
-    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ sourceInspection }) => sourceInspection.mediaCounts() })).toEqual([
-      { total: 0 },
-    ]);
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ media }) => media.mediaCounts() })).toEqual([{ total: 0 }]);
   });
 
   it('keeps a stored object under the same sha256 when a multipart upload with other bytes fails, and leaves no staging object', async () => {

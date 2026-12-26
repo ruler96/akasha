@@ -1,8 +1,7 @@
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
-import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { NotImportedReason, DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
+import { FILE_MODE, NotImportedReason, DEFAULT_LOCALE, PORTUGUESE_LOCALE, SymlinkPolicy, WriteDisposition } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_WATCH_STORE, loadWatchStore, saveWatchStore } from './watch-store';
 import { watchCycleLoopOf, watchCycleOfAll } from './watch-run';
@@ -22,9 +21,18 @@ const FONT_ITEM: NotImportedItem = {
 };
 
 async function folderWithReceipt(): Promise<{ folder: string; storePath: string }> {
-  const folder = await mkdtemp(join(tmpdir(), 'akasha-watch-folder-'));
-  await writeFile(join(folder, 'receipt.pdf'), 'receipt');
-  return { folder, storePath: join(await mkdtemp(join(tmpdir(), 'akasha-watch-store-')), 'watch.json') };
+  const folder = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-watch-folder-' });
+  await fileSystem.writeText({
+    path: join(folder, 'receipt.pdf'),
+    text: 'receipt',
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Refuse,
+  });
+  return {
+    folder,
+    storePath: join(await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-watch-store-' }), 'watch.json'),
+  };
 }
 
 const fileSystem = nodeFileSystemOf();

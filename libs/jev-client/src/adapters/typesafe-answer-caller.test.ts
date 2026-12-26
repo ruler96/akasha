@@ -3,7 +3,7 @@ import { Domain, Sensitivity, VerificationDecodeStatus, VerificationLanguage, ty
 import { typeSafeAnswerCallerOf } from './typesafe-verifier-adapter';
 import { domainQuestionId } from './jev';
 import { JevQuestion } from './jev-questions';
-import { JevQuestionType } from '../constants';
+import { JevQuestionType } from './constants';
 
 const ANSWERS_RESPONSE = JSON.stringify({
   model: 'jev-1.14.0',

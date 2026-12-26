@@ -1,5 +1,5 @@
 import type { Fetcher } from '@akasha/client';
-import { brainConnectionOf } from '../test/adapters/brain-connection';
+import { cliBrainPortsOf } from './cli-wiring';
 import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -196,7 +196,7 @@ describe('stress: plans, slow servers and big files', () => {
       const startedAt = performance.now();
       const report = await runPlan({
         fetcher: streamed.fetcher,
-        brain: { ...base.brain, media: brainConnectionOf({ session: SESSION, fetcher: streamed.fetcher }).media },
+        brain: { ...base.brain, media: cliBrainPortsOf({ session: SESSION, fetcher: streamed.fetcher }).brain.media },
       });
       const seconds = secondsOf({ startedAt });
       console.info(`multipart upload of ${LARGE_FILE_BYTES} bytes: ${seconds.toFixed(2)} s`);

@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SymlinkPolicy } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { REPOSITORY_ROOT } from './constants';
 import { portRowsOf, portsOf } from './ports';
 import type { Port, PortSource } from './types/ports.types';
@@ -9,7 +10,9 @@ const CORE_SOURCE_DIRECTORY = join(REPOSITORY_ROOT, 'libs/core/src');
 const SERVER_ADAPTER_DIRECTORY = join(REPOSITORY_ROOT, 'apps/server/src/adapters');
 const DECISION_RECORD_PATH = join(REPOSITORY_ROOT, 'docs/adr/0030-dependency-rule-and-composition-root.md');
 
-function sourcesIn({
+const fileSystem = nodeFileSystemOf();
+
+async function sourcesIn({
   directory,
   relative,
   matches,
@@ -17,20 +20,26 @@ function sourcesIn({
   directory: string;
   relative: string;
   matches: (name: string) => boolean;
-}): PortSource[] {
-  return readdirSync(directory)
-    .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && matches(name))
-    .map((name) => ({ file: `${relative}/${name}`, text: readFileSync(join(directory, name), 'utf8') }));
+}): Promise<PortSource[]> {
+  const names = (await fileSystem.listNames({ path: directory })).filter(
+    (name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && matches(name),
+  );
+  return Promise.all(
+    names.map(async (name) => ({
+      file: `${relative}/${name}`,
+      text: await fileSystem.readText({ path: join(directory, name), symlinkPolicy: SymlinkPolicy.Follow }),
+    })),
+  );
 }
 
-function portSourcesOf(): PortSource[] {
+async function portSourcesOf(): Promise<PortSource[]> {
   return [
-    ...sourcesIn({ directory: CORE_SOURCE_DIRECTORY, relative: 'libs/core/src', matches: () => true }),
-    ...sourcesIn({
+    ...(await sourcesIn({ directory: CORE_SOURCE_DIRECTORY, relative: 'libs/core/src', matches: () => true })),
+    ...(await sourcesIn({
       directory: SERVER_ADAPTER_DIRECTORY,
       relative: 'apps/server/src/adapters',
       matches: (name) => name.endsWith('-adapter.ts'),
-    }),
+    })),
   ];
 }
 
@@ -71,9 +80,11 @@ describe('ports', () => {
     expect(portsOf({ sources })).toEqual([{ name: 'Pause', systemName: 'systemPause', file: 'libs/core/src/pause.ts' }]);
   });
 
-  it('lists every libs/core port in the ADR 0030 port table, and no other row', () => {
-    const ports = portsOf({ sources: portSourcesOf() }).sort(byNameOf);
-    const rows = portRowsOf({ text: readFileSync(DECISION_RECORD_PATH, 'utf8') }).sort(byNameOf);
+  it('lists every libs/core port in the ADR 0030 port table, and no other row', async () => {
+    const ports = portsOf({ sources: await portSourcesOf() }).sort(byNameOf);
+    const rows = portRowsOf({
+      text: await fileSystem.readText({ path: DECISION_RECORD_PATH, symlinkPolicy: SymlinkPolicy.Follow }),
+    }).sort(byNameOf);
     expect(rows).toEqual(ports);
   });
 });

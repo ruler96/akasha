@@ -9,11 +9,16 @@ export type OAuthRoutes = {
   defaultRoute: (input: { request: Request; oauth: OAuthProviderPort }) => Promise<Response>;
 };
 
-export type OAuthServerInput = { resource: string; origin: string; routes: OAuthRoutes };
+export type OAuthServerInput = {
+  resource: string;
+  origin: string;
+  routes: OAuthRoutes;
+  oversizedRegistrationDescriptionOf: (input: { clientMetadata: unknown }) => string | null;
+};
 
 export type OAuthServer = {
   oauth: OAuthProviderPort;
-  serve: (request: Request, executionContext: ExecutionContext) => Promise<Response>;
+  serve: (request: Request) => Promise<Response>;
 };
 
 export type RouteContext = {
@@ -22,4 +27,14 @@ export type RouteContext = {
   random: Random;
   timingSafeComparer: TimingSafeComparer;
   digest: RecordDigestPort;
+};
+
+export type ServeRequestInput = {
+  request: Request;
+  ports: ServerPorts;
+  clock: Clock;
+  random: Random;
+  timingSafeComparer: TimingSafeComparer;
+  digest: RecordDigestPort;
+  oauthServerOf: (input: OAuthServerInput) => OAuthServer;
 };

@@ -15,13 +15,13 @@ import {
 import { scopedRunOf } from './command-runner';
 import { type CommandRunner } from '@akasha/core';
 import {
+  FILE_NAME_SORT_LOCALE,
   STREAM_PROBE_ENTRY,
   BAND_IDENTIFY_FORMAT,
   BAND_NAME_DIGITS,
   BAND_NAME_PREFIX,
   CSV_VALUE_ONLY,
   VIDEO_DURATION_PROBE_ENTRY,
-  FFMPEG_FLAGS,
   FFPROBE_FLAGS,
   IMAGE_SIZE_PATTERN,
   IMAGE_STEPS,
@@ -65,6 +65,7 @@ import {
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
 } from '../constants';
+import { FFMPEG_FLAGS } from './constants';
 import type { ImageConverter } from '../image-converters-port';
 import { assertDeclaredMedia } from './media-signature';
 import { ArchiveRejectedError, ArchiveSkipReason, readArchive } from './zip-archive';
@@ -81,7 +82,7 @@ const IMAGE_FIT_TOOL = 'image conversion';
 async function outputsOf({ directory, prefix, mime }: { directory: string; prefix: string; mime: string }): Promise<PreparedRendition[]> {
   const names = (await readdir(directory))
     .filter((name) => name.startsWith(prefix))
-    .sort((first, second) => first.localeCompare(second, 'en', { numeric: true }));
+    .sort((first, second) => first.localeCompare(second, FILE_NAME_SORT_LOCALE, { numeric: true }));
   return names.map((name) => ({ path: join(directory, name), mime }));
 }
 

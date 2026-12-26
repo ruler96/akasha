@@ -1,6 +1,6 @@
 {
   "ignore": [".agents/**", "scripts/fixtures/**"],
-  "ignoreBinaries": ["say", "ffmpeg", "ffprobe", "wrangler", "akasha"],
+  "ignoreBinaries": ["say", "ffmpeg", "ffprobe", "wrangler", "akasha", "openssl"],
   "workspaces": {
     "apps/server": {
       "entry": [
