@@ -24,6 +24,7 @@ import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { APPROVAL_TTL_SECONDS, CONNECTION_BOXES_MAX_COUNT, MILLISECONDS_PER_SECOND } from './constants';
 import { type RoleContext } from './types/context.types';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
+import { CONNECTION_SETUP_DESCRIPTION, SET_CONNECTION_BOXES_DESCRIPTION } from './prompts/connection-tool-descriptions.prompt';
 
 const BOXES_WITH_ALL_MESSAGE = 'Mode all takes no boxes';
 const BOXES_REQUIRED_MESSAGE = 'Mode selected needs at least one box';
@@ -50,8 +51,7 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
   server.registerTool(
     Tool.ConnectionSetup,
     {
-      description:
-        'Call this first in every session. Returns whether the user already answered the box question for this connection (unanswered, all or selected), the boxes to choose from, and the current selection. If unanswered, ask the user once, then call set_connection_boxes.',
+      description: CONNECTION_SETUP_DESCRIPTION,
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -85,8 +85,7 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
   server.registerTool(
     Tool.SetConnectionBoxes,
     {
-      description:
-        'Records which boxes this connection may reach: mode all (every non-restricted box the role allows) or mode selected with the box slugs. Call it once the user answers the box question, and again whenever the user asks to change this connection access. Any box that is not plainly available to this connection, and any widening of an owner selection, stores nothing and returns an approval link the user must open.',
+      description: SET_CONNECTION_BOXES_DESCRIPTION,
       inputSchema: z.object({
         mode: z.enum(ConnectionBoxMode),
         boxes: z.array(boxSlugSchema).max(CONNECTION_BOXES_MAX_COUNT).optional(),

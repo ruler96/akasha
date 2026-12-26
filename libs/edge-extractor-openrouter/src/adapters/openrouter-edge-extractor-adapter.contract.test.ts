@@ -1,8 +1,9 @@
 import { describe } from 'vitest';
 import { ChunkKind } from '@akasha/core';
 import { describeChunkEdgeExtractorContract, describeChunkKindJudgeContract } from '@akasha/core/test-support';
-import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from './openrouter-edge-extractor-adapter';
 import {
+  chunkEdgeExtractorOver,
+  chunkKindJudgeOver,
   completionOf,
   fakeFetchOf,
   OPENROUTER_TEST_API_KEY,
@@ -18,16 +19,16 @@ describe('OpenRouter chunk contracts', () => {
   describeChunkEdgeExtractorContract({
     implementations: [
       {
-        name: 'openRouterChunkEdgeExtractorOf',
-        extractor: openRouterChunkEdgeExtractorOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher }),
+        name: 'chunkEdgeExtractorOver',
+        extractor: chunkEdgeExtractorOver({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher }),
       },
     ],
   });
   describeChunkKindJudgeContract({
     implementations: [
       {
-        name: 'openRouterChunkKindJudgeOf',
-        judge: openRouterChunkKindJudgeOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher }),
+        name: 'chunkKindJudgeOver',
+        judge: chunkKindJudgeOver({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher }),
       },
     ],
   });
