@@ -5,6 +5,7 @@ import {
   OutputTextKey,
   RE_ENROLL_USER_NAME,
   userLocaleOf,
+  instantOf,
   type Clock,
   type Random,
   type RecordDigestPort,
@@ -21,7 +22,6 @@ import { browserLocaleSchema, registrationResponseSchema } from './passkey-schem
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { instantOf } from './time';
 import { type ServerPorts } from './types/server-ports.types';
 import { type ServerStores } from './types/server-stores.types';
 import type { InviteContext } from './types/invites.types';
