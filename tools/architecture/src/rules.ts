@@ -283,6 +283,7 @@ const STORE_PACKAGE = '@akasha/store-sqlite';
 const STORE_IMPORT_PATTERN = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'@akasha\/store-sqlite';/g;
 const STATEMENT_NAME_PATTERN = /Statements?$/;
 const TYPE_KEYWORD_PATTERN = /^type\s+/;
+const TYPE_STATEMENT_PATTERN = /^import\s+type\s/;
 
 function packageDirOf({ file }: { file: string }): string {
   const [root, name] = file.split('/');
@@ -383,7 +384,8 @@ function isAllowedDeepImport({
 }): boolean {
   const subpath = workspaceSubpathOf({ specifier });
   if (subpath === TEST_SUPPORT_SUBPATH) return TEST_PATTERN.test(file);
-  return subpath === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
+  const isAdaptersSubpath = subpath === ADAPTERS_SUBPATH || subpath.startsWith(`${ADAPTERS_SUBPATH}/`);
+  return isAdaptersSubpath && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
 }
 
 const SCRIPT_RUNNER_TARGET_PATTERN = /(?:tsx|esbuild|bun build)\s+(\S+\.ts)(?=\s|$)/g;
@@ -602,11 +604,15 @@ export function statementImportViolationsOf({ file, text }: { file: string; text
   return [...text.matchAll(STORE_IMPORT_PATTERN)].flatMap((match) => {
     const body = match[1];
     if (body === undefined) throw new Error('STORE_IMPORT_PATTERN must capture the import list');
+    const isTypeStatement = TYPE_STATEMENT_PATTERN.test(match[0]);
     return body
       .split(',')
-      .map((part) => part.trim().replace(TYPE_KEYWORD_PATTERN, ''))
-      .filter((name) => STATEMENT_NAME_PATTERN.test(name))
-      .map((name) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` }));
+      .map((part) => ({
+        name: part.trim().replace(TYPE_KEYWORD_PATTERN, ''),
+        isTypeName: isTypeStatement || TYPE_KEYWORD_PATTERN.test(part.trim()),
+      }))
+      .filter(({ name, isTypeName }) => STATEMENT_NAME_PATTERN.test(name) && !(isTypeName && ADAPTERS_FOLDER_PATTERN.test(file)))
+      .map(({ name }) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` }));
   });
 }
 
@@ -1299,12 +1305,14 @@ export function adapterFileViolationsOf({
   adapterDirectories = [],
   constantNames = [],
   siblingHelperNames = [],
+  packageEntries = [],
 }: {
   file: string;
   text: string;
   adapterDirectories?: string[];
   constantNames?: string[];
   siblingHelperNames?: string[];
+  packageEntries?: string[];
 }): Violation[] {
   if (file.startsWith(`${CORE_DIRECTORY}/`)) {
     return ADAPTER_FILE_PATTERN.test(file) ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_CORE_NAME_DETAIL }] : [];
@@ -1319,7 +1327,9 @@ export function adapterFileViolationsOf({
   const hasRuntimeExport = statements
     .filter((statement) => isExportedValueStatement({ statement }) && !isNamedIn({ statement, names: siblingHelperNames }))
     .some((statement) => !isConstantStatement({ statement, constantNames: knownConstantNames }));
-  const exportViolations: Violation[] = hasRuntimeExport ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }] : [];
+  const isPackageEntryReExport = packageEntries.includes(file) && isReExportOnly({ file, text });
+  const exportViolations: Violation[] =
+    hasRuntimeExport && !isPackageEntryReExport ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }] : [];
   return [...placementViolations, ...exportViolations];
 }
 
@@ -1827,8 +1837,10 @@ function isWiringClass({ declaration, sourceFile }: { declaration: ts.ClassDecla
 }
 
 const ADAPTER_IMPORT_PREFIX = '.';
+const PACKAGE_ADAPTERS_SUBPATH_PATTERN = /^@[^/]+\/[^/]+\/adapters(\/[^/]+)?$/;
 
 function isAdapterFolderPath({ file, specifier }: { file: string; specifier: string }): boolean {
+  if (PACKAGE_ADAPTERS_SUBPATH_PATTERN.test(specifier)) return true;
   return specifier.startsWith(ADAPTER_IMPORT_PREFIX) && ADAPTERS_IN_PATH_PATTERN.test(posix.join(posix.dirname(file), specifier));
 }
 
@@ -2656,7 +2668,7 @@ function typeScriptViolationsOf({
     ...cloudflareImportViolationsOf({ file, text }),
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories, compositionRoots }),
     ...adapterImportDirectionViolationsOf({ file, text, compositionRoots }),
-    ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames, siblingHelperNames }),
+    ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames, siblingHelperNames, packageEntries }),
     ...adapterPortViolationsOf({ file, text, domainPortNames, adapterDirectories, siblingHelperNames }),
     ...adapterPlacementViolationsOf({ file }),
     ...vendorNameViolationsOf({ file, text, compositionRoots }),

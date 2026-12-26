@@ -9,14 +9,12 @@ import {
   Sensitivity,
   systemClock,
   localDayOf,
-  type SqlDatabase,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
-import { sqlEdgeJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { edgeExtractionStatusOf } from '../src/edge-status';
 import { EdgeExtractorState, EdgeSpendLimit } from '../src/enums';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
 import { createOwner } from './owners';
 
 const SOURCE_ID = 'source-status';
@@ -24,15 +22,11 @@ const BOX_SLUG = defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.
 const NOW = new Date().toISOString();
 const TOTAL_SPEND_LIMIT_USD = 4.5;
 
-async function seedPendingJob({ database }: { database: SqlDatabase }): Promise<void> {
-  await database.run({
-    sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
-      VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
-    params: [SOURCE_ID, 'e'.repeat(64), `r2-${SOURCE_ID}`, NOW, BOX_SLUG],
-  });
-  await sqlUnitOfWork({ database }).commit({
+async function seedPendingJob({ repositories, sources }: Pick<BrainTestPorts, 'repositories' | 'sources'>): Promise<void> {
+  await sources.insertNoteSource({ sourceId: SOURCE_ID, contentSha256: 'e'.repeat(64), ingestedAt: NOW, boxSlug: BOX_SLUG });
+  await repositories.unitOfWork.commit({
     operations: [
-      sqlEdgeJobRepository({ database }).enqueueOperation({
+      repositories.edgeJobs.enqueueOperation({
         sourceId: SOURCE_ID,
         contentSha256: 'e'.repeat(64),
         promptVersion: 'v1',
@@ -46,12 +40,12 @@ async function seedPendingJob({ database }: { database: SqlDatabase }): Promise<
 describe('edge extraction status', () => {
   it('reports not_configured while jobs stay pending, without failing or skipping them', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedPendingJob({ database });
+      work: async (ports) => {
+        await seedPendingJob(ports);
         const status = await edgeExtractionStatusOf({
-          edgeJobs: sqlEdgeJobRepository({ database }),
+          edgeJobs: ports.repositories.edgeJobs,
           isConfigured: false,
           clock: systemClock,
           spendLedger: memorySpendLedger(),
@@ -70,11 +64,11 @@ describe('edge extraction status', () => {
 
   it('reports configured when an extractor is wired at the composition root', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
+      work: async (ports) => {
         const status = await edgeExtractionStatusOf({
-          edgeJobs: sqlEdgeJobRepository({ database }),
+          edgeJobs: ports.repositories.edgeJobs,
           isConfigured: true,
           clock: systemClock,
           spendLedger: memorySpendLedger(),
@@ -89,14 +83,11 @@ describe('edge extraction status', () => {
 
   it('reports the spend of today and the failed jobs with their last error', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedPendingJob({ database });
-        await database.run({
-          sql: 'UPDATE edge_jobs SET state = ?, last_error = ?, updated_at = ? WHERE source_id = ?',
-          params: [EdgeJobState.Failed, 'Timeout', NOW, SOURCE_ID],
-        });
+      work: async (ports) => {
+        await seedPendingJob(ports);
+        await ports.edges.failEdgeJob({ sourceId: SOURCE_ID, state: EdgeJobState.Failed, lastError: 'Timeout', updatedAt: NOW });
         const spendLedger = memorySpendLedger();
         await spendLedger.record({
           provider: EDGE_SPEND_PROVIDER,
@@ -104,7 +95,7 @@ describe('edge extraction status', () => {
           costUsd: 0.25,
         });
         const status = await edgeExtractionStatusOf({
-          edgeJobs: sqlEdgeJobRepository({ database }),
+          edgeJobs: ports.repositories.edgeJobs,
           isConfigured: true,
           clock: systemClock,
           spendLedger,
@@ -123,13 +114,13 @@ describe('edge extraction status', () => {
 
   it('reports the total spend and the total limit reached, explicitly and not silently', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
+      work: async (ports) => {
         const spendLedger = memorySpendLedger();
         await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: '2026-12-21', costUsd: TOTAL_SPEND_LIMIT_USD });
         const status = await edgeExtractionStatusOf({
-          edgeJobs: sqlEdgeJobRepository({ database }),
+          edgeJobs: ports.repositories.edgeJobs,
           isConfigured: true,
           clock: systemClock,
           spendLedger,
