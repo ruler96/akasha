@@ -25,6 +25,7 @@ import {
   timelineFactStatusesOf,
   currentFactRuleOf,
   openCommitmentStatusesOf,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -266,7 +267,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
         limit,
         boxScope: boxScopeOf({ scope }),
-        ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current() }),
         activeEdgeStatuses: activeEdgeStatusesOf(),
       });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));

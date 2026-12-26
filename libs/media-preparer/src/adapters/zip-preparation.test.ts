@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX, ArchiveSkipReason } from '../constants';
-import { createMediaPreparation } from '../test/preparation-fixtures';
+import { createMediaPreparation } from '../test/adapters/preparation-fixtures';
 import { sipsImageConverter } from './image-converters';
 import { zipOf, STORED } from './zip-fixture';
 

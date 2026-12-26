@@ -7,9 +7,9 @@ import {
   systemClock,
   type OwnerLanguagePort,
   type UserLocale,
+  instantOf,
 } from '@akasha/core';
 import { testPortsOf } from './test-ports';
-import { instantOf } from '../src/time';
 import { SoftwareAuthenticator } from '@akasha/software-authenticator';
 
 export type TestOwner = { ownerId: string; authenticator: SoftwareAuthenticator };

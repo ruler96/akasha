@@ -1,10 +1,11 @@
 import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
-import { magickImageConverter, mediaPreparationOf, mediaTilerOf, toolboxFactoryOf, runCommand } from '@akasha/media-preparer';
+import { mediaPreparationOf, mediaTilerOf, toolboxFactoryOf, runCommand } from '@akasha/media-preparer';
 import { CONTAINER_PORT, WORK_DIRECTORY } from './constants';
+import { imageConverterOf } from './adapters/image-converter';
 import { mediaServerOf } from './adapters/media-service';
 import { serveOrExit } from './serve-or-exit';
 
-const toolboxOf = toolboxFactoryOf({ run: runCommand, imageConverter: magickImageConverter({ run: runCommand }) });
+const toolboxOf = toolboxFactoryOf({ run: runCommand, imageConverter: imageConverterOf({ run: runCommand }) });
 
 const preparer = mediaPreparationOf({ toolboxOf, textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES });
 

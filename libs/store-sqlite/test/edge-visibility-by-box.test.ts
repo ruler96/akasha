@@ -10,14 +10,15 @@ import {
   MediaType,
   RelationKind,
   Sensitivity,
-  type SqlStatement,
   activeEdgeStatusesOf,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { insertChunkJudgmentStatement } from '../src/chunk-judgment-statements';
 import { insertEdgeStatement, intakeStatements } from '../src/graph-statements';
 import { sqlGraphReadModel } from '../src/sql-graph-read-model';
 import { boxIdBySlug, type BoxSeed, CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, seedBoxEntity, seedBoxes } from './box-fixture';
 import { scopeOf } from './graph-fixture';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const AS_OF = '2026-12-01';
@@ -92,7 +93,7 @@ async function careerNeighborNames(): Promise<string[]> {
     asOf: AS_OF,
     limit: LIMIT,
     boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }) }),
-    ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    visibility: visibleOriginPolicyOf({ ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS }),
     activeEdgeStatuses: activeEdgeStatusesOf(),
   });
   return rows.map((row) => row.fromName);

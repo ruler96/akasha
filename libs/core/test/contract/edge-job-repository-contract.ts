@@ -138,9 +138,9 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
       at: LATER,
     });
     expect(await repository.countRequeueableFailed({ skippedReasonPrefix: 'InvalidResponse' })).toBe(1);
-    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse' });
-    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse' });
-    expect(await repository.dueJobs({ limit: 2 })).toEqual([{ ...transientJob, attempts: 0 }]);
+    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse', resetAttempts: 2 });
+    await repository.requeueFailed({ at: LATER, skippedReasonPrefix: 'InvalidResponse', resetAttempts: 2 });
+    expect(await repository.dueJobs({ limit: 2 })).toEqual([{ ...transientJob, attempts: 2 }]);
     expect(await repository.failures({ limit: 5 })).toEqual([{ sourceId: SECOND_SOURCE, lastError: 'InvalidResponse:choices' }]);
   });
 
@@ -215,6 +215,7 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
           promptVersion: PROMPT_VERSION,
           model: MODEL,
           at: LATER,
+          resetAttempts: 0,
         }),
       ],
     });

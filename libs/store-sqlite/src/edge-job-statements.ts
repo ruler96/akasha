@@ -1,10 +1,5 @@
-import {
-  EdgeJobState,
-  type ChunkJudgmentIdentity,
-  type EdgeRejection,
-  type SqlStatement,
-  type UngroundedClientJobPolicy,
-} from '@akasha/core';
+import { EdgeJobState, type ChunkJudgmentIdentity, type EdgeRejection, type UngroundedClientJobPolicy } from '@akasha/core';
+import type { SqlStatement } from './types/sql-database.types';
 
 export function rerunCandidatesStatement({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }): SqlStatement {
   return {
@@ -70,24 +65,34 @@ export function requeueFailedJobStatement({
   promptVersion,
   model,
   at,
+  resetAttempts,
 }: {
   sourceId: string;
   contentSha256: string;
   promptVersion: string;
   model: string;
   at: string;
+  resetAttempts: number;
 }): SqlStatement {
   return {
-    sql: `UPDATE edge_jobs SET state = ?, attempts = 0, last_error = NULL, updated_at = ?
+    sql: `UPDATE edge_jobs SET state = ?, attempts = ?, last_error = NULL, updated_at = ?
       WHERE source_id = ? AND content_sha256 = ? AND prompt_version = ? AND model = ? AND state = ?`,
-    params: [EdgeJobState.Pending, at, sourceId, contentSha256, promptVersion, model, EdgeJobState.Failed],
+    params: [EdgeJobState.Pending, resetAttempts, at, sourceId, contentSha256, promptVersion, model, EdgeJobState.Failed],
   };
 }
 
-export function requeueFailedStatement({ at, skippedReasonPrefix }: { at: string; skippedReasonPrefix: string }): SqlStatement {
+export function requeueFailedStatement({
+  at,
+  skippedReasonPrefix,
+  resetAttempts,
+}: {
+  at: string;
+  skippedReasonPrefix: string;
+  resetAttempts: number;
+}): SqlStatement {
   return {
-    sql: 'UPDATE edge_jobs SET state = ?, attempts = 0, updated_at = ? WHERE state = ? AND (last_error IS NULL OR last_error NOT LIKE ?)',
-    params: [EdgeJobState.Pending, at, EdgeJobState.Failed, `${skippedReasonPrefix}%`],
+    sql: 'UPDATE edge_jobs SET state = ?, attempts = ?, updated_at = ? WHERE state = ? AND (last_error IS NULL OR last_error NOT LIKE ?)',
+    params: [EdgeJobState.Pending, resetAttempts, at, EdgeJobState.Failed, `${skippedReasonPrefix}%`],
   };
 }
 

@@ -61,12 +61,13 @@ export class DurableBrainStore extends DurableObject<Cloudflare.Env> implements 
 
   async runMediaExtractionSlice({
     extractor,
+    htmlText,
     verify,
     port,
     random,
     clock,
   }: MediaAlarmDependencies & { verify: MediaVerifier; random: Random; clock: Clock }): Promise<string | null> {
-    return this.brain.runMediaExtractionSlice({ extractor, verify, port, random, clock });
+    return this.brain.runMediaExtractionSlice({ extractor, htmlText, verify, port, random, clock });
   }
 
   async runEdgeExtractionSlice({ language }: { language: VerificationLanguage }): Promise<string | null> {

@@ -1,7 +1,7 @@
 import type { CommandRunner } from '@akasha/core';
-import type { ImageConverter } from '../image-converters-port';
-import { mediaPreparationOf, mediaPreparerOf, mediaTilerOf } from '../media-preparation';
-import { toolboxFactoryOf } from '../adapters/media-toolbox';
+import type { ImageConverter } from '../../image-converters-port';
+import { mediaPreparationOf, mediaPreparerOf, mediaTilerOf } from '../../media-preparation';
+import { toolboxFactoryOf } from '../../adapters/media-toolbox';
 
 export function createMediaPreparation({
   run,

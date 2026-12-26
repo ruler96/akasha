@@ -15,6 +15,7 @@ import {
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
   infraRoleViolationsOf,
+  toolingInfraViolationsOf,
   durableObjectClassNamesOf,
   durableObjectNeutralityViolationsOf,
   adapterFileViolationsOf,
@@ -1837,8 +1838,13 @@ describe('cast, fallback and patch rules', () => {
     expect(graphEdgeReadViolationsOf({ file, text: 'await graph.edgesBetween({ ignoredChunkKinds: [] });' })).toEqual([
       { file, rule: Rule.GraphEdgeRead, detail: 'edgesBetween' },
     ]);
-    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.reachedPath({ ignoredChunkKinds: kinds });' })).toEqual([]);
-    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.neighborEdges({ entityId, ignoredChunkKinds });' })).toEqual([]);
+    expect(
+      graphEdgeReadViolationsOf({
+        file,
+        text: 'await graph.reachedPath({ visibility: visibleOriginPolicyOf({ ignoredChunkKinds: kinds }) });',
+      }),
+    ).toEqual([]);
+    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.neighborEdges({ entityId, visibility });' })).toEqual([]);
     expect(graphEdgeReadViolationsOf({ file: 'apps/server/test/planted.test.ts', text: 'graph.edgesByIds({});' })).toEqual([]);
   });
 });
@@ -1906,18 +1912,11 @@ describe('adapter folder import rule', () => {
     ).toBe(1);
   });
 
-  it('allows an adapters folder module imported from the composition root, a test helper, or an adapter', () => {
+  it('allows an adapters folder module imported from the composition root or from inside an adapters folder', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
     expect(adapterFolderImportViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
       [],
     );
-    expect(
-      adapterFolderImportViolationsOf({
-        file: 'apps/server/test/session-helper.ts',
-        text: "import { lockSession } from '../src/adapters/session-lock';",
-        compositionRoots: TEST_COMPOSITION_ROOTS,
-      }),
-    ).toEqual([]);
     expect(
       adapterFolderImportViolationsOf({
         file: 'apps/server/src/adapters/planted-adapter.ts',
@@ -1925,16 +1924,24 @@ describe('adapter folder import rule', () => {
         compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
-  });
-
-  it('allows a test with the same name as the adapter to import it', () => {
     expect(
       adapterFolderImportViolationsOf({
-        file: 'apps/server/test/session-lock.test.ts',
-        text: "import { lockSession } from '../src/adapters/session-lock';",
+        file: 'apps/server/test/adapters/session-lock.test.ts',
+        text: "import { lockSession } from '../../src/adapters/session-lock';",
         compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
+  });
+
+  it('counts a test or a test helper outside an adapters folder that imports an adapters folder module', () => {
+    const text = "import { lockSession } from '../src/adapters/session-lock';";
+    [
+      'apps/server/test/session-helper.ts',
+      'apps/server/test/session-lock.test.ts',
+      'apps/server/test/session-lock.contract.test.ts',
+    ].forEach((file) => {
+      expect(adapterFolderImportViolationsOf({ file, text, compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(1);
+    });
   });
 
   it('allows a package entry that only re-exports its adapters, and flags one that mixes in logic', () => {
@@ -2560,6 +2567,49 @@ describe('adapter placement rule', () => {
 });
 
 const LEDGER_WRANGLER_FIXTURE = ['[[durable_objects.bindings]]', 'name = "LEDGER"', 'class_name = "LedgerShell"'].join('\n');
+
+describe('tooling infra rule', () => {
+  it('flags a runtime node process or socket import in a tool source outside an adapters folder', () => {
+    const violations = toolingInfraViolationsOf({
+      file: 'tools/cli/docker/planted.ts',
+      text: "import { spawn } from 'node:child_process';",
+    });
+    expect(violations).toEqual([
+      {
+        file: 'tools/cli/docker/planted.ts',
+        rule: 'tooling-infra',
+        detail: 'node:child_process: infrastructure outside an adapters folder',
+      },
+    ]);
+  });
+
+  it('flags an end-to-end harness that imports the file system or wrangler', () => {
+    const violations = toolingInfraViolationsOf({
+      file: 'apps/server/e2e/planted.ts',
+      text: "import { readFile } from 'node:fs/promises';\nimport { unstable_dev } from 'wrangler';",
+    });
+    expect(violations.map(({ detail }) => detail)).toEqual([
+      'node:fs/promises: infrastructure outside an adapters folder',
+      'wrangler: infrastructure outside an adapters folder',
+    ]);
+  });
+
+  it('allows a type-only import and an import inside an adapters folder', () => {
+    expect(
+      toolingInfraViolationsOf({ file: 'tools/cli/docker/planted.ts', text: "import type { ChildProcess } from 'node:child_process';" }),
+    ).toEqual([]);
+    expect(
+      toolingInfraViolationsOf({ file: 'tools/e2e/src/adapters/planted.ts', text: "import { spawn } from 'node:child_process';" }),
+    ).toEqual([]);
+  });
+
+  it('leaves app source to the infra role rule and ignores files outside tools and app tooling folders', () => {
+    expect(toolingInfraViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { spawn } from 'node:child_process';" })).toEqual(
+      [],
+    );
+    expect(toolingInfraViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { spawn } from 'node:child_process';" })).toEqual([]);
+  });
+});
 
 describe('infra role rule', () => {
   it('flags an infrastructure type in business code of an app', () => {
@@ -3330,6 +3380,12 @@ describe('vendor vocabulary rule', () => {
       vendorVocabularyViolationsOf({ file: 'apps/server/src/cloudflare-stores.ts', text: 'export const x = 1;', adapterDirectories })
         .length,
     ).toBe(1);
+  });
+
+  it('flags a vendor name in the string value of an exported constant in a constants module', () => {
+    const text = "export const SPEND_FILE_NAME = 'spend-openrouter.json';";
+    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/constants.ts', text, adapterDirectories }).length).toBe(1);
+    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/paths.ts', text, adapterDirectories })).toEqual([]);
   });
 
   it('does not flag a name that only contains vocabulary letters', () => {

@@ -1,4 +1,5 @@
-import type { InviteRepository, SqlDatabase } from '@akasha/core';
+import type { InviteRepository } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
 
 export function sqlInviteRepository({ database }: { database: Pick<SqlDatabase, 'run'> }): InviteRepository {
   return {

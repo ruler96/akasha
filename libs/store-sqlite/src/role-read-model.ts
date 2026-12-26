@@ -10,7 +10,6 @@ import {
   type RoleRecentSource,
   type RoleSource,
   type SourceMediaRow,
-  type SqlDatabase,
 } from '@akasha/core';
 import {
   readableSourceStatement,
@@ -25,6 +24,7 @@ import {
   roleTimelineStatement,
   sourceMediaStatement,
 } from './role-statements';
+import type { SqlDatabase } from './sql-database-port';
 import type { RoleCommitmentRow } from './types/role-read-model.types';
 
 function ownerNameOf({ name }: { name: string | null }): string {

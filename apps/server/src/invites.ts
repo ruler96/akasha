@@ -5,6 +5,7 @@ import {
   OutputTextKey,
   RE_ENROLL_USER_NAME,
   userLocaleOf,
+  instantOf,
   type Clock,
   type Random,
   type RecordDigestPort,
@@ -21,9 +22,9 @@ import { browserLocaleSchema, registrationResponseSchema } from './passkey-schem
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { instantOf } from './time';
 import { type ServerPorts } from './types/server-ports.types';
 import { type ServerStores } from './types/server-stores.types';
+import type { InviteContext } from './types/invites.types';
 
 enum InviteStep {
   Options = 'options',
@@ -39,8 +40,6 @@ const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
 const VERIFY_BODY_SCHEMA = z.object({ browser: browserLocaleSchema, response: registrationResponseSchema });
-
-type InviteContext = { request: Request; ports: ServerPorts; stores: ServerStores; invite: InviteRecord; clock: Clock; random: Random };
 
 function invalidInviteJson(): Response {
   return jsonResponse({ body: INVALID_INVITE_BODY, status: HttpStatus.NotFound });
