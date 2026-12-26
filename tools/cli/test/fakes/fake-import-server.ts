@@ -18,10 +18,10 @@ import {
   Tool,
   refusedMediaOf,
 } from '@akasha/core';
-import { nodePauseOf } from '../../src/adapters/node-adapters';
+import { testPauseOf } from '../adapters/node-pause';
 import { NEVER_ABORTED_SIGNAL } from '../../src/constants';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
-import { brainConnectionOf } from '../adapters/brain-connection';
+import { cliBrainPortsOf } from '../../src/cli-wiring';
 import { SERVER_URL, TOKEN } from './fake-server';
 import { answeredResponseOf, toolRequestOf, type ToolRequest } from './tool-envelope';
 
@@ -160,7 +160,7 @@ export function createFakeImportServer({
   }
 
   async function pauseOf(): Promise<void> {
-    if (delayMilliseconds > 0) await nodePauseOf()({ milliseconds: delayMilliseconds, signal: NEVER_ABORTED_SIGNAL });
+    if (delayMilliseconds > 0) await testPauseOf()({ milliseconds: delayMilliseconds, signal: NEVER_ABORTED_SIGNAL });
   }
 
   function isExpired({ name }: { name: string }): boolean {
@@ -287,7 +287,7 @@ export function createFakeImportServer({
   };
   const brain = createFakeBrainConnection({
     answerTextOf,
-    media: brainConnectionOf({ session: { serverUrl: SERVER_URL, token: TOKEN }, fetcher }).media,
+    media: cliBrainPortsOf({ session: { serverUrl: SERVER_URL, token: TOKEN }, fetcher }).brain.media,
   });
   return {
     fetcher,

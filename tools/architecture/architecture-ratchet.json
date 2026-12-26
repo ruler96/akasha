@@ -1,69 +1,45 @@
 [
   {
-    "file": "apps/media-container/src/main.ts",
-    "rule": "vendor-vocabulary",
+    "file": "apps/media-container/e2e/run-measurements.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "apps/media-container/e2e/tool-limits-checks.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "apps/media-container/e2e/tool-limits-probe.ts",
+    "rule": "tooling-infra",
     "owner": "N",
     "count": 1
   },
   {
-    "file": "apps/server/scripts/cutover-rehearse-command.ts",
-    "rule": "database-access",
+    "file": "apps/server/e2e/media-fixtures.ts",
+    "rule": "tooling-infra",
     "owner": "R",
     "count": 2
   },
   {
-    "file": "apps/server/scripts/cutover-rehearse-report.ts",
-    "rule": "database-access",
+    "file": "apps/server/e2e/pdf-fixtures.ts",
+    "rule": "tooling-infra",
     "owner": "R",
-    "count": 5
-  },
-  {
-    "file": "apps/server/scripts/types/script-ports.types.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/account-capability.ts",
-    "rule": "adapter-dependency",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/account-capability.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/connection-capability.ts",
-    "rule": "adapter-dependency",
-    "owner": "T",
     "count": 2
   },
   {
-    "file": "apps/server/src/adapters/connection-capability.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
+    "file": "apps/server/e2e/scenarios.ts",
+    "rule": "tooling-infra",
+    "owner": "R",
+    "count": 3
   },
   {
-    "file": "apps/server/src/adapters/handoff-attachment-blobs.ts",
-    "rule": "adapter-dependency",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/media-blob-store.ts",
-    "rule": "adapter-dependency",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/oauth-adapter.ts",
-    "rule": "adapter-dependency",
-    "owner": "T",
-    "count": 1
+    "file": "apps/server/e2e/totality-fixtures.ts",
+    "rule": "tooling-infra",
+    "owner": "R",
+    "count": 2
   },
   {
     "file": "apps/server/src/adapters/object-stubs-adapter.ts",
@@ -72,87 +48,411 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/authorization.ts",
-    "rule": "local-type-file",
+    "file": "apps/server/src/constants.ts",
+    "rule": "vendor-vocabulary",
     "owner": "T",
     "count": 1
   },
   {
-    "file": "apps/server/src/index.ts",
-    "rule": "local-type-file",
+    "file": "apps/server/test/e2e-free-port.test.ts",
+    "rule": "tooling-infra",
     "owner": "T",
     "count": 1
   },
   {
-    "file": "apps/server/src/invites.ts",
-    "rule": "local-type-file",
-    "owner": "T",
+    "file": "tools/architecture/src/regenerate-ratchet.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
     "count": 1
   },
   {
-    "file": "apps/server/src/owner-import-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
+    "file": "tools/architecture/src/rules.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
     "count": 1
   },
   {
-    "file": "apps/server/src/owner-media-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
+    "file": "tools/architecture/src/sql-inventory.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
     "count": 1
   },
   {
-    "file": "apps/server/src/owner-move-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 3
-  },
-  {
-    "file": "apps/server/src/owner-restore-tools.ts",
-    "rule": "local-type-file",
-    "owner": "T",
+    "file": "tools/architecture/test/agent-rule-names.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
     "count": 1
   },
   {
-    "file": "apps/server/src/refresh-reuse.ts",
-    "rule": "local-type-file",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "adapter-barrel-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/cutover-rehearse-report.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
-  },
-  {
-    "file": "libs/core/src/index.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 3
-  },
-  {
-    "file": "libs/core/src/sql-database.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 7
-  },
-  {
-    "file": "libs/core/src/sql-database.ts",
-    "rule": "type-file",
-    "owner": "R",
+    "file": "tools/architecture/test/architecture.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
     "count": 2
   },
   {
-    "file": "libs/core/src/types/sql-database.types.ts",
-    "rule": "database-access",
-    "owner": "R",
+    "file": "tools/benchmark/src/budget.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/file-spend-ledger.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/fixtures.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/model-benchmark.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/rules-baseline.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/benchmark/src/verifier-spend-recorder.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/docker/fake-akasha-server.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/docker/run-matrix.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/docker/scenario-checks.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/docker/tcp-forwarder.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/media-throttled-upload.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-cycle-all.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-cycle.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-install.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-launchd.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/watch-scan.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-store.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/docs-check/src/client-guides.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/docs-check/src/docs-facts.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/docs-check/src/feature-index.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/docs-check/src/harness-consistency.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/docs-check/src/ports.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/docs-check/src/regenerate-documents.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/docs-check/src/repository-slug.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/e2e/src/backfill.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/cli-session.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/cli.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/cutover.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/degraded.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/edge-backlog-limit.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/edge-backlog.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/edge-ceiling.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/edge-chunk-visibility.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/edge-client-extraction.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/edge-extraction.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/embedding-cap.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/flows.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/forget-judged-source.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/handoff.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/invite.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/media.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/e2e/src/model-stub.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/owner-day-cap.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/owner-day.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/plugin.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/e2e/src/plugin.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/ports.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/rate-limit.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/refresh-reuse.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/relationship-auto-accept.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/restore-vectors.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/server.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/e2e/src/test-owner.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/test-owner.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/trusted-redirect.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/verifier-stub.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/verifier.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/commands.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/gold.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/token-source.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/trace-proxy.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
     "count": 1
   }
 ]

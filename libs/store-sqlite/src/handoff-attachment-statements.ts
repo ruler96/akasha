@@ -1,4 +1,5 @@
-import { type BoxScope, type HandoffAttachmentRecord, type NewHandoffAttachment, type SqlStatement } from '@akasha/core';
+import { type BoxScope, type HandoffAttachmentRecord, type NewHandoffAttachment } from '@akasha/core';
+import type { SqlStatement } from './types/sql-database.types';
 import { rowScopeClauseSql } from './box-scope-sql';
 
 const ATTACHMENT_COLUMNS = 'id, handoff_id AS handoffId, sha256, name, mime, bytes, created_at AS createdAt';

@@ -1,6 +1,5 @@
 import { ChunkKind, ExportRecordKind, KindVisibility, judgedKindCountsOf, type ChunkJudgmentTally } from '@akasha/core';
-import { z } from 'zod';
-import type { RehearsalDatabase, ExportCounts, RehearsalKind, KindCounts, RehearsalResult } from './types/cutover-rehearse-report.types';
+import type { ExportCounts, RehearsalKind, KindCounts, RehearsalResult } from './types/cutover-rehearse-report.types';
 
 export const REHEARSAL_KINDS = [
   ExportRecordKind.Entity,
@@ -24,43 +23,9 @@ export enum RehearsalRelation {
   IgnoredEdges = 'ignored_edges',
 }
 
-export const LEGACY_CROSS_BOX_STATEMENT = `SELECT (SELECT COUNT(*) FROM edge_origins e JOIN edges e2 ON e2.id = e.edge_id JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e2.box_id)
-  + (SELECT COUNT(*) FROM edges e3 JOIN sources s3 ON s3.id = e3.source_id WHERE s3.box_id <> e3.box_id) AS total`;
-
-export const UNIFIED_CROSS_BOX_STATEMENT = `SELECT (SELECT COUNT(*) FROM edge_origins_unified e JOIN edges_unified e2 ON e2.id = e.edge_id JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e2.box_id)
-  + (SELECT COUNT(*) FROM edges_unified e3 JOIN sources s3 ON s3.id = e3.source_id WHERE s3.box_id <> e3.box_id) AS total`;
-
-export const OWNED_ACROSS_BOXES_STATEMENT = `SELECT COUNT(*) AS total FROM edges_unified e JOIN sources s ON s.id = e.source_id WHERE s.box_id <> e.box_id`;
-
-function sharedAcrossBoxesStatementOf({ edgesTable, column }: { edgesTable: string; column: string }): string {
-  return `SELECT COUNT(*) AS total FROM ${edgesTable} e JOIN ${edgesTable} o ON o.box_id <> e.box_id AND o.id > e.id
-    AND o.from_entity_id = e.from_entity_id AND o.to_entity_id = e.to_entity_id AND o.relation = e.relation AND o.valid_from = e.valid_from
-    AND o.${column} = e.${column}`;
-}
-
-export function sharedEvidenceAcrossBoxesStatementOf({ edgesTable }: { edgesTable: string }): string {
-  return sharedAcrossBoxesStatementOf({ edgesTable, column: 'evidence' });
-}
-
-export function sameLabelAcrossBoxesStatementOf({ edgesTable }: { edgesTable: string }): string {
-  return sharedAcrossBoxesStatementOf({ edgesTable, column: 'label' });
-}
-
-export const SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT = sharedEvidenceAcrossBoxesStatementOf({ edgesTable: 'edges_unified' });
-export const SAME_LABEL_ACROSS_BOXES_STATEMENT = sameLabelAcrossBoxesStatementOf({ edgesTable: 'edges_unified' });
-
-const ORIGIN_COLUMNS_STATEMENT = 'PRAGMA table_info(edge_origins_unified)';
-
-const WINDOWED_WITHOUT_VERSION_STATEMENT = `SELECT COUNT(*) AS total FROM edge_origins_unified
-  WHERE window_index IS NOT NULL AND prompt_version IS NULL`;
-
-const PROMPT_VERSION_COLUMN = 'prompt_version';
 const COLUMN_ABSENT_LABEL = 'column absent';
 const PASSED_LABEL = 'ok';
 const FAILED_LABEL = 'FAILED';
-
-const countRowSchema = z.object({ total: z.number().int().nonnegative() });
-const columnRowSchema = z.object({ name: z.string() });
 
 function countOfKind({
   exportCounts,
@@ -112,22 +77,9 @@ export function relationsOf({ result }: { result: RehearsalResult }): Record<Reh
   };
 }
 
-export function countOf({ database, statement }: { database: RehearsalDatabase; statement: string }): number {
-  return countRowSchema.parse(database.prepare(statement).get()).total;
-}
-
 export function ignoredEdgeCountOf({ tallies, ignoredKinds }: { tallies: ChunkJudgmentTally[]; ignoredKinds: ChunkKind[] }): number {
   const counts = judgedKindCountsOf({ tallies, ignoredKinds });
   return Object.values(counts).reduce((total, kindCounts) => total + kindCounts[KindVisibility.Ignored], 0);
-}
-
-export function windowedOriginsWithoutVersionOf({ database }: { database: RehearsalDatabase }): number | null {
-  const columnNames = columnRowSchema
-    .array()
-    .parse(database.prepare(ORIGIN_COLUMNS_STATEMENT).all())
-    .map(({ name }) => name);
-  if (!columnNames.includes(PROMPT_VERSION_COLUMN)) return null;
-  return countOf({ database, statement: WINDOWED_WITHOUT_VERSION_STATEMENT });
 }
 
 export function isPassingOf({ relations }: { relations: Record<RehearsalRelation, boolean> }): boolean {

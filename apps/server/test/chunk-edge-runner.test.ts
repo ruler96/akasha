@@ -30,6 +30,7 @@ import {
   RelationKind,
   Sensitivity,
   VerificationLanguage,
+  JOB_RESET_ATTEMPTS,
 } from '@akasha/core';
 import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
 import { createOwner } from './owners';
@@ -371,7 +372,11 @@ describe('chunk edge runner', () => {
         extractor: failingExtractor(),
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
-      await edgeJobs.requeueFailed({ at: NOW, skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse });
+      await edgeJobs.requeueFailed({
+        at: NOW,
+        skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse,
+        resetAttempts: JOB_RESET_ATTEMPTS,
+      });
       await ports.repositories.spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       await runWith({

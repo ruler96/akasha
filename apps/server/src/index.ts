@@ -5,22 +5,9 @@ import {
   withEmbeddingSpendCap,
   withSpendCap,
   type SpendCap,
-  type BoxRepository,
-  type EmbeddingBackfill,
-  type AuditLog,
-  type EntityRepository,
-  type GraphRepository,
-  type BrainInventory,
-  type ImportRepository,
-  type NotImportedRepository,
-  type SourceMoveRepository,
-  type ExportRepository,
-  type RestoreRepository,
-  type VerificationRepository,
   type ChunkKind,
   type RelationshipReview,
   type Sensitivity,
-  CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
 import {
   sqlAuditLog,
@@ -82,17 +69,17 @@ import { storedOwnerTimeZoneOf } from './adapters/owner-time-zone-adapter';
 import { storedOwnerRelationshipReviewOf } from './adapters/owner-relationship-review-adapter';
 import { systemPause } from './adapters/pause-adapter';
 import { verifierKeyOf } from './verifier-key';
-import { RateLimiterUnavailableError, ownerLanguageOf } from '@akasha/core';
-import { DirectoryUnavailableError } from './directory';
+import { ownerLanguageOf } from '@akasha/core';
+
 import { DurableBrainStore } from './adapters/durable-brain-store';
 export { DurableBrainStore } from './adapters/durable-brain-store';
 import { BrainCore } from './brain-core';
 import { type BrainDependencies } from './types/brain-dependencies.types';
 import { createDurableDatabase } from './adapters/durable-sql-database';
-import { HttpStatus } from './enums';
+
 import { DurableMediaPreparationContainer } from './adapters/durable-media-preparation-container';
 import { MediaPreparationCore } from './media-preparation-core';
-import { type MediaPreparationCoreInput } from './types/media-preparation-core.types';
+
 import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
 import { unavailableResponseOf, withHardenedHeaders } from './responses';
@@ -100,6 +87,7 @@ import { embedderOf } from './adapters/embedder-adapter';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { mediaAiOf } from './adapters/media-ai-adapter';
 import { mediaTextExtractorOf } from './media-text-extraction';
+import { htmlTextPortOf } from './adapters/html-text-adapter';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   OWNER_EDGE_CEILING_KEY,
@@ -107,8 +95,10 @@ import {
   OWNER_RELATIONSHIP_REVIEW_KEY,
   SQL_ERROR_CAUSE_ENABLED_VALUE,
 } from './constants';
+import type { OwnerStorageWriter } from './types/index.types';
 
 export { plainTextExtractor } from './media-text-extraction';
+export { htmlTextPortOf } from './adapters/html-text-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
 export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
@@ -222,9 +212,11 @@ export function brainDependenciesOf({
     mediaAlarm: {
       extractor: mediaTextExtractorOf({
         mediaAi: mediaAiOf({ ai: env.AI, pause: systemPause }),
+        htmlText: htmlTextPortOf(),
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
         visionPrompt: MEDIA_VISION_PROMPT,
       }),
+      htmlText: htmlTextPortOf(),
       port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
@@ -280,8 +272,6 @@ export default {
     return withHardenedHeaders({ response });
   },
 };
-
-type OwnerStorageWriter = { put: (key: string, value: unknown) => Promise<void> };
 
 async function storeOwnerEdgeCeiling({ storage, ceiling }: { storage: OwnerStorageWriter; ceiling: Sensitivity }): Promise<void> {
   await storage.put(OWNER_EDGE_CEILING_KEY, ceiling);

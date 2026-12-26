@@ -14,7 +14,7 @@ import {
   type OwnerLanguagePort,
 } from '@akasha/core';
 import { MEDIA_HTML_MIMES, MEDIA_UNRECOGNIZED_CONTENT_PREFIX, MEDIA_UNSUPPORTED_KIND_MESSAGE } from './constants';
-import { htmlTextOf } from './html-text';
+import { type HtmlTextPort } from './html-text-port';
 import { type MediaAiPort } from './media-ai-port';
 
 function textOutcome({ text }: { text: string }): ExtractedText {
@@ -32,17 +32,19 @@ export function plainTextExtractor(): MediaTextExtractor {
 
 export function mediaTextExtractorOf({
   mediaAi,
+  htmlText,
   ownerLanguage,
   visionPrompt,
 }: {
   mediaAi: MediaAiPort;
+  htmlText: HtmlTextPort;
   ownerLanguage: OwnerLanguagePort;
   visionPrompt: string;
 }): MediaTextExtractor {
   const textExtractor = plainTextExtractor();
 
   async function documentText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
-    if (MEDIA_HTML_MIMES.includes(input.mime.toLowerCase())) return textOutcome({ text: await htmlTextOf({ bytes: input.bytes }) });
+    if (MEDIA_HTML_MIMES.includes(input.mime.toLowerCase())) return textOutcome({ text: await htmlText({ bytes: input.bytes }) });
     const markdown = await mediaAi.markdownOf({ name: input.name, mime: input.mime, bytes: input.bytes });
     if (input.mime.toLowerCase() === PDF_MIME) return textOutcome({ text: pdfBodyTextOf({ markdown }) });
     return textOutcome({ text: markdown });

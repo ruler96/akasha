@@ -1,5 +1,5 @@
-import type { SqlDatabase, SqlParameter } from '@akasha/core';
 import type { MediaRow } from '../brain-media-port';
+import type { SqlDatabase, SqlParameter } from '@akasha/store-sqlite';
 import type {
   AuditAction,
   FactObjectValidity,

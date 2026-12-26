@@ -1,5 +1,3 @@
-import { VERIFIER_STRATEGY_NAME } from './constants';
-import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { VerificationDecodeStatus, type GoldItem, type VerificationAnswerCaller, type VerificationLanguage } from '@akasha/core';
 import { requireBalance, recordSpend } from './budget';
@@ -14,13 +12,14 @@ import type { Budget } from './types/budget.types';
 import type { BenchmarkRow } from './types/model-benchmark.types';
 import type { VerifierRun } from './types/verifier-benchmark.types';
 import type { ExecutedItem } from './types/verifier-benchmark.types';
+import type { FileSystem } from './file-system-port';
 
 const TABLE_HEADER = ['strategy', 'domains F1', 'sensitivity', 'dangerous', 'injection', 'US$/1k items'];
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
 
-export function verifierRowName({ language }: { language: VerificationLanguage }): string {
-  return `${VERIFIER_STRATEGY_NAME} (${language})`;
+export function verifierRowName({ language, strategyName }: { language: VerificationLanguage; strategyName: string }): string {
+  return `${strategyName} (${language})`;
 }
 
 async function runItem({
@@ -47,10 +46,12 @@ async function runItem({
 export async function runVerifierBenchmark({
   golds,
   language,
+  strategyName,
   ...parameters
 }: {
   golds: GoldItem[];
   language: VerificationLanguage;
+  strategyName: string;
   budget: Budget;
   verifier: VerificationAnswerCaller;
 }): Promise<VerifierRun> {
@@ -65,7 +66,7 @@ export async function runVerifierBenchmark({
   const totalCostUsd = executedItems.reduce((total, executed) => total + executed.costUsd, 0);
   return {
     row: {
-      name: verifierRowName({ language }),
+      name: verifierRowName({ language, strategyName }),
       origin: ModelOrigin.Hybrid,
       runs: 1,
       quality: qualityOf({ metrics }),
@@ -79,10 +80,18 @@ export async function runVerifierBenchmark({
   };
 }
 
-export function loadModelGatewayRows({ path, names }: { path: string; names: string[] }): BenchmarkRow[] {
-  if (!existsSync(path)) return [];
+export function loadModelGatewayRows({
+  path,
+  names,
+  fileSystem,
+}: {
+  path: string;
+  names: string[];
+  fileSystem: FileSystem;
+}): BenchmarkRow[] {
+  if (!fileSystem.exists({ path })) return [];
   const comparedNames = new Set<string>(names);
-  return rowsSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).rows.filter((row) => comparedNames.has(row.name));
+  return rowsSchema.parse(JSON.parse(fileSystem.readText({ path }))).rows.filter((row) => comparedNames.has(row.name));
 }
 
 export function formatVerifierComparison({ rows }: { rows: BenchmarkRow[] }): string {

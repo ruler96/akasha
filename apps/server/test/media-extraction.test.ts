@@ -1,5 +1,5 @@
 import { testPortsOf } from './test-ports';
-import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { MEDIA_VISION_PROMPT, instantOf, mediaKeyOf } from '@akasha/core';
 import {
   backoffMillisecondsOf,
   KeyRejectedVerificationError,
@@ -68,14 +68,13 @@ import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
 import { extractorOf } from './adapters/extractor';
+import { htmlTextPortOf } from '../src/index';
 import { MEDIA_QUEUED_REASON, MEDIA_TEXT_WINDOW_BYTES, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, PDF_MIME } from '@akasha/core';
-import { mediaKeyOf } from '../src/media-key';
 import { type MediaVerifier } from '../src/types/media-extraction-runner.types';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { z } from 'zod';
-import { instantOf } from '../src/time';
 import { fakePause } from '@akasha/core/test-support';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { fakeRecordDigest } from './fake-record-digest';
@@ -256,7 +255,7 @@ function runSlice({
   random?: Random;
 }): Promise<string | null> {
   return runInTestObject(brainOf({ owner }), (instance) =>
-    instance.runMediaExtractionSlice({ extractor, port, verify, random, clock: systemClock }),
+    instance.runMediaExtractionSlice({ extractor, htmlText: htmlTextPortOf(), port, verify, random, clock: systemClock }),
   );
 }
 
@@ -742,6 +741,7 @@ describe('Jev on extracted text', () => {
         random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
+        htmlText: htmlTextPortOf(),
         verify,
         port: testPortsOf().unavailablePreparation,
       }),
@@ -774,6 +774,7 @@ describe('Jev on extracted text', () => {
         random: testRandom,
         clock: systemClock,
         extractor,
+        htmlText: htmlTextPortOf(),
         verify: unavailableVerify,
         port: testPortsOf().unavailablePreparation,
       }),
@@ -797,6 +798,7 @@ describe('Jev on extracted text', () => {
         random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
+        htmlText: htmlTextPortOf(),
         verify: rejectingVerify,
         port: testPortsOf().unavailablePreparation,
       }),
@@ -821,6 +823,7 @@ describe('Jev on extracted text', () => {
         random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
+        htmlText: htmlTextPortOf(),
         verify,
         port: testPortsOf().unavailablePreparation,
       }),
@@ -841,6 +844,7 @@ describe('Jev on extracted text', () => {
         random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
+        htmlText: htmlTextPortOf(),
         verify,
         port: testPortsOf().unavailablePreparation,
       }),
@@ -1268,6 +1272,7 @@ describe('held extracted text in an open box', () => {
         random: testRandom,
         clock: systemClock,
         extractor: psychiatristExtractor(),
+        htmlText: htmlTextPortOf(),
         verify: async ({ text }) => {
           calls.push(text);
           return HEALTH_DECISION;

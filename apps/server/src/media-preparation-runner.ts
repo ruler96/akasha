@@ -1,26 +1,28 @@
 import {
-  type MediaBlobReader,
-  type MediaBlobWriter,
-  MediaKind,
-  mediaKindOf,
-  MediaBlobOutcomeKind,
   backoffMillisecondsOf,
+  instantOf,
   isTextLayerPdfOf,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_PDF_TEXT_CEILING_BYTES,
   MEDIA_PDF_TEXT_OVER_CEILING_REASON,
-  TEXT_LAYER_MIME,
+  MediaBlobOutcomeKind,
   MediaJobStatus,
-  textPartTitleOf,
+  MediaKind,
+  mediaKindOf,
+  mediaPreparationActivityOf,
   MediaPreparationStatus,
-  type PageBatchProgress,
-  unpreparedJobStatusOf,
+  TEXT_LAYER_MIME,
+  textPartTitleOf,
+  type Clock,
   type DueMediaJob,
   type LinkableMedia,
+  type MediaBlobReader,
+  type MediaBlobWriter,
   type MediaPreparationRow,
-  type Clock,
+  type PageBatchProgress,
   type Random,
   type WriteOperation,
+  unpreparedJobStatusOf,
 } from '@akasha/core';
 import {
   MEDIA_MISSING_OBJECT_REASON,
@@ -42,7 +44,6 @@ import { linkAttachmentOperationsOf } from './media-attachments';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
 import { batchLinkOperationsOf, renditionPlanOf } from './media-renditions';
-import { instantOf } from './time';
 import type { PreparationRepositories, ReadMediaRange, WriteMedia, PreparationEnvironment } from './types/media-preparation-runner.types';
 
 export function readMediaRangeOf({ blobs }: { blobs: MediaBlobReader }): ReadMediaRange {
@@ -171,7 +172,7 @@ async function isAwaitingSlotOf({
   existing: MediaPreparationRow | null;
 }): Promise<boolean> {
   if (existing !== null && (existing.status === MediaPreparationStatus.Running || existing.uploadedBytes > 0)) return false;
-  const activeCount = await repositories.mediaPreparationRepository.activeCount();
+  const activeCount = await repositories.mediaPreparationRepository.activeCount({ rule: mediaPreparationActivityOf() });
   return activeCount >= MEDIA_PREPARATION_CONCURRENCY_PER_OWNER;
 }
 
