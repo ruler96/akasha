@@ -1,3 +1,5 @@
+import type { SpendProvider, SpendLedger, PaidCallRecorder } from './spend-ledger-port';
+import type { SpendCap } from './types/spend-ledger.types';
 import {
   CHARACTERS_PER_TOKEN,
   EMBEDDING_PRICE_PER_MILLION_USD,
@@ -6,24 +8,14 @@ import {
   SPEND_CAP_REACHED_MESSAGE,
   TOKENS_PER_MILLION,
 } from './constants';
-import type { Embedder } from './embedder';
+import type { Embedder } from './embedder-port';
 import { ProviderFailureKind } from './provider-failure';
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from './verifier-port';
-import type { Clock } from './clock';
+import type { Clock } from './clock-port';
 import { localDayOf } from './locale';
-import type { OwnerTimeZone } from './owner-time-zone';
-
-export type SpendProvider = string;
+import type { OwnerTimeZone } from './owner-time-zone-port';
 
 export class SpendCapReachedError extends Error {}
-
-export type SpendLedger = {
-  spentOn: ({ provider, day }: { provider: SpendProvider; day: string }) => Promise<number>;
-  totalSpentOn: ({ provider }: { provider: SpendProvider }) => Promise<number>;
-  record: ({ provider, day, costUsd }: { provider: SpendProvider; day: string; costUsd: number }) => Promise<void>;
-};
-
-export type SpendCap = { ledger: SpendLedger; provider: SpendProvider; capUsd: number; clock: Clock; ownerTimeZone: OwnerTimeZone };
 
 export const SPEND_LEDGER_ROW_MISSING = 0;
 
@@ -33,8 +25,6 @@ const BUDGET_EXHAUSTED_VERDICT: VerificationVerdict = {
   detail: null,
   retryAfterMilliseconds: null,
 };
-
-export type PaidCallRecorder = ({ costUsd }: { costUsd: number }) => Promise<void>;
 
 export function paidCallRecorderOf({
   ledger,

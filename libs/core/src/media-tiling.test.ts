@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ExtractionOutcome,
-  MediaKind,
-  TransientExtractionError,
-  VisionTruncatedError,
-  type ExtractionInput,
-  type MediaTextExtractor,
-} from './media-extraction';
+import { ExtractionOutcome, MediaKind, TransientExtractionError, VisionTruncatedError } from './media-extraction';
+import type { ExtractionInput } from './types/media-extraction.types';
+import type { MediaTextExtractor } from './media-extraction-port';
 import { MEDIA_VISION_TILE_COUNT, MEDIA_VISION_TILE_SEAM_SEARCH_LINES } from './constants';
 import { extractWithTilesOf, joinBandTextsOf } from './media-tiling';
 

@@ -7,19 +7,7 @@ import {
   MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE,
 } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
-
-export type PreparationContainer = {
-  readonly running: boolean;
-  start(): void;
-  setInactivityTimeout(milliseconds: number): Promise<void>;
-  destroy(): Promise<void>;
-  fetchPort(input: Request | string): Promise<Response>;
-  isReachable(): Promise<boolean>;
-};
-
-export type MediaPreparationCoreInput = { container: () => PreparationContainer | undefined; pause: Pause };
-
-export type MediaPreparationContainerPort = Pick<MediaPreparationCore, 'destroyInstance' | 'fetch'>;
+import type { PreparationContainer, MediaPreparationCoreInput } from './types/media-preparation-core.types';
 
 export class MediaPreparationCore {
   private readonly currentContainer: () => PreparationContainer | undefined;

@@ -1,25 +1,15 @@
-import type { BoxRecord, GrantScope } from './boxes';
-import type { Domain, Sensitivity } from './contract';
-import type { EntityCandidate } from './entity-pick';
-import type { EntityRepository, EntityScopeRecord, CreateEntityRequest, MergeEntitiesRequest } from './entity-repository';
+import type { MemoryEntity, MemoryAlias, MemoryEntityRepository } from './types/memory-entity-repository.types';
+import type { BoxRecord } from './types/boxes.types';
+import type { GrantScope } from './types/boxes.types';
+
+import type { EntityCandidate } from './types/entity-pick.types';
+
+import type { EntityScopeRecord, CreateEntityRequest, MergeEntitiesRequest } from './types/entity-repository.types';
 import { EntityKind, EntityRole } from './graph-enums';
 import { isRowInScope } from './memory-box-visibility';
 import { normalizeText } from './text';
-import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
-
-type MemoryEntity = EntityCandidate & { canonicalName: string; originSourceId: string; role: EntityRole };
-
-type MemoryAlias = {
-  normalizedAlias: string;
-  alias: string;
-  entityId: number;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  originSourceId: string;
-};
-
-export type MemoryEntityRepository = EntityRepository & { entities: MemoryEntity[]; aliases: MemoryAlias[] };
+import { memoryWriteOperationOf } from './unit-of-work';
+import type { WriteOperation } from './types/unit-of-work.types';
 
 type EntityState = { entities: MemoryEntity[]; aliases: MemoryAlias[]; lastEntityId: number };
 

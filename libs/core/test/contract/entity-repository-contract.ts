@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, Sensitivity } from '../../src/contract';
 import { EntityKind, EntityRole } from '../../src/graph-enums';
-import type { GrantScope } from '../../src/boxes';
-import type { EntityRepository } from '../../src/entity-repository';
+import type { GrantScope } from '../../src/types/boxes.types';
+import type { EntityRepository } from '../../src/entity-repository-port';
 import { normalizeText } from '../../src/text';
-import type { UnitOfWork, WriteOperation } from '../../src/unit-of-work';
+import type { UnitOfWork, WriteOperation } from '../../src/types/unit-of-work.types';
 
 const NOW = '2026-12-01T00:00:00.000Z';
 

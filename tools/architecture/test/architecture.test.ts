@@ -31,6 +31,7 @@ import {
   vendorHostViolationsOf,
   handoffAttachmentIsolationViolationsOf,
   deepImportViolationsOf,
+  typesSpecifiersOf,
   importViolationsOf,
   statementImportViolationsOf,
   manifestViolationsOf,
@@ -41,25 +42,32 @@ import {
   packageRoleViolationsOf,
   portNamesOf,
   portShadowViolationsOf,
+  adapterFolderImportViolationsOf,
+  adapterBarrelImportViolationsOf,
+  barrelOriginsOf,
   processorImportViolationsOf,
   localeViolationsOf,
   userTextViolationsOf,
+  databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
   productionTestImportViolationsOf,
   promptFileViolationsOf,
+  typeFileViolationsOf,
+  httpStatusConstantViolationsOf,
+  localTypeFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   testSupportViolationsOf,
-  type Violation,
   vendorNameViolationsOf,
   ratchetOwnerOf,
   vendorVocabularyViolationsOf,
 } from '../src/rules';
+import type { Violation } from '../src/types/rules.types';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
@@ -96,6 +104,7 @@ const TEST_COMPOSITION_ROOTS = [
 describe('deep import adapters only rule', () => {
   const ADAPTERS_SUBPATH = "import { x } from '@akasha/jev-client/adapters';";
   const SOURCE_SUBPATH = "import { z } from '@akasha/jev-client/src/z';";
+  const TYPES_SPECIFIER = '@akasha/jev-client/types';
 
   it('allows the adapters subpath of a package from an adapters folder of a tool', () => {
     expect(deepImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] })).toEqual([]);
@@ -172,6 +181,32 @@ describe('deep import adapters only rule', () => {
     expect(compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles })).toEqual([]);
   });
 
+  it('finds the entry points of an esbuild build call, a joined path relative to its source directory', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts'), join(DOCKER_DIRECTORY, 'tcp-forwarder.ts')], bundle: true });",
+      },
+    ];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([
+      'tools/cli/docker/scenarios.ts',
+      'tools/cli/docker/tcp-forwarder.ts',
+    ]);
+  });
+
+  it('finds a string entry point of an esbuild build call relative to its package', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "build({ entryPoints: ['src/worker.ts'], bundle: true });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual(['apps/planted/src/worker.ts']);
+  });
+
+  it('ignores a property named entryPoints that is not an array of entries', () => {
+    const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
+    const sourceFiles = [{ file: 'apps/planted/build.ts', text: "configure({ entryPoints: planted, label: 'src/worker.ts' });" }];
+    expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual([]);
+  });
+
   it('finds the entry points of a package from its scripts, bin and main, and of a wrangler config from its main', () => {
     const manifests = [
       {
@@ -191,6 +226,45 @@ describe('deep import adapters only rule', () => {
       'apps/server/e2e/worker.ts',
       'tools/cli/src/main.ts',
     ]);
+  });
+
+  it('allows a type-only import of a types subpath that points into a types folder', () => {
+    const text = "import type { X } from '@akasha/jev-client/types';";
+    expect(
+      deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: [], typesSpecifiers: [TYPES_SPECIFIER] }),
+    ).toEqual([]);
+  });
+
+  it('flags a value import of a types subpath', () => {
+    const text = "import { X } from '@akasha/jev-client/types';";
+    expect(
+      deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: [], typesSpecifiers: [TYPES_SPECIFIER] }).length,
+    ).toBe(1);
+  });
+
+  it('flags a type-only import of a types subpath that does not point into a types folder', () => {
+    const text = "import type { X } from '@akasha/jev-client/types';";
+    expect(deepImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: [], typesSpecifiers: [] }).length).toBe(1);
+  });
+
+  it('lists a types subpath whose export points into a types folder', () => {
+    const manifests = [
+      {
+        file: 'libs/jev-client/package.json',
+        text: JSON.stringify({ name: '@akasha/jev-client', exports: { './types': './src/types/jev-client.types.ts' } }),
+      },
+    ];
+    expect(typesSpecifiersOf({ manifests })).toEqual([TYPES_SPECIFIER]);
+  });
+
+  it('does not list a types subpath whose export points outside a types folder', () => {
+    const manifests = [
+      {
+        file: 'libs/jev-client/package.json',
+        text: JSON.stringify({ name: '@akasha/jev-client', exports: { './types': './src/jev-client.ts' } }),
+      },
+    ];
+    expect(typesSpecifiersOf({ manifests })).toEqual([]);
   });
 
   it('flags a deep source import of a package from a lib adapter', () => {
@@ -1728,6 +1802,103 @@ describe('port shadow rule', () => {
   });
 });
 
+describe('adapter folder import rule', () => {
+  it('allows an adapters folder module imported from an esbuild entry point, but not from another file of the same folder', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts')], bundle: true });",
+      },
+    ];
+    const compositionRoots = compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles });
+    const text = "import { nodeEnvironmentOf } from '../src/adapters/node-adapters';";
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/scenarios.ts', text, compositionRoots })).toEqual([]);
+    expect(adapterFolderImportViolationsOf({ file: 'tools/cli/docker/groups.ts', text, compositionRoots }).length).toBe(1);
+  });
+
+  it('flags a module of an adapters folder imported from business code, whatever its name', () => {
+    const text = "import { lockSession } from './adapters/session-lock';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('flags a module of an adapters folder imported from a library', () => {
+    const text = "import { lockSession } from './adapters/session-lock';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'libs/client/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows an adapters folder module imported from the composition root, a test helper, or an adapter', () => {
+    const text = "import { lockSession } from './adapters/session-lock';";
+    expect(adapterFolderImportViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'apps/server/test/session-helper.ts',
+        text: "import { lockSession } from '../src/adapters/session-lock';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'apps/server/src/adapters/planted-adapter.ts',
+        text,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a test with the same name as the adapter to import it', () => {
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'apps/server/test/session-lock.test.ts',
+        text: "import { lockSession } from '../src/adapters/session-lock';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows a package entry that only re-exports its adapters, and flags one that mixes in logic', () => {
+    const packageEntries = ['libs/client/src/index.ts'];
+    const reexportOnly = "export * from './adapters/protocol-client';\nexport { oauthClient } from './adapters/oauth-client';";
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'libs/client/src/index.ts',
+        text: reexportOnly,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        packageEntries,
+      }),
+    ).toEqual([]);
+    const withLogic = "export const version = 1;\nexport * from './adapters/protocol-client';";
+    expect(
+      adapterFolderImportViolationsOf({
+        file: 'libs/client/src/index.ts',
+        text: withLogic,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        packageEntries,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('flags a re-export barrel that is not a package entry', () => {
+    const text = "export * from './adapters/protocol-client';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'libs/client/src/barrel.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows a module outside an adapters folder', () => {
+    const text = "import { lockSession } from './session-lock';";
+    expect(adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
+  });
+});
+
 describe('processor host registry', () => {
   it('ignores an import written inside a test fixture string', () => {
     const text = 'const fixture = "import { x } from \'@akasha/jev-client\';";';
@@ -2579,7 +2750,9 @@ describe('vendor names in the server business code', () => {
     expect(vendorNameViolationsOf({ file: 'apps/server/src/configuration.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
       [],
     );
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/env.d.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/env.d.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
+      [],
+    );
   });
 });
 
@@ -2684,6 +2857,73 @@ describe('prompt file rule', () => {
       text: "export const first = 'x';\nexport const second = { label: 'y' };\nexport function third({ name }: { name: string }): string { return `${name}`; }",
     });
     expect(violations).toEqual([]);
+  });
+});
+
+describe('type file rule', () => {
+  it('accepts a types file in the types folder of a test-support source root', () => {
+    const violations = typeFileViolationsOf({
+      file: 'libs/core/test-support/types/planted.types.ts',
+      text: 'export type Planted = { id: string };',
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a types file outside a types folder', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.types.ts', text: 'export type Planted = { id: string };' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a runtime value exported from a types folder', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text: 'export const LIMIT = 5;' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an enum exported from a types folder', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text: "export enum Kind { Plain = 'plain' }" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported type outside the types folder and the port files', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export type Planted = { id: string };' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported interface outside the types folder and the port files', () => {
+    const violations = typeFileViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export interface Planted { id: string }' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows types exported from a types folder', () => {
+    const text = 'export type Planted = { id: string };\nexport interface Other { id: string }';
+    expect(typeFileViolationsOf({ file: 'libs/core/src/types/planted.types.ts', text })).toEqual([]);
+  });
+
+  it('allows types exported from the types folder of a scripts source root', () => {
+    expect(
+      typeFileViolationsOf({ file: 'apps/server/scripts/types/planted.types.ts', text: 'export type Planted = { id: string };' }),
+    ).toEqual([]);
+  });
+
+  it('allows types exported from the types folder of an e2e source root', () => {
+    expect(typeFileViolationsOf({ file: 'apps/server/e2e/types/planted.types.ts', text: 'export type Planted = { id: string };' })).toEqual(
+      [],
+    );
+  });
+
+  it('flags a runtime value exported from a file in the types folder of a scripts source root', () => {
+    expect(typeFileViolationsOf({ file: 'apps/server/scripts/types/planted.ts', text: 'export const LIMIT = 5;' }).length).toBe(1);
+  });
+
+  it('allows an exported type in a port file', () => {
+    expect(
+      typeFileViolationsOf({ file: 'libs/core/src/planted-port.ts', text: 'export interface PlantedPort { read(): string }' }),
+    ).toEqual([]);
+  });
+
+  it('allows a non-exported type and a test file', () => {
+    expect(typeFileViolationsOf({ file: 'libs/core/src/planted.ts', text: 'type Local = { id: string };' })).toEqual([]);
+    expect(typeFileViolationsOf({ file: 'libs/core/src/planted.test.ts', text: 'export type Planted = { id: string };' })).toEqual([]);
   });
 });
 
@@ -2798,6 +3038,11 @@ describe('contract suite rule', () => {
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
       { file: 'tools/cli/src/fake-planted.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
     ]);
+  });
+
+  it('skips a type-only file in a types folder even when its name starts with fake', () => {
+    const sources = sourcesOf({ 'tools/recall-eval/src/types/fake-mcp.types.ts': 'export type FakeMcpOptions = { port: number };' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
   });
 
   it('passes a fake whose contract suite imports it', () => {
@@ -3067,5 +3312,307 @@ describe('prompt content in adapters comes from a port parameter', () => {
     const property = "export function build(options: { question: string }) {\n  return [{ role: 'user', content: options.question }];\n}";
     expect(promptFileViolationsOf({ file: adapterFile, text: destructured })).toEqual([]);
     expect(promptFileViolationsOf({ file: adapterFile, text: property })).toEqual([]);
+  });
+});
+
+describe('adapter barrel import', () => {
+  const CLIENT_BARREL = 'libs/client/src/index.ts';
+  const CLIENT_ADAPTER = 'libs/client/src/adapters/oauth-client.ts';
+  const CLIENT_CONSTANTS = 'libs/client/src/constants.ts';
+  const origins = barrelOriginsOf({
+    sources: [
+      { file: CLIENT_BARREL, text: "export * from './adapters/oauth-client';\nexport { EnvironmentVariable } from './constants';" },
+      { file: CLIENT_ADAPTER, text: 'export function oauthClientOf() {}' },
+      { file: CLIENT_CONSTANTS, text: 'export enum EnvironmentVariable { Url = "url" }' },
+    ],
+    manifests: [{ file: 'libs/client/package.json', text: '{"name":"@akasha/client"}' }],
+  });
+
+  it('resolves a barrel name to the file it is defined in, through star and named re-exports', () => {
+    expect(origins.get('@akasha/client')?.get('oauthClientOf')).toBe(CLIENT_ADAPTER);
+    expect(origins.get('@akasha/client')?.get('EnvironmentVariable')).toBe(CLIENT_CONSTANTS);
+  });
+
+  it('flags a library or app importing an adapter name through another package barrel', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'tools/cli/src/session.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
+  it('allows type-only imports and names that are not defined in an adapters folder', () => {
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/session.ts',
+        text: "import type { oauthClientOf } from '@akasha/client';",
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/session.ts',
+        text: "import { EnvironmentVariable } from '@akasha/client';",
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows an end-to-end test, which wires the real pieces together', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/e2e/src/cli-session.e2e.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('allows the composition root, the same package, and a test helper under test/', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'apps/server/src/index.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'libs/client/src/planted.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({ file: 'tools/cli/test/helper.ts', text, origins, compositionRoots: TEST_COMPOSITION_ROOTS }),
+    ).toEqual([]);
+  });
+
+  it('allows a test with the same name as the adapter, and counts any other test', () => {
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/oauth-client.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterBarrelImportViolationsOf({
+        file: 'tools/cli/src/login-command.test.ts',
+        text,
+        origins,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows an esbuild entry point to import the adapter through the barrel, and counts a sibling of it', () => {
+    const manifests = [{ file: 'tools/cli/package.json', text: '{}' }];
+    const sourceFiles = [
+      {
+        file: 'tools/cli/docker/run-matrix.ts',
+        text: "build({ entryPoints: [join(DOCKER_DIRECTORY, 'scenarios.ts')], bundle: true });",
+      },
+    ];
+    const compositionRoots = compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles });
+    const text = "import { oauthClientOf } from '@akasha/client';";
+    expect(adapterBarrelImportViolationsOf({ file: 'tools/cli/docker/scenarios.ts', text, origins, compositionRoots })).toEqual([]);
+    expect(adapterBarrelImportViolationsOf({ file: 'tools/cli/docker/groups.ts', text, origins, compositionRoots }).length).toBe(1);
+  });
+});
+
+describe('http status constant rule', () => {
+  const SOURCE = 'apps/server/src/planted.ts';
+  const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number =>
+    httpStatusConstantViolationsOf({ file, text }).length;
+
+  it('counts a local constant named with STATUS whose value is an HTTP status code', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_MILLISECONDS = 500;' })).toBe(1);
+  });
+
+  it('counts a local constant named with HTTP_ whose value is an HTTP status code', () => {
+    expect(countedOf({ text: 'const HTTP_CREATED_CODE = 201;' })).toBe(1);
+  });
+
+  it('counts an exported status constant', () => {
+    expect(countedOf({ text: 'export const MAX_STATUS_POLLS = 200;' })).toBe(1);
+  });
+
+  it('counts a status constant in a test file', () => {
+    expect(countedOf({ file: 'apps/server/test/planted.test.ts', text: 'const MAX_STATUS_POLLS = 200;' })).toBe(1);
+  });
+
+  it('does not count a constant whose value is outside the HTTP status range', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_ATTEMPTS = 1800;' })).toBe(0);
+  });
+
+  it('does not count a constant whose name has neither STATUS nor HTTP_', () => {
+    expect(countedOf({ text: 'const POLL_ATTEMPTS = 120;' })).toBe(0);
+  });
+
+  it('does not count a let binding', () => {
+    expect(countedOf({ text: 'let STATUS_POLL_ATTEMPTS = 120;' })).toBe(0);
+  });
+
+  it('does not count a constant that is computed rather than a literal', () => {
+    expect(countedOf({ text: 'const STATUS_POLL_ATTEMPTS = BASE_ATTEMPTS * 2;' })).toBe(0);
+  });
+
+  it('does not count the constants file of libs/core, where the status codes are defined', () => {
+    expect(countedOf({ file: 'libs/core/src/constants.ts', text: 'export const HTTP_OK_STATUS_CODE = 200;' })).toBe(0);
+  });
+});
+
+describe('local type file rule', () => {
+  const SOURCE = 'libs/core/src/planted.ts';
+  const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number => localTypeFileViolationsOf({ file, text }).length;
+
+  it('counts a local object type alias', () => {
+    expect(countedOf({ text: 'type Planted = { id: string };' })).toBe(1);
+  });
+
+  it('does not count a local alias that is a union of string literals', () => {
+    expect(countedOf({ text: "type Kind = 'plain' | 'rich';" })).toBe(0);
+  });
+
+  it('counts a local interface', () => {
+    expect(countedOf({ text: 'interface Planted { id: string }' })).toBe(1);
+  });
+
+  it('counts a local union that has an object member', () => {
+    expect(countedOf({ text: 'type Planted = { id: string } | null;' })).toBe(1);
+  });
+
+  it('does not count a local union of references only', () => {
+    expect(countedOf({ text: 'type Planted = Alpha | Beta;' })).toBe(0);
+  });
+
+  it('counts a local intersection that has an object member', () => {
+    expect(countedOf({ text: 'type Planted = Base & { id: string };' })).toBe(1);
+  });
+
+  it('does not count a local intersection of references only', () => {
+    expect(countedOf({ text: 'type Planted = Alpha & Beta;' })).toBe(0);
+  });
+
+  it('counts a local Record alias, which is a map shape', () => {
+    expect(countedOf({ text: 'type Planted = Record<string, number>;' })).toBe(1);
+  });
+
+  it('counts a local union with a Record member', () => {
+    expect(countedOf({ text: 'type Planted = Record<Key, string> | null;' })).toBe(1);
+  });
+
+  it('does not count a local alias of a named type', () => {
+    expect(countedOf({ text: 'type Planted = AuditEntry;' })).toBe(0);
+  });
+
+  it('does not count a local alias of a generic instantiation', () => {
+    expect(countedOf({ text: 'type Planted = PreparationOutcome<ArrayBuffer>;' })).toBe(0);
+  });
+
+  it('does not count a local ReturnType alias', () => {
+    expect(countedOf({ text: 'type Planted = ReturnType<typeof make>;' })).toBe(0);
+  });
+
+  it('does not count a local typeof alias', () => {
+    expect(countedOf({ text: 'type Planted = typeof LIMIT;' })).toBe(0);
+  });
+
+  it('does not count a local z.infer alias', () => {
+    expect(countedOf({ text: 'type Planted = z.infer<typeof schema>;' })).toBe(0);
+  });
+
+  it('does not count a local indexed access alias', () => {
+    expect(countedOf({ text: "type Planted = Shape['id'];" })).toBe(0);
+  });
+
+  it('does not count a local mapped type alias', () => {
+    expect(countedOf({ text: 'type Planted = { [Key in Keys]: string };' })).toBe(0);
+  });
+
+  it('does not count a local conditional type alias', () => {
+    expect(countedOf({ text: "type Planted = Input extends string ? 'text' : 'other';" })).toBe(0);
+  });
+
+  it('does not count an exported type, which the type-file rule covers', () => {
+    expect(countedOf({ text: 'export type Planted = { id: string };' })).toBe(0);
+  });
+
+  it('exempts a types folder of a source root', () => {
+    expect(countedOf({ file: 'libs/core/src/types/planted.types.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+
+  it('exempts a port file', () => {
+    expect(countedOf({ file: 'libs/core/src/planted-port.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+
+  it('exempts a declaration file', () => {
+    expect(countedOf({ file: 'libs/core/src/planted.d.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+
+  it('exempts a test file', () => {
+    expect(countedOf({ file: 'libs/core/src/planted.test.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+});
+
+describe('database access rule', () => {
+  const FILE = 'apps/server/src/planted.ts';
+  const ROOT = 'apps/server/src/main.ts';
+  const ADAPTER_PACKAGE = 'libs/store-sqlite';
+  const violationsOf = ({
+    file = FILE,
+    text,
+    compositionRoots = [],
+    adapterDirectories = [],
+  }: {
+    file?: string;
+    text: string;
+    compositionRoots?: string[];
+    adapterDirectories?: string[];
+  }) => databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots });
+
+  it('flags an SQL statement literal outside an adapter', () => {
+    expect(violationsOf({ text: "const sql = 'SELECT id FROM boxes';" })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'SELECT' },
+    ]);
+    expect(violationsOf({ text: 'const sql = `INSERT INTO boxes ${columns}`;' }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'DELETE FROM facts';" }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'UPDATE facts SET status = ?';" }).length).toBe(1);
+    expect(violationsOf({ text: 'const sql = `id IN (SELECT id FROM sources)`;' }).length).toBe(1);
+  });
+
+  it('flags a database type or API reference outside an adapter', () => {
+    expect(violationsOf({ text: 'function open(database: D1Database): void {}' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'D1Database' },
+    ]);
+    expect(violationsOf({ text: 'const storage = object.storage.sql;' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: '.storage.sql' },
+    ]);
+    expect(violationsOf({ text: 'const statement = database.prepare(query);' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: '.prepare(' },
+    ]);
+  });
+
+  it('lets a composition root name the binding type but not query', () => {
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const database: D1Database = env.DB;' })).toEqual([]);
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: "const sql = 'SELECT 1';" }).length).toBe(1);
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const statement = database.prepare(query);' }).length).toBe(1);
+  });
+
+  it('exempts adapter folders and libs adapter packages', () => {
+    expect(violationsOf({ file: 'apps/server/src/adapters/d1.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+    expect(
+      violationsOf({ file: `${ADAPTER_PACKAGE}/src/boxes.ts`, adapterDirectories: [ADAPTER_PACKAGE], text: "const sql = 'SELECT 1';" }),
+    ).toEqual([]);
+  });
+
+  it('does not exempt an app package that holds the adapter role', () => {
+    expect(
+      violationsOf({ file: 'apps/server/scripts/cutover.ts', adapterDirectories: ['apps/server'], text: "const sql = 'SELECT 1';" }).length,
+    ).toBe(1);
+  });
+
+  it('ignores imports and ordinary words', () => {
+    expect(violationsOf({ text: "import type { SqlDatabase } from '@akasha/core';" })).toEqual([]);
+    expect(violationsOf({ text: "const label = 'Select a box';" })).toEqual([]);
   });
 });

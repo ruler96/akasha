@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { noSqlInCoreViolationsOf, type Violation } from './rules';
+import { noSqlInCoreViolationsOf } from './rules';
+import type { Violation } from './types/rules.types';
 
 const CORE_SOURCE = 'libs/core/src';
 const UNASSIGNED = 'unassigned';

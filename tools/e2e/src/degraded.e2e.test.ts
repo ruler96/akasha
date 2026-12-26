@@ -3,11 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentRole } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
-import { connect, type Connection } from './oauth';
-import { directoryRowsOf, migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { connect } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { directoryRowsOf, migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const MCP_ROUTE = '/mcp';
 const OWNERS_TABLE = 'owners';

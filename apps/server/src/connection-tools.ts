@@ -7,14 +7,14 @@ import {
   type BoxRecord,
   type ConnectionBoxSelection,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { boxView } from './box-tools';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { CONNECTION_BOXES_MAX_COUNT } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { isDiscoverableBox, isSelectedOwner, SelectionOutcome } from './connection-selection';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 

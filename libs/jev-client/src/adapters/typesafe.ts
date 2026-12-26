@@ -9,7 +9,8 @@ import {
 } from '@akasha/core';
 import { JEV_ERROR_EXCERPT_MAX_LENGTH } from '../constants';
 import { JEV_INPUT_PRICE_PER_MILLION_USD } from '../constants';
-import type { JevBody } from './jev';
+import type { JevBody } from '../types/jev.types';
+import type { JevResponse } from '../types/typesafe.types';
 
 export function typeSafeStatusErrorOf({
   status,
@@ -53,8 +54,6 @@ export class TypeSafeStatusError extends Error {
     this.retryAfterMilliseconds = retryAfterMilliseconds;
   }
 }
-
-export type JevResponse = { answers: Record<string, unknown>; inputTokens: number; costUsd: number; durationMs: number };
 
 const refusalSchema = z.object({ error: z.union([z.string(), z.object({ message: z.string() })]) });
 

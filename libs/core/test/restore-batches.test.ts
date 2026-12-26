@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { IMPORT_BATCH_MAX_BYTES, SHA256_HEX_LENGTH } from '../src/constants';
 import { joinExportTextParts } from '../src/export-records';
 import { importBatchBytes, restoreBatchesOf } from '../src/import-items';
-import { recordSha256Of, type RecordDigestPort } from '../src/record-digest';
+import { recordSha256Of } from '../src/record-digest';
+import type { RecordDigestPort } from '../src/record-digest-port';
 import { restoreTextPartSchema } from '../src/restore-records';
-import type { RestoreRecord } from '../src/restore-records';
+import type { RestoreRecord } from '../src/types/restore-records.types';
 
 const LENGTH_DIGEST: RecordDigestPort = {
   digestOf: async ({ text }) => String(text.length).padStart(SHA256_HEX_LENGTH, '0'),

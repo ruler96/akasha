@@ -1,8 +1,8 @@
 import { scopedRunOf } from './command-runner';
 import { type CommandRunner } from '@akasha/core';
 import { PIXEL_WIDTH_PATTERN } from '../constants';
-import type { ImageConverter } from '../image-converter-port';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
+import type { ImageConverter } from '../image-converters-port';
 
 async function pixelWidthOf({ run, inputPath }: { run: CommandRunner; inputPath: string }): Promise<number> {
   const probe = await invoke({ run, tool: MediaTool.Sips, label: inputPath, args: ['-g', 'pixelWidth', inputPath] });

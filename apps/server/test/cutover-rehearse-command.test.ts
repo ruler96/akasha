@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { rehearsalFailureMessageOf, rehearseCutoverOf, type RehearsalPorts } from '../scripts/cutover-rehearse-command';
+import { REHEARSAL_FAILED_MESSAGE, rehearseCutoverOf } from '../scripts/cutover-rehearse-command';
+import { type ServerScriptPorts } from '../scripts/types/script-ports.types';
+import { scriptFailureMessageOf } from '../scripts/server-harness';
 import { ExportInputFile } from '../scripts/cutover-rehearse-input';
 import v1ExportFixture from './fixtures/v1-export-marta.json';
 import recordsText from './fixtures/v1-export-marta-cli/records.jsonl?raw';
@@ -17,11 +19,11 @@ function unexpectedCall(): never {
 }
 
 function portsOf({ isDirectory, textOf }: { isDirectory: boolean; textOf: (path: string) => string }): {
-  ports: RehearsalPorts;
+  ports: ServerScriptPorts;
   runCalls: FileRunCall[];
 } {
   const runCalls: FileRunCall[] = [];
-  const ports: RehearsalPorts = {
+  const ports: ServerScriptPorts = {
     httpFetch: unexpectedCall,
     deadline: { signalAfter: unexpectedCall },
     pause: unexpectedCall,
@@ -47,8 +49,8 @@ function portsOf({ isDirectory, textOf }: { isDirectory: boolean; textOf: (path:
 
 describe('cutover rehearsal command', () => {
   it('names a failure by its message, and gives anything that is not an error the generic message', () => {
-    expect(rehearsalFailureMessageOf({ error: new Error('boom') })).toBe('boom');
-    expect(rehearsalFailureMessageOf({ error: 'boom' })).toBe('Rehearsal failed');
+    expect(scriptFailureMessageOf({ error: new Error('boom'), fallback: REHEARSAL_FAILED_MESSAGE })).toBe('boom');
+    expect(scriptFailureMessageOf({ error: 'boom', fallback: REHEARSAL_FAILED_MESSAGE })).toBe('Rehearsal failed');
   });
 
   it('refuses a run without the export flag with the usage message', async () => {

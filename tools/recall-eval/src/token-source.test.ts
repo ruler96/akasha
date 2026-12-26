@@ -6,6 +6,7 @@ import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeMcp, FAKE_CLIENT_IDENTIFIER, FAKE_ORIGIN } from './fake-mcp';
 import { createGateway } from './gateway';
+import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
 import { SOURCES } from './fixtures';
 import { fileTokenSource, staticTokenSource } from './token-source';
 
@@ -66,6 +67,7 @@ describe('token sources', () => {
       origin: FAKE_ORIGIN,
       tokenSource: fileTokenSource({ fileSystem, path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now }),
       fetcher: fake.fetcher,
+      readAnswer: fakeAnswerReader,
     });
     await gateway.callTool({ tool: Tool.Search, args: { terms: ['mortgage'], limit: 5 } });
     fake.invalidateAccessToken();
