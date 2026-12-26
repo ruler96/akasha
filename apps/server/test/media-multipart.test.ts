@@ -12,10 +12,11 @@ import {
   MEDIA_MULTIPART_MAX_PARTS,
   MEDIA_PART_MAX_BYTES,
   Tool,
+  mediaKeyOf,
+  stagingKeyOf,
 } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
-import { mediaKeyOf, stagingKeyOf } from '../src/media-key';
 import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
