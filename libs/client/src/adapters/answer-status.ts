@@ -1,5 +1,5 @@
-import { detailOf } from '@akasha/adapter-support';
-import { AuthenticationExpiredError, BoundedBodyStatus, HTTP_UNAUTHORIZED_STATUS_CODE, readBoundedText } from '@akasha/core';
+import { detailOf, readBoundedText } from '@akasha/adapter-support';
+import { AuthenticationExpiredError, BoundedBodyStatus, HTTP_UNAUTHORIZED_STATUS_CODE } from '@akasha/core';
 import { PROVIDER_OVERSIZED_MESSAGE, PROVIDER_RESPONSE_MAX_BYTES } from '../constants';
 
 export async function assertAnswered({ response }: { response: Response }): Promise<void> {
