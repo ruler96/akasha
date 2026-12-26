@@ -1,6 +1,8 @@
+import type { ExportRepository } from './export-records-port';
+import type { ExportRecord, ExportCounts, ExportPage, ExportRow, ExportMarks, ExportTextPart } from './types/export-records.types';
 import { z } from 'zod';
 import { AgentRole } from './contract';
-import type { GrantScope } from './boxes';
+import type { GrantScope } from './types/boxes.types';
 
 export enum ExportFormatKind {
   Format = 'format',
@@ -31,25 +33,7 @@ export enum ExportRecordKind {
   EntityMergeMove = 'entity_merge_move',
 }
 
-export type ExportRecord = { record: ExportRecordKind } & Record<string, unknown>;
-export type ExportCounts = Record<ExportRecordKind, number>;
-export type ExportPage = { records: ExportRecord[]; nextCursor: string | null; counts: ExportCounts | null };
-export type ExportRow = Record<string, unknown> & { position: number };
-export type ExportMarks = Record<ExportRecordKind, number>;
 type ExportCursor = { record: ExportRecordKind; position: number; marks: ExportMarks; textOffset: number };
-export type ExportRowsRequest = {
-  scope: GrantScope;
-  record: ExportRecordKind;
-  afterPosition: number;
-  throughPosition: number;
-  limit: number;
-};
-
-export type ExportRepository = {
-  marks({ scope }: { scope: GrantScope }): Promise<ExportMarks>;
-  counts({ scope, marks }: { scope: GrantScope; marks: ExportMarks }): Promise<ExportCounts>;
-  rows(request: ExportRowsRequest): Promise<ExportRow[]>;
-};
 
 export const EXPORT_ORDER = Object.values(ExportRecordKind);
 const FIRST_EXPORT_RECORD = ExportRecordKind.Box;
@@ -74,7 +58,7 @@ const legacyExportCursorWithoutTextPartSchema = exportCursorFieldsSchema.transfo
   textOffset: 0,
 }));
 export const textPartSchema = z.object({ field: z.string(), offset: exportMarkSchema, length: exportMarkSchema });
-export type ExportTextPart = z.infer<typeof textPartSchema>;
+
 const textEncoder = new TextEncoder();
 
 function assertOwner({ scope }: { scope: GrantScope }): void {

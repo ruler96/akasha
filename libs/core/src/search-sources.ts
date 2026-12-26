@@ -1,10 +1,9 @@
+import type { SearchOutcome } from './types/search-sources.types';
 import { SEARCH_FALLBACK_MIN_SOURCES, SEARCH_PREFIX_MIN_LENGTH } from './constants';
-import type { BoxScope } from './boxes';
+import type { BoxScope } from './types/boxes.types';
 import { SearchStrategy, TermMatch, type SearchKind } from './graph-enums';
 import { passageSourceIds } from './search-passages';
 import type { LexicalIndex, SearchHit, SearchRow, SearchSource } from './lexical-index-port';
-
-export type SearchOutcome = { strategy: SearchStrategy; sources: SearchSource[] };
 
 function groupBySource({ rows }: { rows: SearchRow[] }): SearchSource[] {
   return rows.reduce<SearchSource[]>((sources, { kind, reference, snippet, position, injectionSuspected, ...source }) => {

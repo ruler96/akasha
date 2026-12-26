@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
-import { ProviderFailureKind } from '@akasha/core';
+import {
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_FORBIDDEN_STATUS_CODE,
+  HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE,
+  HTTP_REQUEST_TIMEOUT_STATUS_CODE,
+  HTTP_SERVICE_UNAVAILABLE_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  ProviderFailureKind,
+} from '@akasha/core';
 import { failureKindOfError, failureKindOfStatus } from '../../src/adapters/jev-failure';
 import { JevResponseOversizedError, TypeSafeStatusError } from '../../src/adapters/typesafe';
-
-const BAD_REQUEST = 400;
-const UNAUTHORIZED = 401;
-const FORBIDDEN = 403;
-const REQUEST_TIMEOUT = 408;
-const PAYLOAD_TOO_LARGE = 413;
-const TOO_MANY_REQUESTS = 429;
-const SERVICE_UNAVAILABLE = 503;
 
 describe('failureKindOfStatus', () => {
   it.each([301, 302, 307])('maps a redirect answer %i to ProviderDown, never to a decision', (status) => {
@@ -18,13 +19,13 @@ describe('failureKindOfStatus', () => {
   });
 
   it('maps each status to its failure kind', () => {
-    expect(failureKindOfStatus({ status: UNAUTHORIZED })).toBe(ProviderFailureKind.Unauthorized);
-    expect(failureKindOfStatus({ status: FORBIDDEN })).toBe(ProviderFailureKind.Unauthorized);
-    expect(failureKindOfStatus({ status: BAD_REQUEST })).toBe(ProviderFailureKind.Rejected);
-    expect(failureKindOfStatus({ status: REQUEST_TIMEOUT })).toBe(ProviderFailureKind.Timeout);
-    expect(failureKindOfStatus({ status: PAYLOAD_TOO_LARGE })).toBe(ProviderFailureKind.Oversized);
-    expect(failureKindOfStatus({ status: TOO_MANY_REQUESTS })).toBe(ProviderFailureKind.RateLimited);
-    expect(failureKindOfStatus({ status: SERVICE_UNAVAILABLE })).toBe(ProviderFailureKind.ProviderDown);
+    expect(failureKindOfStatus({ status: HTTP_UNAUTHORIZED_STATUS_CODE })).toBe(ProviderFailureKind.Unauthorized);
+    expect(failureKindOfStatus({ status: HTTP_FORBIDDEN_STATUS_CODE })).toBe(ProviderFailureKind.Unauthorized);
+    expect(failureKindOfStatus({ status: HTTP_BAD_REQUEST_STATUS_CODE })).toBe(ProviderFailureKind.Rejected);
+    expect(failureKindOfStatus({ status: HTTP_REQUEST_TIMEOUT_STATUS_CODE })).toBe(ProviderFailureKind.Timeout);
+    expect(failureKindOfStatus({ status: HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE })).toBe(ProviderFailureKind.Oversized);
+    expect(failureKindOfStatus({ status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE })).toBe(ProviderFailureKind.RateLimited);
+    expect(failureKindOfStatus({ status: HTTP_SERVICE_UNAVAILABLE_STATUS_CODE })).toBe(ProviderFailureKind.ProviderDown);
   });
 });
 
@@ -35,7 +36,9 @@ describe('failureKindOfError', () => {
 
   it('maps a status error through its status', () => {
     expect(
-      failureKindOfError({ error: new TypeSafeStatusError({ status: TOO_MANY_REQUESTS, detail: null, retryAfterMilliseconds: null }) }),
+      failureKindOfError({
+        error: new TypeSafeStatusError({ status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, detail: null, retryAfterMilliseconds: null }),
+      }),
     ).toBe(ProviderFailureKind.RateLimited);
   });
 

@@ -13,38 +13,24 @@ import {
   Tool,
   ToolRefusedError,
   type BrainConnection,
-  type ExportFormat,
-  type Fetcher,
 } from '@akasha/core';
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { CommandFailure } from './command-failure';
-import { isMissingFile } from './file-errors';
-import { loadState, saveState, type ImportState } from './import-state';
-import { filePathOf, MediaLocationKind, type MediaFile } from './media-file';
-import type { MediaLimits } from './media-client';
+import { isMissingFile } from '@akasha/core';
+import { loadState, saveState } from './import-state';
+import type { ImportState } from './types/import-state.types';
+import { filePathOf, MediaLocationKind } from './media-file';
+
 import { uploadFiles } from './media-upload';
-import { ProgressUnit, type ProgressReporter } from './progress';
-import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import { ProgressUnit } from './progress';
 
-export type RestorePreparation = {
-  format: ExportFormat | undefined;
-  records: number;
-  batches: AnyRestoreRecord[][];
-  files: MediaFile[];
-  missingMedia: string[];
-};
+import type { SessionLock } from '@akasha/core';
+import type { MediaFile } from './types/media-file.types';
+import type { MediaLimits } from './types/media-client.types';
+import type { ProgressReporter } from './types/progress.types';
 
-export type RestoreReport = {
-  dryRun: boolean;
-  records: number;
-  batches: number;
-  alreadyDone: number;
-  mediaToUpload: number;
-  mediaMissing: number;
-  restored: number;
-};
+import type { RestorePreparation, RestoreReport } from './types/restore-command.types';
 
 const restoreAnswerSchema = z.object({ restored: z.number(), finished: z.boolean() });
 

@@ -1,3 +1,4 @@
+import type { RefusedMedia } from './types/media-extraction.types';
 import {
   MEDIA_ARCHIVE_MAX_BYTES,
   MEDIA_AUDIO_MAX_BYTES,
@@ -43,23 +44,11 @@ export enum ExtractionOutcome {
   NoText = 'no_text',
 }
 
-export type ExtractedText = { outcome: ExtractionOutcome.Text; text: string } | { outcome: ExtractionOutcome.NoText };
-
-export type ExtractionInput = { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string };
-
-export interface MediaTextExtractor {
-  extract(input: ExtractionInput): Promise<ExtractedText>;
-}
-
 export class TransientExtractionError extends Error {}
 
 export class VisionTruncatedError extends Error {}
 
 export class UnsupportedMediaError extends Error {}
-
-export type TileBand = { bytes: ArrayBuffer; mime: string };
-
-export type MediaTiler = (input: ExtractionInput) => Promise<TileBand[]>;
 
 export class QuotaExhaustedError extends Error {}
 
@@ -185,8 +174,6 @@ export function mediaJobStatusOf({ mime, size }: { mime: string; size: number })
   if (maxBytes !== null && size > maxBytes) return MediaJobStatus.TooLarge;
   return MediaJobStatus.Pending;
 }
-
-export type RefusedMedia = { sha256: string; reason: string };
 
 export function unsupportedReasonOf({ mime }: { mime: string }): string {
   if (mime.toLowerCase().startsWith(MEDIA_FONT_MIME_PREFIX)) return `not supported: ${mime}, ${MEDIA_FONT_NO_TEXT_REASON}`;
