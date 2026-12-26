@@ -1,5 +1,5 @@
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { FILE_MODE, SymlinkPolicy, WriteDisposition } from '@akasha/core';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ const fileSystem = nodeFileSystemOf();
 
 describe('watch store', () => {
   it('keeps the folder and box config and the seen hashes across a restart', async () => {
-    const path = join(await mkdtemp(join(tmpdir(), 'akasha-watch-')), 'watch.json');
+    const path = join(await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-watch-' }), 'watch.json');
     const store = {
       folders: [{ folder: '/Users/someone/Receipts', box: 'home' }],
       seen: { '/Users/someone/Receipts': { '/Users/someone/Receipts/a.pdf': { sha256: 'aaa', size: 1, modifiedAt: 0 } } },
@@ -23,20 +23,23 @@ describe('watch store', () => {
   });
 
   it('starts empty when nothing was saved yet', async () => {
-    const path = join(await mkdtemp(join(tmpdir(), 'akasha-watch-')), 'missing.json');
+    const path = join(await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-watch-' }), 'missing.json');
     expect(await loadWatchStore({ fileSystem, path })).toEqual(EMPTY_WATCH_STORE);
   });
 
   it('loads a store written before the seen entries carried size and modification time, and marks them for one rehash', async () => {
-    const path = join(await mkdtemp(join(tmpdir(), 'akasha-watch-')), 'watch.json');
-    await writeFile(
+    const path = join(await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-watch-' }), 'watch.json');
+    await fileSystem.writeText({
       path,
-      JSON.stringify({
+      text: JSON.stringify({
         folders: [{ folder: '/Receipts', box: 'home' }],
         seen: { '/Receipts': { '/Receipts/a.pdf': 'aaa' } },
         pending: [],
       }),
-    );
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
 
     expect(await loadWatchStore({ fileSystem, path })).toEqual({
       folders: [{ folder: '/Receipts', box: 'home' }],

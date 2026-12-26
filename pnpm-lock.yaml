@@ -382,6 +382,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
       '@akasha/free-port':
         specifier: workspace:*
         version: link:../../libs/free-port

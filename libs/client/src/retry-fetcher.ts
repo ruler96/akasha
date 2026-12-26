@@ -1,4 +1,4 @@
-import { HttpMethod, RATE_LIMIT_MAX_RETRIES, SERVER_ERROR_MAX_RETRIES } from '../constants';
+import { HttpMethod, RATE_LIMIT_MAX_RETRIES, SERVER_ERROR_MAX_RETRIES } from './constants';
 import {
   HTTP_SERVER_ERROR_STATUS_CODE,
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
@@ -8,7 +8,7 @@ import {
   type Fetcher,
   type TimedRequestInit,
 } from '@akasha/core';
-import type { RetryOptions } from '../types/retry-fetcher.types';
+import type { RetryOptions } from './types/retry-fetcher.types';
 
 function delayOf({
   response,

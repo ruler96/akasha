@@ -1,9 +1,8 @@
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { IdentifiedMime } from '@akasha/core';
+import { DIRECTORY_MODE, FILE_MODE, IdentifiedMime, SymlinkPolicy, WriteDisposition } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { scanFolderOf } from './watch-scan';
 
@@ -16,11 +15,23 @@ const fileSystem = nodeFileSystemOf();
 
 describe('scanFolderOf', () => {
   it('lists the files of the folder and its subfolders with hash, size, declared mime and date', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'akasha-scan-'));
+    const folder = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-scan-' });
     const content = Buffer.from('hello receipt');
-    await writeFile(join(folder, 'receipt.pdf'), content);
-    await mkdir(join(folder, 'nested'));
-    await writeFile(join(folder, 'nested', 'hidden.txt'), Buffer.from('y'));
+    await fileSystem.writeBytes({
+      path: join(folder, 'receipt.pdf'),
+      bytes: content,
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
+    await fileSystem.makeDirectory({ path: join(folder, 'nested'), mode: DIRECTORY_MODE });
+    await fileSystem.writeBytes({
+      path: join(folder, 'nested', 'hidden.txt'),
+      bytes: Buffer.from('y'),
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
 
     const files = await scanFolderOf({ fileSystem, folder, seen: {} });
 
@@ -45,9 +56,21 @@ describe('scanFolderOf', () => {
   });
 
   it('identifies a file without a known extension by its bytes, and leaves unknown bytes without a mime', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'akasha-scan-'));
-    await writeFile(join(folder, 'database.bin'), SQLITE_HEADER);
-    await writeFile(join(folder, 'mystery.unknownext'), Buffer.from('x'));
+    const folder = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-scan-' });
+    await fileSystem.writeBytes({
+      path: join(folder, 'database.bin'),
+      bytes: SQLITE_HEADER,
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
+    await fileSystem.writeBytes({
+      path: join(folder, 'mystery.unknownext'),
+      bytes: Buffer.from('x'),
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
 
     const files = await scanFolderOf({ fileSystem, folder, seen: {} });
 
@@ -58,11 +81,35 @@ describe('scanFolderOf', () => {
   });
 
   it('skips the system files the operating system writes into folders', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'akasha-scan-'));
-    await writeFile(join(folder, 'receipt.pdf'), 'receipt');
-    await writeFile(join(folder, '.DS_Store'), 'finder');
-    await writeFile(join(folder, '._receipt.pdf'), 'resource fork');
-    await writeFile(join(folder, 'Icon\r'), 'icon');
+    const folder = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-scan-' });
+    await fileSystem.writeText({
+      path: join(folder, 'receipt.pdf'),
+      text: 'receipt',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
+    await fileSystem.writeText({
+      path: join(folder, '.DS_Store'),
+      text: 'finder',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
+    await fileSystem.writeText({
+      path: join(folder, '._receipt.pdf'),
+      text: 'resource fork',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
+    await fileSystem.writeText({
+      path: join(folder, 'Icon\r'),
+      text: 'icon',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
 
     const files = await scanFolderOf({ fileSystem, folder, seen: {} });
 
@@ -70,12 +117,30 @@ describe('scanFolderOf', () => {
   });
 
   it('skips hidden folders such as .git and .Trash, and their content', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'akasha-scan-'));
-    await writeFile(join(folder, 'receipt.pdf'), 'receipt');
-    await mkdir(join(folder, '.git', 'objects'), { recursive: true });
-    await writeFile(join(folder, '.git', 'objects', 'abc'), 'object');
-    await mkdir(join(folder, '.Trash'));
-    await writeFile(join(folder, '.Trash', 'old.pdf'), 'old');
+    const folder = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-scan-' });
+    await fileSystem.writeText({
+      path: join(folder, 'receipt.pdf'),
+      text: 'receipt',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
+    await fileSystem.makeDirectory({ path: join(folder, '.git', 'objects'), mode: DIRECTORY_MODE });
+    await fileSystem.writeText({
+      path: join(folder, '.git', 'objects', 'abc'),
+      text: 'object',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
+    await fileSystem.makeDirectory({ path: join(folder, '.Trash'), mode: DIRECTORY_MODE });
+    await fileSystem.writeText({
+      path: join(folder, '.Trash', 'old.pdf'),
+      text: 'old',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
 
     const files = await scanFolderOf({ fileSystem, folder, seen: {} });
 
@@ -83,21 +148,37 @@ describe('scanFolderOf', () => {
   });
 
   it('reuses the hash of a file whose size and modification time are unchanged, instead of reading it again', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'akasha-scan-'));
+    const folder = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-scan-' });
     const path = join(folder, 'video.mp4');
-    await writeFile(path, 'video');
-    const { size, mtimeMs } = await stat(path);
+    await fileSystem.writeText({
+      path,
+      text: 'video',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
+    const { size, modifiedMilliseconds } = await fileSystem.statOf({ path });
 
-    const [file] = await scanFolderOf({ fileSystem, folder, seen: { [path]: { sha256: CACHED_SHA256, size, modifiedAt: mtimeMs } } });
+    const [file] = await scanFolderOf({
+      fileSystem,
+      folder,
+      seen: { [path]: { sha256: CACHED_SHA256, size, modifiedAt: modifiedMilliseconds } },
+    });
 
     expect(file?.sha256).toBe(CACHED_SHA256);
   });
 
   it('hashes again a file whose modification time changed', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'akasha-scan-'));
+    const folder = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-scan-' });
     const path = join(folder, 'video.mp4');
-    await writeFile(path, 'video');
-    const { size } = await stat(path);
+    await fileSystem.writeText({
+      path,
+      text: 'video',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
+    const { size } = await fileSystem.statOf({ path });
 
     const [file] = await scanFolderOf({ fileSystem, folder, seen: { [path]: { sha256: CACHED_SHA256, size, modifiedAt: 0 } } });
 
@@ -105,9 +186,15 @@ describe('scanFolderOf', () => {
   });
 
   it('hashes a large file with the same digest as its content', async () => {
-    const folder = await mkdtemp(join(tmpdir(), 'akasha-scan-'));
+    const folder = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-scan-' });
     const content = Buffer.alloc(LARGE_FILE_BYTES, 7);
-    await writeFile(join(folder, 'video.bin'), content);
+    await fileSystem.writeBytes({
+      path: join(folder, 'video.bin'),
+      bytes: content,
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
 
     const [file] = await scanFolderOf({ fileSystem, folder, seen: {} });
 

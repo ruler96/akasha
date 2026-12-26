@@ -9,11 +9,13 @@ import { environmentOf } from './adapters/env';
 import { nodeFileSystemOf } from './adapters/node-file-system-adapter';
 import type { AccountUsage } from './model-gateway-port';
 import { nodeFetcher } from './adapters/node-adapters';
-import { modelGatewayAdapterOf } from './adapters/model-gateway-adapter';
-import { HAIKU_REFERENCE_PATH, MODEL_BENCHMARK_PATH, MODEL_SPEND_PATH, RULES_REFERENCE_PATH } from './paths';
+import { modelGatewayAdapterOf, MODEL_BENCHMARK_FILE_NAME, MODEL_SPEND_FILE_NAME } from './adapters/model-gateway-adapter';
+import { HAIKU_REFERENCE_PATH, resultPathOf, RULES_REFERENCE_PATH } from './paths';
 import type { BenchmarkRow } from './types/model-benchmark.types';
 
 const fileSystem = nodeFileSystemOf();
+const MODEL_SPEND_PATH = resultPathOf({ fileName: MODEL_SPEND_FILE_NAME });
+const MODEL_BENCHMARK_PATH = resultPathOf({ fileName: MODEL_BENCHMARK_FILE_NAME });
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
 
@@ -28,9 +30,9 @@ function loadCompletedRows(): BenchmarkRow[] {
 }
 
 async function main(): Promise<void> {
-  const { runs, capUsd, only } = readBenchmarkArguments();
-  const golds = loadGold({ fileSystem });
   const modelGateway = modelGatewayAdapterOf({ fetcher: nodeFetcher(), environment: environmentOf() });
+  const { runs, capUsd, only } = readBenchmarkArguments({ modelOfProviderId: modelGateway.modelOfProviderId });
+  const golds = loadGold({ fileSystem });
   const estimates = estimateAllModels({ models: await modelGateway.fetchListedModels(), golds, runs, only });
   const usageBefore = await modelGateway.fetchAccountUsage();
   process.stdout.write(formatAccountUsage({ label: 'before', usage: usageBefore }));

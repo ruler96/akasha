@@ -1,5 +1,5 @@
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { FILE_MODE, SymlinkPolicy, WriteDisposition } from '@akasha/core';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,8 +8,18 @@ import type { WatchCycleResult } from './types/watch-cycle.types';
 import type { WatchedFile } from './types/watch-changes.types';
 
 async function folderWith({ files }: { files: Record<string, string> }): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), 'akasha-cycle-'));
-  await Promise.all(Object.entries(files).map(([name, content]) => writeFile(join(folder, name), content)));
+  const folder = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: 'akasha-cycle-' });
+  await Promise.all(
+    Object.entries(files).map(([name, text]) =>
+      fileSystem.writeText({
+        path: join(folder, name),
+        text,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Refuse,
+      }),
+    ),
+  );
   return folder;
 }
 
@@ -34,14 +44,20 @@ describe('runWatchCycleOf', () => {
       { box: 'home', names: ['receipt.pdf'] },
     ]);
     expect(Object.values(result.seen)).toHaveLength(1);
-    await rm(folder, { recursive: true });
+    await fileSystem.removeTree({ path: folder });
   });
 
   it('imports only the files not yet seen, and reports removed files without deleting anything', async () => {
     const folder = await folderWith({ files: { 'receipt.pdf': 'receipt' } });
     const first = await runWatchCycleOf({ fileSystem, watch: { folder, box: 'home' }, seen: {}, importFiles: async () => [] });
-    await rm(join(folder, 'receipt.pdf'));
-    await writeFile(join(folder, 'other.txt'), 'other');
+    await fileSystem.remove({ path: join(folder, 'receipt.pdf') });
+    await fileSystem.writeText({
+      path: join(folder, 'other.txt'),
+      text: 'other',
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Refuse,
+    });
     const calls: number[] = [];
 
     const second = await runWatchCycleOf({
@@ -56,6 +72,6 @@ describe('runWatchCycleOf', () => {
 
     expect(calls).toEqual([1]);
     expect(second.removed).toEqual([join(folder, 'receipt.pdf')]);
-    await rm(folder, { recursive: true });
+    await fileSystem.removeTree({ path: folder });
   });
 });
