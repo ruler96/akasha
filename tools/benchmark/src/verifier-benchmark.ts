@@ -1,4 +1,3 @@
-import { VERIFIER_STRATEGY_NAME } from './constants';
 import { z } from 'zod';
 import { VerificationDecodeStatus, type GoldItem, type VerificationAnswerCaller, type VerificationLanguage } from '@akasha/core';
 import { requireBalance, recordSpend } from './budget';
@@ -19,8 +18,8 @@ const TABLE_HEADER = ['strategy', 'domains F1', 'sensitivity', 'dangerous', 'inj
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
 
-export function verifierRowName({ language }: { language: VerificationLanguage }): string {
-  return `${VERIFIER_STRATEGY_NAME} (${language})`;
+export function verifierRowName({ language, strategyName }: { language: VerificationLanguage; strategyName: string }): string {
+  return `${strategyName} (${language})`;
 }
 
 async function runItem({
@@ -47,10 +46,12 @@ async function runItem({
 export async function runVerifierBenchmark({
   golds,
   language,
+  strategyName,
   ...parameters
 }: {
   golds: GoldItem[];
   language: VerificationLanguage;
+  strategyName: string;
   budget: Budget;
   verifier: VerificationAnswerCaller;
 }): Promise<VerifierRun> {
@@ -65,7 +66,7 @@ export async function runVerifierBenchmark({
   const totalCostUsd = executedItems.reduce((total, executed) => total + executed.costUsd, 0);
   return {
     row: {
-      name: verifierRowName({ language }),
+      name: verifierRowName({ language, strategyName }),
       origin: ModelOrigin.Hybrid,
       runs: 1,
       quality: qualityOf({ metrics }),
