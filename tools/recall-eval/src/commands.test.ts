@@ -7,7 +7,7 @@ import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { runCommand, USAGE } from './commands';
 import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
-import { oauthClientOf } from './recall-adapters';
+import { oauthClientOf } from './recall-wiring';
 
 import { jsonLinesOf } from './json-files';
 import { QUESTIONS } from './fixtures';

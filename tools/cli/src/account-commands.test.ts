@@ -1,4 +1,4 @@
-import { oauthClientOf } from './cli-adapters';
+import { oauthClientOf } from './cli-wiring';
 import { createFakeBrainConnection } from '../../../libs/core/test/fake-brain-connection';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { DEFAULT_LOCALE, systemClock, type Fetcher, type SessionLog } from '@akasha/core';

@@ -9,7 +9,7 @@ import { createGateway } from './gateway';
 import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
 import { SOURCES } from './fixtures';
 import { fileTokenSource, staticTokenSource } from './token-source';
-import { oauthClientOf } from './recall-adapters';
+import { oauthClientOf } from './recall-wiring';
 
 const PERMISSION_MASK = 0o777;
 const PRIVATE_FILE_MODE = 0o600;

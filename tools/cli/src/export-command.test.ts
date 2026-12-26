@@ -1,5 +1,5 @@
 import { EnvironmentVariable, recordsOfKind, type Fetcher, type ExportedRecord } from '@akasha/client';
-import { oauthClientOf } from './cli-adapters';
+import { oauthClientOf } from './cli-wiring';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {

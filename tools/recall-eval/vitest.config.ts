@@ -1,3 +1,3 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { include: ['src/**/*.test.ts'], setupFiles: ['./src/recall-adapters.ts'] } });
+export default defineConfig({ test: { include: ['src/**/*.test.ts'], setupFiles: ['./src/recall-wiring.ts'] } });

@@ -1,5 +1,5 @@
 import type { Fetcher } from '@akasha/client';
-import { withRateLimitRetry } from './cli-adapters';
+import { withRateLimitRetry } from './cli-wiring';
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';

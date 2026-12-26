@@ -3,7 +3,7 @@ import type { Environment } from '@akasha/core';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { describe, expect, it } from 'vitest';
 import { openGateway } from './environment';
-import { oauthClientOf } from './recall-adapters';
+import { oauthClientOf } from './recall-wiring';
 import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
 
 const FAKE_FETCHER = () => Promise.reject(new Error('not called while opening the gateway'));
