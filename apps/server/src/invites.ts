@@ -15,6 +15,7 @@ import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RESOURCE_ROUTE } from './constants';
+import { DIRECTORY_UNAVAILABLE_MESSAGE, DirectoryUnavailableError } from './directory';
 import { type InviteRecord, type NewPasskey } from './types/directory.types';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
@@ -210,7 +211,9 @@ async function respondWithVerification({ request, ports, stores, invite, clock, 
     passkey,
     userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
     at: instantOf({ clock }),
-  }).catch(() => false);
+  }).catch(() => {
+    throw new DirectoryUnavailableError(DIRECTORY_UNAVAILABLE_MESSAGE);
+  });
   if (!isRedeemed) return invalidInviteJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }

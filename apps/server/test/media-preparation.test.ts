@@ -1,5 +1,5 @@
 import { testPortsOf } from './test-ports';
-import { instantOf, MEDIA_VISION_PROMPT, mediaKeyOf, type RecordDigestPort } from '@akasha/core';
+import { instantOf, MEDIA_VISION_PROMPT, mediaKeyOf, preparationInstanceNameOf, type RecordDigestPort } from '@akasha/core';
 import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
@@ -33,7 +33,6 @@ import { withBrain, withBrainPorts, type TestRepositories } from './adapters/bra
 import { BrainTable } from './enums';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
-import { preparationInstanceNameOf } from '../src/brain-routing';
 import { type RoleContext } from '../src/types/context.types';
 import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
@@ -56,8 +55,8 @@ import {
   type PreparationStatus,
 } from '../src/media-preparation-port';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
-import { extractorOf } from './adapters/extractor';
 import { htmlTextPortOf } from '../src/index';
+import { fakeAiExtractorOf } from './media-ai-extractor';
 import { runPreparation } from '../src/media-preparation-runner';
 import { describeRecordDigestContract, fakePause } from '@akasha/core/test-support';
 import { testRandom } from './system-random';
@@ -1147,7 +1146,7 @@ describe('html text extraction', () => {
 
   it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {
     const ai = { toMarkdown: async () => Promise.reject(new Error('toMarkdown must not be called')) } as unknown as Ai;
-    const extractor = extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
+    const extractor = fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
     const bytes = new TextEncoder().encode('<p>Ola</p><script>x</script>').buffer as ArrayBuffer;
     const results = await Promise.all(
       ['text/html', 'application/xhtml+xml'].map((mime) => extractor.extract({ bytes, mime, kind: MediaKind.Document, name: 'page' })),
@@ -1197,7 +1196,7 @@ describe('pdf markdown extraction', () => {
   }
 
   it('reports no text for a scanned PDF whose markdown holds only its metadata and page headings', async () => {
-    const extractor = extractorOf({
+    const extractor = fakeAiExtractorOf({
       ai: pdfAiReturning({ data: SCANNED_MARKDOWN }),
       pause: fakePause,
       ownerLanguage: TEST_OWNER_LANGUAGE,
@@ -1208,7 +1207,7 @@ describe('pdf markdown extraction', () => {
 
   it('keeps the page body of a PDF with a text layer and drops its metadata and page headings', async () => {
     const data = SCANNED_MARKDOWN.replace('### Page 1\n', '### Page 1\n\nPrimeira pagina com texto.\n');
-    const extractor = extractorOf({
+    const extractor = fakeAiExtractorOf({
       ai: pdfAiReturning({ data }),
       pause: fakePause,
       ownerLanguage: TEST_OWNER_LANGUAGE,

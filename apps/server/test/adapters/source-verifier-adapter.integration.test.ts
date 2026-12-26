@@ -16,7 +16,7 @@ import { BASIC_INTAKE, callTool, obtainToken, toolContent } from '../client';
 import { queryBrain } from './brain';
 import { primaryOwner } from '../owners';
 import { sourceVerifierUnder } from './source-verifier-under';
-import { verifierKeyOf } from '../../src/verifier-key';
+import { verifierKeyOf } from '@akasha/core';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
 
 type Registration = { sourceId: string; divergences: string[] };

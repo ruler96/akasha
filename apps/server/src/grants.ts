@@ -1,7 +1,17 @@
-import { OAuthErrorKind, OAuthPortError, roleOfGrant, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
-import { CONNECTIONS_LIMIT } from './constants';
+import {
+  boxesOfSelection,
+  connectionBoxStateOf,
+  OAuthErrorKind,
+  OAuthPortError,
+  redirectHostOf,
+  roleOfGrant,
+  selectionOfGrant,
+  type OAuthGrant,
+  type OAuthProviderPort,
+} from '@akasha/core';
+import { CONNECTIONS_LIMIT, MILLISECONDS_PER_SECOND } from './constants';
 import type { GrantIdentity, GrantRevocationPort } from './types/grants.types';
-import type { AccountCapabilityPort, Connection } from './types/capabilities.types';
+import type { AccountCapabilityPort, Connection, ConnectionSources, GrantConnection, GrantPage } from './types/capabilities.types';
 
 async function clientNameOf({
   lookupClient,
@@ -29,18 +39,55 @@ export async function grantIdentityOf({
   ownerId: string;
   grantId: string;
 }): Promise<GrantIdentity | null> {
-  const { items } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT });
-  const grant = items.find((item) => item.id === grantId);
+  const grants = await allItemsOf({
+    page: async ({ cursor }) => {
+      const { items, cursor: nextCursor } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT, cursor });
+      return { items, cursor: nextCursor };
+    },
+    cursor: undefined,
+  });
+  const grant = grants.find((item) => item.id === grantId);
   if (grant === undefined) return null;
   return { clientName: await clientNameOf({ lookupClient: oauth.lookupClient, clientId: grant.clientId }), role: roleOfGrant({ grant }) };
 }
 
+export function grantConnectionsOf({ grants, selections }: ConnectionSources): GrantConnection[] {
+  return grants.map((grant) => {
+    const selection = selectionOfGrant({ selections, grantId: grant.id });
+    return {
+      grantId: grant.id,
+      clientId: grant.clientId,
+      redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
+      role: roleOfGrant({ grant }),
+      createdAt: new Date(grant.createdAt * MILLISECONDS_PER_SECOND).toISOString(),
+      boxes: { state: connectionBoxStateOf({ selection }), boxes: boxesOfSelection({ selection }) },
+    };
+  });
+}
+
+async function connectionPageOf({ account, cursor }: { account: AccountCapabilityPort; cursor: string | undefined }) {
+  const { grants, selections, cursor: nextCursor } = await account.connectionSourcesPage({ cursor });
+  return { items: grantConnectionsOf({ grants, selections }), cursor: nextCursor };
+}
+
+export async function allItemsOf<Item>({
+  page,
+  cursor,
+}: {
+  page: ({ cursor }: { cursor: string | undefined }) => Promise<GrantPage<Item>>;
+  cursor: string | undefined;
+}): Promise<Item[]> {
+  const { items, cursor: nextCursor } = await page({ cursor });
+  if (nextCursor === undefined) return items;
+  return [...items, ...(await allItemsOf({ page, cursor: nextCursor }))];
+}
+
 export async function connectionsWithClientNamesOf({ account }: { account: AccountCapabilityPort }): Promise<Connection[]> {
-  const connections = await account.listConnections();
+  const connections = await allItemsOf({ page: ({ cursor }) => connectionPageOf({ account, cursor }), cursor: undefined });
   return Promise.all(
     connections.map(async (connection) => ({
       grantId: connection.grantId,
-      clientName: await clientNameOf({ lookupClient: account.lookupClient, clientId: connection.clientId }),
+      clientName: await clientNameOf({ lookupClient: ({ clientId }) => account.lookupClient({ clientId }), clientId: connection.clientId }),
       clientId: connection.clientId,
       redirectHost: connection.redirectHost,
       role: connection.role,
