@@ -5,6 +5,7 @@ import { WRITE_ANNOTATIONS } from './annotations';
 import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { instantOf } from './time';
+import { REVIEW_RELATIONSHIP_DESCRIPTION, LINK_IDENTITY_DESCRIPTION } from './prompts/owner-relationship-tool-descriptions.prompt';
 
 const IDENTITY_LINKED_DETAIL = 'identity linked';
 const SAME_ENTITY_MESSAGE = 'Choose two different entities';
@@ -25,7 +26,7 @@ export function registerOwnerRelationshipTools({ server, context }: { server: To
   server.registerTool(
     Tool.ReviewRelationship,
     {
-      description: 'Accepts or rejects a proposed relationship. Only accepted relationships are read by the other tools. Owner only.',
+      description: REVIEW_RELATIONSHIP_DESCRIPTION,
       inputSchema: z.object({
         edgeId: z.number().int().positive(),
         verdict: z.enum([FactStatus.Accepted, FactStatus.Rejected]),
@@ -63,8 +64,7 @@ export function registerOwnerRelationshipTools({ server, context }: { server: To
   server.registerTool(
     Tool.LinkIdentity,
     {
-      description:
-        'Confirms that two entities in different boxes are the same real person. A reader sees the link only when it sees both boxes. Owner only.',
+      description: LINK_IDENTITY_DESCRIPTION,
       inputSchema: z.object({ entityAId: z.number().int().positive(), entityBId: z.number().int().positive() }),
       annotations: WRITE_ANNOTATIONS,
     },

@@ -7,6 +7,7 @@ import { type RoleContext } from './types/context.types';
 import { simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
+import { FORGET_DESCRIPTION, CORRECT_FACT_DESCRIPTION, REVIEW_FACT_DESCRIPTION } from './prompts/owner-data-tool-descriptions.prompt';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
@@ -31,7 +32,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
   server.registerTool(
     Tool.Forget,
     {
-      description: 'Deletes a source and everything derived from it (facts, commitments, excerpts, queue). Owner only.',
+      description: FORGET_DESCRIPTION,
       inputSchema: z.object({ sourceId: identifierSchema }),
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
@@ -67,7 +68,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
   server.registerTool(
     Tool.CorrectFact,
     {
-      description: 'Replaces an accepted, current fact with a new value from a date. The old fact keeps its validity closed. Owner only.',
+      description: CORRECT_FACT_DESCRIPTION,
       inputSchema: z.object({
         factId: z.number().int().positive(),
         newObject: z.string().min(1).max(STATEMENT_MAX_LENGTH),
@@ -122,7 +123,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
   server.registerTool(
     Tool.ReviewFact,
     {
-      description: "Accepts or rejects a proposed fact within the role's scope.",
+      description: REVIEW_FACT_DESCRIPTION,
       inputSchema: z.object({
         factId: z.number().int().positive(),
         verdict: z.enum([FactStatus.Accepted, FactStatus.Rejected]),

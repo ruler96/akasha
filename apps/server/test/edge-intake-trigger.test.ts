@@ -14,13 +14,15 @@ import {
   type SqlDatabase,
   CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
-import { edgeExtractionIdentityOf } from '../src/index';
+import { testPortsOf } from './test-ports';
 import { describe, expect, it } from 'vitest';
 import { IntakeStatus } from '../src/source-intake';
 import { rememberIn } from './edge-intake-helpers';
 import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
+
+const { edgeExtractionIdentityOf } = testPortsOf().extraction;
 
 const INTAKE_MODEL = 'test-model';
 const ELIGIBLE_TEXT = 'Helena é sócia da Brisa Tecnologia desde 2024';

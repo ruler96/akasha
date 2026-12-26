@@ -21,6 +21,7 @@ import { errorResult, simpleResult } from './envelope';
 import { reapplyHeldJobs } from './media-extraction-runner';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
+import { MOVE_SOURCES_DESCRIPTION } from './prompts/owner-move-tool-descriptions.prompt';
 
 type MoveResult = { requested: string; outcome: MoveOutcome; sourceId: string | null; reason: string | null };
 type Located = { sourceId: string; boxId: number };
@@ -121,8 +122,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
   server.registerTool(
     Tool.MoveSources,
     {
-      description:
-        'Moves sources, with their facts, relationships, commitments, evidence, excerpts, media links and verification, to another box in one transaction. Source ids and relationships are kept; an entity shared with a source that stays is copied into the target box, never moved. Superseded versions move with the current one. Moving out of a restricted box or to a lower sensitivity is audited. At most 50 sources per call. Owner only.',
+      description: MOVE_SOURCES_DESCRIPTION,
       inputSchema: moveInputSchema,
       annotations: WRITE_ANNOTATIONS,
     },

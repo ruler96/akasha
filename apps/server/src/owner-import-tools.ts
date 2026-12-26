@@ -27,6 +27,7 @@ import { identifierSchema } from './schemas';
 import { sha256Hex } from './sha256-hex';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { instantOf } from './time';
+import { IMPORT_SOURCES_DESCRIPTION, ACCEPT_FACTS_DESCRIPTION } from './prompts/owner-import-tool-descriptions.prompt';
 
 type ImportResult = {
   index: number;
@@ -161,8 +162,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
   server.registerTool(
     Tool.ImportSources,
     {
-      description:
-        'Imports a batch of notes with their provenance through the same intake as remember. Each item carries an external reference and its original date: the same reference with the same content is skipped, with new content it becomes a new version that supersedes the old one. The verifier reads an item, in any box, only when it sets verify. One bad item never stops the batch. Owner only.',
+      description: IMPORT_SOURCES_DESCRIPTION,
       inputSchema: z.object({
         items: z
           .array(z.unknown())
@@ -187,8 +187,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
   server.registerTool(
     Tool.AcceptFacts,
     {
-      description:
-        'Accepts every proposed fact and relationship of the chosen sources: by source ids, by external reference prefix, or both. With dryRun it only counts. Every source touched is audited. Owner only.',
+      description: ACCEPT_FACTS_DESCRIPTION,
       inputSchema: z.object({
         sourceIds: z.array(identifierSchema).min(1).max(ACCEPT_SOURCE_IDS_MAX_COUNT).optional(),
         externalReferencePrefix: z.string().min(1).max(EXTERNAL_REFERENCE_MAX_LENGTH).optional(),

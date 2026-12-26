@@ -17,9 +17,11 @@ import {
   MEDIA_VISION_MODEL,
 } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
-import { extractorOf } from '../src/index';
+import { testPortsOf } from './test-ports';
 import { fakePause } from '@akasha/core/test-support';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
+
+const { extractorOf } = testPortsOf().extraction;
 
 type VisionRequest = {
   chat_template_kwargs?: { enable_thinking?: boolean };

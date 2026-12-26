@@ -25,7 +25,6 @@ import {
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
-  MEDIA_RETRY_FAILED_MAX_JOBS,
   boxSlugSchema,
   NotImportedReason,
   NOT_IMPORTED_LIST_LIMIT,
@@ -57,6 +56,14 @@ import { rerunEdgeExtractionOf } from './edge-rerun';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { instantOf } from './time';
+import {
+  RECORD_NOT_IMPORTED_DESCRIPTION,
+  ATTACH_MEDIA_DESCRIPTION,
+  EXTRACTION_STATUS_DESCRIPTION,
+  EXTRACTION_RETRY_FAILED_DESCRIPTION,
+  EDGE_EXTRACTION_BACKLOG_DESCRIPTION,
+  EDGE_EXTRACTION_RERUN_DESCRIPTION,
+} from './prompts/owner-media-tool-descriptions.prompt';
 
 type AttachmentResult = {
   externalReference: string;
@@ -268,8 +275,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
   server.registerTool(
     Tool.RecordNotImported,
     {
-      description:
-        'Records the files an automatic folder could not import, each with its box, name, mime, size, sha256 and the reason it was not imported. They show in extraction_status and in the brief until the same file is imported or 30 days pass. Owner only.',
+      description: RECORD_NOT_IMPORTED_DESCRIPTION,
       inputSchema: z.object({ items: z.array(notImportedItemSchema).min(1).max(NOT_IMPORTED_RECORD_MAX_ITEMS) }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -324,8 +330,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
   server.registerTool(
     Tool.AttachMedia,
     {
-      description:
-        'Links uploaded media to the live source with each external reference, then extracts its text in the background so it becomes searchable. With renditionOf, the sha256s are renditions of that original, which is linked and marked rendered. Idempotent. Owner only.',
+      description: ATTACH_MEDIA_DESCRIPTION,
       inputSchema: z.object({
         attachments: z.array(attachmentSchema).min(1).max(ATTACH_MEDIA_MAX_ATTACHMENTS),
       }),
@@ -347,8 +352,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
   server.registerTool(
     Tool.ExtractionStatus,
     {
-      description:
-        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. inProgress lists the scanned PDFs still being read in batches, with the pages read of the pages to read. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. pending lists one page of the jobs still waiting to run, each with the reason it waits for and when it is next tried, and pendingTotal is how many there are, so the caller pages with pendingOffset until it has them all. unsupported lists one page of the media whose type has no text to index yet, each with its mime and the reason it is not processed, and unsupportedTotal is how many there are, so the caller pages with unsupportedOffset until it has them all. notImported lists one page of the files the automatic folders could not import, each with its box, name, mime and the reason, and notImportedTotal is how many there are, so the caller pages with notImportedOffset until it has them all. edgeExtraction tells whether the edge extractor is configured (not_configured leaves the edge jobs pending, not failed), counts the edge jobs by state, the spend of today and the last failed jobs with their error. Owner only.',
+      description: EXTRACTION_STATUS_DESCRIPTION,
       inputSchema: z.object({
         offset: z.number().int().min(0).default(0),
         awaitingOffset: z.number().int().min(0).default(0),
@@ -441,7 +445,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
   server.registerTool(
     Tool.ExtractionRetryFailed,
     {
-      description: `Runs up to ${MEDIA_RETRY_FAILED_MAX_JOBS} failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is prepared again too, and so is an unsupported media whose type is now supported. Failed edge extraction jobs are requeued from their first attempt as well, except those whose answer was invalid, without judging again the chunks already judged, and under the same spend limits. Owner only.`,
+      description: EXTRACTION_RETRY_FAILED_DESCRIPTION,
       inputSchema: z.object({}),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -473,8 +477,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
   server.registerTool(
     Tool.EdgeExtractionBacklog,
     {
-      description:
-        'Queues the edge extraction of the existing sources that are eligible and not queued yet, oldest first, at most limit per call (1 to 500). It only queues: the background runner reads them within the daily spend cap, and the extraction_status edgeExtraction block shows the progress. It returns how many were queued now (enqueued), how many were already queued (alreadyQueued), how many are not eligible (ineligible), with the reason each one is out (ineligibleByReason: above_ceiling, empty_text), how many eligible ones still wait (remaining), and for each judged kind how many chunks are visible and how many are ignored (byJudgedKind: {kind: {visible, ignored}}), counted over the winning judgment of every chunk in the brain. Call it again to continue. Owner only.',
+      description: EDGE_EXTRACTION_BACKLOG_DESCRIPTION,
       inputSchema: z.object({ limit: z.number().int().min(1).max(EDGE_BACKLOG_MAX_LIMIT) }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -497,8 +500,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
   server.registerTool(
     Tool.EdgeExtractionRerun,
     {
-      description:
-        'Queues the edge extraction again, under the current prompt version, at most limit per call (1 to 500). Scope older-prompt: the sources whose latest edge extraction ran under an older one; each keeps the edges that no owner decision keeps until the new run replaces them. Scope failed: the failed jobs of the current prompt version; their chunks that got no edge are judged again and the chunks that got edges are kept. It only queues: the background runner does the work.',
+      description: EDGE_EXTRACTION_RERUN_DESCRIPTION,
       inputSchema: z.object({
         scope: z.enum(EdgeRerunScope),
         limit: z.number().int().min(1).max(EDGE_BACKLOG_MAX_LIMIT),

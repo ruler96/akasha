@@ -8,6 +8,12 @@ import { boxView } from './box-tools';
 import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { instantOf } from './time';
+import {
+  CREATE_BOX_DESCRIPTION,
+  RENAME_BOX_DESCRIPTION,
+  SET_BOX_RESTRICTION_DESCRIPTION,
+  ARCHIVE_BOX_DESCRIPTION,
+} from './prompts/owner-box-tool-descriptions.prompt';
 
 const BOX_CREATED_DETAIL = 'box created';
 const BOX_RENAMED_DETAIL = 'box renamed';
@@ -26,8 +32,7 @@ export function registerOwnerBoxTools({ server, context }: { server: ToolServer;
   server.registerTool(
     Tool.CreateBox,
     {
-      description:
-        'Creates a box for one domain and sensitivity. A restricted box is invisible to every connection that does not name it. Owner only.',
+      description: CREATE_BOX_DESCRIPTION,
       inputSchema: z.object({
         slug: boxSlugSchema,
         name: boxNameSchema,
@@ -73,7 +78,7 @@ export function registerOwnerBoxTools({ server, context }: { server: ToolServer;
   server.registerTool(
     Tool.RenameBox,
     {
-      description: 'Changes the display name of a box. The slug never changes. Owner only.',
+      description: RENAME_BOX_DESCRIPTION,
       inputSchema: z.object({ slug: boxSlugSchema, name: boxNameSchema }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -102,8 +107,7 @@ export function registerOwnerBoxTools({ server, context }: { server: ToolServer;
   server.registerTool(
     Tool.SetBoxRestriction,
     {
-      description:
-        'Restricts a box so that only connections naming it and the owner can see it, or lifts the restriction. Takes effect on the next call of every connection. Owner only.',
+      description: SET_BOX_RESTRICTION_DESCRIPTION,
       inputSchema: z.object({ slug: boxSlugSchema, restricted: z.boolean() }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -132,7 +136,7 @@ export function registerOwnerBoxTools({ server, context }: { server: ToolServer;
   server.registerTool(
     Tool.ArchiveBox,
     {
-      description: 'Archives a box: no new writes, and only the owner reads what it holds. Boxes are never deleted. Owner only.',
+      description: ARCHIVE_BOX_DESCRIPTION,
       inputSchema: z.object({ slug: boxSlugSchema }),
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },

@@ -1,5 +1,5 @@
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { edgeExtractionIdentityOf } from '../src/index';
+import { testPortsOf } from './test-ports';
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,
@@ -24,6 +24,8 @@ import type { ConnectionCapability } from '../src/adapters/connection-capability
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import type { TestRepositories } from './adapters/brain';
 import { TEST_USER_LOCALE } from './owners';
+
+const { edgeExtractionIdentityOf } = testPortsOf().extraction;
 
 export const INTAKE_MODEL = 'test-model';
 
