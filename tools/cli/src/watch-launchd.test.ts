@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { Platform } from './auth-constants';
+import { Platform } from './constants';
 import { launchAgentPlistOf } from './watch-launchd';
 
 const LABEL = 'dev.akasha.watch.receipts';

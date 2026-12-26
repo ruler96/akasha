@@ -288,7 +288,6 @@ export * from './media-split';
 export * from './types/media-split.types';
 export * from './text-parts';
 export * from './types/text-parts.types';
-export * from './bounded-body';
 export * from './types/bounded-body.types';
 export * from './provider-failure';
 export { destroyOwnerPreparations } from './preparation-destruction';

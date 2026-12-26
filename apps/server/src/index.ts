@@ -52,12 +52,13 @@ import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
 import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
-import { brainRouterOf } from './adapters/object-stubs-adapter';
-import { mediaPreparationPortOf } from './adapters/media-preparation-adapter';
+import { brainRouterOf, preparationRequesterOf } from './adapters/object-stubs-adapter';
+import { mediaPreparationPortOf } from './media-preparation-requests';
 import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import { type ServerPorts } from './types/server-ports.types';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
+import { boundedBodyReaderOf } from './adapters/bounded-body-adapter';
 import { sourceVerifierCostsOf, systemSourceVerificationAttemptOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
 import { sourceVerifierOf } from './source-verifier';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
@@ -82,7 +83,8 @@ import { MediaPreparationCore } from './media-preparation-core';
 import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
 import { withHardenedHeaders } from './responses';
-import { embedderOf } from './adapters/embedder-adapter';
+import { embeddingModelOf } from './adapters/embedder-adapter';
+import { embedderOf } from './source-embedder';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { mediaAiOf } from './adapters/extractor-adapter';
 import { extractorOf, providerBudgetOf } from './media-text-extractor';
@@ -93,7 +95,8 @@ import { SQL_ERROR_CAUSE_ENABLED_VALUE } from './constants';
 export { plainTextExtractor, extractorOf, providerBudgetOf } from './media-text-extractor';
 export { mediaAiOf } from './adapters/extractor-adapter';
 export { htmlTextPortOf } from './adapters/html-text-adapter';
-export { embedderOf } from './adapters/embedder-adapter';
+export { embedderOf } from './source-embedder';
+export { embeddingModelOf } from './adapters/embedder-adapter';
 export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
@@ -172,7 +175,10 @@ export function brainDependenciesOf({
     digest: serverRecordDigest,
     pause: systemPause,
     sourceVerifier,
-    sourceEmbedder: withEmbeddingSpendCap({ embedder: embedderOf({ ai: env.AI }), spend: embeddingSpend }),
+    sourceEmbedder: withEmbeddingSpendCap({
+      embedder: embedderOf({ embeddingModel: embeddingModelOf({ ai: env.AI }) }),
+      spend: embeddingSpend,
+    }),
     embeddingSpend,
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
@@ -205,6 +211,7 @@ export function brainDependenciesOf({
     vectorIndex: sqlVectorIndex({ database }),
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: systemStopwatch(),
+    boundedBodyReader: boundedBodyReaderOf(),
     mediaAlarm: {
       extractor: extractorOf({
         ai: mediaAiOf({ ai: env.AI, budget: providerBudgetOf({ pause: systemPause }) }),
@@ -213,7 +220,10 @@ export function brainDependenciesOf({
         visionPrompt: MEDIA_VISION_PROMPT,
       }),
       htmlText: htmlTextPortOf(),
-      port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER, instanceNameOf: preparationInstanceNameOf }),
+      port: mediaPreparationPortOf({
+        isBound: env.MEDIA_PREPARER !== undefined,
+        requesterOf: () => preparationRequesterOf({ namespace: env.MEDIA_PREPARER, instanceNameOf: preparationInstanceNameOf }),
+      }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeJobIdentity: edgeExtractionIdentityOf(),

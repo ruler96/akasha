@@ -29,13 +29,12 @@ async function redeem({
   ownerId: string;
   credentialId: string;
 }): Promise<boolean> {
-  return testPortsOf().directoryStore.redeemInvite({
+  return testPortsOf().directoryStore.createOwnerFromInvite({
     invite: { tokenHash, label: 'Test invite', ownerId: null },
     ownerId,
     displayName: 'Maria',
     passkey: passkeyOf({ credentialId }),
     userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
-    overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
     newOwnerSettings: newOwnerSettingsOf(),
     at: instantOf({ clock: systemClock }),
   });
@@ -79,13 +78,12 @@ describe('passkey use time in the directory', () => {
     const ownerId = crypto.randomUUID();
     const credentialId = 'clock-credential';
     const signedInAt = '2030-01-02T03:04:05.000Z';
-    await testPortsOf().directoryStore.redeemInvite({
+    await testPortsOf().directoryStore.createOwnerFromInvite({
       invite: { tokenHash, label: 'Test invite', ownerId: null },
       ownerId,
       displayName: 'Maria',
       passkey: passkeyOf({ credentialId }),
       userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
-      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
       newOwnerSettings: newOwnerSettingsOf(),
       at: instantOf({ clock: systemClock }),
     });
