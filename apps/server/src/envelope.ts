@@ -1,9 +1,8 @@
 import type { Tool } from '@akasha/core';
 import { TEXT_RESPONSE_TYPE, UNTRUSTED_NOTICE, UNTRUSTED_TAG, UNTRUSTED_TAG_PATTERN } from './constants';
+import type { ToolResult } from './types/envelope.types';
 
 const TAG_REPLACEMENT = '&lt;$1';
-
-export type ToolResult = { content: { type: typeof TEXT_RESPONSE_TYPE; text: string }[]; isError?: boolean };
 
 export function wrapUntrusted({ text, tool }: { text: string; tool: Tool }): string {
   const neutralizedText = text.replace(UNTRUSTED_TAG_PATTERN, TAG_REPLACEMENT);

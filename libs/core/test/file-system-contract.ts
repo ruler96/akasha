@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '../src/file-system';
+import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition } from '../src/file-system';
+import type { FileSystem } from '../src/file-system-port';
 
 const FILE_MODE = 0o600;
 const DIRECTORY_MODE = 0o700;
@@ -76,6 +77,20 @@ export function describeFileSystemContract({
       const lines: string[] = [];
       for await (const line of fileSystem.linesOf({ path: `${root}/lines.txt`, symlinkPolicy: SymlinkPolicy.Follow })) lines.push(line);
       expect(lines).toEqual(['first', 'second', '', 'third']);
+    });
+
+    it('reports whether a file or a directory exists', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      await fileSystem.writeText({
+        path: `${root}/present.txt`,
+        text: TEXT,
+        mode: FILE_MODE,
+        disposition: WriteDisposition.Truncate,
+        symlinkPolicy: SymlinkPolicy.Follow,
+      });
+      expect(await fileSystem.existsOf({ path: `${root}/present.txt` })).toBe(true);
+      expect(await fileSystem.existsOf({ path: root })).toBe(true);
+      expect(await fileSystem.existsOf({ path: `${root}/absent.txt` })).toBe(false);
     });
 
     it('reports a missing file as ENOENT', async () => {

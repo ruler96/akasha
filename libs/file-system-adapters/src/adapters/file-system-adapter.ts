@@ -1,6 +1,21 @@
 import { createHash } from 'node:crypto';
 import { constants, createReadStream } from 'node:fs';
-import { chmod, mkdir, mkdtemp, open, readdir, readFile, rename, rm, stat, utimes, writeFile, type FileHandle } from 'node:fs/promises';
+import {
+  access,
+  chmod,
+  mkdir,
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+  type FileHandle,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -63,6 +78,12 @@ export function nodeFileSystemOf(): FileSystem {
       const { size, mtimeMs } = await stat(path);
       return { size, modifiedMilliseconds: mtimeMs };
     },
+    realPathOf: ({ path }) => realpath(path),
+    existsOf: ({ path }) =>
+      access(path).then(
+        () => true,
+        () => false,
+      ),
     writeText: ({ path, text, mode, disposition, symlinkPolicy }) =>
       writeFile(path, text, { mode, flag: DISPOSITION_FLAGS[disposition] | noFollowFlagOf({ symlinkPolicy }) }),
     writeBytes: ({ path, bytes, mode, disposition, symlinkPolicy }) =>

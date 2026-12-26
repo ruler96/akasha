@@ -1,3 +1,4 @@
+import { HTTP_BAD_REQUEST_STATUS_CODE, HTTP_FORBIDDEN_STATUS_CODE, HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE } from '@akasha/core';
 import { testWorker } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { REGISTER_ROUTE, REQUEST_BODY_MAX_BYTES, TOKEN_ROUTE } from '../src/constants';
@@ -13,9 +14,6 @@ import {
 } from './client';
 import { seedOpenInvite } from './invite-client';
 
-const STATUS_BAD_REQUEST = 400;
-const STATUS_FORBIDDEN = 403;
-const STATUS_PAYLOAD_TOO_LARGE = 413;
 const CHUNK_COUNT = 1000;
 const CHUNK_BYTES = 1024;
 const DECLARED_BYTES = 10;
@@ -55,12 +53,12 @@ describe('bodies of the public routes are size capped', () => {
       `${ORIGIN_ADDRESS}${REGISTER_ROUTE}`,
     ];
     const responses = await Promise.all(urls.map((url) => postWith({ url, body: OVERSIZED_BODY })));
-    expect(responses.map((response) => response.status)).toEqual(urls.map(() => STATUS_PAYLOAD_TOO_LARGE));
+    expect(responses.map((response) => response.status)).toEqual(urls.map(() => HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE));
   });
 
   it('serves a body exactly at the cap to the route, which then refuses it as invalid', async () => {
     const response = await postWith({ url: await authorizeOptionsUrl(), body: LIMIT_BODY });
-    expect(response.status).toBe(STATUS_BAD_REQUEST);
+    expect(response.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
   });
 
   it('answers 413 to an oversized body whose length is not declared', async () => {
@@ -71,7 +69,7 @@ describe('bodies of the public routes are size capped', () => {
       body: stream,
       duplex: 'half',
     } as RequestInit);
-    expect(response.status).toBe(STATUS_PAYLOAD_TOO_LARGE);
+    expect(response.status).toBe(HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE);
   });
 
   it('keeps refusing a post without an origin before reading anything', async () => {
@@ -80,7 +78,7 @@ describe('bodies of the public routes are size capped', () => {
       body: '{}',
       headers: { 'content-type': 'application/json' },
     });
-    expect(response.status).toBe(STATUS_FORBIDDEN);
+    expect(response.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
   });
 });
 

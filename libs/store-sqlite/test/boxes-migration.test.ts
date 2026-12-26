@@ -172,8 +172,8 @@ describe('migrating a database in the previous shape to boxes', () => {
   it('keeps every grant working unchanged: the owner sees all boxes and a role sees only its default boxes', () => {
     const database = legacyDatabase();
     database.exec(BOXES_SCHEMA_SQL);
-    const owner = visibleBoxesStatement({ scope: { role: AgentRole.Owner, allowedBoxes: null } });
-    const mentor = visibleBoxesStatement({ scope: { role: AgentRole.Mentor, allowedBoxes: null } });
+    const owner = visibleBoxesStatement({ boxScope: boxScopeOf({ scope: { role: AgentRole.Owner, allowedBoxes: null } }) });
+    const mentor = visibleBoxesStatement({ boxScope: boxScopeOf({ scope: { role: AgentRole.Mentor, allowedBoxes: null } }) });
     expect(database.prepare(owner.sql).all(...owner.params)).toHaveLength(32);
     expect(database.prepare(mentor.sql).all(...mentor.params)).toHaveLength(24);
   });

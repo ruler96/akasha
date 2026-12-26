@@ -1,8 +1,17 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
-import { MEDIA_IMAGE_MAX_BYTES, PreparationKind, gifFrameIndicesOf, keyframeTimesOf, preparationKindOf, tileBandsOf } from '@akasha/core';
+import { readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import {
+  MEDIA_IMAGE_MAX_BYTES,
+  MediaMime,
+  PreparationKind,
+  gifFrameIndicesOf,
+  keyframeTimesOf,
+  mediaMimeOf,
+  preparationKindOf,
+  tileBandsOf,
+} from '@akasha/core';
 import { scopedRunOf } from './command-runner';
 import { type CommandRunner } from '@akasha/core';
 import {
@@ -25,7 +34,6 @@ import {
   KEYFRAME_NAME_PREFIX,
   KEYFRAME_QUALITY,
   LOCAL_PROTOCOL_FLAGS,
-  MediaMime,
   PDF_PAGE_NAME_PREFIX,
   NO_AUDIO_OR_VIDEO_STREAM_REASON,
   NO_AUDIO_STREAM_REASON,
@@ -50,44 +58,22 @@ import {
   SPEECH_CHUNK_SECONDS,
   SPEECH_NAME_PREFIX,
   SPEECH_SAMPLE_RATE,
-  type ImageStep,
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
-  ARCHIVE_MEDIA_MIMES,
   ARCHIVE_ENTRY_NAME_PREFIX,
   ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
 } from '../constants';
-import type { ImageConverter } from './image-converters';
+import type { ImageConverter } from '../image-converters-port';
 import { assertDeclaredMedia } from './media-signature';
-import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
+import { ArchiveRejectedError, ArchiveSkipReason, readArchive } from './zip-archive';
+import type { ArchiveReading, ArchiveSkip } from '../types/zip-archive.types';
+import type { PreparationInput, PreparedMedia, PreparedRendition, TilingInput } from '../types/media-preparer.types';
+import type { ImageStep } from '../types/constants.types';
+import type { MediaPreparation, MediaPreparer, MediaTiler } from '../media-preparer-port';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
-
-export type PreparationInput = {
-  inputPath: string;
-  mime: string;
-  size: number;
-  label: string;
-  directory: string;
-  extractText: boolean;
-  fromPage: number;
-  signal?: AbortSignal;
-};
-
-export type PreparedRendition = { path: string; mime: string };
-
-export type PageBatch = { nextPage: number | null; pageTotal: number };
-
-export type PreparedMedia = { renditions: PreparedRendition[]; note: string | null; pageBatch: PageBatch | null };
-
-export type MediaPreparation = (input: PreparationInput) => Promise<PreparedMedia>;
-
-export type MediaPreparer = (input: PreparationInput) => Promise<PreparedRendition[]>;
-
-export type TilingInput = Omit<PreparationInput, 'extractText' | 'fromPage'> & { bandCount: number };
-
-export type MediaTiler = (input: TilingInput) => Promise<PreparedRendition[]>;
+import type { CroppedBands } from '../types/media-preparer.types';
 
 const IMAGE_FIT_TOOL = 'image conversion';
 
@@ -255,17 +241,11 @@ async function gifFrameCountOf({ run, input }: { run: CommandRunner; input: Prep
   return frameCount;
 }
 
-async function gifFrameAt({
-  run,
-  input,
-  index,
-  name,
-}: {
-  run: CommandRunner;
-  input: PreparationInput;
-  index: number;
-  name: string;
-}): Promise<void> {
+function gifSelectExpression({ indices }: { indices: number[] }): string {
+  return indices.map((index) => `eq(n\\,${index})`).join('+');
+}
+
+async function gifFramesAt({ run, input, indices }: { run: CommandRunner; input: PreparationInput; indices: number[] }): Promise<void> {
   await invoke({
     run,
     tool: MediaTool.Ffmpeg,
@@ -276,12 +256,14 @@ async function gifFrameAt({
       '-i',
       input.inputPath,
       '-vf',
-      `select=eq(n\\,${index}),scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
-      '-frames:v',
+      `select=${gifSelectExpression({ indices })},scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
+      '-fps_mode',
+      'passthrough',
+      '-start_number',
       '1',
       '-q:v',
       String(KEYFRAME_QUALITY),
-      join(input.directory, name),
+      join(input.directory, `${KEYFRAME_NAME_PREFIX}-%0${KEYFRAME_NAME_DIGITS}d.jpg`),
     ],
   });
 }
@@ -305,16 +287,10 @@ async function withoutRepeatedFrames({ paths }: { paths: string[] }): Promise<Pr
 async function gifPreparation({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
   const frameCount = await gifFrameCountOf({ run, input });
   const indices = gifFrameIndicesOf({ frameCount, maxFrames: GIF_MAX_FRAMES });
-  const frames = indices.map((index, position) => ({
-    index,
-    name: `${KEYFRAME_NAME_PREFIX}-${String(position + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`,
-  }));
-  await frames.reduce<Promise<void>>(async (previous, frame) => {
-    await previous;
-    input.signal?.throwIfAborted();
-    await gifFrameAt({ run, input, index: frame.index, name: frame.name });
-  }, Promise.resolve());
-  const renditions = await withoutRepeatedFrames({ paths: frames.map(({ name }) => join(input.directory, name)) });
+  input.signal?.throwIfAborted();
+  await gifFramesAt({ run, input, indices });
+  const names = indices.map((_, position) => `${KEYFRAME_NAME_PREFIX}-${String(position + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`);
+  const renditions = await withoutRepeatedFrames({ paths: names.map((name) => join(input.directory, name)) });
   const note = indices.length < frameCount ? `${indices.length} of ${frameCount} ${GIF_FRAMES_READ_NOTE_SUFFIX}` : null;
   return { renditions, note, pageBatch: null };
 }
@@ -569,8 +545,6 @@ async function imageSizeOf({ run, input }: { run: CommandRunner; input: TilingIn
   return { width: Number(match[1]), height: Number(match[2]) };
 }
 
-type CroppedBands = { renditions: PreparedRendition[]; failure: unknown };
-
 export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
   return async (input) => {
     const scoped = scopedRunOf({ run, signal: input.signal });
@@ -614,12 +588,6 @@ function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Bu
   }
 }
 
-export function mediaMimeOf({ name }: { name: string }): string | null {
-  const extension = extname(name).toLowerCase();
-  const mime = ARCHIVE_MEDIA_MIMES[extension];
-  return mime === undefined ? null : mime;
-}
-
 function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
   if (skipped.length === 0) return null;
   return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.map(({ name, reason }) => `${name} (${reason})`).join('; ')}`;
@@ -627,7 +595,7 @@ function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
 
 async function archiveRenditions({ input }: { input: PreparationInput }): Promise<PreparedMedia> {
   const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
-  const planned = reading.entries.map((entry, index) => ({ entry, index, mime: mediaMimeOf({ name: entry.name }) }));
+  const planned = reading.entries.map((entry, index) => ({ entry, index, mime: mediaMimeOf({ extension: extname(entry.name) }) }));
   const unsupported = planned
     .filter(({ mime }) => mime === null)
     .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));

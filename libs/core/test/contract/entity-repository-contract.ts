@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, Sensitivity } from '../../src/contract';
 import { EntityKind, EntityRole } from '../../src/graph-enums';
-import type { GrantScope } from '../../src/boxes';
-import type { EntityRepository } from '../../src/entity-repository';
+import type { GrantScope } from '../../src/types/boxes.types';
+import type { EntityRepository } from '../../src/entity-repository-port';
 import { normalizeText } from '../../src/text';
-import type { UnitOfWork, WriteOperation } from '../../src/unit-of-work';
+import type { UnitOfWork, WriteOperation } from '../../src/types/unit-of-work.types';
+import { boxScopeOf } from '../../src/boxes';
 
 const NOW = '2026-12-01T00:00:00.000Z';
 
@@ -53,8 +54,11 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
       operations: [createOperation({ repository, name: 'Rafael Lima', aliases: ['Rafa'], boxId: openBox.id })],
     });
 
-    const byAlias = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Rafa' }) });
-    const visible = await repository.visibleEntities({ grant: OWNER_GRANT });
+    const byAlias = await repository.aliasCandidates({
+      boxScope: boxScopeOf({ scope: OWNER_GRANT }),
+      normalizedAlias: normalizeText({ text: 'Rafa' }),
+    });
+    const visible = await repository.visibleEntities({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) });
 
     expect(byAlias.map(({ name, boxId }) => ({ name, boxId }))).toEqual([{ name: 'Rafael Lima', boxId: openBox.id }]);
     expect(visible.map(({ name }) => name)).toEqual(['Rafael Lima']);
@@ -63,7 +67,7 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
   it('reads the canonical name, domain, sensitivity and box of an entity, and nothing for a missing one', async () => {
     const { repository, unitOfWork, openBox } = await createFixture();
     await unitOfWork.commit({ operations: [createOperation({ repository, name: 'Carla', boxId: openBox.id })] });
-    const [carla] = await repository.visibleEntities({ grant: OWNER_GRANT });
+    const [carla] = await repository.visibleEntities({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) });
     if (carla === undefined) throw new Error('Entity not created');
 
     expect(await repository.entityScope({ entityId: carla.entityId })).toEqual({
@@ -79,17 +83,21 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
     const { repository, unitOfWork, restrictedBox } = await createFixture();
     await unitOfWork.commit({ operations: [createOperation({ repository, name: 'Helena', aliases: ['Hel'], boxId: restrictedBox.id })] });
 
-    expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Helena']);
-    expect(await repository.visibleEntities({ grant: MENTOR_GRANT })).toEqual([]);
-    expect(await repository.aliasCandidates({ grant: MENTOR_GRANT, normalizedAlias: normalizeText({ text: 'Hel' }) })).toEqual([]);
+    expect((await repository.visibleEntities({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) })).map(({ name }) => name)).toEqual([
+      'Helena',
+    ]);
+    expect(await repository.visibleEntities({ boxScope: boxScopeOf({ scope: MENTOR_GRANT }) })).toEqual([]);
+    expect(
+      await repository.aliasCandidates({ boxScope: boxScopeOf({ scope: MENTOR_GRANT }), normalizedAlias: normalizeText({ text: 'Hel' }) }),
+    ).toEqual([]);
   });
 
   it('hides the entities of an archived box from a mentor, and shows them to the owner', async () => {
     const { repository, unitOfWork, archivedBox } = await createFixture();
     await unitOfWork.commit({ operations: [createOperation({ repository, name: 'Irene', boxId: archivedBox.id })] });
 
-    expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Irene']);
-    expect(await repository.visibleEntities({ grant: MENTOR_GRANT })).toEqual([]);
+    expect((await repository.visibleEntities({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) })).map(({ name }) => name)).toEqual(['Irene']);
+    expect(await repository.visibleEntities({ boxScope: boxScopeOf({ scope: MENTOR_GRANT }) })).toEqual([]);
   });
 
   it('shows a restricted box only to a grant that names it', async () => {
@@ -97,8 +105,10 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
     await unitOfWork.commit({ operations: [createOperation({ repository, name: 'Helena', boxId: restrictedBox.id })] });
     const unlockedGrant: GrantScope = { role: AgentRole.Mentor, allowedBoxes: [restrictedBox.slug] };
 
-    expect(await repository.visibleEntities({ grant: MENTOR_GRANT })).toEqual([]);
-    expect((await repository.visibleEntities({ grant: unlockedGrant })).map(({ name }) => name)).toEqual(['Helena']);
+    expect(await repository.visibleEntities({ boxScope: boxScopeOf({ scope: MENTOR_GRANT }) })).toEqual([]);
+    expect((await repository.visibleEntities({ boxScope: boxScopeOf({ scope: unlockedGrant }) })).map(({ name }) => name)).toEqual([
+      'Helena',
+    ]);
   });
 
   it('shows only the boxes a grant names', async () => {
@@ -110,7 +120,9 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
       ],
     });
 
-    const openOnly = await repository.visibleEntities({ grant: { role: AgentRole.Owner, allowedBoxes: [openBox.slug] } });
+    const openOnly = await repository.visibleEntities({
+      boxScope: boxScopeOf({ scope: { role: AgentRole.Owner, allowedBoxes: [openBox.slug] } }),
+    });
 
     expect(openOnly.map(({ name }) => name)).toEqual(['Ana']);
   });
@@ -123,18 +135,26 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
         createOperation({ repository, name: 'Paulo Souza', boxId: openBox.id }),
       ],
     });
-    const visibleBefore = await repository.visibleEntities({ grant: OWNER_GRANT });
+    const visibleBefore = await repository.visibleEntities({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) });
     const fromEntityId = visibleBefore.find(({ name }) => name === 'Paulo')?.entityId;
     const intoEntityId = visibleBefore.find(({ name }) => name === 'Paulo Souza')?.entityId;
     if (fromEntityId === undefined || intoEntityId === undefined) throw new Error('Entities not created');
 
     await unitOfWork.commit({ operations: [repository.mergeEntitiesOperation({ fromEntityId, intoEntityId, at: NOW })] });
 
-    const byAlias = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Paulinho' }) });
+    const byAlias = await repository.aliasCandidates({
+      boxScope: boxScopeOf({ scope: OWNER_GRANT }),
+      normalizedAlias: normalizeText({ text: 'Paulinho' }),
+    });
     expect(byAlias.map(({ entityId }) => entityId)).toEqual([intoEntityId]);
-    const byLoserName = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Paulo' }) });
+    const byLoserName = await repository.aliasCandidates({
+      boxScope: boxScopeOf({ scope: OWNER_GRANT }),
+      normalizedAlias: normalizeText({ text: 'Paulo' }),
+    });
     expect(byLoserName.map(({ entityId }) => entityId)).toEqual([intoEntityId]);
-    expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Paulo Souza']);
+    expect((await repository.visibleEntities({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) })).map(({ name }) => name)).toEqual([
+      'Paulo Souza',
+    ]);
   });
 
   it('creates nothing when the batch it belongs to fails', async () => {
@@ -144,6 +164,6 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
         operations: [createOperation({ repository, name: 'Marta', boxId: openBox.id }), failingOperation()],
       }),
     ).rejects.toThrow();
-    expect(await repository.visibleEntities({ grant: OWNER_GRANT })).toEqual([]);
+    expect(await repository.visibleEntities({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) })).toEqual([]);
   });
 }

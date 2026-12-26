@@ -1,5 +1,6 @@
+import type { ConnectionBoxSelection } from './types/connection-boxes.types';
 import { AgentRole } from './contract';
-import { ALL_BOXES_OPTION, OWNER_ALL_BOXES_OPTION } from './connection-box.prompt';
+import { ALL_BOXES_OPTION, OWNER_ALL_BOXES_OPTION } from './prompts/connection-box.prompt';
 
 export enum ConnectionBoxMode {
   All = 'all',
@@ -11,8 +12,6 @@ export enum ConnectionBoxState {
   All = 'all',
   Selected = 'selected',
 }
-
-export type ConnectionBoxSelection = { mode: ConnectionBoxMode; boxes: string[] };
 
 const STATE_OF_MODE: Record<ConnectionBoxMode, ConnectionBoxState> = {
   [ConnectionBoxMode.All]: ConnectionBoxState.All,

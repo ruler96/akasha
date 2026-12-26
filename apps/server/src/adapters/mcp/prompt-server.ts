@@ -1,5 +1,5 @@
 import type { McpServer, PromptCallback, StandardSchemaWithJSON } from '@modelcontextprotocol/server';
-import type { PromptServer } from '../../prompts';
+import { type PromptServer } from '../../types/prompts.types';
 
 export function mcpPromptServerOf({ server }: { server: McpServer }): PromptServer {
   return {

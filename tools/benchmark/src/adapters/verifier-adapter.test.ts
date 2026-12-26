@@ -13,8 +13,9 @@ import { BudgetExhaustedError, loadBudget } from '../budget';
 import { ModelOrigin, BenchmarkModel } from '../constants';
 import { loadGold } from '../input';
 import { formatVerifierComparison, verifierRowName, loadModelGatewayRows, runVerifierBenchmark } from '../verifier-benchmark';
-import type { BenchmarkRow } from '../model-benchmark';
+
 import { required } from '../required';
+import type { BenchmarkRow } from '../types/model-benchmark.types';
 
 const COST_PER_RESPONSE_USD = 0.00004;
 const DECIDED: VerificationDecision = { domains: [], sensitivity: Sensitivity.Public, injection: false, commitment: false };

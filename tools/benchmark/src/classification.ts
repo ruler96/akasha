@@ -1,7 +1,5 @@
 import { z } from 'zod';
-import { Domain, Sensitivity, type Classification } from '@akasha/core';
-
-export type ClassificationResult = Classification & { id: string; injectionSuspected: boolean };
+import { Domain, Sensitivity } from '@akasha/core';
 
 export const classificationSchema = z.object({
   id: z.string(),
@@ -21,7 +19,3 @@ export enum FailureReason {
   Missing = 'missing',
   EmptyResponse = 'empty_response',
 }
-
-export type OutputFailure = { id: string; reason: FailureReason; detail?: string };
-
-export type BatchResult = { results: ClassificationResult[]; failures: OutputFailure[] };

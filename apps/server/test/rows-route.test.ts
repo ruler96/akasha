@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { routedResponseOf, type RowsBrain } from '../e2e/rows-route';
+import { routedResponseOf } from '../e2e/rows-route';
+import { type RowsBrain } from '../e2e/types/rows-route.types';
 
 const NO_ENV = {} as Cloudflare.Env;
 const NO_CONTEXT = {} as ExecutionContext;

@@ -10,8 +10,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
-
-type ExportTable = { table: string; from: string; columns: string };
+import type { ExportTable } from './types/export-repository.types';
 
 const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
   [ExportRecordKind.Box]: {
