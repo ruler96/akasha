@@ -7,9 +7,6 @@ import {
   restoreBatchesOf,
   restoreLegacyRecordSchema,
   type ChunkJudgmentTally,
-  type Deadline,
-  type Pause,
-  type Stopwatch,
   importBatchBytes,
 } from '@akasha/core';
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
@@ -53,6 +50,7 @@ import {
   windowedOriginsWithoutVersionOf,
 } from './cutover-rehearse-report';
 import { type ExportCounts, type RehearsalResult } from './types/cutover-rehearse-report.types';
+import type { ToolReply, MainOutcome, TrunkOutcome } from './types/cutover-rehearse-command.types';
 
 export const FAILING_EXIT_CODE = 1;
 
@@ -119,21 +117,7 @@ const toolReplySchema = z.object({
 
 const exportPageSchema = z.object({ counts: z.record(z.string(), z.number()).nullable() });
 
-type ToolReply = { isError: boolean; text: string };
-
 type LegacyRecord = z.infer<typeof restoreLegacyRecordSchema>;
-
-type MainOutcome = { tokens: OwnerTokens; counts: ExportCounts; crossBoxBefore: number; ignoredBefore: number };
-
-type TrunkOutcome = {
-  counts: ExportCounts;
-  crossBoxAfter: number;
-  ignoredAfter: number;
-  ownedAcrossBoxesAfter: number;
-  sharedEvidenceAfter: number;
-  sameLabelAfter: number;
-  windowedWithoutVersion: number | null;
-};
 
 async function withServer<Result>({
   ports,
