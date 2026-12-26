@@ -7,6 +7,7 @@ import {
   PROVIDER_UNAVAILABLE_MESSAGE,
   jsonOf,
   providerFetcherOf,
+  RATE_LIMIT_BACKOFF,
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
@@ -75,6 +76,7 @@ describe('providerFetcherOf', () => {
       return new Response('ok', { status: HTTP_OK_STATUS_CODE });
     };
     const fetcher = providerFetcherOf({
+      backoff: RATE_LIMIT_BACKOFF,
       clock: systemClock.now,
       jitter: () => 0,
       fetcher: inner,
@@ -89,6 +91,7 @@ describe('providerFetcherOf', () => {
 
   it('names an unreachable server after the retry wrapper', async () => {
     const fetcher = providerFetcherOf({
+      backoff: RATE_LIMIT_BACKOFF,
       clock: systemClock.now,
       jitter: () => 0,
       fetcher: rejecting({ error: new TypeError('fetch failed') }),
@@ -107,7 +110,10 @@ describe('providerFetcherOf circuit', () => {
       if (outcome === 'ok') return new Response('ok', { status: HTTP_OK_STATUS_CODE });
       throw new TypeError('fetch failed');
     };
-    return { fetcher: providerFetcherOf({ clock: systemClock.now, jitter: () => 0, fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
+    return {
+      fetcher: providerFetcherOf({ backoff: RATE_LIMIT_BACKOFF, clock: systemClock.now, jitter: () => 0, fetcher: inner, pause: NO_PAUSE }),
+      calls: () => calls,
+    };
   }
 
   it('a fetcher built for a later call starts with a closed circuit, even when an earlier one opened it', async () => {

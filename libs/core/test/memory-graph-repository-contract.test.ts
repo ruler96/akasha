@@ -53,6 +53,7 @@ function memorySeedOf({ state }: { state: MemoryGraphState }): GraphSeed {
         fromEntityId: request.fromEntityId,
         toEntityId: request.toEntityId,
         relation: request.relation,
+        label: request.label,
         validFrom: request.validFrom,
         status: request.status,
         reviewOrigin: ReviewOrigin.Owner,

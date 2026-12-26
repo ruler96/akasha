@@ -24,8 +24,6 @@ import {
   type Pause,
   VECTOR_LEG_FAILURE_LOG,
   type SearchOutcome,
-  type SqlDatabase,
-  type SqlStatement,
   systemClock,
   BackfillStatus,
   backfillSourceVectorsUnlessCapped,
@@ -43,6 +41,8 @@ import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './search-fixtures';
 import { NOW, scopeOf } from './search-fixtures';
 import { NodeSqliteDatabase } from './node-sqlite-database';
+import type { SqlDatabase } from '../src/sql-database-port';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { memorySpendLedger } from '../../core/test/memory-spend-ledger';
 
 const testStopwatch: Stopwatch = { monotonicMilliseconds: () => 0 };

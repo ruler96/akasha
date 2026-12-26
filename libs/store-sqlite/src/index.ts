@@ -15,6 +15,8 @@ export { intakeStatements } from './graph-statements';
 export { sqlBrainInventory } from './brain-inventory';
 export { sqlBoxRepository } from './boxes';
 export { sqlHandoffRepository } from './handoff-repository';
+export { sqlInviteRepository } from './invite-repository';
+export { sqlLocalOwnerRepository } from './local-owner-repository';
 export { sqlHandoffAttachmentRepository } from './handoff-attachment-repository';
 export { sqlHarnessReadModel } from './harness-read-model';
 export { sqlEdgeJobRepository } from './edge-job-repository';
@@ -34,3 +36,5 @@ export { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from './brain-sc
 export { CROSS_BOX_ORIGIN_NORMALIZATION_SQL } from './cross-box-origin-schema';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export { SERVER_SCHEMA_SQL } from './server-schema';
+export type { SqlDatabase } from './sql-database-port';
+export type { SqlParameter, SqlStatement } from './types/sql-database.types';

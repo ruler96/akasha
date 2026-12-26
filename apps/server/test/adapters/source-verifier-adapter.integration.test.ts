@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from '../client';
 import { queryBrain } from './brain';
 import { primaryOwner } from '../owners';
-import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
+import { sourceVerifierUnder } from './source-verifier-under';
 import { verifierKeyOf } from '../../src/verifier-key';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
 
@@ -23,7 +23,7 @@ type Registration = { sourceId: string; divergences: string[] };
 
 describe('Jev verifier through the worker', () => {
   it('reads the Jev decision through the outbound fetch', async () => {
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
       clock: systemClock,

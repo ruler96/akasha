@@ -1,35 +1,5 @@
 [
   {
-    "file": "apps/server/scripts/cutover-rehearse-command.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "apps/server/scripts/cutover-rehearse-report.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 5
-  },
-  {
-    "file": "apps/server/scripts/invite-command.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 1
-  },
-  {
-    "file": "apps/server/scripts/local-origin.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "apps/server/scripts/types/script-ports.types.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/adapters/account-capability.ts",
     "rule": "adapter-dependency",
     "owner": "T",
@@ -45,7 +15,7 @@
     "file": "apps/server/src/adapters/connection-capability.ts",
     "rule": "adapter-dependency",
     "owner": "T",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/src/adapters/connection-capability.ts",
@@ -135,48 +105,6 @@
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "adapter-barrel-import",
     "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/cutover-rehearse-report.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
-  },
-  {
-    "file": "apps/server/test/invite-command.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/local-origin.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/index.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 3
-  },
-  {
-    "file": "libs/core/src/sql-database.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 7
-  },
-  {
-    "file": "libs/core/src/sql-database.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/types/sql-database.types.ts",
-    "rule": "database-access",
-    "owner": "R",
     "count": 1
   }
 ]

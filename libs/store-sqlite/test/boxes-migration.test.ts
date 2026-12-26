@@ -8,8 +8,7 @@ import {
   sensitivitiesAllowedFor,
   Sensitivity,
   TermMatch,
-  type SqlDatabase,
-  type SqlStatement,
+  timelineFactStatusesOf,
 } from '@akasha/core';
 import { BOXES_SCHEMA_SQL } from '../src/boxes-schema';
 import { GRAPH_SCHEMA_SQL } from '../src/graph-schema';
@@ -18,6 +17,8 @@ import { SERVER_SCHEMA_SQL } from '../src/server-schema';
 import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
 import { roleTimelineStatement } from '../src/role-statements';
 import { visibleBoxesStatement } from '../src/boxes';
+import type { SqlDatabase } from '../src/sql-database-port';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { sqlLexicalIndex } from '../src';
 
 type Row = Record<string, unknown>;
@@ -162,6 +163,7 @@ describe('migrating a database in the previous shape to boxes', () => {
     const chain = rows({ database, sql: 'SELECT id, superseded_by AS supersededBy, valid_to AS validTo FROM facts ORDER BY id' });
     expect(chain.filter((fact) => fact.supersededBy !== null)).toHaveLength(3);
     const timeline = roleTimelineStatement({
+      factStatuses: timelineFactStatusesOf(),
       boxScope: boxScopeOf({ scope: { role: AgentRole.Owner, allowedBoxes: null } }),
       entityId: 1,
       limit: LIMIT,
