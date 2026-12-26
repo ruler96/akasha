@@ -1,5 +1,5 @@
 import type { UnifiedEntityName, AttachEntityNameRequest, EntityAliasMatch } from './types/unified-entity-repository.types';
-import type { GrantScope } from './types/boxes.types';
+import type { BoxScope } from './types/boxes.types';
 import type { MergeOrigin, ReviewState } from './graph-enums';
 import type { WriteOperation } from './types/unit-of-work.types';
 
@@ -12,13 +12,13 @@ type UnifiedMergeRequest = {
 };
 
 export type UnifiedEntityRepository = {
-  visibleNamesOf({ grant, entityId }: { grant: GrantScope; entityId: number }): Promise<UnifiedEntityName[]>;
-  visibleNamesByNormalizedName({ grant, normalizedName }: { grant: GrantScope; normalizedName: string }): Promise<UnifiedEntityName[]>;
+  visibleNamesOf({ boxScope, entityId }: { boxScope: BoxScope; entityId: number }): Promise<UnifiedEntityName[]>;
+  visibleNamesByNormalizedName({ boxScope, normalizedName }: { boxScope: BoxScope; normalizedName: string }): Promise<UnifiedEntityName[]>;
   visibleAliasMatchesByNormalizedAlias({
-    grant,
+    boxScope,
     normalizedAlias,
   }: {
-    grant: GrantScope;
+    boxScope: BoxScope;
     normalizedAlias: string;
   }): Promise<EntityAliasMatch[]>;
   attachNameOperation(request: AttachEntityNameRequest): WriteOperation;

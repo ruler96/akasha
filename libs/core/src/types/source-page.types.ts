@@ -9,7 +9,7 @@ export type SourcePart = {
   nextSourceId: string | null;
 };
 
-export type SourceDetails = Omit<ReadableSourceRow, 'text' | 'injectionSuspected' | 'partOfSourceId' | 'partIndex'> & {
+type SourceDetails = Omit<ReadableSourceRow, 'text' | 'injectionSuspected' | 'partOfSourceId' | 'partIndex'> & {
   injectionSuspected: boolean;
   part: SourcePart | null;
 };
@@ -31,3 +31,5 @@ export type SourceReading = Pick<
   PassageSelection;
 
 export type SourceReadingEntry = { sourceId: string; reading: SourceReading | null };
+
+export type ReadableSource = { source: SourceDetails; media: SourceMediaRow[]; fullText: string };

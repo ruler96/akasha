@@ -10,6 +10,7 @@ import {
   type BoxRecord,
   type ChainSource,
   newEdgeReviewOf,
+  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -78,7 +79,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
 
   async function locate({ requested, isReference }: { requested: string; isReference: boolean }): Promise<Located[]> {
     return context.sourceMoveRepository.movableSources({
-      scope,
+      boxScope: boxScopeOf({ scope }),
       sourceId: isReference ? null : requested,
       externalReference: isReference ? requested : null,
     });
@@ -127,7 +128,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ sourceIds, externalReferences, toBox }) => {
-      const boxes = await boxRepository.visibleBoxes({ scope });
+      const boxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
       const target = boxes.find((box) => box.slug === toBox);
       if (target === undefined) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       if (target.archivedAt !== null) return errorResult({ message: ARCHIVED_TARGET_MESSAGE });

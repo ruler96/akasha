@@ -201,6 +201,27 @@ describe('deep import adapters only rule', () => {
     expect(compositionRootsOf({ manifests, wranglerConfigs: [], sourceFiles })).toEqual(['apps/planted/src/worker.ts']);
   });
 
+  it('finds the setup files and global setup of a vitest config, relative to its directory', () => {
+    const sourceFiles = [
+      {
+        file: 'tools/e2e/vitest.config.ts',
+        text: "export default defineConfig({ test: { setupFiles: ['./src/e2e-ports.ts'], globalSetup: './src/global-setup.ts' } });",
+      },
+    ];
+    expect(compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles })).toEqual([
+      'tools/e2e/src/e2e-ports.ts',
+      'tools/e2e/src/global-setup.ts',
+    ]);
+  });
+
+  it('lets a vitest setup file import an adapter, and not a sibling that is not a root', () => {
+    const sourceFiles = [{ file: 'tools/e2e/vitest.config.ts', text: "defineConfig({ test: { setupFiles: ['./src/e2e-ports.ts'] } });" }];
+    const compositionRoots = compositionRootsOf({ manifests: [], wranglerConfigs: [], sourceFiles });
+    const text = "import { wranglerDirectoryInspectionOf } from './adapters/wrangler-directory-inspection';";
+    expect(adapterFolderImportViolationsOf({ file: 'tools/e2e/src/e2e-ports.ts', text, compositionRoots })).toEqual([]);
+    expect(adapterFolderImportViolationsOf({ file: 'tools/e2e/src/server.ts', text, compositionRoots }).length).toBe(1);
+  });
+
   it('ignores a property named entryPoints that is not an array of entries', () => {
     const manifests = [{ file: 'apps/planted/package.json', text: '{}' }];
     const sourceFiles = [{ file: 'apps/planted/build.ts', text: "configure({ entryPoints: planted, label: 'src/worker.ts' });" }];
@@ -1247,6 +1268,15 @@ describe('user-facing text in the command line', () => {
     );
   });
 
+  it('does not count an SQL statement literal as user text, and still counts prose that starts with a capital', () => {
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/adapters/observability-adapter.ts', text: "const sql = 'SELECT * FROM spans';" }),
+    ).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/setup-command.ts', text: "const label = 'Select a box to continue';" }).length).toBe(
+      1,
+    );
+  });
+
   it('allows machine tokens, identifiers and catalogue lookups', () => {
     expect(
       userTextViolationsOf({ file: 'tools/cli/src/setup-command.ts', text: "const flag = '--dry-run'; const type = 'string';" }),
@@ -1824,6 +1854,13 @@ describe('adapter folder import rule', () => {
     ).toBe(1);
   });
 
+  it('flags a types file of an adapters folder imported from business code', () => {
+    const text = "import type { OwnerRow } from './adapters/types/d1-directory-store.types';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
   it('flags a module of an adapters folder imported from a library', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
     expect(
@@ -2386,6 +2423,7 @@ describe('adapter placement rule', () => {
 
   it('allows an adapter-named file inside an adapters folder, and its unit test', () => {
     expect(adapterPlacementViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts' })).toEqual([]);
+    expect(adapterPlacementViolationsOf({ file: 'apps/server/src/adapters/types/planted-adapter.types.ts' })).toEqual([]);
     expect(adapterPlacementViolationsOf({ file: 'apps/server/test/adapters/planted-adapter.test.ts' })).toEqual([]);
   });
 
@@ -2867,6 +2905,22 @@ describe('type file rule', () => {
       text: 'export type Planted = { id: string };',
     });
     expect(violations).toEqual([]);
+  });
+
+  it('accepts a types file in the types folder of an adapters folder', () => {
+    const violations = typeFileViolationsOf({
+      file: 'apps/server/src/adapters/types/d1-directory-store.types.ts',
+      text: 'export type OwnerRow = { id: string };',
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a types file loose in an adapters folder', () => {
+    const violations = typeFileViolationsOf({
+      file: 'apps/server/src/adapters/d1-directory-store.types.ts',
+      text: 'export type OwnerRow = { id: string };',
+    });
+    expect(violations.length).toBe(1);
   });
 
   it('flags a types file outside a types folder', () => {
@@ -3587,15 +3641,15 @@ describe('database access rule', () => {
     expect(violationsOf({ text: 'const storage = object.storage.sql;' })).toEqual([
       { file: FILE, rule: 'database-access', detail: '.storage.sql' },
     ]);
-    expect(violationsOf({ text: 'const statement = database.prepare(query);' })).toEqual([
-      { file: FILE, rule: 'database-access', detail: '.prepare(' },
-    ]);
+  });
+
+  it('does not count a prepare call as database access', () => {
+    expect(violationsOf({ text: 'const statement = ports.prepare(query);' })).toEqual([]);
   });
 
   it('lets a composition root name the binding type but not query', () => {
     expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const database: D1Database = env.DB;' })).toEqual([]);
     expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: "const sql = 'SELECT 1';" }).length).toBe(1);
-    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const statement = database.prepare(query);' }).length).toBe(1);
   });
 
   it('exempts adapter folders and libs adapter packages', () => {
@@ -3614,5 +3668,30 @@ describe('database access rule', () => {
   it('ignores imports and ordinary words', () => {
     expect(violationsOf({ text: "import type { SqlDatabase } from '@akasha/core';" })).toEqual([]);
     expect(violationsOf({ text: "const label = 'Select a box';" })).toEqual([]);
+  });
+});
+
+describe('composition root wiring', () => {
+  const ROOT_FILE = 'tools/planted/src/ports.ts';
+  const ADAPTER_IMPORT = "import { wranglerOf } from './adapters/wrangler';";
+
+  it('does not count a root function that only returns adapter factory calls and parameters', () => {
+    const text = `${ADAPTER_IMPORT}\nexport function portsOf({ directory }: { directory: string }) {\n  return { inspection: wranglerOf({ directory }), directory };\n}\n`;
+    expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] })).toEqual([]);
+  });
+
+  it('does not count an arrow root that only returns adapter factory calls', () => {
+    const text = `${ADAPTER_IMPORT}\nexport const portsOf = ({ directory }: { directory: string }) => ({ inspection: wranglerOf({ directory }) });\n`;
+    expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] })).toEqual([]);
+  });
+
+  it('counts a root function with a branch as domain logic', () => {
+    const text = `${ADAPTER_IMPORT}\nexport function portsOf({ directory }: { directory: string }) {\n  if (directory === '') return {};\n  return { inspection: wranglerOf({ directory }) };\n}\n`;
+    expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] }).length).toBe(1);
+  });
+
+  it('counts a root function that calls a business function as domain logic', () => {
+    const text = `${ADAPTER_IMPORT}\nexport function portsOf({ directory }: { directory: string }) {\n  return { total: calculateTotal({ directory }) };\n}\n`;
+    expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] }).length).toBe(1);
   });
 });
