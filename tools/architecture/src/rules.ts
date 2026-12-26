@@ -2,10 +2,10 @@ import { basename, dirname, extname, join, normalize, posix } from 'node:path';
 import ts from 'typescript-ast';
 import { parse as parseToml } from 'smol-toml';
 import {
-  ExternalProcessor,
   REGISTERED_ADAPTER_FILES,
   REGISTERED_PROCESSOR_BINDINGS,
   REGISTERED_PROCESSOR_HOSTS,
+  REGISTERED_PROCESSOR_NAMES,
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
 import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
@@ -1742,7 +1742,7 @@ const MEDIA_TOOL_TOKENS: string[] = ['ffmpeg', 'ffprobe', 'pdfinfo', 'pdftoppm',
 
 const PROVIDER_TOKENS: string[] = ['jev', 'typesafe', 'openrouter', 'qwen', 'whisper', 'workers ai', 'cloudflare ai'];
 
-const VENDOR_NAMES: string[] = [...Object.values(ExternalProcessor), ...VENDOR_TOKENS, ...PROVIDER_TOKENS].map((name) =>
+const VENDOR_NAMES: string[] = [...REGISTERED_PROCESSOR_NAMES, ...VENDOR_TOKENS, ...PROVIDER_TOKENS].map((name) =>
   normalizedNameOf({ text: name }),
 );
 
