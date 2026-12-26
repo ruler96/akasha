@@ -8,8 +8,8 @@ import {
   type ChunkJudgmentKey,
   type EdgeOriginRequest,
   type EdgeOriginRetirementRequest,
-  type SqlStatement,
 } from '@akasha/core';
+import type { SqlStatement } from './types/sql-database.types';
 import { edgeEndpointsOperand } from './graph-statements';
 
 export function insertChunkJudgmentStatement(judgment: ChunkJudgment): SqlStatement {

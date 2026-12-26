@@ -1,5 +1,3 @@
-import type { SqlDatabase, SqlStatement } from '@akasha/core';
-
 function preparedOf({ directory, statement }: { directory: D1Database; statement: SqlStatement }): D1PreparedStatement {
   return directory.prepare(statement.sql).bind(...statement.params);
 }
@@ -21,3 +19,4 @@ export function d1SqlDatabaseOf({ directory }: { directory: D1Database }): SqlDa
     },
   };
 }
+import type { SqlDatabase, SqlStatement } from '@akasha/store-sqlite';

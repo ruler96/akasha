@@ -1,4 +1,4 @@
-import type { SqlParameter } from '@akasha/core';
+import type { SqlParameter } from '@akasha/store-sqlite';
 import type { RowsRequest, RowsBrain } from './types/rows-route.types';
 
 const ROWS_ROUTE = '/e2e/rows';

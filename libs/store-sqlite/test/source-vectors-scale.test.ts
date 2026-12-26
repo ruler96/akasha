@@ -11,13 +11,13 @@ import {
   EmbedOutcomeKind,
   type Clock,
   type Embedder,
-  type SqlDatabase,
-  type SqlStatement,
   boxScopeOf,
 } from '@akasha/core';
 import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
 import { CAREER_BOX, boxIdBySlug, seedBoxes } from './search-fixtures';
 import { NOW, scopeOf } from './search-fixtures';
+import type { SqlDatabase } from '../src/sql-database-port';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const FIXED_CLOCK_MILLISECONDS = Date.UTC(2026, 11, 21, 12);

@@ -1,3 +1,4 @@
+import type { SqlParameter, SqlStatement } from '../../src/types/sql-database.types';
 import {
   CommitmentStatus,
   DATABASE_FALSE,
@@ -24,8 +25,6 @@ import {
   type ProposedFact,
   type ProposedRelationship,
   type Sensitivity,
-  type SqlParameter,
-  type SqlStatement,
 } from '@akasha/core';
 
 type FrozenEntityRequest = { name: string; aliases: string[] };

@@ -1,5 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Environment, Pause } from '@akasha/core';
+import { type Clock, type Environment, type Pause } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import type { HttpFetch } from '../http-port';
 
 export function httpFetchOf(): HttpFetch {
@@ -17,4 +18,8 @@ export function environmentOf(): Environment {
       return value === undefined ? null : value;
     },
   };
+}
+
+export function clockOf(): Clock {
+  return systemClock;
 }
