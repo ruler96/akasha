@@ -54,6 +54,7 @@ export type FileSystem = {
   makeTemporaryDirectory: ({ parent, prefix }: { parent: string; prefix: string }) => Promise<string>;
   temporaryParent: () => string;
   listNames: ({ path }: { path: string }) => Promise<string[]>;
+  listNamesIfPresent: ({ path }: { path: string }) => Promise<string[] | null>;
   entriesOf: ({ path }: { path: string }) => Promise<FileEntry[]>;
   digestOf: ({ path, algorithm }: { path: string; algorithm: DigestAlgorithm }) => Promise<string>;
   remove: ({ path }: { path: string }) => Promise<void>;

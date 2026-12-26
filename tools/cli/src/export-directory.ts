@@ -11,8 +11,9 @@ import type { Manifest } from './types/export-directory.types';
 const MANIFEST_INDENT = 2;
 
 async function isNonEmptyDirectory({ directory, fileSystem }: { directory: string; fileSystem: FileSystem }): Promise<boolean> {
-  if (!(await fileSystem.existsOf({ path: directory }))) return false;
-  return (await fileSystem.listNames({ path: directory })).length > 0;
+  const names = await fileSystem.listNamesIfPresent({ path: directory });
+  if (names === null) return false;
+  return names.length > 0;
 }
 
 export async function assertWritable({

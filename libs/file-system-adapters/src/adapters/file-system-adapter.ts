@@ -131,6 +131,7 @@ export function nodeFileSystemOf(): FileSystem {
     makeTemporaryDirectory: ({ parent, prefix }) => mkdtemp(join(parent, prefix)),
     temporaryParent: () => tmpdir(),
     listNames: ({ path }) => readdir(path),
+    listNamesIfPresent: ({ path }) => presentOrNull({ read: () => readdir(path) }),
     entriesOf: async ({ path }) =>
       (await readdir(path, { withFileTypes: true })).map((entry) => ({
         name: entry.name,

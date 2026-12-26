@@ -125,6 +125,15 @@ export function describeFileSystemContract({
       expect((await fileSystem.statOf({ path })).modifiedMilliseconds).toBe(EARLIER_MILLISECONDS);
     });
 
+    it('answers null for the names of a missing directory and the names of a present one', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const directory = `${root}/maybe`;
+      expect(await fileSystem.listNamesIfPresent({ path: directory })).toBeNull();
+      await fileSystem.makeDirectory({ path: directory, mode: null });
+      await writeOf({ fileSystem, path: `${directory}/x.txt`, text: TEXT, disposition: WriteDisposition.Truncate });
+      expect(await fileSystem.listNamesIfPresent({ path: directory })).toEqual(['x.txt']);
+    });
+
     it('reports the size and the modified time, and sets the modified time', async () => {
       const { fileSystem, root } = await createWorkspace();
       const path = `${root}/stamp.txt`;

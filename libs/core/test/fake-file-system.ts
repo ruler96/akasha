@@ -154,6 +154,10 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
       requireDirectory({ directories, path });
       return childrenOf({ path }).map((entry) => baseNameOf({ path: entry }));
     },
+    listNamesIfPresent: async ({ path }) => {
+      if (!directories.has(path)) return null;
+      return childrenOf({ path }).map((entry) => baseNameOf({ path: entry }));
+    },
     entriesOf: async ({ path }): Promise<FileEntry[]> => {
       requireDirectory({ directories, path });
       return childrenOf({ path }).map((entry) => ({ name: baseNameOf({ path: entry }), kind: kindOfEntry({ entry, files }) }));
