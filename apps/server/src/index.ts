@@ -53,8 +53,9 @@ import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
 import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
-import { brainRouterOf } from './adapters/object-stubs-adapter';
-import { mediaPreparationPortOf } from './adapters/media-preparation-adapter';
+import { brainRouterOf, preparationRequesterOf } from './adapters/object-stubs-adapter';
+import { containerPreparationPort, unavailablePreparationOf } from './media-preparation-container';
+import type { MediaPreparationPort } from './media-preparation-port';
 import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import { type ServerPorts } from './types/server-ports.types';
@@ -83,7 +84,8 @@ import { MediaPreparationCore } from './media-preparation-core';
 import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
 import { unavailableResponseOf, withHardenedHeaders } from './responses';
-import { embedderOf } from './adapters/embedder-adapter';
+import { embeddingModelOf } from './adapters/embedder-adapter';
+import { embedderOf } from './source-embedder';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
 import { htmlTextPortOf } from './adapters/html-text-adapter';
@@ -98,7 +100,8 @@ import type { OwnerStorageWriter } from './types/index.types';
 
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { htmlTextPortOf } from './adapters/html-text-adapter';
-export { embedderOf } from './adapters/embedder-adapter';
+export { embedderOf } from './source-embedder';
+export { embeddingModelOf } from './adapters/embedder-adapter';
 export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
@@ -124,6 +127,11 @@ export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
 
 export function sqlErrorCauseExposedOf({ env }: { env: Cloudflare.Env }): () => boolean {
   return () => env.EXPOSE_SQL_ERROR_CAUSE === SQL_ERROR_CAUSE_ENABLED_VALUE;
+}
+
+function mediaPreparationPortOf({ namespace }: { namespace: Cloudflare.Env['MEDIA_PREPARER'] }): MediaPreparationPort {
+  if (namespace === undefined) return unavailablePreparationOf();
+  return containerPreparationPort({ requester: preparationRequesterOf({ namespace }) });
 }
 
 export function brainDependenciesOf({
@@ -175,7 +183,10 @@ export function brainDependenciesOf({
     digest: serverRecordDigest,
     pause: systemPause,
     sourceVerifier,
-    sourceEmbedder: withEmbeddingSpendCap({ embedder: embedderOf({ ai: env.AI }), spend: embeddingSpend }),
+    sourceEmbedder: withEmbeddingSpendCap({
+      embedder: embedderOf({ embeddingModel: embeddingModelOf({ ai: env.AI }) }),
+      spend: embeddingSpend,
+    }),
     embeddingSpend,
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),

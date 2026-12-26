@@ -25,13 +25,13 @@ describe('the preparation container stub', () => {
     const instance = { ownerId: 'owner-one', sha256: 'b'.repeat(64) };
     const upload = await requester.send({
       instance,
-      url: 'http://container/input?offset=0&mime=video%2Fmp4',
+      path: '/input?offset=0&mime=video%2Fmp4',
       method: HttpMethod.Put,
       body: new Uint8Array(3).buffer,
     });
     expect(await upload.json()).toEqual({ receivedBytes: 3 });
-    await requester.send({ instance, url: 'http://container/start', method: HttpMethod.Post });
-    const status = await requester.send({ instance, url: 'http://container/status', method: HttpMethod.Get });
+    await requester.send({ instance, path: '/start', method: HttpMethod.Post });
+    const status = await requester.send({ instance, path: '/status', method: HttpMethod.Get });
     expect(status.status).toBe(404);
     expect(names).toEqual(Array.from({ length: 3 }, () => `owner-one:${'b'.repeat(64)}`));
     expect(requests).toEqual([

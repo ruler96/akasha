@@ -1,7 +1,7 @@
 import { EmbedOutcomeKind, ProviderFailureKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_EMBEDDING_DIMENSION } from '../src/constants';
-import { embedderOf } from '../src/index';
+import { embedderOf, embeddingModelOf } from '../src/index';
 
 const TEXTS = ['primeiro trecho', 'segundo trecho'];
 
@@ -22,7 +22,7 @@ function aiFailingWith({ message }: { message: string }): Ai {
 }
 
 async function outcomeOf({ ai }: { ai: Ai }): Promise<unknown> {
-  return embedderOf({ ai }).embed({ texts: TEXTS });
+  return embedderOf({ embeddingModel: embeddingModelOf({ ai }) }).embed({ texts: TEXTS });
 }
 
 describe('workers ai embedder', () => {

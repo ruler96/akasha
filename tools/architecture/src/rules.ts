@@ -48,6 +48,7 @@ export enum Rule {
   McpSdkIsolation = 'mcp-sdk-isolation',
   VendorVocabulary = 'vendor-vocabulary',
   AdapterDependency = 'adapter-dependency',
+  AdapterClassification = 'adapter-classification',
   Environment = 'environment',
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
@@ -2593,6 +2594,7 @@ export function checkRepository({ root }: { root: string }): Report {
       .flatMap(({ file, text }) => [
         ...vendorVocabularyViolationsOf({ file, text, adapterDirectories }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
+        ...adapterClassificationViolationsOf({ file, text }),
       ]),
     ...sources.flatMap(({ file, text }) => [
       ...hostViolationsOf({ file, text }),
@@ -2788,6 +2790,9 @@ const NON_WORD_PATTERN = /[^A-Za-z0-9]+/;
 const ARCHITECTURE_DIRECTORY_PREFIX = 'tools/architecture/';
 const VENDOR_VOCABULARY_DETAIL = 'vendor vocabulary outside an adapters folder';
 const CONSTANTS_MODULE_PATTERN = /(^|\/)constants(\.ts)?$/;
+const CLASSIFICATION_PATTERN_NAME = /_PATTERN$/;
+const CLASSIFIED_ERROR_NAME = /^(Transient\w*|QuotaExhausted|\w*Gone)Error$/;
+const ADAPTER_CLASSIFICATION_DETAIL = 'adapter classifies a failure: return the raw status or message and let the caller classify it';
 const ADAPTER_DEPENDENCY_DETAIL = 'adapter imports a use case or service at runtime: import types and constants only';
 
 function wordsOf({ text }: { text: string }): string[] {
@@ -2938,6 +2943,22 @@ function exportedConstantNamesOf({ statement }: { statement: ts.Statement }): st
       !ts.isFunctionExpression(declaration.initializer);
     return ts.isIdentifier(declaration.name) && isValue ? [declaration.name.text] : [];
   });
+}
+
+export function adapterClassificationViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
+  const sourceFile = sourceOf({ file, text });
+  const body = sourceFile.statements.filter((statement) => !ts.isImportDeclaration(statement));
+  const nodes = body.flatMap((statement) => [statement, ...descendantsOf({ node: statement })]);
+  const patternUses = nodes.filter((node) => ts.isIdentifier(node) && CLASSIFICATION_PATTERN_NAME.test(node.text));
+  const classifiedErrors = nodes.filter(
+    (node) => ts.isNewExpression(node) && ts.isIdentifier(node.expression) && CLASSIFIED_ERROR_NAME.test(node.expression.text),
+  );
+  return [...patternUses, ...classifiedErrors].map(() => ({
+    file,
+    rule: Rule.AdapterClassification,
+    detail: ADAPTER_CLASSIFICATION_DETAIL,
+  }));
 }
 
 export function adapterDependencyViolationsOf({

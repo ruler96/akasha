@@ -1,7 +1,8 @@
 import { Sensitivity, VerificationVerdictStatus, type VerificationDecision, type Verifier } from '@akasha/core';
 import index, { brainDependenciesOf, htmlTextPortOf, sqlErrorCauseExposedOf } from '../src/index';
-import { mediaPreparationPortOf } from '../src/adapters/media-preparation-adapter';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
+import { preparationRequesterOf } from '../src/adapters/object-stubs-adapter';
+import { containerPreparationPort, unavailablePreparationOf } from '../src/media-preparation-container';
 import { DurableBrainStore } from '../src/adapters/durable-brain-store';
 import { BrainCore } from '../src/brain-core';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
@@ -11,6 +12,11 @@ import type { SqlParameter } from '@akasha/store-sqlite';
 import type { E2eEnv } from './types/worker.types';
 
 export * from '../src/index';
+
+function preparationPortOf({ namespace }: { namespace: E2eEnv['MEDIA_PREPARER'] }) {
+  if (namespace === undefined) return unavailablePreparationOf();
+  return containerPreparationPort({ requester: preparationRequesterOf({ namespace }) });
+}
 
 const CLEAN_DECISION: VerificationDecision = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
 
@@ -33,7 +39,7 @@ export class BrainStore extends DurableBrainStore {
             mediaAlarm: {
               extractor: markerTextExtractorOf(),
               htmlText: htmlTextPortOf(),
-              port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),
+              port: preparationPortOf({ namespace: env.MEDIA_PREPARER }),
             },
             sourceEmbedder: HASHING_EMBEDDER,
             sourceVerifier: cleanVerifier,

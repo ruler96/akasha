@@ -1,8 +1,56 @@
 [
   {
+    "file": "apps/server/src/adapters/extractor-adapter.ts",
+    "rule": "adapter-classification",
+    "owner": "T",
+    "count": 5
+  },
+  {
+    "file": "apps/server/src/adapters/html-text-adapter.ts",
+    "rule": "adapter-classification",
+    "owner": "T",
+    "count": 6
+  },
+  {
     "file": "apps/server/src/adapters/object-stubs-adapter.ts",
     "rule": "adapter-dependency",
     "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "libs/client/src/adapters/media-transfer-adapter.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/image-converters.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 4
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-tool.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 4
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/zip-archive.ts",
+    "rule": "adapter-classification",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "tools/benchmark/src/adapters/env.ts",
+    "rule": "adapter-classification",
+    "owner": "N",
     "count": 1
   }
 ]

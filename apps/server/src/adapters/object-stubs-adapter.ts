@@ -20,9 +20,12 @@ export function brainRouterOf({ env }: { env: Cloudflare.Env }): BrainRouter {
   return ({ ownerId }) => brainStubOf({ namespace, ownerId });
 }
 
+export const MEDIA_PREPARATION_CONTAINER_ORIGIN = 'http://container';
+
 export function preparationRequesterOf({ namespace }: { namespace: PreparationNamespace }): PreparationRequester {
   return {
-    send: ({ instance, url, method, body, headers }) => preparationStubOf({ namespace, instance }).fetch(url, { method, body, headers }),
+    send: ({ instance, path, method, body, headers }) =>
+      preparationStubOf({ namespace, instance }).fetch(`${MEDIA_PREPARATION_CONTAINER_ORIGIN}${path}`, { method, body, headers }),
   };
 }
 
