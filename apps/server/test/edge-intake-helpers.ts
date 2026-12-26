@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
 import { edgeExtractionIdentityOf } from '../src/index';
 import {
@@ -32,6 +33,7 @@ const INTAKE_MODEL = 'test-model';
 
 function roleContextOf({ repositories }: { repositories: TestRepositories }): RoleContext {
   return {
+    digest: fakeRecordDigest,
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'edge-trigger-test-client',
     ...repositories,

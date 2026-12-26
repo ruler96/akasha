@@ -76,7 +76,7 @@ import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from '
 import { z } from 'zod';
 import { fakePause } from '@akasha/core/test-support';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { fakeRecordDigest } from './fake-record-digest';
 import { testRandom } from './system-random';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -913,7 +913,7 @@ describe('media jobs survive export and restore', () => {
     const restoreBatches = await restoreBatchesOf({
       records: z.array(restoreRecordSchema).parse(exported),
       maxRecords: RESTORE_BATCH_SIZE,
-      digest: serverRecordDigest,
+      digest: fakeRecordDigest,
     });
     await restoreBatches.reduce(async (previous, batch, index) => {
       await previous;
@@ -1289,7 +1289,7 @@ describe('held extracted text in an open box', () => {
     const restoreBatches = await restoreBatchesOf({
       records: z.array(restoreRecordSchema).parse(exported),
       maxRecords: RESTORE_BATCH_SIZE,
-      digest: serverRecordDigest,
+      digest: fakeRecordDigest,
     });
     await restoreBatches.reduce(async (previous, batch, index) => {
       await previous;

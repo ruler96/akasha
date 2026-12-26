@@ -52,6 +52,7 @@ import {
   type VectorIndex,
   type UnitOfWork,
   type UserLocale,
+  type RecordDigestPort,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -106,6 +107,7 @@ export type RoleContext = {
   edgeTotalSpendCapUsd: number;
   spendLedger: SpendLedger;
   random: Random;
+  digest: RecordDigestPort;
   clock: Clock;
   userLocale: UserLocale;
   ownerTimeZone: OwnerTimeZone;

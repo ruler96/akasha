@@ -6,12 +6,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/e2e/scenarios.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 10
-  },
-  {
     "file": "apps/server/scripts/cutover-rehearse-command.ts",
     "rule": "database-access",
     "owner": "R",
@@ -126,24 +120,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/accept-facts.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 6
-  },
-  {
-    "file": "apps/server/test/audit.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 7
-  },
-  {
-    "file": "apps/server/test/box-privacy.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 12
-  },
-  {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "adapter-barrel-import",
     "owner": "T",
@@ -154,36 +130,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 3
-  },
-  {
-    "file": "apps/server/test/edge-backlog-tool.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 4
-  },
-  {
-    "file": "apps/server/test/edge-intake-trigger.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/edge-source-reader.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
-  },
-  {
-    "file": "apps/server/test/entities.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 41
-  },
-  {
-    "file": "apps/server/test/handoff-attachments.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 5
   },
   {
     "file": "apps/server/test/invite-command.test.ts",
@@ -198,42 +144,6 @@
     "count": 2
   },
   {
-    "file": "apps/server/test/media-alarm.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/not-imported.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
-  },
-  {
-    "file": "apps/server/test/owner-deletion.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 22
-  },
-  {
-    "file": "apps/server/test/owner-tools.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
-  },
-  {
-    "file": "apps/server/test/refresh-reuse.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 5
-  },
-  {
-    "file": "apps/server/test/rows-route.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
     "file": "libs/core/src/index.ts",
     "rule": "database-access",
     "owner": "R",
@@ -243,7 +153,7 @@
     "file": "libs/core/src/sql-database.ts",
     "rule": "database-access",
     "owner": "R",
-    "count": 10
+    "count": 7
   },
   {
     "file": "libs/core/src/sql-database.ts",

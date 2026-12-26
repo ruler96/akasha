@@ -21,7 +21,7 @@ import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import type { PreviousShapePort } from './previous-shape-port';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { fakeRecordDigest } from './fake-record-digest';
 import v1ExportFixture from './fixtures/v1-export-marta.json';
 import { z } from 'zod';
 
@@ -132,7 +132,7 @@ async function tokenOf({ owner }: { owner: TestOwner }): Promise<string> {
 
 async function restoreInto({ token, exported }: { token: string; exported: ExportedRecord[] }): Promise<void> {
   const records = z.array(restoreRecordSchema).parse(exported);
-  const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
+  const batches = await restoreBatchesOf({ records, digest: fakeRecordDigest });
   await batches.reduce<Promise<void>>(async (previous, batch, index) => {
     await previous;
     const response = await callTool({
@@ -214,7 +214,7 @@ describe('cutover: a headerless v1 export of the old brain restores to the same 
 
     const restored = await createOwner();
     const targetToken = await tokenOf({ owner: restored });
-    const batches = await restoreBatchesOf({ records: z.array(restoreLegacyRecordSchema).parse(legacy), digest: serverRecordDigest });
+    const batches = await restoreBatchesOf({ records: z.array(restoreLegacyRecordSchema).parse(legacy), digest: fakeRecordDigest });
     await batches.reduce<Promise<void>>(async (previous, batch, index) => {
       await previous;
       const response = await callTool({
@@ -256,7 +256,7 @@ describe('cutover: a format 1 export restores a record above one request in part
         );
       const restored = await createOwner();
       const targetToken = await tokenOf({ owner: restored });
-      const batches = await restoreBatchesOf({ records: legacy, digest: serverRecordDigest });
+      const batches = await restoreBatchesOf({ records: legacy, digest: fakeRecordDigest });
       expect(batches.flat().some((record) => 'textPart' in record)).toBe(true);
       await batches.reduce<Promise<void>>(async (previous, batch, index) => {
         await previous;

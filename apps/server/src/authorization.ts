@@ -10,6 +10,7 @@ import {
   type OAuthAuthRequest,
   type OAuthProviderPort,
   type Random,
+  type RecordDigestPort,
   instantOf,
 } from '@akasha/core';
 import { z } from 'zod';
@@ -24,7 +25,6 @@ import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmati
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { sha256Hex } from './sha256-hex';
 import { type TokenProps } from './types/token-props.types';
 import { type ServerPorts } from './types/server-ports.types';
 import { utf8OfBase64Url } from './base64-url';
@@ -57,6 +57,7 @@ type AuthorizationContext = {
   authRequest: OAuthAuthRequest;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
 };
 
 function isValidRequest({ request, resource }: { request: OAuthAuthRequest; resource: string }): boolean {
@@ -77,13 +78,15 @@ function bindingOf({
   authRequest,
   role,
   confirmedHost,
+  digest,
 }: {
   authRequest: OAuthAuthRequest;
   role: AgentRole;
   confirmedHost: string | undefined;
+  digest: RecordDigestPort;
 }): Promise<string> {
   const { clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope } = authRequest;
-  return sha256Hex({
+  return digest.digestOf({
     text: JSON.stringify([clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope, role, confirmedHost]),
   });
 }
@@ -151,7 +154,7 @@ ${hostConfirmation}
   });
 }
 
-async function respondWithOptions({ request, ports, oauth, authRequest, clock }: AuthorizationContext): Promise<Response> {
+async function respondWithOptions({ request, ports, oauth, authRequest, clock, digest }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const isConfirmed = await isRedirectConfirmed({
@@ -167,7 +170,7 @@ async function respondWithOptions({ request, ports, oauth, authRequest, clock }:
     challenge: options.challenge,
     details: {
       kind: ChallengeKind.Authentication,
-      binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
+      binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost, digest }),
       ownerId: null,
       displayName: null,
     },
@@ -177,7 +180,7 @@ async function respondWithOptions({ request, ports, oauth, authRequest, clock }:
 }
 
 // NB ADR 0007: the sign-in challenge is single use and bound to this exact authorization request, the chosen role and the typed redirect host, so an assertion for one request, role or host cannot complete another.
-async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: AuthorizationContext): Promise<Response> {
+async function respondWithSignIn({ request, ports, oauth, authRequest, clock, digest }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: SIGN_IN_BODY_SCHEMA });
   if (body === null) return refusal();
   const isConfirmed = await isRedirectConfirmed({
@@ -193,7 +196,7 @@ async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: 
     store: ports.stores.challenges,
     challenge,
     kind: ChallengeKind.Authentication,
-    binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
+    binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost, digest }),
     clock,
   });
   if (record === null) return refusal();
@@ -261,6 +264,7 @@ export async function handleAuthorization({
   resource,
   clock,
   random,
+  digest,
 }: {
   request: Request;
   ports: ServerPorts;
@@ -268,12 +272,13 @@ export async function handleAuthorization({
   resource: string;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
 }): Promise<Response> {
   const rejection = await admitRequest({ request, ports });
   if (rejection !== null) return rejection;
   try {
     const authRequest = await oauth.parseAuthRequest({ request: parsableRequestOf({ request }) });
-    return await respondToRequest({ request, ports, oauth, authRequest, resource, clock, random });
+    return await respondToRequest({ request, ports, oauth, authRequest, resource, clock, random, digest });
   } catch (error) {
     if (!(error instanceof OAuthPortError)) throw error;
     if (error.redirectTo !== null) return Response.redirect(error.redirectTo, HttpStatus.Redirect);

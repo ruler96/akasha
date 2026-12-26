@@ -6,7 +6,7 @@ import type {
   FactVersion,
   IntakeInspectionPort,
   StoredCommitment,
-  StoredEdge,
+  StoredEdgeStatus,
   StoredEntity,
   StoredFact,
 } from '../intake-inspection-port';
@@ -57,7 +57,7 @@ export function sqlIntakeInspectionOf({ database }: { database: SqlDatabase }): 
         sql: "SELECT iso_date AS date FROM evidence_unified WHERE source_id = ? AND kind = 'date'",
         params: [sourceId],
       }),
-    edges: () => database.all<StoredEdge>({ sql: 'SELECT status, relation FROM edges_unified', params: [] }),
+    edges: () => database.all<StoredEdgeStatus>({ sql: 'SELECT status, relation FROM edges_unified', params: [] }),
     entityIdsNamed: ({ name, domain }) =>
       database.all<{ id: number }>({
         sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND domain = ?',

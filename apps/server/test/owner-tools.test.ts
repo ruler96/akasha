@@ -19,7 +19,7 @@ import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
 import {
   callProtocol,
   callTool,
-  type IssuedToken,
+  type IssuedTokenResponse,
   listTools,
   oauthPort,
   obtainToken,
@@ -28,7 +28,7 @@ import {
   toolError,
   toolText,
 } from './client';
-import { queryBrain } from './adapters/brain';
+import { factInspectionOf } from './adapters/fact-inspection';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner } from './owners';
 import { SOURCES } from './seed';
@@ -121,16 +121,9 @@ describe('forget and correct_fact', () => {
       expect(JSON.stringify(forgotten)).toContain('not found');
       expect(JSON.stringify(corrected)).toContain('not found');
     }
-    const sources = await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT id FROM sources WHERE id = ?',
-      params: [SOURCES.rafaelWork.id],
-    });
-    const facts = await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT valid_to AS validTo FROM facts_unified WHERE id = 1',
-      params: [],
-    });
+    const inspection = factInspectionOf({ owner: primaryOwner() });
+    const sources = await inspection.sourcesWithId({ sourceId: SOURCES.rafaelWork.id });
+    const facts = await inspection.factValidTo({ factId: 1 });
     expect(sources).toHaveLength(1);
     expect(facts).toEqual([{ validTo: null }]);
   });
@@ -144,7 +137,7 @@ describe('review_fact', () => {
       const reviewed = await callTool({ token, name: Tool.ReviewFact, args: { factId: 1, verdict: FactStatus.Rejected } });
       expect(JSON.stringify(reviewed)).toContain('not found');
     }
-    const facts = await queryBrain({ owner: primaryOwner(), sql: 'SELECT status FROM facts_unified WHERE id = 1', params: [] });
+    const facts = await factInspectionOf({ owner: primaryOwner() }).factStatus({ factId: 1 });
     expect(facts).toEqual([{ status: FactStatus.Accepted }]);
   });
 });
@@ -334,7 +327,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { owner: added } = await enroll({ token, flaws: {} });
     const oauth = oauthPort();
-    const lateSessions: IssuedToken[] = [];
+    const lateSessions: IssuedTokenResponse[] = [];
     const racingOauth: OAuthProviderPort = {
       ...oauth,
       listUserGrants: async (listing) => {

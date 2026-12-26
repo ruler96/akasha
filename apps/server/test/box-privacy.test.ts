@@ -1,8 +1,8 @@
 import { AgentRole, Domain, FactStatus, RelationKind, ReviewOrigin, Sensitivity, Tool, ValidFromOrigin } from '@akasha/core';
-import { CROSS_BOX_ORIGIN_NORMALIZATION_SQL } from '@akasha/store-sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError, type ProtocolResponse } from './client';
+import type { CrossBoxEdgePort } from './cross-box-edge-port';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
 
@@ -12,6 +12,10 @@ const ALPHA_TEXT = 'Marta Dias owns the alpha account';
 const OPEN_BOX_TEXT = 'Marta Dias leads the roadmap review';
 const SEARCH_LIMIT = 50;
 const RECORD_LIMIT = 500;
+
+function crossBoxEdgesOf<Result>({ work }: { work: (crossBoxEdges: CrossBoxEdgePort) => Promise<Result> }): Promise<Result> {
+  return withBrainPorts({ owner: primaryOwner(), work: ({ crossBoxEdges }) => work(crossBoxEdges) });
+}
 
 type SeededIds = { alphaSourceId: string; betaSourceId: string };
 type Control = { args: (ids: SeededIds) => Record<string, unknown>; marker: string };
@@ -202,21 +206,19 @@ beforeEach(async () => {
       ],
     },
   });
-  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts_unified SET status = 'accepted'", params: [] });
-  const edgeRows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified ORDER BY id', params: [] });
+  await withBrainPorts({ owner: primaryOwner(), work: ({ proposals }) => proposals.acceptAllFacts() });
+  const edgeIds = await withBrainPorts({ owner: primaryOwner(), work: ({ proposals }) => proposals.edgeIds() });
   const ownerToken = await ownerTokenOf();
-  for (const row of edgeRows) {
+  for (const edgeId of edgeIds) {
     const reviewed = await callTool({
       token: ownerToken,
       name: Tool.ReviewRelationship,
-      args: { edgeId: Number(row.id), verdict: FactStatus.Accepted },
+      args: { edgeId, verdict: FactStatus.Accepted },
     });
     expect(toolError(reviewed)).toBeNull();
   }
-  const martas = await queryBrain({
-    owner: primaryOwner(),
-    sql: "SELECT n.entity_id AS id, b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.normalized_name = 'marta dias' ORDER BY b.slug",
-    params: [],
+  const martas = await crossBoxEdgesOf({
+    work: (crossBoxEdges) => crossBoxEdges.boxedNamesOfNormalizedName({ normalizedName: 'marta dias' }),
   });
   const martaInA = martas.find((row) => row.slug === CLIENT.slug);
   const martaInB = martas.find((row) => row.slug === CAREER.slug);
@@ -328,12 +330,8 @@ async function linkMartasAcrossBoxes(): Promise<void> {
       relationships: [],
     },
   });
-  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts_unified SET status = 'accepted'", params: [] });
-  const martas = await queryBrain({
-    owner: primaryOwner(),
-    sql: "SELECT n.entity_id AS id, n.name AS name, b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name IN ('Marta Dias', 'Marta D.') ORDER BY b.slug, n.name",
-    params: [],
-  });
+  await withBrainPorts({ owner: primaryOwner(), work: ({ proposals }) => proposals.acceptAllFacts() });
+  const martas = await crossBoxEdgesOf({ work: (crossBoxEdges) => crossBoxEdges.boxedNamesIn({ names: ['Marta Dias', 'Marta D.'] }) });
   const martaA = martas.find((row) => row.slug === CLIENT.slug && row.name === 'Marta Dias');
   const martaD = martas.find((row) => row.slug === CAREER.slug && row.name === 'Marta D.');
   if (martaA === undefined || martaD === undefined) throw new Error('Marta rows not seeded');
@@ -401,104 +399,63 @@ describe('a box B name resolves to box B only', () => {
 const SECRET_LINK_MARKER = 'ALPHA_SECRET_LINK';
 const SHARED_EDGE_VALID_FROM = '2023-06-01';
 const SHARED_WINDOW_SHA256 = 'a'.repeat(64);
-const STATEMENT_END = ';\n';
 
 async function boxIdOf({ slug }: { slug: string }): Promise<number> {
-  return withBrain({
-    owner: primaryOwner(),
-    work: async (database) => {
-      const row = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [slug] });
-      if (row === null) throw new Error(`Box not seeded: ${slug}`);
-      return row.id;
-    },
-  });
+  const boxId = await crossBoxEdgesOf({ work: (crossBoxEdges) => crossBoxEdges.boxId({ slug }) });
+  if (boxId === null) throw new Error(`Box not seeded: ${slug}`);
+  return boxId;
 }
 
 async function entityIdOf({ name }: { name: string }): Promise<number> {
-  return withBrain({
-    owner: primaryOwner(),
-    work: async (database) => {
-      const row = await database.first<{ id: number }>({ sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ?', params: [name] });
-      if (row === null) throw new Error(`Entity not seeded: ${name}`);
-      return row.id;
-    },
-  });
-}
-
-function originStatementOf({ edgeId, sourceId }: { edgeId: number; sourceId: string }) {
-  return {
-    sql: 'INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256) VALUES (?, ?, 0, ?)',
-    params: [edgeId, sourceId, SHARED_WINDOW_SHA256],
-  };
+  const entityId = await crossBoxEdgesOf({ work: (crossBoxEdges) => crossBoxEdges.entityId({ name }) });
+  if (entityId === null) throw new Error(`Entity not seeded: ${name}`);
+  return entityId;
 }
 
 async function seedAlphaEdgeCitedFromCareer(): Promise<void> {
   const clientBoxId = await boxIdOf({ slug: CLIENT.slug });
   const marta = await entityIdOf({ name: 'Marta Dias' });
   const paulo = await entityIdOf({ name: 'Paulo Reis' });
-  await withBrain({
-    owner: primaryOwner(),
-    work: (database) =>
-      database.transaction([
-        {
-          sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_from_origin, valid_to, confidence,
-            origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
-            VALUES (?, ?, ?, ?, ?, ?, NULL, 0.9, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          params: [
-            marta,
-            paulo,
-            RelationKind.Friend,
-            SECRET_LINK_MARKER,
-            SHARED_EDGE_VALID_FROM,
-            ValidFromOrigin.Stated,
-            'privacy-test',
-            FactStatus.Accepted,
-            SECRET_LINK_MARKER,
-            alphaSourceId,
-            ReviewOrigin.Owner,
-            CLIENT.domain,
-            CLIENT.sensitivity,
-            clientBoxId,
-          ],
+  await crossBoxEdgesOf({
+    work: (crossBoxEdges) =>
+      crossBoxEdges.insertEdge({
+        edge: {
+          fromEntityId: marta,
+          toEntityId: paulo,
+          relation: RelationKind.Friend,
+          label: SECRET_LINK_MARKER,
+          validFrom: SHARED_EDGE_VALID_FROM,
+          validFromOrigin: ValidFromOrigin.Stated,
+          model: 'privacy-test',
+          status: FactStatus.Accepted,
+          evidence: SECRET_LINK_MARKER,
+          sourceId: alphaSourceId,
+          reviewOrigin: ReviewOrigin.Owner,
+          domain: CLIENT.domain,
+          sensitivity: CLIENT.sensitivity,
+          boxId: clientBoxId,
         },
-      ]),
-  });
-  const edge = await withBrain({
-    owner: primaryOwner(),
-    work: (database) =>
-      database.first<{ id: number }>({
-        sql: 'SELECT id FROM edges_unified WHERE from_entity_id = ? AND to_entity_id = ? AND valid_from = ? AND box_id = ?',
-        params: [marta, paulo, SHARED_EDGE_VALID_FROM, clientBoxId],
       }),
   });
-  if (edge === null) throw new Error('Shared edge not seeded');
-  await withBrain({
-    owner: primaryOwner(),
-    work: (database) =>
-      database.transaction([
-        originStatementOf({ edgeId: edge.id, sourceId: alphaSourceId }),
-        originStatementOf({ edgeId: edge.id, sourceId: betaSourceId }),
-      ]),
+  const edgeId = await crossBoxEdgesOf({
+    work: (crossBoxEdges) =>
+      crossBoxEdges.edgeIdBetween({ fromEntityId: marta, toEntityId: paulo, validFrom: SHARED_EDGE_VALID_FROM, boxId: clientBoxId }),
   });
-  const normalization = CROSS_BOX_ORIGIN_NORMALIZATION_SQL.split(STATEMENT_END)
-    .map((sql) => sql.trim())
-    .filter((sql) => sql.length > 0)
-    .map((sql) => ({ sql, params: [] }));
-  await withBrain({ owner: primaryOwner(), work: (database) => database.transaction(normalization) });
+  if (edgeId === null) throw new Error('Shared edge not seeded');
+  await crossBoxEdgesOf({
+    work: (crossBoxEdges) =>
+      crossBoxEdges.insertEdgeOrigins({ edgeId, sourceIds: [alphaSourceId, betaSourceId], windowSha256: SHARED_WINDOW_SHA256 }),
+  });
+  await crossBoxEdgesOf({ work: (crossBoxEdges) => crossBoxEdges.normalizeOrigins() });
   const careerBoxId = await boxIdOf({ slug: CAREER.slug });
-  const copy = await withBrain({
-    owner: primaryOwner(),
-    work: (database) =>
-      database.first<{ id: number }>({
-        sql: 'SELECT id FROM edges_unified WHERE valid_from = ? AND box_id = ?',
-        params: [SHARED_EDGE_VALID_FROM, careerBoxId],
-      }),
+  const copyId = await crossBoxEdgesOf({
+    work: (crossBoxEdges) => crossBoxEdges.edgeIdIn({ validFrom: SHARED_EDGE_VALID_FROM, boxId: careerBoxId }),
   });
-  if (copy === null) throw new Error('Box B copy not created');
+  if (copyId === null) throw new Error('Box B copy not created');
   const reviewed = await callTool({
     token: await ownerTokenOf(),
     name: Tool.ReviewRelationship,
-    args: { edgeId: copy.id, verdict: FactStatus.Accepted },
+    args: { edgeId: copyId, verdict: FactStatus.Accepted },
   });
   expect(toolError(reviewed)).toBeNull();
 }
@@ -507,11 +464,7 @@ describe('the copy of an edge cited across boxes carries no text from box A', ()
   beforeEach(seedAlphaEdgeCitedFromCareer);
 
   it('the box B copy has no box A label or evidence, and the box A row keeps them', async () => {
-    const rows = await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT b.slug AS slug, e.label AS label, e.evidence AS evidence FROM edges_unified e JOIN boxes b ON b.id = e.box_id WHERE e.valid_from = ? ORDER BY b.slug',
-      params: [SHARED_EDGE_VALID_FROM],
-    });
+    const rows = await crossBoxEdgesOf({ work: (crossBoxEdges) => crossBoxEdges.edgeTexts({ validFrom: SHARED_EDGE_VALID_FROM }) });
     expect(rows).toEqual([
       { slug: CAREER.slug, label: null, evidence: null },
       { slug: CLIENT.slug, label: SECRET_LINK_MARKER, evidence: SECRET_LINK_MARKER },

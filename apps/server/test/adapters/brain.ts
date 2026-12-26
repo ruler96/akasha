@@ -75,6 +75,22 @@ import { sqlBrainEdgeOf } from './brain-edge';
 import { sqlBrainMediaOf } from './brain-media';
 import { sqlBrainSourceOf } from './brain-source';
 import { sqlBrainTableOf } from './brain-table';
+import type { AlarmTestPort } from '../alarm-test-port';
+import { storageAlarmTestOf } from './alarm-test';
+import type { AuditTestPort } from '../audit-test-port';
+import { sqlAuditTestOf } from './audit-test';
+import type { CrossBoxEdgePort } from '../cross-box-edge-port';
+import { sqlCrossBoxEdgeOf } from './cross-box-edge';
+import type { EntityTestPort } from '../entity-test-port';
+import { sqlEntityTestOf } from './entity-test';
+import type { HandoffAttachmentInspectionPort } from '../handoff-attachment-inspection-port';
+import { sqlHandoffAttachmentInspectionOf } from './handoff-attachment-inspection';
+import type { MediaJobInspectionPort } from '../media-job-inspection-port';
+import { sqlMediaJobInspectionOf } from './media-job-inspection';
+import type { NotImportedTestPort } from '../not-imported-test-port';
+import { sqlNotImportedTestOf } from './not-imported-test';
+import type { ProposalTestPort } from '../proposal-test-port';
+import { sqlProposalTestOf } from './proposal-test';
 import type { TestOwner } from '../owners';
 
 type Row = Record<string, unknown>;
@@ -159,6 +175,14 @@ export function withBrain<Result>({
         ignoredKinds: storedOwnerIgnoredChunkKindsOf({ storage: state.storage }),
         judgmentPolicy: storedJudgmentPolicyMemoryOf({ storage: state.storage }),
       },
+      alarm: storageAlarmTestOf({ storage: state.storage }),
+      audits: sqlAuditTestOf({ database }),
+      crossBoxEdges: sqlCrossBoxEdgeOf({ database }),
+      entities: sqlEntityTestOf({ database }),
+      handoffAttachments: sqlHandoffAttachmentInspectionOf({ database }),
+      mediaJobs: sqlMediaJobInspectionOf({ database }),
+      notImported: sqlNotImportedTestOf({ database }),
+      proposals: sqlProposalTestOf({ database }),
     };
     return work(database, state.storage, repositories, ports);
   });
@@ -186,6 +210,14 @@ export type BrainTestPorts = {
   restoreSeeding: RestoreSeedingPort;
   restoreInspection: RestoreInspectionPort;
   storedSettings: { ignoredKinds: OwnerIgnoredChunkKinds; judgmentPolicy: JudgmentPolicyMemory };
+  alarm: AlarmTestPort;
+  audits: AuditTestPort;
+  crossBoxEdges: CrossBoxEdgePort;
+  entities: EntityTestPort;
+  handoffAttachments: HandoffAttachmentInspectionPort;
+  mediaJobs: MediaJobInspectionPort;
+  notImported: NotImportedTestPort;
+  proposals: ProposalTestPort;
 };
 
 export function withBrainPorts<Result>({
