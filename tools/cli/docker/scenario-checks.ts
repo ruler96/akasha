@@ -774,13 +774,8 @@ function minimalPdf(): Buffer {
   return Buffer.from(`${header}${bodies.join('')}${xref}${trailer}`, 'latin1');
 }
 
-function ffmpeg({ args }: { args: string[] }): void {
-  const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(`ffmpeg failed: ${result.stderr}`);
-}
-
-function mediaFixtures({ directory }: { directory: string }): void {
-  ffmpeg({
+function mediaFixtures({ context, directory }: { context: ScenarioContext; directory: string }): void {
+  context.fixtureEncoder.encode({
     args: [
       '-f',
       'lavfi',
@@ -796,8 +791,10 @@ function mediaFixtures({ directory }: { directory: string }): void {
       join(directory, 'talk.mp4'),
     ],
   });
-  ffmpeg({ args: ['-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x120:rate=5', '-pix_fmt', 'yuv420p', join(directory, 'silent.mp4')] });
-  ffmpeg({ args: ['-f', 'lavfi', '-i', 'testsrc=size=64x64', '-frames:v', '1', join(directory, 'photo.tiff')] });
+  context.fixtureEncoder.encode({
+    args: ['-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x120:rate=5', '-pix_fmt', 'yuv420p', join(directory, 'silent.mp4')],
+  });
+  context.fixtureEncoder.encode({ args: ['-f', 'lavfi', '-i', 'testsrc=size=64x64', '-frames:v', '1', join(directory, 'photo.tiff')] });
   writeFileSync(join(directory, 'scanned.pdf'), minimalPdf());
   writeFileSync(join(directory, 'broken.mp4'), Buffer.from('not a video'));
   writeFileSync(join(directory, 'broken.heic'), Buffer.from('not a real heic'));
@@ -821,7 +818,7 @@ function presentScenario({
     group: ScenarioGroup.MediaPresent,
     run: async (context) => {
       const directory = workDirectory(name);
-      mediaFixtures({ directory });
+      mediaFixtures({ context, directory });
       const planPath = mediaPlanOf({ context, directory, path, mime, reference: name });
       const outcome = akasha({ context, args: ['import', '--plan', planPath] });
       return verdict({ condition: context.toolState === ToolState.Present && condition(outcome), detail, outcome });
@@ -835,7 +832,7 @@ function rerunScenario(): Scenario {
     group: ScenarioGroup.MediaPresent,
     run: async (context) => {
       const directory = workDirectory('rerun-video');
-      mediaFixtures({ directory });
+      mediaFixtures({ context, directory });
       const planPath = mediaPlanOf({ context, directory, path: 'talk.mp4', mime: 'video/mp4', reference: 'rerun-video' });
       akasha({ context, args: ['import', '--plan', planPath] });
       const outcome = akasha({ context, args: ['import', '--plan', planPath] });
@@ -1401,7 +1398,7 @@ function realScenarios(): Scenario[] {
       group,
       run: async (context) => {
         const directory = workDirectory('real-tiff');
-        if (context.toolState === ToolState.Present) mediaFixtures({ directory });
+        if (context.toolState === ToolState.Present) mediaFixtures({ context, directory });
         if (context.toolState === ToolState.Absent) writeFileSync(join(directory, 'photo.tiff'), Buffer.from('II*\0 not a real tiff'));
         const planPath = writePlan({
           directory,
