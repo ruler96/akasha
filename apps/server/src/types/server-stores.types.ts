@@ -16,5 +16,5 @@ export type ServerStores = {
 };
 
 export type ServerStorages = Omit<ServerStores, 'mediaBlobStoreOf'> & {
-  mediaBlobStorageOf: ({ ownerId }: { ownerId: string }) => MediaBlobStorage;
+  mediaBlobStorage: MediaBlobStorage;
 };
