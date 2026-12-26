@@ -88,6 +88,9 @@ importers:
       '@akasha/free-port':
         specifier: workspace:*
         version: link:../../libs/free-port
+      '@akasha/loopback-listener-adapters':
+        specifier: workspace:*
+        version: link:../../libs/loopback-listener-adapters
       '@cloudflare/vitest-plugin':
         specifier: 1.9.0
         version: 1.9.0(@types/node@24.19.2)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
