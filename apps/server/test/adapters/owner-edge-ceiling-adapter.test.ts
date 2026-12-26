@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { OWNER_EDGE_CEILING_KEY, OWNER_EDGE_CEILING_UNKNOWN_MESSAGE } from '../../src/constants';
 import { runChunkEdgeSlice } from '../../src/chunk-edge-runner';
 import { sha256Hex } from '../../src/sha256-hex';
-import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from '../chunk-judgment-fakes';
+import { FAKE_MODEL, FAKE_PROMPT_VERSION } from '../chunk-judgment-fakes';
 import { edgeSourceReaderOf } from '../../src/edge-source-reader';
 import { storedOwnerEdgeCeilingOf } from '../../src/adapters/owner-edge-ceiling-adapter';
 import { describeOwnerEdgeCeilingContract } from '../../../../libs/core/test/contract/owner-edge-ceiling-contract';
@@ -73,7 +73,7 @@ describe('lowering the edge extraction ceiling', () => {
     const extractions: string[] = [];
     const result = await withBrain({
       owner: primaryOwner(),
-      work: async (database, storage, repositories) => {
+      work: async (database, storage, repositories, { storedSettings }) => {
         const storedCeiling = await storage.get(OWNER_EDGE_CEILING_KEY);
         await runChunkEdgeSlice({
           language: VerificationLanguage.Portuguese,
@@ -85,10 +85,10 @@ describe('lowering the edge extraction ceiling', () => {
           extractionIdentity: JUDGE_IDENTITY,
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
           ownerEdgeCeiling: storedOwnerEdgeCeilingOf({ storage }),
-          ownerIgnoredChunkKinds: storedIgnoredKindsOf({ storage }),
+          ownerIgnoredChunkKinds: storedSettings.ignoredKinds,
           judgments: sqlChunkJudgmentRepository({ database }),
           unitOfWork: sqlUnitOfWork({ database }),
-          judgmentPolicy: storedJudgmentPolicyOf({ storage }),
+          judgmentPolicy: storedSettings.judgmentPolicy,
           windowSha256Of: ({ text }) => sha256Hex({ text }),
           edgeJobs: repositories.edgeJobs,
           spendLedger: sqlSpendLedger({ database }),

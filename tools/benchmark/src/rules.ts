@@ -9,7 +9,7 @@ import {
   type Commitment,
   type DateMention,
 } from '@akasha/core';
-import type { ClassificationResult } from './classification';
+
 import {
   COMMITMENT_WORDS,
   DATE_PADDING_CHARACTER,
@@ -25,9 +25,11 @@ import {
   TWO_DIGIT_LENGTH,
   YEAR_PATTERN,
 } from './constants';
-import type { InputItem } from './input';
+
 import { detectPeople } from './people';
 import { required } from './required';
+import type { ClassificationResult } from './types/classification.types';
+import type { InputItem } from './types/input.types';
 
 const RULES_DOMAIN_KEYWORDS = Object.fromEntries(
   Object.values(Domain).map((domain) => [domain, [...DOMAIN_KEYWORDS[domain], ...PERSONA_DOMAIN_KEYWORDS[domain]]]),

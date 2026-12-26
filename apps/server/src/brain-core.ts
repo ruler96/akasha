@@ -17,13 +17,13 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
   type SourceVectorCache,
-  type SqlDatabase,
   type ChunkKind,
   type Sensitivity,
   type UserLocale,
   ownerLanguageOf,
   type VerificationLanguage,
   type RelationshipReview,
+  boxScopeOf,
 } from '@akasha/core';
 import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './types/capabilities.types';
 import { type VerificationFlight } from './types/context.types';
@@ -85,17 +85,15 @@ export class BrainCore {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
   private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
   private readonly runtime: BrainRuntime;
-  private readonly database: SqlDatabase;
   private readonly dependencies: BrainDependencies;
 
-  constructor({ runtime, database, dependencies }: { runtime: BrainRuntime; database: SqlDatabase; dependencies: BrainDependencies }) {
+  constructor({ runtime, dependencies }: { runtime: BrainRuntime; dependencies: BrainDependencies }) {
     this.runtime = runtime;
-    this.database = database;
     this.dependencies = dependencies;
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
-    const boxes = await this.dependencies.boxRepository.visibleBoxes({ scope: { role, allowedBoxes: slugs } });
+    const boxes = await this.dependencies.boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope: { role, allowedBoxes: slugs } }) });
     return boxes.map((box) => box.slug);
   }
 
@@ -343,7 +341,6 @@ export class BrainCore {
             clientEdgePromptOf: this.dependencies.clientEdgePromptOf,
             storeOwnerIgnoredChunkKinds: this.dependencies.storeOwnerIgnoredChunkKinds,
             clientId: grant.clientId,
-            database: this.database,
             boxRepository: this.dependencies.boxRepository,
             intakeRepository: this.dependencies.intakeRepository,
             edgeJobs: this.dependencies.edgeJobRepository,

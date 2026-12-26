@@ -6,17 +6,15 @@ import {
   oauthClientOf,
   type TimedRequestInit,
 } from '@akasha/client';
-import { TokenRequestFailedError, NOT_JSON_MESSAGE } from '@akasha/core';
+import { HTTP_SERVER_ERROR_STATUS_CODE, TokenRequestFailedError, NOT_JSON_MESSAGE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-
-const HTTP_SERVER_ERROR_STATUS = 500;
 
 describe('refreshTokens', () => {
   it('bounds the token request with its own timeout, not a signal shared across retries', async () => {
     const sentInits: (TimedRequestInit | undefined)[] = [];
     const fetcher = async (_input: string | URL | Request, init?: TimedRequestInit): Promise<Response> => {
       sentInits.push(init);
-      return new Response('', { status: HTTP_SERVER_ERROR_STATUS });
+      return new Response('', { status: HTTP_SERVER_ERROR_STATUS_CODE });
     };
     await expect(
       oauthClientOf().refreshTokens({ origin: 'https://akasha.example', clientId: 'client', refreshToken: 'refresh-0', fetcher }),

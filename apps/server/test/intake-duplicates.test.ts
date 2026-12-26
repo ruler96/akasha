@@ -1,6 +1,7 @@
 import { AgentRole, MediaType, NotImportedReason, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
+import { BrainTable } from './enums';
 import { callTool, listTools, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
 
@@ -11,7 +12,6 @@ type Report = {
   externalReferences: { count: number; groups: Group[] };
   notImported: { count: number; groups: NotImportedGroup[] };
 };
-type Row = Record<string, unknown>;
 
 const WORK_BOX = 'work-personal';
 const HOME_BOX = 'home-personal';
@@ -64,14 +64,8 @@ async function report({ token, limit }: { token: string; limit?: number }): Prom
   return toolContent(response) as Report;
 }
 
-async function firstRowOf({ sql }: { sql: string }): Promise<Row> {
-  const [row] = await queryBrain({ owner: primaryOwner(), sql, params: [] });
-  if (row === undefined) throw new Error(`No row for ${sql}`);
-  return row;
-}
-
-async function countOf({ sql }: { sql: string }): Promise<number> {
-  return Number((await firstRowOf({ sql })).total);
+async function countOf({ table }: { table: BrainTable }): Promise<number> {
+  return withBrainPorts({ owner: primaryOwner(), work: ({ tables }) => tables.countRows({ table }) });
 }
 
 describe('intake_duplicates', () => {
@@ -185,11 +179,11 @@ describe('intake_duplicates', () => {
 
   it('is read-only', async () => {
     const token = await ownerToken();
-    const sourcesBefore = await countOf({ sql: 'SELECT COUNT(*) AS total FROM sources' });
-    const notImportedBefore = await countOf({ sql: 'SELECT COUNT(*) AS total FROM not_imported' });
+    const sourcesBefore = await countOf({ table: BrainTable.Sources });
+    const notImportedBefore = await countOf({ table: BrainTable.NotImported });
     await report({ token });
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM sources' })).toBe(sourcesBefore);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM not_imported' })).toBe(notImportedBefore);
+    expect(await countOf({ table: BrainTable.Sources })).toBe(sourcesBefore);
+    expect(await countOf({ table: BrainTable.NotImported })).toBe(notImportedBefore);
   });
 
   it('bounds the groups with the limit and reports the full counts', async () => {
@@ -215,7 +209,8 @@ describe('intake_duplicates', () => {
       response.contentHashes.groups.flatMap((group) => group.sourceIds).length +
       response.externalReferences.groups.flatMap((group) => group.sourceIds).length +
       response.notImported.groups.flatMap((group) => group.boxSlugs).length;
-    const last = await firstRowOf({ sql: 'SELECT tool, count FROM read_audit ORDER BY id DESC LIMIT 1' });
+    const last = await withBrainPorts({ owner: primaryOwner(), work: ({ audit }) => audit.lastReadAudit() });
+    if (last === null) throw new Error('No read audit');
     expect(last.tool).toBe(Tool.IntakeDuplicates);
     expect(Number(last.count)).toBe(returned);
   });

@@ -30,7 +30,6 @@ type RelationshipToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
-  | 'database'
   | 'unifiedEntityRepository'
   | 'graphReadModel'
   | 'ownerIgnoredChunkKinds'
@@ -39,7 +38,7 @@ type RelationshipToolsContext = Pick<
 >;
 
 export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RelationshipToolsContext }): void {
-  const { database, scope, graphReadModel, boxRepository, ownerIgnoredChunkKinds } = context;
+  const { scope, graphReadModel, boxRepository, ownerIgnoredChunkKinds } = context;
 
   async function locatedEntity({
     boxSlug,
@@ -64,7 +63,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
     boxSlug: string;
     name: string;
   }): Promise<{ boxId: number; entity: ResolvedEntity | null } | null> {
-    const box = await boxRepository.visibleBoxBySlug({ scope, slug: boxSlug });
+    const box = await boxRepository.visibleBoxBySlug({ boxScope: boxScopeOf({ scope }), slug: boxSlug });
     if (box === null) return null;
     return {
       boxId: box.id,

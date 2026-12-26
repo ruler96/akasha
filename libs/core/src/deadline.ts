@@ -1,5 +1,5 @@
 import { DEADLINE_EXCEEDED_MESSAGE } from './constants';
-import type { Pause } from './pause';
+import type { Pause } from './pause-port';
 
 export class DeadlineExceededError extends Error {}
 
@@ -18,5 +18,3 @@ export function withProviderBudget<Value>({
   });
   return Promise.race([work, expiry]).finally(() => cancellation.abort());
 }
-
-export type Deadline = { signalAfter: ({ milliseconds }: { milliseconds: number }) => AbortSignal };

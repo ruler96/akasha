@@ -3,7 +3,10 @@ import type { Environment } from '@akasha/core';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { describe, expect, it } from 'vitest';
 import { openGateway } from './environment';
+import { recallOauthPortsOf } from './recall-wiring';
 import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
+
+const { oauthClient } = recallOauthPortsOf();
 
 const FAKE_FETCHER = () => Promise.reject(new Error('not called while opening the gateway'));
 const FIXED_CLOCK = () => 0;
@@ -31,6 +34,7 @@ describe('openGateway', () => {
         fetcher: FAKE_FETCHER,
         clock: FIXED_CLOCK,
         readAnswer: fakeAnswerReader,
+        oauthClient,
       }),
     ).toThrow(`${EnvironmentVariable.Url} is not set`);
   });
@@ -44,6 +48,7 @@ describe('openGateway', () => {
         fetcher: FAKE_FETCHER,
         clock: FIXED_CLOCK,
         readAnswer: fakeAnswerReader,
+        oauthClient,
       }),
     ).toThrow(`${EnvironmentVariable.Token} is not set`);
   });
@@ -57,6 +62,7 @@ describe('openGateway', () => {
         fetcher: FAKE_FETCHER,
         clock: FIXED_CLOCK,
         readAnswer: fakeAnswerReader,
+        oauthClient,
       }),
     ).not.toThrow();
   });

@@ -2,12 +2,11 @@ import {
   ChunkKind,
   ExportRecordKind,
   Tool,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
   restoreBatchesOf,
   restoreLegacyRecordSchema,
   type ChunkJudgmentTally,
-  type Deadline,
-  type Pause,
-  type Stopwatch,
   importBatchBytes,
 } from '@akasha/core';
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
@@ -51,6 +50,7 @@ import {
   windowedOriginsWithoutVersionOf,
 } from './cutover-rehearse-report';
 import { type ExportCounts, type RehearsalResult } from './types/cutover-rehearse-report.types';
+import type { ToolReply, MainOutcome, TrunkOutcome } from './types/cutover-rehearse-command.types';
 
 export const FAILING_EXIT_CODE = 1;
 
@@ -103,7 +103,6 @@ const EXPORT_PROBE_LIMIT = 1;
 const UNTRUSTED_OPENING = `<${UNTRUSTED_TAG} `;
 const UNTRUSTED_CLOSING = `\n</${UNTRUSTED_TAG}>`;
 const TAG_END = '>\n';
-const TOO_MANY_REQUESTS_STATUS = 429;
 const MAX_RATE_LIMIT_ATTEMPTS = 5;
 const REQUEST_TIMEOUT_SECONDS = 120;
 const BATCH_RETRY_LIMIT = 3;
@@ -118,23 +117,7 @@ const toolReplySchema = z.object({
 
 const exportPageSchema = z.object({ counts: z.record(z.string(), z.number()).nullable() });
 
-const UNAUTHORIZED_STATUS = 401;
-
-type ToolReply = { isError: boolean; text: string };
-
 type LegacyRecord = z.infer<typeof restoreLegacyRecordSchema>;
-
-type MainOutcome = { tokens: OwnerTokens; counts: ExportCounts; crossBoxBefore: number; ignoredBefore: number };
-
-type TrunkOutcome = {
-  counts: ExportCounts;
-  crossBoxAfter: number;
-  ignoredAfter: number;
-  ownedAcrossBoxesAfter: number;
-  sharedEvidenceAfter: number;
-  sameLabelAfter: number;
-  windowedWithoutVersion: number | null;
-};
 
 async function withServer<Result>({
   ports,
@@ -249,14 +232,14 @@ async function callTool({
   console.log(
     `${name} attempt ${attempt} answered ${response.status} in ${Math.round(ports.stopwatch.monotonicMilliseconds() - startedAt)} ms`,
   );
-  if (response.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
+  if (response.status === HTTP_TOO_MANY_REQUESTS_STATUS_CODE && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     const waitingMilliseconds = retryAfterMillisecondsOf({ response });
     await response.arrayBuffer();
     console.log(`${name} rate limited on attempt ${attempt}; waiting ${waitingMilliseconds} ms before attempt ${attempt + 1}`);
     await ports.pause({ milliseconds: waitingMilliseconds, signal: pauseSignal });
     return callTool({ ports, origin, token, name, args, attempt: attempt + 1 });
   }
-  if (response.status === UNAUTHORIZED_STATUS)
+  if (response.status === HTTP_UNAUTHORIZED_STATUS_CODE)
     throw new UnauthorizedRequestError(`${name} refused with HTTP 401: ${await response.text()}`);
   if (!response.ok) throw new Error(`${name} refused with HTTP ${response.status}: ${await response.text()}`);
   const reply = toolReplySchema.parse(

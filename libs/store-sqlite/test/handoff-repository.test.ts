@@ -8,6 +8,7 @@ import {
   type GrantScope,
   type AuditEntry,
   type NewHandoff,
+  boxScopeOf,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createBoxStatement } from '../src/boxes';
@@ -94,7 +95,12 @@ describe('sqlHandoffRepository', () => {
     const boxId = await boxIdOf({ database, slug: OPEN_BOX });
     const handoffId = await repository.insertHandoff({ handoff: newHandoffOf({ boxId, title: HANDOFF_TITLE, createdAt: NOW }) });
 
-    const listed = await repository.visibleHandoffs({ scope: ownerScope(), beforeId: ALL_HANDOFFS, limit: 10, since: SINCE });
+    const listed = await repository.visibleHandoffs({
+      boxScope: boxScopeOf({ scope: ownerScope() }),
+      beforeId: ALL_HANDOFFS,
+      limit: 10,
+      since: SINCE,
+    });
 
     expect(
       listed.map((record) => ({ id: record.id, title: record.title, pickupCount: record.pickupCount, boxSlug: record.boxSlug })),
@@ -107,9 +113,9 @@ describe('sqlHandoffRepository', () => {
     const boxId = await boxIdOf({ database, slug: OPEN_BOX });
     const handoffId = await repository.insertHandoff({ handoff: newHandoffOf({ boxId, title: HANDOFF_TITLE, createdAt: NOW }) });
 
-    expect(await repository.visibleHandoff({ scope: scopeWithoutOpenBox(), handoffId, since: SINCE })).toBeNull();
-    expect(await repository.openHandoffCount({ scope: scopeWithoutOpenBox(), since: SINCE })).toBe(0);
-    expect(await repository.openHandoffCount({ scope: ownerScope(), since: SINCE })).toBe(1);
+    expect(await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: scopeWithoutOpenBox() }), handoffId, since: SINCE })).toBeNull();
+    expect(await repository.openHandoffCount({ boxScope: boxScopeOf({ scope: scopeWithoutOpenBox() }), since: SINCE })).toBe(0);
+    expect(await repository.openHandoffCount({ boxScope: boxScopeOf({ scope: ownerScope() }), since: SINCE })).toBe(1);
   });
 
   it('closes earlier open handoffs with the same title in the same box when a new one is written', async () => {
@@ -120,10 +126,15 @@ describe('sqlHandoffRepository', () => {
     await repository.supersedeOpenHandoffs({ boxId, title: HANDOFF_TITLE, at: LATER });
     const secondId = await repository.insertHandoff({ handoff: newHandoffOf({ boxId, title: HANDOFF_TITLE, createdAt: LATER }) });
 
-    const listed = await repository.visibleHandoffs({ scope: ownerScope(), beforeId: ALL_HANDOFFS, limit: 10, since: SINCE });
+    const listed = await repository.visibleHandoffs({
+      boxScope: boxScopeOf({ scope: ownerScope() }),
+      beforeId: ALL_HANDOFFS,
+      limit: 10,
+      since: SINCE,
+    });
 
     expect(listed.map((record) => record.id)).toEqual([secondId]);
-    expect(await repository.visibleHandoff({ scope: ownerScope(), handoffId: firstId, since: SINCE })).toBeNull();
+    expect(await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: ownerScope() }), handoffId: firstId, since: SINCE })).toBeNull();
   });
 
   it('records pickups in order and keeps only the newest ones', async () => {
@@ -168,12 +179,12 @@ describe('sqlHandoffRepository', () => {
 
     await sqlUnitOfWork({ database }).commit({
       operations: [
-        repository.closeOperation({ scope: ownerScope(), handoffId, at: LATER }),
+        repository.closeOperation({ boxScope: boxScopeOf({ scope: ownerScope() }), handoffId, at: LATER }),
         sqlAuditLog({ database }).auditOperation({ entry: handoffAuditOf({ boxId, target: String(handoffId) }) }),
       ],
     });
 
-    expect(await repository.visibleHandoff({ scope: ownerScope(), handoffId, since: SINCE })).toBeNull();
+    expect(await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: ownerScope() }), handoffId, since: SINCE })).toBeNull();
     expect(
       await database.all<{ action: string; target: string }>({ sql: 'SELECT action, target_id AS target FROM audit', params: [] }),
     ).toEqual([{ action: Tool.CloseHandoff, target: String(handoffId) }]);

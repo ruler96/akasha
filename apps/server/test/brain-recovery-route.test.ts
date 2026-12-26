@@ -6,7 +6,6 @@ import { BRAIN_RECOVERY_ROUTE, BRAIN_RESTART_REASON } from '../src/constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMethod, HttpStatus } from '../src/enums';
 import { serverPortsOf } from '../src/index';
 import { handleBrainRecoveryOperator } from '../src/brain-recovery-route';
-import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
 import { type RecoveryBrain, type RecoveryEvents } from '../src/types/brain-recovery.types';
 import { type BrainStub } from '../src/types/brain-stub.types';
 import { type ServerPorts } from '../src/types/server-ports.types';
@@ -23,6 +22,7 @@ const unusedPasskeyLibrary: PasskeyLibrary = {
   verifyAuthentication: unusedPasskeyCall,
 };
 import { createOwner, type TestOwner } from './owners';
+import { testPortsOf } from './test-ports';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
 const OPERATOR_TOKEN = 'test-operator-token';
@@ -95,7 +95,7 @@ async function callRoute({
   token,
   calls = freshCalls(),
   behaviour = {},
-  events = brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }),
+  events = serverPortsOf({ env: testEnvironment }).recoveryEvents,
 }: {
   body: unknown;
   token?: string;
@@ -112,12 +112,7 @@ async function callRoute({
 }
 
 async function rowsOf({ ownerId }: { ownerId: string }): Promise<RecordedRow[]> {
-  const rows = await testEnvironment.DIRECTORY.prepare(
-    'SELECT kind, status, failure, bookmark, reason, requested_by FROM brain_recovery_events WHERE owner_id = ? ORDER BY id',
-  )
-    .bind(ownerId)
-    .all<RecordedRow>();
-  return rows.results;
+  return testPortsOf().recovery.recoveryEventRows({ ownerId });
 }
 
 function bookmarkBody({ owner }: { owner: TestOwner }): Record<string, unknown> {
@@ -152,7 +147,7 @@ describe('brain recovery route, authentication', () => {
       ports: fakePortsOf({
         calls,
         behaviour: {},
-        events: brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }),
+        events: serverPortsOf({ env: testEnvironment }).recoveryEvents,
         operatorToken: null,
       }),
       clock: systemClock,
@@ -319,7 +314,7 @@ describe('brain recovery route, restore', () => {
     const owner = await createOwner();
     const calls = freshCalls();
     const settleFailingEvents: RecoveryEvents = {
-      ...brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }),
+      ...serverPortsOf({ env: testEnvironment }).recoveryEvents,
       settle: async () => {
         throw UNEXPECTED_ERROR;
       },

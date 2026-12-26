@@ -1,8 +1,8 @@
 import type { ScopedRow } from './types/memory-box-visibility.types';
 
 import { DATABASE_FALSE } from './constants';
-import { boxScopeOf, type BoxRecord } from './boxes';
-import type { BoxScope, GrantScope } from './types/boxes.types';
+import type { BoxRecord } from './types/boxes.types';
+import type { BoxScope } from './types/boxes.types';
 
 function isBoxInBoxScope({ boxScope, box }: { boxScope: BoxScope; box: BoxRecord }): boolean {
   return (
@@ -18,8 +18,4 @@ export function isRowInBoxScope({ boxScope, row, boxes }: { boxScope: BoxScope; 
   const box = boxes.find((candidate) => candidate.id === row.boxId);
   if (box === undefined) return false;
   return boxScope.domains.includes(row.domain) && boxScope.sensitivities.includes(row.sensitivity) && isBoxInBoxScope({ boxScope, box });
-}
-
-export function isRowInScope({ scope, row, boxes }: { scope: GrantScope; row: ScopedRow; boxes: BoxRecord[] }): boolean {
-  return isRowInBoxScope({ boxScope: boxScopeOf({ scope }), row, boxes });
 }

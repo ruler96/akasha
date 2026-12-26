@@ -1,4 +1,4 @@
-import type { BoxRecord } from '../boxes';
+import type { BoxRecord } from './boxes.types';
 import type { Domain, Sensitivity } from '../contract';
 import type { EnrichmentStatus, FactStatus, ReviewOrigin } from '../graph-enums';
 
@@ -54,4 +54,13 @@ export type MemoryHarnessState = {
   entities: MemoryEntity[];
   facts: MemoryFact[];
   edges: MemoryEdge[];
+};
+
+type MemoryBox = {
+  id: number;
+  slug: string;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  restricted: boolean;
+  archived: boolean;
 };

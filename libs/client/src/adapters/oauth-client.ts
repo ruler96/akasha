@@ -3,7 +3,6 @@ import {
   CODE_CHALLENGE_METHOD,
   EMPTY_SCOPE,
   FORM_CONTENT_TYPE,
-  HTTP_BAD_REQUEST,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
   GrantType,
   INSECURE_ADDRESS_MESSAGE,
@@ -17,14 +16,21 @@ import {
   RESPONSE_TYPE_CODE,
   SECURE_PROTOCOL,
   TOKEN_ROUTE,
-  HTTP_UNAUTHORIZED,
 } from '../constants';
 import { jsonOf, timedInit } from './provider-fetch';
-import { TokenRequestFailedError, TokenRequestRefusedError, type Fetcher, type IssuedTokens, type OAuthClientPort } from '@akasha/core';
+import {
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  TokenRequestFailedError,
+  TokenRequestRefusedError,
+  type Fetcher,
+  type IssuedTokens,
+  type OAuthClientPort,
+} from '@akasha/core';
 import { z } from 'zod';
 
 function tokenFailureOf({ status }: { status: number }): Error {
-  const isRefusal = status === HTTP_BAD_REQUEST || status === HTTP_UNAUTHORIZED;
+  const isRefusal = status === HTTP_BAD_REQUEST_STATUS_CODE || status === HTTP_UNAUTHORIZED_STATUS_CODE;
   if (isRefusal) return new TokenRequestRefusedError({ status });
   return new TokenRequestFailedError({ status });
 }
