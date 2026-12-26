@@ -16,7 +16,7 @@ import {
   MEDIA_VISION_MAX_COMPLETION_TOKENS,
 } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
-import { classifiedExtractorOf, extractorOf } from '../src/index';
+import { fakeAiExtractorOf } from './media-ai-extractor';
 import { fakePause } from '@akasha/core/test-support';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 
@@ -83,7 +83,7 @@ describe('workers ai vision extraction', () => {
     const { ai, requests } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
-    await extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+    await fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
       imageInput(),
     );
     expect(requests.map(({ body }) => body.messages?.[0]?.content[0]?.text)).toEqual([MEDIA_VISION_PROMPT]);
@@ -95,7 +95,7 @@ describe('workers ai vision extraction', () => {
     });
     const text = new TextEncoder().encode('plain words, not a picture');
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
         imageInputOf({ bytes: text }),
       ),
     ).rejects.toThrow('unrecognized content: text');
@@ -108,7 +108,7 @@ describe('workers ai vision extraction', () => {
     });
     const binary = new Uint8Array([0x00, 0xfe, 0xc3, 0x28, 0x81, 0x00]);
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
         imageInputOf({ bytes: binary }),
       ),
     ).rejects.toThrow('unrecognized content: binary');
@@ -121,7 +121,7 @@ describe('workers ai vision extraction', () => {
     });
     const onePixelPng = Uint8Array.from(atob(ONE_PIXEL_PNG_BASE64), (character) => character.charCodeAt(0));
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract({
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract({
         ...imageInputOf({ bytes: onePixelPng }),
         mime: 'image/png',
       }),
@@ -133,7 +133,7 @@ describe('workers ai vision extraction', () => {
     const { ai, requests } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
-    await extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+    await fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
       imageInput(),
     );
     expect(requests).toHaveLength(1);
@@ -149,7 +149,7 @@ describe('workers ai vision extraction', () => {
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
     expect(
-      await extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+      await fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
         imageInput(),
       ),
     ).toEqual({
@@ -163,7 +163,7 @@ describe('workers ai vision extraction', () => {
       response: visionResponseOf({ answer: { content: '', finish_reason: VisionFinishReason.Stop } }),
     });
     expect(
-      await extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+      await fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
         imageInput(),
       ),
     ).toEqual({
@@ -176,7 +176,7 @@ describe('workers ai vision extraction', () => {
       response: visionResponseOf({ answer: { content: null, finish_reason: VisionFinishReason.Stop } }),
     });
     expect(
-      await extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+      await fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
         imageInput(),
       ),
     ).toEqual({
@@ -187,7 +187,9 @@ describe('workers ai vision extraction', () => {
   it('reports a cut answer as truncated when reasoning used the whole budget and the answer is empty', async () => {
     const { ai } = visionAiReturning({ response: TRUNCATED_BY_REASONING });
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(imageInput()),
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+        imageInput(),
+      ),
     ).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 
@@ -196,7 +198,9 @@ describe('workers ai vision extraction', () => {
       response: visionResponseOf({ answer: { content: null, finish_reason: VisionFinishReason.Length } }),
     });
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(imageInput()),
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+        imageInput(),
+      ),
     ).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 
@@ -205,7 +209,9 @@ describe('workers ai vision extraction', () => {
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Length } }),
     });
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(imageInput()),
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+        imageInput(),
+      ),
     ).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 });
@@ -229,7 +235,7 @@ describe('workers ai provider calls are bounded', () => {
     vi.useFakeTimers();
     expect(
       await abandonedAt({
-        work: extractorOf({
+        work: fakeAiExtractorOf({
           ai: hangingAi(),
           pause: fakePause,
           ownerLanguage: TEST_OWNER_LANGUAGE,
@@ -242,13 +248,11 @@ describe('workers ai provider calls are bounded', () => {
 
   it('classifies a vision call abandoned at its budget as transient, so the job retries', async () => {
     vi.useFakeTimers();
-    const outcome = classifiedExtractorOf({
-      extractor: extractorOf({
-        ai: hangingAi(),
-        pause: fakePause,
-        ownerLanguage: TEST_OWNER_LANGUAGE,
-        visionPrompt: MEDIA_VISION_PROMPT,
-      }),
+    const outcome = fakeAiExtractorOf({
+      ai: hangingAi(),
+      pause: fakePause,
+      ownerLanguage: TEST_OWNER_LANGUAGE,
+      visionPrompt: MEDIA_VISION_PROMPT,
     }).extract(imageInput());
     const rejection = outcome.then(
       () => undefined,
@@ -264,7 +268,7 @@ describe('workers ai provider calls are bounded', () => {
     const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
     expect(
       await abandonedAt({
-        work: extractorOf({
+        work: fakeAiExtractorOf({
           ai: hangingAi(),
           pause: fakePause,
           ownerLanguage: TEST_OWNER_LANGUAGE,
@@ -285,7 +289,7 @@ describe('workers ai provider calls are bounded', () => {
     };
     expect(
       await abandonedAt({
-        work: extractorOf({
+        work: fakeAiExtractorOf({
           ai: hangingAi(),
           pause: fakePause,
           ownerLanguage: TEST_OWNER_LANGUAGE,
@@ -300,9 +304,12 @@ describe('workers ai provider calls are bounded', () => {
 describe('workers ai answers are total', () => {
   it('names the missing AI binding instead of failing on an undefined call', async () => {
     await expect(
-      extractorOf({ ai: undefined, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
-        imageInput(),
-      ),
+      fakeAiExtractorOf({
+        ai: undefined,
+        pause: fakePause,
+        ownerLanguage: TEST_OWNER_LANGUAGE,
+        visionPrompt: MEDIA_VISION_PROMPT,
+      }).extract(imageInput()),
     ).rejects.toThrow(MEDIA_AI_NOT_CONFIGURED_MESSAGE);
   });
 
@@ -315,13 +322,13 @@ describe('workers ai answers are total', () => {
       },
     } as unknown as Ai;
     const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
-    await extractorOf({
+    await fakeAiExtractorOf({
       ai,
       pause: fakePause,
       ownerLanguage: { current: async () => ownerLanguageOf({ locale: 'pt-BR' }) },
       visionPrompt: MEDIA_VISION_PROMPT,
     }).extract(audio);
-    await extractorOf({
+    await fakeAiExtractorOf({
       ai,
       pause: fakePause,
       ownerLanguage: { current: async () => ownerLanguageOf({ locale: 'en-US' }) },
@@ -334,21 +341,25 @@ describe('workers ai answers are total', () => {
     const ai = { run: async () => ({}) } as unknown as Ai;
     const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(audio),
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(audio),
     ).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
   });
 
   it('treats a vision choice without a message as a malformed answer', async () => {
     const ai = { run: async () => ({ choices: [{ finish_reason: 'stop' }] }) } as unknown as Ai;
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(imageInput()),
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+        imageInput(),
+      ),
     ).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
   });
 
   it('treats a vision answer whose content is not text as a malformed answer', async () => {
     const ai = { run: async () => ({ choices: [{ finish_reason: 'stop', message: { content: 42 } }] }) } as unknown as Ai;
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(imageInput()),
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(
+        imageInput(),
+      ),
     ).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
   });
 
@@ -361,7 +372,7 @@ describe('workers ai answers are total', () => {
       name: 'sha',
     };
     await expect(
-      extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(pdf),
+      fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract(pdf),
     ).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
   });
 });

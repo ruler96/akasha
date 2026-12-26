@@ -12,6 +12,7 @@ import {
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
   adapterClassificationViolationsOf,
+  adapterContractImportViolationsOf,
   adapterCoreImportViolationsOf,
   adapterDependencyViolationsOf,
   constantNamesOf,
@@ -54,6 +55,8 @@ import {
   userTextViolationsOf,
   databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
+  adapterTransitionViolationsOf,
+  adapterPolicyViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
   workerEntryLogicViolationsOf,
@@ -346,6 +349,32 @@ describe('deep import adapters only rule', () => {
 });
 
 describe('import direction rule', () => {
+  const SUPPORT_DIRS = { core: 'libs/core', client: 'libs/client', 'adapter-support': 'libs/adapter-support' };
+
+  it('lets an adapter file of a product library import an adapter package', () => {
+    const text = "import { detailOf } from '@akasha/adapter-support';";
+    expect(
+      importViolationsOf({
+        file: 'libs/client/src/adapters/planted.ts',
+        text,
+        packageDirs: SUPPORT_DIRS,
+        adapterDirectories: ['libs/adapter-support'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags business code of a product library importing an adapter package', () => {
+    const text = "import { detailOf } from '@akasha/adapter-support';";
+    expect(
+      importViolationsOf({
+        file: 'libs/client/src/planted.ts',
+        text,
+        packageDirs: SUPPORT_DIRS,
+        adapterDirectories: ['libs/adapter-support'],
+      }).length,
+    ).toBe(1);
+  });
+
   it('flags libs/core importing another workspace package', () => {
     const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { x } from '@akasha/jev-client';" });
     expect(violations.length).toBe(1);
@@ -1402,6 +1431,64 @@ describe('no SQL in the core rule', () => {
   });
 });
 
+describe('adapter files make no state transition', () => {
+  const ADAPTER_FILE = 'apps/media-container/src/adapters/planted.ts';
+
+  it('flags an assignment of an enum member to a property in an adapter', () => {
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.status = PreparationStatus.Running;' })).toEqual([
+      { file: ADAPTER_FILE, rule: 'adapter-transition', detail: 'status' },
+    ]);
+  });
+
+  it('allows an assignment of a value, a variable or a call, and a comparison with an enum member', () => {
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.status = next;' })).toEqual([]);
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.count = 1;' })).toEqual([]);
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.status = statusOf();' })).toEqual([]);
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'if (state.status === PreparationStatus.Idle) run();' })).toEqual([]);
+  });
+
+  it('is limited to adapter source files', () => {
+    expect(
+      adapterTransitionViolationsOf({
+        file: 'apps/media-container/src/preparation-machine.ts',
+        text: 'state.status = PreparationStatus.Running;',
+      }),
+    ).toEqual([]);
+    expect(
+      adapterTransitionViolationsOf({
+        file: 'apps/media-container/src/adapters/planted.test.ts',
+        text: 'state.status = PreparationStatus.Running;',
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('adapter bodies hold no policy loop', () => {
+  const ADAPTER_FILE = 'tools/cli/src/adapters/planted.ts';
+
+  it('flags a while, do or plain for loop in an adapter', () => {
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'while (ready()) await step();' })).toEqual([
+      { file: ADAPTER_FILE, rule: 'adapter-policy', detail: 'while' },
+    ]);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'do { await step(); } while (ready());' }).length).toBe(1);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'for (let index = 0; index < 3; index += 1) step(index);' }).length).toBe(
+      1,
+    );
+  });
+
+  it('allows a for await over a stream, which is I/O, and a call to another function', () => {
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'for await (const chunk of request) chunks.push(chunk);' })).toEqual([]);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'async function read() { return readAll(); }' })).toEqual([]);
+  });
+
+  it('is limited to adapter source files', () => {
+    expect(adapterPolicyViolationsOf({ file: 'libs/core/src/planted.ts', text: 'while (ready()) await step();' })).toEqual([]);
+    expect(adapterPolicyViolationsOf({ file: 'tools/cli/src/adapters/planted.test.ts', text: 'while (ready()) await step();' })).toEqual(
+      [],
+    );
+  });
+});
+
 describe('SQL inventory by storage PR', () => {
   it('names the storage PR that removes a core SQL module, and the schema PR for a schema', () => {
     expect(storagePrLabelOf({ file: 'libs/core/src/graph-writes.ts' })).toBe('PR 4');
@@ -2412,6 +2499,71 @@ describe('the allow-list ratchet over the merge base', () => {
 function existsAdr({ adr, adrNames }: { adr: string; adrNames: string[] }): boolean {
   return adrNames.some((name) => name.startsWith(`${adr}-`));
 }
+
+describe('media tool names outside the media adapter', () => {
+  it('flags a media tool name in a tool or app source outside any adapters folder', () => {
+    expect(
+      vendorNameViolationsOf({
+        file: 'tools/cli/src/planted.ts',
+        text: "export const tool = 'ffmpeg';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      vendorNameViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "export const tool = 'pdfinfo';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows a media tool name in an e2e fixture builder', () => {
+    expect(
+      vendorNameViolationsOf({
+        file: 'apps/server/e2e/planted.ts',
+        text: "export const tool = 'ffmpeg';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags a media tool name in a string of a media-preparer business file', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/planted.ts',
+      text: "export const tool = 'ffmpeg';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a media tool flag constant in a media-preparer business file', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/planted.ts',
+      text: "export const FFPROBE_FLAGS = ['-v'];",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a media tool name inside an adapters folder of media-preparer', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/adapters/planted.ts',
+      text: "export const tool = 'pdftoppm';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('allows a media tool name in a media-preparer test file', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/planted.test.ts',
+      text: "const tool = 'pdftotext';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations).toEqual([]);
+  });
+});
 
 describe('vendor names in the core', () => {
   it('flags a registered processor name in an identifier of libs/core', () => {
@@ -3566,6 +3718,57 @@ describe('adapter classification rule', () => {
     expect(adapterClassificationViolationsOf({ file: ADAPTER, text })).toEqual([]);
     expect(adapterClassificationViolationsOf({ file: 'apps/server/src/adapters/a.test.ts', text: classifying })).toEqual([]);
     expect(adapterClassificationViolationsOf({ file: 'apps/server/src/source-embedder.ts', text: classifying })).toEqual([]);
+  });
+});
+
+describe('adapter contract import rule', () => {
+  it('flags an adapter that imports an error class and an enum from a business module', () => {
+    const text = "import { GrantStoreError, GrantStoreFailure } from '../grants';";
+    const violations = adapterContractImportViolationsOf({
+      file: 'apps/server/src/adapters/grant-store.ts',
+      text,
+      constantNames: ['GrantStoreError', 'GrantStoreFailure'],
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows constants, enums and port modules, and imports inside an adapters folder', () => {
+    const text = [
+      "import { LIMIT } from '../constants';",
+      "import { HttpMethod } from '../enums';",
+      "import { MediaToolFailedError } from '../media-preparer-port';",
+      "import { helperOf } from './helper';",
+      "import { tokenOf } from './adapters/token';",
+    ].join('\n');
+    expect(
+      adapterContractImportViolationsOf({
+        file: 'apps/server/src/adapters/box-adapter.ts',
+        text,
+        constantNames: ['LIMIT', 'HttpMethod', 'MediaToolFailedError', 'helperOf', 'tokenOf'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('leaves a function import to the adapter dependency rule and ignores type imports, tests and business files', () => {
+    const functionImport = "import { instantOf } from '../time';";
+    const typeImport = "import type { GrantStoreError } from '../grants';";
+    const errorImport = "import { GrantStoreError } from '../grants';";
+    expect(adapterContractImportViolationsOf({ file: 'apps/server/src/adapters/a.ts', text: functionImport, constantNames: [] })).toEqual(
+      [],
+    );
+    expect(
+      adapterContractImportViolationsOf({ file: 'apps/server/src/adapters/a.ts', text: typeImport, constantNames: ['GrantStoreError'] }),
+    ).toEqual([]);
+    expect(
+      adapterContractImportViolationsOf({
+        file: 'apps/server/src/adapters/a.test.ts',
+        text: errorImport,
+        constantNames: ['GrantStoreError'],
+      }),
+    ).toEqual([]);
+    expect(
+      adapterContractImportViolationsOf({ file: 'apps/server/src/grants.ts', text: errorImport, constantNames: ['GrantStoreError'] }),
+    ).toEqual([]);
   });
 });
 

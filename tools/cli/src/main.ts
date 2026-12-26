@@ -1,10 +1,10 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
 import { createProcessLock } from './adapters/session-lock-adapter';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
-import { systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
+import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
-import { localPreparerOf, runCommand } from '@akasha/media-preparer';
+import { localToolboxOf, mediaPreparerOf, runCommand } from '@akasha/media-preparer';
 import { verifyCostEstimatorOf } from './adapters/verifier-cost-adapter';
 import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
@@ -59,7 +59,8 @@ const dependencies: CommandDependencies = {
   lock: processLock,
   attempts: processSessionLog,
   newProviderFetcher,
-  newLocalPreparer: ({ prefersSips }) => localPreparerOf({ run: runCommand, prefersSips }),
+  newLocalPreparer: async ({ prefersSips }) =>
+    mediaPreparerOf({ toolboxOf: await localToolboxOf({ run: runCommand, prefersSips }), textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES }),
   oauthClient,
   digest: recordDigest,
   startCallback: startCallbackServer,

@@ -4,8 +4,8 @@ import {
   TransientExtractionError,
   UnsupportedMediaError,
   VisionTruncatedError,
-  type MediaTextExtractor,
 } from '@akasha/core';
+import type { MediaAiPort } from './media-ai-port';
 import { MEDIA_QUOTA_EXHAUSTED_PATTERN, MEDIA_TRANSIENT_ERROR_PATTERN } from './constants';
 
 export function extractionFailureOf({ error }: { error: unknown }): Error {
@@ -17,11 +17,16 @@ export function extractionFailureOf({ error }: { error: unknown }): Error {
   return error;
 }
 
-export function classifiedExtractorOf({ extractor }: { extractor: MediaTextExtractor }): MediaTextExtractor {
+export function classifiedMediaAiOf({ ai }: { ai: MediaAiPort }): MediaAiPort {
+  function classified<Value>({ work }: { work: () => Promise<Value> }): Promise<Value> {
+    return work().catch((error: unknown) => {
+      throw extractionFailureOf({ error });
+    });
+  }
+
   return {
-    extract: (input) =>
-      extractor.extract(input).catch((error: unknown) => {
-        throw extractionFailureOf({ error });
-      }),
+    markdownOf: (input) => classified({ work: () => ai.markdownOf(input) }),
+    visionTextOf: (input) => classified({ work: () => ai.visionTextOf(input) }),
+    transcriptOf: (input) => classified({ work: () => ai.transcriptOf(input) }),
   };
 }

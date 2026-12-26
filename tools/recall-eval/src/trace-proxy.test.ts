@@ -1,5 +1,3 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Tool, type LoopbackReply, type LoopbackRequest } from '@akasha/core';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
@@ -12,8 +10,8 @@ import { staticTokenSource } from './token-source';
 import { traceEntrySchema } from './trace-log';
 import { createTraceProxy } from './trace-proxy';
 import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
+import { workspaceOf } from '../test/workspace';
 
-const PERMISSION_MASK = 0o777;
 const PRIVATE_FILE_MODE = 0o600;
 
 let workspace: string;
@@ -45,7 +43,13 @@ function requestOf({
   body?: string;
   headers?: Record<string, string>;
 }): LoopbackRequest {
-  return { url: new URL(path, 'http://127.0.0.1'), headerOf: (name) => headerValueOf({ headers, name }), text: body };
+  return {
+    method: 'POST',
+    url: new URL(path, 'http://127.0.0.1'),
+    headerOf: (name) => headerValueOf({ headers, name }),
+    text: body,
+    bytes: new TextEncoder().encode(body),
+  };
 }
 
 async function post({ body, headers = {} }: { body: string; headers?: Record<string, string> }): Promise<LoopbackReply> {
@@ -53,7 +57,7 @@ async function post({ body, headers = {} }: { body: string; headers?: Record<str
 }
 
 async function logged() {
-  const text = await readFile(logPath, 'utf8');
+  const text = await workspaceFiles.read({ path: logPath });
   return text
     .split('\n')
     .filter((line) => line.length > 0)
@@ -61,15 +65,16 @@ async function logged() {
 }
 
 beforeEach(async () => {
-  workspace = await mkdtemp(join(tmpdir(), 'recall-eval-'));
+  workspace = await workspaceFiles.create();
   logPath = join(workspace, 'trace.jsonl');
 });
 
 afterEach(async () => {
-  await rm(workspace, { recursive: true, force: true });
+  await workspaceFiles.remove({ path: workspace });
 });
 
 const fileSystem = nodeFileSystemOf();
+const workspaceFiles = workspaceOf({ fileSystem });
 
 describe('trace proxy', () => {
   it('forwards a call, answers the protocol body and logs the labels, the args and the sources in order', async () => {
@@ -93,7 +98,7 @@ describe('trace proxy', () => {
     });
     expect(entry?.bytes).toBeGreaterThan(0);
     expect(entry?.milliseconds).toBeGreaterThanOrEqual(0);
-    expect((await stat(logPath)).mode & PERMISSION_MASK).toBe(PRIVATE_FILE_MODE);
+    expect(await workspaceFiles.permissionsOf({ path: logPath })).toBe(PRIVATE_FILE_MODE);
   });
 
   it('logs the source of a read and leaves the labels empty when the headers are missing', async () => {
@@ -135,9 +140,9 @@ describe('trace proxy', () => {
 
   it('lists the tools without logging', async () => {
     await startProxy({});
-    await writeFile(logPath, '');
+    await workspaceFiles.write({ path: logPath, text: '' });
     const response = await proxy(requestOf({ path: ProxyRoute.Tools }));
     expect(JSON.parse(response.text).result.tools).toHaveLength(2);
-    expect(await readFile(logPath, 'utf8')).toBe('');
+    expect(await workspaceFiles.read({ path: logPath })).toBe('');
   });
 });

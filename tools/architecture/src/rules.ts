@@ -2,10 +2,10 @@ import { basename, dirname, extname, join, normalize, posix } from 'node:path';
 import ts from 'typescript-ast';
 import { parse as parseToml } from 'smol-toml';
 import {
-  ExternalProcessor,
   REGISTERED_ADAPTER_FILES,
   REGISTERED_PROCESSOR_BINDINGS,
   REGISTERED_PROCESSOR_HOSTS,
+  REGISTERED_PROCESSOR_NAMES,
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
 import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
@@ -52,6 +52,7 @@ export enum Rule {
   LocalToolVocabulary = 'local-tool-vocabulary',
   AdapterDependency = 'adapter-dependency',
   AdapterClassification = 'adapter-classification',
+  AdapterContractImport = 'adapter-contract-import',
   AdapterCoreImport = 'adapter-core-import',
   Environment = 'environment',
   PortShadow = 'port-shadow',
@@ -66,6 +67,8 @@ export enum Rule {
   StatementImport = 'statement-import',
   UserText = 'user-text',
   NoSqlInCore = 'no-sql-in-core',
+  AdapterTransition = 'adapter-transition',
+  AdapterPolicy = 'adapter-policy',
   DatabaseAccess = 'database-access',
   TestSupport = 'test-support',
   ProductionTestImport = 'production-test-import',
@@ -595,8 +598,9 @@ export function deepImportViolationsOf({
     .map((specifier) => ({ file, rule: Rule.DeepImportAdaptersOnly, detail: specifier }));
 }
 
-function importBreaksRule({ source, target, specifier }: { source: string; target: string; specifier: string }): boolean {
+function importBreaksRule({ source, target, isAdapterSupport }: { source: string; target: string; isAdapterSupport: boolean }): boolean {
   if (source === target) return false;
+  if (isAdapterSupport && source.startsWith(PRODUCT_LIB_PREFIX)) return false;
   if (source === CORE_DIRECTORY) return true;
   if (source.startsWith(PRODUCT_LIB_PREFIX)) return target !== CORE_DIRECTORY;
   if (source.startsWith(APP_PREFIX)) return !target.startsWith(PRODUCT_LIB_PREFIX);
@@ -608,10 +612,12 @@ export function importViolationsOf({
   file,
   text,
   packageDirs = DEFAULT_PACKAGE_DIRS,
+  adapterDirectories = [],
 }: {
   file: string;
   text: string;
   packageDirs?: Record<string, string>;
+  adapterDirectories?: string[];
 }): Violation[] {
   const source = packageDirOf({ file });
   return moduleSpecifiersOf({ file, text }).flatMap((specifier) => {
@@ -620,7 +626,8 @@ export function importViolationsOf({
     }
     const target = targetOf({ file, specifier, packageDirs });
     if (target === null) return [];
-    if (!importBreaksRule({ source, target, specifier })) return [];
+    const isAdapterSupport = ADAPTERS_IN_PATH_PATTERN.test(file) && adapterDirectories.includes(target);
+    if (!importBreaksRule({ source, target, isAdapterSupport })) return [];
     return [{ file, rule: Rule.Import, detail: specifier }];
   });
 }
@@ -1332,6 +1339,52 @@ function isAdapterCandidate({ file }: { file: string }): boolean {
   return (ADAPTER_FILE_PATTERN.test(file) || (ADAPTERS_FOLDER_PATTERN.test(file) && !TEST_PATTERN.test(file))) && !TEST_PATTERN.test(file);
 }
 
+const UPPER_CASE_INITIAL_PATTERN = /^[A-Z]/;
+
+function isEnumMemberAccess({ node }: { node: ts.Expression }): boolean {
+  return ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && UPPER_CASE_INITIAL_PATTERN.test(node.expression.text);
+}
+
+function adapterTransitionDetailsOf({ node }: { node: ts.Node }): string[] {
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return [];
+  if (!ts.isPropertyAccessExpression(node.left) || !isEnumMemberAccess({ node: node.right })) return [];
+  return [node.left.name.text];
+}
+
+export function adapterTransitionViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isAdapterCandidate({ file })) return [];
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    details.push(...adapterTransitionDetailsOf({ node }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.AdapterTransition, detail }));
+}
+
+const ADAPTER_POLICY_WHILE_DETAIL = 'while';
+const ADAPTER_POLICY_DO_DETAIL = 'do';
+const ADAPTER_POLICY_FOR_DETAIL = 'for';
+
+function adapterPolicyDetailsOf({ node }: { node: ts.Node }): string[] {
+  if (ts.isWhileStatement(node)) return [ADAPTER_POLICY_WHILE_DETAIL];
+  if (ts.isDoStatement(node)) return [ADAPTER_POLICY_DO_DETAIL];
+  if (ts.isForStatement(node) || ts.isForInStatement(node)) return [ADAPTER_POLICY_FOR_DETAIL];
+  if (ts.isForOfStatement(node) && node.awaitModifier === undefined) return [ADAPTER_POLICY_FOR_DETAIL];
+  return [];
+}
+
+export function adapterPolicyViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isAdapterCandidate({ file })) return [];
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    details.push(...adapterPolicyDetailsOf({ node }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.AdapterPolicy, detail }));
+}
+
 export function adapterFileViolationsOf({
   file,
   text,
@@ -1710,13 +1763,17 @@ const VENDOR_TOKENS: string[] = [
   'openrouter',
 ];
 
+const MEDIA_TOOL_TOKENS: string[] = ['ffmpeg', 'ffprobe', 'pdfinfo', 'pdftoppm', 'pdftotext'];
+
 const PROVIDER_TOKENS: string[] = ['jev', 'typesafe', 'openrouter', 'qwen', 'whisper', 'workers ai', 'cloudflare ai'];
 
-const VENDOR_NAMES: string[] = [...Object.values(ExternalProcessor), ...VENDOR_TOKENS, ...PROVIDER_TOKENS].map((name) =>
+const VENDOR_NAMES: string[] = [...REGISTERED_PROCESSOR_NAMES, ...VENDOR_TOKENS, ...PROVIDER_TOKENS].map((name) =>
   normalizedNameOf({ text: name }),
 );
 
 const PROVIDER_NAMES: string[] = PROVIDER_TOKENS.map((name) => normalizedNameOf({ text: name }));
+
+const MEDIA_TOOL_NAMES: string[] = MEDIA_TOOL_TOKENS.map((name) => normalizedNameOf({ text: name }));
 
 const VENDOR_IDENTIFIER = 'container';
 const BUSINESS_PACKAGE_PATTERN = /^(apps\/[^/]+|libs\/(client|store-sqlite))\//;
@@ -1729,9 +1786,14 @@ function isCoreFile({ file }: { file: string }): boolean {
   return file.startsWith(`${CORE_DIRECTORY}/`);
 }
 
+function namesOf({ file }: { file: string }): string[] {
+  if (isCoreFile({ file })) return VENDOR_NAMES;
+  return PROVIDER_NAMES;
+}
+
 function namesVendorOf({ file, text }: { file: string; text: string }): boolean {
   const normalized = normalizedNameOf({ text });
-  const names = isCoreFile({ file }) ? VENDOR_NAMES : PROVIDER_NAMES;
+  const names = namesOf({ file });
   return names.some((name) => normalized.includes(name));
 }
 
@@ -1761,6 +1823,17 @@ function isBusinessFile({ file }: { file: string }): boolean {
   return file.startsWith(`${CORE_DIRECTORY}/src/`) || (BUSINESS_PACKAGE_PATTERN.test(file) && !TEST_PATTERN.test(file));
 }
 
+function isMediaToolScope({ file }: { file: string }): boolean {
+  return !SRC_ADAPTERS_FOLDER_PATTERN.test(file) && !TEST_ROOT_PATTERN.test(file) && !file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX);
+}
+
+function mediaToolTokenOf({ node }: { node: ts.Node }): string | null {
+  const isNamed = ts.isIdentifier(node) || ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+  if (!isNamed) return null;
+  const normalized = normalizedNameOf({ text: node.text });
+  return MEDIA_TOOL_NAMES.some((name) => normalized.includes(name)) ? node.text : null;
+}
+
 export function vendorNameViolationsOf({
   file,
   text,
@@ -1770,12 +1843,12 @@ export function vendorNameViolationsOf({
   text: string;
   compositionRoots: string[];
 }): Violation[] {
-  if (!isBusinessFile({ file }) || isVendorExemptFile({ file, compositionRoots })) return [];
-  return descendantsOf({ node: sourceOf({ file, text }) })
-    .flatMap((node) => {
-      const token = vendorTokenOf({ file, node });
-      return token === null ? [] : [token];
-    })
+  if (isVendorExemptFile({ file, compositionRoots })) return [];
+  const nodes = descendantsOf({ node: sourceOf({ file, text }) });
+  const businessTokens = isBusinessFile({ file }) ? nodes.map((node) => vendorTokenOf({ file, node })) : [];
+  const mediaToolTokens = isMediaToolScope({ file }) ? nodes.map((node) => mediaToolTokenOf({ node })) : [];
+  return [...businessTokens, ...mediaToolTokens]
+    .flatMap((token) => (token === null ? [] : [token]))
     .map((detail) => ({ file, rule: Rule.VendorName, detail }));
 }
 
@@ -2682,6 +2755,7 @@ export async function checkRepository({ root, fileSystem }: { root: string; file
         ...localToolVocabularyViolationsOf({ file, text }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
         ...adapterClassificationViolationsOf({ file, text }),
+        ...adapterContractImportViolationsOf({ file, text, constantNames }),
         ...adapterCoreImportViolationsOf({ file, text, constantNames }),
       ]),
     ...sources.flatMap(({ file, text }) => [
@@ -2775,12 +2849,14 @@ function typeScriptViolationsOf({
 }): Violation[] {
   const siblingHelperNames = helperNamesForFile({ file, siblingHelpers });
   return [
-    ...importViolationsOf({ file, text, packageDirs }),
+    ...importViolationsOf({ file, text, packageDirs, adapterDirectories }),
     ...deepImportViolationsOf({ file, text, compositionRoots, typesSpecifiers }),
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
     ...databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots }),
+    ...adapterTransitionViolationsOf({ file, text }),
+    ...adapterPolicyViolationsOf({ file, text }),
     ...noSqlInCoreViolationsOf({ file, text }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
@@ -2888,6 +2964,9 @@ const CLASSIFICATION_PATTERN_NAME = /_PATTERN$/;
 const PATTERN_TEST_METHOD = 'test';
 const CLASSIFIED_ERROR_NAME = /^(Transient\w*|QuotaExhausted|\w*Gone)Error$/;
 const ADAPTER_CLASSIFICATION_DETAIL = 'adapter classifies a failure: return the raw status or message and let the caller classify it';
+const CONTRACT_MODULE_PATTERN = /(^|\/)(constants|enums)(\.ts)?$|-port(\.ts)?$/;
+const ADAPTER_CONTRACT_IMPORT_DETAIL =
+  'adapter imports an enum, constant or error from a module that is not a port, constants or enums module';
 const CORE_PACKAGE_SPECIFIER = '@akasha/core';
 const ADAPTER_CORE_IMPORT_DETAIL = 'adapter imports a function of the core at runtime: import types, constants and errors only';
 const ADAPTER_DEPENDENCY_DETAIL = 'adapter imports a use case or service at runtime: import types and constants only';
@@ -3109,6 +3188,26 @@ export function adapterCoreImportViolationsOf({
     .filter((declaration) => moduleTextOf({ node: declaration.moduleSpecifier }).includes(CORE_PACKAGE_SPECIFIER))
     .flatMap((declaration) => runtimeNamesOf({ declaration }).filter((name) => !constantNames.includes(name)))
     .map((name) => ({ file, rule: Rule.AdapterCoreImport, detail: `${name}: ${ADAPTER_CORE_IMPORT_DETAIL}` }));
+}
+
+export function adapterContractImportViolationsOf({
+  file,
+  text,
+  constantNames,
+}: {
+  file: string;
+  text: string;
+  constantNames: string[];
+}): Violation[] {
+  if (!ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
+  return sourceOf({ file, text })
+    .statements.filter(ts.isImportDeclaration)
+    .filter((declaration) => isRuntimeImport({ declaration }))
+    .flatMap((declaration) => moduleTextOf({ node: declaration.moduleSpecifier }).map((specifier) => ({ declaration, specifier })))
+    .filter(({ specifier }) => specifier.startsWith('.') && !CONTRACT_MODULE_PATTERN.test(specifier))
+    .filter(({ specifier }) => !ADAPTERS_IN_PATH_PATTERN.test(posix.join(posix.dirname(file), specifier)))
+    .filter(({ declaration }) => runtimeNamesOf({ declaration }).every((name) => constantNames.includes(name)))
+    .map(({ specifier }) => ({ file, rule: Rule.AdapterContractImport, detail: `${specifier}: ${ADAPTER_CONTRACT_IMPORT_DETAIL}` }));
 }
 
 export function adapterDependencyViolationsOf({

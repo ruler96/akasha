@@ -1,3 +1,4 @@
+import { preparationInstanceNameOf } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { preparationRequesterOf } from '../../src/adapters/object-stubs-adapter';
 import { MEDIA_PREPARATION_NO_CONTAINER_MESSAGE } from '../../src/constants';
@@ -22,7 +23,7 @@ describe('the preparation container stub', () => {
         },
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-    const requester = preparationRequesterOf({ namespace });
+    const requester = preparationRequesterOf({ namespace, instanceNameOf: preparationInstanceNameOf });
     const instance = { ownerId: 'owner-one', sha256: 'b'.repeat(64) };
     const upload = await requester.send({
       instance,
@@ -43,6 +44,8 @@ describe('the preparation container stub', () => {
   });
 
   it('refuses to build a requester without a bound container', () => {
-    expect(() => preparationRequesterOf({ namespace: undefined })).toThrow(MEDIA_PREPARATION_NO_CONTAINER_MESSAGE);
+    expect(() => preparationRequesterOf({ namespace: undefined, instanceNameOf: preparationInstanceNameOf })).toThrow(
+      MEDIA_PREPARATION_NO_CONTAINER_MESSAGE,
+    );
   });
 });

@@ -68,7 +68,8 @@ import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
-import { classifiedExtractorOf, extractionFailureOf, extractorOf, htmlTextPortOf } from '../src/index';
+import { extractionFailureOf, htmlTextPortOf, mediaAiOf, providerBudgetOf } from '../src/index';
+import { fakeAiExtractorOf } from './media-ai-extractor';
 import { MEDIA_QUEUED_REASON, MEDIA_TEXT_WINDOW_BYTES, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, PDF_MIME } from '@akasha/core';
 import { type MediaVerifier } from '../src/types/media-extraction-runner.types';
@@ -79,6 +80,8 @@ import { fakePause } from '@akasha/core/test-support';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { fakeRecordDigest } from './fake-record-digest';
 import { testRandom } from './system-random';
+
+const { extractorOf } = testPortsOf().extraction;
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -479,7 +482,7 @@ describe('media text extraction', () => {
     } as unknown as Ai;
     await runSlice({
       owner,
-      extractor: extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }),
+      extractor: fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }),
     });
     expect(requests).toEqual([]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({
@@ -1666,9 +1669,7 @@ describe('provider error classification', () => {
     const failure = Promise.reject(error);
     failure.catch(() => undefined);
     const ai = { toMarkdown: () => failure } as unknown as Ai;
-    const extractor = classifiedExtractorOf({
-      extractor: extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }),
-    });
+    const extractor = fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
     return extractor
       .extract({ bytes: new ArrayBuffer(0), mime: PDF_MIME, kind: MediaKind.Document, name: 'a.pdf' })
       .catch((caught: unknown) => caught);
@@ -1678,14 +1679,14 @@ describe('provider error classification', () => {
     const failure = Promise.reject(new Error('429 rate limit exceeded'));
     failure.catch(() => undefined);
     const ai = { toMarkdown: () => failure } as unknown as Ai;
-    const rejected = await extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT })
-      .extract({ bytes: new ArrayBuffer(0), mime: PDF_MIME, kind: MediaKind.Document, name: 'a.pdf' })
+    const rejected = await mediaAiOf({ ai, budget: providerBudgetOf({ pause: fakePause }) })
+      .markdownOf({ name: 'a.pdf', mime: PDF_MIME, bytes: new ArrayBuffer(0) })
       .catch((caught: unknown) => caught);
     expect(rejected).not.toBeInstanceOf(TransientExtractionError);
     expect(rejected).toHaveProperty('message', '429 rate limit exceeded');
   });
 
-  it('keeps an unsupported media failure as it is instead of classifying its message', async () => {
+  it('keeps an unsupported media failure as it is instead of classifying its message', () => {
     const unsupported = new UnsupportedMediaError('8005: image too small');
     expect(extractionFailureOf({ error: unsupported })).toBe(unsupported);
   });

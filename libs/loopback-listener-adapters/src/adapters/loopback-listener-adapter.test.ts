@@ -8,12 +8,12 @@ const UNTIL_CLOSED_OBSERVATION_MILLISECONDS = 50;
 
 describe('node loopback listener', () => {
   it('hands the listener a request with its url, headers and body, and sends back the reply', async () => {
-    const received: { path: string; header: string | null; text: string }[] = [];
+    const received: { method: string; path: string; header: string | null; text: string; bytes: number[] }[] = [];
     const server = await nodeLoopbackListener()({
       lifetime: { kind: ListenerLifetime.TimesOut, timeoutMilliseconds: LONG_MILLISECONDS, onElapsed: () => undefined },
       binding: { kind: PortBinding.AnyFree },
-      onRequest: async ({ url, headerOf, text }) => {
-        received.push({ path: url.pathname, header: headerOf('x-probe'), text });
+      onRequest: async ({ method, url, headerOf, text, bytes }) => {
+        received.push({ method, path: url.pathname, header: headerOf('x-probe'), text, bytes: [...bytes] });
         return { status: HTTP_CREATED_STATUS_CODE, text: 'stored' };
       },
     });
@@ -25,7 +25,9 @@ describe('node loopback listener', () => {
       });
       expect(response.status).toBe(HTTP_CREATED_STATUS_CODE);
       expect(await response.text()).toBe('stored');
-      expect(received).toEqual([{ path: '/probe', header: 'yes', text: 'payload' }]);
+      expect(received).toEqual([
+        { method: 'POST', path: '/probe', header: 'yes', text: 'payload', bytes: [...new TextEncoder().encode('payload')] },
+      ]);
     } finally {
       server.close();
     }

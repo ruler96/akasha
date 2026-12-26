@@ -2,12 +2,6 @@ import { PreparationStatus } from './constants';
 import type { StartRequest, TilesRequest } from './types/media-rules.types';
 import type { ServiceState } from './types/media-service.types';
 
-import type { MediaProtocol } from './media-protocol-port';
-
-export function mediaProtocolOf(): MediaProtocol {
-  return { isReceivable: isReceivableOf, isStartable: isStartableOf, isTilable: isTilableOf };
-}
-
 export function isReceivableOf({ state, offset }: { state: ServiceState; offset: number }): boolean {
   const isOffsetMatching = offset === state.receivedBytes;
   const isIdle = !state.isUploading && state.status === PreparationStatus.Idle;
