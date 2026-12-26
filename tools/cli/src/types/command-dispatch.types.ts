@@ -7,6 +7,7 @@ import type {
   Keychain,
   OAuthClientPort,
   Pause,
+  RequiredHomeDirectory,
   Random,
   RecordDigestPort,
   Repeat,
@@ -23,7 +24,7 @@ export type CommandDependencies = {
   environment: Environment;
   keychain: Keychain;
   fileSystem: FileSystem;
-  homeDirectory: string;
+  homeDirectory: RequiredHomeDirectory;
   connectBrain: BrainConnector;
   digest: RecordDigestPort;
   startCallback: StartCallbackServer;

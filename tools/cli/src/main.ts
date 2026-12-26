@@ -1,7 +1,7 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
 import { createProcessLock } from './adapters/session-lock-adapter';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
-import { DEFAULT_LOCALE, MEDIA_PDF_TEXT_CEILING_BYTES, systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
+import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { localToolboxOf, mediaPreparerOf, runCommand } from '@akasha/media-preparer';
@@ -23,7 +23,7 @@ import { cliProviderFetcherOf } from './provider-fetcher-composition';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dispatchCommand } from './command-dispatch';
 import type { CommandDependencies } from './types/command-dispatch.types';
-import { errorTextOf, failureOutputOf } from './command-failure';
+import { failureOutputOf } from './command-failure';
 import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
 
@@ -32,17 +32,7 @@ const connectBrain: BrainConnector = ({ session, fetcher }) =>
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
-
-function resolvedHomeDirectoryOrExit(): string {
-  try {
-    return nodeRequiredHomeDirectoryOf()();
-  } catch (error) {
-    process.stderr.write(`${errorTextOf({ error, locale: DEFAULT_LOCALE })}\n`);
-    return process.exit(FAILURE_EXIT_CODE);
-  }
-}
-
-const homeDirectory = resolvedHomeDirectoryOrExit();
+const homeDirectory = nodeRequiredHomeDirectoryOf();
 const recordDigest = nodeRecordDigest();
 const temporaryParent = fileSystem.temporaryParent();
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });

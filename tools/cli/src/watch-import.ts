@@ -4,6 +4,7 @@ import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort, FILE_MODE } from '@akasha/core';
 import type { SessionLock } from '@akasha/core';
+import type { RequiredHomeDirectory } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
 import { FloorPolicy } from './import-floor';
 import { prepareImport, planImport, statePathOf, ImportSourceKind } from './import-command';
@@ -50,7 +51,7 @@ export async function importWatchedFilesOf({
   fileSystem: FileSystem;
   digest: RecordDigestPort;
   temporaryParent: string;
-  homeDirectory: string;
+  homeDirectory: RequiredHomeDirectory;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;

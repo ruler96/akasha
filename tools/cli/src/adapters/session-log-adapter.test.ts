@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { HomeDirectoryMissingError, systemClock } from '@akasha/core';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';
@@ -69,5 +69,16 @@ describe('session log adapter', () => {
     for (const attempt of Array.from({ length: APPENDS_PAST_CAP }, () => ATTEMPT)) await log.append(attempt);
     expect((await fileSystem.statOf({ path: `${path}.1` })).size).toBeGreaterThan(0);
     expect(await log.tail({ lines: APPENDS_PAST_CAP })).not.toHaveLength(APPENDS_PAST_CAP);
+  });
+
+  it('reports a missing home directory when the log is read, not when it is created', async () => {
+    const log = createProcessSessionLog({
+      fileSystem: createFakeFileSystem({ clock: systemClock.now }),
+      clock: systemClock.now,
+      homeDirectory: () => {
+        throw new HomeDirectoryMissingError();
+      },
+    });
+    await expect(log.tail({ lines: 1 })).rejects.toThrow('No home directory');
   });
 });

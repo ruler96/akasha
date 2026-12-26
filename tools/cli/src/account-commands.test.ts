@@ -42,7 +42,7 @@ function openWith({
     environment: fakeEnvironmentOf({ values: { AKASHA_URL: `${ORIGIN}/mcp` } }),
     keychain,
     fileSystem: createFakeFileSystem({ clock: systemClock.now }),
-    homeDirectory: '/home/akasha',
+    homeDirectory: () => '/home/akasha',
     connectBrain: () => createFakeBrainConnection({ answerTextOf: async () => '{}' }),
     lock: createSerialLock(),
     attempts,
