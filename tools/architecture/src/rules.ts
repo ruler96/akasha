@@ -130,6 +130,7 @@ const ADAPTER_FILE_SUFFIXES = ['-adapter', '-adapters'];
 const ADAPTER_FILE_PATTERN = new RegExp(`(?:${ADAPTER_FILE_SUFFIXES.join('|')})\\.ts$`);
 const ADAPTER_NAMED_FILE_PATTERN = /-adapters?(\.[\w-]+)?(\.test)?\.ts$|^node-adapters(\.test)?\.ts$/;
 const ADAPTERS_FOLDER_PATTERN = /\/adapters\/[^/]+$/;
+const ADAPTERS_TYPES_FOLDER_PATTERN = /\/adapters\/types\/[^/]+$/;
 const ADAPTERS_IN_PATH_PATTERN = /(^|\/)adapters\//;
 const APP_SOURCE_PATTERN = /^apps\/[^/]+\/src\//;
 const INFRA_API_NAMES: string[] = [
@@ -1284,7 +1285,7 @@ function isExportedValueStatement({ statement }: { statement: ts.Statement }): b
 }
 
 export function adapterPlacementViolationsOf({ file }: { file: string }): Violation[] {
-  if (!ADAPTER_NAMED_FILE_PATTERN.test(file) || ADAPTERS_FOLDER_PATTERN.test(file)) return [];
+  if (!ADAPTER_NAMED_FILE_PATTERN.test(file) || ADAPTERS_FOLDER_PATTERN.test(file) || ADAPTERS_TYPES_FOLDER_PATTERN.test(file)) return [];
   return [{ file, rule: Rule.AdapterFile, detail: ADAPTER_FOLDER_DETAIL }];
 }
 
@@ -2228,7 +2229,7 @@ function adapterContentViolationsOf({
     .map(() => ({ file, rule: Rule.AdapterPromptContent, detail: ADAPTER_CONTENT_DETAIL }));
 }
 
-const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e|test-support)\/types\//;
+const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e|test-support)\/(adapters\/)?types\//;
 const TYPES_FILE_SUFFIX = '.types.ts';
 const PORT_FILE_SUFFIX = '-port.ts';
 const DECLARATION_FILE_SUFFIX = '.d.ts';
