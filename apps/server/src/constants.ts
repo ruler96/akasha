@@ -141,6 +141,7 @@ export const MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE = 'Media preparation repor
 export const MEDIA_PREPARATION_EMPTY_REASON = 'Media preparation produced no renditions';
 export const MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE = 'Media preparation container did not accept connections';
 export const MEDIA_PREPARATION_NO_CONTAINER_MESSAGE = 'The media preparation container is not enabled';
+export const MEDIA_UPLOAD_REFUSED_ERROR_CODES: number[] = [10024, 10025];
 export const MEDIA_PREPARATION_CLEANUP_FAILED_MESSAGE = 'Media preparation cleanup failed';
 export const MEDIA_PREPARATION_CONCURRENCY_PER_OWNER = 2;
 export const MEDIA_PREPARATION_AWAITING_SLOT_REASON = 'Waiting for a free preparation container slot';

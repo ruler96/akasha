@@ -80,22 +80,25 @@ describe('r2MediaBlobStore', () => {
 
 describe('r2MediaBlobStore upload steps', () => {
   it.each([
-    { operation: 'uploadPart' as const, message: NO_SUCH_UPLOAD_MESSAGE },
-    { operation: 'completeUpload' as const, message: INVALID_PART_MESSAGE },
-    { operation: 'abortUpload' as const, message: NO_SUCH_UPLOAD_MESSAGE },
-  ])('reports an upload the storage refuses as refused on $operation', async ({ operation, message }) => {
+    { operation: 'uploadPart' as const, message: NO_SUCH_UPLOAD_MESSAGE, errorCode: 10024 },
+    { operation: 'completeUpload' as const, message: INVALID_PART_MESSAGE, errorCode: 10025 },
+    { operation: 'abortUpload' as const, message: INTERNAL_ERROR_MESSAGE, errorCode: 10001 },
+  ])('reports the raw storage error code on a failed $operation', async ({ operation, message, errorCode }) => {
     const resume = vi.spyOn(env.MEDIA, 'resumeMultipartUpload').mockReturnValue(failingUpload({ message }));
     const outcome = await uploadStep({ operation });
     resume.mockRestore();
-    expect(outcome).toEqual({ kind: MediaUploadOutcomeKind.Refused });
+    expect(outcome).toEqual({ kind: MediaUploadOutcomeKind.Failed, errorCode });
   });
 
-  it.each(['uploadPart', 'completeUpload', 'abortUpload'] as const)('reports a storage failure as retryable on %s', async (operation) => {
-    const resume = vi.spyOn(env.MEDIA, 'resumeMultipartUpload').mockReturnValue(failingUpload({ message: INTERNAL_ERROR_MESSAGE }));
-    const outcome = await uploadStep({ operation });
-    resume.mockRestore();
-    expect(outcome).toEqual({ kind: MediaUploadOutcomeKind.Retryable });
-  });
+  it.each(['uploadPart', 'completeUpload', 'abortUpload'] as const)(
+    'reports no code when the storage error carries none on %s',
+    async (operation) => {
+      const resume = vi.spyOn(env.MEDIA, 'resumeMultipartUpload').mockReturnValue(failingUpload({ message: 'connection reset' }));
+      const outcome = await uploadStep({ operation });
+      resume.mockRestore();
+      expect(outcome).toEqual({ kind: MediaUploadOutcomeKind.Failed, errorCode: null });
+    },
+  );
 
   it('reports the stored part when the part is accepted', async () => {
     const store = storeOf({ ownerId: UPLOAD_OWNER_ID });

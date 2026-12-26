@@ -13,7 +13,7 @@ import { OBJECT_DELETE_MAX_KEYS } from '../constants';
 import { mediaKeyOf, ownerObjectsPrefixOf, stagingKeyOf } from '../media-key';
 
 const R2_CHECKSUM_MISMATCH_TEXT = 'SHA-256 checksum you specified did not match';
-const R2_REFUSED_UPLOAD_ERROR_CODES = ['10024', '10025'];
+const R2_ERROR_CODE_PATTERN = /\((\d+)\)\s*$/;
 
 async function listStoredKeys({
   bucket,
@@ -49,17 +49,9 @@ function isChecksumMismatch({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.message.includes(R2_CHECKSUM_MISMATCH_TEXT);
 }
 
-function isRefusedUpload({ error }: { error: unknown }): boolean {
-  return error instanceof Error && R2_REFUSED_UPLOAD_ERROR_CODES.some((code) => error.message.includes(`(${code})`));
-}
-
-function failedUploadStepOf({
-  error,
-}: {
-  error: unknown;
-}): { kind: MediaUploadOutcomeKind.Retryable } | { kind: MediaUploadOutcomeKind.Refused } {
-  if (isRefusedUpload({ error })) return { kind: MediaUploadOutcomeKind.Refused };
-  return { kind: MediaUploadOutcomeKind.Retryable };
+function failedUploadOf({ error }: { error: unknown }): { kind: MediaUploadOutcomeKind.Failed; errorCode: number | null } {
+  const match = error instanceof Error ? R2_ERROR_CODE_PATTERN.exec(error.message) : null;
+  return { kind: MediaUploadOutcomeKind.Failed, errorCode: match === null || match[1] === undefined ? null : Number(match[1]) };
 }
 
 function objectOf({ object }: { object: R2ObjectBody }): MediaBlobObject {
@@ -111,7 +103,7 @@ export function mediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerI
         .uploadPart(partNumber, body)
         .then(
           (part): MediaPartOutcome => ({ kind: MediaUploadOutcomeKind.Done, part: { partNumber: part.partNumber, etag: part.etag } }),
-          (error: unknown): MediaPartOutcome => failedUploadStepOf({ error }),
+          (error: unknown): MediaPartOutcome => failedUploadOf({ error }),
         );
     },
     completeUpload({ sha256, uploadId, parts }) {
@@ -120,7 +112,7 @@ export function mediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerI
         .complete(parts)
         .then(
           (): MediaUploadStepOutcome => ({ kind: MediaUploadOutcomeKind.Done }),
-          (error: unknown): MediaUploadStepOutcome => failedUploadStepOf({ error }),
+          (error: unknown): MediaUploadStepOutcome => failedUploadOf({ error }),
         );
     },
     async openStaged({ sha256 }) {
@@ -137,7 +129,7 @@ export function mediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerI
         .abort()
         .then(
           (): MediaUploadStepOutcome => ({ kind: MediaUploadOutcomeKind.Done }),
-          (error: unknown): MediaUploadStepOutcome => failedUploadStepOf({ error }),
+          (error: unknown): MediaUploadStepOutcome => failedUploadOf({ error }),
         );
     },
   };

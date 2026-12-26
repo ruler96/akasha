@@ -6,8 +6,7 @@ export enum MediaBlobOutcomeKind {
 
 export enum MediaUploadOutcomeKind {
   Done = 'done',
-  Retryable = 'retryable',
-  Refused = 'refused',
+  Failed = 'failed',
 }
 
 export type MediaBlobBody = ArrayBuffer | ReadableStream<Uint8Array> | null;
@@ -19,13 +18,11 @@ export type MediaBlobObject = { body: ReadableStream<Uint8Array>; size: number; 
 
 type MediaUploadedPart = { partNumber: number; etag: string };
 
-export type MediaPartOutcome =
-  | { kind: MediaUploadOutcomeKind.Done; part: MediaUploadedPart }
-  | { kind: MediaUploadOutcomeKind.Retryable }
-  | { kind: MediaUploadOutcomeKind.Refused };
+type MediaUploadFailure = { kind: MediaUploadOutcomeKind.Failed; errorCode: number | null };
 
-export type MediaUploadStepOutcome =
-  { kind: MediaUploadOutcomeKind.Done } | { kind: MediaUploadOutcomeKind.Retryable } | { kind: MediaUploadOutcomeKind.Refused };
+export type MediaPartOutcome = { kind: MediaUploadOutcomeKind.Done; part: MediaUploadedPart } | MediaUploadFailure;
+
+export type MediaUploadStepOutcome = { kind: MediaUploadOutcomeKind.Done } | MediaUploadFailure;
 
 export interface MediaBlobReader {
   open(input: { sha256: string }): Promise<MediaBlobObject | null>;

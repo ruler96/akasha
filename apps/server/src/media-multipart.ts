@@ -11,6 +11,7 @@ import { type OpenBrain } from './types/brain-routing.types';
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_UPLOAD_ID_MAX_LENGTH, MEDIA_UPLOADS_SEGMENT } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import { type ServerStores } from './types/server-stores.types';
+import { isRefusedUpload } from './media-upload-failure';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 import type { UploadRoute } from './types/media-multipart.types';
@@ -93,6 +94,10 @@ function storageUnavailable(): Response {
   return textResponse({ text: STORAGE_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
 }
 
+function uploadFailureResponseOf({ errorCode }: { errorCode: number | null }): Response {
+  return isRefusedUpload({ errorCode }) ? uploadNotFound() : storageUnavailable();
+}
+
 function uploadNotFound(): Response {
   return textResponse({ text: UPLOAD_NOT_FOUND_TEXT, status: HttpStatus.NotFound });
 }
@@ -133,8 +138,7 @@ async function putPart({
   if (size instanceof Response) return size;
   const body = request.body.pipeThrough(new FixedLengthStream(size));
   const outcome = await stores.mediaBlobStoreOf({ ownerId }).uploadPart({ sha256, uploadId, partNumber, body });
-  if (outcome.kind === MediaUploadOutcomeKind.Retryable) return storageUnavailable();
-  if (outcome.kind === MediaUploadOutcomeKind.Refused) return uploadNotFound();
+  if (outcome.kind === MediaUploadOutcomeKind.Failed) return uploadFailureResponseOf({ errorCode: outcome.errorCode });
   return jsonResponse({ body: { partNumber: outcome.part.partNumber, etag: outcome.part.etag }, status: HttpStatus.Ok });
 }
 
@@ -158,8 +162,7 @@ async function completeUpload({
   if (body === null) return textResponse({ text: INVALID_PARTS_TEXT, status: HttpStatus.BadRequest });
   const blobs = stores.mediaBlobStoreOf({ ownerId });
   const assembly = await blobs.completeUpload({ sha256, uploadId, parts: body.parts });
-  if (assembly.kind === MediaUploadOutcomeKind.Retryable) return storageUnavailable();
-  if (assembly.kind === MediaUploadOutcomeKind.Refused) return uploadNotFound();
+  if (assembly.kind === MediaUploadOutcomeKind.Failed) return uploadFailureResponseOf({ errorCode: assembly.errorCode });
   const stored = await blobs.openStaged({ sha256 });
   if (stored === null) return uploadNotFound();
   if (stored.mime === null) {
@@ -182,8 +185,7 @@ async function abortUpload({ stores, ownerId, route }: { stores: ServerStores; o
   const { sha256, uploadId } = route;
   if (uploadId === null) return uploadNotFound();
   const abortion = await stores.mediaBlobStoreOf({ ownerId }).abortUpload({ sha256, uploadId });
-  if (abortion.kind === MediaUploadOutcomeKind.Retryable) return storageUnavailable();
-  if (abortion.kind === MediaUploadOutcomeKind.Refused) return uploadNotFound();
+  if (abortion.kind === MediaUploadOutcomeKind.Failed) return uploadFailureResponseOf({ errorCode: abortion.errorCode });
   return jsonResponse({ body: { aborted: true }, status: HttpStatus.Ok });
 }
 

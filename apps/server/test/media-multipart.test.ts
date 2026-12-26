@@ -255,6 +255,20 @@ describe('multipart media upload', () => {
     expect(response.status).toBe(STATUS.unavailable);
   });
 
+  it('answers 404 when the storage reports the upload does not exist', async () => {
+    const token = await tokenOf({});
+    const failure = () => Promise.reject(new Error('uploadPart: The specified multipart upload does not exist. (10024)'));
+    const resume = vi
+      .spyOn(testEnvironment.MEDIA, 'resumeMultipartUpload')
+      .mockReturnValue({ uploadId: 'upload-1', key: 'key', uploadPart: failure, complete: failure, abort: failure });
+    const response = await testWorker.fetch(route({ sha256: SHA256, path: '/upload-1' }), {
+      method: 'DELETE',
+      headers: authorized({ token }),
+    });
+    resume.mockRestore();
+    expect(response.status).toBe(STATUS.notFound);
+  });
+
   it('keeps an upload to its owner and ends it on abort', async () => {
     const token = await tokenOf({});
     const uploadId = await createdUploadId({ token });
