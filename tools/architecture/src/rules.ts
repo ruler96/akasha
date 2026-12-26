@@ -1997,6 +1997,9 @@ const SYSTEM_CONTENT_DETAIL = 'system message content is not from a prompt file'
 const ADAPTER_CONTENT_DETAIL = 'adapter message content must be a port parameter, not a literal or a prompt';
 const PROMPT_IMPORT_DETAIL = 'prompt file imports outside constants, core and types';
 const PROMPT_EXPORT_DETAIL = 'prompt file exports a value that is not text';
+const REGISTRATION_METHOD_NAMES = ['registerTool', 'registerPrompt', 'registerResource'];
+const DESCRIPTION_PROPERTY = 'description';
+const DESCRIPTION_DETAIL = 'tool, prompt or resource description is a literal outside src/prompts';
 
 function isPromptImportModule({ specifier }: { specifier: string }): boolean {
   return PROMPT_IMPORT_MODULE_PATTERN.test(specifier) || specifier.endsWith(PROMPT_MODULE_SUFFIX);
@@ -2318,6 +2321,34 @@ function isHttpStatusValueOf({ declaration }: { declaration: ts.VariableDeclarat
   return HTTP_STATUS_NAME_PATTERN.test(name.text) && value >= RESPONSE_CODE_RANGE_MINIMUM && value <= RESPONSE_CODE_RANGE_MAXIMUM;
 }
 
+function isLiteralText({ node }: { node: ts.Node }): boolean {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) return true;
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.PlusToken) return false;
+  return isLiteralText({ node: node.left }) || isLiteralText({ node: node.right });
+}
+
+function isRegistrationCall({ node }: { node: ts.Node }): boolean {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    REGISTRATION_METHOD_NAMES.includes(node.expression.name.text)
+  );
+}
+
+function literalDescriptionViolationsOf({ file, nodes }: { file: string; nodes: ts.Node[] }): Violation[] {
+  return nodes
+    .filter((node): node is ts.CallExpression => isRegistrationCall({ node }))
+    .flatMap((call) => call.arguments.filter(ts.isObjectLiteralExpression))
+    .flatMap((options) => options.properties)
+    .filter(
+      (property) =>
+        ts.isPropertyAssignment(property) &&
+        property.name.getText() === DESCRIPTION_PROPERTY &&
+        isLiteralText({ node: property.initializer }),
+    )
+    .map(() => ({ file, rule: Rule.PromptFile, detail: DESCRIPTION_DETAIL }));
+}
+
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file)) return [];
   const source = sourceOf({ file, text });
@@ -2336,6 +2367,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
             isConcatenatedXmlTag({ node }),
         )
         .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_XML_DETAIL }));
+  const descriptionViolations = literalDescriptionViolationsOf({ file, nodes });
   const messages = nodes.filter((node): node is ts.ObjectLiteralExpression => ts.isObjectLiteralExpression(node));
   const systemViolations = ADAPTERS_IN_PATH_PATTERN.test(file)
     ? adapterContentViolationsOf({ file, messages, parameterNames: parameterNamesOf({ source }) })
@@ -2346,7 +2378,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
           return content === null || !isPromptContent({ content, promptNames });
         })
         .map(() => ({ file, rule: Rule.PromptFile, detail: SYSTEM_CONTENT_DETAIL }));
-  if (!isPromptFile({ file })) return [...locationViolations, ...xmlViolations, ...systemViolations];
+  if (!isPromptFile({ file })) return [...locationViolations, ...xmlViolations, ...systemViolations, ...descriptionViolations];
   const importViolations = source.statements
     .filter(ts.isImportDeclaration)
     .filter((declaration) => !isPromptImportValid({ declaration }))
