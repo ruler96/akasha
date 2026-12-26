@@ -1,26 +1,25 @@
 import type { MemoryHandoff, MemoryHandoffRepository } from './types/memory-handoff-repository.types';
 import type { BoxRecord } from './types/boxes.types';
-import type { GrantScope } from './types/boxes.types';
-import { isRowInScope } from './memory-box-visibility';
+import type { BoxScope } from './types/boxes.types';
+import { isRowInBoxScope } from './memory-box-visibility';
 
 import type { HandoffListRecord, HandoffRecord } from './types/handoff-repository.types';
 import { memoryWriteOperationOf } from './unit-of-work';
 import type { WriteOperation } from './types/unit-of-work.types';
-
-type HandoffState = { handoffs: MemoryHandoff[]; lastHandoffId: number };
+import type { HandoffState } from './types/memory-handoff-repository.types';
 
 function isOpenAndVisible({
-  scope,
+  boxScope,
   handoff,
   since,
   boxes,
 }: {
-  scope: GrantScope;
+  boxScope: BoxScope;
   handoff: MemoryHandoff;
   since: string;
   boxes: BoxRecord[];
 }): boolean {
-  return handoff.closedAt === null && handoff.createdAt > since && isRowInScope({ scope, row: handoff, boxes });
+  return handoff.closedAt === null && handoff.createdAt > since && isRowInBoxScope({ boxScope, row: handoff, boxes });
 }
 
 function slugOf({ boxes, boxId }: { boxes: BoxRecord[]; boxId: number }): string {
@@ -85,19 +84,19 @@ export function memoryHandoffRepository({ boxes }: { boxes: BoxRecord[] }): Memo
       state.handoffs.push({ ...handoff, id, closedAt: null, boxSlug: slugOf({ boxes, boxId: handoff.boxId }), pickups: [] });
       return id;
     },
-    visibleHandoffs: async ({ scope, beforeId, limit, since }) =>
+    visibleHandoffs: async ({ boxScope, beforeId, limit, since }) =>
       state.handoffs
-        .filter((handoff) => handoff.id < beforeId && isOpenAndVisible({ scope, handoff, since, boxes }))
+        .filter((handoff) => handoff.id < beforeId && isOpenAndVisible({ boxScope, handoff, since, boxes }))
         .sort((first, second) => second.id - first.id)
         .slice(0, limit)
         .map((handoff): HandoffListRecord => ({ ...recordOf({ handoff }), pickupCount: handoff.pickups.length })),
-    visibleHandoff: async ({ scope, handoffId, since }) => {
+    visibleHandoff: async ({ boxScope, handoffId, since }) => {
       const handoff = state.handoffs.find((candidate) => candidate.id === handoffId);
-      if (handoff === undefined || !isOpenAndVisible({ scope, handoff, since, boxes })) return null;
+      if (handoff === undefined || !isOpenAndVisible({ boxScope, handoff, since, boxes })) return null;
       return recordOf({ handoff });
     },
-    openHandoffCount: async ({ scope, since }) =>
-      state.handoffs.filter((handoff) => isOpenAndVisible({ scope, handoff, since, boxes })).length,
+    openHandoffCount: async ({ boxScope, since }) =>
+      state.handoffs.filter((handoff) => isOpenAndVisible({ boxScope, handoff, since, boxes })).length,
     recordPickupOperation: ({ handoffId, model, at, keep }) =>
       operationOf({
         apply: () => {
@@ -111,18 +110,18 @@ export function memoryHandoffRepository({ boxes }: { boxes: BoxRecord[] }): Memo
       if (handoff === undefined) return [];
       return handoff.pickups;
     },
-    closedHandoffVisible: async ({ scope, handoffId }) => {
+    closedHandoffVisible: async ({ boxScope, handoffId }) => {
       const handoff = state.handoffs.find((candidate) => candidate.id === handoffId);
-      return handoff !== undefined && handoff.closedAt !== null && isRowInScope({ scope, row: handoff, boxes });
+      return handoff !== undefined && handoff.closedAt !== null && isRowInBoxScope({ boxScope, row: handoff, boxes });
     },
     discardHandoff: async ({ handoffId }) => {
       state.handoffs = state.handoffs.filter((handoff) => handoff.id !== handoffId);
     },
-    closeOperation: ({ scope, handoffId, at }) =>
+    closeOperation: ({ boxScope, handoffId, at }) =>
       operationOf({
         apply: () => {
           state.handoffs = state.handoffs.map((handoff) =>
-            handoff.id === handoffId && handoff.closedAt === null && isRowInScope({ scope, row: handoff, boxes })
+            handoff.id === handoffId && handoff.closedAt === null && isRowInBoxScope({ boxScope, row: handoff, boxes })
               ? { ...handoff, closedAt: at }
               : handoff,
           );

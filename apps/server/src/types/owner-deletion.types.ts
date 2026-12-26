@@ -19,7 +19,7 @@ export type OwnerDeletionCounts = OwnerDirectoryCounts & {
 export type OwnerDeletionStore = {
   countOwnerDirectoryRows: ({ ownerId }: { ownerId: string }) => Promise<OwnerDirectoryCounts>;
   deleteDirectoryRows: ({ ownerId }: { ownerId: string }) => Promise<void>;
-  deleteOwnerRow: ({ ownerId }: { ownerId: string }) => Promise<boolean>;
+  deleteOwnerRow: ({ ownerId, suspendedAt }: { ownerId: string; suspendedAt: string }) => Promise<boolean>;
   startOwnerDeletionAudit: ({ ownerId, removed, at }: { ownerId: string; removed: string; at: string }) => Promise<number>;
   finishOwnerDeletionAudit: ({ auditId, at }: { auditId: number; at: string }) => Promise<void>;
 };
