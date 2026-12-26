@@ -4225,19 +4225,31 @@ describe('composition root wiring', () => {
 
 describe('port in types file rule', () => {
   const SOURCE = 'apps/server/src/types/planted.types.ts';
+  const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number =>
+    portInTypesFileViolationsOf({ file, text }).length;
 
-  it.each(['DirectoryStore', 'ToolServer', 'BrainPort', 'Gateway'])('flags the port %s declared in a types file', (name) => {
-    const text = `export type ${name} = { run: () => Promise<void> };`;
-    expect(portInTypesFileViolationsOf({ file: SOURCE, text }).length).toBe(1);
+  it.each([
+    'export type Whatever = { run: () => Promise<void> };',
+    'export type Whatever = { run(): Promise<void> };',
+    'export interface Whatever { run(): Promise<void> }',
+    'export type Whatever = { name: string; stop?: (() => void) | undefined };',
+    'export type Whatever = { name: string } & { stop: () => void };',
+  ])('flags a type with a function member: %s', (text) => {
+    expect(countedOf({ text })).toBe(1);
   });
 
-  it('allows a data type, a port in its own port file and a test file', () => {
-    expect(portInTypesFileViolationsOf({ file: SOURCE, text: 'export type DirectoryRow = { id: string };' })).toEqual([]);
-    expect(
-      portInTypesFileViolationsOf({ file: 'apps/server/src/directory-port.ts', text: 'export type DirectoryStore = { run: () => void };' }),
-    ).toEqual([]);
-    expect(
-      portInTypesFileViolationsOf({ file: 'apps/server/test/planted.types.ts', text: 'export type FakeStore = { run: () => void };' }),
-    ).toEqual([]);
+  it.each([
+    'export type DirectoryStore = { id: string; rows: number[] };',
+    'export type Gateway = { pid: number | undefined };',
+    'export type WatchStore = z.infer<typeof watchStoreSchema>;',
+    'export type Port = { name: string; file: string };',
+    'export type Handler = (input: string) => void;',
+  ])('ignores a type with no function member whatever its name: %s', (text) => {
+    expect(countedOf({ text })).toBe(0);
+  });
+
+  it('ignores a port in its own port file and a test file', () => {
+    expect(countedOf({ file: 'apps/server/src/directory-port.ts', text: 'export type Whatever = { run: () => void };' })).toBe(0);
+    expect(countedOf({ file: 'apps/server/test/planted.types.ts', text: 'export type Whatever = { run: () => void };' })).toBe(0);
   });
 });
