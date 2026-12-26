@@ -1,5 +1,6 @@
+import { testOauthClientOf } from './adapters/oauth-client';
 import { testWorker } from './adapters/test-worker';
-import { type Fetcher, oauthClientOf } from '@akasha/client';
+import { type Fetcher } from '@akasha/client';
 import {
   AgentRole,
   HTTP_BAD_REQUEST_STATUS_CODE,
@@ -43,7 +44,7 @@ describe('CLI session against the worker', () => {
   it('a refresh token that was already rotated is refused by the server', async () => {
     const { clientId, refresh_token: issuedRefreshToken } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
     const credentials = { url: ORIGIN_ADDRESS, clientId, refreshToken: issuedRefreshToken };
-    const oauthClient = oauthClientOf();
+    const oauthClient = testOauthClientOf();
     await openAuthorizedSession({
       credentials,
       keychain: memoryKeychainOf({ stored: credentials }),
