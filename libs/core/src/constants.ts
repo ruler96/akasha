@@ -4,6 +4,8 @@ export const DIRECTORY_MODE = 0o700;
 
 export const DIGEST_CHUNK_BYTES = 64 * 1024;
 
+export const PERMISSION_BITS_MASK = 0o777;
+
 import { NotImportedReason } from './not-imported-reason';
 
 export enum ChunkKind {

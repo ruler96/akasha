@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { MEDIA_PREPARATION_UNAVAILABLE_REASON } from '../src/constants';
-import { containerPreparationPort, unavailablePreparationOf } from '../src/media-preparation-requests';
+import { describe, expect, it, vi } from 'vitest';
+import { MEDIA_PREPARATION_CLEANUP_FAILED_MESSAGE, MEDIA_PREPARATION_UNAVAILABLE_REASON } from '../src/constants';
+import { containerPreparationPort, mediaPreparationPortOf, unavailablePreparationOf } from '../src/media-preparation-requests';
 import { TransientPreparationError } from '../src/media-preparation-port';
 import { MediaKind } from '@akasha/core';
 import { mediaTilerOf } from '../src/media-tiler';
@@ -64,6 +64,7 @@ describe('the media tiler', () => {
       start: async () => undefined,
       status: async () => null,
     };
+    const record = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const bands = await mediaTilerOf({ port, ownerId: INSTANCE.ownerId })({
       bytes: new Uint8Array(1).buffer,
       mime: 'image/png',
@@ -71,8 +72,16 @@ describe('the media tiler', () => {
       name: INSTANCE.sha256,
     });
     expect(bands).toEqual([{ bytes, mime: RENDITION.mime }]);
+    expect(record).toHaveBeenCalledWith(MEDIA_PREPARATION_CLEANUP_FAILED_MESSAGE, INSTANCE.sha256, 'container gone');
+    record.mockRestore();
   });
 });
+
+const unreachableRequester = {
+  send: async (): Promise<Response> => {
+    throw new Error('unreachable');
+  },
+};
 
 describe('the media preparation availability', () => {
   it('refuses every operation of the unavailable port with the reason', async () => {
@@ -84,6 +93,14 @@ describe('the media preparation availability', () => {
 
   it('keeps the unavailable port unavailable on its own', () => {
     expect(unavailablePreparationOf().isAvailable).toBe(false);
+  });
+
+  it('binds the unavailable port when no requester is bound', () => {
+    expect(mediaPreparationPortOf({ isBound: false, requesterOf: () => unreachableRequester }).isAvailable).toBe(false);
+  });
+
+  it('binds an available port to the requester', () => {
+    expect(mediaPreparationPortOf({ isBound: true, requesterOf: () => ({ send: async () => Response.json({}) }) }).isAvailable).toBe(true);
   });
 
   it('reports the port over a requester as available', () => {

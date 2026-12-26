@@ -51,8 +51,7 @@ import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
 import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
 import { brainRouterOf, preparationRequesterOf } from './adapters/object-stubs-adapter';
-import { containerPreparationPort, unavailablePreparationOf } from './media-preparation-requests';
-import type { MediaPreparationPort } from './media-preparation-port';
+import { mediaPreparationPortOf } from './media-preparation-requests';
 import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import { type ServerPorts } from './types/server-ports.types';
@@ -66,9 +65,8 @@ import { storedOwnerIgnoredChunkKindsOf } from './adapters/owner-ignored-chunk-k
 import { storedOwnerTimeZoneOf } from './adapters/owner-time-zone-adapter';
 import { storedOwnerSettingsWriterOf } from './adapters/owner-settings-writer-adapter';
 import { storedOwnerRelationshipReviewOf } from './adapters/owner-relationship-review-adapter';
-import { systemPause } from './adapters/pause-adapter';
-import { verifierKeyOf } from './verifier-key';
-import { ownerLanguageOf } from '@akasha/core';
+import { systemPause } from '@akasha/timing';
+import { ownerLanguageOf, verifierKeyOf } from '@akasha/core';
 
 import { DurableBrainStore } from './adapters/durable-brain-store';
 export { DurableBrainStore } from './adapters/durable-brain-store';
@@ -119,11 +117,6 @@ export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
 
 export function sqlErrorCauseExposedOf({ env }: { env: Cloudflare.Env }): () => boolean {
   return () => env.EXPOSE_SQL_ERROR_CAUSE === SQL_ERROR_CAUSE_ENABLED_VALUE;
-}
-
-function mediaPreparationPortOf({ namespace }: { namespace: Cloudflare.Env['MEDIA_PREPARER'] }): MediaPreparationPort {
-  if (namespace === undefined) return unavailablePreparationOf();
-  return containerPreparationPort({ requester: preparationRequesterOf({ namespace }) });
 }
 
 export function brainDependenciesOf({
@@ -220,7 +213,10 @@ export function brainDependenciesOf({
         visionPrompt: MEDIA_VISION_PROMPT,
       }),
       htmlText: htmlTextPortOf(),
-      port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),
+      port: mediaPreparationPortOf({
+        isBound: env.MEDIA_PREPARER !== undefined,
+        requesterOf: () => preparationRequesterOf({ namespace: env.MEDIA_PREPARER }),
+      }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeJobIdentity: edgeExtractionIdentityOf(),

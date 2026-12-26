@@ -73,6 +73,7 @@ import {
   vendorNameViolationsOf,
   ratchetOwnerOf,
   vendorVocabularyViolationsOf,
+  localToolVocabularyViolationsOf,
 } from '../src/rules';
 import type { Report, Violation } from '../src/types/rules.types';
 
@@ -3457,6 +3458,22 @@ describe('vendor vocabulary rule', () => {
     expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/src/planted.ts', text }).length).toBeGreaterThan(0);
     expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/test/planted.test.ts', text })).toEqual([]);
   });
+
+  it.each(['tools/e2e/src/planted.ts', 'apps/server/e2e/planted.ts', 'tools/cli/docker/planted.ts'])(
+    'flags a local tool name in the non-test file %s of a test root',
+    (file) => {
+      const text = "export const wranglerConfig = 'wrangler.toml';";
+      expect(localToolVocabularyViolationsOf({ file, text }).length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(['tools/e2e/src/adapters/planted.ts', 'tools/e2e/src/planted.test.ts', 'libs/media-preparer/src/planted.ts'])(
+    'leaves %s to the other rules: an adapters folder, a test file or business code',
+    (file) => {
+      const text = "export const wranglerConfig = 'wrangler.toml';";
+      expect(localToolVocabularyViolationsOf({ file, text })).toEqual([]);
+    },
+  );
 
   it('flags a vendor name in a business file or folder name', () => {
     expect(
