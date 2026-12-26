@@ -26,7 +26,7 @@ import type { LimitRow } from './types/generated-blocks.types';
 
 const LIMIT_ROWS: LimitRow[] = [
   { label: 'Characters in one remembered text', value: TEXT_MAX_LENGTH, unit: LimitUnit.Characters },
-  { label: 'Characters of a text the Jev verifier reads', value: VERIFIER_CHARACTER_LIMIT, unit: LimitUnit.Characters },
+  { label: 'Characters of a text the source verifier reads', value: VERIFIER_CHARACTER_LIMIT, unit: LimitUnit.Characters },
   { label: 'Characters in a statement', value: STATEMENT_MAX_LENGTH, unit: LimitUnit.Characters },
   { label: 'Characters in a title', value: TITLE_MAX_LENGTH, unit: LimitUnit.Characters },
   { label: 'Items per import batch', value: IMPORT_BATCH_MAX_ITEMS, unit: LimitUnit.Items },

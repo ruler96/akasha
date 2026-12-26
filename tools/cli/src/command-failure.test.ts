@@ -1,12 +1,23 @@
 import { DEFAULT_LOCALE, LocaleSource, OutputTextKey, outputTextOf, PORTUGUESE_LOCALE, type UserLocale } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { CommandFailure, failureOutputOf } from './command-failure';
+import { AuthenticationExpiredError } from '@akasha/client';
+import { CommandFailure, errorTextOf, failureOutputOf } from './command-failure';
 
 const ENGLISH_NOTE = outputTextOf({ key: OutputTextKey.OwnerLocaleUnavailable, locale: DEFAULT_LOCALE }).text;
 
 function userLocaleOf({ locale }: { locale: string }): UserLocale {
   return { locale, timeZone: 'America/Sao_Paulo', localeSource: LocaleSource.OwnerSet, timeZoneSource: LocaleSource.OwnerSet };
 }
+
+describe('authentication failure text', () => {
+  it('renders a rejected token in the requested locale', () => {
+    expect(errorTextOf({ error: new AuthenticationExpiredError(), locale: PORTUGUESE_LOCALE })).toContain('o token foi recusado');
+  });
+
+  it('renders a rejected token in English for the default locale', () => {
+    expect(errorTextOf({ error: new AuthenticationExpiredError(), locale: DEFAULT_LOCALE })).toContain('the token was rejected');
+  });
+});
 
 describe('failure output', () => {
   it('renders a command failure in the owner locale when the lookup succeeds', async () => {

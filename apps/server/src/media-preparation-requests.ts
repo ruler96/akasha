@@ -68,6 +68,17 @@ export function unavailablePreparationOf(): MediaPreparationPort {
   };
 }
 
+export function mediaPreparationPortOf({
+  isBound,
+  requesterOf,
+}: {
+  isBound: boolean;
+  requesterOf: () => PreparationRequester;
+}): MediaPreparationPort {
+  if (!isBound) return unavailablePreparationOf();
+  return containerPreparationPort({ requester: requesterOf() });
+}
+
 export function containerPreparationPort({ requester }: { requester: PreparationRequester }): MediaPreparationPort {
   async function send({
     instance,

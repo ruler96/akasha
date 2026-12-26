@@ -4,50 +4,12 @@ export enum BenchmarkStrategy {
   Rules = 'rules',
 }
 
-export enum BenchmarkModel {
-  GptNano = 'gpt-nano',
-  GptMini = 'gpt-mini',
-  GptNanoCheaper = 'gpt-nano-cheaper',
-  GptMiniCheaper = 'gpt-mini-cheaper',
-  Haiku = 'haiku',
-  GeminiFlashLite = 'gemini-flash-lite',
-  GptLuna = 'gpt-luna',
-  GptLunaPrevious = 'gpt-luna-previous',
-  VerifierRouter = 'verifier-router',
-  DeepseekFlash = 'deepseek-flash',
-  QwenFlash = 'qwen-flash',
-  QwenMoe = 'qwen-moe',
-  GlmFlash = 'glm-flash',
-  MinimaxFlash = 'minimax-flash',
-  TencentFlash = 'tencent-flash',
-  XiaomiFlash = 'xiaomi-flash',
-}
-
 export enum ModelOrigin {
   Western = 'western',
   Chinese = 'chinese',
   Reference = 'reference',
   Hybrid = 'hybrid',
 }
-
-export const ORIGIN_BY_MODEL: Record<BenchmarkModel, ModelOrigin> = {
-  [BenchmarkModel.GptNano]: ModelOrigin.Western,
-  [BenchmarkModel.GptMini]: ModelOrigin.Western,
-  [BenchmarkModel.GptNanoCheaper]: ModelOrigin.Western,
-  [BenchmarkModel.GptMiniCheaper]: ModelOrigin.Western,
-  [BenchmarkModel.Haiku]: ModelOrigin.Western,
-  [BenchmarkModel.GeminiFlashLite]: ModelOrigin.Western,
-  [BenchmarkModel.GptLuna]: ModelOrigin.Western,
-  [BenchmarkModel.GptLunaPrevious]: ModelOrigin.Western,
-  [BenchmarkModel.VerifierRouter]: ModelOrigin.Western,
-  [BenchmarkModel.DeepseekFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.QwenFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.QwenMoe]: ModelOrigin.Chinese,
-  [BenchmarkModel.GlmFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.MinimaxFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.TencentFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.XiaomiFlash]: ModelOrigin.Chinese,
-};
 
 export enum ReasoningEffort {
   Minimal = 'minimal',
@@ -80,13 +42,6 @@ export const RULES_REFERENCE_NAME = 'rules (no LLM)';
 export const HAIKU_REFERENCE_NAME = 'claude -p haiku batch';
 export const VARIABLE_PRICE_TEXT = 'variable';
 export const NO_MEASUREMENT_TEXT = '-';
-export const VERIFIER_COMPARISON_MODELS = [
-  BenchmarkModel.GlmFlash,
-  BenchmarkModel.MinimaxFlash,
-  BenchmarkModel.DeepseekFlash,
-  BenchmarkModel.GptLuna,
-  BenchmarkModel.Haiku,
-];
 
 export const ENV_KEY_VALUE_SEPARATOR = '=';
 export const ENV_QUOTE_PATTERN = /^(['"])(.*)\1$/;
@@ -216,30 +171,3 @@ export const LEGACY_CODE_LINE_RATIO = 0.3;
 export const LEGACY_TEMPLATE_PLACEHOLDER_PATTERN = /\{\{[^}]*\}\}/;
 export const LEGACY_TECHNICAL_SPEC_PATTERN = /"\$schema"|^\s*openapi:/m;
 export const SAMPLE_MIDDLE_DIVISOR = 2;
-
-export const MODEL_GATEWAY_API_KEY_VARIABLE = 'OPENROUTER_API_KEY';
-export const VERIFIER_API_KEY_VARIABLE = 'TYPESAFE_API_KEY';
-export const MODEL_SPEND_FILE_NAME = 'spend-openrouter.json';
-export const MODEL_BENCHMARK_FILE_NAME = 'benchmark-openrouter.json';
-export const VERIFIER_SPEND_FILE_NAME = 'spend-typesafe.json';
-export const VERIFIER_BENCHMARK_FILE_NAME = 'benchmark-jev.json';
-export const VERIFIER_STRATEGY_NAME = 'jev hybrid';
-
-export const MODEL_GATEWAY_IDS: Record<BenchmarkModel, string> = {
-  [BenchmarkModel.GptNano]: 'openai/gpt-5.4-nano',
-  [BenchmarkModel.GptMini]: 'openai/gpt-5.4-mini',
-  [BenchmarkModel.GptNanoCheaper]: 'openai/gpt-5-nano',
-  [BenchmarkModel.GptMiniCheaper]: 'openai/gpt-5-mini',
-  [BenchmarkModel.Haiku]: 'anthropic/claude-haiku-5.5',
-  [BenchmarkModel.GeminiFlashLite]: 'google/gemini-2.5-flash-lite',
-  [BenchmarkModel.GptLuna]: 'openai/gpt-6-luna',
-  [BenchmarkModel.GptLunaPrevious]: 'openai/gpt-5.6-luna',
-  [BenchmarkModel.VerifierRouter]: 'typesafe/jev-router',
-  [BenchmarkModel.DeepseekFlash]: 'deepseek/deepseek-v4.1-flash',
-  [BenchmarkModel.QwenFlash]: 'qwen/qwen3.8-flash',
-  [BenchmarkModel.QwenMoe]: 'qwen/qwen4-35b-a3b',
-  [BenchmarkModel.GlmFlash]: 'z-ai/glm-5.3-flash',
-  [BenchmarkModel.MinimaxFlash]: 'minimax/minimax-m3.1-flash',
-  [BenchmarkModel.TencentFlash]: 'tencent/hy4-flash',
-  [BenchmarkModel.XiaomiFlash]: 'xiaomi/mimo-v2.6-flash',
-};

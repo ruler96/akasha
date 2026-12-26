@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { preparationRequesterOf } from '../../src/adapters/object-stubs-adapter';
+import { MEDIA_PREPARATION_NO_CONTAINER_MESSAGE } from '../../src/constants';
 import { HttpMethod } from '../../src/enums';
 
 describe('the preparation container stub', () => {
@@ -39,5 +40,9 @@ describe('the preparation container stub', () => {
       { method: 'POST', path: '/start' },
       { method: 'GET', path: '/status' },
     ]);
+  });
+
+  it('refuses to build a requester without a bound container', () => {
+    expect(() => preparationRequesterOf({ namespace: undefined })).toThrow(MEDIA_PREPARATION_NO_CONTAINER_MESSAGE);
   });
 });

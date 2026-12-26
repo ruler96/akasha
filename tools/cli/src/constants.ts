@@ -1,4 +1,4 @@
-import { HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE, OutputTextKey } from '@akasha/core';
+import { OutputTextKey } from '@akasha/core';
 
 export enum JsonFileExtension {
   Json = '.json',
@@ -96,4 +96,3 @@ export const MEDIA_DOWNLOAD_PHASE = OutputTextKey.ProgressPhaseDownloadingMedia;
 export const EXPORT_WRITE_PHASE = OutputTextKey.ProgressPhaseWritingExport;
 
 export const NEVER_ABORTED_SIGNAL = new AbortController().signal;
-export const UPLOAD_GONE_STATUSES: number[] = [HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE];

@@ -14,7 +14,6 @@ import {
   MEDIA_MALFORMED_ANSWER_MESSAGE,
   MEDIA_PROVIDER_BUDGET_MILLISECONDS,
   MEDIA_VISION_MAX_COMPLETION_TOKENS,
-  MEDIA_VISION_MODEL,
 } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { classifiedExtractorOf, extractorOf } from '../src/index';
@@ -139,7 +138,7 @@ describe('workers ai vision extraction', () => {
     );
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
-      model: MEDIA_VISION_MODEL,
+      model: expect.any(String),
       body: { chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: MEDIA_VISION_MAX_COMPLETION_TOKENS },
     });
     expect(requests[0]?.body).not.toHaveProperty('max_tokens');

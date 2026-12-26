@@ -1,13 +1,5 @@
-import {
-  MEDIA_MAX_BYTES,
-  MEDIA_PART_MAX_BYTES,
-  MediaUploadGoneError,
-  ServerStatusError,
-  type FileSystem,
-  type MediaTransferPort,
-} from '@akasha/core';
+import { MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES, MediaUploadGoneError, type FileSystem, type MediaTransferPort } from '@akasha/core';
 import { z } from 'zod';
-import { UPLOAD_GONE_STATUSES } from './constants';
 import { readRange } from './media-file';
 import type { MediaFile } from './types/media-file.types';
 import type { MediaLimits, Checkpoint, MultipartProgress } from './types/media-client.types';
@@ -42,10 +34,8 @@ async function answeredOrForgotten<Result>({
   try {
     return await action();
   } catch (error) {
-    const isGone = error instanceof ServerStatusError && UPLOAD_GONE_STATUSES.includes(error.status);
-    if (!isGone) throw error;
-    await checkpoint(null);
-    throw new MediaUploadGoneError();
+    if (error instanceof MediaUploadGoneError) await checkpoint(null);
+    throw error;
   }
 }
 

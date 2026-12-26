@@ -1,19 +1,11 @@
-import {
-  AuthenticationExpiredError,
-  BoundedBodyStatus,
-  detailOf,
-  HTTP_UNAUTHORIZED_STATUS_CODE,
-  readBoundedText,
-  ServerStatusError,
-} from '@akasha/core';
+import { AuthenticationExpiredError, BoundedBodyStatus, detailOf, HTTP_UNAUTHORIZED_STATUS_CODE, readBoundedText } from '@akasha/core';
 import { PROVIDER_OVERSIZED_MESSAGE, PROVIDER_RESPONSE_MAX_BYTES } from '../constants';
 
 export async function assertAnswered({ response }: { response: Response }): Promise<void> {
   if (response.status === HTTP_UNAUTHORIZED_STATUS_CODE) throw new AuthenticationExpiredError();
   if (response.ok) return;
   const detail = detailOf({ text: await bodyTextOf({ response }) });
-  const message = detail.length === 0 ? `Server answered ${response.status}` : `Server answered ${response.status}: ${detail}`;
-  throw new ServerStatusError({ status: response.status, message });
+  throw new Error(detail.length === 0 ? `Server answered ${response.status}` : `Server answered ${response.status}: ${detail}`);
 }
 
 export async function bodyTextOf({

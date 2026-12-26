@@ -28,7 +28,6 @@ import {
   MEDIA_UNRECOGNIZED_CONTENT_PREFIX,
   MEDIA_UNSUPPORTED_KIND_MESSAGE,
   MEDIA_VISION_MAX_COMPLETION_TOKENS,
-  MEDIA_VISION_MODEL,
   MEDIA_VISION_THINKING_ENABLED,
   MEDIA_VISION_TRUNCATED_MESSAGE,
 } from '../constants';
@@ -36,6 +35,7 @@ import { z } from 'zod';
 import { VisionFinishReason } from '../enums';
 import { htmlTextOf } from './html-text-adapter';
 
+export const MEDIA_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const TRANSCRIPT_SCHEMA = z.object({ text: z.string().optional() });
 

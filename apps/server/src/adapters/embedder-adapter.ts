@@ -1,5 +1,7 @@
-import { SOURCE_EMBEDDING_DIMENSION, SOURCE_EMBEDDING_MODEL } from '../constants';
+import { SOURCE_EMBEDDING_DIMENSION } from '../constants';
 import type { EmbeddingModelPort } from '../embedding-model-port';
+
+export const SOURCE_EMBEDDING_MODEL = '@cf/baai/bge-m3';
 
 export function embeddingModelOf({ ai }: { ai: Ai }): EmbeddingModelPort {
   return {
