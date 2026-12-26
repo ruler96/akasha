@@ -1,3 +1,4 @@
+import { preparationInstanceNameOf } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { preparationRequesterOf } from '../../src/adapters/object-stubs-adapter';
 import { HttpMethod } from '../../src/enums';
@@ -21,7 +22,7 @@ describe('the preparation container stub', () => {
         },
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-    const requester = preparationRequesterOf({ namespace });
+    const requester = preparationRequesterOf({ namespace, instanceNameOf: preparationInstanceNameOf });
     const instance = { ownerId: 'owner-one', sha256: 'b'.repeat(64) };
     const upload = await requester.send({
       instance,

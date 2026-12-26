@@ -66,6 +66,7 @@ export enum Rule {
   UserText = 'user-text',
   NoSqlInCore = 'no-sql-in-core',
   AdapterTransition = 'adapter-transition',
+  AdapterPolicy = 'adapter-policy',
   DatabaseAccess = 'database-access',
   TestSupport = 'test-support',
   ProductionTestImport = 'production-test-import',
@@ -1353,6 +1354,29 @@ export function adapterTransitionViolationsOf({ file, text }: { file: string; te
   };
   visit(sourceOf({ file, text }));
   return details.map((detail) => ({ file, rule: Rule.AdapterTransition, detail }));
+}
+
+const ADAPTER_POLICY_WHILE_DETAIL = 'while';
+const ADAPTER_POLICY_DO_DETAIL = 'do';
+const ADAPTER_POLICY_FOR_DETAIL = 'for';
+
+function adapterPolicyDetailsOf({ node }: { node: ts.Node }): string[] {
+  if (ts.isWhileStatement(node)) return [ADAPTER_POLICY_WHILE_DETAIL];
+  if (ts.isDoStatement(node)) return [ADAPTER_POLICY_DO_DETAIL];
+  if (ts.isForStatement(node) || ts.isForInStatement(node)) return [ADAPTER_POLICY_FOR_DETAIL];
+  if (ts.isForOfStatement(node) && node.awaitModifier === undefined) return [ADAPTER_POLICY_FOR_DETAIL];
+  return [];
+}
+
+export function adapterPolicyViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isAdapterCandidate({ file })) return [];
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    details.push(...adapterPolicyDetailsOf({ node }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.AdapterPolicy, detail }));
 }
 
 export function adapterFileViolationsOf({
@@ -2804,6 +2828,7 @@ function typeScriptViolationsOf({
     ...sqlNowViolationsOf({ file, text }),
     ...databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...adapterTransitionViolationsOf({ file, text }),
+    ...adapterPolicyViolationsOf({ file, text }),
     ...noSqlInCoreViolationsOf({ file, text }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),

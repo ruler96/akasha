@@ -54,6 +54,7 @@ import {
   databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
   adapterTransitionViolationsOf,
+  adapterPolicyViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
   workerEntryLogicViolationsOf,
@@ -1431,6 +1432,32 @@ describe('adapter files make no state transition', () => {
         text: 'state.status = PreparationStatus.Running;',
       }),
     ).toEqual([]);
+  });
+});
+
+describe('adapter bodies hold no policy loop', () => {
+  const ADAPTER_FILE = 'tools/cli/src/adapters/planted.ts';
+
+  it('flags a while, do or plain for loop in an adapter', () => {
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'while (ready()) await step();' })).toEqual([
+      { file: ADAPTER_FILE, rule: 'adapter-policy', detail: 'while' },
+    ]);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'do { await step(); } while (ready());' }).length).toBe(1);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'for (let index = 0; index < 3; index += 1) step(index);' }).length).toBe(
+      1,
+    );
+  });
+
+  it('allows a for await over a stream, which is I/O, and a call to another function', () => {
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'for await (const chunk of request) chunks.push(chunk);' })).toEqual([]);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'async function read() { return readAll(); }' })).toEqual([]);
+  });
+
+  it('is limited to adapter source files', () => {
+    expect(adapterPolicyViolationsOf({ file: 'libs/core/src/planted.ts', text: 'while (ready()) await step();' })).toEqual([]);
+    expect(adapterPolicyViolationsOf({ file: 'tools/cli/src/adapters/planted.test.ts', text: 'while (ready()) await step();' })).toEqual(
+      [],
+    );
   });
 });
 
