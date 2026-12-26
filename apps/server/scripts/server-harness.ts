@@ -1,6 +1,7 @@
 import { type DevServer, type ServerScriptPorts } from './types/script-ports.types';
 import { join } from 'node:path';
 import { RESOURCE_ROUTE } from '../src/constants';
+import type { ExecFailure } from './types/server-harness.types';
 
 const MIGRATIONS_DATABASE_NAME = 'DIRECTORY';
 const SERVER_START_ATTEMPTS = 120;
@@ -11,8 +12,6 @@ const START_FAILURE_MESSAGE = 'The local server did not start';
 export const LOCAL_SERVER_BINARY = join('node_modules', '.bin', 'wrangler');
 
 export const pauseSignal = new AbortController().signal;
-
-type ExecFailure = Error & { stdout: string; stderr: string };
 
 export async function runCommand({
   ports,
