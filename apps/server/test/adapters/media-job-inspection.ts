@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { MediaJobInspectionPort } from '../media-job-inspection-port';
 
 export function sqlMediaJobInspectionOf({ database }: { database: SqlDatabase }): MediaJobInspectionPort {

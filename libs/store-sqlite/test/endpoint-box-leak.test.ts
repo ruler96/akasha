@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, boxScopeOf, Domain, EntityRole, FactStatus, HIDDEN_OWNER_NAME, RelationKind } from '@akasha/core';
+import { AgentRole, boxScopeOf, Domain, EntityRole, FactStatus, HIDDEN_OWNER_NAME, RelationKind, activeEdgeStatusesOf } from '@akasha/core';
 import { insertEdgeStatement } from '../src/graph-statements';
 import { sqlGraphReadModel } from '../src/sql-graph-read-model';
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, seedBoxEntity, seedBoxes } from './box-fixture';
@@ -55,6 +55,7 @@ describe('an edge in a box the grant sees, whose endpoint sits in a box the gran
       limit: LIMIT,
       boxScope: boxScopeOf({ scope: careerOnly }),
       ignoredChunkKinds: [],
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(rows.map((row) => row.fromName)).not.toContain(ANA);
   });
@@ -98,6 +99,7 @@ describe('an edge in a box the grant sees, whose endpoint sits in a box the gran
       limit: LIMIT,
       boxScope: boxScopeOf({ scope: careerOnly }),
       ignoredChunkKinds: [],
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(rows.map((row) => row.toName)).toEqual([HIDDEN_OWNER_NAME]);
     expect(rows.map((row) => row.toName)).not.toContain(OWNER_NAME);

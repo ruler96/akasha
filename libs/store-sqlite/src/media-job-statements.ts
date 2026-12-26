@@ -1,4 +1,5 @@
-import { type LinkableMedia, MEDIA_RETRY_FAILED_MAX_JOBS, MediaJobStatus, mediaJobStatusOf, type SqlStatement } from '@akasha/core';
+import type { SqlStatement } from './types/sql-database.types';
+import { type LinkableMedia, MEDIA_RETRY_FAILED_MAX_JOBS, MediaJobStatus, mediaJobStatusOf } from '@akasha/core';
 
 export function linkMediaStatements({ sourceId, media, at }: { sourceId: string; media: LinkableMedia[]; at: string }): SqlStatement[] {
   return media.flatMap(({ sha256, mime, size }): SqlStatement[] => [
@@ -117,10 +118,10 @@ export function retryableFailedMediaJobCountStatement(): SqlStatement {
   };
 }
 
-export function retryFailedMediaJobsStatement({ at }: { at: string }): SqlStatement {
+export function retryFailedMediaJobsStatement({ at, resetAttempts }: { at: string; resetAttempts: number }): SqlStatement {
   return {
-    sql: `UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE (source_id, sha256) IN (${FAILED_JOB_KEYS_CAPPED})`,
-    params: [MediaJobStatus.Pending, at, at, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
+    sql: `UPDATE media_jobs SET status = ?, attempts = ?, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE (source_id, sha256) IN (${FAILED_JOB_KEYS_CAPPED})`,
+    params: [MediaJobStatus.Pending, resetAttempts, at, at, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
   };
 }
 

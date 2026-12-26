@@ -5,12 +5,13 @@ import {
   MEDIA_RETRY_FAILED_MAX_JOBS,
   type InProgressPreparation,
   type LinkableMedia,
+  type MediaPreparationActivity,
   type MediaPreparationRepository,
   type MediaPreparationRow,
   type PageBatchProgress,
-  type SqlDatabase,
-  type SqlStatement,
 } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 const FAILED_JOB_KEYS_CAPPED = `SELECT source_id, sha256 FROM media_jobs WHERE status = ? ORDER BY updated_at, source_id, sha256 LIMIT ?`;
@@ -110,28 +111,39 @@ function linkedMediaOfSourceStatement({ sourceId }: { sourceId: string }): SqlSt
   return { sql: 'SELECT sha256 AS sha256 FROM source_media WHERE source_id = ?', params: [sourceId] };
 }
 
-function activeMediaPreparationCountStatement(): SqlStatement {
+function activeMediaPreparationCountStatement({ rule }: { rule: MediaPreparationActivity }): SqlStatement {
+  const activityConditions = rule.steps.map((activity) =>
+    activity.requiresUploadedBytes ? '(p.status = ? AND p.uploaded_bytes > 0)' : 'p.status = ?',
+  );
   return {
     sql: `SELECT COUNT(*) AS count FROM media_preparations p
       WHERE EXISTS (SELECT 1 FROM media_jobs j WHERE j.sha256 = p.original_sha256 AND j.status = ?)
-        AND (p.status = ? OR (p.status = ? AND p.uploaded_bytes > 0))`,
-    params: [MediaJobStatus.Pending, MediaPreparationStatus.Running, MediaPreparationStatus.Pending],
+        AND (${activityConditions.join(' OR ')})`,
+    params: [rule.jobStatus, ...rule.steps.map((activity) => activity.status)],
   };
 }
 
-function retryFailedMediaPreparationsStatement({ at }: { at: string }): SqlStatement {
+function retryFailedMediaPreparationsStatement({ at, resetAttempts }: { at: string; resetAttempts: number }): SqlStatement {
   return {
-    sql: `UPDATE media_preparations SET status = ?, attempts = 0, uploaded_bytes = 0, next_attempt_at = ?, last_error = NULL, updated_at = ?
+    sql: `UPDATE media_preparations SET status = ?, attempts = ?, uploaded_bytes = 0, next_attempt_at = ?, last_error = NULL, updated_at = ?
       WHERE status = ? AND original_sha256 IN (SELECT sha256 FROM (${FAILED_JOB_KEYS_CAPPED}))`,
-    params: [MediaPreparationStatus.Pending, at, at, MediaPreparationStatus.Failed, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
+    params: [
+      MediaPreparationStatus.Pending,
+      resetAttempts,
+      at,
+      at,
+      MediaPreparationStatus.Failed,
+      MediaJobStatus.Failed,
+      MEDIA_RETRY_FAILED_MAX_JOBS,
+    ],
   };
 }
 
 export function sqlMediaPreparationRepository({ database }: { database: SqlDatabase }): MediaPreparationRepository {
   return {
     preparationOf: ({ sha256 }) => database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256 })),
-    activeCount: async () => {
-      const row = await database.first<{ count: number }>(activeMediaPreparationCountStatement());
+    activeCount: async ({ rule }) => {
+      const row = await database.first<{ count: number }>(activeMediaPreparationCountStatement({ rule }));
       if (row === null) throw new Error(MISSING_COUNT_MESSAGE);
       return row.count;
     },
@@ -150,6 +162,7 @@ export function sqlMediaPreparationRepository({ database }: { database: SqlDatab
     clientRenderedOperation: (request) => sqlWriteOperation({ statements: [clientRenderedMediaPreparationStatement(request)] }),
     doneOperation: (request) => sqlWriteOperation({ statements: [doneMediaPreparationStatement(request)] }),
     renditionOperation: (request) => sqlWriteOperation({ statements: [mediaRenditionStatement(request)] }),
-    retryFailedOperation: ({ at }) => sqlWriteOperation({ statements: [retryFailedMediaPreparationsStatement({ at })] }),
+    retryFailedOperation: ({ at, resetAttempts }) =>
+      sqlWriteOperation({ statements: [retryFailedMediaPreparationsStatement({ at, resetAttempts })] }),
   };
 }

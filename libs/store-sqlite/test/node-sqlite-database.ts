@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
-import { DATABASE_MAX_BOUND_PARAMETERS, systemClock, type SqlDatabase, type SqlStatement } from '@akasha/core';
+import { DATABASE_MAX_BOUND_PARAMETERS, systemClock } from '@akasha/core';
+import type { SqlDatabase } from '../src/sql-database-port';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 import { resolveSchemaSql } from '../src/schema-clock';
 

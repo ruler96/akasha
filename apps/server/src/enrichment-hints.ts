@@ -1,4 +1,4 @@
-import { Tool, type GrantScope, type RoleReadModel, boxScopeOf } from '@akasha/core';
+import { Tool, type GrantScope, type RoleReadModel, boxScopeOf, enrichmentEligibilityOf } from '@akasha/core';
 import { ENRICHMENT_HINT_MAX_COUNT } from './harness-constants';
 
 // NB ADR 0028: a read names at most ENRICHMENT_HINT_MAX_COUNT queued sources, only those in the connection's scope, so a hint never reveals a box the connection cannot reach.
@@ -18,6 +18,7 @@ export async function enrichmentHintsOf({
   const queued = await roleReadModel.queuedSources({
     boxScope: boxScopeOf({ scope }),
     sourceIds: [...new Set(sourceIds)],
+    eligibility: enrichmentEligibilityOf(),
     limit: ENRICHMENT_HINT_MAX_COUNT,
   });
   return queued.map(({ itemId }) => enrichmentHintOf({ itemId }));
