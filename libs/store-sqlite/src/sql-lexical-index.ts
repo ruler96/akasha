@@ -1,7 +1,6 @@
 import {
   DATABASE_TRUE,
   FTS_PREFIX_MARK,
-  jsonInSql,
   SEARCH_LINES_PER_SOURCE,
   SEARCH_SNIPPET_CLOSING,
   SEARCH_SNIPPET_ELLIPSIS,
@@ -18,6 +17,7 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import { rowScopeClauseSql } from './box-scope-sql';
 import type { StoredSearchRow } from './types/sql-lexical-index.types';
 

@@ -1,5 +1,4 @@
 import {
-  jsonInSql,
   type ChainSource,
   type MovableSource,
   type MoveSource,
@@ -11,6 +10,7 @@ import {
   type SqlStatement,
   type BoxScope,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import { rowScopeClauseSql } from './box-scope-sql';
 import { auditStatement } from './audit-statements';
 import { ownBoxTextSql } from '../src/cross-box-origin-schema';

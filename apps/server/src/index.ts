@@ -61,6 +61,7 @@ import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blob
 import { mediaBlobStoreOf } from './adapters/media-blob-store';
 import { mcpRequestHandlerOf } from './adapters/mcp/handler';
 import { chunkEdgeModelsOf, clientEdgePromptFactoryOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
+import { serverRecordDigest } from './adapters/record-digest';
 import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
@@ -181,6 +182,7 @@ export function brainDependenciesOf({
     clock: systemClock,
     exposeSqlErrorCause,
     random: systemRandom(),
+    digest: serverRecordDigest,
     pause: systemPause,
     sourceVerifier,
     sourceEmbedder: withEmbeddingSpendCap({ embedder: embedderOf({ ai: env.AI }), spend: embeddingSpend }),
@@ -272,6 +274,7 @@ export default {
       clock: systemClock,
       random: systemRandom(),
       timingSafeComparer: systemTimingSafeComparer(),
+      digest: serverRecordDigest,
       oauthServerOf: (input) => oauthServerOf({ env, ...input }),
     }).catch((error: unknown) => unavailableResponseOf({ error }));
     return withHardenedHeaders({ response });

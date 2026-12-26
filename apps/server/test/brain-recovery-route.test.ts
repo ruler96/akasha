@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { testEnvironment } from './adapters/test-worker';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +23,7 @@ const unusedPasskeyLibrary: PasskeyLibrary = {
   verifyAuthentication: unusedPasskeyCall,
 };
 import { createOwner, type TestOwner } from './owners';
+import { testPortsOf } from './test-ports';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
 const OPERATOR_TOKEN = 'test-operator-token';
@@ -103,6 +105,7 @@ async function callRoute({
   events?: RecoveryEvents;
 }): Promise<Response> {
   return handleBrainRecoveryOperator({
+    digest: fakeRecordDigest,
     request: recoveryRequest({ body, token }),
     ports: fakePortsOf({ calls, behaviour, events, operatorToken: OPERATOR_TOKEN }),
     clock: systemClock,
@@ -111,12 +114,7 @@ async function callRoute({
 }
 
 async function rowsOf({ ownerId }: { ownerId: string }): Promise<RecordedRow[]> {
-  const rows = await testEnvironment.DIRECTORY.prepare(
-    'SELECT kind, status, failure, bookmark, reason, requested_by FROM brain_recovery_events WHERE owner_id = ? ORDER BY id',
-  )
-    .bind(ownerId)
-    .all<RecordedRow>();
-  return rows.results;
+  return testPortsOf().recovery.recoveryEventRows({ ownerId });
 }
 
 function bookmarkBody({ owner }: { owner: TestOwner }): Record<string, unknown> {
@@ -147,6 +145,7 @@ describe('brain recovery route, authentication', () => {
     const owner = await createOwner();
     const calls = freshCalls();
     const response = await handleBrainRecoveryOperator({
+      digest: fakeRecordDigest,
       request: recoveryRequest({ body: bookmarkBody({ owner }) }),
       ports: fakePortsOf({
         calls,
@@ -389,6 +388,7 @@ describe('brain recovery route, restore', () => {
   it('takes a real bookmark from the brain object of the owner', async () => {
     const owner = await createOwner();
     const response = await handleBrainRecoveryOperator({
+      digest: fakeRecordDigest,
       request: recoveryRequest({ body: bookmarkBody({ owner }) }),
       ports: { ...serverPortsOf({ env: testEnvironment }), operatorToken: OPERATOR_TOKEN },
       clock: systemClock,
