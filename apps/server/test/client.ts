@@ -1,3 +1,4 @@
+import type { VerifierPair } from '../scripts/types/token-local-command.types';
 import { randomBytes } from 'node:crypto';
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import {
@@ -36,9 +37,7 @@ const UNTRUSTED_OPENING = `<${UNTRUSTED_TAG} `;
 const UNTRUSTED_CLOSING = `\n</${UNTRUSTED_TAG}>`;
 const TAG_END = '>\n';
 
-export type VerifierPair = { verifier: string; challenge: string };
-
-export type IssuedToken = { access_token: string; refresh_token: string; expires_in: number; clientId: string };
+export type IssuedTokenResponse = { access_token: string; refresh_token: string; expires_in: number; clientId: string };
 
 export type ToolDescription = { name: string; annotations: Record<string, unknown> };
 
@@ -278,12 +277,12 @@ export async function authorizationCode({
   return code;
 }
 
-export async function obtainToken({ owner, role }: { owner: TestOwner; role: AgentRole }): Promise<IssuedToken> {
+export async function obtainToken({ owner, role }: { owner: TestOwner; role: AgentRole }): Promise<IssuedTokenResponse> {
   const clientId = await registerClient();
   const { verifier, challenge } = await generateVerifierPair();
   const code = await authorizationCode({ owner, clientId, challenge, role });
   const response = await exchangeCode({ clientId, code, verifier, resource: RESOURCE_ADDRESS });
-  const body = await response.json<Omit<IssuedToken, 'clientId'>>();
+  const body = await response.json<Omit<IssuedTokenResponse, 'clientId'>>();
   return { ...body, clientId };
 }
 

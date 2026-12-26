@@ -2,8 +2,8 @@ import { failureMessageOf } from './arguments';
 import { issueLocalTokenOf } from './token-local-command';
 import { httpFetchOf, passkeyAuthenticatorFactoryOf, systemRandomOf } from './adapters/node-adapters';
 import { systemClockOf } from './adapters/system-clock-adapter';
-import { serverDatabaseOf } from './adapters/server-tooling';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { serverDatabaseOf, serverLocalOwnerRepositoryOf } from './adapters/server-tooling';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 
 const TOKEN_FAILED_MESSAGE = 'Token issue failed';
 const JSON_INDENT = 2;
@@ -16,7 +16,7 @@ issueLocalTokenOf({
   args: process.argv.slice(2),
   ports: {
     httpFetch,
-    database,
+    localOwnerRepositoryOf: ({ persistTo }) => serverLocalOwnerRepositoryOf({ database, persistTo }),
     random,
     digest: serverRecordDigest,
     clock: systemClockOf(),

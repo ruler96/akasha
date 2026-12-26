@@ -1,11 +1,10 @@
-import type { Clock, OAuthProviderPort } from '@akasha/core';
+import type { Clock, OAuthProviderPort, RecordDigestPort } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
 import { GrantStoreError, revokeGrantWithBoxes } from './grants';
 import { type GrantStore } from './types/grants.types';
 import { issuedTokenPartsOf } from './issued-token';
 import { jsonResponse } from './responses';
-import { sha256Hex } from './sha256-hex';
 import { instantBefore, instantOf } from './time';
 import { type ServerStores } from './types/server-stores.types';
 
@@ -25,7 +24,7 @@ async function formOf({ request }: { request: Request }): Promise<FormData | nul
   }
 }
 
-async function presentedTokenOf({ request }: { request: Request }): Promise<PresentedToken | null> {
+async function presentedTokenOf({ request, digest }: { request: Request; digest: RecordDigestPort }): Promise<PresentedToken | null> {
   const isTokenPost = request.method === HttpMethod.Post && new URL(request.url).pathname === TOKEN_ROUTE;
   if (!isTokenPost) return null;
   const form = await formOf({ request });
@@ -36,7 +35,7 @@ async function presentedTokenOf({ request }: { request: Request }): Promise<Pres
   if (!isSingleRefresh || typeof token !== 'string') return null;
   const parts = issuedTokenPartsOf({ token });
   if (parts === null) return null;
-  return { tokenHash: await sha256Hex({ text: token }), ...parts };
+  return { tokenHash: await digest.digestOf({ text: token }), ...parts };
 }
 
 async function isIssuedToken({ grants, presented }: { grants: GrantStore; presented: PresentedToken }): Promise<boolean> {
@@ -81,6 +80,7 @@ export async function serveWithRefreshGuard({
   grants,
   serve,
   clock,
+  digest,
 }: {
   request: Request;
   stores: ServerStores;
@@ -88,8 +88,9 @@ export async function serveWithRefreshGuard({
   grants: GrantStore;
   serve: (request: Request) => Promise<Response>;
   clock: Clock;
+  digest: RecordDigestPort;
 }): Promise<Response> {
-  const presented = await presentedTokenOf({ request });
+  const presented = await presentedTokenOf({ request, digest });
   if (presented === null) return serve(request);
   const isFirstUse = await stores.directory.claimRefreshToken({
     tokenHash: presented.tokenHash,

@@ -36,7 +36,6 @@ export async function callToolWithGrant({
     ownerId: owner.ownerId,
     grantId: crypto.randomUUID(),
     origin: new URL(testEnvironment.PUBLIC_ORIGIN).origin,
-    random: testRandom,
     clock: systemClock,
   });
   const grant = { role, clientId: GRANT_CLIENT_ID, allowedBoxes, isSetupNeeded: false };

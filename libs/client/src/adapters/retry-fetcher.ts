@@ -1,15 +1,10 @@
-import {
-  HttpMethod,
-  RATE_LIMIT_BASE_DELAY_MILLISECONDS,
-  RATE_LIMIT_MAX_DELAY_MILLISECONDS,
-  RATE_LIMIT_MAX_RETRIES,
-  SERVER_ERROR_MAX_RETRIES,
-} from '../constants';
+import { HttpMethod, RATE_LIMIT_MAX_RETRIES, SERVER_ERROR_MAX_RETRIES } from '../constants';
 import {
   HTTP_SERVER_ERROR_STATUS_CODE,
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   RETRY_AFTER_HEADER,
   retryAfterMillisecondsOf,
+  type BackoffPolicy,
   type Fetcher,
   type TimedRequestInit,
 } from '@akasha/core';
@@ -20,16 +15,18 @@ function delayOf({
   retries,
   jitter,
   clock,
+  backoff,
 }: {
   response: Response;
   retries: number;
   jitter: () => number;
   clock: () => number;
+  backoff: BackoffPolicy;
 }): number {
   const advertised = retryAfterMillisecondsOf({ header: response.headers.get(RETRY_AFTER_HEADER), nowMilliseconds: clock() });
-  if (advertised !== null) return Math.min(advertised, RATE_LIMIT_MAX_DELAY_MILLISECONDS);
-  const backoff = Math.min(RATE_LIMIT_BASE_DELAY_MILLISECONDS * 2 ** retries, RATE_LIMIT_MAX_DELAY_MILLISECONDS);
-  return Math.round((backoff * (1 + jitter())) / 2);
+  if (advertised !== null) return Math.min(advertised, backoff.maxDelayMilliseconds);
+  const exponentialDelay = Math.min(backoff.baseDelayMilliseconds * 2 ** retries, backoff.maxDelayMilliseconds);
+  return Math.round((exponentialDelay * (1 + jitter())) / 2);
 }
 
 function isRetriable({ response, init, retries }: { response: Response; init: TimedRequestInit | undefined; retries: number }): boolean {
@@ -38,7 +35,7 @@ function isRetriable({ response, init, retries }: { response: Response; init: Ti
   return isIdempotentWrite && response.status >= HTTP_SERVER_ERROR_STATUS_CODE && retries < SERVER_ERROR_MAX_RETRIES;
 }
 
-export function withRateLimitRetry({ fetcher, pause, jitter, clock }: RetryOptions): Fetcher {
+export function withRateLimitRetry({ fetcher, pause, jitter, clock, backoff }: RetryOptions): Fetcher {
   let sharedPause: Promise<unknown> = Promise.resolve();
   async function attempt({
     input,
@@ -56,7 +53,7 @@ export function withRateLimitRetry({ fetcher, pause, jitter, clock }: RetryOptio
     const waiting = new AbortController();
     sharedPause = Promise.all([
       sharedPause,
-      pause({ milliseconds: delayOf({ response, retries, jitter, clock }), signal: waiting.signal }),
+      pause({ milliseconds: delayOf({ response, retries, jitter, clock, backoff }), signal: waiting.signal }),
     ]);
     await sharedPause;
     return attempt({ input, init, retries: retries + 1 });

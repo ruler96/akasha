@@ -2,7 +2,7 @@ type MediaJobReason = { status: string; reason: string | null };
 
 type MediaSettlement = { jobs: number; pending: number; open: number };
 
-export type MediaInspectionPort = {
+export type EndToEndMediaInspectionPort = {
   jobReasons({ ownerId, sourceId }: { ownerId: string; sourceId: string }): Promise<MediaJobReason[]>;
   settlement({ ownerId, sourceId, sha256 }: { ownerId: string; sourceId: string; sha256: string }): Promise<MediaSettlement | null>;
   jobStatusCounts({ ownerId, sourceId }: { ownerId: string; sourceId: string }): Promise<Record<string, number>>;

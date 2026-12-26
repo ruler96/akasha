@@ -1,15 +1,15 @@
 import {
   ChunkKind,
-  DATABASE_FALSE,
-  EnrichmentStatus,
   FactStatus,
   HIDDEN_OWNER_NAME,
   ReviewOrigin,
   type BoxScope,
+  type EnrichmentEligibility,
   type SqlStatement,
 } from '@akasha/core';
 import { boxScopeConditionSql, boxVisibilitySql, rowScopeClauseSql } from './box-scope-sql';
 import { edgeVisibilitySql } from './edge-visibility-sql';
+import { sourceEligibilitySql } from './enrichment-eligibility-sql';
 
 export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
@@ -24,12 +24,18 @@ export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxSco
   };
 }
 
-export function rolePendingCountStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+export function rolePendingCountStatement({
+  boxScope,
+  eligibility,
+}: {
+  boxScope: BoxScope;
+  eligibility: EnrichmentEligibility;
+}): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'q.' });
   return {
     sql: `SELECT COUNT(*) AS count FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
-      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}`,
-    params: [EnrichmentStatus.Pending, ...filter.params],
+      WHERE q.status = ?${sourceEligibilitySql({ rule: eligibility.source, prefix: 's.' })}${filter.sql}`,
+    params: [eligibility.status, ...filter.params],
   };
 }
 
