@@ -3,7 +3,7 @@ import { mediaPreparationOf, mediaTilerOf, toolboxFactoryOf, runCommand } from '
 import { CONTAINER_PORT, WORK_DIRECTORY } from './constants';
 import { imageConverterOf } from './adapters/image-converter';
 import { mediaServerOf } from './adapters/media-service';
-import { mediaProtocolOf } from './media-protocol';
+import { createPreparationMachine } from './preparation-machine';
 import { serveOrExit } from './serve-or-exit';
 
 const toolboxOf = toolboxFactoryOf({ run: runCommand, imageConverter: imageConverterOf({ run: runCommand }) });
@@ -13,7 +13,7 @@ const preparer = mediaPreparationOf({ toolboxOf, textCeilingBytes: MEDIA_PDF_TEX
 const tiler = mediaTilerOf({ toolboxOf });
 
 void serveOrExit({
-  listen: mediaServerOf({ protocol: mediaProtocolOf(), preparer, tiler, workDirectory: WORK_DIRECTORY }).listen,
+  listen: mediaServerOf({ preparer, tiler, workDirectory: WORK_DIRECTORY, machine: createPreparationMachine() }).listen,
   port: CONTAINER_PORT,
   report: (message) => console.error(message),
   setExitCode: (code) => {

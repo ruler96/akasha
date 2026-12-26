@@ -66,6 +66,7 @@ export enum Rule {
   StatementImport = 'statement-import',
   UserText = 'user-text',
   NoSqlInCore = 'no-sql-in-core',
+  AdapterTransition = 'adapter-transition',
   AdapterPolicy = 'adapter-policy',
   DatabaseAccess = 'database-access',
   TestSupport = 'test-support',
@@ -1335,6 +1336,29 @@ export function adapterPlacementViolationsOf({ file }: { file: string }): Violat
 
 function isAdapterCandidate({ file }: { file: string }): boolean {
   return (ADAPTER_FILE_PATTERN.test(file) || (ADAPTERS_FOLDER_PATTERN.test(file) && !TEST_PATTERN.test(file))) && !TEST_PATTERN.test(file);
+}
+
+const UPPER_CASE_INITIAL_PATTERN = /^[A-Z]/;
+
+function isEnumMemberAccess({ node }: { node: ts.Expression }): boolean {
+  return ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && UPPER_CASE_INITIAL_PATTERN.test(node.expression.text);
+}
+
+function adapterTransitionDetailsOf({ node }: { node: ts.Node }): string[] {
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return [];
+  if (!ts.isPropertyAccessExpression(node.left) || !isEnumMemberAccess({ node: node.right })) return [];
+  return [node.left.name.text];
+}
+
+export function adapterTransitionViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isAdapterCandidate({ file })) return [];
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    details.push(...adapterTransitionDetailsOf({ node }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.AdapterTransition, detail }));
 }
 
 const ADAPTER_POLICY_WHILE_DETAIL = 'while';
@@ -2829,6 +2853,7 @@ function typeScriptViolationsOf({
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
     ...databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots }),
+    ...adapterTransitionViolationsOf({ file, text }),
     ...adapterPolicyViolationsOf({ file, text }),
     ...noSqlInCoreViolationsOf({ file, text }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
