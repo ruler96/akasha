@@ -1,11 +1,16 @@
 import { EDGE_MERGE_CANDIDATE_LABEL } from './constants';
-import { CommitmentStatus, FactStatus } from './graph-enums';
+import { CommitmentStatus, EnrichmentStatus, FactStatus } from './graph-enums';
+import { MediaJobStatus } from './media-extraction';
+import { MediaPreparationStatus } from './media-preparation';
 import type {
   ActiveEdgeStatuses,
   ActiveFactStatuses,
   CurrentFactRule,
   EdgeAutoAcceptRule,
+  EnrichmentEligibility,
+  MediaPreparationActivity,
   OpenCommitmentStatuses,
+  SourceEligibility,
   TimelineFactStatuses,
 } from './types/graph-state-rules.types';
 
@@ -31,4 +36,26 @@ export function activeEdgeStatusesOf(): ActiveEdgeStatuses {
 
 export function edgeAutoAcceptRuleOf(): EdgeAutoAcceptRule {
   return { status: FactStatus.Proposed, excludedLabel: EDGE_MERGE_CANDIDATE_LABEL } as EdgeAutoAcceptRule;
+}
+
+export function sourceEligibilityOf(): SourceEligibility {
+  return { excludeSuperseded: true, excludeInjectionSuspected: true } as SourceEligibility;
+}
+
+export function unverifiedSourceEligibilityOf(): SourceEligibility {
+  return { excludeSuperseded: true, excludeInjectionSuspected: false } as SourceEligibility;
+}
+
+export function enrichmentEligibilityOf(): EnrichmentEligibility {
+  return { status: EnrichmentStatus.Pending, source: sourceEligibilityOf() } as EnrichmentEligibility;
+}
+
+export function mediaPreparationActivityOf(): MediaPreparationActivity {
+  return {
+    jobStatus: MediaJobStatus.Pending,
+    steps: [
+      { status: MediaPreparationStatus.Running, requiresUploadedBytes: false },
+      { status: MediaPreparationStatus.Pending, requiresUploadedBytes: true },
+    ],
+  } as MediaPreparationActivity;
 }
