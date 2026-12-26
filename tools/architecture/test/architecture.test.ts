@@ -3343,6 +3343,19 @@ describe('vendor vocabulary rule', () => {
     expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/test/planted.test.ts', text, adapterDirectories })).toEqual([]);
   });
 
+  it.each(['tools/e2e/src/planted.ts', 'apps/server/e2e/planted.ts', 'tools/cli/docker/planted.ts'])(
+    'flags a local tool name in the non-test file %s of a test root',
+    (file) => {
+      const text = "export const wranglerConfig = 'wrangler.toml';";
+      expect(vendorVocabularyViolationsOf({ file, text, adapterDirectories }).length).toBeGreaterThan(0);
+    },
+  );
+
+  it('allows a local tool name in the adapters folder of a test root', () => {
+    const text = "export const wranglerConfig = 'wrangler.toml';";
+    expect(vendorVocabularyViolationsOf({ file: 'tools/e2e/src/adapters/planted.ts', text, adapterDirectories })).toEqual([]);
+  });
+
   it('flags a vendor name in a business file or folder name', () => {
     expect(
       vendorVocabularyViolationsOf({ file: 'apps/server/src/workers-ai-planted.ts', text: 'export const x = 1;', adapterDirectories })

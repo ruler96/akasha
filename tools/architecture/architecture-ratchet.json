@@ -18,6 +18,12 @@
     "count": 1
   },
   {
+    "file": "apps/media-container/e2e/tool-limits-probe.ts",
+    "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "apps/server/e2e/media-fixtures.ts",
     "rule": "tooling-infra",
     "owner": "R",
@@ -126,10 +132,22 @@
     "count": 2
   },
   {
+    "file": "tools/cli/docker/fake-akasha-server.ts",
+    "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/docker/run-matrix.ts",
     "rule": "tooling-infra",
     "owner": "N",
     "count": 2
+  },
+  {
+    "file": "tools/cli/docker/run-matrix.ts",
+    "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/cli/docker/scenario-checks.ts",
@@ -138,8 +156,26 @@
     "count": 2
   },
   {
+    "file": "tools/cli/docker/scenario-checks.ts",
+    "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/docker/scenarios.ts",
+    "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/docker/tcp-forwarder.ts",
     "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/docker/tcp-forwarder.ts",
+    "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 1
   },
@@ -246,6 +282,12 @@
     "count": 1
   },
   {
+    "file": "tools/e2e/src/constants.ts",
+    "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/e2e/src/cutover.e2e.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
@@ -256,6 +298,12 @@
     "rule": "tooling-infra",
     "owner": "N",
     "count": 1
+  },
+  {
+    "file": "tools/e2e/src/e2e-ports.ts",
+    "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 2
   },
   {
     "file": "tools/e2e/src/edge-backlog-limit.e2e.test.ts",
@@ -320,6 +368,12 @@
   {
     "file": "tools/e2e/src/invite.ts",
     "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/invite.ts",
+    "rule": "vendor-vocabulary",
     "owner": "N",
     "count": 1
   },
@@ -394,6 +448,12 @@
     "rule": "tooling-infra",
     "owner": "N",
     "count": 2
+  },
+  {
+    "file": "tools/e2e/src/server.ts",
+    "rule": "vendor-vocabulary",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/e2e/src/test-owner.e2e.test.ts",

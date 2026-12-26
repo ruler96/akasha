@@ -127,6 +127,7 @@ const SOURCE_ROOTS = ['apps', 'libs', 'tools'];
 const SOURCE_PATTERN = /\.ts$/;
 const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const TEST_ROOT_PATTERN = /\.test\.ts$|\/test\/|^tools\/e2e\/|^apps\/[^/]+\/e2e\/|^tools\/cli\/docker\//;
+const TEST_FILE_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const ADAPTER_FILE_SUFFIXES = ['-adapter', '-adapters'];
 const ADAPTER_FILE_PATTERN = new RegExp(`(?:${ADAPTER_FILE_SUFFIXES.join('|')})\\.ts$`);
@@ -2898,7 +2899,7 @@ export function vendorVocabularyViolationsOf({
 }): Violation[] {
   if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX) || isVendorVocabularyExemptFile({ file, adapterDirectories })) return [];
   const names = [...pathNamesOf({ file }), ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement }))];
-  const terms = TEST_ROOT_PATTERN.test(file) ? SERVICE_VENDOR_TERMS : [...SERVICE_VENDOR_TERMS, ...LOCAL_TOOL_TERMS];
+  const terms = TEST_FILE_PATTERN.test(file) ? SERVICE_VENDOR_TERMS : [...SERVICE_VENDOR_TERMS, ...LOCAL_TOOL_TERMS];
   return names
     .filter((name) => isVendorVocabularyName({ name, terms }) && !isListedVendorSymbol({ file, name }))
     .map((name) => ({ file, rule: Rule.VendorVocabulary, detail: `${name}: ${VENDOR_VOCABULARY_DETAIL}` }));
