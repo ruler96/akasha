@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { serverEnvironmentOf } from '../../src/adapters/environment';
-import { isExtensionOriginOf } from '../../src/configuration';
+import { isExtensionOriginOf } from '../../src/extension-origin';
 
 const COMPLETE_ENV = {
   PUBLIC_ORIGIN: 'https://akasha.example',
