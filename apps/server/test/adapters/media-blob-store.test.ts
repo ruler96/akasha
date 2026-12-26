@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { env } from 'cloudflare:test';
-import { MediaBlobOutcomeKind, type MediaBlobStore } from '@akasha/core';
+import { MediaBlobOutcomeKind, MediaUploadOutcomeKind, type MediaBlobStore } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { storeMediaBlob } from '../../src/media';
 import { mediaBlobStoreOf } from '../../src/adapters/media-blob-store';
@@ -15,6 +15,25 @@ const OTHER_ERASE_OWNER_ID = 'owner-blob-other-erase';
 const BYTES = new TextEncoder().encode('blob bytes');
 const SHA256 = createHash('sha256').update(BYTES).digest('hex');
 const MIME = 'image/png';
+const UPLOAD_OWNER_ID = 'owner-blob-upload';
+const UPLOAD_ID = 'upload-1';
+const NO_SUCH_UPLOAD_MESSAGE = 'uploadPart: The specified multipart upload does not exist. (10024)';
+const INVALID_PART_MESSAGE = 'completeMultipartUpload: One or more of the specified parts could not be found. (10025)';
+const INTERNAL_ERROR_MESSAGE = 'abortMultipartUpload: We encountered an internal error. Please try again. (10001)';
+const PART = { partNumber: 1, etag: 'etag-1' };
+
+function failingUpload({ message }: { message: string }): R2MultipartUpload {
+  const failure = () => Promise.reject(new Error(message));
+  return { uploadId: UPLOAD_ID, key: 'key', uploadPart: failure, complete: failure, abort: failure };
+}
+
+function uploadStep({ operation }: { operation: 'uploadPart' | 'completeUpload' | 'abortUpload' }): Promise<unknown> {
+  const store = storeOf({ ownerId: UPLOAD_OWNER_ID });
+  if (operation === 'uploadPart')
+    return store.uploadPart({ sha256: SHA256, uploadId: UPLOAD_ID, partNumber: 1, body: new Blob([BYTES]).stream() });
+  if (operation === 'completeUpload') return store.completeUpload({ sha256: SHA256, uploadId: UPLOAD_ID, parts: [PART] });
+  return store.abortUpload({ sha256: SHA256, uploadId: UPLOAD_ID });
+}
 
 function storeOf({ ownerId }: { ownerId: string }) {
   return mediaBlobStoreOf({ env, ownerId });
@@ -56,6 +75,34 @@ describe('r2MediaBlobStore', () => {
     expect(await storeOf({ ownerId: ERASE_OWNER_ID }).count()).toBe(0);
     expect(await env.MEDIA.head(mediaKeyOf({ ownerId: OTHER_ERASE_OWNER_ID, sha256: SHA256 }))).not.toBeNull();
     expect(await storeOf({ ownerId: OTHER_ERASE_OWNER_ID }).count()).toBe(1);
+  });
+});
+
+describe('r2MediaBlobStore upload steps', () => {
+  it.each([
+    { operation: 'uploadPart' as const, message: NO_SUCH_UPLOAD_MESSAGE },
+    { operation: 'completeUpload' as const, message: INVALID_PART_MESSAGE },
+    { operation: 'abortUpload' as const, message: NO_SUCH_UPLOAD_MESSAGE },
+  ])('reports an upload the storage refuses as refused on $operation', async ({ operation, message }) => {
+    const resume = vi.spyOn(env.MEDIA, 'resumeMultipartUpload').mockReturnValue(failingUpload({ message }));
+    const outcome = await uploadStep({ operation });
+    resume.mockRestore();
+    expect(outcome).toEqual({ kind: MediaUploadOutcomeKind.Refused });
+  });
+
+  it.each(['uploadPart', 'completeUpload', 'abortUpload'] as const)('reports a storage failure as retryable on %s', async (operation) => {
+    const resume = vi.spyOn(env.MEDIA, 'resumeMultipartUpload').mockReturnValue(failingUpload({ message: INTERNAL_ERROR_MESSAGE }));
+    const outcome = await uploadStep({ operation });
+    resume.mockRestore();
+    expect(outcome).toEqual({ kind: MediaUploadOutcomeKind.Retryable });
+  });
+
+  it('reports the stored part when the part is accepted', async () => {
+    const store = storeOf({ ownerId: UPLOAD_OWNER_ID });
+    const uploadId = await store.startUpload({ sha256: SHA256, mime: MIME });
+    const outcome = await store.uploadPart({ sha256: SHA256, uploadId, partNumber: 1, body: new Blob([BYTES]).stream() });
+    expect(outcome).toEqual({ kind: MediaUploadOutcomeKind.Done, part: { partNumber: 1, etag: expect.any(String) } });
+    expect(await store.abortUpload({ sha256: SHA256, uploadId })).toEqual({ kind: MediaUploadOutcomeKind.Done });
   });
 });
 

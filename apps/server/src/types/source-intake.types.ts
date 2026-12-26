@@ -11,8 +11,7 @@ export type IntakeOutcome =
 
 export type BoxChoice = { box: BoxRecord; message: null } | { box: null; message: string };
 
-export // NB ADR 0010: remember and import_sources share this one intake; Jev reads the text of any box, restricted included, when the caller asks.
-type IngestSourceContext = Pick<
+export type IngestSourceContext = Pick<
   RoleContext,
   | 'auditLog'
   | 'boxRepository'

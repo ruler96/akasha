@@ -40,6 +40,7 @@ import { PreparationInstanceStatus } from './enums';
 import { type RoleContext } from './types/context.types';
 import { linkAttachmentOperationsOf } from './media-attachments';
 import { reasonOf } from './media-error-reason';
+import { cleanUpPreparation } from './media-preparation-cleanup';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
 import { batchLinkOperationsOf, renditionPlanOf } from './media-renditions';
 import { bytesSha256Hex } from './sha256-hex';
@@ -499,24 +500,24 @@ async function poll({
   }
   if (status.status === PreparationInstanceStatus.Failed) {
     if (status.reason === null) throw new Error(MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE);
-    await environment.port.cleanup({ instance }).catch(() => undefined);
+    await cleanUpPreparation({ port: environment.port, instance });
     await failPermanently({ clock, repositories, row, attempts: row.attempts + 1, reason: status.reason });
     return;
   }
   if (mediaKindOf({ mime: original.mime }) === MediaKind.Archive) {
     await linkEntriesOf({ clock, repositories, environment, original, names: status.renditions });
     await renderSources({ clock, repositories, original, note: status.note });
-    await environment.port.cleanup({ instance }).catch(() => undefined);
+    await cleanUpPreparation({ port: environment.port, instance });
     return;
   }
   if (status.renditions.length === 0) {
-    await environment.port.cleanup({ instance }).catch(() => undefined);
+    await cleanUpPreparation({ port: environment.port, instance });
     await failPermanently({ clock, repositories, row, attempts: row.attempts + 1, reason: MEDIA_PREPARATION_EMPTY_REASON });
     return;
   }
   const isOversizedTextLayer = status.renditions.some(({ mime, size }) => mime === TEXT_LAYER_MIME && size > MEDIA_PDF_TEXT_CEILING_BYTES);
   if (isOversizedTextLayer) {
-    await environment.port.cleanup({ instance }).catch(() => undefined);
+    await cleanUpPreparation({ port: environment.port, instance });
     await failPermanently({ clock, repositories, row, attempts: row.attempts + 1, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
     return;
   }
@@ -536,7 +537,7 @@ async function poll({
       pageBatch: { nextPage: pageBatch.nextPage, pageTotal: pageBatch.pageTotal },
     });
   await renderSources({ clock, repositories, original, note: status.note });
-  await environment.port.cleanup({ instance }).catch(() => undefined);
+  await cleanUpPreparation({ port: environment.port, instance });
 }
 
 async function advance({
