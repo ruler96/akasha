@@ -1,6 +1,7 @@
 import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState, SESSION_LOCK_TIMEOUT_MILLISECONDS, systemClock } from '@akasha/core';
 import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, type Fetcher } from '@akasha/client';
-import { cliBrainPortsOf, cliOauthPortsOf } from './cli-wiring';
+import { cliOauthPortsOf } from './cli-wiring';
+import { cliBrainPortsOf } from '../test/adapters/cli-brain-ports';
 import { timedProviderFetcherOf } from '../test/timed-provider-fetcher';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';

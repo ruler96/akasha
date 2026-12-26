@@ -20,7 +20,7 @@ import { createFakeServer, SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
 import { downloadExportMedia } from './media-download';
 import { uploadMedia } from './media-client';
-import { cliBrainPortsOf } from './cli-wiring';
+import { cliBrainPortsOf } from '../test/adapters/cli-brain-ports';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 import type { MediaLimits, MultipartProgress } from './types/media-client.types';

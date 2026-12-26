@@ -1,7 +1,6 @@
 import { SymlinkPolicy, WriteDisposition, type FileSystem, FILE_MODE } from '@akasha/core';
 import { z } from 'zod';
 import { STATE_INDENT, STATE_SEPARATOR } from './constants';
-import { isMissingFile } from '@akasha/core';
 import { boxMoveSchema } from './import-floor';
 import { multipartProgressSchema } from './media-client';
 import type { SessionLock } from '@akasha/core';
@@ -79,12 +78,9 @@ export function withMultipart({
 }
 
 export async function loadState({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<ImportState> {
-  try {
-    return stateSchema.parse(JSON.parse(await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })));
-  } catch (error) {
-    if (isMissingFile({ error })) return EMPTY_STATE;
-    throw error;
-  }
+  const text = await fileSystem.readTextIfPresent({ path, symlinkPolicy: SymlinkPolicy.Follow });
+  if (text === null) return EMPTY_STATE;
+  return stateSchema.parse(JSON.parse(text));
 }
 
 export async function saveState({

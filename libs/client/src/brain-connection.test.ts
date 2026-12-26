@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MEDIA_TRANSFER_POLICY } from '../constants';
-import { brainConnectionOf } from './brain-connection-adapter';
+import { MEDIA_TRANSFER_POLICY } from './constants';
+import { brainConnectionOf } from '../test/adapters/brain-connection-composition';
 import {
   HTTP_SERVER_ERROR_STATUS_CODE,
   SERVER_DETAIL_MAX_CHARACTERS,

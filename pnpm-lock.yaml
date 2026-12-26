@@ -26,6 +26,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
       '@akasha/media-preparer':
         specifier: workspace:*
         version: link:../../libs/media-preparer
@@ -45,6 +48,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@akasha/adapter-support':
+        specifier: workspace:*
+        version: link:../../libs/adapter-support
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
@@ -85,6 +91,9 @@ importers:
       '@akasha/client':
         specifier: workspace:*
         version: link:../../libs/client
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
       '@akasha/free-port':
         specifier: workspace:*
         version: link:../../libs/free-port
@@ -212,6 +221,9 @@ importers:
 
   libs/jev-client:
     dependencies:
+      '@akasha/adapter-support':
+        specifier: workspace:*
+        version: link:../adapter-support
       '@akasha/core':
         specifier: workspace:*
         version: link:../core

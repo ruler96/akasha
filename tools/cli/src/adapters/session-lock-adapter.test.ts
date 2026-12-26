@@ -2,7 +2,7 @@ import { oauthClientOf } from '@akasha/client';
 import { systemClock, tokenFailureOf } from '@akasha/core';
 import { dirname } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cliBrainPortsOf } from '../cli-wiring';
+import { cliBrainPortsOf } from '../../test/adapters/cli-brain-ports';
 import { createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../../test/fakes/fake-keychain';
 import { openSession } from '../session';

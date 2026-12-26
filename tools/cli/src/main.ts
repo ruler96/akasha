@@ -1,4 +1,5 @@
-import { brainConnectionOf } from '@akasha/client/adapters';
+import { toolTransportOf } from '@akasha/client/adapters';
+import { mediaTransferOf } from '@akasha/client/adapters/media-transfer-adapter';
 import { createProcessLock } from './adapters/session-lock-adapter';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
 import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
@@ -18,7 +19,7 @@ import {
   nodePauseOf,
   nodeRetryAdapters,
 } from './adapters/node-adapters';
-import { MEDIA_TRANSFER_POLICY, oauthClientOf } from '@akasha/client';
+import { MEDIA_TRANSFER_POLICY, brainConnectionOver, oauthClientOf } from '@akasha/client';
 import { cliProviderFetcherOf } from './provider-fetcher-composition';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dispatchCommand } from './command-dispatch';
@@ -28,7 +29,10 @@ import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
 
 const connectBrain: BrainConnector = ({ session, fetcher }) =>
-  brainConnectionOf({ session, fetcher, transferPolicy: MEDIA_TRANSFER_POLICY });
+  brainConnectionOver({
+    transport: toolTransportOf({ session, fetcher }),
+    media: mediaTransferOf({ session, fetcher, transferPolicy: MEDIA_TRANSFER_POLICY }),
+  });
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();

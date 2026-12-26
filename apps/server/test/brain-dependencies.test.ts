@@ -2,7 +2,7 @@ import { AgentRole, Domain, Sensitivity, Tool, VerificationVerdictStatus, type V
 import { afterEach, describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolError } from './client';
 import { primaryOwner } from './owners';
-import { armVerifier } from './worker-entry';
+import { armVerifier } from './adapters/worker-entry';
 
 const REMEMBERED_TEXT = 'Remember the verifier the test wiring armed.';
 

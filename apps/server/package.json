@@ -18,6 +18,7 @@
     "deploy:production": "pnpm --filter @akasha/media-container build && wrangler deploy --env production"
   },
   "dependencies": {
+    "@akasha/adapter-support": "workspace:*",
     "@akasha/core": "workspace:*",
     "@akasha/edge-extractor-openrouter": "workspace:*",
     "@akasha/jev-client": "workspace:*",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@akasha/client": "workspace:*",
+    "@akasha/file-system-adapters": "workspace:*",
     "@cloudflare/vitest-plugin": "1.9.0",
     "@cloudflare/workers-types": "5.20261214.1",
     "@akasha/free-port": "workspace:*",

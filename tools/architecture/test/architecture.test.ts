@@ -11,9 +11,11 @@ import {
   compositionRootsOf,
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
+  adapterClassificationViolationsOf,
   adapterContractImportViolationsOf,
   adapterCoreImportViolationsOf,
   adapterDependencyViolationsOf,
+  adapterPackageBodyViolationsOf,
   constantNamesOf,
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
@@ -58,6 +60,7 @@ import {
   adapterPolicyViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
+  rootReexportViolationsOf,
   workerEntryLogicViolationsOf,
   productionTestImportViolationsOf,
   promptFileViolationsOf,
@@ -1153,6 +1156,49 @@ describe('processor import rule', () => {
   });
 });
 
+describe('root-reexport', () => {
+  const ROOT = 'apps/server/src/index.ts';
+  const COMPOSITION_ROOTS = [ROOT];
+  const DURABLE_OBJECT_CLASS_NAMES = ['BrainStore'];
+
+  function violationsOf({ text, compositionRoots = COMPOSITION_ROOTS }: { text: string; compositionRoots?: string[] }): Violation[] {
+    return rootReexportViolationsOf({ file: ROOT, text, compositionRoots, durableObjectClassNames: DURABLE_OBJECT_CLASS_NAMES });
+  }
+
+  it('flags a named re-export of an adapter from a production root', () => {
+    const violations = violationsOf({ text: "export { extractorOf } from './adapters/extractor-adapter';" });
+    expect(violations).toEqual([expect.objectContaining({ file: ROOT, rule: Rule.RootReexport })]);
+  });
+
+  it('flags a star re-export of an adapter from a production root', () => {
+    expect(violationsOf({ text: "export * from './adapters/extractor-adapter';" })).toHaveLength(1);
+  });
+
+  it('flags only the names the platform does not require when one statement mixes them', () => {
+    const text = "export { BrainStore, extractorOf } from './adapters/durable-brain-store';";
+    expect(violationsOf({ text })).toHaveLength(1);
+  });
+
+  it('allows the class a wrangler binding declares to be re-exported from the entry', () => {
+    expect(violationsOf({ text: "export { BrainStore } from './adapters/durable-brain-store';" })).toEqual([]);
+  });
+
+  it('does not judge a file that is not a composition root', () => {
+    expect(violationsOf({ text: "export { extractorOf } from './adapters/extractor-adapter';", compositionRoots: [] })).toEqual([]);
+  });
+
+  it('does not flag a re-export of a module outside an adapters folder', () => {
+    expect(violationsOf({ text: "export { instantOf } from './time';" })).toEqual([]);
+  });
+
+  it('reads the allowed classes from the wrangler configuration, not from a list of names', () => {
+    const wranglerConfigs = [
+      { file: 'apps/server/wrangler.toml', text: '[[durable_objects.bindings]]\nname = "BRAIN"\nclass_name = "BrainStore"\n' },
+    ];
+    expect(durableObjectClassNamesOf({ wranglerConfigs })).toEqual(['BrainStore']);
+  });
+});
+
 describe('composition roots come from entry points only', () => {
   const DOMAIN_EXPORT = 'export function build() {}';
 
@@ -1430,6 +1476,35 @@ describe('no SQL in the core rule', () => {
   });
 });
 
+describe('a libs adapter package holds the adapter body rules in every source file', () => {
+  const ADAPTER_PACKAGES = ['libs/store-sqlite', 'apps/server'];
+  const bodyOf = ({ file, text }: { file: string; text: string }) =>
+    adapterPackageBodyViolationsOf({ file, text, constantNames: [], adapterDirectories: ADAPTER_PACKAGES });
+  const SAME_PACKAGE_IMPORT = "import { boxScopeConditionSql } from './box-scope-sql';";
+  const OTHER_PACKAGE_IMPORT = "import { retryOf } from '../../client/src/retry-fetcher';";
+
+  it('does not count an import between files of the same adapter package', () => {
+    expect(bodyOf({ file: 'libs/store-sqlite/src/planted.ts', text: SAME_PACKAGE_IMPORT })).toEqual([]);
+  });
+
+  it('flags a runtime import of code from another package outside src/adapters', () => {
+    expect(bodyOf({ file: 'libs/store-sqlite/src/planted.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([
+      expect.objectContaining({ file: 'libs/store-sqlite/src/planted.ts', rule: 'adapter-package-body' }),
+    ]);
+  });
+
+  it('allows type-only imports and constants, as in an adapter', () => {
+    expect(bodyOf({ file: 'libs/store-sqlite/src/planted.ts', text: "import type { Clock } from '../../client/src/ports';" })).toEqual([]);
+  });
+
+  it('is limited to libs adapter packages, non-test source outside the adapters folder', () => {
+    expect(bodyOf({ file: 'libs/core/src/planted.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([]);
+    expect(bodyOf({ file: 'apps/server/src/planted.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([]);
+    expect(bodyOf({ file: 'libs/store-sqlite/test/planted.test.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([]);
+    expect(bodyOf({ file: 'libs/store-sqlite/src/adapters/planted.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([]);
+  });
+});
+
 describe('adapter files make no state transition', () => {
   const ADAPTER_FILE = 'apps/media-container/src/adapters/planted.ts';
 
@@ -1469,6 +1544,18 @@ describe('adapter bodies hold no policy loop', () => {
     expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'while (ready()) await step();' })).toEqual([
       { file: ADAPTER_FILE, rule: 'adapter-policy', detail: 'while' },
     ]);
+    expect(
+      adapterPolicyViolationsOf({
+        file: ADAPTER_FILE,
+        text: 'export const kind = (status: number) => (status === 429 ? ProviderFailureKind.RateLimited : ProviderFailureKind.Rejected);',
+      }),
+    ).toEqual([
+      { file: ADAPTER_FILE, rule: 'adapter-policy', detail: 'failure classification' },
+      { file: ADAPTER_FILE, rule: 'adapter-policy', detail: 'failure classification' },
+    ]);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'export const verdict = VerificationVerdictStatus.Failed;' }).length).toBe(
+      1,
+    );
     expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'do { await step(); } while (ready());' }).length).toBe(1);
     expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'for (let index = 0; index < 3; index += 1) step(index);' }).length).toBe(
       1,
@@ -3205,6 +3292,35 @@ describe('prompt file rule', () => {
     expect(violations).toEqual([]);
   });
 
+  it('flags a literal tool description outside src/prompts', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted-tools.ts',
+      text: "server.registerTool(Tool.Search, { description: 'Searches terms.', inputSchema: schema }, handler);",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a template or concatenated description of a prompt or resource', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "server.registerPrompt(Name.Recall, { description: `Up to ${LIMIT} items` }, run);\nserver.registerResource(Name.Scopes, URI, { description: 'a' + LIMIT }, read);",
+    });
+    expect(violations.length).toBe(2);
+  });
+
+  it('allows a description imported from a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted-tools.ts',
+      text: "import { SEARCH_DESCRIPTION } from './prompts/planted.prompt';\nserver.registerTool(Tool.Search, { description: SEARCH_DESCRIPTION, inputSchema: schema }, handler);",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('allows a description that is data and not in a registration call', () => {
+    const violations = promptFileViolationsOf({ file: 'apps/server/src/planted.ts', text: "const box = { description: 'A box' };" });
+    expect(violations).toEqual([]);
+  });
+
   it('allows a user message whose content is a local variable', () => {
     const violations = promptFileViolationsOf({
       file: 'apps/server/src/planted.ts',
@@ -3679,6 +3795,44 @@ describe('adapter dependency rule', () => {
         adapterDirectories: [],
       }),
     ).toEqual([]);
+  });
+});
+
+describe('adapter classification rule', () => {
+  const ADAPTER = 'apps/server/src/adapters/embedder-adapter.ts';
+
+  it('flags an adapter that tests the message of an error against a classification pattern', () => {
+    const text =
+      "import { QUOTA_PATTERN } from '../constants';\nexport function kindOf({ error }: { error: unknown }) { return QUOTA_PATTERN.test(String(error)); }";
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text }).length).toBe(1);
+    const caught = 'export function a() { try { run(); } catch (error) { return QUOTA_PATTERN.test(String(error)); } }';
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text: caught }).length).toBe(1);
+  });
+
+  it('allows an adapter that parses text with a pattern', () => {
+    const text = [
+      'export const count = (output: string) => PAGE_COUNT_PATTERN.exec(output);',
+      'export const clean = (line: string) => line.replace(BRACKETED_PREFIX_PATTERN, "");',
+      'export const isDrive = (name: string) => WINDOWS_DRIVE_PATTERN.test(name);',
+    ].join('\n');
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text })).toEqual([]);
+  });
+
+  it('flags an adapter that raises a transient, quota or gone error', () => {
+    const text = [
+      'export function a(status: number) { return status >= 500 ? new TransientPreparationError() : new Error(); }',
+      'export function b() { return new QuotaExhaustedError(); }',
+      'export function c() { return new MediaUploadGoneError(); }',
+    ].join('\n');
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text }).length).toBe(3);
+  });
+
+  it('allows an adapter that raises a plain error and ignores tests and business files', () => {
+    const text = "export function a() { return new Error('down'); }";
+    const classifying = 'export function a() { return new QuotaExhaustedError(); }';
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text })).toEqual([]);
+    expect(adapterClassificationViolationsOf({ file: 'apps/server/src/adapters/a.test.ts', text: classifying })).toEqual([]);
+    expect(adapterClassificationViolationsOf({ file: 'apps/server/src/source-embedder.ts', text: classifying })).toEqual([]);
   });
 });
 

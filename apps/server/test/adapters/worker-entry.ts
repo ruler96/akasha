@@ -1,12 +1,12 @@
 import { systemClock, type Embedder, type Verifier } from '@akasha/core';
-import { BrainCore } from '../src/brain-core';
-import { DurableBrainStore } from '../src/index';
-import { type MediaAlarmDependencies } from '../src/types/brain-dependencies.types';
-import { brainDependenciesOf } from '../src/index';
-import { HASHING_EMBEDDER } from './hashing-embedder';
+import { BrainCore } from '../../src/brain-core';
+import { DurableBrainStore } from '../../src/adapters/durable-brain-store';
+import { type MediaAlarmDependencies } from '../../src/types/brain-dependencies.types';
+import { brainDependenciesOf } from '../../src/index';
+import { HASHING_EMBEDDER } from '../hashing-embedder';
 
-export * from '../src/index';
-export { default } from '../src/index';
+export * from '../../src/index';
+export { default } from '../../src/index';
 
 let armedDependencies: MediaAlarmDependencies | null = null;
 let armedSourceEmbedder: Embedder = HASHING_EMBEDDER;

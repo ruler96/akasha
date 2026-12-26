@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { MediaType } from '@akasha/core';
+import { FILE_MODE, MediaType, SymlinkPolicy, WriteDisposition } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import type { TotalityEntry } from './types/totality-fixtures.types';
 
+const fileSystem = nodeFileSystemOf();
 const MEBIBYTE = 1024 * 1024;
 const MARKER = 'EXTRATO DE TESTE';
 const MANIFEST_FILE_NAME = 'totality-manifest.json';
@@ -29,6 +30,16 @@ function run({ directory, program, args }: { directory: string; program: string;
   execFileSync(program, args, { cwd: directory, stdio: 'ignore' });
 }
 
+async function writeTextOf({ path, text }: { path: string; text: string }): Promise<void> {
+  await fileSystem.writeText({
+    path,
+    text,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
+}
+
 function textPdfOf({ line }: { line: string }): string {
   const stream = `BT /F1 18 Tf 40 760 Td (${line}) Tj ET`;
   const objects = [
@@ -42,9 +53,9 @@ function textPdfOf({ line }: { line: string }): string {
   return `%PDF-1.4\n${body}trailer\n<< /Root 1 0 R /Size ${objects.length + 1} >>\n%%EOF\n`;
 }
 
-function writeTotalityFixtures({ directory }: { directory: string }): TotalityEntry[] {
-  writeFileSync(join(directory, 'pdf-text.pdf'), textPdfOf({ line: MARKER }));
-  writeFileSync(join(directory, 'pdf-octet.pdf'), textPdfOf({ line: MARKER }));
+async function writeTotalityFixtures({ directory }: { directory: string }): Promise<TotalityEntry[]> {
+  await writeTextOf({ path: join(directory, 'pdf-text.pdf'), text: textPdfOf({ line: MARKER }) });
+  await writeTextOf({ path: join(directory, 'pdf-octet.pdf'), text: textPdfOf({ line: MARKER }) });
   run({ directory, program: 'magick', args: ['-size', '800x600', 'xc:white', 'chat.png'] });
   run({ directory, program: 'magick', args: ['chat.png', 'pdf-scanned.pdf'] });
   run({
@@ -80,11 +91,11 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
       'video.mp4',
     ],
   });
-  writeFileSync(join(directory, 'meet.vtt'), `WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n${MARKER} meet\n`);
-  writeFileSync(
-    join(directory, 'Conversa do WhatsApp com Maria.txt'),
-    `01/12/2026, 10:00 - Maria: ${MARKER} whatsapp\n01/12/2026, 10:01 - Joao: Certo,\nvamos amanha\n`,
-  );
+  await writeTextOf({ path: join(directory, 'meet.vtt'), text: `WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n${MARKER} meet\n` });
+  await writeTextOf({
+    path: join(directory, 'Conversa do WhatsApp com Maria.txt'),
+    text: `01/12/2026, 10:00 - Maria: ${MARKER} whatsapp\n01/12/2026, 10:01 - Joao: Certo,\nvamos amanha\n`,
+  });
   WHATSAPP_PHOTO_NAMES.forEach((name) =>
     run({ directory, program: 'magick', args: ['-size', WHATSAPP_PHOTO_SIZE, 'plasma:fractal', '-quality', '100', name] }),
   );
@@ -123,29 +134,29 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
   run({ directory, program: 'magick', args: ['-size', '200x200', 'xc:white', 'IMG-0004.png'] });
   run({ directory, program: 'sips', args: ['-s', 'format', 'heic', 'IMG-0004.png', '--out', 'IMG-0004.heic'] });
   run({ directory, program: 'zip', args: ['-q', WHATSAPP_TYPES_ZIP_FILE, 'PTT-0001.opus', 'IMG-0004.heic', 'pdf-text.pdf', 'video.mp4'] });
-  writeFileSync(
-    join(directory, 'mensagem.eml'),
-    `From: maria@example.com\nSubject: ${MARKER} email\nContent-Type: text/plain\n\nCorpo ${MARKER} email\n`,
-  );
-  writeFileSync(join(directory, 'pagina.html'), `<html><body><p>${MARKER} url</p></body></html>`);
-  writeFileSync(join(directory, 'conta.csv'), `data,descricao,valor\n2026-12-01,${MARKER} csv,10.00\n`);
-  writeFileSync(
-    join(directory, 'agenda.ics'),
-    `BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:${MARKER} ics\nDTSTART:20261201T100000Z\nEND:VEVENT\nEND:VCALENDAR\n`,
-  );
+  await writeTextOf({
+    path: join(directory, 'mensagem.eml'),
+    text: `From: maria@example.com\nSubject: ${MARKER} email\nContent-Type: text/plain\n\nCorpo ${MARKER} email\n`,
+  });
+  await writeTextOf({ path: join(directory, 'pagina.html'), text: `<html><body><p>${MARKER} url</p></body></html>` });
+  await writeTextOf({ path: join(directory, 'conta.csv'), text: `data,descricao,valor\n2026-12-01,${MARKER} csv,10.00\n` });
+  await writeTextOf({
+    path: join(directory, 'agenda.ics'),
+    text: `BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:${MARKER} ics\nDTSTART:20261201T100000Z\nEND:VEVENT\nEND:VCALENDAR\n`,
+  });
   const largeCsvRowCount = Math.ceil(LARGE_CSV_BYTES / LARGE_CSV_MIN_ROW_BYTES);
   const largeCsvRows = Array.from({ length: largeCsvRowCount }, (_, index) => `2026-12-01,${MARKER} grande ${index},10.00`);
-  writeFileSync(join(directory, 'conta-grande.csv'), [LARGE_CSV_HEADER, ...largeCsvRows].join('\n'));
-  writeFileSync(
-    join(directory, 'texto-grande.txt'),
-    [
+  await writeTextOf({ path: join(directory, 'conta-grande.csv'), text: [LARGE_CSV_HEADER, ...largeCsvRows].join('\n') });
+  await writeTextOf({
+    path: join(directory, 'texto-grande.txt'),
+    text: [
       ...Array.from(
         { length: LARGE_TEXT_LINE_COUNT - 1 },
         (_, index) => `${MARKER} linha ${index}, texto de teste para encher o arquivo\n`,
       ),
       `${MARKER} ${LARGE_TEXT_LAST_TERM}\n`,
     ].join(''),
-  );
+  });
   run({
     directory,
     program: 'ffmpeg',
@@ -232,11 +243,12 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
   ];
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const [directoryArgument] = process.argv.slice(2);
   if (directoryArgument === undefined) throw new Error('usage: totality-fixtures.ts <fixture directory>');
   const directory = resolve(directoryArgument);
-  writeFileSync(join(directory, MANIFEST_FILE_NAME), JSON.stringify(writeTotalityFixtures({ directory }), null, 2));
+  const entries = await writeTotalityFixtures({ directory });
+  await writeTextOf({ path: join(directory, MANIFEST_FILE_NAME), text: JSON.stringify(entries, null, 2) });
 }
 
-main();
+await main();

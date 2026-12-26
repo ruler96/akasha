@@ -1,7 +1,6 @@
 import { FILE_MODE, NotImportedReason, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import { z } from 'zod';
 import { LEGACY_SEEN_MODIFIED_AT, LEGACY_SEEN_SIZE, STATE_INDENT } from './constants';
-import { isMissingFile } from '@akasha/core';
 import type { WatchStore } from './types/watch-store.types';
 
 const TEMPORARY_SUFFIX = '.tmp';
@@ -27,13 +26,9 @@ export const watchStoreSchema = z.object({
 export const EMPTY_WATCH_STORE: WatchStore = { folders: [], seen: {}, pending: [] };
 
 export async function loadWatchStore({ fileSystem, path }: { fileSystem: FileSystem; path: string }): Promise<WatchStore> {
-  try {
-    const text = await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
-    return watchStoreSchema.parse(JSON.parse(text));
-  } catch (error) {
-    if (isMissingFile({ error })) return EMPTY_WATCH_STORE;
-    throw error;
-  }
+  const text = await fileSystem.readTextIfPresent({ path, symlinkPolicy: SymlinkPolicy.Follow });
+  if (text === null) return EMPTY_WATCH_STORE;
+  return watchStoreSchema.parse(JSON.parse(text));
 }
 
 export async function saveWatchStore({

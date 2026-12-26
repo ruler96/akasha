@@ -1,4 +1,5 @@
 import { collectAllPages } from './paged-collection';
+import { mediaKeyOf, ownerObjectsPrefixOf, stagingKeyOf } from './media-key';
 import {
   MediaBlobOutcomeKind,
   MediaUploadOutcomeKind,
@@ -36,36 +37,42 @@ function stepOutcomeOf({ outcome }: { outcome: MediaStorageStepOutcome }): Media
   return { kind: MediaUploadOutcomeKind.Failed, errorCode: errorCodeOf({ message: outcome.message }) };
 }
 
-function storedKeysOf({ storage }: { storage: MediaBlobStorage }): Promise<string[]> {
-  return collectAllPages({ readPage: ({ cursor }) => storage.keysPage({ cursor }) });
+function storedKeysOf({ storage, ownerId }: { storage: MediaBlobStorage; ownerId: string }): Promise<string[]> {
+  const prefix = ownerObjectsPrefixOf({ ownerId });
+  return collectAllPages({ readPage: ({ cursor }) => storage.keysPage({ prefix, cursor }) });
 }
 
-export function mediaBlobStoreOf({ storage }: { storage: MediaBlobStorage }): MediaBlobStore {
+export function mediaBlobStoreOf({ storage, ownerId }: { storage: MediaBlobStorage; ownerId: string }): MediaBlobStore {
   return {
-    ...storage,
-    async write(input): Promise<MediaBlobWriteOutcome> {
-      const outcome = await storage.put(input);
+    open: ({ sha256 }) => storage.open({ key: mediaKeyOf({ ownerId, sha256 }) }),
+    read: ({ sha256 }) => storage.read({ key: mediaKeyOf({ ownerId, sha256 }) }),
+    readRange: ({ sha256, offset, length }) => storage.readRange({ key: mediaKeyOf({ ownerId, sha256 }), offset, length }),
+    async write({ sha256, mime, body }): Promise<MediaBlobWriteOutcome> {
+      const outcome = await storage.put({ key: mediaKeyOf({ ownerId, sha256 }), sha256, mime, body });
       if (outcome.kind === MediaBlobOutcomeKind.Stored) return outcome;
       if (isChecksumMismatch({ message: outcome.message })) return { kind: MediaBlobOutcomeKind.Mismatch };
       return { kind: MediaBlobOutcomeKind.Failed };
     },
-    async uploadPart(input) {
-      const outcome = await storage.uploadPart(input);
+    startUpload: ({ sha256, mime }) => storage.startUpload({ key: stagingKeyOf({ ownerId, sha256 }), mime }),
+    async uploadPart({ sha256, uploadId, partNumber, body }) {
+      const outcome = await storage.uploadPart({ key: stagingKeyOf({ ownerId, sha256 }), uploadId, partNumber, body });
       if (outcome.kind === MediaUploadOutcomeKind.Done) return outcome;
       return { kind: MediaUploadOutcomeKind.Failed, errorCode: errorCodeOf({ message: outcome.message }) };
     },
-    async completeUpload(input) {
-      return stepOutcomeOf({ outcome: await storage.completeUpload(input) });
+    async completeUpload({ sha256, uploadId, parts }) {
+      return stepOutcomeOf({ outcome: await storage.completeUpload({ key: stagingKeyOf({ ownerId, sha256 }), uploadId, parts }) });
     },
-    async abortUpload(input) {
-      return stepOutcomeOf({ outcome: await storage.abortUpload(input) });
+    openStaged: ({ sha256 }) => storage.open({ key: stagingKeyOf({ ownerId, sha256 }) }),
+    deleteStaged: ({ sha256 }) => storage.deleteKeys({ keys: [stagingKeyOf({ ownerId, sha256 })] }),
+    async abortUpload({ sha256, uploadId }) {
+      return stepOutcomeOf({ outcome: await storage.abortUpload({ key: stagingKeyOf({ ownerId, sha256 }), uploadId }) });
     },
     async count() {
-      const keys = await storedKeysOf({ storage });
+      const keys = await storedKeysOf({ storage, ownerId });
       return keys.length;
     },
     async deleteAll() {
-      const keys = await storedKeysOf({ storage });
+      const keys = await storedKeysOf({ storage, ownerId });
       await Promise.all(batchesOf({ keys }).map((batch) => storage.deleteKeys({ keys: batch })));
       return keys.length;
     },

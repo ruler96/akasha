@@ -17,7 +17,6 @@ import {
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { CommandFailure } from './command-failure';
-import { isMissingFile } from '@akasha/core';
 import { loadState, saveState } from './import-state';
 import type { ImportState } from './types/import-state.types';
 import { filePathOf, MediaLocationKind } from './media-file';
@@ -35,13 +34,7 @@ import type { RestorePreparation, RestoreReport } from './types/restore-command.
 const restoreAnswerSchema = z.object({ restored: z.number(), finished: z.boolean() });
 
 async function isPresent({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<boolean> {
-  try {
-    await fileSystem.statOf({ path });
-    return true;
-  } catch (error) {
-    if (isMissingFile({ error })) return false;
-    throw error;
-  }
+  return (await fileSystem.statIfPresent({ path })) !== null;
 }
 
 function batchKeyOf({ index }: { index: number }): string {

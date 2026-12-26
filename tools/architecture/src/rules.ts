@@ -51,6 +51,8 @@ export enum Rule {
   VendorVocabulary = 'vendor-vocabulary',
   LocalToolVocabulary = 'local-tool-vocabulary',
   AdapterDependency = 'adapter-dependency',
+  AdapterPackageBody = 'adapter-package-body',
+  AdapterClassification = 'adapter-classification',
   AdapterContractImport = 'adapter-contract-import',
   AdapterCoreImport = 'adapter-core-import',
   Environment = 'environment',
@@ -62,6 +64,7 @@ export enum Rule {
   DuplicateTypeName = 'duplicate-type-name',
   AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
+  RootReexport = 'root-reexport',
   Locale = 'locale',
   StatementImport = 'statement-import',
   UserText = 'user-text',
@@ -977,10 +980,14 @@ const DATABASE_STATEMENT_PATTERN =
   /^\s*(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET\s|DELETE\s+FROM\s|CREATE\s|ALTER\s|WITH\s)|\bIN\s*\(\s*SELECT\s/;
 const ADAPTER_SUBFOLDER_PATTERN = /(^|\/)adapters\//;
 
+function isInLibsAdapterPackage({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
+  return adapterDirectories.some((directory) => directory.startsWith(LIBS_PREFIX) && file.startsWith(`${directory}/`));
+}
+
 function isDatabaseAccessExempt({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
   if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX)) return true;
   if (ADAPTER_SUBFOLDER_PATTERN.test(file)) return true;
-  return adapterDirectories.some((directory) => directory.startsWith(LIBS_PREFIX) && file.startsWith(`${directory}/`));
+  return isInLibsAdapterPackage({ file, adapterDirectories });
 }
 
 function isInTypePosition({ node }: { node: ts.Node }): boolean {
@@ -1364,12 +1371,17 @@ export function adapterTransitionViolationsOf({ file, text }: { file: string; te
 const ADAPTER_POLICY_WHILE_DETAIL = 'while';
 const ADAPTER_POLICY_DO_DETAIL = 'do';
 const ADAPTER_POLICY_FOR_DETAIL = 'for';
+const ADAPTER_POLICY_CLASSIFICATION_DETAIL = 'failure classification';
+const CLASSIFICATION_ENUM_NAMES: string[] = ['ProviderFailureKind', 'VerificationVerdictStatus'];
 
 function adapterPolicyDetailsOf({ node }: { node: ts.Node }): string[] {
   if (ts.isWhileStatement(node)) return [ADAPTER_POLICY_WHILE_DETAIL];
   if (ts.isDoStatement(node)) return [ADAPTER_POLICY_DO_DETAIL];
   if (ts.isForStatement(node) || ts.isForInStatement(node)) return [ADAPTER_POLICY_FOR_DETAIL];
   if (ts.isForOfStatement(node) && node.awaitModifier === undefined) return [ADAPTER_POLICY_FOR_DETAIL];
+  const isClassification =
+    ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && CLASSIFICATION_ENUM_NAMES.includes(node.expression.text);
+  if (isClassification) return [ADAPTER_POLICY_CLASSIFICATION_DETAIL];
   return [];
 }
 
@@ -2151,6 +2163,38 @@ export function rootContentViolationsOf({
     .map(() => ({ file, rule: Rule.RootContent, detail: ROOT_CONTENT_DETAIL }));
 }
 
+const ROOT_REEXPORT_DETAIL =
+  'a composition root re-exports an adapter; only the classes a wrangler binding declares may be exported from the entry';
+
+export function rootReexportViolationsOf({
+  file,
+  text,
+  compositionRoots,
+  durableObjectClassNames,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+  durableObjectClassNames: string[];
+}): Violation[] {
+  if (!compositionRoots.includes(file)) return [];
+  return sourceOf({ file, text })
+    .statements.filter(ts.isExportDeclaration)
+    .filter(
+      (declaration) =>
+        declaration.moduleSpecifier !== undefined &&
+        ts.isStringLiteral(declaration.moduleSpecifier) &&
+        isAdapterFolderPath({ file, specifier: declaration.moduleSpecifier.text }),
+    )
+    .flatMap((declaration) => {
+      const clause = declaration.exportClause;
+      if (clause === undefined || !ts.isNamedExports(clause)) return [{ file, rule: Rule.RootReexport, detail: ROOT_REEXPORT_DETAIL }];
+      return clause.elements
+        .filter((element) => !durableObjectClassNames.includes(element.name.text))
+        .map(() => ({ file, rule: Rule.RootReexport, detail: ROOT_REEXPORT_DETAIL }));
+    });
+}
+
 const PROMPT_FILE_SUFFIX = '.prompt.ts';
 const PROMPTS_FOLDER_PATTERN = /(^|\/)src\/prompts\//;
 const PROMPT_LOCATION_DETAIL = 'prompt files live only in src/prompts';
@@ -2169,6 +2213,9 @@ const SYSTEM_CONTENT_DETAIL = 'system message content is not from a prompt file'
 const ADAPTER_CONTENT_DETAIL = 'adapter message content must be a port parameter, not a literal or a prompt';
 const PROMPT_IMPORT_DETAIL = 'prompt file imports outside constants, core and types';
 const PROMPT_EXPORT_DETAIL = 'prompt file exports a value that is not text';
+const REGISTRATION_METHOD_NAMES = ['registerTool', 'registerPrompt', 'registerResource'];
+const DESCRIPTION_PROPERTY = 'description';
+const DESCRIPTION_DETAIL = 'tool, prompt or resource description is a literal outside src/prompts';
 
 function isPromptImportModule({ specifier }: { specifier: string }): boolean {
   return PROMPT_IMPORT_MODULE_PATTERN.test(specifier) || specifier.endsWith(PROMPT_MODULE_SUFFIX);
@@ -2519,6 +2566,34 @@ function isHttpStatusValueOf({ declaration }: { declaration: ts.VariableDeclarat
   return HTTP_STATUS_NAME_PATTERN.test(name.text) && value >= RESPONSE_CODE_RANGE_MINIMUM && value <= RESPONSE_CODE_RANGE_MAXIMUM;
 }
 
+function isLiteralText({ node }: { node: ts.Node }): boolean {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) return true;
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.PlusToken) return false;
+  return isLiteralText({ node: node.left }) || isLiteralText({ node: node.right });
+}
+
+function isRegistrationCall({ node }: { node: ts.Node }): boolean {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    REGISTRATION_METHOD_NAMES.includes(node.expression.name.text)
+  );
+}
+
+function literalDescriptionViolationsOf({ file, nodes }: { file: string; nodes: ts.Node[] }): Violation[] {
+  return nodes
+    .filter((node): node is ts.CallExpression => isRegistrationCall({ node }))
+    .flatMap((call) => call.arguments.filter(ts.isObjectLiteralExpression))
+    .flatMap((options) => options.properties)
+    .filter(
+      (property) =>
+        ts.isPropertyAssignment(property) &&
+        property.name.getText() === DESCRIPTION_PROPERTY &&
+        isLiteralText({ node: property.initializer }),
+    )
+    .map(() => ({ file, rule: Rule.PromptFile, detail: DESCRIPTION_DETAIL }));
+}
+
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file)) return [];
   const source = sourceOf({ file, text });
@@ -2537,6 +2612,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
             isConcatenatedXmlTag({ node }),
         )
         .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_XML_DETAIL }));
+  const descriptionViolations = literalDescriptionViolationsOf({ file, nodes });
   const messages = nodes.filter((node): node is ts.ObjectLiteralExpression => ts.isObjectLiteralExpression(node));
   const systemViolations = ADAPTERS_IN_PATH_PATTERN.test(file)
     ? adapterContentViolationsOf({ file, messages, parameterNames: parameterNamesOf({ source }) })
@@ -2547,7 +2623,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
           return content === null || !isPromptContent({ content, promptNames });
         })
         .map(() => ({ file, rule: Rule.PromptFile, detail: SYSTEM_CONTENT_DETAIL }));
-  if (!isPromptFile({ file })) return [...locationViolations, ...xmlViolations, ...systemViolations];
+  if (!isPromptFile({ file })) return [...locationViolations, ...xmlViolations, ...systemViolations, ...descriptionViolations];
   const importViolations = source.statements
     .filter(ts.isImportDeclaration)
     .filter((declaration) => !isPromptImportValid({ declaration }))
@@ -2753,6 +2829,8 @@ export async function checkRepository({ root, fileSystem }: { root: string; file
         ...vendorVocabularyViolationsOf({ file, text }),
         ...localToolVocabularyViolationsOf({ file, text }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
+        ...adapterPackageBodyViolationsOf({ file, text, constantNames, adapterDirectories }),
+        ...adapterClassificationViolationsOf({ file, text }),
         ...adapterContractImportViolationsOf({ file, text, constantNames }),
         ...adapterCoreImportViolationsOf({ file, text, constantNames }),
       ]),
@@ -2879,6 +2957,7 @@ function typeScriptViolationsOf({
     ...environmentViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text, compositionRoots }),
+    ...rootReexportViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
     ...workerEntryLogicViolationsOf({ file, text, workerEntries }),
     ...promptFileViolationsOf({ file, text }),
     ...typeFileViolationsOf({ file, text }),
@@ -2958,6 +3037,10 @@ const NON_WORD_PATTERN = /[^A-Za-z0-9]+/;
 const ARCHITECTURE_DIRECTORY_PREFIX = 'tools/architecture/';
 const VENDOR_VOCABULARY_DETAIL = 'vendor vocabulary outside an adapters folder';
 const CONSTANTS_MODULE_PATTERN = /(^|\/)constants(\.ts)?$/;
+const CLASSIFICATION_PATTERN_NAME = /_PATTERN$/;
+const PATTERN_TEST_METHOD = 'test';
+const CLASSIFIED_ERROR_NAME = /^(Transient\w*|QuotaExhausted|\w*Gone)Error$/;
+const ADAPTER_CLASSIFICATION_DETAIL = 'adapter classifies a failure: return the raw status or message and let the caller classify it';
 const CONTRACT_MODULE_PATTERN = /(^|\/)(constants|enums)(\.ts)?$|-port(\.ts)?$/;
 const ADAPTER_CONTRACT_IMPORT_DETAIL =
   'adapter imports an enum, constant or error from a module that is not a port, constants or enums module';
@@ -3129,6 +3212,43 @@ function exportedConstantNamesOf({ statement }: { statement: ts.Statement }): st
   });
 }
 
+function isErrorHandlingScope({ node }: { node: ts.Node }): boolean {
+  if (ts.isCatchClause(node)) return true;
+  if (!ts.isFunctionLike(node)) return false;
+  return node.parameters.some(
+    (parameter) =>
+      parameter.type !== undefined &&
+      [parameter.type, ...descendantsOf({ node: parameter.type })].some((typeNode) => typeNode.kind === ts.SyntaxKind.UnknownKeyword),
+  );
+}
+
+function patternTestsOf({ scope }: { scope: ts.Node }): ts.CallExpression[] {
+  return descendantsOf({ node: scope }).filter(
+    (node): node is ts.CallExpression =>
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === PATTERN_TEST_METHOD &&
+      ts.isIdentifier(node.expression.expression) &&
+      CLASSIFICATION_PATTERN_NAME.test(node.expression.expression.text),
+  );
+}
+
+export function adapterClassificationViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
+  const sourceFile = sourceOf({ file, text });
+  const body = sourceFile.statements.filter((statement) => !ts.isImportDeclaration(statement));
+  const nodes = body.flatMap((statement) => [statement, ...descendantsOf({ node: statement })]);
+  const patternUses = [...new Set(nodes.filter((node) => isErrorHandlingScope({ node })).flatMap((scope) => patternTestsOf({ scope })))];
+  const classifiedErrors = nodes.filter(
+    (node) => ts.isNewExpression(node) && ts.isIdentifier(node.expression) && CLASSIFIED_ERROR_NAME.test(node.expression.text),
+  );
+  return [...patternUses, ...classifiedErrors].map(() => ({
+    file,
+    rule: Rule.AdapterClassification,
+    detail: ADAPTER_CLASSIFICATION_DETAIL,
+  }));
+}
+
 export function adapterCoreImportViolationsOf({
   file,
   text,
@@ -3145,6 +3265,17 @@ export function adapterCoreImportViolationsOf({
     .filter((declaration) => moduleTextOf({ node: declaration.moduleSpecifier }).includes(CORE_PACKAGE_SPECIFIER))
     .flatMap((declaration) => runtimeNamesOf({ declaration }).filter((name) => !constantNames.includes(name)))
     .map((name) => ({ file, rule: Rule.AdapterCoreImport, detail: `${name}: ${ADAPTER_CORE_IMPORT_DETAIL}` }));
+}
+
+function disallowedAdapterSpecifiersOf({ file, text, constantNames }: { file: string; text: string; constantNames: string[] }): string[] {
+  return sourceOf({ file, text })
+    .statements.filter(ts.isImportDeclaration)
+    .filter((declaration) => isRuntimeImport({ declaration }))
+    .flatMap((declaration) =>
+      moduleTextOf({ node: declaration.moduleSpecifier }).filter(
+        (specifier) => !isAllowedAdapterDependency({ file, specifier, names: runtimeNamesOf({ declaration }), constantNames }),
+      ),
+    );
 }
 
 export function adapterContractImportViolationsOf({
@@ -3177,15 +3308,49 @@ export function adapterDependencyViolationsOf({
   constantNames: string[];
 }): Violation[] {
   if (!ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
-  return sourceOf({ file, text })
-    .statements.filter(ts.isImportDeclaration)
-    .filter((declaration) => isRuntimeImport({ declaration }))
-    .flatMap((declaration) =>
-      moduleTextOf({ node: declaration.moduleSpecifier }).filter(
-        (specifier) => !isAllowedAdapterDependency({ file, specifier, names: runtimeNamesOf({ declaration }), constantNames }),
-      ),
-    )
-    .map((specifier) => ({ file, rule: Rule.AdapterDependency, detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}` }));
+  return disallowedAdapterSpecifiersOf({ file, text, constantNames }).map((specifier) => ({
+    file,
+    rule: Rule.AdapterDependency,
+    detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}`,
+  }));
+}
+
+export function adapterPackageBodyViolationsOf({
+  file,
+  text,
+  constantNames,
+  adapterDirectories,
+}: {
+  file: string;
+  text: string;
+  constantNames: string[];
+  adapterDirectories: string[];
+}): Violation[] {
+  if (!isInLibsAdapterPackage({ file, adapterDirectories })) return [];
+  if (ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
+  return disallowedAdapterSpecifiersOf({ file, text, constantNames })
+    .filter((specifier) => !isSamePackageImport({ file, specifier, adapterDirectories }))
+    .map((specifier) => ({
+      file,
+      rule: Rule.AdapterPackageBody,
+      detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}`,
+    }));
+}
+
+function isSamePackageImport({
+  file,
+  specifier,
+  adapterDirectories,
+}: {
+  file: string;
+  specifier: string;
+  adapterDirectories: string[];
+}): boolean {
+  if (!specifier.startsWith('.')) return false;
+  const resolvedPath = posix.join(posix.dirname(file), specifier);
+  return adapterDirectories.some(
+    (directory) => directory.startsWith(LIBS_PREFIX) && file.startsWith(`${directory}/`) && resolvedPath.startsWith(`${directory}/`),
+  );
 }
 
 function compareText({ left, right }: { left: string; right: string }): number {
