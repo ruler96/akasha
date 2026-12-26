@@ -158,6 +158,8 @@ export * from './types/media-job.types';
 export * from './media-mime';
 export * from './json-text';
 export * from './media-transfer-port';
+export * from './media-transfer-policy';
+export * from './types/media-transfer-policy.types';
 export * from './protocol-envelope';
 export * from './protocol-answer-reader-port';
 export * from './server-detail';

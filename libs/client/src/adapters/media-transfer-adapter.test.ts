@@ -5,10 +5,11 @@ import {
   HTTP_UNAUTHORIZED_STATUS_CODE,
   HTTP_UNPROCESSABLE_STATUS_CODE,
   MediaUploadGoneError,
+  mediaTransferPolicyOf,
   type Fetcher,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_TIMEOUT } from '../constants';
+import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_POLICY } from '../constants';
 import { brainConnectionOf } from './brain-connection-adapter';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp/', token: 'session-token' };
@@ -31,7 +32,7 @@ function recordingFetcher({ answer }: { answer: () => Response }): { fetcher: Fe
 }
 
 function mediaOf({ fetcher }: { fetcher: Fetcher }) {
-  return brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT }).media;
+  return brainConnectionOf({ session: SESSION, fetcher, transferPolicy: MEDIA_TRANSFER_POLICY }).media;
 }
 
 function headersOf({ request }: { request: SentRequest }): Headers {
@@ -67,7 +68,7 @@ describe('mediaTransferOf putSingle', () => {
     const media = brainConnectionOf({
       session: SESSION,
       fetcher,
-      transferTimeout: { baseMilliseconds: 1000, floorBytesPerSecond: 10 },
+      transferPolicy: mediaTransferPolicyOf({ transferTimeout: { baseMilliseconds: 1000, floorBytesPerSecond: 10 } }),
     }).media;
     await media.putSingle({ sha256: SHA256, mime: 'text/plain', bytes: new Uint8Array(50) });
     expect(sent[0]?.init?.timeoutMilliseconds).toBe(1000 + 5000);
