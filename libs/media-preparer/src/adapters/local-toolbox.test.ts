@@ -1,10 +1,12 @@
+import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PDF_FIRST_PAGE } from '../constants';
 import { type CommandRunner } from '@akasha/core';
-import { localPreparerOf } from './local-preparer';
+import { mediaPreparerOf } from '../media-preparation';
+import { localToolboxOf } from './local-toolbox';
 import type { PreparationInput } from '../types/media-preparer.types';
 
 const HEIC_MIME = 'image/heic';
@@ -42,17 +44,19 @@ function missingRunnerRecording({ programs }: { programs: string[] }): CommandRu
   };
 }
 
-describe('the local preparer', () => {
+describe('the local toolbox', () => {
   it('converts heic with sips on macOS', async () => {
     const programs: string[] = [];
-    const preparer = await localPreparerOf({ run: missingRunnerRecording({ programs }), prefersSips: true });
+    const toolboxOf = await localToolboxOf({ run: missingRunnerRecording({ programs }), prefersSips: true });
+    const preparer = mediaPreparerOf({ toolboxOf, textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES });
     await expect(preparer(await heicInputOf())).rejects.toThrow('sips is not installed');
     expect(programs).toContain('sips');
   });
 
   it('converts heic with ImageMagick off macOS, where sips does not exist', async () => {
     const programs: string[] = [];
-    const preparer = await localPreparerOf({ run: missingRunnerRecording({ programs }), prefersSips: false });
+    const toolboxOf = await localToolboxOf({ run: missingRunnerRecording({ programs }), prefersSips: false });
+    const preparer = mediaPreparerOf({ toolboxOf, textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES });
     await expect(preparer(await heicInputOf())).rejects.toThrow('magick is not installed');
     expect(programs).toEqual(['magick', 'convert', 'magick']);
   });
