@@ -1,15 +1,3 @@
-import {
-  sqlAuditLog,
-  sqlChunkJudgmentRepository,
-  sqlEdgeJobRepository,
-  sqlEdgeOriginRepository,
-  sqlEdgeSourceCatalog,
-  sqlEntityRepository,
-  sqlGraphReadModel,
-  sqlUnifiedEntityRepository,
-  sqlGraphRepository,
-  sqlUnitOfWork,
-} from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import {
   EDGE_CONFIDENCE_BY_KIND,
@@ -27,15 +15,14 @@ import {
   RelationKind,
   ReviewOrigin,
   Sensitivity,
+  activeEdgeStatusesOf,
   defaultBoxSlug,
   type ChunkJudgment,
   ChunkJudgmentStage,
   ChunkKind,
   type Embedder,
-  type SqlDatabase,
-  activeEdgeStatusesOf,
 } from '@akasha/core';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
 import { createOwner } from './owners';
 import { edgeWriterOf } from '../src/edge-entity-writer';
 import { rerunEdgeExtractionOf } from '../src/edge-rerun';
@@ -97,43 +84,35 @@ function unitVectorWithCosineOf({ cosine }: { cosine: number }): number[] {
 }
 
 async function seedSource({
-  database,
+  ports,
   sourceId = SOURCE_ID,
   domain = Domain.Work,
   sensitivity = Sensitivity.Personal,
   contentHash = 'd'.repeat(64),
 }: {
-  database: SqlDatabase;
+  ports: BrainTestPorts;
   sourceId?: string;
   domain?: Domain;
   sensitivity?: Sensitivity;
   contentHash?: string;
 }): Promise<void> {
-  await database.run({
-    sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
-      VALUES (?, 'note', ?, ?, ?, ?, ?, 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
-    params: [sourceId, contentHash, `r2-${sourceId}`, NOW, domain, sensitivity, defaultBoxSlug({ domain, sensitivity })],
+  await ports.sourceSeeding.insertNote({
+    note: { sourceId, contentHash, ingestedAt: NOW, domain, sensitivity, boxSlug: defaultBoxSlug({ domain, sensitivity }) },
   });
 }
 
 async function edgeRows({
-  database,
+  ports,
 }: {
-  database: SqlDatabase;
+  ports: BrainTestPorts;
 }): Promise<
   { relation: string; label: string | null; status: string; evidence: string; confidence: number; fromName: string; toName: string }[]
 > {
-  return database.all({
-    sql: `SELECT e.relation AS relation, e.label AS label, e.status AS status, e.evidence AS evidence, e.confidence AS confidence,
-        f.name AS fromName, t.name AS toName
-      FROM edges_unified e JOIN entity_names f ON f.entity_id = e.from_entity_id AND f.box_id = e.box_id JOIN entity_names t ON t.entity_id = e.to_entity_id AND t.box_id = e.box_id ORDER BY e.id`,
-    params: [],
-  });
+  return ports.graphInspection.storedEdges();
 }
 
-async function entityNames({ database }: { database: SqlDatabase }): Promise<string[]> {
-  const rows = await database.all<{ name: string }>({ sql: 'SELECT name FROM entity_names ORDER BY entity_id', params: [] });
-  return rows.map(({ name }) => name);
+async function entityNames({ ports }: { ports: BrainTestPorts }): Promise<string[]> {
+  return ports.graphInspection.entityNames();
 }
 
 const HELENA_EDGE = {
@@ -146,28 +125,28 @@ const HELENA_EDGE = {
   confidence: EdgeConfidence.Implied,
 };
 
-async function validFromRowsOf({ database }: { database: SqlDatabase }): Promise<{ validFrom: string; origin: string }[]> {
-  return database.all({ sql: 'SELECT valid_from AS validFrom, valid_from_origin AS origin FROM edges_unified ORDER BY id', params: [] });
+async function validFromRowsOf({ ports }: { ports: BrainTestPorts }): Promise<{ validFrom: string; origin: string }[]> {
+  return ports.graphInspection.edgeValidFromOrigins();
 }
 
 describe('edge entity writer', () => {
   it('writes the same chunk twice without duplicating its edges or origins', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         const writer = committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText: {} }),
             clock,
             originModel: MODEL,
@@ -177,8 +156,8 @@ describe('edge entity writer', () => {
         const request = { sourceId: SOURCE_ID, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }] };
         await writer.write(request);
         await writer.write(request);
-        expect(await edgeRows({ database })).toHaveLength(1);
-        const origins = await database.all<{ count: number }>({ sql: 'SELECT COUNT(*) AS count FROM edge_origins_unified', params: [] });
+        expect(await edgeRows({ ports })).toHaveLength(1);
+        const origins = await ports.graphInspection.edgeOriginCounts();
         expect(origins).toEqual([{ count: 1 }]);
       },
     });
@@ -187,21 +166,21 @@ describe('edge entity writer', () => {
   it('stores valid-from as the owner local day, so a relationship written late in UTC is active on the owner day', async () => {
     const owner = await createOwner();
     const lateUtcClock = { now: () => Date.UTC(2026, 11, 23, 2, 30) };
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         await committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'America/Sao_Paulo' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText: {} }),
             clock: lateUtcClock,
             originModel: MODEL,
@@ -211,7 +190,7 @@ describe('edge entity writer', () => {
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
-        const rows = await database.all<{ validFrom: string }>({ sql: 'SELECT valid_from AS validFrom FROM edges_unified', params: [] });
+        const rows = await ports.graphInspection.edgeValidFroms();
         expect(rows).toEqual([{ validFrom: '2026-12-22' }]);
       },
     });
@@ -219,22 +198,22 @@ describe('edge entity writer', () => {
 
   it('creates the entities and a proposed edge grounded in its evidence, without asking the embedder when no name is near', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         const embedder = fakeEmbedderOf({ vectorsByText: {} });
         await committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder,
             clock,
             originModel: MODEL,
@@ -244,7 +223,7 @@ describe('edge entity writer', () => {
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
-        expect(await edgeRows({ database })).toEqual([
+        expect(await edgeRows({ ports })).toEqual([
           {
             relation: RelationKind.MemberOf,
             label: 'member_of',
@@ -262,21 +241,21 @@ describe('edge entity writer', () => {
 
   it('attaches to an entity whose name matches exactly, with no new entity', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         const writer = committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText: {} }),
             clock,
             originModel: MODEL,
@@ -291,28 +270,28 @@ describe('edge entity writer', () => {
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, to: 'brisa tecnologia' }] }],
         });
-        expect(await entityNames({ database })).toEqual(['Helena', 'Brisa Tecnologia']);
+        expect(await entityNames({ ports })).toEqual(['Helena', 'Brisa Tecnologia']);
       },
     });
   });
 
   it('records a merge candidate when a similar name is above the threshold, and still creates the entity', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         await committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText: {} }),
             clock,
             originModel: MODEL,
@@ -331,16 +310,16 @@ describe('edge entity writer', () => {
         const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD + 0.05;
         const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
         await committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText }),
             clock,
             originModel: MODEL,
@@ -356,7 +335,7 @@ describe('edge entity writer', () => {
             },
           ],
         });
-        const merges = (await edgeRows({ database })).filter(({ label }) => label === EDGE_MERGE_CANDIDATE_LABEL);
+        const merges = (await edgeRows({ ports })).filter(({ label }) => label === EDGE_MERGE_CANDIDATE_LABEL);
         expect(merges).toEqual([
           expect.objectContaining({
             relation: RelationKind.Other,
@@ -365,28 +344,28 @@ describe('edge entity writer', () => {
             toName: 'Helena Prado',
           }),
         ]);
-        expect(await entityNames({ database })).toEqual(['Helena Prado', 'Brisa Tecnologia', 'Helena Prado Lemos']);
+        expect(await entityNames({ ports })).toEqual(['Helena Prado', 'Brisa Tecnologia', 'Helena Prado Lemos']);
       },
     });
   });
 
   it('records no merge candidate below the threshold', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         await committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText: {} }),
             clock,
             originModel: MODEL,
@@ -405,16 +384,16 @@ describe('edge entity writer', () => {
         const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD - 0.3;
         const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
         await committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText }),
             clock,
             originModel: MODEL,
@@ -430,28 +409,28 @@ describe('edge entity writer', () => {
             },
           ],
         });
-        expect((await edgeRows({ database })).filter(({ label }) => label === EDGE_MERGE_CANDIDATE_LABEL)).toEqual([]);
+        expect((await edgeRows({ ports })).filter(({ label }) => label === EDGE_MERGE_CANDIDATE_LABEL)).toEqual([]);
       },
     });
   });
 
   it('writes an edge from the owner once, on one owner entity marked as the owner', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         const writer = committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText: {} }),
             clock,
             originModel: MODEL,
@@ -496,10 +475,10 @@ describe('edge entity writer', () => {
             },
           ],
         });
-        expect(await database.all({ sql: 'SELECT name, role FROM entity_names WHERE role = ?', params: [EntityRole.Owner] })).toEqual([
+        expect(await ports.graphInspection.entityNamesWithRole({ role: EntityRole.Owner })).toEqual([
           { name: 'dono', role: EntityRole.Owner },
         ]);
-        expect((await edgeRows({ database })).map(({ fromName, relation }) => ({ fromName, relation }))).toEqual([
+        expect((await edgeRows({ ports })).map(({ fromName, relation }) => ({ fromName, relation }))).toEqual([
           { fromName: 'dono', relation: RelationKind.Spouse },
           { fromName: 'dono', relation: RelationKind.Friend },
         ]);
@@ -509,18 +488,18 @@ describe('edge entity writer', () => {
 
   it('writes one owner entity per box, and each owner edge on the owner entity of its own box', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         await seedSource({
-          database,
+          ports,
           sourceId: OTHER_SOURCE_ID,
           domain: Domain.Home,
           sensitivity: Sensitivity.Personal,
           contentHash: OTHER_CONTENT_HASH,
         });
-        const writer = writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews });
+        const writer = writerWithReviewOf({ ports, mode: RelationshipReview.OwnerReviews });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [
@@ -559,20 +538,11 @@ describe('edge entity writer', () => {
             },
           ],
         });
-        const owners = await database.all<{ boxId: number }>({
-          sql: 'SELECT box_id AS boxId FROM entity_names WHERE role = ? ORDER BY box_id',
-          params: [EntityRole.Owner],
-        });
+        const owners = await ports.graphInspection.entityBoxIdsWithRole({ role: EntityRole.Owner });
         const [workOwner, homeOwner] = owners;
         if (workOwner === undefined || homeOwner === undefined) throw new Error('one owner entity per box expected');
         expect(new Set(owners.map(({ boxId }) => boxId)).size).toEqual(2);
-        expect(
-          await database.all<{ relation: string; fromBoxId: number; edgeBoxId: number }>({
-            sql: `SELECT e.relation AS relation, f.box_id AS fromBoxId, e.box_id AS edgeBoxId
-              FROM edges_unified e JOIN entity_names f ON f.entity_id = e.from_entity_id AND f.box_id = e.box_id WHERE f.role = ? ORDER BY e.id`,
-            params: [EntityRole.Owner],
-          }),
-        ).toEqual([
+        expect(await ports.graphInspection.ownerEdgeBoxes({ role: EntityRole.Owner })).toEqual([
           { relation: RelationKind.Spouse, fromBoxId: workOwner.boxId, edgeBoxId: workOwner.boxId },
           { relation: RelationKind.Friend, fromBoxId: homeOwner.boxId, edgeBoxId: homeOwner.boxId },
         ]);
@@ -582,89 +552,92 @@ describe('edge entity writer', () => {
 
   it('stores the date the text states as valid from, with origin stated', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        await writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews }).write({
+      work: async (ports) => {
+        await seedSource({ ports });
+        await writerWithReviewOf({ ports, mode: RelationshipReview.OwnerReviews }).write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, validFrom: '2019-03-01' }] }],
         });
-        expect(await validFromRowsOf({ database })).toEqual([{ validFrom: '2019-03-01', origin: ValidFromOrigin.Stated }]);
+        expect(await validFromRowsOf({ ports })).toEqual([{ validFrom: '2019-03-01', origin: ValidFromOrigin.Stated }]);
       },
     });
   });
 
   it('uses the source date as valid from when the text states none, with origin source_date', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        await database.run({
-          sql: "INSERT INTO evidence_unified (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'date', 'data da nota', NULL, NULL, NULL, '2020-05-10', 'work', 'personal', (SELECT id FROM boxes WHERE slug = ?))",
-          params: [SOURCE_ID, BOX_SLUG],
+      work: async (ports) => {
+        await seedSource({ ports });
+        await ports.sourceSeeding.insertDateEvidence({
+          evidence: {
+            sourceId: SOURCE_ID,
+            isoDate: '2020-05-10',
+            domain: Domain.Work,
+            sensitivity: Sensitivity.Personal,
+            boxSlug: BOX_SLUG,
+          },
         });
-        await writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews }).write({
+        await writerWithReviewOf({ ports, mode: RelationshipReview.OwnerReviews }).write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, validFrom: null }] }],
         });
-        expect(await validFromRowsOf({ database })).toEqual([{ validFrom: '2020-05-10', origin: ValidFromOrigin.SourceDate }]);
+        expect(await validFromRowsOf({ ports })).toEqual([{ validFrom: '2020-05-10', origin: ValidFromOrigin.SourceDate }]);
       },
     });
   });
 
   it('uses the ingestion day with origin ingestion when neither the text nor the source gives a date', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        await writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews }).write({
+      work: async (ports) => {
+        await seedSource({ ports });
+        await writerWithReviewOf({ ports, mode: RelationshipReview.OwnerReviews }).write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, validFrom: null }] }],
         });
-        expect(await validFromRowsOf({ database })).toEqual([{ validFrom: '2026-12-22', origin: ValidFromOrigin.Ingestion }]);
+        expect(await validFromRowsOf({ ports })).toEqual([{ validFrom: '2026-12-22', origin: ValidFromOrigin.Ingestion }]);
       },
     });
   });
 
   it('stores the confidence the model gives, as its numeric value', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        await writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews }).write({
+      work: async (ports) => {
+        await seedSource({ ports });
+        await writerWithReviewOf({ ports, mode: RelationshipReview.OwnerReviews }).write({
           sourceId: SOURCE_ID,
           chunks: [
             { windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, confidence: EdgeConfidence.Explicit }] },
           ],
         });
-        expect((await edgeRows({ database })).map(({ confidence }) => confidence)).toEqual([
-          EDGE_CONFIDENCE_BY_KIND[EdgeConfidence.Explicit],
-        ]);
+        expect((await edgeRows({ ports })).map(({ confidence }) => confidence)).toEqual([EDGE_CONFIDENCE_BY_KIND[EdgeConfidence.Explicit]]);
       },
     });
   });
 
   it('fails the write when the embedder fails, so the job is retried and nothing is guessed', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         await committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText: {} }),
             clock,
             originModel: MODEL,
@@ -675,16 +648,16 @@ describe('edge entity writer', () => {
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, from: 'Helena Prado' }] }],
         });
         const failing = committingWriterOf({
-          unitOfWork: sqlUnitOfWork({ database }),
+          unitOfWork: ports.repositories.unitOfWork,
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
             relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-            auditLog: sqlAuditLog({ database }),
-            graphRepository: sqlGraphRepository(),
-            edgeOriginRepository: sqlEdgeOriginRepository(),
-            sources: sqlEdgeSourceCatalog({ database }),
-            entities: sqlEntityRepository({ database }),
-            unifiedEntities: sqlUnifiedEntityRepository({ database }),
+            auditLog: ports.repositories.auditLog,
+            graphRepository: ports.repositories.graphRepository,
+            edgeOriginRepository: ports.repositories.edgeOriginRepository,
+            sources: ports.repositories.edgeSources,
+            entities: ports.repositories.entityRepository,
+            unifiedEntities: ports.repositories.unifiedEntityRepository,
             embedder: fakeEmbedderOf({ vectorsByText: {}, fails: true }),
             clock,
             originModel: MODEL,
@@ -705,24 +678,18 @@ describe('edge entity writer', () => {
 const PROPOSED_EDGE_NAMES = ['Brisa Tecnologia', 'Orion Holding', 'Vale Forte', 'Nuvem Azul', 'Pico Verde'];
 const OWNER_SCOPE = { role: AgentRole.Owner, allowedBoxes: null };
 
-function writerWithReviewOf({
-  database,
-  mode,
-}: {
-  database: SqlDatabase;
-  mode: RelationshipReview;
-}): ReturnType<typeof committingWriterOf> {
+function writerWithReviewOf({ ports, mode }: { ports: BrainTestPorts; mode: RelationshipReview }): ReturnType<typeof committingWriterOf> {
   return committingWriterOf({
-    unitOfWork: sqlUnitOfWork({ database }),
+    unitOfWork: ports.repositories.unitOfWork,
     writer: edgeWriterOf({
       ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
       relationshipReview: constantOwnerRelationshipReviewOf({ mode }),
-      auditLog: sqlAuditLog({ database }),
-      graphRepository: sqlGraphRepository(),
-      edgeOriginRepository: sqlEdgeOriginRepository(),
-      sources: sqlEdgeSourceCatalog({ database }),
-      entities: sqlEntityRepository({ database }),
-      unifiedEntities: sqlUnifiedEntityRepository({ database }),
+      auditLog: ports.repositories.auditLog,
+      graphRepository: ports.repositories.graphRepository,
+      edgeOriginRepository: ports.repositories.edgeOriginRepository,
+      sources: ports.repositories.edgeSources,
+      entities: ports.repositories.entityRepository,
+      unifiedEntities: ports.repositories.unifiedEntityRepository,
       embedder: fakeEmbedderOf({ vectorsByText: {} }),
       clock,
       originModel: MODEL,
@@ -731,15 +698,12 @@ function writerWithReviewOf({
   });
 }
 
-async function edgeStatusesOf({ database }: { database: SqlDatabase }): Promise<{ status: string; reviewOrigin: string }[]> {
-  return database.all({ sql: 'SELECT status, review_origin AS reviewOrigin FROM edges_unified ORDER BY id', params: [] });
+async function edgeStatusesOf({ ports }: { ports: BrainTestPorts }): Promise<{ status: string; reviewOrigin: string }[]> {
+  return ports.graphInspection.edgeReviews();
 }
 
-async function entityIdOf({ database, name }: { database: SqlDatabase; name: string }): Promise<{ entityId: number; boxId: number }> {
-  const row = await database.first<{ entityId: number; boxId: number }>({
-    sql: 'SELECT entity_id AS entityId, box_id AS boxId FROM entity_names WHERE name = ?',
-    params: [name],
-  });
+async function entityIdOf({ ports, name }: { ports: BrainTestPorts; name: string }): Promise<{ entityId: number; boxId: number }> {
+  const row = await ports.graphInspection.entityLocationByName({ name });
   if (row === null) throw new Error(`entity ${name} not found`);
   return row;
 }
@@ -747,33 +711,33 @@ async function entityIdOf({ database, name }: { database: SqlDatabase; name: str
 describe('relationships accepted automatically', () => {
   it('writes new relationships accepted and automatic when the owner accepts them automatically', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = writerWithReviewOf({ database, mode: RelationshipReview.AcceptAutomatically });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = writerWithReviewOf({ ports, mode: RelationshipReview.AcceptAutomatically });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
-        expect(await edgeStatusesOf({ database })).toEqual([{ status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic }]);
+        expect(await edgeStatusesOf({ ports })).toEqual([{ status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic }]);
       },
     });
   });
 
   it('shows a relationship to the reader only after it is accepted automatically, and marks it not reviewed by the owner', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = writerWithReviewOf({ ports, mode: RelationshipReview.OwnerReviews });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
-        const graphReadModel = sqlGraphReadModel({ database });
-        const helena = await entityIdOf({ database, name: 'Helena' });
+        const graphReadModel = ports.repositories.graphReadModel;
+        const helena = await entityIdOf({ ports, name: 'Helena' });
         const readNeighbors = () =>
           graphReadModel.neighborEdges({
             entityId: helena.entityId,
@@ -788,8 +752,8 @@ describe('relationships accepted automatically', () => {
 
         await acceptProposedRelationships({
           graphReadModel,
-          graphRepository: sqlGraphRepository(),
-          unitOfWork: sqlUnitOfWork({ database }),
+          graphRepository: ports.repositories.graphRepository,
+          unitOfWork: ports.repositories.unitOfWork,
           boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
         });
 
@@ -803,51 +767,51 @@ describe('relationships accepted automatically', () => {
 
   it('accepts the proposed relationships once, and a second run changes nothing', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = writerWithReviewOf({ ports, mode: RelationshipReview.OwnerReviews });
         const edges = PROPOSED_EDGE_NAMES.map((name) => ({ ...HELENA_EDGE, to: name, evidence: `Helena com ${name}` }));
         await writer.write({ sourceId: SOURCE_ID, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges }] });
         const accept = () =>
           acceptProposedRelationships({
-            graphReadModel: sqlGraphReadModel({ database }),
-            graphRepository: sqlGraphRepository(),
-            unitOfWork: sqlUnitOfWork({ database }),
+            graphReadModel: ports.repositories.graphReadModel,
+            graphRepository: ports.repositories.graphRepository,
+            unitOfWork: ports.repositories.unitOfWork,
             boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
           });
 
         await accept();
-        const afterFirstRun = await edgeStatusesOf({ database });
+        const afterFirstRun = await edgeStatusesOf({ ports });
         await accept();
 
         expect(afterFirstRun).toEqual(
           PROPOSED_EDGE_NAMES.map(() => ({ status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic })),
         );
-        expect(await edgeStatusesOf({ database })).toEqual(afterFirstRun);
+        expect(await edgeStatusesOf({ ports })).toEqual(afterFirstRun);
       },
     });
   });
 
   it('keeps merge candidates proposed to the owner in automatic mode, and accepts only the relationships', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
         const writeWith = (vectorsByText: Record<string, number[]>) =>
           committingWriterOf({
-            unitOfWork: sqlUnitOfWork({ database }),
+            unitOfWork: ports.repositories.unitOfWork,
             writer: edgeWriterOf({
               ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
               relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.AcceptAutomatically }),
-              auditLog: sqlAuditLog({ database }),
-              graphRepository: sqlGraphRepository(),
-              edgeOriginRepository: sqlEdgeOriginRepository(),
-              sources: sqlEdgeSourceCatalog({ database }),
-              entities: sqlEntityRepository({ database }),
-              unifiedEntities: sqlUnifiedEntityRepository({ database }),
+              auditLog: ports.repositories.auditLog,
+              graphRepository: ports.repositories.graphRepository,
+              edgeOriginRepository: ports.repositories.edgeOriginRepository,
+              sources: ports.repositories.edgeSources,
+              entities: ports.repositories.entityRepository,
+              unifiedEntities: ports.repositories.unifiedEntityRepository,
               embedder: fakeEmbedderOf({ vectorsByText }),
               clock,
               originModel: MODEL,
@@ -875,24 +839,17 @@ describe('relationships accepted automatically', () => {
             },
           ],
         });
-        const proposedLabelsOf = () =>
-          database.all<{ label: string | null }>({
-            sql: 'SELECT label FROM edges_unified WHERE status = ? ORDER BY id',
-            params: [FactStatus.Proposed],
-          });
+        const proposedLabelsOf = () => ports.graphInspection.proposedEdgeLabels({ status: FactStatus.Proposed });
 
         expect(await proposedLabelsOf()).toEqual([{ label: EDGE_MERGE_CANDIDATE_LABEL }]);
-        expect(
-          await database.all({
-            sql: 'SELECT status, review_origin AS reviewOrigin FROM edges_unified WHERE label = ?',
-            params: [EDGE_MERGE_CANDIDATE_LABEL],
-          }),
-        ).toEqual([{ status: FactStatus.Proposed, reviewOrigin: ReviewOrigin.Owner }]);
+        expect(await ports.graphInspection.edgeReviewsByLabel({ label: EDGE_MERGE_CANDIDATE_LABEL })).toEqual([
+          { status: FactStatus.Proposed, reviewOrigin: ReviewOrigin.Owner },
+        ]);
 
         await acceptProposedRelationships({
-          graphReadModel: sqlGraphReadModel({ database }),
-          graphRepository: sqlGraphRepository(),
-          unitOfWork: sqlUnitOfWork({ database }),
+          graphReadModel: ports.repositories.graphReadModel,
+          graphRepository: ports.repositories.graphRepository,
+          unitOfWork: ports.repositories.unitOfWork,
           boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
         });
 
@@ -905,11 +862,11 @@ describe('relationships accepted automatically', () => {
 
   it('accepts more proposed relationships than one statement can bind, in batches', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = writerWithReviewOf({ ports, mode: RelationshipReview.OwnerReviews });
         const edges = Array.from({ length: BACKFILL_PROPOSED_EDGE_COUNT }, (_, index) => ({
           ...HELENA_EDGE,
           to: `Pessoa ${index}`,
@@ -918,32 +875,27 @@ describe('relationships accepted automatically', () => {
         await writer.write({ sourceId: SOURCE_ID, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges }] });
 
         await acceptProposedRelationships({
-          graphReadModel: sqlGraphReadModel({ database }),
-          graphRepository: sqlGraphRepository(),
-          unitOfWork: sqlUnitOfWork({ database }),
+          graphReadModel: ports.repositories.graphReadModel,
+          graphRepository: ports.repositories.graphRepository,
+          unitOfWork: ports.repositories.unitOfWork,
           boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
         });
 
-        expect(
-          await database.all({ sql: 'SELECT COUNT(*) AS count FROM edges_unified WHERE status = ?', params: [FactStatus.Proposed] }),
-        ).toEqual([{ count: 0 }]);
-        expect(
-          await database.all({
-            sql: 'SELECT COUNT(*) AS count FROM edges_unified WHERE review_origin = ?',
-            params: [ReviewOrigin.Automatic],
-          }),
-        ).toEqual([{ count: edges.length }]);
+        expect(await ports.graphInspection.edgeCountByStatus({ status: FactStatus.Proposed })).toEqual([{ count: 0 }]);
+        expect(await ports.graphInspection.edgeCountByReviewOrigin({ reviewOrigin: ReviewOrigin.Automatic })).toEqual([
+          { count: edges.length },
+        ]);
       },
     });
   });
 
   it('the owner reaches a partner of a partner through the chain of written edges', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = writerWithReviewOf({ database, mode: RelationshipReview.AcceptAutomatically });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = writerWithReviewOf({ ports, mode: RelationshipReview.AcceptAutomatically });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [
@@ -982,13 +934,10 @@ describe('relationships accepted automatically', () => {
             },
           ],
         });
-        const ownerEntity = await database.first<{ entityId: number; boxId: number }>({
-          sql: 'SELECT entity_id AS entityId, box_id AS boxId FROM entity_names WHERE role = ?',
-          params: [EntityRole.Owner],
-        });
-        const marcos = await entityIdOf({ database, name: 'Marcos' });
+        const ownerEntity = await ports.graphInspection.entityLocationByRole({ role: EntityRole.Owner });
+        const marcos = await entityIdOf({ ports, name: 'Marcos' });
         if (ownerEntity === null) throw new Error('owner entity not written');
-        const path = await sqlGraphReadModel({ database }).reachedPath({
+        const path = await ports.repositories.graphReadModel.reachedPath({
           entityId: ownerEntity.entityId,
           depth: 2,
           limit: 10,
@@ -1026,23 +975,23 @@ const V3_ONLY_EDGE = {
   confidence: EdgeConfidence.Implied,
 };
 
-async function rerunWriteOf({ database, chunks }: { database: SqlDatabase; chunks: EdgeWriterRequest['chunks'] }): Promise<void> {
-  const rerunWriter = await writerOf({ database, promptVersion: V3_PROMPT_VERSION });
+async function rerunWriteOf({ ports, chunks }: { ports: BrainTestPorts; chunks: EdgeWriterRequest['chunks'] }): Promise<void> {
+  const rerunWriter = await writerOf({ ports, promptVersion: V3_PROMPT_VERSION });
   await rerunWriter.write({ sourceId: SOURCE_ID, chunks });
 }
 
-async function writerOf({ database, promptVersion }: { database: SqlDatabase; promptVersion: string }) {
+async function writerOf({ ports, promptVersion }: { ports: BrainTestPorts; promptVersion: string }) {
   return committingWriterOf({
-    unitOfWork: sqlUnitOfWork({ database }),
+    unitOfWork: ports.repositories.unitOfWork,
     writer: edgeWriterOf({
       ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
       relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
-      auditLog: sqlAuditLog({ database }),
-      graphRepository: sqlGraphRepository(),
-      edgeOriginRepository: sqlEdgeOriginRepository(),
-      sources: sqlEdgeSourceCatalog({ database }),
-      entities: sqlEntityRepository({ database }),
-      unifiedEntities: sqlUnifiedEntityRepository({ database }),
+      auditLog: ports.repositories.auditLog,
+      graphRepository: ports.repositories.graphRepository,
+      edgeOriginRepository: ports.repositories.edgeOriginRepository,
+      sources: ports.repositories.edgeSources,
+      entities: ports.repositories.entityRepository,
+      unifiedEntities: ports.repositories.unifiedEntityRepository,
       embedder: fakeEmbedderOf({ vectorsByText: {} }),
       clock,
       originModel: MODEL,
@@ -1051,39 +1000,33 @@ async function writerOf({ database, promptVersion }: { database: SqlDatabase; pr
   });
 }
 
-async function originsOf({ database, sourceId }: { database: SqlDatabase; sourceId: string }): Promise<{ windowSha256: string }[]> {
-  return database.all({
-    sql: 'SELECT window_sha256 AS windowSha256 FROM edge_origins_unified WHERE source_id = ? ORDER BY id',
-    params: [sourceId],
-  });
+async function originsOf({ ports, sourceId }: { ports: BrainTestPorts; sourceId: string }): Promise<{ windowSha256: string }[]> {
+  return ports.graphInspection.edgeOriginWindows({ sourceId });
 }
 
-async function edgeKeysOf({ database }: { database: SqlDatabase }): Promise<{ key: string; status: string }[]> {
-  const rows = await edgeRows({ database });
+async function edgeKeysOf({ ports }: { ports: BrainTestPorts }): Promise<{ key: string; status: string }[]> {
+  const rows = await edgeRows({ ports });
   return rows.map((row) => ({ key: `${row.fromName}>${row.toName}`, status: row.status }));
 }
 
 describe('edge origin replacement for a re-run', () => {
   it('leaves no v2 edge beside the v3 ones: one edge per relation and one origin each', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = await writerOf({ database, promptVersion: V2_PROMPT_VERSION });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = await writerOf({ ports, promptVersion: V2_PROMPT_VERSION });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE, V2_ONLY_EDGE] }],
         });
         await rerunWriteOf({
-          database,
+          ports,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: RERUN_WINDOW_SHA256, edges: [HELENA_EDGE, V3_ONLY_EDGE] }],
         });
-        expect((await edgeKeysOf({ database })).map((edge) => edge.key).sort()).toEqual([
-          'Duda>Brisa Tecnologia',
-          'Helena>Brisa Tecnologia',
-        ]);
-        expect(await originsOf({ database, sourceId: SOURCE_ID })).toEqual([
+        expect((await edgeKeysOf({ ports })).map((edge) => edge.key).sort()).toEqual(['Duda>Brisa Tecnologia', 'Helena>Brisa Tecnologia']);
+        expect(await originsOf({ ports, sourceId: SOURCE_ID })).toEqual([
           { windowSha256: RERUN_WINDOW_SHA256 },
           { windowSha256: RERUN_WINDOW_SHA256 },
         ]);
@@ -1093,104 +1036,100 @@ describe('edge origin replacement for a re-run', () => {
 
   it('keeps an edge the owner accepted or rejected by hand, without this source as its origin', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = await writerOf({ database, promptVersion: V2_PROMPT_VERSION });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = await writerOf({ ports, promptVersion: V2_PROMPT_VERSION });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [V2_ONLY_EDGE] }],
         });
-        await database.run({ sql: "UPDATE edges_unified SET status = 'accepted', review_origin = 'owner'", params: [] });
-        await rerunWriteOf({ database, chunks: [] });
-        expect(await edgeKeysOf({ database })).toEqual([{ key: 'Caio>Brisa Tecnologia', status: 'accepted' }]);
-        expect(await originsOf({ database, sourceId: SOURCE_ID })).toEqual([]);
+        await ports.graphInspection.setEdgeReview({ status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Owner });
+        await rerunWriteOf({ ports, chunks: [] });
+        expect(await edgeKeysOf({ ports })).toEqual([{ key: 'Caio>Brisa Tecnologia', status: 'accepted' }]);
+        expect(await originsOf({ ports, sourceId: SOURCE_ID })).toEqual([]);
       },
     });
   });
 
   it('deletes an automatically accepted edge that the re-run no longer finds', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = await writerOf({ database, promptVersion: V2_PROMPT_VERSION });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = await writerOf({ ports, promptVersion: V2_PROMPT_VERSION });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [V2_ONLY_EDGE] }],
         });
-        await database.run({ sql: "UPDATE edges_unified SET status = 'accepted', review_origin = 'automatic'", params: [] });
-        await rerunWriteOf({ database, chunks: [] });
-        expect(await edgeKeysOf({ database })).toEqual([]);
+        await ports.graphInspection.setEdgeReview({ status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic });
+        await rerunWriteOf({ ports, chunks: [] });
+        expect(await edgeKeysOf({ ports })).toEqual([]);
       },
     });
   });
 
   it('keeps an edge the owner rejected when the re-run finds it again, and does not bring it back as proposed', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = await writerOf({ database, promptVersion: V2_PROMPT_VERSION });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = await writerOf({ ports, promptVersion: V2_PROMPT_VERSION });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
-        await database.run({ sql: "UPDATE edges_unified SET status = 'rejected', review_origin = 'owner'", params: [] });
-        await rerunWriteOf({ database, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: RERUN_WINDOW_SHA256, edges: [HELENA_EDGE] }] });
-        expect(await edgeKeysOf({ database })).toEqual([{ key: 'Helena>Brisa Tecnologia', status: 'rejected' }]);
-        expect(await originsOf({ database, sourceId: SOURCE_ID })).toEqual([{ windowSha256: RERUN_WINDOW_SHA256 }]);
+        await ports.graphInspection.setEdgeReview({ status: FactStatus.Rejected, reviewOrigin: ReviewOrigin.Owner });
+        await rerunWriteOf({ ports, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: RERUN_WINDOW_SHA256, edges: [HELENA_EDGE] }] });
+        expect(await edgeKeysOf({ ports })).toEqual([{ key: 'Helena>Brisa Tecnologia', status: 'rejected' }]);
+        expect(await originsOf({ ports, sourceId: SOURCE_ID })).toEqual([{ windowSha256: RERUN_WINDOW_SHA256 }]);
       },
     });
   });
 
   it('keeps the id and status of an automatically accepted edge that the re-run finds again', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = await writerOf({ database, promptVersion: V2_PROMPT_VERSION });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = await writerOf({ ports, promptVersion: V2_PROMPT_VERSION });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
-        await database.run({ sql: "UPDATE edges_unified SET status = 'accepted', review_origin = 'automatic'", params: [] });
-        const rowsBefore = await database.all<{ id: number; status: string }>({ sql: 'SELECT id, status FROM edges_unified', params: [] });
+        await ports.graphInspection.setEdgeReview({ status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic });
+        const rowsBefore = await ports.graphInspection.edgeStatusesById();
         await rerunWriteOf({
-          database,
+          ports,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: RERUN_WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
-        expect(await database.all<{ id: number; status: string }>({ sql: 'SELECT id, status FROM edges_unified', params: [] })).toEqual(
-          rowsBefore,
-        );
+        expect(await ports.graphInspection.edgeStatusesById()).toEqual(rowsBefore);
       },
     });
   });
 
   it('shows the kind of the latest judgment of a window, so the earlier prompt version does not win', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = await writerOf({ database, promptVersion: V2_PROMPT_VERSION });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = await writerOf({ ports, promptVersion: V2_PROMPT_VERSION });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
         const judge = (kind: string, promptVersion: string, judgedAt: string) =>
-          database.run({
-            sql: `INSERT INTO edge_chunk_judgments (source_id, window_index, window_sha256, kind, injection_signal, stage, model, prompt_version, judged_at)
-              VALUES (?, ?, ?, ?, 0, 'full', 'test-model', ?, ?)`,
-            params: [SOURCE_ID, WINDOW_INDEX, FIRST_WINDOW_SHA256, kind, promptVersion, judgedAt],
+          ports.edgeJobTest.insertJudgment({
+            judgment: { sourceId: SOURCE_ID, windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, kind, promptVersion, judgedAt },
           });
         await judge('legal', 'v2', '2026-12-20T10:00:00.000Z');
         await judge('conversation', 'v3', '2026-12-23T10:00:00.000Z');
-        const kinds = await database.all<{ kind: string }>({ sql: 'SELECT kind FROM edge_origin_kinds', params: [] });
+        const kinds = await ports.edgeJobTest.originKinds();
         expect(kinds).toEqual([{ kind: 'conversation' }]);
       },
     });
@@ -1203,35 +1142,30 @@ const OLD_CONTENT_SHA256 = 'c'.repeat(64);
 const RERUN_AT = NOW;
 
 async function insertDoneJobOf({
-  database,
+  ports,
   sourceId,
   promptVersion,
 }: {
-  database: SqlDatabase;
+  ports: BrainTestPorts;
   sourceId: string;
   promptVersion: string;
 }): Promise<void> {
-  await database.run({
-    sql: `INSERT INTO edge_jobs (source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 1, NULL, 0, NULL, ?)`,
-    params: [sourceId, OLD_CONTENT_SHA256, promptVersion, MODEL, EdgeJobState.Done, NOW],
+  await ports.edgeJobTest.insertDoneJob({
+    job: { sourceId, promptVersion, model: MODEL, at: NOW },
+    contentSha256: OLD_CONTENT_SHA256,
   });
 }
 
-async function jobCountOf({ database, promptVersion }: { database: SqlDatabase; promptVersion: string }): Promise<number> {
-  const rows = await database.all<{ count: number }>({
-    sql: 'SELECT COUNT(*) AS count FROM edge_jobs WHERE prompt_version = ?',
-    params: [promptVersion],
-  });
-  return rows[0]?.count ?? 0;
+async function jobCountOf({ ports, promptVersion }: { ports: BrainTestPorts; promptVersion: string }): Promise<number> {
+  return ports.edgeJobTest.jobCountByPromptVersion({ promptVersion });
 }
 
-async function rerunOf({ database, limit }: { database: SqlDatabase; limit: number }): Promise<{ queued: number; chunksCleared: number }> {
+async function rerunOf({ ports, limit }: { ports: BrainTestPorts; limit: number }): Promise<{ queued: number; chunksCleared: number }> {
   return rerunEdgeExtractionOf({
     scope: EdgeRerunScope.OlderPrompt,
-    edgeJobs: sqlEdgeJobRepository({ database }),
-    chunkJudgments: sqlChunkJudgmentRepository({ database }),
-    unitOfWork: sqlUnitOfWork({ database }),
+    edgeJobs: ports.repositories.edgeJobs,
+    chunkJudgments: ports.repositories.chunkJudgments,
+    unitOfWork: ports.repositories.unitOfWork,
     identity: RERUN_IDENTITY,
     at: RERUN_AT,
     limit,
@@ -1241,75 +1175,69 @@ async function rerunOf({ database, limit }: { database: SqlDatabase; limit: numb
 describe('edge re-run under the current prompt version', () => {
   it('queues the source without touching its v2 edges, and swaps them when the v3 job writes', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        const writer = await writerOf({ database, promptVersion: V2_PROMPT_VERSION });
+      work: async (ports) => {
+        await seedSource({ ports });
+        const writer = await writerOf({ ports, promptVersion: V2_PROMPT_VERSION });
         await writer.write({
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: FIRST_WINDOW_SHA256, edges: [HELENA_EDGE, V2_ONLY_EDGE] }],
         });
-        await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
-        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 1, chunksCleared: 0 });
-        expect(await jobCountOf({ database, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
-        expect((await edgeKeysOf({ database })).map((edge) => edge.key).sort()).toEqual([
-          'Caio>Brisa Tecnologia',
-          'Helena>Brisa Tecnologia',
-        ]);
-        expect(await originsOf({ database, sourceId: SOURCE_ID })).toEqual([
+        await insertDoneJobOf({ ports, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
+        expect(await rerunOf({ ports, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 1, chunksCleared: 0 });
+        expect(await jobCountOf({ ports, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
+        expect((await edgeKeysOf({ ports })).map((edge) => edge.key).sort()).toEqual(['Caio>Brisa Tecnologia', 'Helena>Brisa Tecnologia']);
+        expect(await originsOf({ ports, sourceId: SOURCE_ID })).toEqual([
           { windowSha256: FIRST_WINDOW_SHA256 },
           { windowSha256: FIRST_WINDOW_SHA256 },
         ]);
         await rerunWriteOf({
-          database,
+          ports,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: RERUN_WINDOW_SHA256, edges: [HELENA_EDGE, V3_ONLY_EDGE] }],
         });
-        expect((await edgeKeysOf({ database })).map((edge) => edge.key).sort()).toEqual([
-          'Duda>Brisa Tecnologia',
-          'Helena>Brisa Tecnologia',
-        ]);
+        expect((await edgeKeysOf({ ports })).map((edge) => edge.key).sort()).toEqual(['Duda>Brisa Tecnologia', 'Helena>Brisa Tecnologia']);
       },
     });
   });
 
   it('queues nothing and replaces nothing on a second run', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
-        await rerunOf({ database, limit: LARGE_RERUN_LIMIT });
-        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0, chunksCleared: 0 });
-        expect(await jobCountOf({ database, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
+      work: async (ports) => {
+        await seedSource({ ports });
+        await insertDoneJobOf({ ports, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
+        await rerunOf({ ports, limit: LARGE_RERUN_LIMIT });
+        expect(await rerunOf({ ports, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0, chunksCleared: 0 });
+        expect(await jobCountOf({ ports, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
       },
     });
   });
 
   it('leaves a source already done under the current identity alone', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: RERUN_IDENTITY.promptVersion });
-        expect(await rerunOf({ database, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0, chunksCleared: 0 });
+      work: async (ports) => {
+        await seedSource({ ports });
+        await insertDoneJobOf({ ports, sourceId: SOURCE_ID, promptVersion: RERUN_IDENTITY.promptVersion });
+        expect(await rerunOf({ ports, limit: LARGE_RERUN_LIMIT })).toEqual({ queued: 0, chunksCleared: 0 });
       },
     });
   });
 
   it('never queues more sources than the limit', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database, sourceId: SOURCE_ID });
-        await seedSource({ database, sourceId: OTHER_SOURCE_ID, contentHash: OTHER_CONTENT_HASH });
-        await insertDoneJobOf({ database, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
-        await insertDoneJobOf({ database, sourceId: OTHER_SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
-        expect(await rerunOf({ database, limit: 1 })).toEqual({ queued: 1, chunksCleared: 0 });
-        expect(await jobCountOf({ database, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
+      work: async (ports) => {
+        await seedSource({ ports, sourceId: SOURCE_ID });
+        await seedSource({ ports, sourceId: OTHER_SOURCE_ID, contentHash: OTHER_CONTENT_HASH });
+        await insertDoneJobOf({ ports, sourceId: SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
+        await insertDoneJobOf({ ports, sourceId: OTHER_SOURCE_ID, promptVersion: OLD_PROMPT_VERSION });
+        expect(await rerunOf({ ports, limit: 1 })).toEqual({ queued: 1, chunksCleared: 0 });
+        expect(await jobCountOf({ ports, promptVersion: RERUN_IDENTITY.promptVersion })).toBe(1);
       },
     });
   });
@@ -1317,11 +1245,10 @@ describe('edge re-run under the current prompt version', () => {
 
 const LARGE_RERUN_LIMIT = 100;
 
-async function insertFailedJobOf({ database, promptVersion }: { database: SqlDatabase; promptVersion: string }): Promise<void> {
-  await database.run({
-    sql: `INSERT INTO edge_jobs (source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 3, 'Unavailable', 0.5, NULL, ?)`,
-    params: [SOURCE_ID, 'd'.repeat(64), promptVersion, MODEL, EdgeJobState.Failed, NOW],
+async function insertFailedJobOf({ ports, promptVersion }: { ports: BrainTestPorts; promptVersion: string }): Promise<void> {
+  await ports.edgeJobTest.insertFailedJob({
+    job: { sourceId: SOURCE_ID, promptVersion, model: MODEL, at: NOW },
+    contentSha256: 'd'.repeat(64),
   });
 }
 
@@ -1339,24 +1266,21 @@ function judgmentOf({ windowIndex, stage }: { windowIndex: number; stage: ChunkJ
   };
 }
 
-async function judgmentsKeptOf({ database }: { database: SqlDatabase }): Promise<{ windowIndex: number; stage: string }[]> {
-  return database.all({
-    sql: 'SELECT window_index AS windowIndex, stage FROM edge_chunk_judgments ORDER BY window_index, stage',
-    params: [],
-  });
+async function judgmentsKeptOf({ ports }: { ports: BrainTestPorts }): Promise<{ windowIndex: number; stage: string }[]> {
+  return ports.edgeJobTest.judgmentStages();
 }
 
 describe('edge re-run of the failed jobs', () => {
   it('clears only the full judgments of the chunks with no edge, and requeues the failed job from its first attempt', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        await insertFailedJobOf({ database, promptVersion: V3_PROMPT_VERSION });
-        const unitOfWork = sqlUnitOfWork({ database });
-        const chunkJudgments = sqlChunkJudgmentRepository({ database });
-        await rerunWriteOf({ database, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }] });
+      work: async (ports) => {
+        await seedSource({ ports });
+        await insertFailedJobOf({ ports, promptVersion: V3_PROMPT_VERSION });
+        const unitOfWork = ports.repositories.unitOfWork;
+        const chunkJudgments = ports.repositories.chunkJudgments;
+        await rerunWriteOf({ ports, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }] });
         await unitOfWork.commit({
           operations: [
             chunkJudgments.saveOperation(judgmentOf({ windowIndex: 0, stage: ChunkJudgmentStage.Full })),
@@ -1366,7 +1290,7 @@ describe('edge re-run of the failed jobs', () => {
         });
         const result = await rerunEdgeExtractionOf({
           scope: EdgeRerunScope.Failed,
-          edgeJobs: sqlEdgeJobRepository({ database }),
+          edgeJobs: ports.repositories.edgeJobs,
           chunkJudgments,
           unitOfWork,
           identity: RERUN_IDENTITY,
@@ -1374,32 +1298,30 @@ describe('edge re-run of the failed jobs', () => {
           limit: LARGE_RERUN_LIMIT,
         });
         expect(result).toEqual({ queued: 1, chunksCleared: 1 });
-        expect(await judgmentsKeptOf({ database })).toEqual([
+        expect(await judgmentsKeptOf({ ports })).toEqual([
           { windowIndex: 0, stage: ChunkJudgmentStage.Full },
           { windowIndex: 1, stage: ChunkJudgmentStage.Sample },
         ]);
-        expect(await database.all({ sql: 'SELECT state, attempts, last_error AS lastError FROM edge_jobs', params: [] })).toEqual([
-          { state: EdgeJobState.Pending, attempts: 0, lastError: null },
-        ]);
+        expect(await ports.edgeJobTest.jobProgress()).toEqual([{ state: EdgeJobState.Pending, attempts: 0, lastError: null }]);
       },
     });
   });
 
   it('leaves the failed jobs of another prompt version alone', async () => {
     const owner = await createOwner();
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedSource({ database });
-        await insertFailedJobOf({ database, promptVersion: OLD_PROMPT_VERSION });
-        const unitOfWork = sqlUnitOfWork({ database });
-        const chunkJudgments = sqlChunkJudgmentRepository({ database });
+      work: async (ports) => {
+        await seedSource({ ports });
+        await insertFailedJobOf({ ports, promptVersion: OLD_PROMPT_VERSION });
+        const unitOfWork = ports.repositories.unitOfWork;
+        const chunkJudgments = ports.repositories.chunkJudgments;
         await unitOfWork.commit({
           operations: [chunkJudgments.saveOperation(judgmentOf({ windowIndex: 1, stage: ChunkJudgmentStage.Full }))],
         });
         const result = await rerunEdgeExtractionOf({
           scope: EdgeRerunScope.Failed,
-          edgeJobs: sqlEdgeJobRepository({ database }),
+          edgeJobs: ports.repositories.edgeJobs,
           chunkJudgments,
           unitOfWork,
           identity: RERUN_IDENTITY,
@@ -1407,7 +1329,7 @@ describe('edge re-run of the failed jobs', () => {
           limit: LARGE_RERUN_LIMIT,
         });
         expect(result).toEqual({ queued: 0, chunksCleared: 0 });
-        expect(await judgmentsKeptOf({ database })).toEqual([{ windowIndex: 1, stage: ChunkJudgmentStage.Full }]);
+        expect(await judgmentsKeptOf({ ports })).toEqual([{ windowIndex: 1, stage: ChunkJudgmentStage.Full }]);
       },
     });
   });

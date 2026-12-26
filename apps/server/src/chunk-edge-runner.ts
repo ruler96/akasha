@@ -32,10 +32,10 @@ import {
   type Pause,
   type Random,
   type SpendLedger,
+  type RecordDigestPort,
 } from '@akasha/core';
 
 import { EDGE_SOURCE_MISSING_ERROR } from './constants';
-import { sha256Hex } from './sha256-hex';
 import type { ChunkEdgeSource, EdgeRunEnvironment } from './types/chunk-edge-runner.types';
 
 const EDGE_DAILY_CAP_REACHED_ERROR = 'daily spend cap reached';
@@ -81,12 +81,14 @@ export async function isJobTextCurrentOf({
   edgeJobs,
   job,
   source,
+  digest,
 }: {
   edgeJobs: EdgeJobRepository;
   job: DueEdgeJob;
   source: ChunkEdgeSource;
+  digest: RecordDigestPort;
 }): Promise<boolean> {
-  const currentContentSha256 = await sha256Hex({ text: source.text });
+  const currentContentSha256 = await digest.digestOf({ text: source.text });
   const isCurrentText = job.contentSha256 === currentContentSha256 || job.contentSha256 === source.contentHash;
   if (!isCurrentText) return false;
   const isSupersededLegacy =
@@ -116,6 +118,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     writer,
     clock,
     random,
+    digest,
     pause,
     ownerTimeZone,
     ownerEdgeCeiling,
@@ -135,7 +138,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     });
     return JobStep.Continue;
   }
-  if (!(await isJobTextCurrentOf({ edgeJobs, job, source }))) {
+  if (!(await isJobTextCurrentOf({ edgeJobs, job, source, digest }))) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),

@@ -1,18 +1,15 @@
 import { CLI_CLIENT_NAME } from './auth-constants';
-import {
-  BATCH_REQUEST_TIMEOUT_MILLISECONDS,
-  REQUEST_TIMEOUT_MILLISECONDS,
-  oauthClientOf,
-  withTimeoutSignal,
-  type Fetcher,
-  type TimeoutSignal,
-} from '@akasha/client';
-import { Tool } from '@akasha/core';
+import { BATCH_REQUEST_TIMEOUT_MILLISECONDS, REQUEST_TIMEOUT_MILLISECONDS, type Fetcher, type TimeoutSignal } from '@akasha/client';
+import { cliFetcherPortsOf, cliOauthPortsOf } from './cli-wiring';
+import { systemClock, Tool } from '@akasha/core';
 import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SESSION_LOCK_STALE_MILLISECONDS } from './auth-constants';
 
+const { oauthClient } = cliOauthPortsOf();
+
 const ORIGIN = 'https://akasha.example';
+const NO_PAUSE = async (): Promise<void> => undefined;
 
 function capturingFetcher({ signals }: { signals: (AbortSignal | null | undefined)[] }): Fetcher {
   return async (_input, init) => {
@@ -38,17 +35,20 @@ describe('request timeouts', () => {
 
   it('bound the registration, the token refresh and the tool call', async () => {
     const signals: (AbortSignal | null | undefined)[] = [];
-    const fetcher = withTimeoutSignal({
+    const { fetcher } = cliFetcherPortsOf({
       fetcher: capturingFetcher({ signals }),
       timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
+      clock: systemClock.now,
+      jitter: () => 0,
+      pause: NO_PAUSE,
     });
-    await oauthClientOf().registerClient({
+    await oauthClient.registerClient({
       origin: ORIGIN,
       redirectUri: 'http://127.0.0.1/callback',
       clientName: CLI_CLIENT_NAME,
       fetcher,
     });
-    await oauthClientOf().refreshTokens({ origin: ORIGIN, clientId: 'client', refreshToken: 'refresh', fetcher });
+    await oauthClient.refreshTokens({ origin: ORIGIN, clientId: 'client', refreshToken: 'refresh', fetcher });
     await brainConnectionOf({ session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' }, fetcher }).callToolText({
       name: 'status',
       toolArguments: {},
@@ -75,7 +75,13 @@ describe('request timeouts', () => {
     const timeoutSignal = vi.fn<TimeoutSignal>(() => new AbortController().signal);
     await brainConnectionOf({
       session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' },
-      fetcher: withTimeoutSignal({ fetcher: capturingFetcher({ signals: [] }), timeoutSignal }),
+      fetcher: cliFetcherPortsOf({
+        fetcher: capturingFetcher({ signals: [] }),
+        timeoutSignal,
+        clock: systemClock.now,
+        jitter: () => 0,
+        pause: NO_PAUSE,
+      }).fetcher,
     }).callToolText({ name, toolArguments: {} });
     expect(timeoutSignal).toHaveBeenCalledWith({ milliseconds: expected });
   });

@@ -1,5 +1,4 @@
-import type { BrainConnection, Environment, UserLocale } from '@akasha/core';
-import { runCommand } from '@akasha/media-preparer';
+import type { BrainConnection, CommandRunner, Environment, UserLocale } from '@akasha/core';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 
 import type { RecordDigestPort } from '@akasha/core';
@@ -19,8 +18,14 @@ function announce(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-function browserOpenerOf({ environment }: { environment: Environment }): (target: { address: string }) => Promise<void> {
-  return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner: runCommand });
+function browserOpenerOf({
+  environment,
+  runner,
+}: {
+  environment: Environment;
+  runner: CommandRunner;
+}): (target: { address: string }) => Promise<void> {
+  return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner });
 }
 
 async function processUserLocale(inputs: ProcessSessionInputs): Promise<UserLocale> {
@@ -69,6 +74,7 @@ export function openProcessSession({
 
 export async function loginCommand({
   argv,
+  runner,
   clock,
   random,
   environment,
@@ -86,6 +92,7 @@ export async function loginCommand({
   argv: string[];
   startCallback: StartCallbackServer;
   digest: RecordDigestPort;
+  runner: CommandRunner;
 }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
   const { locale } = await processLocaleOrFallback({
@@ -108,7 +115,7 @@ export async function loginCommand({
     keychain,
     oauthClient,
     fetcher: newProviderFetcher(),
-    openBrowser: browserOpenerOf({ environment }),
+    openBrowser: browserOpenerOf({ environment, runner }),
     announce,
     locale,
     random,
@@ -186,6 +193,7 @@ export async function whoamiCommand({
 
 export async function setupCommand({
   argv,
+  runner,
   clock,
   random,
   environment,
@@ -203,6 +211,7 @@ export async function setupCommand({
   argv: string[];
   startCallback: StartCallbackServer;
   digest: RecordDigestPort;
+  runner: CommandRunner;
 }): Promise<void> {
   const { locale } = await processLocaleOrFallback({
     clock,
@@ -221,7 +230,7 @@ export async function setupCommand({
     random,
     digest,
     arguments: parseSetupCommandLine({ argv }),
-    runner: runCommand,
+    runner,
     keychain,
     lock,
     clock,
@@ -229,7 +238,7 @@ export async function setupCommand({
     fetcher: newProviderFetcher(),
     environment,
     isInteractive: process.stdin.isTTY,
-    openBrowser: browserOpenerOf({ environment }),
+    openBrowser: browserOpenerOf({ environment, runner }),
     announce,
     locale,
     startCallback,
