@@ -2,6 +2,7 @@ import type { BoxScope } from './boxes.types';
 import type { ChunkKind } from '../chunk-kind';
 import type { Domain, RelationKind, Sensitivity } from '../contract';
 import type { FactStatus, ReviewOrigin } from '../graph-enums';
+import { type VisibleOriginPolicy } from './graph-state-rules.types';
 
 export type EdgeRow = {
   id: number;
@@ -41,7 +42,7 @@ export type PathQuery = {
   asOf: string;
   targetEntityId?: number;
   boxScope?: BoxScope;
-  ignoredChunkKinds: ChunkKind[];
+  visibility: VisibleOriginPolicy;
 };
 
 export type NeighborEdgesQuery = {
@@ -51,7 +52,7 @@ export type NeighborEdgesQuery = {
   relation?: RelationKind;
   limit: number;
   boxScope: BoxScope;
-  ignoredChunkKinds: ChunkKind[];
+  visibility: VisibleOriginPolicy;
 };
 
 export type EdgesBetweenQuery = {
@@ -60,5 +61,5 @@ export type EdgesBetweenQuery = {
   boxId: number | null;
   limit: number;
   boxScope: BoxScope;
-  ignoredChunkKinds: ChunkKind[];
+  visibility: VisibleOriginPolicy;
 };

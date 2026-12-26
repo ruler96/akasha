@@ -21,6 +21,7 @@ import {
   VectorLegStatus,
   QUESTION_MAX_LENGTH,
   boxScopeOf,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -249,7 +250,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
         limit,
         boxScope: boxScopeOf({ scope }),
-        ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current() }),
       });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
       await recordRead({

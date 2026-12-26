@@ -5,6 +5,7 @@ import type { GrantScope } from '../../src/types/boxes.types';
 import { HIDDEN_OWNER_NAME } from '../../src/constants';
 import { FactStatus } from '../../src/graph-enums';
 import type { HarnessReadModel } from '../../src/harness-read-model-port';
+import { visibleOriginPolicyOf } from '../../src/graph-state-rules';
 
 type BoxSeed = { slug: string; domain: Domain; sensitivity: Sensitivity; restricted: boolean; archived: boolean };
 
@@ -350,12 +351,22 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       sensitivity: Sensitivity.Personal,
     });
 
-    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }), ignoredChunkKinds: [] })).toEqual({
+    expect(
+      await readModel.proposedCounts({
+        boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      }),
+    ).toEqual({
       facts: 1,
       relationships: 1,
       automaticRelationships: 0,
     });
-    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), ignoredChunkKinds: [] })).toEqual({
+    expect(
+      await readModel.proposedCounts({
+        boxScope: boxScopeOf({ scope: OWNER_GRANT }),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      }),
+    ).toEqual({
       facts: 2,
       relationships: 1,
       automaticRelationships: 0,

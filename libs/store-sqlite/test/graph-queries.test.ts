@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, Domain, HIDDEN_OWNER_NAME, Sensitivity, FactStatus, RelationKind, type GrantScope, boxScopeOf } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  HIDDEN_OWNER_NAME,
+  Sensitivity,
+  FactStatus,
+  RelationKind,
+  type GrantScope,
+  boxScopeOf,
+  visibleOriginPolicyOf,
+} from '@akasha/core';
 import { sqlEntityRepository } from '../src/entity-repository';
 import {
   entitiesInScopeStatement,
@@ -295,7 +305,7 @@ describe('paths', () => {
         asOf: ASOF,
         ...extra,
         ...(scope === undefined ? {} : { boxScope: boxScopeOf({ scope }) }),
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
       }),
     );
 
@@ -322,7 +332,14 @@ describe('paths', () => {
   it('does not cross boxes', async () => {
     const otherBoxId = boxIdOf({ source: LEGAL_SOURCE });
     const otherBoxWalk = await database.all<Row>(
-      pathsStatement({ entityId: rafaelId, depth: 3, limit: LIMIT, boxId: otherBoxId, asOf: ASOF, ignoredChunkKinds: [] }),
+      pathsStatement({
+        entityId: rafaelId,
+        depth: 3,
+        limit: LIMIT,
+        boxId: otherBoxId,
+        asOf: ASOF,
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      }),
     );
     expect(otherBoxWalk).toEqual([]);
   });
