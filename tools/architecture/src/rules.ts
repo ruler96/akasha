@@ -596,8 +596,9 @@ export function deepImportViolationsOf({
     .map((specifier) => ({ file, rule: Rule.DeepImportAdaptersOnly, detail: specifier }));
 }
 
-function importBreaksRule({ source, target, specifier }: { source: string; target: string; specifier: string }): boolean {
+function importBreaksRule({ source, target, isAdapterSupport }: { source: string; target: string; isAdapterSupport: boolean }): boolean {
   if (source === target) return false;
+  if (isAdapterSupport && source.startsWith(PRODUCT_LIB_PREFIX)) return false;
   if (source === CORE_DIRECTORY) return true;
   if (source.startsWith(PRODUCT_LIB_PREFIX)) return target !== CORE_DIRECTORY;
   if (source.startsWith(APP_PREFIX)) return !target.startsWith(PRODUCT_LIB_PREFIX);
@@ -609,10 +610,12 @@ export function importViolationsOf({
   file,
   text,
   packageDirs = DEFAULT_PACKAGE_DIRS,
+  adapterDirectories = [],
 }: {
   file: string;
   text: string;
   packageDirs?: Record<string, string>;
+  adapterDirectories?: string[];
 }): Violation[] {
   const source = packageDirOf({ file });
   return moduleSpecifiersOf({ file, text }).flatMap((specifier) => {
@@ -621,7 +624,8 @@ export function importViolationsOf({
     }
     const target = targetOf({ file, specifier, packageDirs });
     if (target === null) return [];
-    if (!importBreaksRule({ source, target, specifier })) return [];
+    const isAdapterSupport = ADAPTERS_IN_PATH_PATTERN.test(file) && adapterDirectories.includes(target);
+    if (!importBreaksRule({ source, target, isAdapterSupport })) return [];
     return [{ file, rule: Rule.Import, detail: specifier }];
   });
 }
@@ -2819,7 +2823,7 @@ function typeScriptViolationsOf({
 }): Violation[] {
   const siblingHelperNames = helperNamesForFile({ file, siblingHelpers });
   return [
-    ...importViolationsOf({ file, text, packageDirs }),
+    ...importViolationsOf({ file, text, packageDirs, adapterDirectories }),
     ...deepImportViolationsOf({ file, text, compositionRoots, typesSpecifiers }),
     ...forbiddenApiViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),

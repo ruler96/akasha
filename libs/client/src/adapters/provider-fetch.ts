@@ -1,5 +1,5 @@
 import type { TimedRequestInit } from '@akasha/core';
-import { parseJson } from '@akasha/core';
+import { parseJson } from '@akasha/adapter-support';
 import { bodyTextOf } from './answer-status';
 
 export function timedInit({ init, timeoutMilliseconds }: { init: RequestInit; timeoutMilliseconds: number }): TimedRequestInit {

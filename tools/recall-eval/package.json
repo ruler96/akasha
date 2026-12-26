@@ -8,6 +8,7 @@
     "recall-eval": "tsx src/main.ts"
   },
   "dependencies": {
+    "@akasha/adapter-support": "workspace:*",
     "@akasha/client": "workspace:*",
     "@akasha/core": "workspace:*",
     "@akasha/file-system-adapters": "workspace:*",
