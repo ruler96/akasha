@@ -102,6 +102,12 @@
     "count": 1
   },
   {
+    "file": "libs/client/src/provider-fetcher.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
     "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "P",
@@ -148,6 +154,306 @@
     "rule": "adapter-core-import",
     "owner": "P",
     "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/audit-log.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/box-scope-sql.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/boxes.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/brain-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/chunk-judgment-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/chunk-judgment-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/chunk-judgment-statements.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/cross-box-count-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/edge-job-rejections-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/edge-job-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/edge-jobs-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/edge-visibility-sql.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/entity-merge-ledger-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/entity-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 4
+  },
+  {
+    "file": "libs/store-sqlite/src/graph-read-statements.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 4
+  },
+  {
+    "file": "libs/store-sqlite/src/graph-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 4
+  },
+  {
+    "file": "libs/store-sqlite/src/graph-statements.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/handoff-attachment-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/handoff-attachment-statements.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/handoff-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/handoff-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/handoff-statements.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/harness-read-model.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/harness-statements.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/store-sqlite/src/import-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/store-sqlite/src/import-statements.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/intake-duplicates.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/intake-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/store-sqlite/src/legacy-restore-statements.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/media-held-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/media-job-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/store-sqlite/src/media-preparation-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/media-preparation-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/media-split-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/not-imported-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/not-imported-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/owner-edges-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/relationship-review-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/restore-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/store-sqlite/src/role-read-model.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/role-statements.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/store-sqlite/src/source-move-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 5
+  },
+  {
+    "file": "libs/store-sqlite/src/split-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/sql-graph-read-model.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/sql-lexical-index.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/store-sqlite/src/sql-vector-index.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/unified-entities-migration-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/store-sqlite/src/unified-entities-schema.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/unified-entity-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/store-sqlite/src/verification-repository.ts",
+    "rule": "adapter-package-body",
+    "owner": "P",
+    "count": 5
   },
   {
     "file": "tools/architecture/test/architecture.test.ts",
