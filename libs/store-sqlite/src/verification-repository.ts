@@ -1,37 +1,39 @@
 import {
-  divergencesStatement,
-  sourceVerificationRequestedStatement,
-  sourceVerifiedStatement,
   Tool,
-  verifiedSourceStatements,
-  type GrantScope,
   type RecentVerification,
   type SqlDatabase,
   type SqlParameter,
   type SqlStatement,
   type UnverifiedSource,
   type VerificationRepository,
+  type BoxScope,
 } from '@akasha/core';
-import { scopeClause } from './graph-queries';
-import { sqlWriteOperation } from './unit-of-work';
 import { jsonInSql } from './json-in-sql';
+import {
+  divergencesStatement,
+  sourceVerificationRequestedStatement,
+  sourceVerifiedStatement,
+  verifiedSourceStatements,
+} from './verification-statements';
+import { rowScopeClauseSql } from './box-scope-sql';
+import { sqlWriteOperation } from './unit-of-work';
 
 export function unverifiedSourcesStatement({
-  scope,
+  boxScope,
   boxSlug,
   sourceIds,
   afterSourceId,
   includeUnrecorded,
   limit,
 }: {
-  scope: GrantScope;
+  boxScope: BoxScope;
   boxSlug: string | null;
   sourceIds: string[];
   afterSourceId: string | null;
   includeUnrecorded: boolean;
   limit: number;
 }): SqlStatement {
-  const filter = scopeClause({ scope, prefix: 's.' });
+  const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
   const conditions: SqlStatement[] = [
     ...(boxSlug === null ? [] : [{ sql: 'b.slug = ?', params: [boxSlug] }]),
     ...(sourceIds.length === 0 ? [] : [jsonInSql({ column: 's.id', values: sourceIds })]),

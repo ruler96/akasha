@@ -14,12 +14,15 @@ import {
   restoreRecordSchema,
 } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
-import { connect, type Connection } from './oauth';
-import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { connect } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { AiMode, migrateDatabase, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const WORK = { slug: 'work-personal', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const LEGAL = { slug: 'legal-secret', domain: Domain.Legal, sensitivity: Sensitivity.Secret };
@@ -57,7 +60,10 @@ async function exportedRecordsOf({ token }: { token: string }): Promise<unknown[
 async function restoreInto({ token, exported }: { token: string; exported: unknown[] }): Promise<void> {
   const records = await restoreBatchesOf({
     records: exported.map((record) => restoreRecordSchema.parse(record)),
-    digest: { digestOf: async ({ text }) => createHash('sha256').update(text).digest('hex') },
+    digest: {
+      digestOf: async ({ text }) => createHash('sha256').update(text).digest('hex'),
+      digestOfBytes: async ({ bytes }) => createHash('sha256').update(bytes).digest('hex'),
+    },
   });
   const lastIndex = records.length - 1;
   await records.reduce<Promise<void>>(async (previous, batch, index) => {

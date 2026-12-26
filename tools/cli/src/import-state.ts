@@ -1,17 +1,15 @@
-import { FILE_MODE } from '@akasha/client';
-import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
+import { SymlinkPolicy, WriteDisposition, type FileSystem, FILE_MODE } from '@akasha/core';
 import { z } from 'zod';
 import { STATE_INDENT, STATE_SEPARATOR } from './constants';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
 import { boxMoveSchema } from './import-floor';
-import { multipartProgressSchema, type MultipartProgress } from './media-client';
-import type { SessionLock } from './session-lock';
+import { multipartProgressSchema } from './media-client';
+import type { SessionLock } from '@akasha/core';
+import type { MultipartProgress } from './types/media-client.types';
+import type { ImportState, RenditionRecord } from './types/import-state.types';
 
-export type ImportState = z.infer<typeof stateSchema>;
-
-const renditionSchema = z.object({ sha256: z.string(), mime: z.string() });
-export type RenditionRecord = z.infer<typeof renditionSchema>;
-const stateSchema = z.object({
+export const renditionSchema = z.object({ sha256: z.string(), mime: z.string() });
+export const stateSchema = z.object({
   completed: z.array(z.string()),
   uploadedMedia: z.array(z.string()),
   moves: z.array(boxMoveSchema).default([]),
@@ -80,20 +78,36 @@ export function withMultipart({
   return { ...state, multipart: { ...others, [sha256]: progress } };
 }
 
-export async function loadState({ path }: { path: string }): Promise<ImportState> {
+export async function loadState({ path, fileSystem }: { path: string; fileSystem: FileSystem }): Promise<ImportState> {
   try {
-    return stateSchema.parse(JSON.parse(await readFile(path, 'utf8')));
+    return stateSchema.parse(JSON.parse(await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })));
   } catch (error) {
     if (isMissingFile({ error })) return EMPTY_STATE;
     throw error;
   }
 }
 
-export async function saveState({ lock, path, state }: { lock: SessionLock; path: string; state: ImportState }): Promise<void> {
+export async function saveState({
+  lock,
+  path,
+  state,
+  fileSystem,
+}: {
+  lock: SessionLock;
+  path: string;
+  state: ImportState;
+  fileSystem: FileSystem;
+}): Promise<void> {
   await lock.run(async () => {
     const temporary = `${path}${TEMPORARY_SUFFIX}`;
-    await writeFile(temporary, JSON.stringify(state, null, STATE_INDENT), { mode: FILE_MODE });
-    await chmod(temporary, FILE_MODE);
-    await rename(temporary, path);
+    await fileSystem.writeText({
+      path: temporary,
+      text: JSON.stringify(state, null, STATE_INDENT),
+      mode: FILE_MODE,
+      disposition: WriteDisposition.Truncate,
+      symlinkPolicy: SymlinkPolicy.Follow,
+    });
+    await fileSystem.setMode({ path: temporary, mode: FILE_MODE });
+    await fileSystem.rename({ from: temporary, to: path });
   });
 }

@@ -1,7 +1,7 @@
 import { ChunkKind, ExportRecordKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createOwner } from './owners';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import {
   sameLabelAcrossBoxesStatementOf,
   sharedEvidenceAcrossBoxesStatementOf,
@@ -13,11 +13,13 @@ import {
   relationsOf,
   reportLinesOf,
   windowedOriginsWithoutVersionOf,
+} from '../scripts/cutover-rehearse-report';
+import {
   type ExportCounts,
   type KindCounts,
   type RehearsalDatabase,
   type RehearsalResult,
-} from '../scripts/cutover-rehearse-report';
+} from '../scripts/types/cutover-rehearse-report.types';
 
 const MAIN_COUNTS: ExportCounts = {
   [ExportRecordKind.Entity]: 4,

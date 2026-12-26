@@ -5,11 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentRole } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
-import { connect, type Connection } from './oauth';
-import { directoryRowsOf, migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { connect } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { e2ePortsOf } from './e2e-ports';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const OPERATOR_TOKEN = randomUUID();
 const OPERATOR_ROUTE = '/operator/owner-deletion';
@@ -20,8 +24,6 @@ const MIME = 'text/plain';
 const SIMPLE_BYTES = new TextEncoder().encode('Synthetic note for the media end-to-end check');
 const HTTP_STATUS_LINE = /^HTTP\/1\.1 (\d{3})/;
 const HTTP_LINE_BREAK = '\r\n';
-
-type OwnerRow = { id: string; display_name: string };
 
 let directory: string;
 let server: RunningServer;
@@ -120,7 +122,7 @@ beforeAll(async () => {
   const mcpAddress = await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e media' }) });
   expect(mcpAddress).toBe(`${SERVER_ORIGIN}/mcp`);
   owner = await connect({ page: browser.page, role: AgentRole.Owner });
-  const [row] = directoryRowsOf<OwnerRow>({ directory, sql: 'SELECT id, display_name FROM owners' });
+  const [row] = e2ePortsOf({ directory }).directoryInspection.ownerRows();
   if (row === undefined) throw new Error('No owner row after enrolment');
   ownerId = row.id;
   displayName = row.display_name;
@@ -159,7 +161,7 @@ describe('media upload, read and owner deletion', () => {
   });
 
   it('deletes the owner, sweeping both stored objects under the owner prefix, and the owner is gone afterwards', async () => {
-    directoryRowsOf<unknown>({ directory, sql: `UPDATE owners SET suspended_at = '2026-12-21T12:00:00.000Z' WHERE id = '${ownerId}'` });
+    e2ePortsOf({ directory }).directoryInspection.suspendOwner({ ownerId, suspendedAt: '2026-12-21T12:00:00.000Z' });
     const operatorHeaders = { ...bearerOf({ token: OPERATOR_TOKEN }), 'content-type': 'application/json' };
     const deletion = await fetch(`${SERVER_ORIGIN}${OPERATOR_ROUTE}`, {
       method: 'POST',

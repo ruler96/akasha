@@ -1,12 +1,7 @@
-import {
-  OPENROUTER_EDGE_MODEL,
-  clientEdgeExtractionPromptOf,
-  openRouterChunkEdgeExtractorOf,
-  openRouterChunkKindJudgeOf,
-} from '@akasha/edge-extractor-openrouter';
-import { CHUNK_EDGE_PROMPT_VERSION, type ChunkJudgmentIdentity } from '@akasha/core';
-import type { ClientEdgePromptOf } from '../edge-client-claim';
-import type { OptionalChunkEdgeModels } from '../brain-dependencies';
+import { OPENROUTER_EDGE_MODEL, openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter';
+import { CHUNK_EDGE_PROMPT_VERSION, clientEdgeExtractionPromptOf, type ChunkJudgmentIdentity } from '@akasha/core';
+import { type ClientEdgePromptOf } from '../types/edge-client-claim.types';
+import { type OptionalChunkEdgeModels } from '../types/brain-dependencies.types';
 import { serverEnvironmentOf } from './environment';
 
 export function edgeExtractionIdentityOf(): ChunkJudgmentIdentity {

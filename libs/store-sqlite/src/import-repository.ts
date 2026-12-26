@@ -2,15 +2,15 @@ import {
   FactStatus,
   type AcceptSelection,
   type CurrentSource,
-  type GrantScope,
   type ImportRepository,
   type ProposedBySource,
   type SqlDatabase,
   type SqlStatement,
+  type BoxScope,
 } from '@akasha/core';
-import { scopeClause } from './graph-queries';
-import { auditStatement } from './audit-statements';
 import { jsonInSql } from './json-in-sql';
+import { rowScopeClauseSql } from './box-scope-sql';
+import { auditStatement } from './audit-statements';
 
 const PROPOSAL_TABLES = ['facts_unified', 'edges_unified'];
 
@@ -43,9 +43,9 @@ export function currentSourceByReferenceStatement({
   };
 }
 
-export function proposedBySourceStatement({ scope, selection }: { scope: GrantScope; selection: AcceptSelection }): SqlStatement {
+export function proposedBySourceStatement({ boxScope, selection }: { boxScope: BoxScope; selection: AcceptSelection }): SqlStatement {
   const chosen = selectionClause({ selection });
-  const filter = scopeClause({ scope, prefix: 's.' });
+  const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
   return {
     sql: `SELECT s.id AS sourceId, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId,
         (SELECT COUNT(*) FROM facts_unified f WHERE f.source_id = s.id AND f.status = ?) AS facts,
@@ -55,9 +55,9 @@ export function proposedBySourceStatement({ scope, selection }: { scope: GrantSc
   };
 }
 
-export function acceptProposedStatements({ scope, selection }: { scope: GrantScope; selection: AcceptSelection }): SqlStatement[] {
+export function acceptProposedStatements({ boxScope, selection }: { boxScope: BoxScope; selection: AcceptSelection }): SqlStatement[] {
   const chosen = selectionClause({ selection });
-  const filter = scopeClause({ scope, prefix: 's.' });
+  const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
   const sources = `SELECT s.id FROM sources s WHERE (${chosen.sql})${filter.sql}`;
   const params = [FactStatus.Accepted, FactStatus.Proposed, ...chosen.params, ...filter.params];
   return PROPOSAL_TABLES.map((table) => ({
@@ -70,8 +70,8 @@ export function sqlImportRepository({ database }: { database: SqlDatabase }): Im
   return {
     currentSourceByReference: ({ boxId, externalReference }) =>
       database.first<CurrentSource>(currentSourceByReferenceStatement({ boxId, externalReference })),
-    proposedBySource: ({ scope, selection }) => database.all<ProposedBySource>(proposedBySourceStatement({ scope, selection })),
-    acceptProposed: ({ scope, selection, audits }) =>
-      database.transaction([...acceptProposedStatements({ scope, selection }), ...audits.map((audit) => auditStatement(audit))]),
+    proposedBySource: ({ boxScope, selection }) => database.all<ProposedBySource>(proposedBySourceStatement({ boxScope, selection })),
+    acceptProposed: ({ boxScope, selection, audits }) =>
+      database.transaction([...acceptProposedStatements({ boxScope, selection }), ...audits.map((audit) => auditStatement(audit))]),
   };
 }

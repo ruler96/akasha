@@ -1,10 +1,10 @@
 import { testWorker } from './adapters/test-worker';
-import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
+import type { PasskeyRequestOptions } from '@akasha/software-authenticator/types';
 import { expect } from 'vitest';
 import { APPROVAL_ROUTE_PREFIX } from '../src/constants';
 import { browserHeaders, ORIGIN_ADDRESS, RELYING_PARTY_ID } from './client';
 import type { TestOwner } from './owners';
-import type { AuthenticatorFlaws } from './software-authenticator';
+import type { AuthenticatorFlaws } from '@akasha/software-authenticator/types';
 
 export function approvalRoute({ id, step }: { id: string; step: string }): string {
   return `${ORIGIN_ADDRESS}${APPROVAL_ROUTE_PREFIX}${id}${step}`;
@@ -24,10 +24,10 @@ export function postApproval({
   return testWorker.fetch(approvalRoute({ id, step }), { method: 'POST', headers: browserHeaders({ origin }), body: JSON.stringify(body) });
 }
 
-export async function approvalOptions({ id }: { id: string }): Promise<PublicKeyCredentialRequestOptionsJSON> {
+export async function approvalOptions({ id }: { id: string }): Promise<PasskeyRequestOptions> {
   const response = await postApproval({ id, step: '/options', body: {} });
   expect(response.status).toBe(200);
-  return response.json<PublicKeyCredentialRequestOptionsJSON>();
+  return response.json<PasskeyRequestOptions>();
 }
 
 export async function submitApproval({
@@ -39,7 +39,7 @@ export async function submitApproval({
 }: {
   id: string;
   owner: TestOwner;
-  options: PublicKeyCredentialRequestOptionsJSON;
+  options: PasskeyRequestOptions;
   flaws?: AuthenticatorFlaws;
   origin?: string;
 }): Promise<Response> {

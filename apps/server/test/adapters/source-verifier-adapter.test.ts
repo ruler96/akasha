@@ -1,7 +1,10 @@
-import { JEV_CALL_ESTIMATED_COST_USD, jevCostUsd } from '@akasha/jev-client';
-import { JEV_ERROR_EXCERPT_MAX_LENGTH, typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
+import { JEV_CALL_ESTIMATED_COST_USD } from '@akasha/jev-client';
+import { JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import {
   constantOwnerTimeZoneOf,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_OK_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   withSpendCap,
   type Verifier,
   type SpendLedger,
@@ -16,15 +19,12 @@ import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledge
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
-import { FAKE_VERIFIER_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from '../typesafe-fake';
+import { FAKE_VERIFIER_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
 
-const STATUS_OK = 200;
 const SPEND_CAP_USD = 5;
 const SPEND_DAY = '2026-12-21';
 const SPEND_CLOCK = { now: () => Date.UTC(2026, 11, 21, 12) };
 const noPause = async () => undefined;
-const STATUS_RATE_LIMITED = 429;
-const STATUS_REFUSED = 400;
 const REFUSAL_DETAIL = 'text part is too long';
 const TEXT = 'Ask for the painting quote.';
 const LONG_TEXT = 'x'.repeat(VERIFIER_CHARACTER_LIMIT + 1);
@@ -41,7 +41,9 @@ function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: t
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher,
     }),
     spend: {
       ledger,
@@ -60,8 +62,9 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
-      transportOf: () =>
-        typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher: fetcher as unknown as typeof fetch,
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -79,12 +82,14 @@ describe('sourceVerifierOf', () => {
     const waits: number[] = [];
     const fetcher = vi
       .fn()
-      .mockResolvedValueOnce(new Response('slow down', { status: STATUS_RATE_LIMITED, headers: { 'retry-after': '2' } }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK })) as unknown as typeof fetch;
+      .mockResolvedValueOnce(new Response('slow down', { status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, headers: { 'retry-after': '2' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: HTTP_OK_STATUS_CODE })) as unknown as typeof fetch;
     const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher,
       pause: async ({ milliseconds }) => {
         waits.push(milliseconds);
       },
@@ -115,19 +120,22 @@ describe('sourceVerifierOf', () => {
     const recordedCosts: number[] = [];
     const fetcher = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }))
-      .mockResolvedValueOnce(new Response('{}', { status: STATUS_RATE_LIMITED }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK })) as unknown as typeof fetch;
-    const verdict = await sourceVerifierOf({
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: HTTP_BAD_REQUEST_STATUS_CODE }))
+      .mockResolvedValueOnce(new Response('{}', { status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: HTTP_OK_STATUS_CODE })) as unknown as typeof fetch;
+    const verifier = sourceVerifierOf({
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher,
       recordPaidCall: async ({ costUsd }) => {
         recordedCosts.push(costUsd);
       },
-    }).verify({ text: TEXT, language: VerificationLanguage.Portuguese });
+    });
+    const verdict = await verifier.verify({ text: TEXT, language: VerificationLanguage.Portuguese });
     expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
-    expect(recordedCosts).toEqual([JEV_CALL_ESTIMATED_COST_USD, JEV_CALL_ESTIMATED_COST_USD, jevCostUsd({ inputTokens: 1 })]);
+    expect(recordedCosts).toEqual([JEV_CALL_ESTIMATED_COST_USD, JEV_CALL_ESTIMATED_COST_USD, verifier.costOfUsage({ inputTokens: 1 })]);
   });
 
   it('decides from the answers of a successful call', async () => {
@@ -135,12 +143,9 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () =>
-        typeSafeTransportOf({
-          clock: systemClock,
-          url: VERIFIER_SYSTEM_ONE_URL,
-          fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }),
-        }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher: fetcherAnswering({ status: HTTP_OK_STATUS_CODE, body: ANSWERED }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -156,12 +161,9 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () =>
-        typeSafeTransportOf({
-          clock: systemClock,
-          url: VERIFIER_SYSTEM_ONE_URL,
-          fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
-        }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher: fetcherAnswering({ status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, body: {} }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -175,12 +177,9 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () =>
-        typeSafeTransportOf({
-          clock: systemClock,
-          url: VERIFIER_SYSTEM_ONE_URL,
-          fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }),
-        }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher: fetcherAnswering({ status: HTTP_BAD_REQUEST_STATUS_CODE, body }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -199,12 +198,9 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () =>
-        typeSafeTransportOf({
-          clock: systemClock,
-          url: VERIFIER_SYSTEM_ONE_URL,
-          fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }),
-        }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher: fetcherAnswering({ status: HTTP_BAD_REQUEST_STATUS_CODE, body }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -222,7 +218,9 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher,
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -241,12 +239,9 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () =>
-        typeSafeTransportOf({
-          clock: systemClock,
-          url: VERIFIER_SYSTEM_ONE_URL,
-          fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
-        }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher: fetcherAnswering({ status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, body: {} }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -256,13 +251,15 @@ describe('sourceVerifierOf', () => {
   });
 
   it('reports not configured without resolving the transport when no key is set, so a missing URL does not break other tools', async () => {
-    const resolveTransport = vi.fn(() => {
+    const resolveUrl = vi.fn(() => {
       throw new Error('Missing configuration: JEV_SYSTEM_ONE_URL');
     });
     const verdict = await sourceVerifierOf({
       pause: noPause,
       key: null,
-      transportOf: resolveTransport,
+      urlOf: resolveUrl,
+      clock: systemClock,
+      fetcher: fetch,
       recordPaidCall: async () => undefined,
     }).verify({
       text: TEXT,
@@ -274,7 +271,7 @@ describe('sourceVerifierOf', () => {
       detail: null,
       retryAfterMilliseconds: null,
     });
-    expect(resolveTransport).not.toHaveBeenCalled();
+    expect(resolveUrl).not.toHaveBeenCalled();
   });
 
   it('does not log when no key is configured', async () => {
@@ -283,7 +280,9 @@ describe('sourceVerifierOf', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
-      transportOf: () => typeSafeTransportOf({ clock: systemClock, fetcher: fetch, url: VERIFIER_SYSTEM_ONE_URL }),
+      clock: systemClock,
+      fetcher: fetch,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -295,14 +294,15 @@ describe('sourceVerifierOf', () => {
   it('retries a refused text with a shorter slice and decides when the retry is accepted', async () => {
     const fetcher = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: HTTP_BAD_REQUEST_STATUS_CODE }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: HTTP_OK_STATUS_CODE }));
     const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () =>
-        typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher: fetcher as unknown as typeof fetch,
     }).verify({
       text: LONG_TEXT,
       language: VerificationLanguage.Portuguese,
@@ -312,13 +312,14 @@ describe('sourceVerifierOf', () => {
   });
 
   it('fails Rejected with the detail when the shorter retry is refused too', async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }));
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: HTTP_BAD_REQUEST_STATUS_CODE }));
     const verdict = await sourceVerifierOf({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () =>
-        typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      clock: systemClock,
+      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      fetcher: fetcher as unknown as typeof fetch,
     }).verify({
       text: LONG_TEXT,
       language: VerificationLanguage.Portuguese,

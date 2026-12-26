@@ -1,20 +1,16 @@
-import { createReadStream } from 'node:fs';
-import { createInterface } from 'node:readline';
-import { ExportRecordKind } from '@akasha/core';
+import { ExportRecordKind, SymlinkPolicy, type FileSystem } from '@akasha/core';
 import { exportRecordSchema } from '@akasha/client';
-import type { GoldEntry, Question } from './questions';
-
-export type SourceTexts = { referenceToIds: Map<string, string[]>; idToText: Map<string, string> };
+import type { GoldEntry, Question } from './types/questions.types';
+import type { SourceTexts } from './types/gold.types';
 
 function referenceOf({ repo, path }: { repo: string; path: string }): string {
   return `${repo}:${path}`;
 }
 
-export async function readSourceTexts({ recordsPath }: { recordsPath: string }): Promise<SourceTexts> {
+export async function readSourceTexts({ fileSystem, recordsPath }: { fileSystem: FileSystem; recordsPath: string }): Promise<SourceTexts> {
   const referenceToIds = new Map<string, string[]>();
   const idToText = new Map<string, string>();
-  const lines = createInterface({ input: createReadStream(recordsPath, 'utf8'), crlfDelay: Infinity });
-  for await (const line of lines) {
+  for await (const line of fileSystem.linesOf({ path: recordsPath, symlinkPolicy: SymlinkPolicy.Follow })) {
     const candidate: unknown = JSON.parse(line);
     const isSource =
       typeof candidate === 'object' && candidate !== null && 'record' in candidate && candidate.record === ExportRecordKind.Source;

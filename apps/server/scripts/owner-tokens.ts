@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { AgentRole } from '@akasha/core';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
-import { fileRunnerOf, httpFetchOf } from './adapters/node-adapters';
+import type { Fetcher } from '@akasha/client';
+import { type FileRunner } from './types/script-ports.types';
+import type { OwnerTokens } from './types/owner-tokens.types';
 
-const httpFetch = httpFetchOf();
-const fileRunner = fileRunnerOf();
 const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TSX_BINARY = join('node_modules', '.bin', 'tsx');
 const TOKEN_SCRIPT = join('scripts', 'token-local.ts');
@@ -15,9 +15,15 @@ const refreshedTokenSchema = z.object({ access_token: z.string().min(1), refresh
 const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
 const REFRESH_GRANT_TYPE = 'refresh_token';
 
-export type OwnerTokens = { accessToken: string; refreshToken: string; clientId: string };
-
-export async function issueOwnerTokens({ origin, persistDirectory }: { origin: string; persistDirectory: string }): Promise<OwnerTokens> {
+export async function issueOwnerTokens({
+  fileRunner,
+  origin,
+  persistDirectory,
+}: {
+  fileRunner: FileRunner;
+  origin: string;
+  persistDirectory: string;
+}): Promise<OwnerTokens> {
   const { stdout } = await fileRunner
     .run({
       command: join(SERVER_DIRECTORY, TSX_BINARY),
@@ -31,7 +37,15 @@ export async function issueOwnerTokens({ origin, persistDirectory }: { origin: s
   return { accessToken: issued.access_token, refreshToken: issued.refresh_token, clientId: issued.clientId };
 }
 
-export async function refreshOwnerTokensInto({ origin, tokens }: { origin: string; tokens: OwnerTokens }): Promise<void> {
+export async function refreshOwnerTokensInto({
+  httpFetch,
+  origin,
+  tokens,
+}: {
+  httpFetch: Fetcher;
+  origin: string;
+  tokens: OwnerTokens;
+}): Promise<void> {
   const response = await httpFetch(`${origin}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: FORM_HEADERS,

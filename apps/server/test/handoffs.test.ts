@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError, toolText, type ProtocolResponse } from './client';
 import { approve } from './approval-client';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner, primaryOwner } from './owners';
 import { HttpStatus } from '../src/enums';
 

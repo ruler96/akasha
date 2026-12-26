@@ -9,8 +9,7 @@ import {
   type VisibleChunk,
 } from '@akasha/core';
 import { rowScopeClauseSql } from './box-scope-sql';
-
-type ScannedChunkRow = { rowId: number; sourceId: string; vector: string };
+import type { ScannedChunkRow } from './types/sql-vector-index.types';
 
 function toIndexedChunks(rows: ScannedChunkRow[]): IndexedChunk[] {
   return rows.map(({ rowId, sourceId, vector }) => ({ chunkId: String(rowId), sourceId, vector }));

@@ -1,6 +1,5 @@
 import {
   type ChainSource,
-  type GrantScope,
   type MovableSource,
   type MoveSource,
   type MoveTarget,
@@ -9,12 +8,13 @@ import {
   type SqlDatabase,
   type SqlParameter,
   type SqlStatement,
+  type BoxScope,
 } from '@akasha/core';
-import { scopeClause } from './graph-queries';
+import { jsonInSql } from './json-in-sql';
+import { rowScopeClauseSql } from './box-scope-sql';
 import { auditStatement } from './audit-statements';
 import { ownBoxTextSql } from '../src/cross-box-origin-schema';
 import { nameReferencedSql, sourceReferencedSql } from './unified-name-sql';
-import { jsonInSql } from './json-in-sql';
 
 const MOVED_ROW_TABLES = ['enrichment_queue', 'source_chunks'];
 const UNIFIED_MOVED_ROW_TABLES = ['facts_unified', 'commitments_unified', 'evidence_unified'];
@@ -39,15 +39,15 @@ function sourceChainStatement({ sourceIds }: { sourceIds: string[] }): SqlStatem
 }
 
 function movableSourceStatement({
-  scope,
+  boxScope,
   sourceId,
   externalReference,
 }: {
-  scope: GrantScope;
+  boxScope: BoxScope;
   sourceId: string | null;
   externalReference: string | null;
 }): SqlStatement {
-  const filter = scopeClause({ scope, prefix: 's.' });
+  const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
   const locator = sourceId === null ? 's.external_reference = ? AND s.superseded_by IS NULL' : 's.id = ?';
   return {
     sql: `SELECT s.id AS sourceId, s.box_id AS boxId FROM sources s WHERE ${locator}${filter.sql} ORDER BY s.rowid LIMIT 2`,

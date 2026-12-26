@@ -1,9 +1,6 @@
 import { DEFAULT_LOCALE } from '@akasha/core';
 import { FUSION_CONSTANT, RECALL_CUTOFFS } from './constants';
-
-type CutoffRecall = { cutoff: number; recall: number };
-
-export type Metrics = { questions: number; recalls: CutoffRecall[]; meanReciprocalRank: number };
+import type { RankedQuestion, Metrics } from './types/metrics.types';
 
 export function fuseRankings({ rankings }: { rankings: string[][] }): string[] {
   const scores = rankings.reduce((accumulated, ranking) => {
@@ -23,8 +20,6 @@ export function goldRankOf({ ranking, gold }: { ranking: string[]; gold: string[
   const position = ranking.findIndex((sourceId) => gold.includes(sourceId));
   return position < 0 ? null : position + 1;
 }
-
-export type RankedQuestion = { ranking: string[]; gold: string[] };
 
 export function recallAt({ ranking, gold, cutoff }: RankedQuestion & { cutoff: number }): number {
   return gold.filter((sourceId) => ranking.slice(0, cutoff).includes(sourceId)).length / gold.length;

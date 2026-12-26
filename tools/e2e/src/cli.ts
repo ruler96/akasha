@@ -1,3 +1,4 @@
+import type { CliResult } from './types/cli.types';
 import { spawn, spawnSync } from 'node:child_process';
 import type { Page } from 'playwright-core';
 import { signInWithRole } from './browser';
@@ -15,8 +16,6 @@ const KEYCHAIN_ITEM_NOT_FOUND_STATUS = 44;
 const ADDRESS_PATTERN = /Opening (\S+)/;
 const ADDRESS_CAPTURE_INDEX = 1;
 
-export type CliResult = { status: number; output: string };
-
 function cliEnvironment({ keychainService }: { keychainService: string }): NodeJS.ProcessEnv {
   const { AKASHA_TOKEN: ignoredToken, ...inherited } = process.env;
   return { ...inherited, AKASHA_URL: SERVER_ORIGIN, AKASHA_KEYCHAIN_SERVICE: keychainService, AKASHA_OPEN_PROGRAM: TRUE_PROGRAM };
@@ -29,6 +28,11 @@ export function newKeychainService(): string {
 export function hasKeychainItem({ keychainService }: { keychainService: string }): boolean {
   const { status } = spawnSync(SECURITY_PROGRAM, ['find-generic-password', '-s', keychainService], { stdio: 'ignore' });
   return status !== KEYCHAIN_ITEM_NOT_FOUND_STATUS;
+}
+
+export function readKeychainSecret({ keychainService }: { keychainService: string }): string {
+  const { stdout } = spawnSync(SECURITY_PROGRAM, ['find-generic-password', '-s', keychainService, '-w'], { encoding: 'utf8' });
+  return stdout.trim();
 }
 
 export function deleteKeychainItems({ keychainService }: { keychainService: string }): void {

@@ -1,11 +1,11 @@
-import { type DuplicateRecordGroup, type DuplicateSourceGroup, Tool, type IntakeDuplicateReport } from '@akasha/core';
+import { type DuplicateRecordGroup, type DuplicateSourceGroup, Tool, type IntakeDuplicateReport, boxScopeOf } from '@akasha/core';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { INTAKE_DUPLICATE_DEFAULT_LIMIT, INTAKE_DUPLICATE_MAX_LIMIT } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { simpleResult } from './envelope';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 
 function sourceMembersOf({ groups }: { groups: DuplicateSourceGroup[] }): number {
   return groups.reduce((total, group) => total + group.sourceIds.length, 0);
@@ -37,7 +37,7 @@ export function registerOwnerIntakeTools({ server, context }: { server: ToolServ
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const report = await context.intakeDuplicates.report({ scope: context.scope, limit });
+      const report = await context.intakeDuplicates.report({ boxScope: boxScopeOf({ scope: context.scope }), limit });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,

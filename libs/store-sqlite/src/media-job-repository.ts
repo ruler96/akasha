@@ -19,6 +19,7 @@ import {
   type SqlStatement,
   type UnsupportedMediaJob,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import {
   finishMediaJobStatement,
   holdMediaJobStatement,
@@ -31,7 +32,6 @@ import {
   retryMediaJobStatement,
 } from './media-job-statements';
 import { sqlWriteOperation } from './unit-of-work';
-import { jsonInSql } from './json-in-sql';
 
 const MISSING_COUNT_MESSAGE = 'Media job count missing';
 

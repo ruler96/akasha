@@ -15,7 +15,7 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner, type TestOwner } from './owners';
 import { EDGE_BACKLOG_MAX_LIMIT } from '../src/constants';
 

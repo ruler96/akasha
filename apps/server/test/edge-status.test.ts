@@ -16,7 +16,7 @@ import { sqlEdgeJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { edgeExtractionStatusOf } from '../src/edge-status';
 import { EdgeExtractorState, EdgeSpendLimit } from '../src/enums';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
 
 const SOURCE_ID = 'source-status';
