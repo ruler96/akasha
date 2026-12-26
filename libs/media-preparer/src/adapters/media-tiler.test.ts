@@ -3,7 +3,7 @@ import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandOutcome, CommandRunner } from '@akasha/core';
 import { MediaMime, tileBandsOf } from '@akasha/core';
 import { magickImageConverter } from './image-converters';
-import { createMediaTiler } from '../test/adapters/preparation-fixtures';
+import { createMediaTiler } from '../../test/adapters/preparation-fixtures';
 
 const WIDTH = 2000;
 const HEIGHT = 1000;
