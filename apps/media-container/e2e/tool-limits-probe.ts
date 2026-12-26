@@ -1,6 +1,6 @@
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock } from '@akasha/core';
-import { commandRunnerOf, createMediaPreparer, invoke, MediaTool, PDF_FIRST_PAGE } from '@akasha/media-preparer';
+import { commandRunnerOf, invoke, MediaTool, PDF_FIRST_PAGE, mediaPreparerOf, toolboxFactoryOf } from '@akasha/media-preparer';
 import { imageConverterOf } from '../src/adapters/image-converter';
 import { join } from 'node:path';
 import {
@@ -19,9 +19,8 @@ const fileSystem = nodeFileSystemOf();
 runToolLimitsProbe({
   clock: systemClock,
   probeRunner,
-  prepare: createMediaPreparer({
-    run: preparationRunner,
-    imageConverter: imageConverterOf({ run: preparationRunner }),
+  prepare: mediaPreparerOf({
+    toolboxOf: toolboxFactoryOf({ run: preparationRunner, imageConverter: imageConverterOf({ run: preparationRunner }) }),
     textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
   }),
   invokeSyntheticFfmpeg: () => invoke({ run: preparationRunner, tool: MediaTool.Ffmpeg, label: 'synthetic', args: RAW_VIDEO_ARGS }),

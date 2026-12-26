@@ -1,0 +1,17 @@
+export const FFPROBE_FLAGS = ['-v', 'error'];
+export const LOCAL_PROTOCOL_FLAGS = ['-protocol_whitelist', 'file'];
+export const VIDEO_DURATION_PROBE_ENTRY = 'stream=duration';
+export const STREAM_PROBE_ENTRY = 'stream=index';
+export const CSV_VALUE_ONLY = 'csv=p=0';
+export const GIF_FRAME_COUNT_PROBE_ENTRY = 'stream=nb_read_frames';
+export const VIDEO_STREAM_SELECTOR = 'v';
+export const SPEECH_CHUNK_SECONDS = 10 * 60;
+export const SPEECH_SAMPLE_RATE = 16_000;
+export const SPEECH_BITRATE = '32k';
+export const SPEECH_CHANNELS = 1;
+export const SPEECH_CHUNK_NAME_PATTERN = 'speech-%03d.mp3';
+export const PDF_RENDER_DPI = 150;
+export const PDF_TEXT_ENCODING = 'UTF-8';
+export const PDF_SINGLE_FILE_FLAG = '-singlefile';
+export const KEYFRAME_MAX_WIDTH = 1280;
+export const KEYFRAME_QUALITY = 4;
