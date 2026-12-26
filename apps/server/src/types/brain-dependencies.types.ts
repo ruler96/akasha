@@ -28,6 +28,7 @@ import {
   type NotImportedRepository,
   type Pause,
   type Random,
+  type RecordDigestPort,
   type RoleReadModel,
   type SpendCap,
   type SpendLedger,
@@ -66,6 +67,7 @@ export type BrainDependencies = {
   clock: Clock;
   exposeSqlErrorCause: () => boolean;
   random: Random;
+  digest: RecordDigestPort;
   pause: Pause;
   sourceVerifier: Verifier;
   boxRepository: BoxRepository;

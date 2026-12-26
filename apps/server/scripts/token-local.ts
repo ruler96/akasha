@@ -3,7 +3,7 @@ import { issueLocalTokenOf } from './token-local-command';
 import { httpFetchOf, passkeyAuthenticatorFactoryOf, systemRandomOf } from './adapters/node-adapters';
 import { systemClockOf } from './adapters/system-clock-adapter';
 import { serverDatabaseOf, serverLocalOwnerRepositoryOf } from './adapters/server-tooling';
-import { serverRecordDigest } from '../src/sha256-hex';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 
 const TOKEN_FAILED_MESSAGE = 'Token issue failed';
 const JSON_INDENT = 2;

@@ -1,5 +1,6 @@
 import type { ConnectionBoxSelection } from './types/connection-boxes.types';
 import { AgentRole } from './contract';
+import type { GrantSelection } from './types/connection-boxes.types';
 import { ALL_BOXES_OPTION, OWNER_ALL_BOXES_OPTION } from './prompts/connection-box.prompt';
 
 export enum ConnectionBoxMode {
@@ -37,4 +38,21 @@ export function allowedBoxesOf({ selection }: { selection: ConnectionBoxSelectio
 export function connectionBoxStateOf({ selection }: { selection: ConnectionBoxSelection | null }): ConnectionBoxState {
   if (selection === null) return ConnectionBoxState.Unanswered;
   return STATE_OF_MODE[selection.mode];
+}
+
+export function selectionOfGrant({
+  selections,
+  grantId,
+}: {
+  selections: GrantSelection[];
+  grantId: string;
+}): ConnectionBoxSelection | null {
+  const found = selections.find((candidate) => candidate.grantId === grantId);
+  if (found === undefined) return null;
+  return found.selection;
+}
+
+export function boxesOfSelection({ selection }: { selection: ConnectionBoxSelection | null }): string[] {
+  if (selection === null) return [];
+  return selection.boxes;
 }

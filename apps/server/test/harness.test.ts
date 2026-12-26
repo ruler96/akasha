@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { withinBudget } from '../src/budget';
 import { PromptName } from '../src/harness-enums';
 import { callProtocol, callTool, obtainToken, readProtocolBody, toolContent, type ProtocolResponse } from './client';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 
 type Brief = {
@@ -245,10 +245,9 @@ describe('status', () => {
     const token = await tokenOf({ role: AgentRole.Mentor });
     await callTool({ token, name: Tool.Brief, args: {} });
     await callTool({ token, name: Tool.Status, args: {} });
-    const rows = await queryBrain({
+    const rows = await withBrainPorts({
       owner: primaryOwner(),
-      sql: 'SELECT tool, count FROM read_audit WHERE tool IN (?, ?) AND role = ? ORDER BY id',
-      params: [Tool.Brief, Tool.Status, AgentRole.Mentor],
+      work: ({ inspection }) => inspection.readAuditRows({ tools: [Tool.Brief, Tool.Status], role: AgentRole.Mentor }),
     });
     expect(rows.map((row) => row.tool)).toEqual(expect.arrayContaining([Tool.Brief, Tool.Status]));
     expect(Object.keys(rows[0] ?? {}).sort()).toEqual(['count', 'tool']);

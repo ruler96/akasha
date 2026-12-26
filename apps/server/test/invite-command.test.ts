@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { describe, expect, it } from 'vitest';
 import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
 import { INVITE_TOKEN_PATTERN, generateInviteToken, hashInviteToken } from '../src/invite-token';
@@ -27,7 +28,9 @@ describe('invite token', () => {
   });
 
   it('is stored as the SHA-256 hex digest of the token', async () => {
-    expect(await hashInviteToken({ token: 'abc' })).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    expect(await hashInviteToken({ digest: fakeRecordDigest, token: 'abc' })).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
   });
 });
 
@@ -65,6 +68,7 @@ async function recordsOf({ args }: { args: string[] }): Promise<{ records: Invit
     inviteRepositoryOf: () => ({ insertInvite: async ({ invite }) => void records.push(invite) }),
     random: testRandom,
     clock: { now: () => CREATED_AT.getTime() },
+    digest: fakeRecordDigest,
   });
   return { records, link };
 }
@@ -100,7 +104,7 @@ describe('invite record', () => {
     const { records, link } = await recordsOf({ args: ['--label', 'Mom'] });
     const token = link.slice(link.indexOf(INVITE_ROUTE_PREFIX) + INVITE_ROUTE_PREFIX.length);
     expect(INVITE_TOKEN_PATTERN.test(token)).toBe(true);
-    expect(records).toEqual([expect.objectContaining({ tokenHash: await hashInviteToken({ token }) })]);
+    expect(records).toEqual([expect.objectContaining({ tokenHash: await hashInviteToken({ digest: fakeRecordDigest, token }) })]);
     expect(JSON.stringify(records)).not.toContain(token);
   });
 });
@@ -127,6 +131,7 @@ describe('invite creation', () => {
       },
       random: testRandom,
       clock: { now: () => CREATED_AT.getTime() },
+      digest: fakeRecordDigest,
     });
     expect(link.startsWith('http://localhost:8787')).toBe(true);
     expect(targets).toEqual([{ isRemote: false, persistTo: null }]);

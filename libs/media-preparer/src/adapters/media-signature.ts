@@ -8,7 +8,7 @@ import {
   TRANSPORT_PACKETS_CHECKED,
   VIDEO_MIME_PREFIX,
 } from '../constants';
-import { MediaToolFailedError } from './media-tool';
+import { MediaToolFailedError } from '../media-preparer-port';
 
 enum MediaFamily {
   Png = 'png',

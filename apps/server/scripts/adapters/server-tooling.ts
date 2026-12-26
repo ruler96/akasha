@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { InviteRepository, LocalOwnerRepository, SqlDatabase, SqlParameter, SqlStatement } from '@akasha/core';
 import { sqlInviteRepository, sqlLocalOwnerRepository } from '@akasha/store-sqlite';
-import { type ServerConfiguration, type ServerDatabase } from '../types/script-ports.types';
+import { type ServerConfigurationReader, type ServerDatabase } from '../types/script-ports.types';
 
 const PARAMETER_PLACEHOLDER = '?';
 const CONFIGURATION_PATH = 'wrangler.toml';
@@ -35,7 +35,7 @@ export function serverDatabaseOf(): ServerDatabase {
   };
 }
 
-export function serverConfigurationOf(): ServerConfiguration {
+export function serverConfigurationOf(): ServerConfigurationReader {
   return { readText: () => readFileSync(CONFIGURATION_PATH, 'utf8') };
 }
 

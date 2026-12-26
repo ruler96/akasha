@@ -1,12 +1,12 @@
 import { AgentRole, Domain, MediaType, MoveOutcome, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
+import { SourceDependentTable } from './enums';
 import { callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
 
 type Result = { requested: string; outcome: MoveOutcome; sourceId: string | null; reason: string | null };
 type Moved = { toBox: string; results: Result[] };
-type Row = Record<string, unknown>;
 
 const WORK_BOX = 'work-personal';
 const VAULT = { slug: 'work-vault', name: 'Work vault', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: true };
@@ -43,8 +43,8 @@ async function ownerToken(): Promise<string> {
   return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner })).access_token;
 }
 
-function rowsOf({ sql, params = [] }: { sql: string; params?: (string | number)[] }): Promise<Row[]> {
-  return queryBrain({ owner: primaryOwner(), sql, params });
+function inspectBrain<Result>(work: (ports: BrainTestPorts) => Promise<Result>): Promise<Result> {
+  return withBrainPorts({ owner: primaryOwner(), work });
 }
 
 async function createBox({ token, box }: { token: string; box: Record<string, unknown> }): Promise<void> {
@@ -65,23 +65,14 @@ async function move({ token, args }: { token: string; args: Record<string, unkno
 }
 
 async function boxOf({ sourceId }: { sourceId: string }): Promise<string> {
-  const [row] = await rowsOf({
-    sql: 'SELECT b.slug AS slug FROM sources s JOIN boxes b ON b.id = s.box_id WHERE s.id = ?',
-    params: [sourceId],
-  });
-  return String(row?.slug);
+  return inspectBrain(({ sources }) => sources.boxSlugOfSource({ sourceId }));
 }
 
 async function seed({ token }: { token: string }): Promise<Record<string, string>> {
   await createBox({ token, box: VAULT });
-  await withBrain({
-    owner: primaryOwner(),
-    work: (database) =>
-      database.run({
-        sql: 'INSERT INTO media (sha256, mime, size, uploaded_at) VALUES (?, ?, ?, ?)',
-        params: [SHA, 'image/png', 1, '2020-01-01T00:00:00.000Z'],
-      }),
-  });
+  await inspectBrain(({ media }) =>
+    media.insertMedia({ media: { sha256: SHA, mime: 'image/png', size: 1, uploadedAt: '2020-01-01T00:00:00.000Z' } }),
+  );
   return importItems({
     token,
     items: [
@@ -114,28 +105,21 @@ describe('move_sources', () => {
     const token = await ownerToken();
     const ids = await seed({ token });
     const sourceId = ids.moving as string;
-    const [vault] = await rowsOf({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [VAULT.slug] });
-    const vaultId = Number(vault?.id);
-    const entitiesBefore = await rowsOf({ sql: 'SELECT entity_id AS id, name FROM entity_names ORDER BY entity_id, box_id' });
+    const vaultId = await inspectBrain(({ moves }) => moves.boxIdOf({ slug: VAULT.slug }));
+    const entitiesBefore = await inspectBrain(({ moves }) => moves.entityNameRows());
     const result = await move({ token, args: { sourceIds: [sourceId], toBox: VAULT.slug } });
     expect(result.results).toEqual([{ requested: sourceId, outcome: MoveOutcome.Moved, sourceId, reason: null }]);
     expect(await boxOf({ sourceId })).toBe(VAULT.slug);
     expect(await boxOf({ sourceId: ids.staying as string })).toBe(WORK_BOX);
-    const tables = ['facts_unified', 'edges_unified', 'evidence_unified', 'enrichment_queue', 'search_index'];
-    for (const table of tables) {
-      const rows = await rowsOf({
-        sql: `SELECT DISTINCT box_id AS boxId, domain, sensitivity FROM ${table} WHERE source_id = ?`,
-        params: [sourceId],
-      });
+    for (const table of Object.values(SourceDependentTable)) {
+      const rows = await inspectBrain(({ moves }) => moves.dependentBoxRows({ table, sourceId }));
       expect(rows, table).toEqual([{ boxId: vaultId, domain: VAULT.domain, sensitivity: VAULT.sensitivity }]);
     }
-    expect(await rowsOf({ sql: 'SELECT sha256 FROM source_media WHERE source_id = ?', params: [sourceId] })).toEqual([{ sha256: SHA }]);
-    expect(
-      await rowsOf({ sql: 'SELECT verified_at IS NOT NULL AS verified FROM source_verification WHERE source_id = ?', params: [sourceId] }),
-    ).toEqual([{ verified: 1 }]);
-    const entitiesAfter = await rowsOf({
-      sql: 'SELECT entity_id AS id, name, box_id AS boxId FROM entity_names ORDER BY entity_id, box_id',
-    });
+    const linkedMedia = await inspectBrain(({ media }) => media.sourceMediaRows());
+    expect(linkedMedia.filter((link) => link.sourceId === sourceId).map(({ sha256 }) => ({ sha256 }))).toEqual([{ sha256: SHA }]);
+    const verification = await inspectBrain(({ sources }) => sources.verificationOf({ sourceId }));
+    expect(verification?.verifiedAt).not.toBeNull();
+    const entitiesAfter = await inspectBrain(({ moves }) => moves.entityNameRows());
     const bruno = entitiesAfter.find((entity) => entity.name === 'Bruno Lima');
     expect(bruno).toMatchObject({ id: entitiesBefore.find((entity) => entity.name === 'Bruno Lima')?.id, boxId: vaultId });
     const anaRows = entitiesAfter.filter((entity) => entity.name === 'Ana Souza');
@@ -143,23 +127,14 @@ describe('move_sources', () => {
       [vaultId, Number(anaRows.find((entity) => entity.boxId !== vaultId)?.boxId)].sort(),
     );
     expect(anaRows).toHaveLength(2);
-    const stayingFact = await rowsOf({
-      sql: 'SELECT e.box_id AS boxId FROM facts_unified f JOIN entity_names e ON e.entity_id = f.subject_entity_id AND e.box_id = f.box_id WHERE f.source_id = ?',
-      params: [ids.staying as string],
-    });
-    expect(stayingFact).toEqual([{ boxId: Number(anaRows.find((entity) => entity.boxId !== vaultId)?.boxId) }]);
-    const movedFacts = await rowsOf({
-      sql: 'SELECT e.box_id AS boxId FROM facts_unified f JOIN entity_names e ON e.entity_id = f.subject_entity_id AND e.box_id = f.box_id WHERE f.source_id = ?',
-      params: [sourceId],
-    });
-    expect(movedFacts).toEqual([{ boxId: vaultId }]);
-    const edge = await rowsOf({
-      sql: 'SELECT a.box_id AS fromBox, b.box_id AS toBox FROM edges_unified e JOIN entity_names a ON a.entity_id = e.from_entity_id AND a.box_id = e.box_id JOIN entity_names b ON b.entity_id = e.to_entity_id AND b.box_id = e.box_id WHERE e.source_id = ?',
-      params: [sourceId],
-    });
+    const stayingFact = await inspectBrain(({ moves }) => moves.factSubjectBoxIds({ sourceId: ids.staying as string }));
+    expect(stayingFact).toEqual([Number(anaRows.find((entity) => entity.boxId !== vaultId)?.boxId)]);
+    const movedFacts = await inspectBrain(({ moves }) => moves.factSubjectBoxIds({ sourceId }));
+    expect(movedFacts).toEqual([vaultId]);
+    const edge = await inspectBrain(({ moves }) => moves.edgeEndpointBoxes({ sourceId }));
     expect(edge).toEqual([{ fromBox: vaultId, toBox: vaultId }]);
-    expect(await rowsOf({ sql: 'PRAGMA foreign_key_check' })).toEqual([]);
-    expect(await rowsOf({ sql: "SELECT actor, detail FROM audit WHERE action = 'move_sources'" })).toEqual([
+    expect(await inspectBrain(({ moves }) => moves.foreignKeyViolations())).toBe(0);
+    expect(await inspectBrain(({ audit }) => audit.auditEntries({ action: 'move_sources' }))).toEqual([
       { actor: 'owner', detail: `moved from ${WORK_BOX} to ${VAULT.slug}` },
     ]);
   });
@@ -170,19 +145,17 @@ describe('move_sources', () => {
     await move({ token, args: { externalReferences: ['moving'], toBox: VAULT.slug } });
     const back = await move({ token, args: { externalReferences: ['moving'], toBox: WORK_BOX } });
     expect(back.results[0]).toMatchObject({ outcome: MoveOutcome.Moved });
-    const audits = await rowsOf({ sql: "SELECT detail FROM audit WHERE action = 'move_sources' ORDER BY id" });
+    const audits = await inspectBrain(({ audit }) => audit.auditEntries({ action: 'move_sources' }));
     expect(audits.map((row) => row.detail)).toEqual([
       `moved from ${WORK_BOX} to ${VAULT.slug}`,
       `moved from ${VAULT.slug} to ${WORK_BOX}; lowered protection`,
     ]);
-    const names = await rowsOf({
-      sql: "SELECT name, COUNT(*) AS total FROM entity_names WHERE name IN ('Ana Souza', 'Bruno Lima') GROUP BY name ORDER BY name",
-    });
+    const names = await inspectBrain(({ moves }) => moves.entityNameTotals({ names: ['Ana Souza', 'Bruno Lima'] }));
     expect(names).toEqual([
       { name: 'Ana Souza', total: 1 },
       { name: 'Bruno Lima', total: 1 },
     ]);
-    expect(await rowsOf({ sql: 'PRAGMA foreign_key_check' })).toEqual([]);
+    expect(await inspectBrain(({ moves }) => moves.foreignKeyViolations())).toBe(0);
   });
 
   it('moves a superseded version together with the current one', async () => {
@@ -193,12 +166,7 @@ describe('move_sources', () => {
       items: [itemOf({ reference: 'moving', overrides: { text: 'Quarterly planning notes, revised' } })],
     });
     await move({ token, args: { sourceIds: [revised.moving as string], toBox: VAULT.slug } });
-    expect(
-      await rowsOf({
-        sql: 'SELECT COUNT(*) AS total FROM sources s JOIN boxes b ON b.id = s.box_id WHERE b.slug = ?',
-        params: [VAULT.slug],
-      }),
-    ).toEqual([{ total: 2 }]);
+    expect(await inspectBrain(({ moves }) => moves.countSourcesInBox({ boxSlug: VAULT.slug }))).toBe(2);
   });
 
   it('answers per item: unchanged, not found, ambiguous and collisions', async () => {
@@ -229,7 +197,7 @@ describe('move_sources', () => {
     const collision = await move({ token, args: { externalReferences: ['twin'], toBox: VAULT.slug } });
     expect(collision.results[0]).toMatchObject({ outcome: MoveOutcome.Error });
     expect(collision.results[0]?.reason).toContain('already holds');
-    expect(await rowsOf({ sql: "SELECT COUNT(*) AS total FROM audit WHERE action = 'move_sources'" })).toEqual([{ total: 0 }]);
+    expect(await inspectBrain(({ audit }) => audit.auditEntries({ action: 'move_sources' }))).toEqual([]);
   });
 
   it('refuses a missing or archived target and an empty selection', async () => {
