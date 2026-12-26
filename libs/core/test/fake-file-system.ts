@@ -104,6 +104,10 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
 
   return {
     readText: async ({ path }) => DECODER.decode(requireFile({ files, path }).bytes),
+    readTextIfPresent: async ({ path }) => {
+      const file = files.get(path);
+      return file === undefined ? null : DECODER.decode(file.bytes);
+    },
     readBytes: async ({ path }) => Uint8Array.from(requireFile({ files, path }).bytes),
     readRange: async ({ path, offset, length }) => Uint8Array.from(requireFile({ files, path }).bytes.subarray(offset, offset + length)),
     linesOf: ({ path }) => linesOfText({ text: DECODER.decode(requireFile({ files, path }).bytes) }),
@@ -112,6 +116,11 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
       if (file !== undefined) return { size: file.bytes.length, modifiedMilliseconds: file.modifiedMilliseconds, mode: file.mode };
       requireDirectory({ directories, path });
       return { size: 0, modifiedMilliseconds: clock(), mode: DIRECTORY_MODE };
+    },
+    statIfPresent: async ({ path }) => {
+      const file = files.get(path);
+      if (file === undefined) return null;
+      return { size: file.bytes.length, modifiedMilliseconds: file.modifiedMilliseconds, mode: file.mode };
     },
     realPathOf: async ({ path }) => path,
     existsOf: async ({ path }) => files.has(path) || directories.has(path),
@@ -123,6 +132,12 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
     },
     setModifiedTime: async ({ path, at }) => {
       files.set(path, { ...requireFile({ files, path }), modifiedMilliseconds: at.getTime() });
+    },
+    setModifiedTimeIfPresent: async ({ path, at }) => {
+      const file = files.get(path);
+      if (file === undefined) return false;
+      files.set(path, { ...file, modifiedMilliseconds: at.getTime() });
+      return true;
     },
     makeDirectory: async ({ path }) => {
       addDirectoryWithParents({ directories, path });
@@ -137,6 +152,10 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
     temporaryParent: () => TEMPORARY_PARENT,
     listNames: async ({ path }) => {
       requireDirectory({ directories, path });
+      return childrenOf({ path }).map((entry) => baseNameOf({ path: entry }));
+    },
+    listNamesIfPresent: async ({ path }) => {
+      if (!directories.has(path)) return null;
       return childrenOf({ path }).map((entry) => baseNameOf({ path: entry }));
     },
     entriesOf: async ({ path }): Promise<FileEntry[]> => {

@@ -129,7 +129,7 @@
     "file": "tools/cli/src/adapters/session-log-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/cli/src/watch-launchd.test.ts",
