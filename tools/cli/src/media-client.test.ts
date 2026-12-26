@@ -1,5 +1,5 @@
 import type { Fetcher } from '@akasha/client';
-import { cliFetcherPortsOf } from './cli-wiring';
+import { timedProviderFetcherOf } from '../test/timed-provider-fetcher';
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -88,13 +88,13 @@ function limitedServer({ media }: { media: Record<string, string> }) {
   }
   return {
     state,
-    fetcher: cliFetcherPortsOf({
+    fetcher: timedProviderFetcherOf({
       clock: systemClock.now,
       jitter: () => 0,
       fetcher,
       pause,
       timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
-    }).fetcher,
+    }),
   };
 }
 
