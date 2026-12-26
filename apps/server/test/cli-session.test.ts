@@ -1,11 +1,10 @@
-import { testWorker } from './adapters/test-worker';
-import { type Fetcher, oauthClientOf } from '@akasha/client';
+import type { Fetcher } from '@akasha/client';
 import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
 import { authorizedSession } from '../../../tools/cli/src/session';
 import type { SessionLock } from '@akasha/core';
-import { nextClientAddress, obtainToken, ORIGIN_ADDRESS, refreshToken } from './client';
+import { fetchFromNewAddress, obtainToken, ORIGIN_ADDRESS, refreshToken, workerOauthClientOf } from './client';
 import { primaryOwner } from './owners';
 
 const HOST = 'localhost:8787';
@@ -13,9 +12,8 @@ const passThroughLock: SessionLock = { run: (work) => work({ waitedMilliseconds:
 
 const workerFetcher: Fetcher = (input, init) => {
   const headers = new Headers(init?.headers);
-  headers.set('cf-connecting-ip', nextClientAddress());
   headers.set('host', HOST);
-  return testWorker.fetch(String(input), { ...init, headers });
+  return fetchFromNewAddress({ url: String(input), init: { ...init, headers } });
 };
 
 describe('CLI session against the worker', () => {
@@ -28,7 +26,7 @@ describe('CLI session against the worker', () => {
       credentials,
       keychain,
       lock: passThroughLock,
-      oauthClient: oauthClientOf(),
+      oauthClient: workerOauthClientOf(),
       fetcher: workerFetcher,
       clock: () => 0,
     });

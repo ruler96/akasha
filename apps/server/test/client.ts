@@ -4,6 +4,7 @@ import { testEnvironment, testWorker } from './adapters/test-worker';
 import {
   defaultBoxSlug,
   MediaType,
+  type OAuthClientPort,
   type OAuthProviderPort,
   Tool,
   type AgentRole,
@@ -12,6 +13,7 @@ import {
   type SearchSource,
   type Sensitivity,
 } from '@akasha/core';
+import { oauthClientOf } from '@akasha/client';
 import type { PasskeyRequestOptions } from '@akasha/software-authenticator/types';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { oauthServerOf } from '../src/adapters/oauth-adapter';
@@ -132,8 +134,14 @@ export function nextClientAddress(): string {
   return `203.0.${Math.floor(addressCounter / ADDRESS_BLOCK_SIZE) % ADDRESS_BLOCK_SIZE}.${addressCounter % ADDRESS_BLOCK_SIZE}`;
 }
 
+export function workerOauthClientOf(): OAuthClientPort {
+  return oauthClientOf();
+}
+
 export function fetchFromNewAddress({ url, init = {} }: { url: string; init?: RequestInit }): Promise<Response> {
-  return testWorker.fetch(url, { ...init, headers: { ...init.headers, 'cf-connecting-ip': nextClientAddress() } });
+  const headers = new Headers(init.headers);
+  headers.set('cf-connecting-ip', nextClientAddress());
+  return testWorker.fetch(url, { ...init, headers });
 }
 
 export function browserHeaders({ origin }: { origin: string }): Record<string, string> {

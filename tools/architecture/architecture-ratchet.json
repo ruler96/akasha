@@ -138,12 +138,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "adapter-barrel-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/cutover-rehearse-report.test.ts",
     "rule": "database-access",
     "owner": "T",
