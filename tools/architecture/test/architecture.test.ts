@@ -110,6 +110,18 @@ describe('deep import adapters only rule', () => {
     expect(deepImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] })).toEqual([]);
   });
 
+  it('allows a composition root to import a factory file of a package adapters subpath', () => {
+    const text = "import { oauthClientOf } from '@akasha/client/adapters/oauth-client';";
+    expect(
+      deepImportViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: ['tools/cli/src/cli-wiring.ts'] }),
+    ).toEqual([]);
+  });
+
+  it('flags a factory file of a package adapters subpath from tool business code', () => {
+    const text = "import { oauthClientOf } from '@akasha/client/adapters/oauth-client';";
+    expect(deepImportViolationsOf({ file: 'tools/cli/src/business.ts', text, compositionRoots: [] }).length).toBe(1);
+  });
+
   it('flags the adapters subpath of a package from tool business code', () => {
     expect(deepImportViolationsOf({ file: 'tools/cli/src/business.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] }).length).toBe(1);
   });
@@ -1144,8 +1156,8 @@ describe('composition root factories', () => {
   const FACTORY_WIRING = 'export function cliOauthPortsOf() { return { oauthClient: oauthClientOf() }; }';
   const COMPOSITION_ROOTS = ['tools/cli/src/cli-wiring.ts'];
 
-  it('counts a factory imported from a package adapters subpath as an adapter call', () => {
-    const text = `import { oauthClientOf } from '@akasha/client/adapters';
+  it('counts a factory file of a package adapters subpath as an adapter call', () => {
+    const text = `import { oauthClientOf } from '@akasha/client/adapters/oauth-client';
 ${FACTORY_WIRING}`;
     expect(rootContentViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: COMPOSITION_ROOTS })).toEqual([]);
   });

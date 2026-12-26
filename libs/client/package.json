@@ -6,7 +6,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./adapters": "./src/adapters/client-adapters.ts"
+    "./adapters": "./src/adapters/brain-connection-adapter.ts",
+    "./adapters/*": "./src/adapters/*.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -383,7 +383,8 @@ function isAllowedDeepImport({
 }): boolean {
   const subpath = workspaceSubpathOf({ specifier });
   if (subpath === TEST_SUPPORT_SUBPATH) return TEST_PATTERN.test(file);
-  return subpath === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
+  const isAdaptersSubpath = subpath === ADAPTERS_SUBPATH || subpath.startsWith(`${ADAPTERS_SUBPATH}/`);
+  return isAdaptersSubpath && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
 }
 
 const SCRIPT_RUNNER_TARGET_PATTERN = /(?:tsx|esbuild|bun build)\s+(\S+\.ts)(?=\s|$)/g;
@@ -1831,7 +1832,7 @@ function isWiringClass({ declaration, sourceFile }: { declaration: ts.ClassDecla
 }
 
 const ADAPTER_IMPORT_PREFIX = '.';
-const PACKAGE_ADAPTERS_SUBPATH_PATTERN = /^@[^/]+\/[^/]+\/adapters$/;
+const PACKAGE_ADAPTERS_SUBPATH_PATTERN = /^@[^/]+\/[^/]+\/adapters(\/[^/]+)?$/;
 
 function isAdapterFolderPath({ file, specifier }: { file: string; specifier: string }): boolean {
   if (PACKAGE_ADAPTERS_SUBPATH_PATTERN.test(specifier)) return true;
