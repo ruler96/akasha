@@ -8,7 +8,7 @@ import {
   REDIRECT_STATUS_MINIMUM,
   SERVER_ERROR_STATUS_MINIMUM,
 } from '@akasha/core';
-import { JEV_KEY_REJECTED_STATUS_CODES } from '../constants';
+import { JEV_KEY_REJECTED_STATUS_CODES } from './constants';
 import { JevResponseOversizedError, TypeSafeStatusError } from './typesafe';
 
 export function failureKindOfStatus({ status }: { status: number }): ProviderFailureKind {

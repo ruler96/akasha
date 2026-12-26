@@ -50,7 +50,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 ## Trust boundaries
 
 1. **Internet to Worker.** Every POST that changes state needs `Origin` equal to `PUBLIC_ORIGIN`, a JSON body and a rate limit slot for the client address (client registration has its own limiter, and `GET /authorize` shares the authorize limiter); every body must declare a length within its cap (16 KiB, 1 MiB on `/mcp`) and is read through a size-capped stream; media uploads under `/mcp/media` are streamed with a declared length, up to 100 MiB in one request and 5 GiB in parts. The token endpoint refuses a refresh token that was already used and, when the token was one the grant issued, revokes its grant. `/mcp` has a per-owner limiter. HTML answers carry a nonce-based CSP, `Referrer-Policy: no-referrer`, `nosniff` and `no-store` (`nosniff` and `no-referrer` also on `/mcp`, `/register` and `/token`); invite tokens live in URLs and never leave in a referrer.
-2. **Worker to owner.** The owner id enters only through the passkey sign-in (credential to owner in D1) or an invite redemption. After that it travels inside the OAuth token props. `brain-routing.ts` is the single module that turns it into an object stub, and it re-checks the owner row and suspension on every call. A static test fails if any other source file names the binding or `idFromName`.
+2. **Worker to owner.** The owner id enters only through the passkey sign-in (credential to owner in D1) or an invite redemption. After that it travels inside the OAuth token props. `adapters/object-stubs-adapter.ts` is the single module that turns it into an object stub (`brain-routing.ts` re-checks the owner row and suspension on every call and asks the adapter for the stub). A static test fails if any file other than that adapter, `adapters/environment.ts` (which reads the binding) and the environment declarations names the binding, and if any file other than the adapter calls `idFromName`.
 3. **Owner to role.** The role is chosen at sign-in and fixed in the token; an app whose redirect URI is neither in `TRUSTED_REDIRECT_URIS` nor a loopback address is approved only after the person types its host. The object builds its tool server for that role; the policy functions in `@akasha/core` limit domains and the sensitivity ceiling. A client cannot widen it. Only the owner role also receives an `AccountCapability`, built in `brain-routing.ts` from the verified props, behind the owner-only tools (connections, passkeys, merge, `forget`, `correct_fact`, `review_fact`, boxes, import, export, restore, media, verification and move). Inside one owner, data is split into boxes ([ADR 0008](adr/0008-boxes-and-relationships-inside-one-owner.md)): every query is limited to the boxes visible to the role and the grant box set, and a box can be restricted so that only a grant that names it, and the owner, can read it.
 4. **Brain to outside.** One service outside the owner's Cloudflare account: the Jev verifier (TypeSafe), called only when `TYPESAFE_API_KEY` is set, with the first 90,000 characters of the text of a `remember` (always), of an imported item that sets `verify: true`, or of a source named in `verify_sources`; its answer only flags and never changes data. Inside the account, the Worker calls Workers AI (extraction and embeddings) and the media container.
 5. **Operator.** The operator creates invites with `wrangler d1 execute` from a machine with Cloudflare access. There is no admin HTTP surface.
@@ -75,7 +75,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | `EXPOSE_SQL_ERROR_CAUSE` | var | test only: when set to the enabled value the storage errors carry the SQL cause; no wrangler configuration, local, production or e2e, sets it |
 | `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |
 | `OAUTH_KV` | KV | OAuth state (library-owned) |
-| `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
+| `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/adapters/object-stubs-adapter.ts`, read through `src/adapters/environment.ts` |
 | `MEDIA` | R2 bucket `akasha-media` | owner media at `owners/<ownerId>/media/<sha256>`, served only at `/mcp/media/<sha256>` to the owner |
 | `MEDIA_PREPARER` | Durable Object `MediaPreparationDurableContainer` | the media container that prepares one original per instance |
 | `AI` | Workers AI | extraction and embeddings |
@@ -85,24 +85,24 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 ## Limits
 
 <!-- generated:limits -->
-| Limit                                       | Value              |
-| ------------------------------------------- | ------------------ |
-| Characters in one remembered text           | 200,000 characters |
-| Characters of a text the Jev verifier reads | 90,000 characters  |
-| Characters in a statement                   | 2,000 characters   |
-| Characters in a title                       | 300 characters     |
-| Items per import batch                      | 50 items           |
-| Size of one import batch                    | 768 KiB            |
-| Media files per import                      | 20 items           |
-| Sources per `verify_sources` call           | 20 items           |
-| Sources per `move_sources` call             | 50 items           |
-| Attachments per `attach_media` call         | 50 items           |
-| Records per `restore_records` batch         | 200 items          |
-| Text media file                             | 100 MiB            |
-| Document media file                         | 20 MiB             |
-| Image media file                            | 15 MiB             |
-| Audio media file                            | 25 MiB             |
-| Any media file                              | 100 MiB            |
+| Limit                                          | Value              |
+| ---------------------------------------------- | ------------------ |
+| Characters in one remembered text              | 200,000 characters |
+| Characters of a text the source verifier reads | 90,000 characters  |
+| Characters in a statement                      | 2,000 characters   |
+| Characters in a title                          | 300 characters     |
+| Items per import batch                         | 50 items           |
+| Size of one import batch                       | 768 KiB            |
+| Media files per import                         | 20 items           |
+| Sources per `verify_sources` call              | 20 items           |
+| Sources per `move_sources` call                | 50 items           |
+| Attachments per `attach_media` call            | 50 items           |
+| Records per `restore_records` batch            | 200 items          |
+| Text media file                                | 100 MiB            |
+| Document media file                            | 20 MiB             |
+| Image media file                               | 15 MiB             |
+| Audio media file                               | 25 MiB             |
+| Any media file                                 | 100 MiB            |
 <!-- /generated:limits -->
 
 ## Vendor code and adapters
@@ -120,7 +120,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | ------------------------------------ | ------------------------------------------------------------------------------ |
 | Worker entry, Durable Object subclass | `apps/server/src/index.ts`                                                     |
 | OAuth provider wiring and fetch routing | `apps/server/src/adapters/oauth-adapter.ts`
-| Owner to object routing (only place) | `apps/server/src/brain-routing.ts`                                             |
+| Owner to object stub (only place)    | `apps/server/src/adapters/object-stubs-adapter.ts`                             |
 | The Durable Object and its schema    | `apps/server/src/brain-core.ts`, `apps/server/src/adapters/durable-brain-store.ts`, `libs/store-sqlite/src/brain-schema.ts`, `apps/server/src/adapters/durable-sql-database.ts` |
 | Sign-in at `/authorize`              | `apps/server/src/authorization.ts`                                             |
 | Invites and registration             | `apps/server/src/invites.ts`, `invite-token.ts`                                |

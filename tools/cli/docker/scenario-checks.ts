@@ -1,4 +1,3 @@
-import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -30,7 +29,14 @@ import { PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import type { Outcome, Scenario, ScenarioContext } from '../src/types/scenario-checks.types';
 import { MEDIA_DIRECTORY } from '../src/constants';
-import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
+import {
+  DEFAULT_LOCALE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  OutputTextKey,
+  outputTemplateOf,
+  PORTUGUESE_LOCALE,
+  outputTextOf,
+} from '@akasha/core';
 
 const WORK_ROOT = '/work';
 const COMMAND_TIMEOUT_MILLISECONDS = 120_000;
@@ -86,11 +92,12 @@ function akasha({
   args: string[];
   environment?: NodeJS.ProcessEnv;
 }): Outcome {
-  const result = spawnSync('akasha', args, {
+  const result = context.processSpawner.runSync({
+    program: 'akasha',
+    args,
     env: environment,
-    encoding: 'utf8',
-    timeout: COMMAND_TIMEOUT_MILLISECONDS,
-    maxBuffer: MAX_OUTPUT_BYTES,
+    timeoutMilliseconds: COMMAND_TIMEOUT_MILLISECONDS,
+    maxBufferBytes: MAX_OUTPUT_BYTES,
   });
   return {
     status: result.status === null ? SIGNAL_STATUS : result.status,
@@ -767,13 +774,8 @@ function minimalPdf(): Buffer {
   return Buffer.from(`${header}${bodies.join('')}${xref}${trailer}`, 'latin1');
 }
 
-function ffmpeg({ args }: { args: string[] }): void {
-  const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(`ffmpeg failed: ${result.stderr}`);
-}
-
-function mediaFixtures({ directory }: { directory: string }): void {
-  ffmpeg({
+function mediaFixtures({ context, directory }: { context: ScenarioContext; directory: string }): void {
+  context.fixtureEncoder.encode({
     args: [
       '-f',
       'lavfi',
@@ -789,8 +791,10 @@ function mediaFixtures({ directory }: { directory: string }): void {
       join(directory, 'talk.mp4'),
     ],
   });
-  ffmpeg({ args: ['-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x120:rate=5', '-pix_fmt', 'yuv420p', join(directory, 'silent.mp4')] });
-  ffmpeg({ args: ['-f', 'lavfi', '-i', 'testsrc=size=64x64', '-frames:v', '1', join(directory, 'photo.tiff')] });
+  context.fixtureEncoder.encode({
+    args: ['-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x120:rate=5', '-pix_fmt', 'yuv420p', join(directory, 'silent.mp4')],
+  });
+  context.fixtureEncoder.encode({ args: ['-f', 'lavfi', '-i', 'testsrc=size=64x64', '-frames:v', '1', join(directory, 'photo.tiff')] });
   writeFileSync(join(directory, 'scanned.pdf'), minimalPdf());
   writeFileSync(join(directory, 'broken.mp4'), Buffer.from('not a video'));
   writeFileSync(join(directory, 'broken.heic'), Buffer.from('not a real heic'));
@@ -814,7 +818,7 @@ function presentScenario({
     group: ScenarioGroup.MediaPresent,
     run: async (context) => {
       const directory = workDirectory(name);
-      mediaFixtures({ directory });
+      mediaFixtures({ context, directory });
       const planPath = mediaPlanOf({ context, directory, path, mime, reference: name });
       const outcome = akasha({ context, args: ['import', '--plan', planPath] });
       return verdict({ condition: context.toolState === ToolState.Present && condition(outcome), detail, outcome });
@@ -828,7 +832,7 @@ function rerunScenario(): Scenario {
     group: ScenarioGroup.MediaPresent,
     run: async (context) => {
       const directory = workDirectory('rerun-video');
-      mediaFixtures({ directory });
+      mediaFixtures({ context, directory });
       const planPath = mediaPlanOf({ context, directory, path: 'talk.mp4', mime: 'video/mp4', reference: 'rerun-video' });
       akasha({ context, args: ['import', '--plan', planPath] });
       const outcome = akasha({ context, args: ['import', '--plan', planPath] });
@@ -915,7 +919,7 @@ function runInterrupted({
   isReached: (output: string) => boolean;
 }): Promise<{ signal: NodeJS.Signals | null; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn('akasha', args, { env: environment });
+    const child = context.processSpawner.start({ program: 'akasha', args, env: environment });
     let collected = '';
     const watch = context.repeat({
       milliseconds: INTERRUPT_POLL_MILLISECONDS,
@@ -1207,7 +1211,11 @@ const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
 const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
-const REAL_TOKEN_REJECTED = 'token was rejected';
+const REAL_TOKEN_REJECTED = outputTemplateOf({
+  key: OutputTextKey.TokenRejected,
+  locale: PORTUGUESE_LOCALE,
+  values: { status: HTTP_UNAUTHORIZED_STATUS_CODE },
+}).text;
 const REAL_LOCALE = PORTUGUESE_LOCALE;
 const PLACEHOLDER_SEPARATOR = /\{(\w+)\}/;
 const REGEX_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
@@ -1390,7 +1398,7 @@ function realScenarios(): Scenario[] {
       group,
       run: async (context) => {
         const directory = workDirectory('real-tiff');
-        if (context.toolState === ToolState.Present) mediaFixtures({ directory });
+        if (context.toolState === ToolState.Present) mediaFixtures({ context, directory });
         if (context.toolState === ToolState.Absent) writeFileSync(join(directory, 'photo.tiff'), Buffer.from('II*\0 not a real tiff'));
         const planPath = writePlan({
           directory,

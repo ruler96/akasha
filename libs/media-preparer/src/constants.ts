@@ -56,7 +56,6 @@ export const FFPROBE_FLAGS = ['-v', 'error'];
 export const VIDEO_DURATION_PROBE_ENTRY = 'stream=duration';
 export const STREAM_PROBE_ENTRY = 'stream=index';
 export const CSV_VALUE_ONLY = 'csv=p=0';
-export const FFMPEG_FLAGS = ['-hide_banner', '-loglevel', 'error', '-y'];
 export const SUCCESS_STATUS = 0;
 export const COMMAND_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
 export const COMMAND_KILL_GRACE_MILLISECONDS = 1_000;
