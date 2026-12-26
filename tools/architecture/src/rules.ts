@@ -1,4 +1,3 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join, normalize, posix } from 'node:path';
 import ts from 'typescript-ast';
 import { parse as parseToml } from 'smol-toml';
@@ -10,6 +9,8 @@ import {
   SIGN_IN_REDIRECT_HOSTS,
 } from '../../../libs/processors/src/external-processors';
 import { DEFAULT_TIME_ZONE } from '../../../libs/core/src/locale';
+import { FileEntryKind, SymlinkPolicy } from '../../../libs/core/src/file-system';
+import type { FileSystem } from '../../../libs/core/src/file-system-port';
 import type { Violation, Report, AllowEntry, RatchetEntry } from './types/rules.types';
 import type {
   ManifestEntry,
@@ -1770,35 +1771,77 @@ export function vendorNameViolationsOf({
     .map((detail) => ({ file, rule: Rule.VendorName, detail }));
 }
 
-function wranglerConfigsOf({ root }: { root: string }): string[] {
-  const directory = join(root, 'apps');
-  return readdirSync(directory, { recursive: true, encoding: 'utf8' })
-    .filter((name) => isWranglerConfig({ file: name }) && !name.includes('node_modules'))
-    .map((name) => `apps/${name}`);
+const SKIPPED_DIRECTORIES: string[] = ['node_modules', 'dist'];
+
+async function textOf({ fileSystem, path }: { fileSystem: FileSystem; path: string }): Promise<string> {
+  return fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
 }
 
-export function sourceFilesOf({ root }: { root: string }): string[] {
-  return SOURCE_ROOTS.flatMap((sourceRoot) => {
-    const directory = join(root, sourceRoot);
-    if (!existsSync(directory)) return [];
-    return readdirSync(directory, { recursive: true, encoding: 'utf8' })
-      .filter((name) => SOURCE_PATTERN.test(name) && !name.includes('node_modules') && !name.includes('/dist/'))
-      .filter((name) => statSync(join(directory, name)).isFile())
-      .map((name) => `${sourceRoot}/${name}`);
-  });
+async function filesUnderOf({
+  fileSystem,
+  directory,
+  prefix,
+}: {
+  fileSystem: FileSystem;
+  directory: string;
+  prefix: string;
+}): Promise<string[]> {
+  const entries = await fileSystem.entriesOf({ path: directory });
+  const nested = await Promise.all(
+    entries
+      .filter(({ kind, name }) => kind === FileEntryKind.Directory && !SKIPPED_DIRECTORIES.includes(name))
+      .map(({ name }) => filesUnderOf({ fileSystem, directory: join(directory, name), prefix: posix.join(prefix, name) })),
+  );
+  const own = entries.filter(({ kind }) => kind === FileEntryKind.File).map(({ name }) => posix.join(prefix, name));
+  return [...own, ...nested.flat()];
 }
 
-function packageDirsOf({ root }: { root: string }): Record<string, string> {
-  return SOURCE_ROOTS.flatMap((sourceRoot) => {
-    const directory = join(root, sourceRoot);
-    if (!existsSync(directory)) return [];
-    return readdirSync(directory, { encoding: 'utf8' }).flatMap((name) => {
-      const manifest = join(directory, name, 'package.json');
-      if (!existsSync(manifest)) return [];
-      const { name: packageName } = JSON.parse(readFileSync(manifest, 'utf8')) as { name: string };
-      return [[packageName.replace(WORKSPACE_SCOPE, ''), `${sourceRoot}/${name}`] as const];
-    });
-  }).reduce<Record<string, string>>((all, [name, dir]) => ({ ...all, [name]: dir }), {});
+async function wranglerConfigsOf({ root, fileSystem }: { root: string; fileSystem: FileSystem }): Promise<string[]> {
+  const files = await filesUnderOf({ fileSystem, directory: join(root, 'apps'), prefix: 'apps' });
+  return files.filter((file) => isWranglerConfig({ file }));
+}
+
+export async function sourceFilesOf({ root, fileSystem }: { root: string; fileSystem: FileSystem }): Promise<string[]> {
+  const perRoot = await Promise.all(
+    SOURCE_ROOTS.map(async (sourceRoot) => {
+      const directory = join(root, sourceRoot);
+      if (!(await fileSystem.existsOf({ path: directory }))) return [];
+      const files = await filesUnderOf({ fileSystem, directory, prefix: sourceRoot });
+      return files.filter((file) => SOURCE_PATTERN.test(file));
+    }),
+  );
+  return perRoot.flat();
+}
+
+async function packageManifestFilesOf({ root, fileSystem }: { root: string; fileSystem: FileSystem }): Promise<string[]> {
+  const perRoot = await Promise.all(
+    SOURCE_ROOTS.map(async (sourceRoot) => {
+      const directory = join(root, sourceRoot);
+      if (!(await fileSystem.existsOf({ path: directory }))) return [];
+      const names = await fileSystem.listNames({ path: directory });
+      const files = names.map((name) => `${sourceRoot}/${name}/${PACKAGE_MANIFEST_NAME}`);
+      const present = await Promise.all(files.map((file) => fileSystem.existsOf({ path: join(root, file) })));
+      return files.filter((_file, index) => present[index]);
+    }),
+  );
+  return perRoot.flat();
+}
+
+async function packageManifestsOf({
+  root,
+  fileSystem,
+}: {
+  root: string;
+  fileSystem: FileSystem;
+}): Promise<{ file: string; text: string }[]> {
+  const files = await packageManifestFilesOf({ root, fileSystem });
+  return Promise.all(files.map(async (file) => ({ file, text: await textOf({ fileSystem, path: join(root, file) }) })));
+}
+
+function packageDirsOf({ manifests }: { manifests: { file: string; text: string }[] }): Record<string, string> {
+  return manifests
+    .map(({ file, text }) => [(JSON.parse(text) as { name: string }).name.replace(WORKSPACE_SCOPE, ''), dirname(file)] as const)
+    .reduce<Record<string, string>>((all, [name, dir]) => ({ ...all, [name]: dir }), {});
 }
 
 function roleOf({ text }: { text: string }): PackageRole | undefined {
@@ -1815,37 +1858,31 @@ export function packageRoleViolationsOf({ file, text }: { file: string; text: st
   return roleOf({ text }) === PackageRole.Adapter ? [{ file, rule: Rule.AdapterFile, detail: CORE_ADAPTER_ROLE_DETAIL }] : [];
 }
 
-function packageManifestsOf({ root }: { root: string }): { file: string; text: string }[] {
-  return SOURCE_ROOTS.flatMap((sourceRoot) => {
-    const directory = join(root, sourceRoot);
-    if (!existsSync(directory)) return [];
-    return readdirSync(directory, { encoding: 'utf8' }).flatMap((name) => {
-      const file = `${sourceRoot}/${name}/${PACKAGE_MANIFEST_NAME}`;
-      if (!existsSync(join(root, file))) return [];
-      return [{ file, text: readFileSync(join(root, file), 'utf8') }];
-    });
-  });
-}
-
 function allowKeyOf({ file, rule, detail }: { file: string; rule: Rule; detail: string }): string {
   return `${file}|${rule}|${detail}`;
 }
 
-function runtimeAllowListOf({ root }: { root: string }): string[] {
-  const { packages } = JSON.parse(readFileSync(join(root, RUNTIME_DEPENDENCIES_PATH), 'utf8')) as { packages: { name: string }[] };
+async function runtimeAllowListOf({ root, fileSystem }: { root: string; fileSystem: FileSystem }): Promise<string[]> {
+  const { packages } = JSON.parse(await textOf({ fileSystem, path: join(root, RUNTIME_DEPENDENCIES_PATH) })) as {
+    packages: { name: string }[];
+  };
   return packages.map(({ name }) => name);
 }
 
-function vitestConfigsOf({ root }: { root: string }): string[] {
-  return SOURCE_ROOTS.flatMap((sourceRoot) =>
-    readdirSync(join(root, sourceRoot), { recursive: true, encoding: 'utf8' })
-      .filter((name) => isVitestConfig({ file: name }) && !name.includes('node_modules'))
-      .map((name) => `${sourceRoot}/${name}`),
+async function vitestConfigsOf({ root, fileSystem }: { root: string; fileSystem: FileSystem }): Promise<string[]> {
+  const perRoot = await Promise.all(
+    SOURCE_ROOTS.map(async (sourceRoot) => {
+      const files = await filesUnderOf({ fileSystem, directory: join(root, sourceRoot), prefix: sourceRoot });
+      return files.filter((file) => isVitestConfig({ file }));
+    }),
   );
+  return perRoot.flat();
 }
 
-function runtimeManifestsOf({ root }: { root: string }): string[] {
-  return RUNTIME_PACKAGE_DIRECTORIES.map((directory) => `${directory}/package.json`).filter((file) => existsSync(join(root, file)));
+async function runtimeManifestsOf({ root, fileSystem }: { root: string; fileSystem: FileSystem }): Promise<string[]> {
+  const files = RUNTIME_PACKAGE_DIRECTORIES.map((directory) => `${directory}/package.json`);
+  const present = await Promise.all(files.map((file) => fileSystem.existsOf({ path: join(root, file) })));
+  return files.filter((_file, index) => present[index]);
 }
 
 const ROOT_CONTENT_DETAIL = 'exports domain logic from a composition root; roots hold only wiring';
@@ -2581,25 +2618,25 @@ export function productionTestImportViolationsOf({ file, text }: { file: string;
     .map((specifier) => ({ file, rule: Rule.ProductionTestImport, detail: specifier }));
 }
 
-export function checkRepository({ root }: { root: string }): Report {
-  const packageDirs = packageDirsOf({ root });
-  const runtimeAllowed = runtimeAllowListOf({ root });
-  const sources = [
-    ...sourceFilesOf({ root }),
-    ...wranglerConfigsOf({ root }),
-    ...vitestConfigsOf({ root }),
-    ...runtimeManifestsOf({ root }),
-  ].map((file) => ({
-    file,
-    text: readFileSync(join(root, file), 'utf8'),
-  }));
+export async function checkRepository({ root, fileSystem }: { root: string; fileSystem: FileSystem }): Promise<Report> {
+  const manifests = await packageManifestsOf({ root, fileSystem });
+  const packageDirs = packageDirsOf({ manifests });
+  const runtimeAllowed = await runtimeAllowListOf({ root, fileSystem });
+  const sourceFiles = [
+    ...(await sourceFilesOf({ root, fileSystem })),
+    ...(await wranglerConfigsOf({ root, fileSystem })),
+    ...(await vitestConfigsOf({ root, fileSystem })),
+    ...(await runtimeManifestsOf({ root, fileSystem })),
+  ];
+  const sources = await Promise.all(
+    sourceFiles.map(async (file) => ({ file, text: await textOf({ fileSystem, path: join(root, file) }) })),
+  );
   const portNames = portNamesOf({ sources });
   const duplicatedTypeKeys = duplicatedTypeNameKeysOf({ sources: sources.filter(({ file }) => SOURCE_PATTERN.test(file)) });
   const domainPortNames = domainPortNamesOf({ sources });
   const portTypeNames = sources.filter(({ file }) => file.startsWith('libs/')).flatMap(({ text }) => exportedTypeNamesOf({ text }));
   const systemNames = portSystemNamesOf({ sources });
   const constantNames = constantNamesOf({ sources: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)) });
-  const manifests = packageManifestsOf({ root });
   const compositionRoots = compositionRootsOf({
     manifests,
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
@@ -2656,11 +2693,11 @@ export function checkRepository({ root }: { root: string }): Report {
       ),
     ...hostRegistryViolationsOf({ hosts: REGISTERED_PROCESSOR_HOSTS }),
   ];
-  const allowList = JSON.parse(readFileSync(join(root, 'tools/architecture/allow-list.json'), 'utf8')) as AllowEntry[];
+  const allowList = JSON.parse(await textOf({ fileSystem, path: join(root, 'tools/architecture/allow-list.json') })) as AllowEntry[];
   const allowed = new Set(allowList.map(allowKeyOf));
   const found = new Set(violations.map(allowKeyOf));
   const remaining = violations.filter((violation) => !allowed.has(allowKeyOf(violation)));
-  const ratchet = JSON.parse(readFileSync(join(root, RATCHET_PATH), 'utf8')) as RatchetEntry[];
+  const ratchet = JSON.parse(await textOf({ fileSystem, path: join(root, RATCHET_PATH) })) as RatchetEntry[];
   const actual = remaining.reduce(
     (counts, violation) => counts.set(ratchetKeyOf(violation), countOf({ counts, key: ratchetKeyOf(violation) }) + 1),
     new Map<string, number>(),

@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { SymlinkPolicy } from '../../../libs/core/src/file-system';
 import { coreSqlViolationsOf, sqlInventoryTableOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   RATCHET_STALE_MESSAGE,
@@ -70,9 +71,14 @@ import {
   ratchetOwnerOf,
   vendorVocabularyViolationsOf,
 } from '../src/rules';
-import type { Violation } from '../src/types/rules.types';
+import type { Report, Violation } from '../src/types/rules.types';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const fileSystem = nodeFileSystemOf();
+
+async function repositoryTextOf({ path }: { path: string }): Promise<string> {
+  return fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
+}
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
@@ -1387,8 +1393,10 @@ describe('SQL inventory by storage PR', () => {
     expect(storagePrLabelOf({ file: 'libs/core/src/brand-new-statements.ts' })).toBe('unassigned');
   });
 
-  it('gives every SQL-bearing core module a storage PR', () => {
-    const unassigned = coreSqlViolationsOf({ root: REPOSITORY_ROOT }).filter(({ file }) => storagePrLabelOf({ file }) === 'unassigned');
+  it('gives every SQL-bearing core module a storage PR', async () => {
+    const unassigned = (await coreSqlViolationsOf({ root: REPOSITORY_ROOT, fileSystem })).filter(
+      ({ file }) => storagePrLabelOf({ file }) === 'unassigned',
+    );
     expect(unassigned).toEqual([]);
   });
 
@@ -1759,8 +1767,8 @@ describe('node shims', () => {
 });
 
 describe('source scan', () => {
-  it('includes the test files in the repository scan', () => {
-    expect(sourceFilesOf({ root: REPOSITORY_ROOT })).toContain('tools/architecture/test/architecture.test.ts');
+  it('includes the test files in the repository scan', async () => {
+    expect(await sourceFilesOf({ root: REPOSITORY_ROOT, fileSystem })).toContain('tools/architecture/test/architecture.test.ts');
   });
 });
 
@@ -2127,7 +2135,11 @@ describe('statement import rule', () => {
 });
 
 describe('the repository', () => {
-  const violations = checkRepository({ root: REPOSITORY_ROOT });
+  let violations: Report;
+
+  beforeAll(async () => {
+    violations = await checkRepository({ root: REPOSITORY_ROOT, fileSystem });
+  });
 
   it('has no import or forbidden-API violation outside the allow-list', () => {
     expect(keysOf({ violations: violations.unallowed })).toEqual([]);
@@ -2153,7 +2165,7 @@ describe('the repository', () => {
     expect(violations.staleEntries).toEqual([]);
   });
 
-  it('adds no allow-list entry over the merge base, unless its ADR is new in this change', () => {
+  it('adds no allow-list entry over the merge base, unless its ADR is new in this change', async () => {
     const baseCommit = baseCommitOf();
     const renamedPaths = renamedPathsOf({ baseCommit });
     const baseEntries = (JSON.parse(gitOf({ args: ['show', `${baseCommit}:${ALLOW_LIST_RELATIVE_PATH}`] })) as AllowEntry[]).map((entry) =>
@@ -2163,8 +2175,8 @@ describe('the repository', () => {
       .trim()
       .split('\n')
       .map((path) => path.slice(path.lastIndexOf('/') + 1));
-    const currentEntries = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as AllowEntry[];
-    const newAdrNumbers = readdirSync(ADR_DIRECTORY)
+    const currentEntries = JSON.parse(await repositoryTextOf({ path: ALLOW_LIST_PATH })) as AllowEntry[];
+    const newAdrNumbers = (await fileSystem.listNames({ path: ADR_DIRECTORY }))
       .filter((name) => !baseAdrFiles.includes(name))
       .map(adrNumberOf);
     expect(unapprovedEntriesOf({ baseEntries, currentEntries, newAdrNumbers })).toEqual([]);
@@ -2179,15 +2191,15 @@ describe('the repository', () => {
     expectNoStaleRatchet({ ratchetStale: violations.ratchetStale });
   });
 
-  it('tags every ratchet entry with the owner of its path', () => {
-    const ratchet = JSON.parse(readFileSync(RATCHET_PATH, 'utf8')) as { file: string; owner: string }[];
+  it('tags every ratchet entry with the owner of its path', async () => {
+    const ratchet = JSON.parse(await repositoryTextOf({ path: RATCHET_PATH })) as { file: string; owner: string }[];
     expect(ratchet.filter(({ file, owner }) => ratchetOwnerOf({ file }) !== owner)).toEqual([]);
   });
 
-  it('raises no ratchet count over the merge base', () => {
+  it('raises no ratchet count over the merge base', async () => {
     const baseCommit = baseCommitOf();
     const renamedPaths = renamedPathsOf({ baseCommit });
-    const currentEntries = JSON.parse(readFileSync(RATCHET_PATH, 'utf8')) as RatchetEntryFile[];
+    const currentEntries = JSON.parse(await repositoryTextOf({ path: RATCHET_PATH })) as RatchetEntryFile[];
     const baseHasRatchet = gitOf({ args: ['ls-tree', '--name-only', baseCommit, RATCHET_RELATIVE_PATH] }).trim() !== '';
     if (!baseHasRatchet) return;
     const baseEntries = JSON.parse(gitOf({ args: ['show', `${baseCommit}:${RATCHET_RELATIVE_PATH}`] })) as RatchetEntryFile[];
@@ -2196,9 +2208,10 @@ describe('the repository', () => {
     ).toEqual([]);
   });
 
-  it('gives every allow-list entry an ADR that exists', () => {
-    const allowList = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as { adr: string }[];
-    const missing = allowList.filter(({ adr }) => !existsAdr({ adr }));
+  it('gives every allow-list entry an ADR that exists', async () => {
+    const allowList = JSON.parse(await repositoryTextOf({ path: ALLOW_LIST_PATH })) as { adr: string }[];
+    const adrNames = await fileSystem.listNames({ path: ADR_DIRECTORY });
+    const missing = allowList.filter(({ adr }) => !existsAdr({ adr, adrNames }));
     expect(missing).toEqual([]);
   });
 });
@@ -2379,8 +2392,8 @@ describe('the allow-list ratchet over the merge base', () => {
   });
 });
 
-function existsAdr({ adr }: { adr: string }): boolean {
-  return readdirSync(ADR_DIRECTORY).some((name) => name.startsWith(`${adr}-`));
+function existsAdr({ adr, adrNames }: { adr: string; adrNames: string[] }): boolean {
+  return adrNames.some((name) => name.startsWith(`${adr}-`));
 }
 
 describe('vendor names in the core', () => {
