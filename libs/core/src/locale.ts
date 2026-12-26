@@ -99,6 +99,17 @@ export function userLocaleOf({ browserLanguage, browserTimeZone }: { browserLang
   return { locale, timeZone, localeSource, timeZoneSource };
 }
 
+export function resolvedUserLocaleOf({ current, detected }: { current: UserLocale; detected: UserLocale }): UserLocale {
+  const localeSide = current.localeSource === LocaleSource.OwnerSet ? current : detected;
+  const timeZoneSide = current.timeZoneSource === LocaleSource.OwnerSet ? current : detected;
+  return {
+    locale: localeSide.locale,
+    localeSource: localeSide.localeSource,
+    timeZone: timeZoneSide.timeZone,
+    timeZoneSource: timeZoneSide.timeZoneSource,
+  };
+}
+
 export function localeOfAcceptLanguage({ acceptLanguage }: { acceptLanguage: string | null }): { locale: string; source: LocaleSource } {
   if (acceptLanguage === null) return { locale: DEFAULT_LOCALE, source: LocaleSource.Fallback };
   const [firstTag] = acceptLanguage.split(',').map((range) => range.split(';')[0]);

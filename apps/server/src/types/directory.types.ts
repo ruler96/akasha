@@ -12,6 +12,8 @@ export type OwnerRecord = {
   ignoredChunkKinds: ChunkKind[];
 };
 
+export type NewOwnerSettings = Pick<OwnerRecord, 'edgeCeiling' | 'relationshipReview' | 'ignoredChunkKinds'>;
+
 export type PasskeyRecord = {
   credentialId: string;
   ownerId: string;
@@ -34,14 +36,24 @@ export type NewPasskey = {
 
 export type DirectoryStore = {
   findOwner: ({ ownerId }: { ownerId: string }) => Promise<OwnerRecord | null>;
-  refreshUserLocale: ({ ownerId, userLocale }: { ownerId: string; userLocale: UserLocale }) => Promise<void>;
+  setUserLocale: ({ ownerId, userLocale }: { ownerId: string; userLocale: UserLocale }) => Promise<void>;
   setOwnerLocale: ({ ownerId, locale, timeZone }: { ownerId: string; locale: string; timeZone: string }) => Promise<void>;
   setOwnerEdgeCeiling: ({ ownerId, ceiling }: { ownerId: string; ceiling: Sensitivity }) => Promise<void>;
   setOwnerRelationshipReview: ({ ownerId, mode }: { ownerId: string; mode: RelationshipReview }) => Promise<void>;
   setOwnerIgnoredChunkKinds: ({ ownerId, ignoredKinds }: { ownerId: string; ignoredKinds: ChunkKind[] }) => Promise<void>;
   findPasskey: ({ credentialId }: { credentialId: string }) => Promise<PasskeyRecord | null>;
   listPasskeys: ({ ownerId }: { ownerId: string }) => Promise<PasskeySummary[]>;
-  deletePasskey: ({ ownerId, credentialId, at }: { ownerId: string; credentialId: string; at: string }) => Promise<boolean>;
+  deletePasskey: ({
+    ownerId,
+    credentialId,
+    passkeyCount,
+    at,
+  }: {
+    ownerId: string;
+    credentialId: string;
+    passkeyCount: number;
+    at: string;
+  }) => Promise<boolean>;
   recordPasskeyUse: ({
     credentialId,
     previousCounter,
@@ -60,6 +72,7 @@ export type DirectoryStore = {
     displayName,
     passkey,
     userLocale,
+    ownerSettings,
     at,
   }: {
     invite: InviteRecord;
@@ -67,6 +80,7 @@ export type DirectoryStore = {
     displayName: string;
     passkey: NewPasskey;
     userLocale: UserLocale;
+    ownerSettings: NewOwnerSettings;
     at: string;
   }) => Promise<boolean>;
   claimRefreshToken: ({

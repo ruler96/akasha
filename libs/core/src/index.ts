@@ -12,6 +12,7 @@ export {
   nextLocalMidnightMilliseconds,
   localeOfAcceptLanguage,
   PORTUGUESE_LOCALE,
+  resolvedUserLocaleOf,
   userLocaleOf,
 } from './locale';
 export type { UserLocale } from './types/locale.types';

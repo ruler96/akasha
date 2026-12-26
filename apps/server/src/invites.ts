@@ -1,9 +1,21 @@
-import { outputTextOf, OutputTextKey, RE_ENROLL_USER_NAME, userLocaleOf, type Clock, type Random } from '@akasha/core';
+import {
+  DEFAULT_IGNORED_CHUNK_KINDS,
+  DEFAULT_OWNER_EDGE_CEILING,
+  DEFAULT_RELATIONSHIP_REVIEW,
+  outputTextOf,
+  OutputTextKey,
+  RE_ENROLL_USER_NAME,
+  userLocaleOf,
+  type Clock,
+  type Random,
+  type UserLocale,
+} from '@akasha/core';
 import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RESOURCE_ROUTE } from './constants';
-import { type InviteRecord } from './types/directory.types';
+import { type InviteRecord, type NewOwnerSettings } from './types/directory.types';
+import { storedUserLocaleOf } from './owner-locale';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
 import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
@@ -27,6 +39,11 @@ const NOT_FOUND_TEXT = 'Not found';
 const FORBIDDEN_TEXT = 'Forbidden';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
+const NEW_OWNER_SETTINGS: NewOwnerSettings = {
+  edgeCeiling: DEFAULT_OWNER_EDGE_CEILING,
+  relationshipReview: DEFAULT_RELATIONSHIP_REVIEW,
+  ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+};
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
 const VERIFY_BODY_SCHEMA = z.object({ browser: browserLocaleSchema, response: registrationResponseSchema });
 
@@ -123,6 +140,19 @@ async function respondWithOptions({ request, ports, stores, invite, clock, rando
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
 
+async function userLocaleToRedeemOf({
+  stores,
+  invite,
+  detected,
+}: {
+  stores: ServerStores;
+  invite: InviteRecord;
+  detected: UserLocale;
+}): Promise<UserLocale | null> {
+  if (invite.ownerId === null) return detected;
+  return storedUserLocaleOf({ directory: stores.directory, ownerId: invite.ownerId, detected });
+}
+
 async function respondWithVerification({ request, ports, stores, invite, clock, random }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: VERIFY_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
@@ -144,13 +174,17 @@ async function respondWithVerification({ request, ports, stores, invite, clock, 
     expectedChallenge: challenge,
   });
   if (passkey === null) return invalidInviteJson();
+  const detected = userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone });
+  const userLocale = await userLocaleToRedeemOf({ stores, invite, detected });
+  if (userLocale === null) return invalidInviteJson();
   const isRedeemed = await stores.directory
     .redeemInvite({
       invite,
       ownerId: record.ownerId,
       displayName: record.displayName,
       passkey,
-      userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+      userLocale,
+      ownerSettings: NEW_OWNER_SETTINGS,
       at: instantOf({ clock }),
     })
     .catch(() => false);

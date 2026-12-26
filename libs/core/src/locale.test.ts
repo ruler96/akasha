@@ -9,6 +9,7 @@ import {
   LocaleSource,
   parseBrowserLocale,
   parseBrowserTimeZone,
+  resolvedUserLocaleOf,
   userLocaleOf,
 } from './locale';
 
@@ -100,5 +101,29 @@ describe('the locale from the Accept-Language header', () => {
 
   it('falls back to en-US with source fallback when the first range is a wildcard', () => {
     expect(localeOfAcceptLanguage({ acceptLanguage: '*' })).toEqual({ locale: 'en-US', source: LocaleSource.Fallback });
+  });
+});
+
+describe('resolvedUserLocaleOf', () => {
+  const detected = userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' });
+  const ownerSet = { locale: 'en-US', timeZone: 'UTC', localeSource: LocaleSource.OwnerSet, timeZoneSource: LocaleSource.OwnerSet };
+  const fromBrowser = userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' });
+
+  it('replaces a value that came from the browser with the detected one', () => {
+    expect(resolvedUserLocaleOf({ current: fromBrowser, detected })).toEqual(detected);
+  });
+
+  it('keeps the values the owner set', () => {
+    expect(resolvedUserLocaleOf({ current: ownerSet, detected })).toEqual(ownerSet);
+  });
+
+  it('decides the language and the time zone on their own', () => {
+    const onlyLanguageSet = { ...fromBrowser, locale: 'en-US', localeSource: LocaleSource.OwnerSet };
+    expect(resolvedUserLocaleOf({ current: onlyLanguageSet, detected })).toEqual({
+      locale: 'en-US',
+      localeSource: LocaleSource.OwnerSet,
+      timeZone: detected.timeZone,
+      timeZoneSource: detected.timeZoneSource,
+    });
   });
 });

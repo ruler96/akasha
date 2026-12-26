@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
 
+import { storedUserLocaleOf } from './owner-locale';
 import { requestLocaleOf } from './request-locale';
 import { instantOf } from './time';
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
@@ -216,10 +217,9 @@ async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: 
     at: instantOf({ clock }),
   });
   if (signedInAt === null) return refusal();
-  await ports.stores.directory.refreshUserLocale({
-    ownerId: passkey.ownerId,
-    userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
-  });
+  const detected = userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone });
+  const userLocale = await storedUserLocaleOf({ directory: ports.stores.directory, ownerId: passkey.ownerId, detected });
+  if (userLocale !== null) await ports.stores.directory.setUserLocale({ ownerId: passkey.ownerId, userLocale });
   const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId, signedInAt };
   const { redirectTo } = await oauth.completeAuthorization({
     authRequest,

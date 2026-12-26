@@ -1,12 +1,24 @@
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
-import { LocaleSource, systemClock, userLocaleOf } from '@akasha/core';
-import { type NewPasskey } from '../src/types/directory.types';
+import {
+  DEFAULT_IGNORED_CHUNK_KINDS,
+  DEFAULT_OWNER_EDGE_CEILING,
+  DEFAULT_RELATIONSHIP_REVIEW,
+  LocaleSource,
+  systemClock,
+  userLocaleOf,
+} from '@akasha/core';
+import { type NewOwnerSettings, type NewPasskey } from '../src/types/directory.types';
 import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 import { directoryStoreOf } from './adapters/directory-store';
 
 const ALREADY_EXPIRED_SECONDS = -60;
+const OWNER_SETTINGS: NewOwnerSettings = {
+  edgeCeiling: DEFAULT_OWNER_EDGE_CEILING,
+  relationshipReview: DEFAULT_RELATIONSHIP_REVIEW,
+  ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+};
 
 function passkeyOf({ credentialId }: { credentialId: string }): NewPasskey {
   return { credentialId, publicKey: Uint8Array.from([1, 2, 3]), counter: 0, transports: ['internal'] };
@@ -27,6 +39,7 @@ async function redeem({
     displayName: 'Maria',
     passkey: passkeyOf({ credentialId }),
     userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+    ownerSettings: OWNER_SETTINGS,
     at: instantOf({ clock: systemClock }),
   });
 }
@@ -76,6 +89,7 @@ describe('passkey use time in the directory', () => {
       displayName: 'Maria',
       passkey: passkeyOf({ credentialId }),
       userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+      ownerSettings: OWNER_SETTINGS,
       at: instantOf({ clock: systemClock }),
     });
     const lastUsedAt = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).recordPasskeyUse({
@@ -102,34 +116,16 @@ describe('user locale in the directory', () => {
     });
   });
 
-  it('a sign-in refresh replaces browser values', async () => {
+  it('storing a user locale writes the values it is given', async () => {
     const { tokenHash } = await seedOpenInvite({ ownerId: null });
     const ownerId = crypto.randomUUID();
     await redeem({ tokenHash, ownerId, credentialId: 'refresh-credential' });
-    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).refreshUserLocale({
+    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).setUserLocale({
       ownerId,
       userLocale: userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' }),
     });
     const owner = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).findOwner({ ownerId });
     expect(owner?.userLocale.locale).toBe('en-GB');
     expect(owner?.userLocale.timeZone).toBe('Europe/London');
-  });
-
-  it('a sign-in refresh keeps values the owner set', async () => {
-    const { tokenHash } = await seedOpenInvite({ ownerId: null });
-    const ownerId = crypto.randomUUID();
-    await redeem({ tokenHash, ownerId, credentialId: 'owner-set-credential' });
-    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).setOwnerLocale({ ownerId, locale: 'en-US', timeZone: 'UTC' });
-    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).refreshUserLocale({
-      ownerId,
-      userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
-    });
-    const owner = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).findOwner({ ownerId });
-    expect(owner?.userLocale).toEqual({
-      locale: 'en-US',
-      timeZone: 'UTC',
-      localeSource: LocaleSource.OwnerSet,
-      timeZoneSource: LocaleSource.OwnerSet,
-    });
   });
 });
