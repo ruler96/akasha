@@ -29,7 +29,6 @@ export const SESSION_LOCK_RETRY_MILLISECONDS = 50;
 export const SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW = 3;
 export const SESSION_LOCK_DIRECTORY = ['.config', 'akasha'];
 export const SESSION_LOCK_FILE = 'session.lock';
-export const HTTP_NOT_FOUND = 404;
 export const KEYCHAIN_SERVICE = 'akasha';
 export const SECURITY_PROGRAM = '/usr/bin/security';
 export const SECURITY_INTERACTIVE_FLAG = '-i';

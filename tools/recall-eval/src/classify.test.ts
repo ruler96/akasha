@@ -1,9 +1,10 @@
 import { Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { classifyFailures, summarizeClassification, type Score } from './classify';
+import { classifyFailures, summarizeClassification } from './classify';
 import { FailureCause } from './constants';
-import type { GoldEntry } from './questions';
-import type { TraceEntry } from './trace-log';
+import type { Score } from './types/classify.types';
+import type { GoldEntry } from './types/questions.types';
+import type { TraceEntry } from './types/trace-log.types';
 
 const GOLD: GoldEntry[] = [
   { id: 'Q1', goldSourceIds: ['gold-1'], unmapped: [] },

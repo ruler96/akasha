@@ -6,6 +6,7 @@ import {
   Tool,
   type BoxRecord,
   type ConnectionBoxSelection,
+  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -34,10 +35,10 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
   return box !== null;
 }
 
-type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'database' | 'scope'>;
+type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'scope'>;
 
 export function registerConnectionTools({ server, context }: { server: ToolServer; context: ConnectionToolsContext }): void {
-  const { database, scope, connection, boxRepository } = context;
+  const { scope, connection, boxRepository } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -50,7 +51,7 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
     },
     async () => {
       const selection = await connection.selection();
-      const reachableBoxes = await boxRepository.visibleBoxes({ scope: { role, allowedBoxes: null } });
+      const reachableBoxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope: { role, allowedBoxes: null } }) });
       const choices = isSelectedOwner({ role, selection })
         ? reachableBoxes.filter((box) => isDiscoverableBox({ box, selection }))
         : reachableBoxes;
@@ -93,7 +94,7 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
       const isSelectedWithoutBoxes = mode === ConnectionBoxMode.Selected && slugs.length === 0;
       if (isSelectedWithoutBoxes) return errorResult({ message: BOXES_REQUIRED_MESSAGE });
       const reachable = await Promise.all(
-        slugs.map((slug) => boxRepository.visibleBoxBySlug({ scope: { role, allowedBoxes: [slug] }, slug })),
+        slugs.map((slug) => boxRepository.visibleBoxBySlug({ boxScope: boxScopeOf({ scope: { role, allowedBoxes: [slug] } }), slug })),
       );
       const foundBoxes = reachable.filter(isBox);
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };

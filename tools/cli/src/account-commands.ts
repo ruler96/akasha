@@ -1,39 +1,32 @@
-import type { BrainConnection, BrainConnector, Environment, Fetcher, Random, SessionLog, UserLocale, OAuthClientPort } from '@akasha/core';
-import { runCommand } from '@akasha/media-preparer';
+import type { BrainConnection, CommandRunner, Environment, UserLocale } from '@akasha/core';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
-import type { FileSystem } from '@akasha/core';
-import type { HomeDirectory, RecordDigestPort } from '@akasha/core';
-import type { Keychain } from '@akasha/core';
-import type { StartCallbackServer } from './callback-server';
+
+import type { RecordDigestPort } from '@akasha/core';
+
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
-import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
+import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession } from './session';
 import { reportingFailures } from './session-log';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
-import { FALLBACK_USER_LOCALE, fetchWhoami, type SessionLock } from '@akasha/core';
+import { FALLBACK_USER_LOCALE, fetchWhoami } from '@akasha/core';
+import type { StartCallbackServer } from './types/callback-server.types';
+import type { OpenedSession } from './types/session.types';
+import type { ProcessSessionInputs } from './types/account-commands.types';
 
 function announce(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-function browserOpenerOf({ environment }: { environment: Environment }): (target: { address: string }) => Promise<void> {
-  return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner: runCommand });
-}
-
-type ProcessSessionInputs = {
-  clock: () => number;
-  random: Random;
+function browserOpenerOf({
+  environment,
+  runner,
+}: {
   environment: Environment;
-  keychain: Keychain;
-  fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
-  connectBrain: BrainConnector;
-  lock: SessionLock;
-  attempts: SessionLog;
-  newProviderFetcher: () => Fetcher;
-  oauthClient: OAuthClientPort;
-};
+  runner: CommandRunner;
+}): (target: { address: string }) => Promise<void> {
+  return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner });
+}
 
 async function processUserLocale(inputs: ProcessSessionInputs): Promise<UserLocale> {
   return userLocaleOfSession(await openProcessSession({ ...inputs, locale: FALLBACK_USER_LOCALE.locale }));
@@ -81,6 +74,7 @@ export function openProcessSession({
 
 export async function loginCommand({
   argv,
+  runner,
   clock,
   random,
   environment,
@@ -98,6 +92,7 @@ export async function loginCommand({
   argv: string[];
   startCallback: StartCallbackServer;
   digest: RecordDigestPort;
+  runner: CommandRunner;
 }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
   const { locale } = await processLocaleOrFallback({
@@ -120,7 +115,7 @@ export async function loginCommand({
     keychain,
     oauthClient,
     fetcher: newProviderFetcher(),
-    openBrowser: browserOpenerOf({ environment }),
+    openBrowser: browserOpenerOf({ environment, runner }),
     announce,
     locale,
     random,
@@ -198,6 +193,7 @@ export async function whoamiCommand({
 
 export async function setupCommand({
   argv,
+  runner,
   clock,
   random,
   environment,
@@ -215,6 +211,7 @@ export async function setupCommand({
   argv: string[];
   startCallback: StartCallbackServer;
   digest: RecordDigestPort;
+  runner: CommandRunner;
 }): Promise<void> {
   const { locale } = await processLocaleOrFallback({
     clock,
@@ -233,7 +230,7 @@ export async function setupCommand({
     random,
     digest,
     arguments: parseSetupCommandLine({ argv }),
-    runner: runCommand,
+    runner,
     keychain,
     lock,
     clock,
@@ -241,7 +238,7 @@ export async function setupCommand({
     fetcher: newProviderFetcher(),
     environment,
     isInteractive: process.stdin.isTTY,
-    openBrowser: browserOpenerOf({ environment }),
+    openBrowser: browserOpenerOf({ environment, runner }),
     announce,
     locale,
     startCallback,

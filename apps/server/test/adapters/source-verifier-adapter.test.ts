@@ -2,6 +2,9 @@ import { JEV_CALL_ESTIMATED_COST_USD } from '@akasha/jev-client';
 import { JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import {
   constantOwnerTimeZoneOf,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_OK_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   withSpendCap,
   type Verifier,
   type SpendLedger,
@@ -15,16 +18,13 @@ import {
 import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledger';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
-import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
+import { sourceVerifierUnder } from './source-verifier-under';
 import { FAKE_VERIFIER_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
 
-const STATUS_OK = 200;
 const SPEND_CAP_USD = 5;
 const SPEND_DAY = '2026-12-21';
 const SPEND_CLOCK = { now: () => Date.UTC(2026, 11, 21, 12) };
 const noPause = async () => undefined;
-const STATUS_RATE_LIMITED = 429;
-const STATUS_REFUSED = 400;
 const REFUSAL_DETAIL = 'text part is too long';
 const TEXT = 'Ask for the painting quote.';
 const LONG_TEXT = 'x'.repeat(VERIFIER_CHARACTER_LIMIT + 1);
@@ -37,7 +37,7 @@ const ANSWERED = { answers: FAKE_VERIFIER_ANSWERS, usage: { input_tokens: 1, out
 
 function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: typeof fetch }): Verifier {
   return withSpendCap({
-    verifier: sourceVerifierOf({
+    verifier: sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -58,7 +58,7 @@ function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: t
 describe('sourceVerifierOf', () => {
   it('fails with NotConfigured and calls nothing when there is no key', async () => {
     const fetcher = vi.fn();
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
@@ -82,9 +82,9 @@ describe('sourceVerifierOf', () => {
     const waits: number[] = [];
     const fetcher = vi
       .fn()
-      .mockResolvedValueOnce(new Response('slow down', { status: STATUS_RATE_LIMITED, headers: { 'retry-after': '2' } }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK })) as unknown as typeof fetch;
-    const verdict = await sourceVerifierOf({
+      .mockResolvedValueOnce(new Response('slow down', { status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, headers: { 'retry-after': '2' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: HTTP_OK_STATUS_CODE })) as unknown as typeof fetch;
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       key: 'key',
       clock: systemClock,
@@ -120,10 +120,10 @@ describe('sourceVerifierOf', () => {
     const recordedCosts: number[] = [];
     const fetcher = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }))
-      .mockResolvedValueOnce(new Response('{}', { status: STATUS_RATE_LIMITED }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK })) as unknown as typeof fetch;
-    const verifier = sourceVerifierOf({
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: HTTP_BAD_REQUEST_STATUS_CODE }))
+      .mockResolvedValueOnce(new Response('{}', { status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: HTTP_OK_STATUS_CODE })) as unknown as typeof fetch;
+    const verifier = sourceVerifierUnder({
       pause: noPause,
       key: 'key',
       clock: systemClock,
@@ -139,13 +139,13 @@ describe('sourceVerifierOf', () => {
   });
 
   it('decides from the answers of a successful call', async () => {
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       clock: systemClock,
       urlOf: () => VERIFIER_SYSTEM_ONE_URL,
-      fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }),
+      fetcher: fetcherAnswering({ status: HTTP_OK_STATUS_CODE, body: ANSWERED }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -157,13 +157,13 @@ describe('sourceVerifierOf', () => {
   });
 
   it('maps a rate limit to RateLimited', async () => {
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       clock: systemClock,
       urlOf: () => VERIFIER_SYSTEM_ONE_URL,
-      fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
+      fetcher: fetcherAnswering({ status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, body: {} }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -173,13 +173,13 @@ describe('sourceVerifierOf', () => {
 
   it('keeps the refusal excerpt of a 400 as a Rejected detail', async () => {
     const body = { error: REFUSAL_DETAIL };
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       clock: systemClock,
       urlOf: () => VERIFIER_SYSTEM_ONE_URL,
-      fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }),
+      fetcher: fetcherAnswering({ status: HTTP_BAD_REQUEST_STATUS_CODE, body }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -194,13 +194,13 @@ describe('sourceVerifierOf', () => {
 
   it('keeps only the sanitised, capped excerpt of a refusal', async () => {
     const body = { error: `bell\u0007${'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH * 2)}` };
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       clock: systemClock,
       urlOf: () => VERIFIER_SYSTEM_ONE_URL,
-      fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }),
+      fetcher: fetcherAnswering({ status: HTTP_BAD_REQUEST_STATUS_CODE, body }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -214,7 +214,7 @@ describe('sourceVerifierOf', () => {
     const fetcher = vi.fn(async () => {
       throw new TypeError('fetch failed');
     }) as unknown as typeof fetch;
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -235,13 +235,13 @@ describe('sourceVerifierOf', () => {
 
   it('logs a provider failure with its kind so an outage is visible', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await sourceVerifierOf({
+    await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
       clock: systemClock,
       urlOf: () => VERIFIER_SYSTEM_ONE_URL,
-      fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
+      fetcher: fetcherAnswering({ status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, body: {} }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -254,7 +254,7 @@ describe('sourceVerifierOf', () => {
     const resolveUrl = vi.fn(() => {
       throw new Error('Missing configuration: JEV_SYSTEM_ONE_URL');
     });
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       pause: noPause,
       key: null,
       urlOf: resolveUrl,
@@ -276,7 +276,7 @@ describe('sourceVerifierOf', () => {
 
   it('does not log when no key is configured', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await sourceVerifierOf({
+    await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
@@ -294,9 +294,9 @@ describe('sourceVerifierOf', () => {
   it('retries a refused text with a shorter slice and decides when the retry is accepted', async () => {
     const fetcher = vi
       .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK }));
-    const verdict = await sourceVerifierOf({
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: HTTP_BAD_REQUEST_STATUS_CODE }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: HTTP_OK_STATUS_CODE }));
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -312,8 +312,8 @@ describe('sourceVerifierOf', () => {
   });
 
   it('fails Rejected with the detail when the shorter retry is refused too', async () => {
-    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }));
-    const verdict = await sourceVerifierOf({
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: HTTP_BAD_REQUEST_STATUS_CODE }));
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',

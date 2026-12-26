@@ -1,27 +1,22 @@
-import {
-  ListenerLifetime,
-  PortBinding,
-  type Environment,
-  type FileSystem,
-  type LoopbackListener,
-  type ProtocolAnswerReader,
-} from '@akasha/core';
+import { ListenerLifetime, PortBinding, type FileSystem, type LoopbackListener } from '@akasha/core';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { Fetcher } from '@akasha/client';
+
 import { z } from 'zod';
 import { classifyFailures, scoreSchema, summarizeClassification } from './classify';
 import { ANSWERED_ARM, Command, PASSING_SCORE, SHOWN_RANK_CUTOFF } from './constants';
 import { openGateway } from './environment';
 import { buildGold, readSourceTexts } from './gold';
 import { jsonLinesOf, prettyJsonOf, readJsonLines, writePrivateFile } from './json-files';
-import { goldSchema, questionSchema, type Question } from './questions';
+import { goldSchema, questionSchema } from './questions';
 import { markdownOf } from './report';
 import { runSearchEval } from './search-eval';
 import { createSearchRunner } from './search-runner';
 import { BUILT_IN_STRATEGIES } from './strategies';
 import { traceEntrySchema } from './trace-log';
 import { createTraceProxy } from './trace-proxy';
+import type { Question } from './types/questions.types';
+import type { Network } from './types/commands.types';
 
 export const USAGE = [
   'usage: recall-eval gold --questions <file>... --records <records.jsonl> --out <gold.jsonl>',
@@ -32,8 +27,6 @@ export const USAGE = [
 
 const EVAL_JSON_FILE = 'eval.json';
 const EVAL_MARKDOWN_FILE = 'eval.md';
-
-type Network = { environment: Environment; fetcher: Fetcher; clock: () => number; readAnswer: ProtocolAnswerReader };
 
 function required({ value }: { value: string | undefined }): string {
   if (value === undefined) throw new Error(USAGE);
@@ -83,6 +76,7 @@ async function searchCommand({ argv, fileSystem, network }: { argv: string[]; fi
     fetcher: network.fetcher,
     readAnswer: network.readAnswer,
     clock: network.clock,
+    oauthClient: network.oauthClient,
   });
   const report = await runSearchEval({ questions, gold, runner: createSearchRunner({ gateway }), strategies: BUILT_IN_STRATEGIES });
   const directory = resolve(required({ value: values.out }));
@@ -114,6 +108,7 @@ async function traceProxyCommand({
     fetcher: network.fetcher,
     readAnswer: network.readAnswer,
     clock: network.clock,
+    oauthClient: network.oauthClient,
   });
   const handler = createTraceProxy({
     fileSystem,

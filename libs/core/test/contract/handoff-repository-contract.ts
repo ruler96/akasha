@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, Sensitivity } from '../../src/contract';
 import type { GrantScope } from '../../src/types/boxes.types';
-import type { HandoffRepository } from '../../src/handoff-repository';
+import type { HandoffRepository } from '../../src/handoff-repository-port';
 import type { NewHandoff } from '../../src/types/handoff-repository.types';
 import type { UnitOfWork, WriteOperation } from '../../src/types/unit-of-work.types';
 import type { ContractBox } from './entity-repository-contract';
+import { boxScopeOf } from '../../src/boxes';
 
 export type HandoffRepositoryFixture = {
   repository: HandoffRepository;
@@ -54,7 +55,12 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
       handoff: handoffOf({ boxId: openBox.id, title: HANDOFF_TITLE, createdAt: FIRST_AT }),
     });
 
-    const listed = await repository.visibleHandoffs({ scope: OWNER_GRANT, beforeId: ALL_HANDOFFS, limit: 10, since: SINCE });
+    const listed = await repository.visibleHandoffs({
+      boxScope: boxScopeOf({ scope: OWNER_GRANT }),
+      beforeId: ALL_HANDOFFS,
+      limit: 10,
+      since: SINCE,
+    });
 
     expect(listed.map(({ id, title, boxSlug: slug, pickupCount }) => ({ id, title, slug, pickupCount }))).toEqual([
       { id: secondId, title: HANDOFF_TITLE, slug: openBox.slug, pickupCount: 0 },
@@ -68,8 +74,10 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
       handoff: handoffOf({ boxId: openBox.id, title: HANDOFF_TITLE, createdAt: FIRST_AT }),
     });
 
-    expect((await repository.visibleHandoff({ scope: OWNER_GRANT, handoffId, since: SINCE }))?.title).toBe(HANDOFF_TITLE);
-    expect(await repository.openHandoffCount({ scope: OWNER_GRANT, since: SINCE })).toBe(1);
+    expect((await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), handoffId, since: SINCE }))?.title).toBe(
+      HANDOFF_TITLE,
+    );
+    expect(await repository.openHandoffCount({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), since: SINCE })).toBe(1);
   });
 
   it('supersedes the open handoffs of the same title in the same box', async () => {
@@ -80,8 +88,8 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
 
     await repository.supersedeOpenHandoffs({ boxId: openBox.id, title: HANDOFF_TITLE, at: SECOND_AT });
 
-    expect(await repository.visibleHandoff({ scope: OWNER_GRANT, handoffId, since: SINCE })).toBeNull();
-    expect(await repository.openHandoffCount({ scope: OWNER_GRANT, since: SINCE })).toBe(0);
+    expect(await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), handoffId, since: SINCE })).toBeNull();
+    expect(await repository.openHandoffCount({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), since: SINCE })).toBe(0);
   });
 
   it('keeps only the newest pickups up to the limit, oldest first', async () => {
@@ -103,9 +111,11 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
       handoff: handoffOf({ boxId: restrictedBox.id, title: HANDOFF_TITLE, createdAt: FIRST_AT }),
     });
 
-    expect((await repository.visibleHandoff({ scope: OWNER_GRANT, handoffId, since: SINCE }))?.boxSlug).toBe(restrictedBox.slug);
-    expect(await repository.visibleHandoff({ scope: MENTOR_GRANT, handoffId, since: SINCE })).toBeNull();
-    expect(await repository.openHandoffCount({ scope: MENTOR_GRANT, since: SINCE })).toBe(0);
+    expect((await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), handoffId, since: SINCE }))?.boxSlug).toBe(
+      restrictedBox.slug,
+    );
+    expect(await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: MENTOR_GRANT }), handoffId, since: SINCE })).toBeNull();
+    expect(await repository.openHandoffCount({ boxScope: boxScopeOf({ scope: MENTOR_GRANT }), since: SINCE })).toBe(0);
   });
 
   it('hides the handoffs of an archived box from a mentor, and shows them to the owner', async () => {
@@ -114,8 +124,10 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
       handoff: handoffOf({ boxId: archivedBox.id, title: HANDOFF_TITLE, createdAt: FIRST_AT }),
     });
 
-    expect((await repository.visibleHandoff({ scope: OWNER_GRANT, handoffId, since: SINCE }))?.boxSlug).toBe(archivedBox.slug);
-    expect(await repository.visibleHandoff({ scope: MENTOR_GRANT, handoffId, since: SINCE })).toBeNull();
+    expect((await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), handoffId, since: SINCE }))?.boxSlug).toBe(
+      archivedBox.slug,
+    );
+    expect(await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: MENTOR_GRANT }), handoffId, since: SINCE })).toBeNull();
   });
 
   it('shows a restricted box handoff only to a grant that names the box', async () => {
@@ -125,8 +137,10 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
     });
     const unlockedGrant: GrantScope = { role: AgentRole.Mentor, allowedBoxes: [restrictedBox.slug] };
 
-    expect(await repository.visibleHandoff({ scope: MENTOR_GRANT, handoffId, since: SINCE })).toBeNull();
-    expect((await repository.visibleHandoff({ scope: unlockedGrant, handoffId, since: SINCE }))?.boxSlug).toBe(restrictedBox.slug);
+    expect(await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: MENTOR_GRANT }), handoffId, since: SINCE })).toBeNull();
+    expect((await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: unlockedGrant }), handoffId, since: SINCE }))?.boxSlug).toBe(
+      restrictedBox.slug,
+    );
   });
 
   it('closes a visible handoff through a unit of work and hides it afterwards', async () => {
@@ -135,9 +149,11 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
       handoff: handoffOf({ boxId: openBox.id, title: HANDOFF_TITLE, createdAt: FIRST_AT }),
     });
 
-    await unitOfWork.commit({ operations: [repository.closeOperation({ scope: OWNER_GRANT, handoffId, at: SECOND_AT })] });
+    await unitOfWork.commit({
+      operations: [repository.closeOperation({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), handoffId, at: SECOND_AT })],
+    });
 
-    expect(await repository.visibleHandoff({ scope: OWNER_GRANT, handoffId, since: SINCE })).toBeNull();
+    expect(await repository.visibleHandoff({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), handoffId, since: SINCE })).toBeNull();
   });
 
   it('records no pickup when the batch it belongs to fails', async () => {

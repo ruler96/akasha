@@ -3,19 +3,16 @@ import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
 import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '../src/enums';
-import { brainRecoveryEventsOf } from '../src/adapters/brain-recovery-events';
-import { mediaBlobStoreOf } from '../src/adapters/media-blob-store';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { serverPortsOf } from '../src/index';
 import { type ServerStores } from '../src/types/server-stores.types';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
-import { ownerDeletionStoreOf } from '../src/adapters/owner-deletion-store';
-import { oauthStateStoreOf } from '../src/adapters/owner-deletion-stores';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
 import { seedBrain } from './seed';
+import { testPortsOf } from './test-ports';
 
-const stores = serverStoresOf({ env: testEnvironment });
+const stores = serverPortsOf({ env: testEnvironment }).stores;
 
 const SHA256 = 'a'.repeat(64);
 const SHA256_STAGED = 'b'.repeat(64);
@@ -36,7 +33,7 @@ const SEEN_AT = '2026-12-18T10:00:00.000Z';
 
 async function stockOwner({ owner }: { owner: TestOwner }): Promise<void> {
   const grantId = `${GRANT_ID}-${owner.ownerId}`;
-  await withBrain({ owner, work: (database) => seedBrain({ database }) });
+  await withBrainPorts({ owner, work: seedBrain });
   await testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId)).registerMedia({
     sha256: SHA256,
     mime: TEST_MIME,
@@ -46,49 +43,21 @@ async function stockOwner({ owner }: { owner: TestOwner }): Promise<void> {
   await testEnvironment.MEDIA.put(`${ownerObjectsPrefixOf({ ownerId: owner.ownerId })}staging/${SHA256_STAGED}`, MEDIA_BYTES);
   await testEnvironment.OAUTH_KV.put([OAUTH_GRANT_KEY_PREFIX, owner.ownerId, grantId].join(OAUTH_KEY_SEPARATOR), '{}');
   await testEnvironment.OAUTH_KV.put([OAUTH_TOKEN_KEY_PREFIX, owner.ownerId, grantId, TOKEN_ID].join(OAUTH_KEY_SEPARATOR), '{}');
-  await testEnvironment.DIRECTORY.batch([
-    testEnvironment.DIRECTORY.prepare(
-      'INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
-    ).bind(`invite-${owner.ownerId}`, 'Family', owner.ownerId, SEEN_AT, FAR_FUTURE),
-    testEnvironment.DIRECTORY.prepare(
-      'INSERT INTO connection_boxes (grant_id, owner_id, mode, boxes, answered_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-    ).bind(grantId, owner.ownerId, 'all', '[]', SEEN_AT, SEEN_AT),
-    testEnvironment.DIRECTORY.prepare(
-      'INSERT INTO box_approvals (id, grant_id, owner_id, mode, boxes, created_at, expires_at, consumed) VALUES (?, ?, ?, ?, ?, ?, ?, 0)',
-    ).bind(`approval-${owner.ownerId}`, grantId, owner.ownerId, 'all', '[]', SEEN_AT, FAR_FUTURE),
-    testEnvironment.DIRECTORY.prepare(
-      'INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)',
-    ).bind(`spent-${owner.ownerId}`, grantId, owner.ownerId, SEEN_AT),
-    testEnvironment.DIRECTORY.prepare(
-      'INSERT INTO challenges (challenge, kind, binding, owner_id, display_name, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-    ).bind(`challenge-${owner.ownerId}`, 'registration', 'binding', owner.ownerId, OWNER_DISPLAY_NAME, FAR_FUTURE),
-  ]);
+  await testPortsOf().ownerRows.insertOwnerScopedRows({
+    rows: { ownerId: owner.ownerId, grantId, seenAt: SEEN_AT, expiresAt: FAR_FUTURE, displayName: OWNER_DISPLAY_NAME },
+  });
 }
 
-const OWNER_SCOPED_TABLES = ['passkeys', 'invites', 'connection_boxes', 'box_approvals', 'spent_refresh_tokens', 'challenges'];
-const COUNT_ROW_MISSING_MESSAGE = 'COUNT query returned no row';
-
-async function countOf({ sql, params }: { sql: string; params: (string | number)[] }): Promise<number> {
-  const row = await testEnvironment.DIRECTORY.prepare(sql)
-    .bind(...params)
-    .first<{ count: number }>();
-  if (row === null) throw new Error(COUNT_ROW_MISSING_MESSAGE);
-  return row.count;
+function directoryCountsOf({ ownerId }: { ownerId: string }): Promise<Record<string, number>> {
+  return testPortsOf().ownerRows.ownerScopedRowCounts({ ownerId });
 }
 
-async function directoryCountsOf({ ownerId }: { ownerId: string }): Promise<Record<string, number>> {
-  const entries = await Promise.all(
-    OWNER_SCOPED_TABLES.map(
-      async (table) =>
-        [table, await countOf({ sql: `SELECT COUNT(*) AS count FROM ${table} WHERE owner_id = ?`, params: [ownerId] })] as const,
-    ),
-  );
-  return Object.fromEntries(entries);
+function ownerExistsOf({ ownerId }: { ownerId: string }): Promise<boolean> {
+  return testPortsOf().directoryInspection.ownerExists({ ownerId });
 }
 
-async function sourceCountOf({ owner }: { owner: TestOwner }): Promise<number> {
-  const rows = await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM sources', params: [] });
-  return Number(rows[0]?.count);
+function sourceCountOf({ owner }: { owner: TestOwner }): Promise<number> {
+  return withBrainPorts({ owner, work: ({ sourceInspection }) => sourceInspection.sourceCount() });
 }
 
 async function mediaObjectKeysOf({ ownerId }: { ownerId: string }): Promise<string[]> {
@@ -122,9 +91,7 @@ describe('owner deletion refusals', () => {
     expect(await sourceCountOf({ owner })).toBeGreaterThan(NOTHING_LEFT);
     expect(await mediaObjectKeysOf({ ownerId: owner.ownerId })).toHaveLength(2);
     expect(await oauthKeysOf({ ownerId: owner.ownerId })).toHaveLength(2);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owner_deletions WHERE owner_id = ?', params: [owner.ownerId] })).toBe(
-      NOTHING_LEFT,
-    );
+    expect(await testPortsOf().ownerRows.deletionAudits({ ownerId: owner.ownerId })).toHaveLength(NOTHING_LEFT);
   });
 
   it('refuses a plan for an owner that is not suspended', async () => {
@@ -149,7 +116,7 @@ describe('owner deletion refusals', () => {
 describe('owner deletion with brain recovery events', () => {
   it('removes the owner recovery events with the owner', async () => {
     const owner = await suspendedStockOwner();
-    await brainRecoveryEventsOf({ directory: testEnvironment.DIRECTORY }).record({
+    await serverPortsOf({ env: testEnvironment }).recoveryEvents.record({
       ownerId: owner.ownerId,
       kind: BrainRecoveryKind.Bookmark,
       status: BrainRecoveryStatus.Completed,
@@ -160,9 +127,7 @@ describe('owner deletion with brain recovery events', () => {
     });
     const result = await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });
     expect(result.refusal).toBeNull();
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM brain_recovery_events WHERE owner_id = ?', params: [owner.ownerId] })).toBe(
-      NOTHING_LEFT,
-    );
+    expect(await testPortsOf().ownerRows.brainRecoveryEventCount({ ownerId: owner.ownerId })).toBe(NOTHING_LEFT);
   });
 });
 
@@ -195,9 +160,7 @@ describe('owner deletion plan', () => {
     const owner = await suspendedStockOwner();
     const planned = await planOwnerDeletion({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
     await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });
-    const audit = await testEnvironment.DIRECTORY.prepare('SELECT removed FROM owner_deletions WHERE owner_id = ?')
-      .bind(owner.ownerId)
-      .first<{ removed: string }>();
+    const [audit] = await testPortsOf().ownerRows.deletionAudits({ ownerId: owner.ownerId });
     expect(JSON.parse(String(audit?.removed))).toEqual(planned.counts);
   });
 
@@ -205,30 +168,23 @@ describe('owner deletion plan', () => {
     const owner = await suspendedStockOwner();
     const interruptedEnv = {
       ...testEnvironment,
-      MEDIA: {
-        list: (options: Parameters<R2Bucket['list']>[0]) => testEnvironment.MEDIA.list(options),
-        delete: () => Promise.reject(new Error(INTERRUPTION_MESSAGE)),
-      },
+      MEDIA: testPortsOf().ownerDeletionBindings.interruptedMediaBucketOf({ interruption: INTERRUPTION_MESSAGE }),
     } as unknown as Cloudflare.Env;
     await expect(
       deleteOwner({
-        stores: serverStoresOf({ env: interruptedEnv }),
+        stores: serverPortsOf({ env: interruptedEnv }).stores,
         ownerId: owner.ownerId,
         confirmation: OWNER_DISPLAY_NAME,
         clock: systemClock,
       }),
     ).rejects.toThrow(INTERRUPTION_MESSAGE);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [owner.ownerId] })).toBe(1);
-    const interrupted = await testEnvironment.DIRECTORY.prepare('SELECT finished_at FROM owner_deletions WHERE owner_id = ?')
-      .bind(owner.ownerId)
-      .all<{ finished_at: string | null }>();
-    expect(interrupted.results).toEqual([{ finished_at: null }]);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(true);
+    const interrupted = await testPortsOf().ownerRows.deletionAudits({ ownerId: owner.ownerId });
+    expect(interrupted.map((run) => run.finishedAt)).toEqual([null]);
     await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });
-    const runs = await testEnvironment.DIRECTORY.prepare('SELECT finished_at FROM owner_deletions WHERE owner_id = ? ORDER BY id')
-      .bind(owner.ownerId)
-      .all<{ finished_at: string | null }>();
-    expect(runs.results.map((run) => run.finished_at === null)).toEqual([true, false]);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [owner.ownerId] })).toBe(NOTHING_LEFT);
+    const runs = await testPortsOf().ownerRows.deletionAudits({ ownerId: owner.ownerId });
+    expect(runs.map((run) => run.finishedAt === null)).toEqual([true, false]);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(false);
   });
 });
 
@@ -248,18 +204,16 @@ describe('owner deletion', () => {
       spent_refresh_tokens: NOTHING_LEFT,
       challenges: NOTHING_LEFT,
     });
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [owner.ownerId] })).toBe(NOTHING_LEFT);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(false);
   });
 
   it('writes an audit row with the counts and its finish time, and keeps no owner data in it', async () => {
     const owner = await suspendedStockOwner();
     await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });
-    const rows = await testEnvironment.DIRECTORY.prepare('SELECT started_at, finished_at, removed FROM owner_deletions WHERE owner_id = ?')
-      .bind(owner.ownerId)
-      .all<{ started_at: string; finished_at: string | null; removed: string }>();
-    expect(rows.results).toHaveLength(1);
-    const [audit] = rows.results;
-    expect(audit?.finished_at).not.toBeNull();
+    const rows = await testPortsOf().ownerRows.deletionAudits({ ownerId: owner.ownerId });
+    expect(rows).toHaveLength(1);
+    const [audit] = rows;
+    expect(audit?.finishedAt).not.toBeNull();
     expect(JSON.parse(String(audit?.removed))).toMatchObject({ brainSources: SEED_SOURCE_COUNT, storedObjects: 2 });
   });
 
@@ -279,7 +233,7 @@ describe('owner deletion', () => {
       spent_refresh_tokens: 1,
       challenges: 1,
     });
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [rival.ownerId] })).toBe(1);
+    expect(await ownerExistsOf({ ownerId: rival.ownerId })).toBe(true);
   });
 
   it('is idempotent: a second run after completion is refused as not found', async () => {
@@ -291,8 +245,8 @@ describe('owner deletion', () => {
 
   it('resumes after an interrupted run: the steps already done count as zero and the rest is removed', async () => {
     const owner = await suspendedStockOwner();
-    await mediaBlobStoreOf({ env: testEnvironment, ownerId: owner.ownerId }).deleteAll();
-    await oauthStateStoreOf({ oauthNamespace: testEnvironment.OAUTH_KV }).deleteAll({ ownerId: owner.ownerId });
+    await serverPortsOf({ env: testEnvironment }).stores.mediaBlobStoreOf({ ownerId: owner.ownerId }).deleteAll();
+    await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().oauthState.deleteAll({ ownerId: owner.ownerId });
     const resumed = await planOwnerDeletion({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
     expect(resumed.counts).toMatchObject({
       storedObjects: NOTHING_LEFT,
@@ -303,34 +257,26 @@ describe('owner deletion', () => {
     const result = await deleteOwner({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });
     expect(result.refusal).toBeNull();
     expect(await sourceCountOf({ owner })).toBe(NOTHING_LEFT);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [owner.ownerId] })).toBe(NOTHING_LEFT);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(false);
   });
 });
 
 describe('owner deletion stores', () => {
   it('erases the brain database of the owner, including its scheduled alarm', async () => {
     const owner = await suspendedStockOwner();
-    await withBrain({ owner, work: (_database, storage) => storage.setAlarm(Date.now() + ALARM_DELAY_MILLISECONDS) });
-    await serverStoresOf({ env: testEnvironment }).ownerDeletion().brain.erase({ ownerId: owner.ownerId });
+    await withBrainPorts({ owner, work: ({ alarm }) => alarm.schedule({ time: Date.now() + ALARM_DELAY_MILLISECONDS }) });
+    await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().brain.erase({ ownerId: owner.ownerId });
     expect(await sourceCountOf({ owner })).toBe(NOTHING_LEFT);
-    expect(await withBrain({ owner, work: (_database, storage) => storage.getAlarm() })).toBeNull();
+    expect(await withBrainPorts({ owner, work: ({ alarm }) => alarm.scheduledTime() })).toBeNull();
   });
 
   it('pages through every stored key and deletes them in batches of at most the batch limit', async () => {
     const keys = Array.from({ length: PAGED_OBJECT_COUNT }, (_, index) => `owners/${crypto.randomUUID()}/media/${index}`);
     const deletedBatches: string[][] = [];
-    const bucket = {
-      list: async ({ cursor }: { cursor?: string }) => {
-        const start = cursor === undefined ? 0 : Number(cursor);
-        const end = start + PAGE_SIZE;
-        const objects = keys.slice(start, end).map((key) => ({ key }));
-        return end < keys.length ? { objects, truncated: true, cursor: String(end) } : { objects, truncated: false };
-      },
-      delete: async (batch: string[]) => {
-        deletedBatches.push(batch);
-      },
-    } as unknown as R2Bucket;
-    const deleted = await mediaBlobStoreOf({ env: { ...testEnvironment, MEDIA: bucket }, ownerId: 'owner-paged' }).deleteAll();
+    const bucket = testPortsOf().ownerDeletionBindings.pagedMediaBucketOf({ keys, pageSize: PAGE_SIZE, deletedBatches });
+    const deleted = await serverPortsOf({ env: { ...testEnvironment, MEDIA: bucket } })
+      .stores.mediaBlobStoreOf({ ownerId: 'owner-paged' })
+      .deleteAll();
     expect(deleted).toBe(PAGED_OBJECT_COUNT);
     expect(deletedBatches.map((batch) => batch.length)).toEqual([OBJECT_DELETE_MAX_KEYS, 1]);
     expect(deletedBatches.flat()).toEqual(keys);
@@ -345,19 +291,12 @@ describe('owner deletion stores', () => {
     const rivalKey = [OAUTH_GRANT_KEY_PREFIX, crypto.randomUUID(), 'grant-rival'].join(OAUTH_KEY_SEPARATOR);
     const names = [...ownKeys, rivalKey];
     const deleted: string[] = [];
-    const oauthNamespace = {
-      list: async ({ prefix, cursor }: { prefix: string; cursor?: string }) => {
-        const matched = names.filter((name) => name.startsWith(prefix));
-        const start = cursor === undefined ? 0 : Number(cursor);
-        const end = start + PAGE_SIZE;
-        const keys = matched.slice(start, end).map((name) => ({ name }));
-        return end < matched.length ? { keys, list_complete: false, cursor: String(end) } : { keys, list_complete: true };
-      },
-      delete: async (name: string) => {
-        deleted.push(name);
-      },
-    } as unknown as KVNamespace;
-    expect(await oauthStateStoreOf({ oauthNamespace }).deleteAll({ ownerId })).toBe(ownKeys.length);
+    const oauthNamespace = testPortsOf().ownerDeletionBindings.pagedOauthNamespaceOf({ names, pageSize: PAGE_SIZE, deleted });
+    expect(
+      await serverPortsOf({ env: { ...testEnvironment, OAUTH_KV: oauthNamespace } })
+        .stores.ownerDeletion()
+        .oauthState.deleteAll({ ownerId }),
+    ).toBe(ownKeys.length);
     expect(deleted.toSorted()).toEqual(ownKeys.toSorted());
   });
 
@@ -371,8 +310,8 @@ describe('owner deletion stores', () => {
         },
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-    await serverStoresOf({ env: { ...testEnvironment, MEDIA_PREPARER: namespace } })
-      .ownerDeletion()
+    await serverPortsOf({ env: { ...testEnvironment, MEDIA_PREPARER: namespace } })
+      .stores.ownerDeletion()
       .brain.destroyPreparations({
         ownerId: 'owner-one',
         sha256s: [SHA256, SHA256_STAGED],
@@ -393,8 +332,8 @@ describe('owner deletion stores', () => {
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
     await expect(
-      serverStoresOf({ env: { ...testEnvironment, MEDIA_PREPARER: namespace } })
-        .ownerDeletion()
+      serverPortsOf({ env: { ...testEnvironment, MEDIA_PREPARER: namespace } })
+        .stores.ownerDeletion()
         .brain.destroyPreparations({
           ownerId: 'owner-one',
           sha256s: [SHA256, SHA256_STAGED],
@@ -405,8 +344,8 @@ describe('owner deletion stores', () => {
 
   it('does nothing when the deployment has no preparation container', async () => {
     await expect(
-      serverStoresOf({ env: { ...testEnvironment, MEDIA_PREPARER: undefined } })
-        .ownerDeletion()
+      serverPortsOf({ env: { ...testEnvironment, MEDIA_PREPARER: undefined } })
+        .stores.ownerDeletion()
         .brain.destroyPreparations({ ownerId: 'owner-one', sha256s: [SHA256] }),
     ).resolves.toBeUndefined();
   });
@@ -423,7 +362,7 @@ describe('owner deletion stores', () => {
   it('deletes only the objects under the owner prefix', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
-    const deleted = await mediaBlobStoreOf({ env: testEnvironment, ownerId: owner.ownerId }).deleteAll();
+    const deleted = await serverPortsOf({ env: testEnvironment }).stores.mediaBlobStoreOf({ ownerId: owner.ownerId }).deleteAll();
     expect(deleted).toBe(2);
     expect(await mediaObjectKeysOf({ ownerId: rival.ownerId })).toHaveLength(2);
   });
@@ -431,7 +370,7 @@ describe('owner deletion stores', () => {
   it('deletes the OAuth grants and tokens of the owner only', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
-    const deleted = await oauthStateStoreOf({ oauthNamespace: testEnvironment.OAUTH_KV }).deleteAll({ ownerId: owner.ownerId });
+    const deleted = await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().oauthState.deleteAll({ ownerId: owner.ownerId });
     expect(deleted).toBe(2);
     expect(await oauthKeysOf({ ownerId: owner.ownerId })).toEqual([]);
     expect(await oauthKeysOf({ ownerId: rival.ownerId })).toHaveLength(2);
@@ -439,7 +378,7 @@ describe('owner deletion stores', () => {
 
   it('deletes the directory rows of the owner but not the owner row', async () => {
     const owner = await suspendedStockOwner();
-    await ownerDeletionStoreOf({ directory: testEnvironment.DIRECTORY }).deleteDirectoryRows({ ownerId: owner.ownerId });
+    await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().rows.deleteDirectoryRows({ ownerId: owner.ownerId });
     expect(await directoryCountsOf({ ownerId: owner.ownerId })).toEqual({
       passkeys: NOTHING_LEFT,
       invites: NOTHING_LEFT,
@@ -448,23 +387,27 @@ describe('owner deletion stores', () => {
       spent_refresh_tokens: NOTHING_LEFT,
       challenges: NOTHING_LEFT,
     });
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [owner.ownerId] })).toBe(1);
+    expect(await ownerExistsOf({ ownerId: owner.ownerId })).toBe(true);
   });
 
-  it('deletes the owner row only while the owner is suspended', async () => {
+  it('deletes the owner row only when the suspension instant it is given is the stored one', async () => {
     const owner = await createOwner();
-    expect(await ownerDeletionStoreOf({ directory: testEnvironment.DIRECTORY }).deleteOwnerRow({ ownerId: owner.ownerId })).toBe(false);
     await suspendOwner({ owner });
-    await ownerDeletionStoreOf({ directory: testEnvironment.DIRECTORY }).deleteDirectoryRows({ ownerId: owner.ownerId });
-    expect(await ownerDeletionStoreOf({ directory: testEnvironment.DIRECTORY }).deleteOwnerRow({ ownerId: owner.ownerId })).toBe(true);
+    const { rows } = serverPortsOf({ env: testEnvironment }).stores.ownerDeletion();
+    const suspended = await stores.directory.findOwner({ ownerId: owner.ownerId });
+    if (suspended === null || suspended.suspendedAt === null) throw new Error('Owner was not suspended');
+    expect(await rows.deleteOwnerRow({ ownerId: owner.ownerId, suspendedAt: '1999-01-01T00:00:00.000Z' })).toBe(false);
+    await rows.deleteDirectoryRows({ ownerId: owner.ownerId });
+    expect(await rows.deleteOwnerRow({ ownerId: owner.ownerId, suspendedAt: suspended.suspendedAt })).toBe(true);
   });
+
   it('erases the media of the owner through the stores it is given, not through the bindings of the env', async () => {
     const owner = await suspendedStockOwner();
     const erasedOwnerIds: string[] = [];
     const injected: ServerStores = {
       ...stores,
       mediaBlobStoreOf: ({ ownerId }) => {
-        const blobs = mediaBlobStoreOf({ env: testEnvironment, ownerId });
+        const blobs = serverPortsOf({ env: testEnvironment }).stores.mediaBlobStoreOf({ ownerId });
         return {
           ...blobs,
           deleteAll: async () => {

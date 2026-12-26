@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import {
   ExportRecordKind,
   Tool,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
   joinExportTextParts,
   type ExportRecord,
   restoreBatchesOf,
@@ -11,7 +13,6 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { RESOURCE_ROUTE } from '../src/constants';
-import { serverRecordDigest } from '../src/sha256-hex';
 import { readFlagValue } from './flags';
 import { exportRecordsOf } from './cutover-rehearse-command';
 import { retryAfterMillisecondsOf, sendWithRefreshOf, UnauthorizedRequestError } from './cutover-rehearse-input';
@@ -69,9 +70,7 @@ const PROTOCOL_HEADERS = { 'content-type': 'application/json', accept: 'applicat
 const JSON_RPC_VERSION = '2.0';
 const HANG_MILLISECONDS = 60_000;
 const PROBE_MILLISECONDS = 2_000;
-const TOO_MANY_REQUESTS_STATUS = 429;
 const MAX_RATE_LIMIT_ATTEMPTS = 5;
-const UNAUTHORIZED_STATUS = 401;
 const REFUSED_PATTERN = /"isError":true/;
 const ID_FIELD_PATTERN = /(Id|Ids|By|Reference)$/;
 const SUPERSEDED_FIELD = 'supersededBy';
@@ -143,13 +142,13 @@ async function outcomeOfRestore({
       (error: unknown) => (failureNameOf({ error }) === FailureName.Timeout ? RoundOutcome.TimedOut : RoundOutcome.Dropped),
     );
   if (!(reply instanceof Response)) return reply;
-  if (reply.status === TOO_MANY_REQUESTS_STATUS && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
+  if (reply.status === HTTP_TOO_MANY_REQUESTS_STATUS_CODE && attempt < MAX_RATE_LIMIT_ATTEMPTS) {
     await ports.pause({ milliseconds: retryAfterMillisecondsOf({ response: reply }), signal: pauseSignal });
     return outcomeOfRestore({ ports, origin, tokens, records, timeoutMilliseconds, attempt: attempt + 1 });
   }
-  if (reply.status === UNAUTHORIZED_STATUS) throw new UnauthorizedRequestError('Restore probe refused with HTTP 401');
+  if (reply.status === HTTP_UNAUTHORIZED_STATUS_CODE) throw new UnauthorizedRequestError('Restore probe refused with HTTP 401');
   const isRefused = await reply.text().then(
-    (text) => reply.status !== TOO_MANY_REQUESTS_STATUS && (!reply.ok || REFUSED_PATTERN.test(text)),
+    (text) => reply.status !== HTTP_TOO_MANY_REQUESTS_STATUS_CODE && (!reply.ok || REFUSED_PATTERN.test(text)),
     () => false,
   );
   return isRefused ? RoundOutcome.Refused : RoundOutcome.Answered;
@@ -361,7 +360,7 @@ export async function restoreBisectOf({ args, ports }: { args: string[]; ports: 
   if (exportPath === null || selectedBatchFlag === null) throw new Error(USAGE_MESSAGE);
   const refFlag = readFlagValue({ args, flag: ScriptFlag.Ref });
   const reference = refFlag === null ? DEFAULT_REFERENCE : refFlag;
-  const batches = await restoreBatchesOf({ records: await exportRecordsOf({ ports, exportPath }), digest: serverRecordDigest });
+  const batches = await restoreBatchesOf({ records: await exportRecordsOf({ ports, exportPath }), digest: ports.digest });
   const batch = batches[Number(selectedBatchFlag) - 1];
   if (batch === undefined) throw new Error(NO_SUCH_BATCH_MESSAGE);
   const boxes = batch.filter((record) => record.record === ExportRecordKind.Box);

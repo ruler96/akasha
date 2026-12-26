@@ -10,10 +10,7 @@ export const JEV_REQUEST_TIMEOUT_MILLISECONDS = 60_000;
 export const JEV_RESPONSE_MAX_BYTES = 262_144;
 export const JEV_TRANSIENT_STATUS_CODES: number[] = [408, 429];
 export const JEV_KEY_REJECTED_STATUS_CODES: number[] = [401, 403];
-export const JEV_REFUSED_STATUS_CODE = 400;
 export const JEV_ERROR_EXCERPT_MAX_LENGTH = 200;
-export const VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR = 20_000;
-export const VERIFIER_REFUSED_RETRY_MESSAGE = 'Jev refused the request, retrying once with a shorter text';
 
 export enum JevQuestionType {
   Noul = 'noul',

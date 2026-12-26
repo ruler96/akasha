@@ -1,3 +1,5 @@
+import type { PageBatch } from '@akasha/core';
+
 export type PreparationInput = {
   inputPath: string;
   mime: string;
@@ -10,8 +12,6 @@ export type PreparationInput = {
 };
 
 export type PreparedRendition = { path: string; mime: string };
-
-export type PageBatch = { nextPage: number | null; pageTotal: number };
 
 export type PreparedMedia = { renditions: PreparedRendition[]; note: string | null; pageBatch: PageBatch | null };
 

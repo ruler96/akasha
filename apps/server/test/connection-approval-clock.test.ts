@@ -1,12 +1,13 @@
 import { testEnvironment } from './adapters/test-worker';
 import { SelectionOutcome } from '../src/connection-selection';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { serverPortsOf } from '../src/index';
 import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, Domain, Sensitivity, type BoxRecord } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { ORIGIN_ADDRESS } from './client';
 import { primaryOwner } from './owners';
 import { testRandom } from './system-random';
+import { testPortsOf } from './test-ports';
 
 const CLOCKED_AT_MILLISECONDS = Date.UTC(2026, 0, 1);
 const GRANT_ID = 'clocked-approval-grant';
@@ -23,7 +24,7 @@ const RESTRICTED_BOX: BoxRecord = {
 
 describe('a connection approval expires a fixed time after the injected clock reads', () => {
   it('stores the expiry from the clock, not from the wall clock', async () => {
-    const capability = serverStoresOf({ env: testEnvironment }).connectionCapabilityOf({
+    const capability = serverPortsOf({ env: testEnvironment }).stores.connectionCapabilityOf({
       ownerId: primaryOwner().ownerId,
       grantId: GRANT_ID,
       origin: ORIGIN_ADDRESS,
@@ -36,9 +37,7 @@ describe('a connection approval expires a fixed time after the injected clock re
       role: AgentRole.Mentor,
     });
     expect(result.outcome).toBe(SelectionOutcome.ApprovalRequired);
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT expires_at AS expiresAt FROM box_approvals WHERE grant_id = ?')
-      .bind(GRANT_ID)
-      .first<{ expiresAt: string }>();
-    expect(row?.expiresAt).toBe(new Date(CLOCKED_AT_MILLISECONDS + APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString());
+    const expiresAt = await testPortsOf().directoryInspection.approvalExpiry({ grantId: GRANT_ID });
+    expect(expiresAt).toBe(new Date(CLOCKED_AT_MILLISECONDS + APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString());
   });
 });

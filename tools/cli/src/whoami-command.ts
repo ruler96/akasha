@@ -9,8 +9,7 @@ import {
 } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { CommandFailure } from './command-failure';
-
-export type WhoamiArguments = { isVerbose: boolean };
+import type { WhoamiArguments } from './types/whoami-command.types';
 
 export function parseWhoamiCommandLine({ argv }: { argv: string[] }): WhoamiArguments {
   try {

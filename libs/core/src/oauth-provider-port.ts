@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { AgentRole } from './contract';
+
 export enum OAuthErrorKind {
   ClientMetadataUnavailable = 'clientMetadataUnavailable',
   RequestRejected = 'requestRejected',
@@ -38,6 +41,17 @@ type OAuthConsent = {
 export type OAuthGrant = { id: string; clientId: string; metadata: unknown; createdAt: number; redirectUri?: string };
 
 type OAuthGrantPage = { items: OAuthGrant[]; cursor?: string };
+
+const grantMetadataSchema = z.object({ role: z.enum(AgentRole) });
+
+export function roleOfGrant({ grant }: { grant: OAuthGrant }): AgentRole {
+  return grantMetadataSchema.parse(grant.metadata).role;
+}
+
+export function redirectHostOf({ redirectUri }: { redirectUri: string | undefined }): string | null {
+  if (redirectUri === undefined) return null;
+  return new URL(redirectUri).hostname;
+}
 
 export type OAuthProviderPort = {
   parseAuthRequest({ request }: { request: Request }): Promise<OAuthAuthRequest>;

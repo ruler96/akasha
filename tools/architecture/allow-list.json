@@ -1,12 +1,5 @@
 [
   {
-    "file": "apps/server/src/sha256-hex.ts",
-    "rule": "forbidden-api",
-    "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "import",
     "detail": "../../../tools/cli/test/fakes/fake-keychain",
@@ -97,13 +90,6 @@
     "area": "processors",
     "adr": "0038",
     "removedBy": "L6"
-  },
-  {
-    "file": "tools/cli/docker/scenarios.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
   },
   {
     "file": "libs/media-preparer/src/adapters/media-preparer.ts",

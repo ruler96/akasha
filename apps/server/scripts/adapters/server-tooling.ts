@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { type ServerConfiguration, type ServerDatabase } from '../types/script-ports.types';
+import { type ServerConfigurationReader, type ServerDatabase } from '../types/script-ports.types';
 
 const CONFIGURATION_PATH = 'wrangler.toml';
 const DIRECTORY_BINDING = 'DIRECTORY';
@@ -32,6 +32,6 @@ export function serverDatabaseOf(): ServerDatabase {
   };
 }
 
-export function serverConfigurationOf(): ServerConfiguration {
+export function serverConfigurationOf(): ServerConfigurationReader {
   return { readText: () => readFileSync(CONFIGURATION_PATH, 'utf8') };
 }

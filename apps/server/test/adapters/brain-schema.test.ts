@@ -6,7 +6,7 @@ import { withBrain } from './brain';
 import { callTool, obtainToken, sourcesOf, toolContent } from '../client';
 import { defaultBoxIdOf } from '../default-boxes';
 import { createOwner, primaryOwner } from '../owners';
-import { revertSchemaToPreviousShape } from '../previous-shape';
+import type { PreviousShapePort } from '../previous-shape-port';
 
 const INITIAL_VERSION = BRAIN_MIGRATIONS.length;
 const EXTRA_TABLE_MIGRATION = 'CREATE TABLE IF NOT EXISTS later_feature (id INTEGER PRIMARY KEY)';
@@ -150,8 +150,14 @@ const LEGACY_SOURCES = [
   { id: 'legacy-legal', domain: 'legal', sensitivity: 'secret', entity: 'Legacy Carla', text: 'lighthouse of the legal notes' },
 ];
 
-async function revertToPreviousShape({ storage }: { storage: DurableObjectStorage }): Promise<void> {
-  revertSchemaToPreviousShape({ storage });
+async function revertToPreviousShape({
+  storage,
+  previousShape,
+}: {
+  storage: DurableObjectStorage;
+  previousShape: PreviousShapePort;
+}): Promise<void> {
+  previousShape.revert();
   LEGACY_SOURCES.forEach(({ id, domain, sensitivity, entity, text }, index) => {
     storage.sql.exec(
       `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences)
@@ -226,8 +232,8 @@ describe('migrating a brain of the previous version to boxes', () => {
     const owner = primaryOwner();
     const counts = await withBrain({
       owner,
-      work: async (database, storage) => {
-        await revertToPreviousShape({ storage });
+      work: async (database, storage, _repositories, { previousShape }) => {
+        await revertToPreviousShape({ storage, previousShape });
         const countOf = async (table: string) =>
           (await database.first<{ total: number }>({ sql: `SELECT COUNT(*) AS total FROM ${table}`, params: [] }))?.total;
         const before = {
@@ -295,8 +301,8 @@ describe('migrating a brain of the previous version to boxes', () => {
   it('adds the provenance columns and the media tables to a brain of the boxes version without touching its rows', async () => {
     const result = await withBrain({
       owner: primaryOwner(),
-      work: async (database, storage) => {
-        await revertToPreviousShape({ storage });
+      work: async (database, storage, _repositories, { previousShape }) => {
+        await revertToPreviousShape({ storage, previousShape });
         const before = await database.all({ sql: 'SELECT id, title FROM sources ORDER BY id', params: [] });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS, clock: systemClock });
         return {

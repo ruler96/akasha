@@ -8,20 +8,12 @@ export enum EnvironmentVariable {
 
 export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';
 
-export const HTTP_UNAUTHORIZED = 401;
-export const HTTP_NOT_FOUND = 404;
-export const HTTP_UNPROCESSABLE = 422;
 export const BEARER_SCHEME = 'Bearer';
 export const JSON_CONTENT_TYPE = 'application/json';
 export const MEDIA_ROUTE_SEGMENT = 'media';
 export const UPLOADS_SEGMENT = 'uploads';
 export const MEDIA_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
 export const MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND = 125 * 1000;
-
-export const HTTP_OK = 200;
-export const HTTP_TOO_MANY_REQUESTS = 429;
-
-export const HTTP_SERVER_ERROR = 500;
 
 export const SERVER_ERROR_MAX_RETRIES = 3;
 
@@ -87,8 +79,6 @@ export const RESPONSE_TYPE_CODE = 'code';
 export const NO_CLIENT_AUTHENTICATION = 'none';
 
 export const EMPTY_SCOPE = '';
-
-export const HTTP_BAD_REQUEST = 400;
 
 export const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded';
 

@@ -1,3 +1,4 @@
+import type { MediaPreparer } from '@akasha/media-preparer';
 import type {
   BrainConnector,
   CommandRunner,
@@ -14,8 +15,8 @@ import type {
   SessionLog,
 } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
-import type { StartCallbackServer } from '../callback-server';
-import type { VerifyCostEstimator } from '../import-command';
+import type { StartCallbackServer } from './callback-server.types';
+import type { VerifyCostEstimator } from './import-command.types';
 
 export type CommandDependencies = {
   clock: () => number;
@@ -36,5 +37,8 @@ export type CommandDependencies = {
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
 };
+
+export type NewLocalPreparer = ({ prefersSips }: { prefersSips: boolean }) => Promise<MediaPreparer>;

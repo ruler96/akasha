@@ -43,5 +43,3 @@ export function ownerLanguageOf({ locale }: { locale: string }): OwnerLanguage {
   }
   return { ...OWNER_LANGUAGE_BY_LOCALE[matched], source: LanguageSource.Locale, reason: null };
 }
-
-export type OwnerLanguagePort = { current: () => Promise<OwnerLanguage> };

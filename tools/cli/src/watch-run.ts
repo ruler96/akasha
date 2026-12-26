@@ -1,10 +1,11 @@
 import type { Fetcher, Pause, OAuthClientPort } from '@akasha/core';
+import type { NewLocalPreparer } from './types/command-dispatch.types';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem, RecordDigestPort } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import type { CommandRunner, Keychain } from '@akasha/core';
-import type { VerifyCostEstimator } from './import-command';
+import type { VerifyCostEstimator } from './types/import-command.types';
 import { join } from 'node:path';
 import { SESSION_LOCK_DIRECTORY } from './auth-constants';
 import { Command, NEVER_ABORTED_SIGNAL, WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } from './constants';
@@ -15,14 +16,18 @@ import { openProcessSession, processLocaleOrFallback } from './account-commands'
 import type { SessionLock } from '@akasha/core';
 import { installLaunchAgentOf, launchctlOf } from './watch-install';
 import { importReportLines } from './import-command';
-import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf, type NotImportedItem } from './watch-not-imported';
+import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf } from './watch-not-imported';
+import type { NotImportedItem } from './types/watch-not-imported.types';
 import { importWatchedFilesOf } from './watch-import';
 import { runWatchCycleOf } from './watch-cycle';
-import { saveWatchStore, type WatchStore } from './watch-store';
-import { isIdentifiedFile, type WatchedFile } from './watch-changes';
+import { saveWatchStore } from './watch-store';
+import type { WatchStore } from './types/watch-store.types';
+import { isIdentifiedFile } from './watch-changes';
+import type { WatchedFile } from './types/watch-changes.types';
 import { outputTemplateOf, OutputTextKey } from '@akasha/core';
 import { writeReportOf } from './report-output';
 import { CommandFailure, errorTextOf } from './command-failure';
+import type { WatchCycleOutcome } from './types/watch-run.types';
 
 export function addWatchFolderOf({ store, folder, box }: { store: WatchStore; folder: string; box: string }): WatchStore {
   const existing = store.folders.find((watched) => watched.folder === folder);
@@ -45,7 +50,6 @@ export function watchStatusLinesOf({ store, locale }: { store: WatchStore; local
 
 type ImportFiles = (args: { box: string; files: WatchedFile[] }) => Promise<NotImportedItem[]>;
 type RecordItems = (args: { items: NotImportedItem[] }) => Promise<void>;
-export type WatchCycleOutcome = { store: WatchStore; recordFailure: string | null };
 
 export async function watchCycleOfAll({
   fileSystem,
@@ -141,6 +145,7 @@ function importFilesOf({
   lock,
   attempts,
   newProviderFetcher,
+  newLocalPreparer,
   oauthClient,
   random,
 }: {
@@ -159,6 +164,7 @@ function importFilesOf({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
   random: Random;
 }): ImportFiles {
@@ -184,6 +190,7 @@ function importFilesOf({
       lock,
       attempts,
       newProviderFetcher,
+      newLocalPreparer,
       oauthClient,
       random,
     });
@@ -255,6 +262,7 @@ async function watchCycleCommandOf({
   lock,
   attempts,
   newProviderFetcher,
+  newLocalPreparer,
   oauthClient,
   random,
 }: {
@@ -273,6 +281,7 @@ async function watchCycleCommandOf({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
   random: Random;
 }): Promise<WatchCycleOutcome> {
@@ -309,6 +318,7 @@ async function watchCycleCommandOf({
       lock,
       attempts,
       newProviderFetcher,
+      newLocalPreparer,
       oauthClient,
       random,
     }),
@@ -357,6 +367,7 @@ export async function watchCommand({
   lock,
   attempts,
   newProviderFetcher,
+  newLocalPreparer,
   oauthClient,
 }: {
   argv: string[];
@@ -374,6 +385,7 @@ export async function watchCommand({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
   random: Random;
   pause: Pause;
@@ -447,6 +459,7 @@ export async function watchCommand({
       lock,
       attempts,
       newProviderFetcher,
+      newLocalPreparer,
       oauthClient,
     });
   if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });

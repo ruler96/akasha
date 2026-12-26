@@ -1,5 +1,16 @@
-import { testEnvironment, testWorker } from './adapters/test-worker';
-import { AgentRole, CONNECTION_BOX_PROTOCOL, ConnectionBoxState, Domain, type SearchOutcome, Sensitivity, Tool } from '@akasha/core';
+import { testWorker } from './adapters/test-worker';
+import {
+  AgentRole,
+  CONNECTION_BOX_PROTOCOL,
+  ConnectionBoxState,
+  Domain,
+  type SearchOutcome,
+  HTTP_FORBIDDEN_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_ROUTE_PREFIX, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../src/constants';
 import {
@@ -13,12 +24,13 @@ import {
   refreshToken,
   toolContent,
   toolError,
-  type IssuedToken,
+  type IssuedTokenResponse,
   type ProtocolResponse,
 } from './client';
 import { approvalOptions, approvalRoute, approve, postApproval, submitApproval } from './approval-client';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { testPortsOf } from './test-ports';
 
 type BoxView = { slug: string; restricted: boolean };
 type Setup = { state: ConnectionBoxState; boxes: BoxView[]; selection: { mode: string; boxes: string[] } | null; how_to_change: string };
@@ -30,14 +42,11 @@ const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivit
 const SIDE = { slug: 'side-project', name: 'Side project', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
 const EVIL_ORIGIN = 'https://evil.example';
-const STATUS_NOT_FOUND = 404;
-const STATUS_FORBIDDEN = 403;
-const STATUS_TOO_MANY_REQUESTS = 429;
 const RATE_LIMIT_ATTEMPTS = 60;
 const HINT_KEY = 'connection_setup_needed';
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
 
-async function tokenOf({ role, owner = primaryOwner() }: { role: AgentRole; owner?: TestOwner }): Promise<IssuedToken> {
+async function tokenOf({ role, owner = primaryOwner() }: { role: AgentRole; owner?: TestOwner }): Promise<IssuedTokenResponse> {
   return obtainToken({ owner, role });
 }
 
@@ -335,10 +344,10 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const { id } = await requestApproval({ token, boxes: [CLIENT.slug] });
     const options = await approvalOptions({ id });
     expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(200);
-    expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(STATUS_NOT_FOUND);
-    expect((await postApproval({ id, step: '/options', body: {} })).status).toBe(STATUS_NOT_FOUND);
+    expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
+    expect((await postApproval({ id, step: '/options', body: {} })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     await setBoxes({ token, mode: 'all' });
-    expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(STATUS_NOT_FOUND);
+    expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect(await visibleSlugs({ token })).not.toContain(CLIENT.slug);
   });
 
@@ -347,7 +356,7 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const { access_token: token } = await tokenOf({ role: AgentRole.Legal });
     const { id } = await requestApproval({ token, boxes: [CLIENT.slug] });
     const stranger = await createOwner();
-    expect((await approve({ id, owner: stranger })).status).toBe(STATUS_NOT_FOUND);
+    expect((await approve({ id, owner: stranger })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
     expect((await approve({ id, owner: primaryOwner() })).status).toBe(200);
   });
@@ -358,17 +367,19 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const first = await requestApproval({ token, boxes: [CLIENT.slug] });
     const second = await requestApproval({ token, boxes: [CLIENT.slug, CAREER.slug] });
     const foreignOptions = await approvalOptions({ id: first.id });
-    expect((await submitApproval({ id: second.id, owner: primaryOwner(), options: foreignOptions })).status).toBe(STATUS_NOT_FOUND);
+    expect((await submitApproval({ id: second.id, owner: primaryOwner(), options: foreignOptions })).status).toBe(
+      HTTP_NOT_FOUND_STATUS_CODE,
+    );
     const options = await approvalOptions({ id: second.id });
     const unverified = await submitApproval({ id: second.id, owner: primaryOwner(), options, flaws: { userVerified: false } });
-    expect(unverified.status).toBe(STATUS_NOT_FOUND);
+    expect(unverified.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     const wrongOrigin = await submitApproval({
       id: second.id,
       owner: primaryOwner(),
       options: await approvalOptions({ id: second.id }),
       flaws: { origin: EVIL_ORIGIN },
     });
-    expect(wrongOrigin.status).toBe(STATUS_NOT_FOUND);
+    expect(wrongOrigin.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
   });
 
@@ -376,9 +387,9 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     await seedBoxes();
     const { access_token: token } = await tokenOf({ role: AgentRole.Legal });
     const { id } = await requestApproval({ token, boxes: [CLIENT.slug] });
-    expect((await postApproval({ id, step: '/options', body: {}, origin: EVIL_ORIGIN })).status).toBe(STATUS_FORBIDDEN);
+    expect((await postApproval({ id, step: '/options', body: {}, origin: EVIL_ORIGIN })).status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
     const options = await approvalOptions({ id });
-    expect((await submitApproval({ id, owner: primaryOwner(), options, origin: EVIL_ORIGIN })).status).toBe(STATUS_FORBIDDEN);
+    expect((await submitApproval({ id, owner: primaryOwner(), options, origin: EVIL_ORIGIN })).status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
     expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
   });
 
@@ -388,9 +399,10 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const expired = await requestApproval({ token, boxes: [CLIENT.slug] });
     const consumed = await requestApproval({ token, boxes: [CLIENT.slug] });
     await approve({ id: consumed.id, owner: primaryOwner() });
-    await testEnvironment.DIRECTORY.prepare('UPDATE box_approvals SET expires_at = ? WHERE id = ?')
-      .bind(new Date(Date.now() - MINUTE_MS).toISOString(), expired.id)
-      .run();
+    await testPortsOf().directoryInspection.expireApproval({
+      approvalId: expired.id,
+      expiresAt: new Date(Date.now() - MINUTE_MS).toISOString(),
+    });
     const unknownId = 'A'.repeat(expired.id.length);
     const answers = await Promise.all(
       [unknownId, expired.id, consumed.id].map(async (id) => {
@@ -399,7 +411,7 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
         return { page: [page.status, withoutNonce(await page.text())], options: [options.status, await options.text()] };
       }),
     );
-    expect(answers[0]?.page[0]).toBe(STATUS_NOT_FOUND);
+    expect(answers[0]?.page[0]).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect(answers[1]).toEqual(answers[0]);
     expect(answers[2]).toEqual(answers[0]);
   });
@@ -413,8 +425,8 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
       (connection) => connection.clientId === issued.clientId,
     );
     await content({ token: owner, name: Tool.RevokeConnection, args: { grantId: grant?.grantId } });
-    expect((await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).status).toBe(STATUS_NOT_FOUND);
-    expect((await postApproval({ id, step: '/options', body: {} })).status).toBe(STATUS_NOT_FOUND);
+    expect((await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
+    expect((await postApproval({ id, step: '/options', body: {} })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
   });
 
   it('limits the requests of one address', async () => {
@@ -427,8 +439,8 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
         return response.status;
       }),
     );
-    expect(statuses).toContain(STATUS_TOO_MANY_REQUESTS);
-    expect(statuses).toContain(STATUS_NOT_FOUND);
+    expect(statuses).toContain(HTTP_TOO_MANY_REQUESTS_STATUS_CODE);
+    expect(statuses).toContain(HTTP_NOT_FOUND_STATUS_CODE);
   });
 });
 
@@ -442,19 +454,14 @@ describe('listing and revoking connections', () => {
     await requestApproval({ token: pending.access_token, boxes: [CLIENT.slug] });
     const owner = await ownerToken();
     const connections = await content<Connection[]>({ token: owner, name: Tool.ListConnections, args: {} });
-    const of = (issued: IssuedToken): Connection | undefined => connections.find((connection) => connection.clientId === issued.clientId);
+    const of = (issued: IssuedTokenResponse): Connection | undefined =>
+      connections.find((connection) => connection.clientId === issued.clientId);
     expect(of(answered)?.boxes).toEqual({ state: 'selected', boxes: [CAREER.slug] });
     expect(of(pending)?.boxes).toEqual({ state: 'unanswered', boxes: [] });
     expect(of(unanswered)?.boxes).toEqual({ state: 'unanswered', boxes: [] });
-    const countRows = async (grantId: string): Promise<number> => {
-      const selections = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM connection_boxes WHERE grant_id = ?')
-        .bind(grantId)
-        .first<{ total: number }>();
-      const approvals = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM box_approvals WHERE grant_id = ?')
-        .bind(grantId)
-        .first<{ total: number }>();
-      return (selections?.total ?? 0) + (approvals?.total ?? 0);
-    };
+    const countRows = async (grantId: string): Promise<number> =>
+      (await testPortsOf().directoryInspection.selectionCountOfGrant({ grantId })) +
+      (await testPortsOf().directoryInspection.approvalCountOfGrant({ grantId }));
     const answeredGrant = of(answered)?.grantId;
     const pendingGrant = of(pending)?.grantId;
     if (answeredGrant === undefined || pendingGrant === undefined) throw new Error('Grant missing');
@@ -473,13 +480,10 @@ describe('listing and revoking connections', () => {
     const session = await tokenOf({ role: AgentRole.Owner, owner: existing });
     const mentor = await tokenOf({ role: AgentRole.Mentor, owner: existing });
     await setBoxes({ token: mentor.access_token, mode: 'all' });
-    const selections = () =>
-      testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM connection_boxes WHERE owner_id = ?')
-        .bind(existing.ownerId)
-        .first<{ total: number }>();
-    expect((await selections())?.total).toBe(1);
+    const selections = () => testPortsOf().directoryInspection.selectionCountOfOwner({ ownerId: existing.ownerId });
+    expect(await selections()).toBe(1);
     const addedPrefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     await content({ token: session.access_token, name: Tool.RevokePasskey, args: { credentialIdPrefix: addedPrefix } });
-    expect((await selections())?.total).toBe(0);
+    expect(await selections()).toBe(0);
   });
 });

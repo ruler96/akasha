@@ -26,24 +26,20 @@ import {
   STRESS_FLAG,
   NEVER_ABORTED_SIGNAL,
 } from './constants';
+import type { ManifestEntry, ReportedRendition, StatusBody, Measurement } from './types/run.types';
 
 const httpFetch = httpFetchOf();
 const environment = environmentOf();
 const pause = pauseOf();
 const execute = promisify(execFile);
 
-type ManifestEntry = { file: string; mime: string; size: number; durationSeconds: number | null };
-type Rendition = { name: string; mime: string; size: number };
-type StatusBody = { status: PreparationStatus; reason: string | null; renditions: Rendition[] };
-type Measurement = { file: string; wallSeconds: number; peakMemoryMebibytes: number; renditions: Rendition[]; failures: string[] };
+type Expectation = (renditions: ReportedRendition[]) => string[];
 
-type Expectation = (renditions: Rendition[]) => string[];
-
-function countOf({ renditions, mime }: { renditions: Rendition[]; mime: RenditionMime }): number {
+function countOf({ renditions, mime }: { renditions: ReportedRendition[]; mime: RenditionMime }): number {
   return renditions.filter((rendition) => rendition.mime === mime).length;
 }
 
-function requireSome({ renditions, mime, label }: { renditions: Rendition[]; mime: RenditionMime; label: string }): string[] {
+function requireSome({ renditions, mime, label }: { renditions: ReportedRendition[]; mime: RenditionMime; label: string }): string[] {
   return countOf({ renditions, mime }) > 0 ? [] : [`no ${label}`];
 }
 

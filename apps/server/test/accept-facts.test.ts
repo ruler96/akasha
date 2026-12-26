@@ -1,13 +1,13 @@
 import { AgentRole, MediaType, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
+import type { ProposalStatus } from './proposal-test-port';
 import { SOURCES } from './seed';
 
 type Accepted = { sources: number; facts: number; relationships: number; accepted: boolean };
 type Imported = { results: { sourceId: string }[] };
-type Row = Record<string, unknown>;
 
 const PEOPLE = [
   { canonical: 'Ana Souza', mention: 'Ana' },
@@ -54,12 +54,12 @@ async function importPlan({ token }: { token: string }): Promise<string[]> {
   return (toolContent(response) as Imported).results.map((result) => result.sourceId);
 }
 
-function statusesOf({ table }: { table: string }): Promise<Row[]> {
-  return queryBrain({
-    owner: primaryOwner(),
-    sql: `SELECT s.external_reference AS reference, t.status FROM ${table} t JOIN sources s ON s.id = t.source_id WHERE s.external_reference IS NOT NULL ORDER BY t.id`,
-    params: [],
-  });
+function factStatuses(): Promise<ProposalStatus[]> {
+  return withBrainPorts({ owner: primaryOwner(), work: ({ proposals }) => proposals.factStatuses() });
+}
+
+function edgeStatuses(): Promise<ProposalStatus[]> {
+  return withBrainPorts({ owner: primaryOwner(), work: ({ proposals }) => proposals.edgeStatuses() });
 }
 
 async function accept({ token, args }: { token: string; args: Record<string, unknown> }): Promise<Accepted> {
@@ -74,12 +74,12 @@ describe('accept_facts', () => {
     await importPlan({ token });
     const result = await accept({ token, args: { externalReferencePrefix: 'notion:' } });
     expect(result).toEqual({ sources: 2, facts: 2, relationships: 2, accepted: true });
-    expect(await statusesOf({ table: 'facts_unified' })).toEqual([
+    expect(await factStatuses()).toEqual([
       { reference: 'notion:a', status: 'accepted' },
       { reference: 'notion:b', status: 'accepted' },
       { reference: 'drive:c', status: 'proposed' },
     ]);
-    expect(await statusesOf({ table: 'edges_unified' })).toEqual([
+    expect(await edgeStatuses()).toEqual([
       { reference: 'notion:a', status: 'accepted' },
       { reference: 'notion:b', status: 'accepted' },
       { reference: 'drive:c', status: 'proposed' },
@@ -90,16 +90,13 @@ describe('accept_facts', () => {
     const token = await ownerToken();
     const [first] = await importPlan({ token });
     if (first === undefined) throw new Error('Nothing imported');
-    await queryBrain({
+    await withBrainPorts({
       owner: primaryOwner(),
-      sql: "UPDATE facts_unified SET status = 'proposed' WHERE source_id = ?",
-      params: [SOURCES.rafaelWork.id],
+      work: ({ proposals }) => proposals.proposeFactsOfSource({ sourceId: SOURCES.rafaelWork.id }),
     });
     const result = await accept({ token, args: { sourceIds: [first] } });
     expect(result).toMatchObject({ sources: 1, facts: 1, accepted: true });
-    expect(
-      await queryBrain({ owner: primaryOwner(), sql: "SELECT COUNT(*) AS total FROM facts_unified WHERE status = 'proposed'", params: [] }),
-    ).toEqual([{ total: 3 }]);
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ proposals }) => proposals.proposedFactCount() })).toBe(3);
   });
 
   it('counts without changing anything on a dry run, and audits every source it accepts', async () => {
@@ -107,16 +104,15 @@ describe('accept_facts', () => {
     await importPlan({ token });
     const dry = await accept({ token, args: { externalReferencePrefix: 'notion:', dryRun: true } });
     expect(dry).toEqual({ sources: 2, facts: 2, relationships: 2, accepted: false });
-    expect(await statusesOf({ table: 'facts_unified' })).toEqual([
+    expect(await factStatuses()).toEqual([
       { reference: 'notion:a', status: 'proposed' },
       { reference: 'notion:b', status: 'proposed' },
       { reference: 'drive:c', status: 'proposed' },
     ]);
     await accept({ token, args: { externalReferencePrefix: 'notion:' } });
-    const audit = await queryBrain({
+    const audit = await withBrainPorts({
       owner: primaryOwner(),
-      sql: "SELECT actor, detail FROM audit WHERE action = 'accept_facts' ORDER BY id",
-      params: [],
+      work: ({ audits }) => audits.auditDetailsOfAction({ action: Tool.AcceptFacts }),
     });
     expect(audit).toHaveLength(2);
     expect(audit[0]).toMatchObject({ actor: 'owner' });
@@ -168,13 +164,9 @@ describe('submit_enrichment with relationships', () => {
       },
     });
     expect(toolError(response)).toBeNull();
-    expect(
-      await queryBrain({
-        owner: primaryOwner(),
-        sql: 'SELECT relation, status, origin_model AS model, source_id AS sourceId FROM edges_unified',
-        params: [],
-      }),
-    ).toEqual([{ relation: 'client_of', status: 'proposed', model: 'grok-test', sourceId: SOURCES.rafaelWork.id }]);
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ proposals }) => proposals.edges() })).toEqual([
+      { relation: 'client_of', status: 'proposed', model: 'grok-test', sourceId: SOURCES.rafaelWork.id },
+    ]);
   });
 
   it('refuses a relationship whose endpoint is not an entity of the box', async () => {
@@ -200,8 +192,6 @@ describe('submit_enrichment with relationships', () => {
       },
     });
     expect(toolError(response)).toContain('Relationship endpoint without entity');
-    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM edges_unified', params: [] })).toEqual([
-      { total: 0 },
-    ]);
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ proposals }) => proposals.edgeCount() })).toBe(0);
   });
 });
