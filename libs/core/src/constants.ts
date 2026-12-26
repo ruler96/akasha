@@ -335,3 +335,9 @@ export const ACCESS_TOKEN_PATTERN = /[^\s:]+:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{32}
 export const COMMAND_TIMED_OUT_REASON = 'timed out';
 export const COMMAND_ABORTED_REASON = 'was aborted';
 export const COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX = 'was stopped by';
+
+export const NEVER_ABORTED_SIGNAL = new AbortController().signal;
+export const SESSION_LOCK_STALE_MILLISECONDS = 30 * MILLISECONDS_PER_SECOND;
+export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 180 * MILLISECONDS_PER_SECOND;
+export const SESSION_LOCK_RETRY_MILLISECONDS = 50;
+export const SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW = 3;
