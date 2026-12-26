@@ -1,4 +1,5 @@
-import type { CrossBoxCountRepository, CrossBoxCounts, SqlDatabase } from '@akasha/core';
+import type { CrossBoxCountRepository, CrossBoxCounts } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
 import { crossBoxCountsStatement } from './cross-box-count-statements';
 
 export function sqlCrossBoxCountRepository({ database }: { database: SqlDatabase }): CrossBoxCountRepository {

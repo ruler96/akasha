@@ -1,4 +1,5 @@
 import { entityReferencedSql, recordNameReferencedSql } from './unified-name-sql';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import {
   CommitmentStatus,
   DATABASE_FALSE,
@@ -30,8 +31,6 @@ import {
   type ProposedFact,
   type ProposedRelationship,
   type Sensitivity,
-  type SqlParameter,
-  type SqlStatement,
 } from '@akasha/core';
 
 export function reviewFactStatement({ factId, status }: { factId: number; status: FactStatus }): SqlStatement {

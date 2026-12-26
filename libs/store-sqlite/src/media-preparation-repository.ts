@@ -8,9 +8,9 @@ import {
   type MediaPreparationRepository,
   type MediaPreparationRow,
   type PageBatchProgress,
-  type SqlDatabase,
-  type SqlStatement,
 } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 const FAILED_JOB_KEYS_CAPPED = `SELECT source_id, sha256 FROM media_jobs WHERE status = ? ORDER BY updated_at, source_id, sha256 LIMIT ?`;

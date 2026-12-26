@@ -1,4 +1,11 @@
-import { type Deadline, type Pause, type RecordDigestPort, type RehearsalRepository, type SqlDatabase, type Stopwatch } from '@akasha/core';
+import {
+  type ChunkJudgmentRepository,
+  type Deadline,
+  type Pause,
+  type RecordDigestPort,
+  type RehearsalRepository,
+  type Stopwatch,
+} from '@akasha/core';
 import { type Fetcher } from '@akasha/client';
 
 export type FileRunner = {
@@ -11,8 +18,9 @@ export type ServerDatabase = {
 
 export type ServerConfigurationReader = { readText: () => string };
 
-export type ReadOnlyDatabase = {
-  sql: SqlDatabase;
+export type ReadOnlyBrain = {
+  rehearsal: RehearsalRepository;
+  judgments: ChunkJudgmentRepository;
   close: () => void;
 };
 
@@ -21,7 +29,7 @@ export type RehearsalFiles = {
   textOf: ({ path }: { path: string }) => string;
   isDirectory: ({ path }: { path: string }) => boolean;
   makeTemporaryDirectory: ({ parent, prefix }: { parent: string | null; prefix: string }) => string;
-  openReadOnlyDatabase: ({ path }: { path: string }) => ReadOnlyDatabase;
+  openReadOnlyBrain: ({ path }: { path: string }) => ReadOnlyBrain;
 };
 
 export type DevServer = { pid: number | undefined; stop: () => Promise<void> };
@@ -39,6 +47,5 @@ export type ServerScriptPorts = {
   freePort: () => Promise<number>;
   devServers: DevServerLauncher;
   files: RehearsalFiles;
-  rehearsalRepositoryOf: (database: ReadOnlyDatabase) => RehearsalRepository;
   digest: RecordDigestPort;
 };

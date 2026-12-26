@@ -1,4 +1,5 @@
-import { EdgeJobState, EdgeRejectionReason, type ChunkJudgmentIdentity, type EdgeRejection, type SqlStatement } from '@akasha/core';
+import type { SqlStatement } from './types/sql-database.types';
+import { EdgeJobState, EdgeRejectionReason, type ChunkJudgmentIdentity, type EdgeRejection } from '@akasha/core';
 
 export function rerunCandidatesStatement({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }): SqlStatement {
   return {

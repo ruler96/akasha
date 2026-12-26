@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { AgentRole, boxScopeOf, DATABASE_TRUE, Domain, Sensitivity, type SqlDatabase } from '@akasha/core';
+import { AgentRole, boxScopeOf, DATABASE_TRUE, Domain, Sensitivity } from '@akasha/core';
 import { boxIdBySlug, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
+import type { SqlDatabase } from '../src/sql-database-port';
 import { roleQueuedSourcesStatement, roleRecentSourcesStatement, rolePendingStatement } from '../src/role-statements';
 
 const VAULT: BoxSeed = { slug: 'vault', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: true, archived: false };

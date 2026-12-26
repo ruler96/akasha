@@ -1,16 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import {
-  AgentRole,
-  boxScopeOf,
-  Domain,
-  domainsAllowedFor,
-  sensitivitiesAllowedFor,
-  Sensitivity,
-  TermMatch,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import { AgentRole, boxScopeOf, Domain, domainsAllowedFor, sensitivitiesAllowedFor, Sensitivity, TermMatch } from '@akasha/core';
 import { BOXES_SCHEMA_SQL } from '../src/boxes-schema';
 import { GRAPH_SCHEMA_SQL } from '../src/graph-schema';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
@@ -18,6 +8,8 @@ import { SERVER_SCHEMA_SQL } from '../src/server-schema';
 import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
 import { roleTimelineStatement } from '../src/role-statements';
 import { visibleBoxesStatement } from '../src/boxes';
+import type { SqlDatabase } from '../src/sql-database-port';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { sqlLexicalIndex } from '../src';
 
 type Row = Record<string, unknown>;

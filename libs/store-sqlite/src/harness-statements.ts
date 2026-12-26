@@ -1,14 +1,6 @@
-import {
-  ChunkKind,
-  DATABASE_FALSE,
-  EnrichmentStatus,
-  FactStatus,
-  HIDDEN_OWNER_NAME,
-  ReviewOrigin,
-  type BoxScope,
-  type SqlStatement,
-} from '@akasha/core';
+import { ChunkKind, DATABASE_FALSE, EnrichmentStatus, FactStatus, HIDDEN_OWNER_NAME, ReviewOrigin, type BoxScope } from '@akasha/core';
 import { boxScopeConditionSql, boxVisibilitySql, rowScopeClauseSql } from './box-scope-sql';
+import type { SqlStatement } from './types/sql-database.types';
 import { edgeVisibilitySql } from './edge-visibility-sql';
 
 export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {

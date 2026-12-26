@@ -6,10 +6,10 @@ import type {
   EdgeJobRepository,
   EdgeRejection,
   LeasedEdgeJob,
-  SqlDatabase,
   UngroundedClientJob,
 } from '@akasha/core';
 import { sqlWriteOperation } from './unit-of-work';
+import type { SqlDatabase } from './sql-database-port';
 import {
   claimEdgeJobStatement,
   ungroundedClientJobsStatement,

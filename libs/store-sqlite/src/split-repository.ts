@@ -1,5 +1,7 @@
-import type { SplitParent, SplitProgress, SplitRepository, SplitSibling, SqlDatabase, SqlStatement } from '@akasha/core';
+import type { SplitParent, SplitProgress, SplitRepository, SplitSibling } from '@akasha/core';
 import { descendantSourcesStatement, splitSiblingsStatement } from './media-split-statements';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 function splitProgressStatement({ sourceId, sha256 }: { sourceId: string; sha256: string }): SqlStatement {

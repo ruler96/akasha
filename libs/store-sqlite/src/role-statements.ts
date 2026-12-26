@@ -1,14 +1,5 @@
-import {
-  CommitmentStatus,
-  DATABASE_FALSE,
-  EnrichmentStatus,
-  FactStatus,
-  HIDDEN_OWNER_NAME,
-  type BoxScope,
-  type SqlParameter,
-  EntityRole,
-  type SqlStatement,
-} from '@akasha/core';
+import { CommitmentStatus, DATABASE_FALSE, EnrichmentStatus, FactStatus, HIDDEN_OWNER_NAME, type BoxScope, EntityRole } from '@akasha/core';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import { rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
 
 const ROLE_FACT_COLUMNS = `f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,

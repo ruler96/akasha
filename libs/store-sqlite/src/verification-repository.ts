@@ -1,13 +1,4 @@
-import {
-  Tool,
-  type RecentVerification,
-  type SqlDatabase,
-  type SqlParameter,
-  type SqlStatement,
-  type UnverifiedSource,
-  type VerificationRepository,
-  type BoxScope,
-} from '@akasha/core';
+import { Tool, type RecentVerification, type UnverifiedSource, type VerificationRepository, type BoxScope } from '@akasha/core';
 import { jsonInSql } from './json-in-sql';
 import {
   divergencesStatement,
@@ -16,6 +7,8 @@ import {
   verifiedSourceStatements,
 } from './verification-statements';
 import { rowScopeClauseSql } from './box-scope-sql';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function unverifiedSourcesStatement({

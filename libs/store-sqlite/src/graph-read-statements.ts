@@ -9,9 +9,8 @@ import {
   HIDDEN_OWNER_NAME,
   type BoxScope,
   type RelationKind,
-  type SqlParameter,
-  type SqlStatement,
 } from '@akasha/core';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import { jsonInSql } from './json-in-sql';
 
 const FACT_COLUMNS = `id, subject_entity_id AS subjectEntityId, predicate, object_text AS objectText, valid_from AS validFrom,

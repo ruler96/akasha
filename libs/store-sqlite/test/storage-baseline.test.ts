@@ -1,19 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import {
-  AgentRole,
-  boxScopeOf,
-  Domain,
-  ExportRecordKind,
-  Sensitivity,
-  type GrantScope,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import { AgentRole, boxScopeOf, Domain, ExportRecordKind, Sensitivity, type GrantScope } from '@akasha/core';
 import { roleTimelineStatement } from '../src/role-statements';
 import { sqlSpendLedger } from '../src';
 import { exportRowsStatement } from '../src/export-repository';
 import { dueMediaJobStatement } from '../src/media-job-repository';
 import { createBoxStatement, visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
+import type { SqlDatabase } from '../src/sql-database-port';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const SCENARIO_AT = '2026-01-01T00:00:00.000Z';
