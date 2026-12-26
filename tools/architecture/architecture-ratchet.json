@@ -108,6 +108,12 @@
     "count": 1
   },
   {
+    "file": "libs/media-preparer/src/adapters/media-toolbox.ts",
+    "rule": "adapter-contract-import",
+    "owner": "P",
+    "count": 1
+  },
+  {
     "file": "tools/architecture/test/architecture.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
