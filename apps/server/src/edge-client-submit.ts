@@ -17,11 +17,11 @@ import {
   type SubmittedWindow,
   type UnitOfWork,
   type RecordDigestPort,
+  instantOf,
 } from '@akasha/core';
 import { type ChunkEdgeSourceReader, type EdgeWriter } from './types/chunk-edge-runner.types';
 import { submissionWindowsOf } from './edge-client-claim';
 import { EdgeClientRefusal, activeLeaseOf, leaseRefusalOf, leasedSourceOf } from './edge-client-lease';
-import { instantOf } from './time';
 import type { EdgeClientSubmission, EdgeClientSubmitOutcome } from './types/edge-client-submit.types';
 
 function refusedOf({ refusal }: { refusal: EdgeClientRefusal | SubmissionRefusal }): EdgeClientSubmitOutcome {

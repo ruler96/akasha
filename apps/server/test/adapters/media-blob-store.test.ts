@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
 import { env } from 'cloudflare:test';
-import { MediaBlobOutcomeKind, type MediaBlobStore } from '@akasha/core';
+import { MediaBlobOutcomeKind, type MediaBlobStore, mediaKeyOf } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { storeMediaBlob } from '../../src/media';
 import { mediaBlobStoreOf } from '../../src/adapters/media-blob-store';
-import { mediaKeyOf } from '../../src/media-key';
 
 const OWNER_ID = 'owner-blob-a';
 const READ_OWNER_ID = 'owner-blob-read';
