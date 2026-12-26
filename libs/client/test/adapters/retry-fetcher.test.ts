@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { RATE_LIMIT_BACKOFF, RATE_LIMIT_MAX_RETRIES } from '../src/constants';
+import { RATE_LIMIT_BACKOFF, RATE_LIMIT_MAX_RETRIES } from '../../src/constants';
 import { HTTP_OK_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE, RETRY_AFTER_HEADER, type Pause } from '@akasha/core';
-import { withRateLimitRetry } from '../src/adapters/retry-fetcher';
+import { withRateLimitRetry } from '../../src/adapters/retry-fetcher';
 import type { Fetcher } from '@akasha/core';
 
 const RETRY_AFTER_SECONDS = '2';
