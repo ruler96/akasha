@@ -58,7 +58,7 @@ export async function connectionsWithClientNamesOf({ account }: { account: Accou
   return Promise.all(
     connections.map(async (connection) => ({
       grantId: connection.grantId,
-      clientName: await clientNameOf({ lookupClient: account.lookupClient, clientId: connection.clientId }),
+      clientName: await clientNameOf({ lookupClient: ({ clientId }) => account.lookupClient({ clientId }), clientId: connection.clientId }),
       clientId: connection.clientId,
       redirectHost: connection.redirectHost,
       role: connection.role,

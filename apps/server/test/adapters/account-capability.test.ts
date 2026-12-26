@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AgentRole, systemClock, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
+import { connectionsWithClientNamesOf } from '../../src/grants';
 import { serverStoresOf } from '../../src/adapters/server-stores';
 import { oauthPort } from '../client';
 import { testEnvironment } from './test-worker';
@@ -29,5 +30,16 @@ describe('the connection page of the account capability', () => {
     const second = await account.listConnectionPage({ cursor: first.cursor });
     expect(second.items.map((connection) => connection.grantId)).toEqual([LATE_GRANT.id]);
     expect(second.cursor).toBeUndefined();
+  });
+
+  it('lists the connection of a grant that sits on a later page of the owner grants', async () => {
+    const owner = await createOwner();
+    const paged: OAuthProviderPort = {
+      ...oauthPort(),
+      listUserGrants: async ({ cursor }) => (cursor === undefined ? { items: [], cursor: 'page-two' } : { items: [LATE_GRANT] }),
+      lookupClient: async () => null,
+    };
+    const connections = await connectionsWithClientNamesOf({ account: accountOf({ owner, oauth: paged }) });
+    expect(connections.map((connection) => connection.grantId)).toEqual([LATE_GRANT.id]);
   });
 });
