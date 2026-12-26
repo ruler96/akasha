@@ -1140,6 +1140,23 @@ describe('composition roots come from entry points only', () => {
   });
 });
 
+describe('composition root factories', () => {
+  const FACTORY_WIRING = 'export function cliOauthPortsOf() { return { oauthClient: oauthClientOf() }; }';
+  const COMPOSITION_ROOTS = ['tools/cli/src/cli-wiring.ts'];
+
+  it('counts a factory imported from a package adapters subpath as an adapter call', () => {
+    const text = `import { oauthClientOf } from '@akasha/client/adapters';
+${FACTORY_WIRING}`;
+    expect(rootContentViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: COMPOSITION_ROOTS })).toEqual([]);
+  });
+
+  it('does not count a factory imported from the package barrel as an adapter call', () => {
+    const text = `import { oauthClientOf } from '@akasha/client';
+${FACTORY_WIRING}`;
+    expect(rootContentViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: COMPOSITION_ROOTS }).length).toBe(1);
+  });
+});
+
 describe('composition root content', () => {
   it('flags a function, an enum, a value or a plain class exported from a root', () => {
     expect(
@@ -1441,6 +1458,13 @@ describe('adapter files', () => {
         adapterDirectories: ADAPTER_DIRECTORIES,
       }).length,
     ).toBe(1);
+  });
+
+  it('lets a package entry in an adapters folder re-export its adapters without declaring a runtime export', () => {
+    const file = 'apps/server/src/adapters/client-adapters.ts';
+    const text = "export { oauthClientOf } from './oauth-client';";
+    expect(adapterFileViolationsOf({ file, text, adapterDirectories: ADAPTER_DIRECTORIES, packageEntries: [file] })).toEqual([]);
+    expect(adapterFileViolationsOf({ file, text, adapterDirectories: ADAPTER_DIRECTORIES }).length).toBe(1);
   });
 
   it('skips the test files of an adapters folder', () => {
