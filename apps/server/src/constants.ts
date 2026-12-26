@@ -168,7 +168,6 @@ export const RECOVERY_RECORD_NOT_UPDATED_MESSAGE = 'restore armed, record not up
 export const OAUTH_KEY_SEPARATOR = ':';
 export const OAUTH_GRANT_KEY_PREFIX = 'grant';
 export const OAUTH_TOKEN_KEY_PREFIX = 'token';
-export const OBJECT_DELETE_MAX_KEYS = 1000;
 export const EDGE_BACKLOG_MAX_LIMIT = 500;
 export const EDGE_BACKLOG_PAGE_SIZE = 200;
 export const EDGE_SOURCE_MISSING_ERROR = 'source not found';
@@ -207,3 +206,4 @@ export const HANDOFF_NOT_FOUND_MESSAGE = 'Handoff not found';
 export const EDGE_JUDGMENT_POLICY_KEY = 'edgeJudgmentPolicyKey';
 
 export const SERVICE_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
+export const EDGE_MODEL_GATEWAY_KEY_MISSING_MESSAGE = 'Edge model gateway key is not configured';
