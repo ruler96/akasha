@@ -1,6 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   AgentRole,
   ConnectionBoxMode,
@@ -17,6 +15,7 @@ import {
   Tool,
   type EdgeIneligibility,
 } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser } from './browser';
 import type { SignedInBrowser } from './types/browser.types';
@@ -27,6 +26,8 @@ import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { AiMode, migrateDatabase, startServer } from './server';
 import type { RunningServer } from './types/server.types';
+
+const fileSystem = nodeFileSystemOf();
 
 const SEEDED_SOURCE_COUNT = 250;
 const SEED_PARAGRAPH_REPEATS = 120;
@@ -104,7 +105,7 @@ async function seedSources(): Promise<void> {
 }
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   migrateDatabase({ directory });
   server = await startServer({ directory, variables: {}, ai: AiMode.Local });
   browser = await openBrowser();
@@ -117,7 +118,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.browser.close();
   await server?.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 describe('edge extraction backlog on a large brain', () => {

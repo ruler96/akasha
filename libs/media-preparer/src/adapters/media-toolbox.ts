@@ -36,7 +36,6 @@ import {
 } from '../constants';
 import {
   CSV_VALUE_ONLY,
-  FFMPEG_FLAGS,
   FFPROBE_FLAGS,
   GIF_FRAME_COUNT_PROBE_ENTRY,
   KEYFRAME_MAX_WIDTH,
@@ -54,6 +53,7 @@ import {
   VIDEO_DURATION_PROBE_ENTRY,
   VIDEO_STREAM_SELECTOR,
 } from './media-toolbox-constants';
+import { FFMPEG_FLAGS } from './constants';
 import { MediaToolFailedError } from '../media-preparer-port';
 import { RenditionRefusedError } from '../rendition-plan';
 import type { ArchiveEntry } from '../types/zip-archive.types';

@@ -1,5 +1,4 @@
 export const FFPROBE_FLAGS = ['-v', 'error'];
-export const FFMPEG_FLAGS = ['-hide_banner', '-loglevel', 'error', '-y'];
 export const LOCAL_PROTOCOL_FLAGS = ['-protocol_whitelist', 'file'];
 export const VIDEO_DURATION_PROBE_ENTRY = 'stream=duration';
 export const STREAM_PROBE_ENTRY = 'stream=index';
