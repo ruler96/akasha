@@ -45,7 +45,7 @@
     "file": "apps/server/src/adapters/account-capability.ts",
     "rule": "adapter-dependency",
     "owner": "T",
-    "count": 4
+    "count": 1
   },
   {
     "file": "apps/server/src/adapters/account-capability.ts",
@@ -237,7 +237,7 @@
     "file": "apps/server/test/owner-tools.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 9
+    "count": 3
   },
   {
     "file": "apps/server/test/refresh-reuse.test.ts",

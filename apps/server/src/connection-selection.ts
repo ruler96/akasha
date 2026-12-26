@@ -1,7 +1,14 @@
-import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, type BoxRecord, type ConnectionBoxSelection, type Random } from '@akasha/core';
+import {
+  AgentRole,
+  boxesOfSelection,
+  ConnectionBoxMode,
+  DATABASE_TRUE,
+  type BoxRecord,
+  type ConnectionBoxSelection,
+  type Random,
+} from '@akasha/core';
 import { APPROVAL_ID_BYTES } from './constants';
 import { base64UrlOf } from './base64-url';
-import type { GrantSelection } from './types/connection-selection.types';
 
 export function generateApprovalId({ random }: { random: Random }): string {
   return base64UrlOf({ bytes: random.bytes({ length: APPROVAL_ID_BYTES }) });
@@ -11,23 +18,6 @@ export enum SelectionOutcome {
   Stored = 'stored',
   ApprovalRequired = 'approval_required',
   BoxNotFound = 'box_not_found',
-}
-
-export function selectionOfGrant({
-  selections,
-  grantId,
-}: {
-  selections: GrantSelection[];
-  grantId: string;
-}): ConnectionBoxSelection | null {
-  const found = selections.find((candidate) => candidate.grantId === grantId);
-  if (found === undefined) return null;
-  return found.selection;
-}
-
-export function boxesOfSelection({ selection }: { selection: ConnectionBoxSelection | null }): string[] {
-  if (selection === null) return [];
-  return selection.boxes;
 }
 
 export function isWidening({ stored, selection }: { stored: ConnectionBoxSelection | null; selection: ConnectionBoxSelection }): boolean {
