@@ -18,7 +18,7 @@ export type OAuthServerInput = {
 
 export type OAuthServer = {
   oauth: OAuthProviderPort;
-  serve: (request: Request, executionContext: ExecutionContext) => Promise<Response>;
+  serve: (request: Request) => Promise<Response>;
 };
 
 export type RouteContext = {
@@ -27,4 +27,14 @@ export type RouteContext = {
   random: Random;
   timingSafeComparer: TimingSafeComparer;
   digest: RecordDigestPort;
+};
+
+export type ServeRequestInput = {
+  request: Request;
+  ports: ServerPorts;
+  clock: Clock;
+  random: Random;
+  timingSafeComparer: TimingSafeComparer;
+  digest: RecordDigestPort;
+  oauthServerOf: (input: OAuthServerInput) => OAuthServer;
 };

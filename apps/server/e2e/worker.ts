@@ -1,4 +1,4 @@
-import { Sensitivity, VerificationVerdictStatus, type VerificationDecision, type Verifier } from '@akasha/core';
+import { Sensitivity, systemClock, VerificationVerdictStatus, type VerificationDecision, type Verifier } from '@akasha/core';
 import index, { brainDependenciesOf, htmlTextPortOf, sqlErrorCauseExposedOf } from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
 import { preparationRequesterOf } from '../src/adapters/object-stubs-adapter';
@@ -31,6 +31,7 @@ export class BrainStore extends DurableBrainStore {
     const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
     const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause });
     super(state, env, {
+      clock: systemClock,
       brainOf: ({ runtime }) =>
         new BrainCore({
           runtime,

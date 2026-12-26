@@ -4,6 +4,10 @@
   "type": "module",
   "main": "./src/adapters/loopback-listener-adapter.ts",
   "types": "./src/adapters/loopback-listener-adapter.ts",
+  "exports": {
+    ".": "./src/adapters/loopback-listener-adapter.ts",
+    "./adapters/*": "./src/adapters/*.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
