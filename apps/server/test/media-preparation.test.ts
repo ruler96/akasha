@@ -1,5 +1,5 @@
 import { testPortsOf } from './test-ports';
-import { MEDIA_VISION_PROMPT, type RecordDigestPort } from '@akasha/core';
+import { instantOf, MEDIA_VISION_PROMPT, mediaKeyOf, preparationInstanceNameOf, type RecordDigestPort } from '@akasha/core';
 import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
@@ -33,7 +33,6 @@ import { withBrain, withBrainPorts, type TestRepositories } from './adapters/bra
 import { BrainTable } from './enums';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
-import { preparationInstanceNameOf } from '../src/brain-routing';
 import { type RoleContext } from '../src/types/context.types';
 import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
@@ -55,10 +54,8 @@ import {
   type PreparationInstance,
   type PreparationStatus,
 } from '../src/media-preparation-port';
-import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { extractorOf, htmlTextPortOf } from '../src/index';
-import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
 import { describeRecordDigestContract, fakePause } from '@akasha/core/test-support';
 import { testRandom } from './system-random';

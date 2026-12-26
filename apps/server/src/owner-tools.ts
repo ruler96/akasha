@@ -8,6 +8,7 @@ import {
   Sensitivity,
   Tool,
   type Domain,
+  instantOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -17,9 +18,8 @@ import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH, RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE } from './constants';
 import { type RoleContext } from './types/context.types';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { instantOf } from './time';
 import { acceptProposedRelationships } from './relationship-review';
-import { connectionsWithClientNamesOf, revokeGrantWithBoxes } from './grants';
+import { allItemsOf, connectionsWithClientNamesOf, revokeGrantWithBoxes } from './grants';
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';
 const DIFFERENT_BOX_MESSAGE = 'Entities in different boxes cannot be merged';
@@ -54,13 +54,13 @@ const SOLE_PASSKEY_COUNT = 1;
 
 async function revokeAllGrantsOf({ account, cursor }: { account: AccountCapabilityPort; cursor: string | undefined }): Promise<void> {
   const page = await account.listGrantPage({ cursor });
-  await Promise.all(page.grantIds.map((grantId) => revokeGrantWithBoxes({ revocation: account, grantId })));
+  await Promise.all(page.items.map((grantId) => revokeGrantWithBoxes({ revocation: account, grantId })));
   if (page.cursor === undefined) return;
   await revokeAllGrantsOf({ account, cursor: page.cursor });
 }
 
 export async function revokeConnectionOf({ account, grantId }: { account: AccountCapabilityPort; grantId: string }): Promise<boolean> {
-  const { grantIds } = await account.listGrantPage({ cursor: undefined });
+  const grantIds = await allItemsOf({ page: ({ cursor }) => account.listGrantPage({ cursor }), cursor: undefined });
   if (!grantIds.includes(grantId)) return false;
   await revokeGrantWithBoxes({ revocation: account, grantId });
   return true;

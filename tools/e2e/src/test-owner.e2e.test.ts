@@ -1,7 +1,8 @@
-import { access, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, RE_ENROLL_USER_NAME, Tool } from '@akasha/core';
+import { AgentRole, RE_ENROLL_USER_NAME, SymlinkPolicy, Tool } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DIRECTORY_PREFIX, INVITE_OPTIONS_STEP, PASSKEY_HOLDER_NAME, TOKEN_FILE_MODE } from './constants';
 import { createInvite } from './invite';
@@ -11,6 +12,8 @@ import { e2ePortsOf } from './e2e-ports';
 import { migrateDatabase, AiMode, startServer } from './server';
 import type { RunningServer } from './types/server.types';
 
+const fileSystem = nodeFileSystemOf();
+
 const TOKEN_FILE_NAME = 'owner-token';
 const PERMISSION_BITS = 0o777;
 
@@ -18,14 +21,14 @@ let directory: string;
 let server: RunningServer;
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   migrateDatabase({ directory });
   server = await startServer({ directory, ai: AiMode.Local });
 });
 
 afterAll(async () => {
   await server.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 function ownerIdsOf(): string[] {
@@ -37,7 +40,7 @@ describe('a test owner created from an invite with a virtual passkey', () => {
     const tokenFile = join(directory, TOKEN_FILE_NAME);
     await createTestOwner({ inviteAddress: await createInvite({ directory, label: 'test owner helper' }), tokenFile });
     expect(ownerIdsOf()).toHaveLength(1);
-    const accessToken = (await readFile(tokenFile, 'utf8')).trim();
+    const accessToken = (await fileSystem.readText({ path: tokenFile, symlinkPolicy: SymlinkPolicy.Follow })).trim();
     expect((await stat(tokenFile)).mode & PERMISSION_BITS).toBe(TOKEN_FILE_MODE);
     const status = await contentOfCall<{ role: string }>({ token: accessToken, name: Tool.Status, args: {} });
     expect(status.role).toBe(AgentRole.Owner);
@@ -62,7 +65,7 @@ describe('a test owner created from an invite with a virtual passkey', () => {
     const tokenFile = join(directory, 'add-device-token');
     const inviteAddress = await createInvite({ directory, label: 'add a device', ownerId: existingOwnerId });
     await expect(createTestOwner({ inviteAddress, tokenFile })).rejects.toThrow(ADD_DEVICE_REFUSAL);
-    await expect(access(tokenFile)).rejects.toThrow();
+    expect(await fileSystem.existsOf({ path: tokenFile })).toBe(false);
     expect(ownerIdsOf()).toEqual([existingOwnerId]);
   });
 });

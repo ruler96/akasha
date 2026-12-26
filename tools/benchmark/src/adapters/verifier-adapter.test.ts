@@ -13,6 +13,7 @@ import { BudgetExhaustedError, loadBudget } from '../budget';
 import { ModelOrigin, BenchmarkModel } from '../constants';
 import { loadGold } from '../input';
 import { formatVerifierComparison, verifierRowName, loadModelGatewayRows, runVerifierBenchmark } from '../verifier-benchmark';
+import { VERIFIER_STRATEGY_NAME } from './verifier-adapter';
 
 import { required } from '../required';
 import type { BenchmarkRow } from '../types/model-benchmark.types';
@@ -71,11 +72,12 @@ describe('runVerifierBenchmark', () => {
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.Portuguese,
+      strategyName: VERIFIER_STRATEGY_NAME,
       budget,
       verifier: answerCallerWith({ complete: true, texts }),
     });
     expect(texts).toEqual(golds.map((gold) => required({ value: gold, name: 'gold' }).groundTruthText));
-    expect(run.row.name).toBe(verifierRowName({ language: VerificationLanguage.Portuguese }));
+    expect(run.row.name).toBe(verifierRowName({ language: VerificationLanguage.Portuguese, strategyName: VERIFIER_STRATEGY_NAME }));
     expect(run.row.origin).toBe(ModelOrigin.Hybrid);
     expect(run.row.invalidJson).toBe(0);
     expect(run.row.totalCostUsd).toBeCloseTo(COST_PER_RESPONSE_USD * golds.length, 10);
@@ -88,6 +90,7 @@ describe('runVerifierBenchmark', () => {
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.English,
+      strategyName: VERIFIER_STRATEGY_NAME,
       budget: temporaryBudget({ limitUsd: 1 }),
       verifier: answerCallerWith({ complete: false, texts: [] }),
     });
@@ -101,6 +104,7 @@ describe('runVerifierBenchmark', () => {
       runVerifierBenchmark({
         golds,
         language: VerificationLanguage.Portuguese,
+        strategyName: VERIFIER_STRATEGY_NAME,
         budget: temporaryBudget({ limitUsd: 1e-9 }),
         verifier: answerCallerWith({ complete: true, texts }),
       }),

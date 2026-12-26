@@ -7,10 +7,10 @@ import {
   sliceTextOf,
   tokensCostUsd,
 } from '@akasha/core';
-import { JEV_ERROR_EXCERPT_MAX_LENGTH } from '../constants';
-import { JEV_INPUT_PRICE_PER_MILLION_USD } from '../constants';
-import type { JevBody } from '../types/jev.types';
-import type { JevResponse } from '../types/typesafe.types';
+import { JEV_ERROR_EXCERPT_MAX_LENGTH } from './constants';
+import { JEV_INPUT_PRICE_PER_MILLION_USD } from './constants';
+import type { JevBody } from './types/jev.types';
+import type { JevResponse } from './types/typesafe.types';
 
 export function typeSafeStatusErrorOf({
   status,

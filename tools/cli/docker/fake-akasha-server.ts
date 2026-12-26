@@ -1,7 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { createServer } from 'node:https';
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ExportRecordKind, HTTP_NOT_FOUND_STATUS_CODE, Tool } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
+import { nodeHttpsListener } from '@akasha/loopback-listener-adapters/adapters/https-listener-adapter';
+import {
+  ExportRecordKind,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_OK_STATUS_CODE,
+  HTTP_SERVER_ERROR_STATUS_CODE,
+  HttpsReplyKind,
+  SymlinkPolicy,
+  Tool,
+  type HttpsReply,
+  type HttpsRequest,
+} from '@akasha/core';
 import { statusText } from '../test/fakes/fake-auth-server';
 import { createFakeImportServer } from '../test/fakes/fake-import-server';
 import { createFakeMoveServer } from '../test/fakes/fake-move-server';
@@ -75,20 +84,11 @@ const moveFake = createFakeMoveServer();
 const statusFetcher: Fetcher = async () =>
   Response.json({ jsonrpc: '2.0', id: 1, result: { isError: false, content: [{ type: 'text', text: statusText() }] } });
 
-function readBody({ request }: { request: IncomingMessage }): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    request.on('data', (chunk: Buffer) => chunks.push(chunk));
-    request.on('end', () => resolve(Buffer.concat(chunks)));
-    request.on('error', reject);
-  });
-}
-
-function fetcherOf({ method, path, body }: { method: string | undefined; path: string; body: Buffer }): Fetcher {
+function fetcherOf({ method, path, body }: { method: string; path: string; body: Uint8Array }): Fetcher {
   if (method === 'GET' && path.includes(MEDIA_PATH_SEGMENT)) return exportFake.fetcher;
   if (path.includes(MEDIA_PATH_SEGMENT)) return importFake.fetcher;
   if (!path.endsWith(MCP_PATH)) return async () => new Response('not found', { status: HTTP_NOT_FOUND_STATUS_CODE });
-  const { params } = JSON.parse(body.toString('utf8')) as { params: { name: string } };
+  const { params } = JSON.parse(new TextDecoder().decode(body)) as { params: { name: string } };
   if (params.name === Tool.Status) return statusFetcher;
   if (params.name === Tool.ExportRecords) return exportFake.fetcher;
   if (params.name === Tool.VerifySources) return verifyFake.fetcher;
@@ -97,43 +97,59 @@ function fetcherOf({ method, path, body }: { method: string | undefined; path: s
   return importFake.fetcher;
 }
 
-function isDroppedImportBatch({ path, body }: { path: string; body: Buffer }): boolean {
+function isDroppedImportBatch({ path, body }: { path: string; body: Uint8Array }): boolean {
   if (!path.endsWith(MCP_PATH)) return false;
-  const { params } = JSON.parse(body.toString('utf8')) as { params: { name: string } };
+  const { params } = JSON.parse(new TextDecoder().decode(body)) as { params: { name: string } };
   if (params.name !== Tool.ImportSources) return false;
   importBatches += 1;
   return importBatches === DROPPED_IMPORT_BATCH;
 }
 
-async function handle({ request, response }: { request: IncomingMessage; response: ServerResponse }): Promise<void> {
-  const body = await readBody({ request });
-  if (request.url === undefined) throw new Error('request has no path');
-  const path = request.url;
+async function handle({ method, path, headers, body }: HttpsRequest): Promise<HttpsReply> {
   if (path.endsWith(MCP_PATH) && IS_NON_JSON) {
-    response.writeHead(200, { 'content-type': 'text/html' });
-    response.end(NON_JSON_BODY);
-    return;
+    return {
+      kind: HttpsReplyKind.Answer,
+      status: HTTP_OK_STATUS_CODE,
+      headers: { 'content-type': 'text/html' },
+      body: new TextEncoder().encode(NON_JSON_BODY),
+    };
   }
-  if (isDroppedImportBatch({ path, body })) {
-    request.socket.destroy();
-    return;
-  }
+  if (isDroppedImportBatch({ path, body })) return { kind: HttpsReplyKind.Drop };
   const init = {
-    method: request.method,
-    headers: Object.entries(request.headers).flatMap(([key, value]) => (typeof value === 'string' ? [[key, value]] : [])),
+    method,
+    headers: Object.entries(headers),
     body: body.length === 0 ? undefined : body,
   } as RequestInit;
-  const answer = await fetcherOf({ method: request.method, path, body })(`https://${HOST_NAME}${path}`, init);
-  response.writeHead(answer.status, Object.fromEntries(answer.headers));
-  response.end(Buffer.from(await answer.arrayBuffer()));
+  const answer = await fetcherOf({ method, path, body })(`https://${HOST_NAME}${path}`, init);
+  return {
+    kind: HttpsReplyKind.Answer,
+    status: answer.status,
+    headers: Object.fromEntries(answer.headers),
+    body: new Uint8Array(await answer.arrayBuffer()),
+  };
 }
 
-createServer(
-  { cert: readFileSync(requiredVariable({ name: 'FAKE_AKASHA_CERT' })), key: readFileSync(requiredVariable({ name: 'FAKE_AKASHA_KEY' })) },
-  (request, response) => {
-    handle({ request, response }).catch((error: unknown) => {
-      response.writeHead(500);
-      response.end(error instanceof Error ? error.message : String(error));
-    });
-  },
-).listen(numberVariable({ name: 'FAKE_AKASHA_PORT' }), () => process.stdout.write('fake akasha listening\n'));
+async function guardedHandle(request: HttpsRequest): Promise<HttpsReply> {
+  return handle(request).catch((error: unknown) => ({
+    kind: HttpsReplyKind.Answer,
+    status: HTTP_SERVER_ERROR_STATUS_CODE,
+    headers: {},
+    body: new TextEncoder().encode(error instanceof Error ? error.message : String(error)),
+  }));
+}
+
+const fileSystem = nodeFileSystemOf();
+
+async function startFakeServer(): Promise<void> {
+  await nodeHttpsListener()({
+    tls: {
+      certificate: await fileSystem.readText({ path: requiredVariable({ name: 'FAKE_AKASHA_CERT' }), symlinkPolicy: SymlinkPolicy.Follow }),
+      privateKey: await fileSystem.readText({ path: requiredVariable({ name: 'FAKE_AKASHA_KEY' }), symlinkPolicy: SymlinkPolicy.Follow }),
+    },
+    port: numberVariable({ name: 'FAKE_AKASHA_PORT' }),
+    onRequest: guardedHandle,
+  });
+  process.stdout.write('fake akasha listening\n');
+}
+
+void startFakeServer();

@@ -1,6 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   AgentRole,
   ConnectionBoxMode,
@@ -12,6 +10,7 @@ import {
   Sensitivity,
   Tool,
 } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser } from './browser';
 import type { SignedInBrowser } from './types/browser.types';
@@ -22,6 +21,8 @@ import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { AiMode, migrateDatabase, startServer } from './server';
 import type { RunningServer } from './types/server.types';
+
+const fileSystem = nodeFileSystemOf();
 
 const OWNER_TIME_ZONE = 'Pacific/Kiritimati';
 const TINY_CAP = '0.000001';
@@ -42,7 +43,7 @@ let browser: SignedInBrowser;
 let owner: Connection;
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   migrateDatabase({ directory });
   server = await startServer({ directory, variables: { EMBEDDING_DAILY_SPEND_CAP_USD: TINY_CAP }, ai: AiMode.Local });
   browser = await openBrowser();
@@ -75,7 +76,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser.browser.close();
   await server.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 describe('the embedding cap on the owner local day', () => {

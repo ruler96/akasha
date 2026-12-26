@@ -23,6 +23,7 @@ import {
   type VerificationDecision,
   VERIFIER_UNAVAILABLE_MESSAGE,
   type RecordDigestPort,
+  instantOf,
 } from '@akasha/core';
 import { type RoleContext } from './types/context.types';
 import { type MediaVerifier, type ReadMedia } from './types/media-extraction-runner.types';
@@ -39,7 +40,6 @@ import {
   MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS,
   MEDIA_TEXT_WINDOW_BYTES,
 } from './constants';
-import { instantOf } from './time';
 import type { TextLayout, TextSplitRepositories } from './types/media-text-split.types';
 
 export enum SplitOutcome {

@@ -16,7 +16,7 @@ export type MediaBlobWriteOutcome =
 
 export type MediaBlobObject = { body: ReadableStream<Uint8Array>; size: number; mime: string | null };
 
-type MediaUploadedPart = { partNumber: number; etag: string };
+export type MediaUploadedPart = { partNumber: number; etag: string };
 
 type MediaUploadFailure = { kind: MediaUploadOutcomeKind.Failed; errorCode: number | null };
 

@@ -1,4 +1,4 @@
-import { VERIFIER_CHARACTER_LIMIT } from '@akasha/core';
+import { DEFAULT_LOCALE, VERIFIER_CHARACTER_LIMIT } from '@akasha/core';
 import type { ExternalProcessorDisclosure } from './types/external-processors.types';
 export enum ExternalProcessor {
   TypeSafe = 'TypeSafe',
@@ -17,7 +17,7 @@ const TYPESAFE_DISCLOSURE: ExternalProcessorDisclosure & { url: string } = {
     'libs/jev-client/src/adapters/typesafe-verifier-adapter.ts',
     'apps/server/src/adapters/source-verifier-adapter.ts',
   ],
-  receives: `the first ${VERIFIER_CHARACTER_LIMIT.toLocaleString('en-US')} characters of each text the Jev verifier checks, with its questions on domain, sensitivity and injection`,
+  receives: `the first ${VERIFIER_CHARACTER_LIMIT.toLocaleString(DEFAULT_LOCALE)} characters of each text the Jev verifier checks, with its questions on domain, sensitivity and injection`,
   when: 'only when `TYPESAFE_API_KEY` is set: on `remember`, on imported items that set `verify`, on `verify_sources`, and on the text extracted from media when verification was asked for that source',
 };
 
