@@ -4,6 +4,8 @@ import {
   type ChunkJudgmentRepository,
   type EdgeJobRepository,
   type UnitOfWork,
+  JOB_INITIAL_ATTEMPTS,
+  JOB_RESET_ATTEMPTS,
 } from '@akasha/core';
 
 export async function rerunEdgeExtractionOf({
@@ -31,7 +33,14 @@ export async function rerunEdgeExtractionOf({
   }
   const candidates = await edgeJobs.rerunCandidates({ identity, limit });
   const operations = candidates.map(({ sourceId, contentSha256 }) =>
-    edgeJobs.enqueueOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
+    edgeJobs.enqueueOperation({
+      sourceId,
+      contentSha256,
+      promptVersion: identity.promptVersion,
+      model: identity.model,
+      attempts: JOB_INITIAL_ATTEMPTS,
+      at,
+    }),
   );
   await unitOfWork.commit({ operations });
   return { queued: candidates.length, chunksCleared: 0 };
@@ -61,7 +70,14 @@ async function rerunFailedOf({
   const operations = [
     ...judgmentKeys.map((key) => chunkJudgments.deleteOperation(key)),
     ...candidates.map(({ sourceId, contentSha256 }) =>
-      edgeJobs.requeueFailedJobOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
+      edgeJobs.requeueFailedJobOperation({
+        sourceId,
+        contentSha256,
+        promptVersion: identity.promptVersion,
+        model: identity.model,
+        attempts: JOB_RESET_ATTEMPTS,
+        at,
+      }),
     ),
   ];
   await unitOfWork.commit({ operations });
@@ -93,7 +109,14 @@ async function rerunUngroundedClientOf({
     ...judgmentKeys.map((key) => chunkJudgments.deleteOperation(key)),
     ...candidates.flatMap(({ id, sourceId, contentSha256 }) => [
       edgeJobs.deleteJobOperation({ id }),
-      edgeJobs.enqueueOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
+      edgeJobs.enqueueOperation({
+        sourceId,
+        contentSha256,
+        promptVersion: identity.promptVersion,
+        model: identity.model,
+        attempts: JOB_INITIAL_ATTEMPTS,
+        at,
+      }),
     ]),
   ];
   await unitOfWork.commit({ operations });

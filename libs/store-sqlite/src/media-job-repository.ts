@@ -260,14 +260,16 @@ export function sqlMediaJobRepository({ database }: { database: SqlDatabase }): 
     heldMediaJobs: ({ sourceIds }) => database.all<HeldMediaJob>(heldMediaJobsStatement({ sourceIds })),
     mediaJobsWithStatus: ({ status }) => database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status })),
     retryableFailedMediaJobCount: ({ limit }) => countOf({ statement: retryableFailedMediaJobCountStatement({ limit }) }),
-    linkOperation: ({ sourceId, media, at }) => sqlWriteOperation({ statements: linkMediaStatements({ sourceId, media, at }) }),
+    linkOperation: ({ sourceId, media, initialAttempts, at }) =>
+      sqlWriteOperation({ statements: linkMediaStatements({ sourceId, media, initialAttempts, at }) }),
     holdOperation: (request) => sqlWriteOperation({ statements: [holdMediaJobStatement(request)] }),
     finishOperation: (request) => sqlWriteOperation({ statements: [finishMediaJobStatement(request)] }),
     rescheduleOperation: (request) => sqlWriteOperation({ statements: [rescheduleMediaJobStatement(request)] }),
     retryOperation: (request) => sqlWriteOperation({ statements: [retryMediaJobStatement(request)] }),
     requeueOperation: (request) => sqlWriteOperation({ statements: [requeueMediaJobStatement(request)] }),
     progressOperation: (request) => sqlWriteOperation({ statements: [progressMediaJobStatement(request)] }),
-    retryFailedOperation: ({ at, limit }) => sqlWriteOperation({ statements: [retryFailedMediaJobsStatement({ at, limit })] }),
+    retryFailedOperation: ({ at, limit, resetAttempts }) =>
+      sqlWriteOperation({ statements: [retryFailedMediaJobsStatement({ at, limit, resetAttempts })] }),
     failPendingOperation: (request) => sqlWriteOperation({ statements: [failPendingMediaJobsStatement(request)] }),
     reschedulePendingOperation: (request) => sqlWriteOperation({ statements: [reschedulePendingMediaJobsStatement(request)] }),
     renderedOperation: (request) => sqlWriteOperation({ statements: [renderedMediaJobStatement(request)] }),

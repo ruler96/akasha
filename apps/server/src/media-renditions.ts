@@ -1,4 +1,4 @@
-import { MediaJobStatus, type LinkableMedia, type WriteOperation } from '@akasha/core';
+import { MediaJobStatus, type LinkableMedia, type WriteOperation, JOB_INITIAL_ATTEMPTS } from '@akasha/core';
 import { type RoleContext } from './types/context.types';
 import type { RenditionRepositories, RenditionPlan } from './types/media-renditions.types';
 
@@ -31,7 +31,7 @@ export async function batchLinkOperationsOf({
   at: string;
 }): Promise<WriteOperation[]> {
   const unlinked = await unlinkedMediaOf({ repositories, sourceId, original, renditions });
-  return [repositories.mediaJobRepository.linkOperation({ sourceId, media: unlinked, at })];
+  return [repositories.mediaJobRepository.linkOperation({ sourceId, media: unlinked, initialAttempts: JOB_INITIAL_ATTEMPTS, at })];
 }
 
 export async function renditionPlanOf({
@@ -56,7 +56,10 @@ export async function renditionPlanOf({
   const isNoteUnchanged = isRendered && note === null;
   const renderedOperations = isNoteUnchanged ? [] : [mediaJobRepository.renderedOperation({ sourceId, sha256: original.sha256, at, note })];
   return {
-    operations: [mediaJobRepository.linkOperation({ sourceId, media: unlinked, at }), ...renderedOperations],
+    operations: [
+      mediaJobRepository.linkOperation({ sourceId, media: unlinked, initialAttempts: JOB_INITIAL_ATTEMPTS, at }),
+      ...renderedOperations,
+    ],
     isChanged: unlinked.length > 0 || !isRendered || note !== null,
   };
 }

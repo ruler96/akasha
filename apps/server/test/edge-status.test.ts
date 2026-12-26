@@ -10,6 +10,7 @@ import {
   systemClock,
   localDayOf,
   type SqlDatabase,
+  JOB_INITIAL_ATTEMPTS,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { sqlEdgeJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
@@ -37,6 +38,7 @@ async function seedPendingJob({ database }: { database: SqlDatabase }): Promise<
         contentSha256: 'e'.repeat(64),
         promptVersion: 'v1',
         model: 'test-model',
+        attempts: JOB_INITIAL_ATTEMPTS,
         at: NOW,
       }),
     ],

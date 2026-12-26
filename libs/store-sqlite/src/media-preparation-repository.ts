@@ -118,11 +118,19 @@ function activeMediaPreparationCountStatement(): SqlStatement {
   };
 }
 
-function retryFailedMediaPreparationsStatement({ at, limit }: { at: string; limit: number }): SqlStatement {
+function retryFailedMediaPreparationsStatement({
+  at,
+  limit,
+  resetAttempts,
+}: {
+  at: string;
+  limit: number;
+  resetAttempts: number;
+}): SqlStatement {
   return {
-    sql: `UPDATE media_preparations SET status = ?, attempts = 0, uploaded_bytes = 0, next_attempt_at = ?, last_error = NULL, updated_at = ?
+    sql: `UPDATE media_preparations SET status = ?, attempts = ?, uploaded_bytes = 0, next_attempt_at = ?, last_error = NULL, updated_at = ?
       WHERE status = ? AND original_sha256 IN (SELECT sha256 FROM (${FAILED_JOB_KEYS_CAPPED}))`,
-    params: [MediaPreparationStatus.Pending, at, at, MediaPreparationStatus.Failed, MediaJobStatus.Failed, limit],
+    params: [MediaPreparationStatus.Pending, resetAttempts, at, at, MediaPreparationStatus.Failed, MediaJobStatus.Failed, limit],
   };
 }
 
@@ -149,6 +157,7 @@ export function sqlMediaPreparationRepository({ database }: { database: SqlDatab
     clientRenderedOperation: (request) => sqlWriteOperation({ statements: [clientRenderedMediaPreparationStatement(request)] }),
     doneOperation: (request) => sqlWriteOperation({ statements: [doneMediaPreparationStatement(request)] }),
     renditionOperation: (request) => sqlWriteOperation({ statements: [mediaRenditionStatement(request)] }),
-    retryFailedOperation: ({ at, limit }) => sqlWriteOperation({ statements: [retryFailedMediaPreparationsStatement({ at, limit })] }),
+    retryFailedOperation: ({ at, limit, resetAttempts }) =>
+      sqlWriteOperation({ statements: [retryFailedMediaPreparationsStatement({ at, limit, resetAttempts })] }),
   };
 }

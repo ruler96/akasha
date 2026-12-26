@@ -4,7 +4,6 @@ import {
   type UnitOfWork,
   type WriteOperation,
   EDGE_CONCURRENCY,
-  EDGE_JOB_STALE_MILLISECONDS,
   EDGE_MAX_ATTEMPTS,
   EDGE_SPEND_PROVIDER,
   EdgeExtractionFailureReason,
@@ -32,6 +31,7 @@ import {
   type Pause,
   type Random,
   type SpendLedger,
+  leaseExpiredBeforeOf,
 } from '@akasha/core';
 
 import { EDGE_SOURCE_MISSING_ERROR } from './constants';
@@ -271,8 +271,7 @@ async function requeueOnPolicyChange({ environment, at }: { environment: EdgeRun
 export async function runChunkEdgeSlice(environment: EdgeRunEnvironment): Promise<string | null> {
   const { edgeJobs, clock } = environment;
   const at = isoOf({ milliseconds: clock.now() });
-  const staleBefore = isoOf({ milliseconds: clock.now() - EDGE_JOB_STALE_MILLISECONDS });
-  await edgeJobs.resetStaleRunning({ staleBefore, at });
+  await edgeJobs.resetStaleRunning({ leaseExpiredBefore: leaseExpiredBeforeOf({ at }), at });
   await requeueOnPolicyChange({ environment, at });
   return drainWaves({ environment });
 }

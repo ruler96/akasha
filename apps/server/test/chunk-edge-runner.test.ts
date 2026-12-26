@@ -31,6 +31,8 @@ import {
   Sensitivity,
   type SqlDatabase,
   VerificationLanguage,
+  JOB_INITIAL_ATTEMPTS,
+  JOB_RESET_ATTEMPTS,
 } from '@akasha/core';
 import { sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './adapters/brain';
@@ -136,7 +138,14 @@ function readerOf({ source }: { source: ChunkEdgeSource }): ChunkEdgeSourceReade
 }
 
 function jobOf(): NewEdgeJob {
-  return { sourceId: SOURCE_ID, contentSha256: CONTENT_HASH, promptVersion: FAKE_PROMPT_VERSION, model: FAKE_MODEL, at: NOW };
+  return {
+    sourceId: SOURCE_ID,
+    contentSha256: CONTENT_HASH,
+    promptVersion: FAKE_PROMPT_VERSION,
+    model: FAKE_MODEL,
+    attempts: JOB_INITIAL_ATTEMPTS,
+    at: NOW,
+  };
 }
 
 async function seededJobsOf(): Promise<EdgeJobRepository> {
@@ -370,7 +379,11 @@ describe('chunk edge runner', () => {
         extractor: failingExtractor(),
         source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
-      await edgeJobs.requeueFailed({ at: NOW, skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse });
+      await edgeJobs.requeueFailed({
+        at: NOW,
+        skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse,
+        resetAttempts: JOB_RESET_ATTEMPTS,
+      });
       await sqlSpendLedger({ database }).record({ provider: EDGE_SPEND_PROVIDER, day: PRIOR_DAY, costUsd: TOTAL_SPEND_LIMIT_USD });
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       await runWith({

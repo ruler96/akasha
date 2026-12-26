@@ -22,6 +22,7 @@ import {
   type Random,
   type VerificationDecision,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  JOB_RESET_ATTEMPTS,
 } from '@akasha/core';
 import { type RoleContext } from './types/context.types';
 import { type MediaVerifier, type ReadMedia } from './types/media-extraction-runner.types';
@@ -141,7 +142,12 @@ export async function runTextSplitStep({
   const nextOffset = progress.byteOffset + consumedBytes;
   const at = instantOf({ clock });
   const sourceKey = { sourceId: job.sourceId, sha256: job.sha256 };
-  const resumeOperation = mediaJobRepository.progressOperation({ ...sourceKey, nextAttemptAt: nextAttemptAtOf({ clock }), at });
+  const resumeOperation = mediaJobRepository.progressOperation({
+    ...sourceKey,
+    nextAttemptAt: nextAttemptAtOf({ clock }),
+    resetAttempts: JOB_RESET_ATTEMPTS,
+    at,
+  });
 
   if (progress.phase === SplitPhase.Check) {
     const heldReason = take.parts

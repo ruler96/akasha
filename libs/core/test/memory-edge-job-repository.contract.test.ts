@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { JOB_INITIAL_ATTEMPTS } from '../src/constants';
 import { memoryEdgeJobRepository } from '../src/memory-edge-job-repository';
 import { memoryUnitOfWork } from '../src/unit-of-work';
 import { runEdgeJobRepositoryContract } from './contract/edge-job-repository-contract';
@@ -21,6 +22,7 @@ describe('memory edge job repository', () => {
           contentSha256: 'a'.repeat(64),
           promptVersion: 'v1',
           model: 'm',
+          attempts: JOB_INITIAL_ATTEMPTS,
           at: '2026-12-20T10:00:00.000Z',
         }),
       ],

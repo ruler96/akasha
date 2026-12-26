@@ -30,6 +30,8 @@ import {
   NotImportedReason,
   NOT_IMPORTED_LIST_LIMIT,
   boxScopeOf,
+  JOB_INITIAL_ATTEMPTS,
+  JOB_RESET_ATTEMPTS,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -206,7 +208,7 @@ async function attachOne({
   const at = instantOf({ clock: context.clock });
   await unitOfWork.commit({
     operations: [
-      mediaJobRepository.linkOperation({ sourceId: source.sourceId, media: unlinked, at }),
+      mediaJobRepository.linkOperation({ sourceId: source.sourceId, media: unlinked, initialAttempts: JOB_INITIAL_ATTEMPTS, at }),
       auditLog.auditOperation({
         entry: {
           role: scope.role,
@@ -459,12 +461,18 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       });
       await unitOfWork.commit({
         operations: [
-          mediaPreparationRepository.retryFailedOperation({ at, limit: MEDIA_RETRY_FAILED_MAX_JOBS }),
-          mediaJobRepository.retryFailedOperation({ at, limit: MEDIA_RETRY_FAILED_MAX_JOBS }),
-          ...requeued.map(({ sourceId, sha256 }) => mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, at })),
+          mediaPreparationRepository.retryFailedOperation({ at, limit: MEDIA_RETRY_FAILED_MAX_JOBS, resetAttempts: JOB_RESET_ATTEMPTS }),
+          mediaJobRepository.retryFailedOperation({ at, limit: MEDIA_RETRY_FAILED_MAX_JOBS, resetAttempts: JOB_RESET_ATTEMPTS }),
+          ...requeued.map(({ sourceId, sha256 }) =>
+            mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, resetAttempts: JOB_RESET_ATTEMPTS, at }),
+          ),
         ],
       });
-      await context.edgeJobs.requeueFailed({ at, skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse });
+      await context.edgeJobs.requeueFailed({
+        at,
+        skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse,
+        resetAttempts: JOB_RESET_ATTEMPTS,
+      });
       const retried = failedCount + requeued.length + failedEdgeCount;
       if (retried > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried } });

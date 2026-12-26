@@ -15,6 +15,7 @@ import {
   type ChunkJudgmentIdentity,
   type EdgeSourceCatalog,
   type Sensitivity,
+  JOB_INITIAL_ATTEMPTS,
 } from '@akasha/core';
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
 import { sha256Hex } from './sha256-hex';
@@ -156,6 +157,7 @@ export async function enqueueEdgeBacklogOf({
       contentSha256: source.contentSha256,
       promptVersion: edgeJobIdentity.promptVersion,
       model: edgeJobIdentity.model,
+      attempts: JOB_INITIAL_ATTEMPTS,
       at,
     })),
   });

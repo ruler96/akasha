@@ -56,7 +56,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
       promptVersion: job.promptVersion,
       model: job.model,
       state: EdgeJobState.Pending,
-      attempts: 0,
+      attempts: job.attempts,
       lastError: null,
       costUsd: 0,
       startedAt: null,
@@ -142,7 +142,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
             other.contentSha256 === job.contentSha256 &&
             other.promptVersion === job.promptVersion &&
             other.model === job.model
-              ? { ...other, state: EdgeJobState.Pending, attempts: 0, lastError: null, updatedAt: job.at }
+              ? { ...other, state: EdgeJobState.Pending, attempts: job.attempts, lastError: null, updatedAt: job.at }
               : other,
           );
         },
@@ -151,9 +151,9 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         },
       });
     },
-    resetStaleRunning: async ({ staleBefore, at }) => {
+    resetStaleRunning: async ({ leaseExpiredBefore, at }) => {
       updateWhere({
-        matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < staleBefore,
+        matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < leaseExpiredBefore,
         change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at, leaseId: null }),
       });
     },
@@ -163,10 +163,10 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at }),
       });
     },
-    requeueFailed: async ({ at, skippedReasonPrefix }) => {
+    requeueFailed: async ({ at, skippedReasonPrefix, resetAttempts }) => {
       updateWhere({
         matches: (job) => isRequeueableFailure({ job, skippedReasonPrefix }),
-        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts: 0, updatedAt: at }),
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts: resetAttempts, updatedAt: at }),
       });
     },
     countRequeueableFailed: async ({ skippedReasonPrefix }) =>

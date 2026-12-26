@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MEDIA_RETRY_FAILED_MAX_JOBS, MediaJobStatus, mediaJobStatusOf, type WriteOperation } from '@akasha/core';
+import {
+  JOB_INITIAL_ATTEMPTS,
+  JOB_RESET_ATTEMPTS,
+  MEDIA_RETRY_FAILED_MAX_JOBS,
+  MediaJobStatus,
+  mediaJobStatusOf,
+  type WriteOperation,
+} from '@akasha/core';
 import { registerMediaStatement } from '../src/import-statements';
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
@@ -20,7 +27,14 @@ async function seeded(): Promise<NodeSqliteDatabase> {
 
 async function linkedJob({ database }: { database: NodeSqliteDatabase }): Promise<void> {
   await sqlUnitOfWork({ database }).commit({
-    operations: [sqlMediaJobRepository({ database }).linkOperation({ sourceId: WORK_SOURCE.id, media: [MEDIA], at: NOW })],
+    operations: [
+      sqlMediaJobRepository({ database }).linkOperation({
+        sourceId: WORK_SOURCE.id,
+        media: [MEDIA],
+        initialAttempts: JOB_INITIAL_ATTEMPTS,
+        at: NOW,
+      }),
+    ],
   });
 }
 
@@ -43,6 +57,20 @@ describe('media job operations', () => {
       { sourceId: WORK_SOURCE.id, sha256: MEDIA.sha256 },
     ]);
     expect(await jobOf({ database })).toMatchObject({ status: mediaJobStatusOf({ mime: MEDIA.mime, size: MEDIA.size }), attempts: 0 });
+  });
+
+  it('linkOperation queues the job with the initial attempts the caller passes', async () => {
+    const database = await seeded();
+    await commitOf({
+      database,
+      operation: sqlMediaJobRepository({ database }).linkOperation({
+        sourceId: WORK_SOURCE.id,
+        media: [MEDIA],
+        initialAttempts: 2,
+        at: NOW,
+      }),
+    });
+    expect(await jobOf({ database })).toMatchObject({ attempts: 2 });
   });
 
   it('holdOperation parks the job with its reason and held text', async () => {
@@ -124,10 +152,28 @@ describe('media job operations', () => {
         sourceId: WORK_SOURCE.id,
         sha256: MEDIA.sha256,
         nextAttemptAt: LATER,
+        resetAttempts: JOB_RESET_ATTEMPTS,
         at: NOW,
       }),
     });
     expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Pending, nextAttemptAt: LATER, lastError: null });
+  });
+
+  it('requeueOperation resets the attempts to the value the caller passes', async () => {
+    const database = await seeded();
+    await linkedJob({ database });
+    await database.run({ sql: 'UPDATE media_jobs SET attempts = 5', params: [] });
+    await commitOf({
+      database,
+      operation: sqlMediaJobRepository({ database }).requeueOperation({
+        sourceId: WORK_SOURCE.id,
+        sha256: MEDIA.sha256,
+        nextAttemptAt: LATER,
+        resetAttempts: 1,
+        at: NOW,
+      }),
+    });
+    expect(await jobOf({ database })).toMatchObject({ attempts: 1 });
   });
 
   it('progressOperation keeps the job pending and resets its attempts', async () => {
@@ -139,6 +185,7 @@ describe('media job operations', () => {
         sourceId: WORK_SOURCE.id,
         sha256: MEDIA.sha256,
         nextAttemptAt: LATER,
+        resetAttempts: JOB_RESET_ATTEMPTS,
         at: NOW,
       }),
     });
@@ -154,7 +201,11 @@ describe('media job operations', () => {
     });
     await commitOf({
       database,
-      operation: sqlMediaJobRepository({ database }).retryFailedOperation({ at: LATER, limit: MEDIA_RETRY_FAILED_MAX_JOBS }),
+      operation: sqlMediaJobRepository({ database }).retryFailedOperation({
+        at: LATER,
+        limit: MEDIA_RETRY_FAILED_MAX_JOBS,
+        resetAttempts: JOB_RESET_ATTEMPTS,
+      }),
     });
     expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: null, nextAttemptAt: LATER });
     expect(await sqlMediaJobRepository({ database }).retryableFailedMediaJobCount({ limit: MEDIA_RETRY_FAILED_MAX_JOBS })).toBe(0);
@@ -169,7 +220,7 @@ describe('media job operations', () => {
     });
     const repository = sqlMediaJobRepository({ database });
     expect(await repository.retryableFailedMediaJobCount({ limit: 0 })).toBe(0);
-    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER, limit: 0 }) });
+    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER, limit: 0, resetAttempts: JOB_RESET_ATTEMPTS }) });
     expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Failed });
     expect(await repository.retryableFailedMediaJobCount({ limit: 1 })).toBe(1);
   });

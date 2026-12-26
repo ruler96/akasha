@@ -1,4 +1,4 @@
-import { AgentRole, defaultBoxSlug, Domain, EdgeJobState, Sensitivity, Tool, type SqlDatabase } from '@akasha/core';
+import { AgentRole, defaultBoxSlug, Domain, EdgeJobState, Sensitivity, Tool, type SqlDatabase, JOB_INITIAL_ATTEMPTS } from '@akasha/core';
 import { sqlEdgeJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, toolContent } from './client';
@@ -36,7 +36,16 @@ async function seedJobOf({
   });
   const edgeJobs = sqlEdgeJobRepository({ database });
   await sqlUnitOfWork({ database }).commit({
-    operations: [edgeJobs.enqueueOperation({ sourceId, contentSha256, promptVersion: PROMPT_VERSION, model: MODEL, at: NOW })],
+    operations: [
+      edgeJobs.enqueueOperation({
+        sourceId,
+        contentSha256,
+        promptVersion: PROMPT_VERSION,
+        model: MODEL,
+        attempts: JOB_INITIAL_ATTEMPTS,
+        at: NOW,
+      }),
+    ],
   });
   const job = (await edgeJobs.dueJobs({ limit: 10 })).find((candidate) => candidate.sourceId === sourceId);
   if (job === undefined) throw new Error(`No job queued for ${sourceId}`);

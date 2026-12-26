@@ -1,11 +1,21 @@
 import { type LinkableMedia, MediaJobStatus, mediaJobStatusOf, type SqlStatement } from '@akasha/core';
 
-export function linkMediaStatements({ sourceId, media, at }: { sourceId: string; media: LinkableMedia[]; at: string }): SqlStatement[] {
+export function linkMediaStatements({
+  sourceId,
+  media,
+  initialAttempts,
+  at,
+}: {
+  sourceId: string;
+  media: LinkableMedia[];
+  initialAttempts: number;
+  at: string;
+}): SqlStatement[] {
   return media.flatMap(({ sha256, mime, size }): SqlStatement[] => [
     { sql: 'INSERT INTO source_media (source_id, sha256) VALUES (?, ?)', params: [sourceId, sha256] },
     {
-      sql: 'INSERT INTO media_jobs (source_id, sha256, status, attempts, next_attempt_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)',
-      params: [sourceId, sha256, mediaJobStatusOf({ mime, size }), at, at],
+      sql: 'INSERT INTO media_jobs (source_id, sha256, status, attempts, next_attempt_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      params: [sourceId, sha256, mediaJobStatusOf({ mime, size }), initialAttempts, at, at],
     },
   ]);
 }
@@ -117,10 +127,18 @@ export function retryableFailedMediaJobCountStatement({ limit }: { limit: number
   };
 }
 
-export function retryFailedMediaJobsStatement({ at, limit }: { at: string; limit: number }): SqlStatement {
+export function retryFailedMediaJobsStatement({
+  at,
+  limit,
+  resetAttempts,
+}: {
+  at: string;
+  limit: number;
+  resetAttempts: number;
+}): SqlStatement {
   return {
-    sql: `UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE (source_id, sha256) IN (${FAILED_JOB_KEYS_CAPPED})`,
-    params: [MediaJobStatus.Pending, at, at, MediaJobStatus.Failed, limit],
+    sql: `UPDATE media_jobs SET status = ?, attempts = ?, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE (source_id, sha256) IN (${FAILED_JOB_KEYS_CAPPED})`,
+    params: [MediaJobStatus.Pending, resetAttempts, at, at, MediaJobStatus.Failed, limit],
   };
 }
 
@@ -128,16 +146,18 @@ export function requeueMediaJobStatement({
   sourceId,
   sha256,
   nextAttemptAt,
+  resetAttempts,
   at,
 }: {
   sourceId: string;
   sha256: string;
   nextAttemptAt: string;
+  resetAttempts: number;
   at: string;
 }): SqlStatement {
   return {
-    sql: 'UPDATE media_jobs SET status = ?, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE source_id = ? AND sha256 = ?',
-    params: [MediaJobStatus.Pending, nextAttemptAt, at, sourceId, sha256],
+    sql: 'UPDATE media_jobs SET status = ?, attempts = ?, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    params: [MediaJobStatus.Pending, resetAttempts, nextAttemptAt, at, sourceId, sha256],
   };
 }
 
@@ -145,15 +165,17 @@ export function progressMediaJobStatement({
   sourceId,
   sha256,
   nextAttemptAt,
+  resetAttempts,
   at,
 }: {
   sourceId: string;
   sha256: string;
   nextAttemptAt: string;
+  resetAttempts: number;
   at: string;
 }): SqlStatement {
   return {
-    sql: 'UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE source_id = ? AND sha256 = ?',
-    params: [MediaJobStatus.Pending, nextAttemptAt, at, sourceId, sha256],
+    sql: 'UPDATE media_jobs SET status = ?, attempts = ?, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    params: [MediaJobStatus.Pending, resetAttempts, nextAttemptAt, at, sourceId, sha256],
   };
 }

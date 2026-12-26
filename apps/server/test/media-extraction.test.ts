@@ -1,5 +1,5 @@
 import { unavailablePreparationOf } from './adapters/unavailable-preparation';
-import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { MEDIA_VISION_PROMPT, JOB_INITIAL_ATTEMPTS } from '@akasha/core';
 import {
   backoffMillisecondsOf,
   KeyRejectedVerificationError,
@@ -646,7 +646,12 @@ describe('media text extraction', () => {
               originalDate: null,
               externalReference: null,
             }),
-            mediaJobRepository.linkOperation({ sourceId, media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }], at }),
+            mediaJobRepository.linkOperation({
+              sourceId,
+              media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }],
+              initialAttempts: JOB_INITIAL_ATTEMPTS,
+              at,
+            }),
           ]);
           await sqlUnitOfWork({ database }).commit({ operations });
           return ids;

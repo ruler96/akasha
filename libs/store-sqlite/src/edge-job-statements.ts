@@ -17,18 +17,20 @@ export function enqueueEdgeJobStatement({
   contentSha256,
   promptVersion,
   model,
+  attempts,
   at,
 }: {
   sourceId: string;
   contentSha256: string;
   promptVersion: string;
   model: string;
+  attempts: number;
   at: string;
 }): SqlStatement {
   return {
     sql: `INSERT OR IGNORE INTO edge_jobs (source_id, content_sha256, prompt_version, model, state, attempts, last_error, cost_usd, started_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 0, NULL, 0, NULL, ?)`,
-    params: [sourceId, contentSha256, promptVersion, model, EdgeJobState.Pending, at],
+      VALUES (?, ?, ?, ?, ?, ?, NULL, 0, NULL, ?)`,
+    params: [sourceId, contentSha256, promptVersion, model, EdgeJobState.Pending, attempts, at],
   };
 }
 
@@ -36,10 +38,10 @@ export function deleteEdgeJobsForSourceStatement({ sourceId }: { sourceId: strin
   return { sql: 'DELETE FROM edge_jobs WHERE source_id = ?', params: [sourceId] };
 }
 
-export function staleRunningJobsStatement({ staleBefore, at }: { staleBefore: string; at: string }): SqlStatement {
+export function staleRunningJobsStatement({ leaseExpiredBefore, at }: { leaseExpiredBefore: string; at: string }): SqlStatement {
   return {
     sql: 'UPDATE edge_jobs SET state = ?, updated_at = ?, lease_id = NULL WHERE state = ? AND updated_at < ?',
-    params: [EdgeJobState.Pending, at, EdgeJobState.Running, staleBefore],
+    params: [EdgeJobState.Pending, at, EdgeJobState.Running, leaseExpiredBefore],
   };
 }
 
@@ -63,25 +65,35 @@ export function requeueFailedJobStatement({
   contentSha256,
   promptVersion,
   model,
+  attempts,
   at,
 }: {
   sourceId: string;
   contentSha256: string;
   promptVersion: string;
   model: string;
+  attempts: number;
   at: string;
 }): SqlStatement {
   return {
-    sql: `UPDATE edge_jobs SET state = ?, attempts = 0, last_error = NULL, updated_at = ?
+    sql: `UPDATE edge_jobs SET state = ?, attempts = ?, last_error = NULL, updated_at = ?
       WHERE source_id = ? AND content_sha256 = ? AND prompt_version = ? AND model = ? AND state = ?`,
-    params: [EdgeJobState.Pending, at, sourceId, contentSha256, promptVersion, model, EdgeJobState.Failed],
+    params: [EdgeJobState.Pending, attempts, at, sourceId, contentSha256, promptVersion, model, EdgeJobState.Failed],
   };
 }
 
-export function requeueFailedStatement({ at, skippedReasonPrefix }: { at: string; skippedReasonPrefix: string }): SqlStatement {
+export function requeueFailedStatement({
+  at,
+  skippedReasonPrefix,
+  resetAttempts,
+}: {
+  at: string;
+  skippedReasonPrefix: string;
+  resetAttempts: number;
+}): SqlStatement {
   return {
-    sql: 'UPDATE edge_jobs SET state = ?, attempts = 0, updated_at = ? WHERE state = ? AND (last_error IS NULL OR last_error NOT LIKE ?)',
-    params: [EdgeJobState.Pending, at, EdgeJobState.Failed, `${skippedReasonPrefix}%`],
+    sql: 'UPDATE edge_jobs SET state = ?, attempts = ?, updated_at = ? WHERE state = ? AND (last_error IS NULL OR last_error NOT LIKE ?)',
+    params: [EdgeJobState.Pending, resetAttempts, at, EdgeJobState.Failed, `${skippedReasonPrefix}%`],
   };
 }
 

@@ -21,4 +21,4 @@ export type EdgeJobCount = { state: EdgeJobState; count: number };
 
 export type EdgeJobFailure = { sourceId: string; lastError: string };
 
-export type NewEdgeJob = { sourceId: string; contentSha256: string; promptVersion: string; model: string; at: string };
+export type NewEdgeJob = { sourceId: string; contentSha256: string; promptVersion: string; model: string; attempts: number; at: string };

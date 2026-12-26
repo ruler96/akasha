@@ -19,6 +19,7 @@ import {
   type Tool,
   type WriteOperation,
   boxScopeOf,
+  JOB_INITIAL_ATTEMPTS,
 } from '@akasha/core';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { type RoleContext } from './types/context.types';
@@ -197,6 +198,7 @@ export async function ingestSource({
               contentSha256: await sha256Hex({ text: queuedTextOf({ excerpts }) }),
               promptVersion: edgeJobIdentity.promptVersion,
               model: edgeJobIdentity.model,
+              attempts: JOB_INITIAL_ATTEMPTS,
               at,
             }),
           ]
@@ -204,7 +206,7 @@ export async function ingestSource({
       ...(shouldVerify ? [verificationRepository.requestedOperation({ sourceId, at })] : []),
       ...(decision === null ? [] : [verificationRepository.verifiedOperation({ sourceId, at })]),
       ...classified.operations,
-      mediaJobRepository.linkOperation({ sourceId, media, at }),
+      mediaJobRepository.linkOperation({ sourceId, media, initialAttempts: JOB_INITIAL_ATTEMPTS, at }),
       auditLog.auditOperation({
         entry: {
           role: scope.role,

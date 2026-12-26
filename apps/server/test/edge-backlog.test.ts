@@ -17,6 +17,7 @@ import {
   type EdgeRejection,
   type EdgeSourceCatalog,
   type NewEdgeJob,
+  JOB_INITIAL_ATTEMPTS,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { enqueueEdgeBacklogOf } from '../src/edge-backlog';
@@ -289,6 +290,7 @@ describe('enqueueEdgeBacklogOf', () => {
           contentSha256: await sha256Hex({ text: ELIGIBLE_TEXT }),
           promptVersion: 'older-prompt',
           model: 'fixture-model',
+          attempts: JOB_INITIAL_ATTEMPTS,
           at: AT,
         },
       ],
@@ -485,6 +487,6 @@ describe('enqueueEdgeBacklogOf', () => {
       ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
     });
 
-    expect(jobKeys).toEqual([['sourceId', 'contentSha256', 'promptVersion', 'model', 'at']]);
+    expect(jobKeys).toEqual([['sourceId', 'contentSha256', 'promptVersion', 'model', 'attempts', 'at']]);
   });
 });

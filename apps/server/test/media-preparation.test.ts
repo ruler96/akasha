@@ -1,5 +1,5 @@
 import { unavailablePreparationOf } from './adapters/unavailable-preparation';
-import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { MEDIA_VISION_PROMPT, JOB_INITIAL_ATTEMPTS } from '@akasha/core';
 import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
@@ -345,7 +345,9 @@ async function importLinked({
     owner,
     work: async (database, storage, { mediaJobRepository }) => {
       const registered = await mediaJobRepository.registeredMedia({ sha256s: media });
-      await sqlUnitOfWork({ database }).commit({ operations: [mediaJobRepository.linkOperation({ sourceId, media: registered, at })] });
+      await sqlUnitOfWork({ database }).commit({
+        operations: [mediaJobRepository.linkOperation({ sourceId, media: registered, initialAttempts: JOB_INITIAL_ATTEMPTS, at })],
+      });
       await storage.put(MEDIA_OWNER_ID_KEY, owner.ownerId);
     },
   });

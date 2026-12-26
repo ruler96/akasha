@@ -21,6 +21,7 @@ import {
   type Clock,
   type Random,
   type WriteOperation,
+  JOB_INITIAL_ATTEMPTS,
 } from '@akasha/core';
 import {
   MEDIA_MISSING_OBJECT_REASON,
@@ -333,7 +334,7 @@ async function textPartOperationsOf({
           externalReference: null,
         }),
         splitRepository.partLinkOperation({ partId, parentId, partIndex }),
-        mediaJobRepository.linkOperation({ sourceId: partId, media: [part], at }),
+        mediaJobRepository.linkOperation({ sourceId: partId, media: [part], initialAttempts: JOB_INITIAL_ATTEMPTS, at }),
       ];
     }),
   );

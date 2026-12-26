@@ -50,6 +50,8 @@ import {
   type VerificationDecision,
   type WriteOperation,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  JOB_INITIAL_ATTEMPTS,
+  JOB_RESET_ATTEMPTS,
 } from '@akasha/core';
 import { type RoleContext } from './types/context.types';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
@@ -93,6 +95,7 @@ async function extractedTextOperationsOf({
       contentSha256: await sha256Hex({ text: `${current.text}${plan.text.appended}` }),
       promptVersion: edgeJobIdentity.promptVersion,
       model: edgeJobIdentity.model,
+      attempts: JOB_INITIAL_ATTEMPTS,
       at,
     }),
     intakeRepository.clearChunksOperation({ sourceId: current.sourceId }),
@@ -276,6 +279,7 @@ async function reapplyHeldJob({
           sourceId: job.sourceId,
           sha256: job.sha256,
           nextAttemptAt: instantOf({ clock }),
+          resetAttempts: JOB_RESET_ATTEMPTS,
           at: instantOf({ clock }),
         }),
       ],
