@@ -3,7 +3,7 @@ import { JEV_CALL_ESTIMATED_COST_USD, JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_RESPONSE
 import { JevQuestion } from '../../src/adapters/jev-questions';
 import { buildJevBody, domainQuestionId } from '../../src/adapters/jev';
 import { runJev, typeSafeTransportOf } from '../../src/adapters/jev-client';
-import { typeSafeVerificationAttemptOf } from '../../src/adapters/typesafe-verifier-adapter';
+import { typeSafeVerificationCallOf } from '../../src/adapters/typesafe-verifier-adapter';
 import { JevResponseOversizedError, jevCostUsd, TypeSafeStatusError } from '../../src/adapters/typesafe';
 import {
   Clock,
@@ -18,6 +18,9 @@ import {
   VERIFIER_MAX_PAID_CALLS,
   VERIFICATION_QUESTION_TEXTS,
   verifiedWithRetry,
+  verificationAttemptOf,
+  VerificationCallStatus,
+  VerificationFaultCause,
 } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -232,7 +235,10 @@ describe('the verifier refusal retry, through the single attempt and the caller'
     return {
       verify: ({ text, language }) =>
         verifiedWithRetry({
-          attempt: typeSafeVerificationAttemptOf({ key: 'k', urlOf: () => TEST_URL, clock: FIXED_CLOCK, fetcher, recordPaidCall }),
+          attempt: verificationAttemptOf({
+            call: typeSafeVerificationCallOf({ key: 'k', urlOf: () => TEST_URL, clock: FIXED_CLOCK, fetcher, recordPaidCall }),
+            onUnavailable: () => undefined,
+          }),
           text,
           language,
           pause: async () => undefined,
@@ -341,22 +347,43 @@ describe('the verifier refusal retry, through the single attempt and the caller'
   });
 });
 
-describe('typeSafeVerificationAttemptOf', () => {
-  it('makes one call with the given character limit and returns the refusal without retrying', async () => {
+describe('typeSafeVerificationCallOf', () => {
+  it('makes one call with the given character limit and reports the refusal as a raw status fault without retrying', async () => {
     const sent: string[] = [];
     const refusing: typeof fetch = async (_input, init) => {
       sent.push(String((JSON.parse(String(init?.body)) as { state: string }).state));
       return new Response('too large', { status: 400 });
     };
-    const attempt = typeSafeVerificationAttemptOf({
+    const call = typeSafeVerificationCallOf({
       key: 'k',
       urlOf: () => TEST_URL,
       clock: FIXED_CLOCK,
       fetcher: refusing,
       recordPaidCall: async () => undefined,
     });
-    const verdict = await attempt({ text: 'a'.repeat(1_000), language: VerificationLanguage.English, characterLimit: 500 });
-    expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Refused, message: 'TypeSafe responded 400' });
+    const outcome = await call({ text: 'a'.repeat(1_000), language: VerificationLanguage.English, characterLimit: 500 });
+    expect(outcome).toMatchObject({
+      status: VerificationCallStatus.Faulted,
+      fault: { cause: VerificationFaultCause.Status, status: 400, message: 'TypeSafe responded 400' },
+    });
     expect(sent.map((state) => state.length)).toEqual([500]);
+  });
+
+  it('reports a missing key as not configured without calling the provider', async () => {
+    let calls = 0;
+    const counting: typeof fetch = async () => {
+      calls += 1;
+      return new Response(null, { status: 200 });
+    };
+    const call = typeSafeVerificationCallOf({
+      key: null,
+      urlOf: () => TEST_URL,
+      clock: FIXED_CLOCK,
+      fetcher: counting,
+      recordPaidCall: async () => undefined,
+    });
+    const outcome = await call({ text: 'a', language: VerificationLanguage.English, characterLimit: 500 });
+    expect(outcome).toEqual({ status: VerificationCallStatus.Faulted, fault: { cause: VerificationFaultCause.NotConfigured } });
+    expect(calls).toBe(0);
   });
 });

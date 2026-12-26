@@ -1335,12 +1335,17 @@ function isAdapterCandidate({ file }: { file: string }): boolean {
 const ADAPTER_POLICY_WHILE_DETAIL = 'while';
 const ADAPTER_POLICY_DO_DETAIL = 'do';
 const ADAPTER_POLICY_FOR_DETAIL = 'for';
+const ADAPTER_POLICY_CLASSIFICATION_DETAIL = 'failure classification';
+const CLASSIFICATION_ENUM_NAMES: string[] = ['ProviderFailureKind', 'VerificationVerdictStatus'];
 
 function adapterPolicyDetailsOf({ node }: { node: ts.Node }): string[] {
   if (ts.isWhileStatement(node)) return [ADAPTER_POLICY_WHILE_DETAIL];
   if (ts.isDoStatement(node)) return [ADAPTER_POLICY_DO_DETAIL];
   if (ts.isForStatement(node) || ts.isForInStatement(node)) return [ADAPTER_POLICY_FOR_DETAIL];
   if (ts.isForOfStatement(node) && node.awaitModifier === undefined) return [ADAPTER_POLICY_FOR_DETAIL];
+  const isClassification =
+    ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression) && CLASSIFICATION_ENUM_NAMES.includes(node.expression.text);
+  if (isClassification) return [ADAPTER_POLICY_CLASSIFICATION_DETAIL];
   return [];
 }
 

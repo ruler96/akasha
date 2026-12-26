@@ -60,6 +60,12 @@
     "count": 1
   },
   {
+    "file": "apps/server/src/adapters/embedder-adapter.ts",
+    "rule": "adapter-policy",
+    "owner": "T",
+    "count": 3
+  },
+  {
     "file": "apps/server/src/adapters/extractor-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "T",
@@ -124,12 +130,6 @@
     "rule": "adapter-core-import",
     "owner": "P",
     "count": 1
-  },
-  {
-    "file": "libs/jev-client/src/adapters/typesafe-verifier-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 2
   },
   {
     "file": "libs/jev-client/src/adapters/typesafe.ts",

@@ -1409,6 +1409,18 @@ describe('adapter bodies hold no policy loop', () => {
     expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'while (ready()) await step();' })).toEqual([
       { file: ADAPTER_FILE, rule: 'adapter-policy', detail: 'while' },
     ]);
+    expect(
+      adapterPolicyViolationsOf({
+        file: ADAPTER_FILE,
+        text: 'export const kind = (status: number) => (status === 429 ? ProviderFailureKind.RateLimited : ProviderFailureKind.Rejected);',
+      }),
+    ).toEqual([
+      { file: ADAPTER_FILE, rule: 'adapter-policy', detail: 'failure classification' },
+      { file: ADAPTER_FILE, rule: 'adapter-policy', detail: 'failure classification' },
+    ]);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'export const verdict = VerificationVerdictStatus.Failed;' }).length).toBe(
+      1,
+    );
     expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'do { await step(); } while (ready());' }).length).toBe(1);
     expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'for (let index = 0; index < 3; index += 1) step(index);' }).length).toBe(
       1,
