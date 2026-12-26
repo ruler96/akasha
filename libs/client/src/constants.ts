@@ -1,4 +1,4 @@
-import { LOOPBACK_HOST, mediaTransferPolicyOf, type BackoffPolicy, type TransferTimeoutPolicy } from '@akasha/core';
+import { LOOPBACK_HOST, Tool, mediaTransferPolicyOf, type BackoffPolicy, type TransferTimeoutPolicy } from '@akasha/core';
 export enum EnvironmentVariable {
   Url = 'AKASHA_URL',
   Token = 'AKASHA_TOKEN',
@@ -6,6 +6,7 @@ export enum EnvironmentVariable {
   OpenProgram = 'AKASHA_OPEN_PROGRAM',
 }
 
+export const BATCH_TOOL_NAMES: string[] = [Tool.ImportSources, Tool.RestoreRecords, Tool.ExportRecords, Tool.AttachMedia];
 export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';
 
 export const BEARER_SCHEME = 'Bearer';

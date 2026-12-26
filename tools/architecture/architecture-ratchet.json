@@ -96,12 +96,6 @@
     "count": 2
   },
   {
-    "file": "libs/client/src/adapters/brain-connection-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 3
-  },
-  {
     "file": "libs/client/src/adapters/provider-fetch.ts",
     "rule": "adapter-core-import",
     "owner": "P",
