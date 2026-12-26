@@ -1,5 +1,5 @@
 import { testEnvironment, runInTestObject } from './test-worker';
-import type { SqlDatabase, SqlParameter } from '@akasha/core';
+import type { OwnerIgnoredChunkKinds, SqlDatabase, SqlParameter } from '@akasha/core';
 import {
   sqlAuditLog,
   sqlBoxRepository,
@@ -31,6 +31,9 @@ import {
   sqlSourceMoveRepository,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
+import { storedJudgmentPolicyMemoryOf } from '../../src/adapters/judgment-policy-memory-adapter';
+import { storedOwnerIgnoredChunkKindsOf } from '../../src/adapters/owner-ignored-chunk-kinds-adapter';
+import type { JudgmentPolicyMemory } from '../../src/types/chunk-edge-runner.types';
 import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
 import type { BrainInspectionPort } from '../brain-inspection-port';
 import type { BrainSeedingPort } from '../brain-seeding-port';
@@ -100,6 +103,10 @@ export function withBrain<Result>({
       seeding: sqlBrainSeedingOf({ database }),
       inspection: sqlBrainInspectionOf({ database }),
       previousShape: storagePreviousShapeOf({ storage: state.storage }),
+      storedSettings: {
+        ignoredKinds: storedOwnerIgnoredChunkKindsOf({ storage: state.storage }),
+        judgmentPolicy: storedJudgmentPolicyMemoryOf({ storage: state.storage }),
+      },
     };
     return work(database, state.storage, repositories, ports);
   });
@@ -110,6 +117,7 @@ export type BrainTestPorts = {
   seeding: BrainSeedingPort;
   inspection: BrainInspectionPort;
   previousShape: PreviousShapePort;
+  storedSettings: { ignoredKinds: OwnerIgnoredChunkKinds; judgmentPolicy: JudgmentPolicyMemory };
 };
 
 export function withBrainPorts<Result>({
