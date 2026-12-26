@@ -13,15 +13,13 @@ import {
   type LexicalIndex,
   type LexicalQuery,
   type PassagePositionRow,
-  type SearchRow,
   type SourceSummary,
   type SqlDatabase,
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
 import { rowScopeClauseSql } from './box-scope-sql';
-
-type StoredSearchRow = Omit<SearchRow, 'injectionSuspected'> & { injectionSuspected: number };
+import type { StoredSearchRow } from './types/sql-lexical-index.types';
 
 const TERM_QUOTE = '"';
 

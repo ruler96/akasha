@@ -1,15 +1,21 @@
 import { MILLISECONDS_PER_SECOND } from '@akasha/client';
+import { systemClock } from '@akasha/core';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
+import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
-import { uploadMedia, type MediaLimits } from './media-client';
-import type { Session } from './session';
+import { uploadMedia } from './media-client';
+
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
+import type { MediaLimits } from './types/media-client.types';
+import type { Session } from './types/session.types';
 
 const THROTTLED_BYTES_PER_SECOND = 200 * 1000;
-const INJECTED_BASE_MILLISECONDS = 5 * MILLISECONDS_PER_SECOND;
+const MINIMUM_THROTTLED_MILLISECONDS = 5 * MILLISECONDS_PER_SECOND;
 const FILE_BYTES = 8 * 1000 * 1000;
 const PART_BYTES = 2 * 1000 * 1000;
 const SINGLE_MAX_BYTES = 1000 * 1000;
@@ -18,7 +24,6 @@ const THROTTLED_UPLOAD_TEST_MILLISECONDS = 120 * MILLISECONDS_PER_SECOND;
 const limits: MediaLimits = {
   singleMaxBytes: SINGLE_MAX_BYTES,
   partBytes: PART_BYTES,
-  requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS,
 };
 
 let fake: FakeImportServer;
@@ -70,18 +75,22 @@ describe('media upload over a throttled link', () => {
     async () => {
       const { port } = server.address() as AddressInfo;
       const session: Session = { serverUrl: `http://127.0.0.1:${port}/mcp`, token: TOKEN };
-      const file = describeMemoryFile({ bytes: Buffer.alloc(FILE_BYTES, 1), mime: 'application/octet-stream' });
+      const file = await describeMemoryFile({
+        bytes: Buffer.alloc(FILE_BYTES, 1),
+        mime: 'application/octet-stream',
+        digest: SHA256_RECORD_DIGEST,
+      });
       const startedMilliseconds = Date.now();
       await uploadMedia({
-        session,
-        fetcher: (input, init) => fetch(input, init),
+        media: brainConnectionOf({ session, fetcher: (input, init) => fetch(input, init) }).media,
         file,
         limits,
         resume: null,
         checkpoint: async () => undefined,
+        fileSystem: createFakeFileSystem({ clock: systemClock.now }),
       });
       const elapsedMilliseconds = Date.now() - startedMilliseconds;
-      expect(elapsedMilliseconds).toBeGreaterThan(INJECTED_BASE_MILLISECONDS);
+      expect(elapsedMilliseconds).toBeGreaterThan(MINIMUM_THROTTLED_MILLISECONDS);
       expect(fake.media.has(file.sha256)).toBe(true);
       expect(fake.partUploads).toHaveLength(FILE_BYTES / PART_BYTES);
     },

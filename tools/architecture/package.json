@@ -5,7 +5,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "sql-inventory": "tsx src/print-sql-inventory.ts"
+    "sql-inventory": "tsx src/print-sql-inventory.ts",
+    "ratchet": "tsx src/regenerate-ratchet.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

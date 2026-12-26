@@ -1,5 +1,16 @@
 import { testEnvironment, testWorker } from './adapters/test-worker';
-import { AgentRole, CONNECTION_BOX_PROTOCOL, ConnectionBoxState, Domain, type SearchOutcome, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  CONNECTION_BOX_PROTOCOL,
+  ConnectionBoxState,
+  Domain,
+  type SearchOutcome,
+  HTTP_FORBIDDEN_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_ROUTE_PREFIX, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../src/constants';
 import {
@@ -30,9 +41,6 @@ const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivit
 const SIDE = { slug: 'side-project', name: 'Side project', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
 const EVIL_ORIGIN = 'https://evil.example';
-const STATUS_NOT_FOUND = 404;
-const STATUS_FORBIDDEN = 403;
-const STATUS_TOO_MANY_REQUESTS = 429;
 const RATE_LIMIT_ATTEMPTS = 60;
 const HINT_KEY = 'connection_setup_needed';
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
@@ -335,10 +343,10 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const { id } = await requestApproval({ token, boxes: [CLIENT.slug] });
     const options = await approvalOptions({ id });
     expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(200);
-    expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(STATUS_NOT_FOUND);
-    expect((await postApproval({ id, step: '/options', body: {} })).status).toBe(STATUS_NOT_FOUND);
+    expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
+    expect((await postApproval({ id, step: '/options', body: {} })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     await setBoxes({ token, mode: 'all' });
-    expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(STATUS_NOT_FOUND);
+    expect((await submitApproval({ id, owner: primaryOwner(), options })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect(await visibleSlugs({ token })).not.toContain(CLIENT.slug);
   });
 
@@ -347,7 +355,7 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const { access_token: token } = await tokenOf({ role: AgentRole.Legal });
     const { id } = await requestApproval({ token, boxes: [CLIENT.slug] });
     const stranger = await createOwner();
-    expect((await approve({ id, owner: stranger })).status).toBe(STATUS_NOT_FOUND);
+    expect((await approve({ id, owner: stranger })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
     expect((await approve({ id, owner: primaryOwner() })).status).toBe(200);
   });
@@ -358,17 +366,19 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const first = await requestApproval({ token, boxes: [CLIENT.slug] });
     const second = await requestApproval({ token, boxes: [CLIENT.slug, CAREER.slug] });
     const foreignOptions = await approvalOptions({ id: first.id });
-    expect((await submitApproval({ id: second.id, owner: primaryOwner(), options: foreignOptions })).status).toBe(STATUS_NOT_FOUND);
+    expect((await submitApproval({ id: second.id, owner: primaryOwner(), options: foreignOptions })).status).toBe(
+      HTTP_NOT_FOUND_STATUS_CODE,
+    );
     const options = await approvalOptions({ id: second.id });
     const unverified = await submitApproval({ id: second.id, owner: primaryOwner(), options, flaws: { userVerified: false } });
-    expect(unverified.status).toBe(STATUS_NOT_FOUND);
+    expect(unverified.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     const wrongOrigin = await submitApproval({
       id: second.id,
       owner: primaryOwner(),
       options: await approvalOptions({ id: second.id }),
       flaws: { origin: EVIL_ORIGIN },
     });
-    expect(wrongOrigin.status).toBe(STATUS_NOT_FOUND);
+    expect(wrongOrigin.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
   });
 
@@ -376,9 +386,9 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     await seedBoxes();
     const { access_token: token } = await tokenOf({ role: AgentRole.Legal });
     const { id } = await requestApproval({ token, boxes: [CLIENT.slug] });
-    expect((await postApproval({ id, step: '/options', body: {}, origin: EVIL_ORIGIN })).status).toBe(STATUS_FORBIDDEN);
+    expect((await postApproval({ id, step: '/options', body: {}, origin: EVIL_ORIGIN })).status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
     const options = await approvalOptions({ id });
-    expect((await submitApproval({ id, owner: primaryOwner(), options, origin: EVIL_ORIGIN })).status).toBe(STATUS_FORBIDDEN);
+    expect((await submitApproval({ id, owner: primaryOwner(), options, origin: EVIL_ORIGIN })).status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
     expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
   });
 
@@ -399,7 +409,7 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
         return { page: [page.status, withoutNonce(await page.text())], options: [options.status, await options.text()] };
       }),
     );
-    expect(answers[0]?.page[0]).toBe(STATUS_NOT_FOUND);
+    expect(answers[0]?.page[0]).toBe(HTTP_NOT_FOUND_STATUS_CODE);
     expect(answers[1]).toEqual(answers[0]);
     expect(answers[2]).toEqual(answers[0]);
   });
@@ -413,8 +423,8 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
       (connection) => connection.clientId === issued.clientId,
     );
     await content({ token: owner, name: Tool.RevokeConnection, args: { grantId: grant?.grantId } });
-    expect((await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).status).toBe(STATUS_NOT_FOUND);
-    expect((await postApproval({ id, step: '/options', body: {} })).status).toBe(STATUS_NOT_FOUND);
+    expect((await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
+    expect((await postApproval({ id, step: '/options', body: {} })).status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
   });
 
   it('limits the requests of one address', async () => {
@@ -427,8 +437,8 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
         return response.status;
       }),
     );
-    expect(statuses).toContain(STATUS_TOO_MANY_REQUESTS);
-    expect(statuses).toContain(STATUS_NOT_FOUND);
+    expect(statuses).toContain(HTTP_TOO_MANY_REQUESTS_STATUS_CODE);
+    expect(statuses).toContain(HTTP_NOT_FOUND_STATUS_CODE);
   });
 });
 

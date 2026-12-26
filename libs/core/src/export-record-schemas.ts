@@ -1,3 +1,4 @@
+import type { ExportedRecord, ExportedRecordOf } from './types/export-record-schemas.types';
 import { z } from 'zod';
 import {
   CandidateReason,
@@ -266,10 +267,6 @@ export const exportPageSchema = z.object({
   nextCursor: z.string().nullable(),
   counts: z.record(z.enum(ExportRecordKind), z.number()).nullable(),
 });
-
-export type ExportedRecord = z.infer<typeof exportRecordSchema>;
-export type ExportedPage = z.infer<typeof exportPageSchema>;
-export type ExportedRecordOf<Kind extends ExportRecordKind> = Extract<ExportedRecord, { record: Kind }>;
 
 export function recordsOfKind<Kind extends ExportRecordKind>({
   records,

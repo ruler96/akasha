@@ -33,9 +33,10 @@ import {
   VerificationLanguage,
 } from '@akasha/core';
 import { sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
-import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
+import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
+import { type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/types/chunk-edge-runner.types';
 import { sha256Hex } from '../src/sha256-hex';
 
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';

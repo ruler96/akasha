@@ -14,14 +14,12 @@ import {
   HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES,
 } from './constants';
 import { bytesSha256Hex } from './sha256-hex';
-
-export type HandoffAttachmentInput = { name: string; mime: HandoffAttachmentMime; contentBase64: string };
-
-export type DecodedHandoffAttachment = NewHandoffAttachment & { body: Uint8Array };
-
-export type DecodedHandoffAttachments = { problem: string | null; attachments: DecodedHandoffAttachment[] };
-
-export type AttachmentReadChunk = { body: Uint8Array; nextOffset: number | null };
+import type {
+  HandoffAttachmentInput,
+  DecodedHandoffAttachment,
+  DecodedHandoffAttachments,
+  AttachmentReadChunk,
+} from './types/handoff-attachments.types';
 
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
 const BASE64_UNIT_LENGTH = 4;

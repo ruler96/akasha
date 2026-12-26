@@ -1,22 +1,14 @@
-import {
-  CODE_CHALLENGE_METHOD,
-  authorizationAddress,
-  exchangeAuthorizationCode,
-  originOfAddress,
-  registerClient,
-  type Fetcher,
-} from '@akasha/client';
+import { CODE_CHALLENGE_METHOD, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './auth-constants';
-import type { startCallbackServer } from './callback-server';
-import { createCodeChallenge, createState } from './code-challenge';
-import { Command } from './constants';
-import type { Keychain } from './keychain';
-import type { SessionLock } from './session-lock';
-import { CommandFailure } from './command-failure';
-import { OutputTextKey, outputTemplateOf } from '@akasha/core';
 
-export type LoginArguments = { url: string };
+import { Command } from './constants';
+import { createCodeChallenge, createState, type Keychain } from '@akasha/core';
+import type { OAuthClientPort, SessionLock } from '@akasha/core';
+import { CommandFailure } from './command-failure';
+import { OutputTextKey, outputTemplateOf, type Random, type RecordDigestPort } from '@akasha/core';
+import type { StartCallbackServer } from './types/callback-server.types';
+import type { LoginArguments } from './types/login-command.types';
 
 export function parseLoginCommandLine({ argv }: { argv: string[] }): LoginArguments {
   const [command, ...rest] = argv;
@@ -29,34 +21,45 @@ export async function runLogin({
   url,
   lock,
   keychain,
+  oauthClient,
   fetcher,
   openBrowser,
   announce,
   locale,
   startCallback,
+  random,
+  digest,
   timeoutMilliseconds = LOGIN_TIMEOUT_MILLISECONDS,
 }: {
   url: string;
   lock: SessionLock;
   keychain: Keychain;
+  oauthClient: OAuthClientPort;
   fetcher: Fetcher;
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
   locale: string;
-  startCallback: typeof startCallbackServer;
+  startCallback: StartCallbackServer;
+  random: Random;
+  digest: RecordDigestPort;
   timeoutMilliseconds?: number;
 }): Promise<void> {
-  const origin = originOfAddress({ address: url });
+  const origin = oauthClient.originOfAddress({ address: url });
   if (!keychain.isAvailable) throw new CommandFailure({ key: OutputTextKey.KeychainUnavailable, values: {} });
-  const state = createState();
-  const { verifier, challenge } = createCodeChallenge();
+  const state = createState({ random });
+  const { verifier, challenge } = await createCodeChallenge({ random, digest });
   const callback = await startCallback({ state, timeoutMilliseconds, locale });
   try {
-    const clientId = await registerClient({ origin, redirectUri: callback.redirectUri, clientName: CLI_CLIENT_NAME, fetcher });
-    const address = authorizationAddress({ origin, clientId, redirectUri: callback.redirectUri, state, challenge });
+    const clientId = await oauthClient.registerClient({
+      origin,
+      redirectUri: callback.redirectUri,
+      clientName: CLI_CLIENT_NAME,
+      fetcher,
+    });
+    const address = oauthClient.authorizationAddress({ origin, clientId, redirectUri: callback.redirectUri, state, challenge });
     announce(outputTemplateOf({ key: OutputTextKey.LoginOpening, locale, values: { address, method: CODE_CHALLENGE_METHOD } }).text);
     const [, code] = await Promise.all([openBrowser({ address }), callback.code]);
-    const tokens = await exchangeAuthorizationCode({
+    const tokens = await oauthClient.exchangeAuthorizationCode({
       origin,
       clientId,
       redirectUri: callback.redirectUri,
@@ -76,14 +79,16 @@ export async function runLogin({
 export async function runLogout({
   url,
   keychain,
+  oauthClient,
   announce,
   locale,
 }: {
   url: string;
   keychain: Keychain;
+  oauthClient: OAuthClientPort;
   announce: (line: string) => void;
   locale: string;
 }): Promise<void> {
-  await keychain.remove({ host: new URL(originOfAddress({ address: url })).host });
+  await keychain.remove({ host: new URL(oauthClient.originOfAddress({ address: url })).host });
   announce(outputTemplateOf({ key: OutputTextKey.LogoutDone, locale, values: { url } }).text);
 }

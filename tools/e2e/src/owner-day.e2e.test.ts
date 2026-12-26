@@ -13,12 +13,16 @@ import {
   Tool,
 } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
-import { connect, type Connection } from './oauth';
-import { AiMode, directoryRowsOf, migrateDatabase, startServer, type RunningServer } from './server';
+import { connect } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { e2ePortsOf } from './e2e-ports';
+import { AiMode, migrateDatabase, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const FAR_FROM_UTC_TIME_ZONES = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'];
 const BOX = { slug: 'prazos', name: 'Prazos', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -28,7 +32,6 @@ const COMMITMENT_TEXT = 'Ana vai entregar o relatório no prazo.';
 
 type ListedCommitment = { dueDate: string };
 type BriefToday = { today: string };
-type OwnerLocaleRow = { locale_source: LocaleSource; time_zone_source: LocaleSource };
 
 let directory: string;
 let server: RunningServer;
@@ -83,7 +86,7 @@ afterAll(async () => {
 
 describe('owner locale and time zone', () => {
   it('captures the browser language and zone at invite acceptance', () => {
-    const [row] = directoryRowsOf<OwnerLocaleRow>({ directory, sql: 'SELECT locale_source, time_zone_source FROM owners' });
+    const [row] = e2ePortsOf({ directory }).directoryInspection.ownerLocaleRows();
     expect(row).toEqual({ locale_source: LocaleSource.Browser, time_zone_source: LocaleSource.Browser });
   });
 
@@ -116,7 +119,7 @@ describe('owner locale and time zone', () => {
     const isListedAfter = todayAfter <= beforeToday;
     expect(listedBefore).toEqual([true, true]);
     expect(listedAfter).toEqual([isListedAfter, isListedAfter]);
-    const [row] = directoryRowsOf<OwnerLocaleRow>({ directory, sql: 'SELECT locale_source, time_zone_source FROM owners' });
+    const [row] = e2ePortsOf({ directory }).directoryInspection.ownerLocaleRows();
     expect(row).toEqual({ locale_source: LocaleSource.OwnerSet, time_zone_source: LocaleSource.OwnerSet });
   });
 });

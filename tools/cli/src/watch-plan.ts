@@ -1,20 +1,10 @@
 import { basename } from 'node:path';
 import { MediaType } from '@akasha/core';
 import { WATCH_INTAKE_MODEL } from './constants';
-import type { IdentifiedFile } from './watch-changes';
+import type { IdentifiedFile } from './types/watch-changes.types';
+import type { WatchPlanLine } from './types/watch-plan.types';
 
 export const WATCH_REFERENCE_PREFIX = 'watch:';
-
-export type WatchPlanLine = {
-  externalReference: string;
-  box: string;
-  title: string;
-  text: string;
-  originalDate: string;
-  sourceType: MediaType;
-  model: string;
-  mediaPaths: { path: string; mime: string }[];
-};
 
 export function watchPlanLinesOf({ box, files }: { box: string; files: IdentifiedFile[] }): WatchPlanLine[] {
   return files.map((file) => {

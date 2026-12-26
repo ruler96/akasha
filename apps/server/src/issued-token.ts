@@ -1,6 +1,5 @@
 import { HttpHeader } from './enums';
-
-export type IssuedTokenParts = { ownerId: string; grantId: string };
+import type { IssuedTokenParts } from './types/issued-token.types';
 
 export const TOKEN_PART_SEPARATOR = ':';
 const TOKEN_PART_COUNT = 3;

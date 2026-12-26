@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN, VERIFIER_BYTES } from './constants';
-import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const REGISTER_ROUTE = '/register';
 const AUTHORIZE_ROUTE = '/authorize';

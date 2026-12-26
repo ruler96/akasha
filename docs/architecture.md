@@ -121,13 +121,13 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | Worker entry, Durable Object subclass | `apps/server/src/index.ts`                                                     |
 | OAuth provider wiring and fetch routing | `apps/server/src/adapters/oauth-adapter.ts`
 | Owner to object routing (only place) | `apps/server/src/brain-routing.ts`                                             |
-| The Durable Object and its schema    | `apps/server/src/brain-store.ts`, `brain-schema.ts`, `durable-sql-database.ts` |
+| The Durable Object and its schema    | `apps/server/src/brain-core.ts`, `apps/server/src/adapters/durable-brain-store.ts`, `libs/store-sqlite/src/brain-schema.ts`, `apps/server/src/adapters/durable-sql-database.ts` |
 | Sign-in at `/authorize`              | `apps/server/src/authorization.ts`                                             |
 | Invites and registration             | `apps/server/src/invites.ts`, `invite-token.ts`                                |
-| WebAuthn and challenges              | `apps/server/src/passkeys.ts`, `challenges.ts`, `passkey-schemas.ts`           |
+| WebAuthn and challenges              | `apps/server/src/adapters/passkey-library-adapter.ts`, `passkey-port.ts`, `challenges.ts`, `passkey-schemas.ts`           |
 | Directory queries                    | `apps/server/src/directory.ts`                                                 |
 | Owner tools and their capability     | `apps/server/src/owner-tools.ts`, `owner-data-tools.ts`, `account-capability.ts` |
-| Media extraction and preparation     | `apps/server/src/adapters/extractor-adapter.ts`, `media-preparation-container.ts`, `apps/media-container` |
+| Media extraction and preparation     | `apps/server/src/adapters/extractor-adapter.ts`, `adapters/durable-media-preparation-container.ts`, `apps/media-container` |
 | Source embeddings                    | `apps/server/src/adapters/embedder-adapter.ts`, `libs/core/src/source-vectors.ts`        |
 | Refresh token reuse guard            | `apps/server/src/refresh-reuse.ts`                                             |
 | Redirect host confirmation           | `apps/server/src/redirect-confirmation.ts`                                     |
