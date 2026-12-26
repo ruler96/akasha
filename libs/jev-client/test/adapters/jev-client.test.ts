@@ -3,7 +3,7 @@ import { JEV_CALL_ESTIMATED_COST_USD, JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_RESPONSE
 import { JevQuestion } from '../../src/adapters/jev-questions';
 import { buildJevBody, domainQuestionId } from '../../src/adapters/jev';
 import { runJev, typeSafeTransportOf } from '../../src/adapters/jev-client';
-import { typeSafeVerificationAttemptOf, typeSafeVerifierCostsOf } from '../../src/adapters/typesafe-verifier-adapter';
+import { typeSafeVerificationAttemptOf } from '../../src/adapters/typesafe-verifier-adapter';
 import { JevResponseOversizedError, jevCostUsd, TypeSafeStatusError } from '../../src/adapters/typesafe';
 import {
   Clock,
@@ -17,7 +17,7 @@ import {
   VERIFIER_CHARACTER_LIMIT,
   VERIFIER_MAX_PAID_CALLS,
   VERIFICATION_QUESTION_TEXTS,
-  verifierOf,
+  verifiedWithRetry,
 } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -228,14 +228,18 @@ describe('the verifier refusal retry, through the single attempt and the caller'
     maxPaidCalls: number;
     recordPaidCall: PaidCallRecorder;
     onRefusal: ({ message }: { message: string }) => void;
-  }): Verifier {
-    return verifierOf({
-      attempt: typeSafeVerificationAttemptOf({ key: 'k', urlOf: () => TEST_URL, clock: FIXED_CLOCK, fetcher, recordPaidCall }),
-      pause: async () => undefined,
-      maxPaidCalls,
-      onRefusal,
-      ...typeSafeVerifierCostsOf(),
-    });
+  }): Pick<Verifier, 'verify'> {
+    return {
+      verify: ({ text, language }) =>
+        verifiedWithRetry({
+          attempt: typeSafeVerificationAttemptOf({ key: 'k', urlOf: () => TEST_URL, clock: FIXED_CLOCK, fetcher, recordPaidCall }),
+          text,
+          language,
+          pause: async () => undefined,
+          maxPaidCalls,
+          onRefusal,
+        }),
+    };
   }
 
   it('retries a refused request once with a shorter text, and decides on the answer', async () => {

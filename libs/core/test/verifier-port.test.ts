@@ -5,7 +5,6 @@ import {
   decisionOf,
   VerificationVerdictStatus,
   verifiedWithRetry,
-  verifierOf,
   type VerificationVerdict,
   type VerificationAttempt,
 } from '../src/verifier-port';
@@ -263,29 +262,5 @@ describe('verifiedWithRetry refusals', () => {
       detail: 'too long',
       retryAfterMilliseconds: null,
     });
-  });
-});
-
-describe('verifierOf', () => {
-  it('verifies through the single attempt and keeps the given cost estimates', async () => {
-    const limits: number[] = [];
-    const verifier = verifierOf({
-      attempt: async ({ characterLimit }) => {
-        limits.push(characterLimit);
-        return { status: VerificationVerdictStatus.Decided, decision: DECISION };
-      },
-      pause: async () => undefined,
-      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
-      onRefusal: () => undefined,
-      estimateCostUsd: () => 0.5,
-      costOfUsage: () => 0.25,
-    });
-    expect(await verifier.verify({ text: 'text', language: VerificationLanguage.English })).toEqual({
-      status: VerificationVerdictStatus.Decided,
-      decision: DECISION,
-    });
-    expect(limits).toEqual([VERIFIER_CHARACTER_LIMIT]);
-    expect(verifier.estimateCostUsd({ texts: [], language: VerificationLanguage.English })).toBe(0.5);
-    expect(verifier.costOfUsage({ inputTokens: 1 })).toBe(0.25);
   });
 });

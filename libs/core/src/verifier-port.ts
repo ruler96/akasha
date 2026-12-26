@@ -141,26 +141,6 @@ function settledOf({ verdict }: { verdict: VerificationVerdict }): VerificationV
   };
 }
 
-export function verifierOf({
-  attempt,
-  pause,
-  maxPaidCalls,
-  onRefusal,
-  estimateCostUsd,
-  costOfUsage,
-}: {
-  attempt: VerificationAttempt;
-  pause: Pause;
-  maxPaidCalls: number;
-  onRefusal: RefusalRetryReporter;
-} & Pick<Verifier, 'estimateCostUsd' | 'costOfUsage'>): Verifier {
-  return {
-    verify: ({ text, language }) => verifiedWithRetry({ attempt, text, language, pause, maxPaidCalls, onRefusal }),
-    estimateCostUsd,
-    costOfUsage,
-  };
-}
-
 function retryDelayMillisecondsOf({ verdict, retryNumber }: { verdict: VerificationVerdict; retryNumber: number }): number {
   if (verdict.status === VerificationVerdictStatus.Decided) return 0;
   if (verdict.retryAfterMilliseconds !== null) return Math.min(verdict.retryAfterMilliseconds, VERIFIER_RETRY_AFTER_MAX_MILLISECONDS);

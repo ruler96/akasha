@@ -71,7 +71,8 @@ import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import { type ServerPorts } from './types/server-ports.types';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
-import { systemSourceVerifierOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
+import { sourceVerifierCostsOf, systemSourceVerificationAttemptOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
+import { sourceVerifierOf } from './source-verifier';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
 import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter';
 import { storedJudgmentPolicyMemoryOf } from './adapters/judgment-policy-memory-adapter';
@@ -151,12 +152,15 @@ export function brainDependenciesOf({
   const ownerRelationshipReview = storedOwnerRelationshipReviewOf({ storage });
   const ownerIgnoredChunkKinds = storedOwnerIgnoredChunkKindsOf({ storage });
   const sourceVerifier = withSpendCap({
-    verifier: systemSourceVerifierOf({
-      key: verifierKeyOf({ value: environment.verifierApiKey() }),
-      urlOf: () => environment.verifierSystemUrl(),
-      clock: systemClock,
+    verifier: sourceVerifierOf({
+      attempt: systemSourceVerificationAttemptOf({
+        key: verifierKeyOf({ value: environment.verifierApiKey() }),
+        urlOf: () => environment.verifierSystemUrl(),
+        clock: systemClock,
+        recordPaidCall: paidCallRecorderOf({ ledger, provider: verifierSpendProviderOf(), clock: systemClock, ownerTimeZone }),
+      }),
       pause: systemPause,
-      recordPaidCall: paidCallRecorderOf({ ledger, provider: verifierSpendProviderOf(), clock: systemClock, ownerTimeZone }),
+      costs: sourceVerifierCostsOf(),
     }),
     spend: {
       ledger,
