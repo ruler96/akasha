@@ -12,15 +12,5 @@ export type ServerStores = {
   mediaBlobStoreOf: ({ ownerId }: { ownerId: string }) => MediaBlobStore;
   ownerDeletion: () => OwnerDeletionStores;
   accountCapabilityOf: ({ ownerId, oauth, clock }: { ownerId: string; oauth: OAuthProviderPort; clock: Clock }) => AccountCapabilityPort;
-  connectionCapabilityOf: ({
-    ownerId,
-    grantId,
-    origin,
-    clock,
-  }: {
-    ownerId: string;
-    grantId: string;
-    origin: string;
-    clock: Clock;
-  }) => ConnectionCapabilityPort;
+  connectionCapabilityOf: ({ ownerId, grantId, origin }: { ownerId: string; grantId: string; origin: string }) => ConnectionCapabilityPort;
 };

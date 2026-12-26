@@ -1,7 +1,7 @@
 import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
 import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, type Fetcher } from '@akasha/client';
-import { cliFetcherPortsOf, cliOauthPortsOf } from './cli-wiring';
-import { brainConnectionOf } from '../test/adapters/brain-connection';
+import { cliBrainPortsOf, cliOauthPortsOf } from './cli-wiring';
+import { timedProviderFetcherOf } from '../test/timed-provider-fetcher';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
@@ -126,9 +126,9 @@ describe('session', () => {
       fetcher: server.fetcher,
       clock: () => now,
     });
-    await brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} });
+    await cliBrainPortsOf({ session, fetcher }).brain.callToolText({ name: 'status', toolArguments: {} });
     now = ACCESS_LIFETIME_SECONDS * 1000 - MINUTE_MILLISECONDS / 2;
-    await brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} });
+    await cliBrainPortsOf({ session, fetcher }).brain.callToolText({ name: 'status', toolArguments: {} });
     const mcpAuthorizations = server.requests.filter(({ path }) => path === '/mcp').map(({ authorization }) => authorization);
     expect(mcpAuthorizations).toEqual(['Bearer access-1', 'Bearer access-2']);
     expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
@@ -147,7 +147,7 @@ describe('session', () => {
       fetcher: server.fetcher,
     });
     server.revokeAccessTokens();
-    const text = await brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} });
+    const text = await cliBrainPortsOf({ session, fetcher }).brain.callToolText({ name: 'status', toolArguments: {} });
     expect(text).toContain('untrusted_content');
     const mcpAuthorizations = server.requests.filter(({ path }) => path === '/mcp').map(({ authorization }) => authorization);
     expect(mcpAuthorizations).toEqual(['Bearer access-1', 'Bearer access-2']);
@@ -166,7 +166,7 @@ describe('session', () => {
       fetcher: server.fetcher,
     });
     server.rejectAccessTokens();
-    await expect(brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })).rejects.toThrow(
+    await expect(cliBrainPortsOf({ session, fetcher }).brain.callToolText({ name: 'status', toolArguments: {} })).rejects.toThrow(
       'akasha login',
     );
     expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
@@ -266,7 +266,7 @@ describe('session', () => {
       fetcher: server.fetcher,
     });
     server.revokeAccessTokens();
-    await Promise.all([1, 2, 3].map(() => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })));
+    await Promise.all([1, 2, 3].map(() => cliBrainPortsOf({ session, fetcher }).brain.callToolText({ name: 'status', toolArguments: {} })));
     expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
   });
 
@@ -319,7 +319,9 @@ describe('session', () => {
       );
       server.revokeAccessTokens();
       const texts = await Promise.all(
-        opened.map(({ session, fetcher }) => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })),
+        opened.map(({ session, fetcher }) =>
+          cliBrainPortsOf({ session, fetcher }).brain.callToolText({ name: 'status', toolArguments: {} }),
+        ),
       );
       expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
       expect(server.isGrantRevoked()).toBe(false);
@@ -397,13 +399,13 @@ describe('session attempts log and lost responses', () => {
       environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain,
-      fetcher: cliFetcherPortsOf({
+      fetcher: timedProviderFetcherOf({
         clock: systemClock.now,
         jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
         pause: NO_PAUSE,
         timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
-      }).fetcher,
+      }),
     });
     expect(server.requests.filter(({ path }) => path === '/token').map(({ form }) => form.refresh_token)).toEqual([INITIAL_REFRESH_TOKEN]);
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
@@ -419,13 +421,13 @@ describe('session attempts log and lost responses', () => {
       environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain: signedInKeychain(),
-      fetcher: cliFetcherPortsOf({
+      fetcher: timedProviderFetcherOf({
         clock: systemClock.now,
         jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
         pause: NO_PAUSE,
         timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
-      }).fetcher,
+      }),
     });
     await expect(lost).rejects.toThrow('lost response');
   });

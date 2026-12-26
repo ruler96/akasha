@@ -18,6 +18,8 @@ export type PricePerToken = { input: number; output: number };
 export type ListedModel = { id: string; price: PricePerToken | null; supportsReasoning: boolean };
 
 export type ModelGatewayPort = {
+  providerIdOf: (model: BenchmarkModel) => string;
+  modelOfProviderId: (providerId: string) => BenchmarkModel | null;
   fetchAccountUsage: () => Promise<AccountUsage>;
   fetchListedModels: () => Promise<Map<BenchmarkModel, ListedModel>>;
   chat: ({
