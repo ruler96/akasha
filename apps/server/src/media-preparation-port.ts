@@ -2,6 +2,8 @@ import { HttpMethod, PreparationInstanceStatus } from './enums';
 
 export type PreparationInstance = { ownerId: string; sha256: string };
 
+export type PreparationInstanceNameOf = (instance: PreparationInstance) => string;
+
 export type PreparationDestroyer = { destroy: (instance: PreparationInstance) => Promise<void> };
 
 export type PreparedRenditionInfo = { name: string; mime: string; size: number };

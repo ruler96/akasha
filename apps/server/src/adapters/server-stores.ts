@@ -9,8 +9,15 @@ import { mediaBlobStorageOf } from './media-blob-store';
 import { brainDeletionStoreOf, oauthStateStoreOf } from './owner-deletion-stores';
 import { brainRouterOf, preparationDestroyerOf } from './object-stubs-adapter';
 import { serverEnvironmentOf } from './environment';
+import { type PreparationInstanceNameOf } from '../media-preparation-port';
 
-export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStorages {
+export function serverStoresOf({
+  env,
+  instanceNameOf,
+}: {
+  env: Cloudflare.Env;
+  instanceNameOf: PreparationInstanceNameOf;
+}): ServerStorages {
   const environment = serverEnvironmentOf({ env });
   const directory = environment.directoryBinding();
   const directoryStore = directoryStoreOf({ directory });
@@ -25,7 +32,8 @@ export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStorages
       oauthState: oauthStateStoreOf({ oauthNamespace: environment.oauthKvBinding() }),
       brain: brainDeletionStoreOf({
         brainOf: brainRouterOf({ env }),
-        preparationDestroyer: env.MEDIA_PREPARER === undefined ? null : preparationDestroyerOf({ namespace: env.MEDIA_PREPARER }),
+        preparationDestroyer:
+          env.MEDIA_PREPARER === undefined ? null : preparationDestroyerOf({ namespace: env.MEDIA_PREPARER, instanceNameOf }),
       }),
     }),
     accountCapabilityOf: ({ ownerId, oauth, clock }) =>
