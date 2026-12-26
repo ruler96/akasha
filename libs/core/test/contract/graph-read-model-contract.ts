@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { activeEdgeStatusesOf } from '../../src/graph-state-rules';
 import {
   AgentRole,
   boxScopeOf,
@@ -121,6 +122,7 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       limit: LIMIT,
       boxScope: OWNER,
       ignoredChunkKinds: [],
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(edges.map((edge) => edge.id)).toEqual([early, late]);
   });
@@ -167,6 +169,7 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       limit: LIMIT,
       boxScope: OWNER,
       ignoredChunkKinds: [],
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(onlySpouse.map((edge) => edge.id)).toEqual([spouse]);
   });
@@ -308,6 +311,7 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
         limit: LIMIT,
         boxScope: legal,
         ignoredChunkKinds: [],
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     ).toEqual([]);
     const owner = await store.graphReadModel.neighborEdges({
@@ -317,6 +321,7 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       limit: LIMIT,
       boxScope: OWNER,
       ignoredChunkKinds: [],
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(owner.map((edge) => edge.id)).toEqual([archived]);
   });
@@ -372,6 +377,7 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       targetEntityId: carla,
       boxScope: OWNER,
       ignoredChunkKinds: [],
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(reached).toEqual({ entityId: carla, depth: 2, edgeTrail: `,${first},${second},` });
     expect(
@@ -384,6 +390,7 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
         targetEntityId: carla,
         boxScope: OWNER,
         ignoredChunkKinds: [],
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     ).toBeNull();
     expect(
@@ -396,6 +403,7 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
         targetEntityId: ana,
         boxScope: OWNER,
         ignoredChunkKinds: [],
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     ).toBeNull();
   });
@@ -434,6 +442,7 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
         targetEntityId: homeContact,
         boxScope: OWNER,
         ignoredChunkKinds: [],
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     ).toBeNull();
   });

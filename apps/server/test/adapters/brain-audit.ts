@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlParameter } from '@akasha/core';
+import type { SqlDatabase, SqlParameter } from '@akasha/store-sqlite';
 import type { AuditAction, AuditEntry, BrainAuditPort, ReadAuditEntry } from '../brain-audit-port';
 
 export function sqlBrainAuditOf({ database }: { database: SqlDatabase }): BrainAuditPort {

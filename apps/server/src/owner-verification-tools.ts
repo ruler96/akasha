@@ -13,6 +13,7 @@ import {
   type UnverifiedSource,
   type VerificationRepository,
   boxScopeOf,
+  unverifiedSourceEligibilityOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -134,6 +135,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
       sourceIds: sourceIds === undefined ? [] : sourceIds,
       afterSourceId: cursor === undefined ? null : cursor,
       includeUnrecorded: includeUnrecorded === true,
+      sourceEligibility: unverifiedSourceEligibilityOf(),
       limit: maxSources,
     });
     const last = sources.at(-1);

@@ -1,4 +1,4 @@
-import type { SqlDatabase, SqlParameter } from '@akasha/core';
+import type { SqlDatabase, SqlParameter } from '@akasha/store-sqlite';
 import type {
   BrainFactPort,
   EntityAudit,

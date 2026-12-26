@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { BrainTablePort } from '../brain-table-port';
 
 export function sqlBrainTableOf({ database }: { database: SqlDatabase }): BrainTablePort {

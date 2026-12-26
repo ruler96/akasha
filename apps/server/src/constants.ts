@@ -12,7 +12,6 @@ export const AUTHORIZE_OPTIONS_ROUTE = '/authorize/options';
 export const INVITE_ROUTE_PREFIX = '/invite/';
 export const APPROVAL_ROUTE_PREFIX = '/connection/approve/';
 export const APPROVAL_TTL_SECONDS = 15 * 60;
-export const APPROVAL_ID_BYTES = 32;
 export const CONNECTION_BOXES_MAX_COUNT = 64;
 export const RELYING_PARTY_NAME = 'akasha';
 export const INVITE_TOKEN_BYTES = 32;

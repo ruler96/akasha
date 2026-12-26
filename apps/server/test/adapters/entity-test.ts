@@ -1,5 +1,5 @@
-import type { SqlDatabase } from '@akasha/core';
 import type { EntityTestPort, NamedEntity } from '../entity-test-port';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import { countOf } from './sql-count';
 
 function placeholdersOf({ values }: { values: unknown[] }): string {
