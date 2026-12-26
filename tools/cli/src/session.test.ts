@@ -1,4 +1,4 @@
-import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState } from '@akasha/core';
+import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState, SESSION_LOCK_TIMEOUT_MILLISECONDS } from '@akasha/core';
 import { systemClock } from '@akasha/clock-adapters';
 import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, type Fetcher } from '@akasha/client';
 import { cliBrainPortsOf, cliOauthPortsOf } from './cli-wiring';
@@ -7,7 +7,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';
 import { createFakeSessionLog } from '../test/fakes/fake-session-log';
-import { SESSION_LOCK_TIMEOUT_MILLISECONDS } from './auth-constants';
 import { createSerialLock } from '../test/fakes/fake-session-lock';
 import { createTemporaryLock } from '../test/adapters/temporary-lock';
 import {
