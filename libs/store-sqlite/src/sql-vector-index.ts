@@ -3,12 +3,12 @@ import {
   type ChunkFingerprint,
   type BoxScope,
   type IndexedChunk,
-  type SqlDatabase,
-  type SqlStatement,
   type VectorIndex,
   type VisibleChunk,
 } from '@akasha/core';
 import { rowScopeClauseSql } from './box-scope-sql';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import type { ScannedChunkRow } from './types/sql-vector-index.types';
 
 function toIndexedChunks(rows: ScannedChunkRow[]): IndexedChunk[] {

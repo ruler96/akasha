@@ -23,13 +23,12 @@ import {
   type RestoreTextPart,
   type RestoreTextPartKey,
   type StagedRestore,
-  type SqlDatabase,
-  type SqlParameter,
-  type SqlStatement,
 } from '@akasha/core';
 import { jsonInSql } from './json-in-sql';
 import { registerMediaStatement, sourceMediaStatements } from './import-statements';
 import { legacyCommitStatements } from './legacy-restore-statements';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import type { Total } from './types/restore-repository.types';
 
 const MISSING_TOTAL_MESSAGE = 'Restore count missing';

@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { BrainMediaPort, MediaJobRow, MediaPreparationRow, MediaRow, SourceMediaRow } from '../brain-media-port';
 
 export function sqlBrainMediaOf({ database }: { database: SqlDatabase }): BrainMediaPort {
