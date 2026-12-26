@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { OWNER_IGNORED_CHUNK_KINDS_KEY } from '../src/constants';
 import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
 import { sha256Hex } from '../src/sha256-hex';
-import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from './chunk-judgment-fakes';
+import { FAKE_MODEL, FAKE_PROMPT_VERSION } from './chunk-judgment-fakes';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
 import { withBrain, withBrainPorts } from './adapters/brain';
 import { BrainTable } from './enums';
@@ -173,7 +173,7 @@ async function runExtractionSlice(): Promise<number> {
   const extractions: string[] = [];
   await withBrain({
     owner: primaryOwner(),
-    work: async (database, storage, repositories) => {
+    work: async (database, _storage, repositories, { storedSettings }) => {
       await runChunkEdgeSlice({
         language: VerificationLanguage.Portuguese,
         judge: { identity: JUDGE_IDENTITY, judge: async () => ({ kind: ChunkKind.Code, costUsd: 0 }) },
@@ -184,10 +184,10 @@ async function runExtractionSlice(): Promise<number> {
         extractionIdentity: JUDGE_IDENTITY,
         ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         ownerEdgeCeiling: { current: async () => Sensitivity.Personal },
-        ownerIgnoredChunkKinds: storedIgnoredKindsOf({ storage }),
+        ownerIgnoredChunkKinds: storedSettings.ignoredKinds,
         judgments: sqlChunkJudgmentRepository({ database }),
         unitOfWork: sqlUnitOfWork({ database }),
-        judgmentPolicy: storedJudgmentPolicyOf({ storage }),
+        judgmentPolicy: storedSettings.judgmentPolicy,
         windowSha256Of: ({ text }) => sha256Hex({ text }),
         edgeJobs: repositories.edgeJobs,
         spendLedger: sqlSpendLedger({ database }),
