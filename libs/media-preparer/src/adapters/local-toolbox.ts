@@ -1,10 +1,9 @@
-import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
 import type { ImageConverter } from '../image-converters-port';
 import { programAliasRunnerOf, imageMagickProgramOf } from './imagemagick-program';
-import { createMediaPreparer } from './media-preparer';
-import type { MediaPreparer } from '../media-preparer-port';
+import { toolboxFactoryOf } from './media-toolbox';
 import { MediaTool } from './media-tool';
+import type { MediaToolboxOf } from '../types/rendition-plan.types';
 import { type CommandRunner } from '@akasha/core';
 
 function imageConverterOf({ run, prefersSips }: { run: CommandRunner; prefersSips: boolean }): ImageConverter {
@@ -12,12 +11,8 @@ function imageConverterOf({ run, prefersSips }: { run: CommandRunner; prefersSip
   return magickImageConverter({ run });
 }
 
-export async function localPreparerOf({ run, prefersSips }: { run: CommandRunner; prefersSips: boolean }): Promise<MediaPreparer> {
+export async function localToolboxOf({ run, prefersSips }: { run: CommandRunner; prefersSips: boolean }): Promise<MediaToolboxOf> {
   const magickProgram = await imageMagickProgramOf({ run });
   const aliasedRun = programAliasRunnerOf({ run, from: MediaTool.Magick, to: magickProgram });
-  return createMediaPreparer({
-    run: aliasedRun,
-    imageConverter: imageConverterOf({ run: aliasedRun, prefersSips }),
-    textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
-  });
+  return toolboxFactoryOf({ run: aliasedRun, imageConverter: imageConverterOf({ run: aliasedRun, prefersSips }) });
 }
