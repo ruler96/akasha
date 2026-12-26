@@ -576,51 +576,15 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/account-commands.test.ts",
-    "rule": "adapter-barrel-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/export-command.test.ts",
-    "rule": "adapter-barrel-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/login-command.test.ts",
-    "rule": "adapter-barrel-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/media-client.test.ts",
-    "rule": "adapter-barrel-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/request-timeout.test.ts",
-    "rule": "adapter-barrel-import",
+    "file": "tools/cli/src/cli-adapters.ts",
+    "rule": "adapter-file",
     "owner": "N",
     "count": 2
   },
   {
-    "file": "tools/cli/src/session.test.ts",
-    "rule": "adapter-barrel-import",
+    "file": "tools/recall-eval/src/recall-adapters.ts",
+    "rule": "adapter-file",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/cli/src/setup-command.test.ts",
-    "rule": "adapter-barrel-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/token-source.ts",
-    "rule": "adapter-barrel-import",
-    "owner": "N",
-    "count": 1
   }
 ]

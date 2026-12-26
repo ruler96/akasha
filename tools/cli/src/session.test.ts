@@ -1,11 +1,6 @@
 import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
-import {
-  REQUEST_TIMEOUT_MILLISECONDS,
-  TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
-  providerFetcherOf,
-  type Fetcher,
-  oauthClientOf,
-} from '@akasha/client';
+import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, type Fetcher } from '@akasha/client';
+import { oauthClientOf, providerFetcherOf } from './cli-adapters';
 import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';

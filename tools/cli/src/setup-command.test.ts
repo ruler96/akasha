@@ -1,4 +1,4 @@
-import { oauthClientOf } from '@akasha/client';
+import { oauthClientOf } from './cli-adapters';
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';

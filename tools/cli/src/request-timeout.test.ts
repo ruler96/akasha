@@ -1,12 +1,6 @@
 import { CLI_CLIENT_NAME } from './auth-constants';
-import {
-  BATCH_REQUEST_TIMEOUT_MILLISECONDS,
-  REQUEST_TIMEOUT_MILLISECONDS,
-  oauthClientOf,
-  withTimeoutSignal,
-  type Fetcher,
-  type TimeoutSignal,
-} from '@akasha/client';
+import { BATCH_REQUEST_TIMEOUT_MILLISECONDS, REQUEST_TIMEOUT_MILLISECONDS, type Fetcher, type TimeoutSignal } from '@akasha/client';
+import { oauthClientOf, withTimeoutSignal } from './cli-adapters';
 import { Tool } from '@akasha/core';
 import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { afterEach, describe, expect, it, vi } from 'vitest';
