@@ -1,4 +1,4 @@
-import { DATABASE_TRUE, Tool, type BoxRecord } from '@akasha/core';
+import { DATABASE_TRUE, Tool, type BoxRecord, boxScopeOf } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
@@ -32,7 +32,7 @@ export function registerBoxTools({ server, context }: { server: ToolServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async () => {
-      const boxes = await boxRepository.visibleBoxes({ scope });
+      const boxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,

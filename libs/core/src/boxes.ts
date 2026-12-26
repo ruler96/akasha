@@ -14,7 +14,7 @@ export function boxScopeOf({ scope }: { scope: GrantScope }): BoxScope {
     allowedSlugs: allowedBoxes,
     hidesRestricted: !isOwner && allowedBoxes === null,
     hidesArchived: !isOwner,
-  };
+  } as BoxScope;
 }
 
 export function defaultBoxSlug({ domain, sensitivity }: { domain: Domain; sensitivity: Sensitivity }): string {

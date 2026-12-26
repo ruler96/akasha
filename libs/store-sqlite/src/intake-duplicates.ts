@@ -1,12 +1,11 @@
 import {
-  boxScopeOf,
   INTAKE_COUNT_FAILED_MESSAGE,
   type DuplicateRecordGroup,
   type DuplicateSourceGroup,
-  type GrantScope,
   type IntakeDuplicates,
   type SqlDatabase,
   type SqlStatement,
+  type BoxScope,
 } from '@akasha/core';
 import { boxVisibilitySql } from './box-scope-sql';
 import { firstRowOf } from './first-row';
@@ -17,17 +16,17 @@ const NOT_IMPORTED_BOX_JOIN = 'FROM not_imported n JOIN boxes b ON b.id = n.box_
 const LIVE_REFERENCE = 'external_reference IS NOT NULL AND superseded_by IS NULL';
 const GROUPED_IN_MORE_THAN_ONE_BOX = 'HAVING COUNT(DISTINCT box_id) > 1';
 
-function visibleBoxesOf({ scope, column }: { scope: GrantScope; column: string }): SqlStatement {
-  const visibility = boxVisibilitySql({ boxScope: boxScopeOf({ scope }), alias: 'visible_box.' });
+function visibleBoxesOf({ boxScope, column }: { boxScope: BoxScope; column: string }): SqlStatement {
+  const visibility = boxVisibilitySql({ boxScope, alias: 'visible_box.' });
   return {
     sql: `${column} IN (SELECT visible_box.id FROM boxes visible_box WHERE ${visibility.sql})`,
     params: visibility.params,
   };
 }
 
-function contentRowsStatement({ scope, limit }: { scope: GrantScope; limit: number }): SqlStatement {
-  const outer = visibleBoxesOf({ scope, column: 's.box_id' });
-  const groups = visibleBoxesOf({ scope, column: 'box_id' });
+function contentRowsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
+  const outer = visibleBoxesOf({ boxScope, column: 's.box_id' });
+  const groups = visibleBoxesOf({ boxScope, column: 'box_id' });
   return {
     sql: `SELECT s.content_hash AS groupKey, s.id AS sourceId, b.slug AS boxSlug ${SOURCE_BOX_JOIN}
       WHERE ${outer.sql} AND s.content_hash IN (SELECT content_hash FROM sources WHERE ${groups.sql}
@@ -37,8 +36,8 @@ function contentRowsStatement({ scope, limit }: { scope: GrantScope; limit: numb
   };
 }
 
-function contentCountStatement({ scope }: { scope: GrantScope }): SqlStatement {
-  const groups = visibleBoxesOf({ scope, column: 'box_id' });
+function contentCountStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+  const groups = visibleBoxesOf({ boxScope, column: 'box_id' });
   return {
     sql: `SELECT COUNT(*) AS total FROM (SELECT content_hash FROM sources WHERE ${groups.sql}
       GROUP BY content_hash ${GROUPED_IN_MORE_THAN_ONE_BOX})`,
@@ -46,9 +45,9 @@ function contentCountStatement({ scope }: { scope: GrantScope }): SqlStatement {
   };
 }
 
-function referenceRowsStatement({ scope, limit }: { scope: GrantScope; limit: number }): SqlStatement {
-  const outer = visibleBoxesOf({ scope, column: 's.box_id' });
-  const groups = visibleBoxesOf({ scope, column: 'box_id' });
+function referenceRowsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
+  const outer = visibleBoxesOf({ boxScope, column: 's.box_id' });
+  const groups = visibleBoxesOf({ boxScope, column: 'box_id' });
   return {
     sql: `SELECT s.external_reference AS groupKey, s.id AS sourceId, b.slug AS boxSlug ${SOURCE_BOX_JOIN}
       WHERE ${outer.sql} AND s.superseded_by IS NULL AND s.external_reference IN (SELECT external_reference FROM sources
@@ -59,8 +58,8 @@ function referenceRowsStatement({ scope, limit }: { scope: GrantScope; limit: nu
   };
 }
 
-function referenceCountStatement({ scope }: { scope: GrantScope }): SqlStatement {
-  const groups = visibleBoxesOf({ scope, column: 'box_id' });
+function referenceCountStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+  const groups = visibleBoxesOf({ boxScope, column: 'box_id' });
   return {
     sql: `SELECT COUNT(*) AS total FROM (SELECT external_reference FROM sources WHERE ${LIVE_REFERENCE} AND ${groups.sql}
       GROUP BY external_reference ${GROUPED_IN_MORE_THAN_ONE_BOX})`,
@@ -68,9 +67,9 @@ function referenceCountStatement({ scope }: { scope: GrantScope }): SqlStatement
   };
 }
 
-function notImportedRowsStatement({ scope, limit }: { scope: GrantScope; limit: number }): SqlStatement {
-  const outer = visibleBoxesOf({ scope, column: 'n.box_id' });
-  const groups = visibleBoxesOf({ scope, column: 'box_id' });
+function notImportedRowsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
+  const outer = visibleBoxesOf({ boxScope, column: 'n.box_id' });
+  const groups = visibleBoxesOf({ boxScope, column: 'box_id' });
   return {
     sql: `SELECT n.sha256 AS groupKey, b.slug AS boxSlug ${NOT_IMPORTED_BOX_JOIN}
       WHERE ${outer.sql} AND n.sha256 IN (SELECT sha256 FROM not_imported WHERE ${groups.sql}
@@ -80,8 +79,8 @@ function notImportedRowsStatement({ scope, limit }: { scope: GrantScope; limit: 
   };
 }
 
-function notImportedCountStatement({ scope }: { scope: GrantScope }): SqlStatement {
-  const groups = visibleBoxesOf({ scope, column: 'box_id' });
+function notImportedCountStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+  const groups = visibleBoxesOf({ boxScope, column: 'box_id' });
   return {
     sql: `SELECT COUNT(*) AS total FROM (SELECT sha256 FROM not_imported WHERE ${groups.sql}
       GROUP BY sha256 ${GROUPED_IN_MORE_THAN_ONE_BOX})`,
@@ -109,21 +108,21 @@ async function countOf({ database, statement }: { database: SqlDatabase; stateme
 
 export function sqlIntakeDuplicates({ database }: { database: SqlDatabase }): IntakeDuplicates {
   return {
-    report: async ({ scope, limit }) => {
-      const contentRows = await database.all<SourceRow>(contentRowsStatement({ scope, limit }));
-      const referenceRows = await database.all<SourceRow>(referenceRowsStatement({ scope, limit }));
-      const notImportedRows = await database.all<RecordRow>(notImportedRowsStatement({ scope, limit }));
+    report: async ({ boxScope, limit }) => {
+      const contentRows = await database.all<SourceRow>(contentRowsStatement({ boxScope, limit }));
+      const referenceRows = await database.all<SourceRow>(referenceRowsStatement({ boxScope, limit }));
+      const notImportedRows = await database.all<RecordRow>(notImportedRowsStatement({ boxScope, limit }));
       return {
         contentHashes: {
-          count: await countOf({ database, statement: contentCountStatement({ scope }) }),
+          count: await countOf({ database, statement: contentCountStatement({ boxScope }) }),
           groups: sourceGroupsOf({ rows: contentRows }),
         },
         externalReferences: {
-          count: await countOf({ database, statement: referenceCountStatement({ scope }) }),
+          count: await countOf({ database, statement: referenceCountStatement({ boxScope }) }),
           groups: sourceGroupsOf({ rows: referenceRows }),
         },
         notImported: {
-          count: await countOf({ database, statement: notImportedCountStatement({ scope }) }),
+          count: await countOf({ database, statement: notImportedCountStatement({ boxScope }) }),
           groups: recordGroupsOf({ rows: notImportedRows }),
         },
       };
