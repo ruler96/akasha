@@ -1,12 +1,10 @@
 import type { RunningServer } from './types/server.types';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { openSync } from 'node:fs';
+import type { ChildProcess } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, vi } from 'vitest';
+import { e2ePortsOf } from './e2e-ports';
 import {
-  PACKAGE_RUNNER,
   POLL_INTERVAL_MILLISECONDS,
-  SERVER_DIRECTORY,
   SERVER_ORIGIN,
   DATABASE_BINDING,
   INSPECTOR_PORT,
@@ -36,10 +34,9 @@ export function wranglerEnvironment({ directory }: { directory: string }): NodeJ
 }
 
 function runWrangler({ args, directory }: { args: string[]; directory: string }): void {
-  execFileSync(PACKAGE_RUNNER, ['exec', 'wrangler', ...args, '--persist-to', directory], {
-    cwd: SERVER_DIRECTORY,
+  e2ePortsOf({ directory }).serverProcess.runCommand({
+    args: [...args, '--persist-to', directory],
     env: wranglerEnvironment({ directory }),
-    stdio: ['ignore', 'ignore', 'inherit'],
   });
 }
 
@@ -83,12 +80,8 @@ export async function startServer({
 }): Promise<RunningServer> {
   if (await isAnswering()) throw new Error(`Port ${SERVER_PORT} already has a server; stop it or free the port`);
   const logPath = join(directory, SERVER_LOG_FILE);
-  const log = openSync(logPath, 'a');
-  const child = spawn(
-    PACKAGE_RUNNER,
-    [
-      'exec',
-      'wrangler',
+  const child = e2ePortsOf({ directory }).serverProcess.startDevelopment({
+    args: [
       'dev',
       ...localFlagOf({ ai }),
       '--port',
@@ -101,8 +94,9 @@ export async function startServer({
       `PUBLIC_ORIGIN:${SERVER_ORIGIN}`,
       ...Object.entries(variables).flatMap(([name, value]) => ['--var', `${name}:${value}`]),
     ],
-    { cwd: SERVER_DIRECTORY, env: wranglerEnvironment({ directory }), detached: true, stdio: ['ignore', log, log] },
-  );
+    env: wranglerEnvironment({ directory }),
+    logPath,
+  });
   const server: RunningServer = { stop: () => stopGroup({ child }), logPath };
   try {
     await vi.waitFor(

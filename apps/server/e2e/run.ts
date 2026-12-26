@@ -1,8 +1,10 @@
 import { systemClock } from '@akasha/core';
 import { freePortFinderOf } from '@akasha/free-port';
 import { rowsMediaInspectionOf } from './adapters/rows-media-inspection';
+import { devServerOf } from './adapters/dev-server-adapter';
 import { httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { main } from './scenarios';
+import { resolve } from 'node:path';
 
 const [port, inspectorPort] = (await freePortFinderOf().freePorts({ count: 2 })) as [number, number];
 const fetcher = httpFetchOf();
@@ -15,6 +17,7 @@ const ports = {
   port,
   inspectorPort,
   mediaInspection: rowsMediaInspectionOf({ fetcher, origin }),
+  devServer: devServerOf({ directory: resolve(import.meta.dirname, '..') }),
 };
 
 main({ ports }).catch((error: unknown) => {

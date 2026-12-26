@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process';
 import { MediaType, type Clock, type Pause } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
 import type { EndToEndMediaInspectionPort } from '../media-inspection-port';
@@ -10,7 +11,10 @@ export type ScenarioPorts = {
   port: number;
   inspectorPort: number;
   mediaInspection: EndToEndMediaInspectionPort;
+  devServer: DevServerPort;
 };
+
+export type DevServerPort = { start({ args }: { args: string[] }): ChildProcess };
 
 export type Fixture = {
   sourceType: MediaType;

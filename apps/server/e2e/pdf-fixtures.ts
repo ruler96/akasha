@@ -1,10 +1,11 @@
-import { execFileSync } from 'node:child_process';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { PdfManifestEntry, PageSpec } from './types/pdf-fixtures.types';
 
 const MEBIBYTE = 1024 * 1024;
+const processSpawner = nodeProcessSpawnerOf();
 const TEXT_LAYER_FILE = 'text-layer.pdf';
 const MIXED_FILE = 'mixed.pdf';
 const BATCHED_FILE = 'batched.pdf';
@@ -205,7 +206,7 @@ function main(): void {
   writeFileSync(join(directory, MIXED_FILE), mixed);
   writeFileSync(join(directory, BATCHED_FILE), batched);
   writeFileSync(join(directory, SCANNED_LONG_FILE), scannedLong);
-  execFileSync('zip', ['-q', SCANNED_IN_ZIP_FILE, SCANNED_LONG_FILE], { cwd: directory });
+  processSpawner.executeSync({ program: 'zip', args: ['-q', SCANNED_IN_ZIP_FILE, SCANNED_LONG_FILE], cwd: directory });
   writeFileSync(
     join(directory, MANIFEST_FILE_NAME),
     JSON.stringify(
