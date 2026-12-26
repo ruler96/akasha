@@ -4,50 +4,12 @@ export enum BenchmarkStrategy {
   Rules = 'rules',
 }
 
-export enum BenchmarkModel {
-  GptNano = 'gpt-nano',
-  GptMini = 'gpt-mini',
-  GptNanoCheaper = 'gpt-nano-cheaper',
-  GptMiniCheaper = 'gpt-mini-cheaper',
-  Haiku = 'haiku',
-  GeminiFlashLite = 'gemini-flash-lite',
-  GptLuna = 'gpt-luna',
-  GptLunaPrevious = 'gpt-luna-previous',
-  VerifierRouter = 'verifier-router',
-  DeepseekFlash = 'deepseek-flash',
-  QwenFlash = 'qwen-flash',
-  QwenMoe = 'qwen-moe',
-  GlmFlash = 'glm-flash',
-  MinimaxFlash = 'minimax-flash',
-  TencentFlash = 'tencent-flash',
-  XiaomiFlash = 'xiaomi-flash',
-}
-
 export enum ModelOrigin {
   Western = 'western',
   Chinese = 'chinese',
   Reference = 'reference',
   Hybrid = 'hybrid',
 }
-
-export const ORIGIN_BY_MODEL: Record<BenchmarkModel, ModelOrigin> = {
-  [BenchmarkModel.GptNano]: ModelOrigin.Western,
-  [BenchmarkModel.GptMini]: ModelOrigin.Western,
-  [BenchmarkModel.GptNanoCheaper]: ModelOrigin.Western,
-  [BenchmarkModel.GptMiniCheaper]: ModelOrigin.Western,
-  [BenchmarkModel.Haiku]: ModelOrigin.Western,
-  [BenchmarkModel.GeminiFlashLite]: ModelOrigin.Western,
-  [BenchmarkModel.GptLuna]: ModelOrigin.Western,
-  [BenchmarkModel.GptLunaPrevious]: ModelOrigin.Western,
-  [BenchmarkModel.VerifierRouter]: ModelOrigin.Western,
-  [BenchmarkModel.DeepseekFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.QwenFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.QwenMoe]: ModelOrigin.Chinese,
-  [BenchmarkModel.GlmFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.MinimaxFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.TencentFlash]: ModelOrigin.Chinese,
-  [BenchmarkModel.XiaomiFlash]: ModelOrigin.Chinese,
-};
 
 export enum ReasoningEffort {
   Minimal = 'minimal',
@@ -80,13 +42,6 @@ export const RULES_REFERENCE_NAME = 'rules (no LLM)';
 export const HAIKU_REFERENCE_NAME = 'claude -p haiku batch';
 export const VARIABLE_PRICE_TEXT = 'variable';
 export const NO_MEASUREMENT_TEXT = '-';
-export const VERIFIER_COMPARISON_MODELS = [
-  BenchmarkModel.GlmFlash,
-  BenchmarkModel.MinimaxFlash,
-  BenchmarkModel.DeepseekFlash,
-  BenchmarkModel.GptLuna,
-  BenchmarkModel.Haiku,
-];
 
 export const ENV_KEY_VALUE_SEPARATOR = '=';
 export const ENV_QUOTE_PATTERN = /^(['"])(.*)\1$/;
