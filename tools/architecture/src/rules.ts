@@ -151,10 +151,9 @@ const INFRA_API_NAMES: string[] = [
   'Fetcher',
   'Queue',
 ];
-const INFRA_MODULE_PREFIXES: string[] = ['node:'];
+const INFRA_MODULE_PREFIXES: string[] = ['node:', 'agents/', '@simplewebauthn/'];
 const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
 const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
-const INFRA_ENTRY_FILES: string[] = ['apps/media-container/src/main.ts'];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
 const TOOLING_INFRA_MODULES: string[] = [
   'node:child_process',
@@ -633,22 +632,11 @@ export function statementImportViolationsOf({ file, text }: { file: string; text
 }
 
 function isInfraRoleScope({ file, compositionRoots }: { file: string; compositionRoots: string[] }): boolean {
-  return (
-    APP_SOURCE_PATTERN.test(file) &&
-    isProductionSource({ file }) &&
-    !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
-    !compositionRoots.includes(file) &&
-    !INFRA_ENTRY_FILES.includes(file)
-  );
+  return isInfraScope({ file }) && !compositionRoots.includes(file);
 }
 
 function isInfraScope({ file }: { file: string }): boolean {
-  return (
-    APP_SOURCE_PATTERN.test(file) &&
-    isProductionSource({ file }) &&
-    !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
-    !INFRA_ENTRY_FILES.includes(file)
-  );
+  return APP_SOURCE_PATTERN.test(file) && isProductionSource({ file }) && !SRC_ADAPTERS_FOLDER_PATTERN.test(file);
 }
 
 function declaredNameOf({ statement }: { statement: ts.Statement }): string | null {
@@ -1720,8 +1708,7 @@ const VENDOR_NAMES: string[] = [...Object.values(ExternalProcessor), ...VENDOR_T
 const PROVIDER_NAMES: string[] = PROVIDER_TOKENS.map((name) => normalizedNameOf({ text: name }));
 
 const VENDOR_IDENTIFIER = 'container';
-const SERVER_DIRECTORY_PREFIX = 'apps/server/';
-const VENDOR_EXEMPT_FILE_NAMES = ['configuration.ts', 'vitest.config.ts'];
+const BUSINESS_PACKAGE_PATTERN = /^(apps\/[^/]+|libs\/(client|store-sqlite))\//;
 
 const VENDOR_HOSTS: string[] = REGISTERED_PROCESSOR_HOSTS.map((host) => host.toLowerCase());
 
@@ -1756,11 +1743,11 @@ function vendorTokenOf({ file, node }: { file: string; node: ts.Node }): string 
 }
 
 function isVendorExemptFile({ file, compositionRoots }: { file: string; compositionRoots: string[] }): boolean {
-  return SRC_ADAPTERS_FOLDER_PATTERN.test(file) || compositionRoots.includes(file) || VENDOR_EXEMPT_FILE_NAMES.includes(basename(file));
+  return SRC_ADAPTERS_FOLDER_PATTERN.test(file) || compositionRoots.includes(file);
 }
 
 function isBusinessFile({ file }: { file: string }): boolean {
-  return file.startsWith(`${CORE_DIRECTORY}/src/`) || (file.startsWith(SERVER_DIRECTORY_PREFIX) && !TEST_PATTERN.test(file));
+  return file.startsWith(`${CORE_DIRECTORY}/src/`) || (BUSINESS_PACKAGE_PATTERN.test(file) && !TEST_PATTERN.test(file));
 }
 
 export function vendorNameViolationsOf({
@@ -2001,6 +1988,32 @@ function isDomainExportStatement({
   if (ts.isFunctionDeclaration(statement)) return !isWiringFunction({ file, declaration: statement, sourceFile });
   if (ts.isVariableStatement(statement)) return !isWiringVariable({ file, statement, sourceFile });
   return ts.isEnumDeclaration(statement);
+}
+
+const ROOT_LOGIC_DETAIL = 'control flow or storage access in a composition root; roots hold only wiring';
+const ROOT_LOGIC_CALL_NAMES: string[] = ['catch', 'then', 'put', 'delete'];
+
+function isRootLogicNode({ node }: { node: ts.Node }): boolean {
+  if (ts.isTryStatement(node) || ts.isIfStatement(node) || ts.isSwitchStatement(node) || ts.isConditionalExpression(node)) return true;
+  if (ts.isForStatement(node) || ts.isForOfStatement(node) || ts.isForInStatement(node) || ts.isWhileStatement(node)) return true;
+  return (
+    ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ROOT_LOGIC_CALL_NAMES.includes(node.expression.name.text)
+  );
+}
+
+export function workerEntryLogicViolationsOf({
+  file,
+  text,
+  workerEntries,
+}: {
+  file: string;
+  text: string;
+  workerEntries: string[];
+}): Violation[] {
+  if (!workerEntries.includes(file)) return [];
+  return descendantsOf({ node: sourceOf({ file, text }) })
+    .filter((node) => isRootLogicNode({ node }))
+    .map(() => ({ file, rule: Rule.RootContent, detail: ROOT_LOGIC_DETAIL }));
 }
 
 export function rootContentViolationsOf({
@@ -2469,18 +2482,15 @@ function localeDetailsOf({ node, sourceFile }: { node: ts.Node; sourceFile: ts.S
 }
 
 const CLI_SOURCE_PREFIX = 'tools/cli/src/';
-const CLI_TEXT_EXEMPT_FILES = ['tools/cli/src/markdown.ts', 'tools/cli/src/watch-launchd.ts'];
-const FAKE_MODULE_PREFIX = 'fake-';
 const PROSE_PATTERN = /[A-Za-z]+ [A-Za-z]+/;
+const MARKUP_PATTERN = /^\s*<[?!A-Za-z]/;
 
 function isUserTextScope({ file }: { file: string }): boolean {
-  if (!file.startsWith(CLI_SOURCE_PREFIX) || TEST_PATTERN.test(file)) return false;
-  if (CLI_TEXT_EXEMPT_FILES.includes(file)) return false;
-  return !file.slice(CLI_SOURCE_PREFIX.length).startsWith(FAKE_MODULE_PREFIX);
+  return file.startsWith(CLI_SOURCE_PREFIX) && !TEST_PATTERN.test(file);
 }
 
 function isProseLiteral({ value }: { value: string }): boolean {
-  return PROSE_PATTERN.test(value) && databaseStatementDetailsOf({ value }).length === 0;
+  return PROSE_PATTERN.test(value) && !MARKUP_PATTERN.test(value) && databaseStatementDetailsOf({ value }).length === 0;
 }
 
 function literalTextOf({ node }: { node: ts.Node }): string | null {
@@ -2517,31 +2527,23 @@ export function localeViolationsOf({ file, text }: { file: string; text: string 
 const TEST_SUPPORT_SPECIFIER = '@akasha/core/test-support';
 const FAKE_MODULE_PATTERN = /(^|\/)fake-[^/]+\.ts$/;
 const FAKE_FACTORY_PATTERN = /^export function (?:fake|memory)\w*\(.*\)\s*:\s*(\w+)/gm;
+const HTTP_DOUBLE_PATTERN = /\b(?:new Response\(|Response\.json\()/;
+const EXPORTED_PORT_RETURN_PATTERN = /^export (?:async )?function \w+\(.*\)\s*:\s*(\w+)|^export class \w+ implements (\w+)/gm;
 const EXPORTED_TYPE_NAME_PATTERN = /^export (?:type|interface) (\w+)/gm;
 const NO_CONTRACT_SUITE_DETAIL = 'no contract suite';
-const CONTRACT_SUITE_EXCLUSIONS: { file: string; reason: string }[] = [
-  { file: 'tools/cli/docker/fake-akasha-server.ts', reason: 'HTTP test double for the docker end-to-end run' },
-  { file: 'tools/cli/test/fakes/fake-auth-server.ts', reason: 'HTTP test double for command-level sign-in tests' },
-  { file: 'tools/cli/test/fakes/fake-import-server.ts', reason: 'HTTP test double for command-level import tests' },
-  { file: 'tools/cli/test/fakes/fake-move-server.ts', reason: 'HTTP test double for command-level move tests' },
-  { file: 'tools/cli/test/fakes/fake-not-imported-server.ts', reason: 'HTTP test double for command-level record tests' },
-  { file: 'tools/cli/test/fakes/fake-server.ts', reason: 'HTTP test double for command-level tests' },
-  { file: 'tools/cli/test/fakes/fake-verify-server.ts', reason: 'HTTP test double for command-level verify tests' },
-  { file: 'tools/recall-eval/src/fake-mcp.ts', reason: 'MCP test server for recall evaluation' },
-  { file: 'tools/e2e/src/fake-verifier-answers.ts', reason: 'verifier answers fixture for the end-to-end run' },
-  {
-    file: 'tools/cli/test/fakes/fake-media-preparer.ts',
-    reason: 'MediaPreparer fake with no contract suite yet; the real preparer needs ffmpeg',
-  },
-  { file: 'tools/cli/test/fakes/fake-session-lock.ts', reason: 'SessionLock fake with no contract suite yet' },
-];
 
 function exportedTypeNamesOf({ text }: { text: string }): string[] {
   return [...text.matchAll(EXPORTED_TYPE_NAME_PATTERN)].map((match) => match.at(1)).filter((name): name is string => name !== undefined);
 }
 
+function exportsPortOf({ text, portTypeNames }: { text: string; portTypeNames: string[] }): boolean {
+  return [...text.matchAll(EXPORTED_PORT_RETURN_PATTERN)].some((match) =>
+    match.slice(1).some((portType) => portType !== undefined && portTypeNames.includes(portType)),
+  );
+}
+
 function isContractCandidate({ file, text, portTypeNames }: { file: string; text: string; portTypeNames: string[] }): boolean {
-  if (FAKE_MODULE_PATTERN.test(file)) return true;
+  if (FAKE_MODULE_PATTERN.test(file)) return exportsPortOf({ text, portTypeNames }) && !HTTP_DOUBLE_PATTERN.test(text);
   return [...text.matchAll(FAKE_FACTORY_PATTERN)].some((match) => {
     const returnType = match.at(1);
     return returnType !== undefined && portTypeNames.includes(returnType);
@@ -2566,7 +2568,6 @@ export function contractSuiteViolationsOf({
   return sources
     .filter(({ file, text }) => isContractCandidate({ file, text, portTypeNames }))
     .filter(({ file }) => !TYPES_FOLDER_PATTERN.test(file))
-    .filter(({ file }) => !CONTRACT_SUITE_EXCLUSIONS.some((exclusion) => exclusion.file === file))
     .filter(({ file }) => !contractTexts.some((text) => text.includes(`/${basenameOf({ file })}'`)))
     .map(({ file }) => ({ file, rule: Rule.ContractSuite, detail: NO_CONTRACT_SUITE_DETAIL }));
 }
@@ -2616,6 +2617,7 @@ export function checkRepository({ root }: { root: string }): Report {
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
     sourceFiles: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)),
   });
+  const workerEntries = sources.filter(({ file }) => isWranglerConfig({ file })).flatMap(wranglerEntriesOf);
   const packageEntries = manifests.flatMap(packageEntryFilesOf);
   const barrelOrigins = barrelOriginsOf({ sources, manifests });
   const durableObjectClassNames = durableObjectClassNamesOf({
@@ -2656,6 +2658,7 @@ export function checkRepository({ root }: { root: string }): Report {
           siblingHelpers,
           compositionRoots,
           durableObjectClassNames,
+          workerEntries,
           typesSpecifiers,
           packageEntries,
         }),
@@ -2699,6 +2702,7 @@ function typeScriptViolationsOf({
   siblingHelpers,
   compositionRoots,
   durableObjectClassNames,
+  workerEntries,
   typesSpecifiers,
   packageEntries,
 }: {
@@ -2715,6 +2719,7 @@ function typeScriptViolationsOf({
   siblingHelpers: Map<string, string[]>;
   durableObjectClassNames: string[];
   compositionRoots: string[];
+  workerEntries: string[];
   typesSpecifiers: string[];
   packageEntries: string[];
 }): Violation[] {
@@ -2750,6 +2755,7 @@ function typeScriptViolationsOf({
     ...environmentViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text, compositionRoots }),
+    ...workerEntryLogicViolationsOf({ file, text, workerEntries }),
     ...promptFileViolationsOf({ file, text }),
     ...typeFileViolationsOf({ file, text }),
     ...localTypeFileViolationsOf({ file, text }),
