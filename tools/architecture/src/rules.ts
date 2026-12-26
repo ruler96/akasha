@@ -357,7 +357,10 @@ function targetOf({
   if (specifier.startsWith('.')) return packageDirOf({ file: normalize(join(dirname(file), specifier)) });
   if (!specifier.startsWith(WORKSPACE_SCOPE)) return null;
   const [name] = specifier.slice(WORKSPACE_SCOPE.length).split('/');
-  return packageDirs[name ?? ''] ?? null;
+  if (name === undefined) return null;
+  const packageDir = packageDirs[name];
+  if (packageDir === undefined) return null;
+  return packageDir;
 }
 
 function isDeepWorkspaceImport({ specifier }: { specifier: string }): boolean {
@@ -2929,12 +2932,15 @@ function compareText({ left, right }: { left: string; right: string }): number {
 export function ratchetEntriesOf({ violations }: { violations: Violation[] }): RatchetEntry[] {
   const entriesByKey = violations.reduce((entries, violation) => {
     const key = ratchetKeyOf(violation);
-    const entry = entries.get(key) ?? {
-      file: violation.file,
-      rule: violation.rule,
-      owner: ratchetOwnerOf({ file: violation.file }),
-      count: 0,
-    };
+    const entry = entries.get(key);
+    if (entry === undefined) {
+      return entries.set(key, {
+        file: violation.file,
+        rule: violation.rule,
+        owner: ratchetOwnerOf({ file: violation.file }),
+        count: 1,
+      });
+    }
     return entries.set(key, { ...entry, count: entry.count + 1 });
   }, new Map<string, RatchetEntry>());
   return [...entriesByKey.values()].sort(
