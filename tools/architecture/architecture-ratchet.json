@@ -306,12 +306,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "http-status-constant",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/connection-approval-clock.test.ts",
     "rule": "database-access",
     "owner": "T",
