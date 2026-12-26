@@ -35,6 +35,8 @@ function temporaryBudget({ limitUsd }: { limitUsd: number }) {
 function simulatedFetch({ cost }: { cost: number | null }): { modelGateway: ModelGatewayPort; bodies: string[] } {
   const bodies: string[] = [];
   const modelGateway: ModelGatewayPort = {
+    providerIdOf: () => 'fixture/provider-id',
+    modelOfProviderId: () => null,
     fetchAccountUsage: async () => ({ usageUsd: 0, limitUsd: null }),
     fetchListedModels: async () => cheapModels(),
     chat: async ({ messages }) => {
