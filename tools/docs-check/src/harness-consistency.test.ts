@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { describe, expect, it } from 'vitest';
+import { DigestAlgorithm, SymlinkPolicy } from '@akasha/core';
 import { EXTERNAL_PROCESSOR_DISCLOSURES } from '@akasha/processors';
 import { AGENTS_DOCUMENT, GeneratedBlock, REPOSITORY_ROOT } from './constants';
 import { generatedBlocksIn } from './markers';
@@ -43,93 +43,95 @@ const PULL_REQUEST_CHECKS = [
   '- [ ] Every new outbound host is registered as a processor',
 ];
 
-const textOf = ({ path }: { path: string }): string => readFileSync(join(REPOSITORY_ROOT, path), 'utf8');
+const fileSystem = nodeFileSystemOf();
 
-const sha256Of = ({ path }: { path: string }): string =>
-  createHash('sha256')
-    .update(readFileSync(join(REPOSITORY_ROOT, path)))
-    .digest('hex');
+const textOf = ({ path }: { path: string }): Promise<string> =>
+  fileSystem.readText({ path: join(REPOSITORY_ROOT, path), symlinkPolicy: SymlinkPolicy.Follow });
 
-const hookScriptsOf = (): string[] =>
+const sha256Of = ({ path }: { path: string }): Promise<string> =>
+  fileSystem.digestOf({ path: join(REPOSITORY_ROOT, path), algorithm: DigestAlgorithm.Sha256 });
+
+const hookScriptsOf = async (): Promise<string[]> =>
   [
-    ...readdirSync(join(REPOSITORY_ROOT, HOOKS_DIRECTORY))
+    ...(await fileSystem.listNames({ path: join(REPOSITORY_ROOT, HOOKS_DIRECTORY) }))
       .filter((name) => name.endsWith('.sh'))
       .map((name) => `${HOOKS_DIRECTORY}/${name}`),
     PRE_COMMIT_HOOK,
     INSTALL_HOOKS_SCRIPT,
   ].sort();
 
-const hookEntriesOf = ({ path, event }: { path: string; event: string }): { matcher: string; command: string }[] => {
-  const hooks = JSON.parse(textOf({ path })).hooks[event] as { matcher?: string; hooks: { command: string }[] }[];
+const hookEntriesOf = async ({ path, event }: { path: string; event: string }): Promise<{ matcher: string; command: string }[]> => {
+  const hooks = JSON.parse(await textOf({ path })).hooks[event] as { matcher?: string; hooks: { command: string }[] }[];
   return hooks.flatMap((group) => group.hooks.map((hook) => ({ matcher: group.matcher ?? '', command: hook.command })));
 };
 
 const toolNamesOf = ({ matcher }: { matcher: string }): string[] => matcher.replace(/[\^$()]/g, '').split('|');
 
 describe('harness consistency', () => {
-  it('AGENTS.md carries the vendor list generated from the processor registry', () => {
-    expect(generatedBlocksIn({ text: textOf({ path: AGENTS_DOCUMENT }) })).toContain(GeneratedBlock.Processors);
+  it('AGENTS.md carries the vendor list generated from the processor registry', async () => {
+    expect(generatedBlocksIn({ text: await textOf({ path: AGENTS_DOCUMENT }) })).toContain(GeneratedBlock.Processors);
   });
 
-  it.each(Object.keys(EXTERNAL_PROCESSOR_DISCLOSURES))('the AGENTS.md vendor list names %s', (processor) => {
-    expect(textOf({ path: AGENTS_DOCUMENT })).toContain(`**${processor}**`);
+  it.each(Object.keys(EXTERNAL_PROCESSOR_DISCLOSURES))('the AGENTS.md vendor list names %s', async (processor) => {
+    expect(await textOf({ path: AGENTS_DOCUMENT })).toContain(`**${processor}**`);
   });
 
-  it.each([CLAUDE_SETTINGS, CODEX_HOOKS])('%s runs the architecture hook after every edit and shell command', (path) => {
-    const entries = hookEntriesOf({ path, event: 'PostToolUse' }).filter(({ command }) => command.includes(ARCHITECTURE_HOOK));
+  it.each([CLAUDE_SETTINGS, CODEX_HOOKS])('%s runs the architecture hook after every edit and shell command', async (path) => {
+    const entries = (await hookEntriesOf({ path, event: 'PostToolUse' })).filter(({ command }) => command.includes(ARCHITECTURE_HOOK));
     const toolNames = entries.flatMap(({ matcher }) => toolNamesOf({ matcher }));
     expect(toolNames).toEqual(expect.arrayContaining(['Edit', 'Write', 'Bash']));
   });
 
-  it.each([CLAUDE_SETTINGS, CODEX_HOOKS])('%s runs the architecture hook at Stop', (path) => {
-    const commands = hookEntriesOf({ path, event: 'Stop' }).map(({ command }) => command);
+  it.each([CLAUDE_SETTINGS, CODEX_HOOKS])('%s runs the architecture hook at Stop', async (path) => {
+    const commands = (await hookEntriesOf({ path, event: 'Stop' })).map(({ command }) => command);
     expect(commands.some((command) => command.includes(ARCHITECTURE_HOOK))).toBe(true);
   });
 
-  it.each([CLAUDE_SETTINGS, CODEX_HOOKS])('%s runs every guard hook before a shell command', (path) => {
-    const bashCommands = hookEntriesOf({ path, event: 'PreToolUse' })
+  it.each([CLAUDE_SETTINGS, CODEX_HOOKS])('%s runs every guard hook before a shell command', async (path) => {
+    const bashCommands = (await hookEntriesOf({ path, event: 'PreToolUse' }))
       .filter(({ matcher }) => toolNamesOf({ matcher }).includes('Bash'))
       .map(({ command }) => command);
     expect(GUARD_HOOKS.filter((guard) => !bashCommands.some((command) => command.includes(guard)))).toEqual([]);
   });
 
-  it('the pre-commit hook runs the three gates', () => {
-    const preCommit = textOf({ path: PRE_COMMIT_HOOK });
+  it('the pre-commit hook runs the three gates', async () => {
+    const preCommit = await textOf({ path: PRE_COMMIT_HOOK });
     expect(PRE_COMMIT_GATES.filter((gate) => !preCommit.includes(gate))).toEqual([]);
   });
 
-  it('prepare installs the git hooks', () => {
-    expect(JSON.parse(textOf({ path: PACKAGE_MANIFEST })).scripts.prepare).toBe(`bash ${INSTALL_HOOKS_SCRIPT}`);
+  it('prepare installs the git hooks', async () => {
+    expect(JSON.parse(await textOf({ path: PACKAGE_MANIFEST })).scripts.prepare).toBe(`bash ${INSTALL_HOOKS_SCRIPT}`);
   });
 
-  it('every pinned hook file is executable in the git index', () => {
+  it('every pinned hook file is executable in the git index', async () => {
+    const hookScriptPaths = await hookScriptsOf();
     const modes = Object.fromEntries(
-      execFileSync('git', ['ls-files', '-s', '--', ...hookScriptsOf()], { cwd: REPOSITORY_ROOT, encoding: 'utf8' })
+      execFileSync('git', ['ls-files', '-s', '--', ...hookScriptPaths], { cwd: REPOSITORY_ROOT, encoding: 'utf8' })
         .trim()
         .split('\n')
         .map((line) => [line.slice(line.indexOf('\t') + 1), line.slice(0, MODE_LENGTH)]),
     );
-    expect(hookScriptsOf().filter((path) => modes[path] !== EXECUTABLE_MODE)).toEqual([]);
+    expect(hookScriptPaths.filter((path) => modes[path] !== EXECUTABLE_MODE)).toEqual([]);
   });
 
-  it('pins the content of every hook script, in name order', () => {
-    expect(hookScriptsOf().map((path) => sha256Of({ path }))).toEqual(HOOK_SHA256);
+  it('pins the content of every hook script, in name order', async () => {
+    expect(await Promise.all((await hookScriptsOf()).map((path) => sha256Of({ path })))).toEqual(HOOK_SHA256);
   });
 
-  it.each(PULL_REQUEST_CHECKS)('the pull request template has the check: %s', (check) => {
-    expect(textOf({ path: PULL_REQUEST_TEMPLATE })).toContain(check);
+  it.each(PULL_REQUEST_CHECKS)('the pull request template has the check: %s', async (check) => {
+    expect(await textOf({ path: PULL_REQUEST_TEMPLATE })).toContain(check);
   });
 
-  it('runs the architecture job on every pull request', () => {
-    const workflow = textOf({ path: CI_WORKFLOW });
+  it('runs the architecture job on every pull request', async () => {
+    const workflow = await textOf({ path: CI_WORKFLOW });
     const architectureJob = workflow.slice(workflow.indexOf('\n  architecture:\n'), workflow.indexOf('\n  ci-ok:'));
     expect(architectureJob).toContain('pnpm --filter @akasha/architecture test');
     expect(architectureJob).not.toContain('if:');
     expect(architectureJob).not.toContain('needs:');
   });
 
-  it.each(HARNESS_PATHS)('the CI shared filter runs for harness change %s', (harnessPath) => {
-    const workflow = textOf({ path: CI_WORKFLOW });
+  it.each(HARNESS_PATHS)('the CI shared filter runs for harness change %s', async (harnessPath) => {
+    const workflow = await textOf({ path: CI_WORKFLOW });
     const sharedStart = workflow.indexOf('shared:');
     const sharedFilter = workflow.slice(sharedStart, workflow.indexOf('product:', sharedStart));
     expect(sharedFilter).toContain(harnessPath);
