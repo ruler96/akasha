@@ -521,6 +521,33 @@ describe('revoke_connection order of the provider revoke and the selection delet
   });
 });
 
+describe('revoke_connection over the pages of the owner grants', () => {
+  it('revokes a grant that sits on a later page', async () => {
+    const owner = await createOwner();
+    const lateGrant: OAuthGrant = {
+      id: 'grant-on-page-two',
+      clientId: 'client-on-page-two',
+      metadata: { role: AgentRole.Mentor },
+      createdAt: 1,
+    };
+    const revoked: string[] = [];
+    const paged: OAuthProviderPort = {
+      ...oauthPort(),
+      listUserGrants: async ({ cursor }) => (cursor === undefined ? { items: [], cursor: 'page-two' } : { items: [lateGrant] }),
+      revokeGrant: async ({ grantId }) => {
+        revoked.push(grantId);
+      },
+    };
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
+      ownerId: owner.ownerId,
+      oauth: paged,
+      clock: systemClock,
+    });
+    expect(await revokeConnectionOf({ account, grantId: lateGrant.id })).toBe(true);
+    expect(revoked).toEqual([lateGrant.id]);
+  });
+});
+
 describe('revoke_passkey when the second revoke pass fails after the passkey is deleted', () => {
   it('leaves the passkey deleted, fails the call, and answers the retry as not found', async () => {
     const existing = await createOwner();

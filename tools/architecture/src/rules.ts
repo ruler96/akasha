@@ -2626,7 +2626,7 @@ export function checkRepository({ root }: { root: string }): Report {
     ...sources
       .filter(({ file }) => SOURCE_PATTERN.test(file))
       .flatMap(({ file, text }) => [
-        ...vendorVocabularyViolationsOf({ file, text, adapterDirectories }),
+        ...vendorVocabularyViolationsOf({ file, text }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
       ]),
     ...sources.flatMap(({ file, text }) => [
@@ -2892,27 +2892,16 @@ function moduleTextOf({ node }: { node: ts.Expression | undefined }): string[] {
   return [node.text];
 }
 
-function isVendorVocabularyExemptFile({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
-  return (
-    ADAPTERS_IN_PATH_PATTERN.test(file) ||
-    isInAdapterDirectory({ file, adapterDirectories: adapterDirectories.filter((directory) => directory.startsWith(PRODUCT_LIB_PREFIX)) })
-  );
+function isVendorVocabularyExemptFile({ file }: { file: string }): boolean {
+  return ADAPTERS_IN_PATH_PATTERN.test(file);
 }
 
 function isListedVendorSymbol({ file, name }: { file: string; name: string }): boolean {
   return VENDOR_VOCABULARY_SYMBOLS.some((entry) => entry.file === file && entry.symbols.includes(name));
 }
 
-export function vendorVocabularyViolationsOf({
-  file,
-  text,
-  adapterDirectories,
-}: {
-  file: string;
-  text: string;
-  adapterDirectories: string[];
-}): Violation[] {
-  if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX) || isVendorVocabularyExemptFile({ file, adapterDirectories })) return [];
+export function vendorVocabularyViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX) || isVendorVocabularyExemptFile({ file })) return [];
   const constantValues = CONSTANTS_MODULE_PATTERN.test(file)
     ? sourceOf({ file, text }).statements.flatMap((statement) => constantValuesOf({ statement }))
     : [];
@@ -2930,7 +2919,8 @@ export function vendorVocabularyViolationsOf({
 function pathNamesOf({ file }: { file: string }): string[] {
   const segments = file.split('/');
   const fileName = basename(file, extname(file));
-  return [...segments.slice(0, -1), fileName];
+  const folders = segments.slice(0, -1).filter((segment, index) => !(index === 1 && segments[0] === 'libs'));
+  return [...folders, fileName];
 }
 
 function isRuntimeImport({ declaration }: { declaration: ts.ImportDeclaration }): boolean {
