@@ -2,8 +2,7 @@ import type { DurableBrainStore } from './durable-brain-store';
 import { type BrainStub } from '../types/brain-stub.types';
 import { serverEnvironmentOf } from './environment';
 import { type BrainRouter } from '../types/server-ports.types';
-import type { PreparationDestroyer, PreparationInstance, PreparationRequester } from '../media-preparation-port';
-import { preparationInstanceNameOf } from '@akasha/core';
+import type { PreparationDestroyer, PreparationInstance, PreparationInstanceNameOf, PreparationRequester } from '../media-preparation-port';
 
 type PreparationNamespace = NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
 
@@ -11,8 +10,16 @@ function brainStubOf({ namespace, ownerId }: { namespace: DurableObjectNamespace
   return namespace.get(namespace.idFromName(ownerId));
 }
 
-function preparationStubOf({ namespace, instance }: { namespace: PreparationNamespace; instance: PreparationInstance }) {
-  return namespace.get(namespace.idFromName(preparationInstanceNameOf(instance)));
+function preparationStubOf({
+  namespace,
+  instanceNameOf,
+  instance,
+}: {
+  namespace: PreparationNamespace;
+  instanceNameOf: PreparationInstanceNameOf;
+  instance: PreparationInstance;
+}) {
+  return namespace.get(namespace.idFromName(instanceNameOf(instance)));
 }
 
 export function brainRouterOf({ env }: { env: Cloudflare.Env }): BrainRouter {
@@ -20,14 +27,27 @@ export function brainRouterOf({ env }: { env: Cloudflare.Env }): BrainRouter {
   return ({ ownerId }) => brainStubOf({ namespace, ownerId });
 }
 
-export function preparationRequesterOf({ namespace }: { namespace: PreparationNamespace }): PreparationRequester {
+export function preparationRequesterOf({
+  namespace,
+  instanceNameOf,
+}: {
+  namespace: PreparationNamespace;
+  instanceNameOf: PreparationInstanceNameOf;
+}): PreparationRequester {
   return {
-    send: ({ instance, url, method, body, headers }) => preparationStubOf({ namespace, instance }).fetch(url, { method, body, headers }),
+    send: ({ instance, url, method, body, headers }) =>
+      preparationStubOf({ namespace, instanceNameOf, instance }).fetch(url, { method, body, headers }),
   };
 }
 
-export function preparationDestroyerOf({ namespace }: { namespace: PreparationNamespace }): PreparationDestroyer {
+export function preparationDestroyerOf({
+  namespace,
+  instanceNameOf,
+}: {
+  namespace: PreparationNamespace;
+  instanceNameOf: PreparationInstanceNameOf;
+}): PreparationDestroyer {
   return {
-    destroy: (instance) => preparationStubOf({ namespace, instance }).destroyInstance(),
+    destroy: (instance) => preparationStubOf({ namespace, instanceNameOf, instance }).destroyInstance(),
   };
 }
