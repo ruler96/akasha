@@ -1,5 +1,6 @@
 import { testEnvironment } from './adapters/test-worker';
-import { AgentRole, systemClock } from '@akasha/core';
+import { AgentRole } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consumeChallenge, saveChallenge } from '../src/challenges';
 import { type ChallengeRecord } from '../src/types/challenges.types';

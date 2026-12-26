@@ -9,9 +9,9 @@ import {
   Tool,
   VerificationLanguage,
   constantOwnerTimeZoneOf,
-  systemClock,
   EDGE_JOB_RESERVATION_USD,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { OWNER_IGNORED_CHUNK_KINDS_KEY } from '../src/constants';

@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
 import { PreparationStatus } from '../src/constants';
 import { environmentOf, httpFetchOf, pauseOf } from './adapters/node-adapters';

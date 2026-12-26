@@ -10,6 +10,7 @@
     "e2e:tool-limits": "tsx e2e/tool-limits.ts"
   },
   "dependencies": {
+    "@akasha/clock-adapters": "workspace:*",
     "@akasha/core": "workspace:*",
     "@akasha/media-preparer": "workspace:*"
   },

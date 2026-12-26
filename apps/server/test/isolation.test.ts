@@ -1,4 +1,5 @@
-import { AgentRole, Domain, FactStatus, HTTP_UNAUTHORIZED_STATUS_CODE, Sensitivity, systemClock, Tool } from '@akasha/core';
+import { AgentRole, Domain, FactStatus, HTTP_UNAUTHORIZED_STATUS_CODE, Sensitivity, Tool } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { serverPortsOf } from '../src/index';

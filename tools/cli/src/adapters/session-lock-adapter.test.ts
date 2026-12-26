@@ -1,5 +1,5 @@
 import { oauthClientOf } from '@akasha/client';
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { dirname } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { brainConnectionOf } from '../../test/adapters/brain-connection';

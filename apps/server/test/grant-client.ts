@@ -1,12 +1,7 @@
 import { testEnvironment } from './adapters/test-worker';
 import { serverStoresOf } from '../src/adapters/server-stores';
-import {
-  DEFAULT_IGNORED_CHUNK_KINDS,
-  DEFAULT_OWNER_EDGE_CEILING,
-  DEFAULT_RELATIONSHIP_REVIEW,
-  systemClock,
-  type AgentRole,
-} from '@akasha/core';
+import { DEFAULT_IGNORED_CHUNK_KINDS, DEFAULT_OWNER_EDGE_CEILING, DEFAULT_RELATIONSHIP_REVIEW, type AgentRole } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { PROTOCOL_HEADERS, readProtocolBody, RESOURCE_ADDRESS, type ProtocolResponse } from './client';
 import { TEST_USER_LOCALE, type TestOwner } from './owners';
 import { testRandom } from './system-random';

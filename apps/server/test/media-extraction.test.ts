@@ -56,8 +56,8 @@ import {
   type MediaTextExtractor,
   type Random,
   type VerificationDecision,
-  systemClock,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';

@@ -13,8 +13,8 @@ import {
   Sensitivity,
   subtractDays,
   DEFAULT_TIME_ZONE,
-  systemClock,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { systemPause } from '../src/adapters/pause-adapter';
 import { todayIsoDate } from '../src/time';
 import type { BrainTestPorts } from './adapters/brain';

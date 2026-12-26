@@ -17,7 +17,6 @@ import {
   MediaRenderer,
   MediaType,
   Sensitivity,
-  systemClock,
   Tool,
   type ExtractedText,
   textPartTitleOf,
@@ -25,6 +24,7 @@ import {
   type MediaTextExtractor,
   type WriteOperation,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';

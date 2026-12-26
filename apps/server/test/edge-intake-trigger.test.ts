@@ -7,12 +7,12 @@ import {
   EmbedOutcomeKind,
   MediaType,
   Sensitivity,
-  systemClock,
   Tool,
   VerificationLanguage,
   defaultBoxSlug,
   CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { edgeExtractionIdentityOf } from '../src/index';
 import { describe, expect, it } from 'vitest';
 import { IntakeStatus } from '../src/source-intake';

@@ -15,10 +15,10 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   EmbedOutcomeKind,
   ownerLanguageOf,
-  systemClock,
   type Random,
   type Verifier,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { type RoleContext } from '../src/types/context.types';
 import type { ConnectionCapability } from '../src/adapters/connection-capability';

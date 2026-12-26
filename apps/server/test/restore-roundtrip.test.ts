@@ -24,8 +24,8 @@ import {
   Tool,
   type MediaTextExtractor,
   type RestoreRecord,
-  systemClock,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';

@@ -13,13 +13,15 @@ import {
   type Embedder,
   type SqlDatabase,
   type SqlStatement,
-  systemClock,
   boxScopeOf,
 } from '@akasha/core';
 import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
 import { CAREER_BOX, boxIdBySlug, seedBoxes } from './search-fixtures';
 import { NOW, scopeOf } from './search-fixtures';
 import { NodeSqliteDatabase } from './node-sqlite-database';
+
+const FIXED_CLOCK_MILLISECONDS = Date.UTC(2026, 11, 21, 12);
+const fixedClock: Clock = { now: () => FIXED_CLOCK_MILLISECONDS };
 
 const SYNTHETIC_MODEL = 'synthetic-scale';
 const DIMENSIONS = 1024;
@@ -136,7 +138,7 @@ async function measureSearch({ database }: { database: NodeSqliteDatabase }): Pr
   await Array.from({ length: SEARCH_RUNS }, (_, run) => run).reduce<Promise<void>>(async (previous, run) => {
     await previous;
     await vectorSourceIds({
-      clock: systemClock,
+      clock: fixedClock,
       vectorIndex: sqlVectorIndex({ database: measured }),
       boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder: syntheticEmbedder(),

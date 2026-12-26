@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { PasskeyRevocation } from '../src/capabilities';
 import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Domain, Sensitivity, VerificationDecodeStatus, VerificationLanguage, systemClock } from '@akasha/core';
+import { Domain, Sensitivity, VerificationDecodeStatus, VerificationLanguage, type Clock } from '@akasha/core';
 import { typeSafeAnswerCallerOf } from './typesafe-verifier-adapter';
 import { domainQuestionId } from './jev';
 import { JevQuestion } from './jev-questions';
@@ -29,12 +29,13 @@ const COMPLETE_ANSWERS = {
 };
 
 const TEST_URL = 'http://127.0.0.1:8787/jev-stub';
+const FIXED_CLOCK: Clock = { now: () => Date.UTC(2026, 11, 21, 12) };
 
 function caller({ fetcher, keyOf = () => 'key' }: { fetcher: typeof fetch; keyOf?: () => string }) {
   return typeSafeAnswerCallerOf({
     keyOf,
     url: TEST_URL,
-    clock: systemClock,
+    clock: FIXED_CLOCK,
     fetcher,
     recordPaidCall: async () => undefined,
   });

@@ -13,9 +13,9 @@ import {
   segmentsOf,
   Sensitivity,
   type WriteOperation,
-  systemClock,
   boxScopeOf,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { withBrainPorts } from './adapters/brain';
 import { createOwner, primaryOwner } from './owners';

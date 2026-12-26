@@ -1,4 +1,5 @@
-import { MediaType, SymlinkPolicy, systemClock, WriteDisposition, type FileSystem } from '@akasha/core';
+import { MediaType, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { describe, expect, it } from 'vitest';
 import { readPlan } from './import-plan';
 import { WATCH_INTAKE_MODEL } from './constants';

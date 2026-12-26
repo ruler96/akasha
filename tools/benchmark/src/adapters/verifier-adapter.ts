@@ -1,5 +1,5 @@
 import type { Environment, VerificationAnswerCaller } from '@akasha/core';
-import { systemClock } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
 import { VERIFIER_API_KEY_VARIABLE } from '../constants';

@@ -12,10 +12,11 @@
   },
   "dependencies": {
     "@akasha/client": "workspace:*",
-    "@akasha/file-system-adapters": "workspace:*",
-    "@akasha/loopback-listener-adapters": "workspace:*",
+    "@akasha/clock-adapters": "workspace:*",
     "@akasha/core": "workspace:*",
+    "@akasha/file-system-adapters": "workspace:*",
     "@akasha/jev-client": "workspace:*",
+    "@akasha/loopback-listener-adapters": "workspace:*",
     "@akasha/media-preparer": "workspace:*",
     "zod": "4.6.7"
   },

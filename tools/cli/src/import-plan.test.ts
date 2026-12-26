@@ -1,4 +1,5 @@
-import { FILE_MODE, OutputTextKey, SymlinkPolicy, systemClock, WriteDisposition, type FileSystem } from '@akasha/core';
+import { FILE_MODE, OutputTextKey, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CommandFailure } from './command-failure';
 import { ImportPlanFailure, readPlan, readUtf8File } from './import-plan';

@@ -1,7 +1,8 @@
 import { cliOauthPortsOf } from './cli-wiring';
 import { createFakeBrainConnection } from '../../../libs/core/test/fake-brain-connection';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
-import { DEFAULT_LOCALE, systemClock, type Fetcher, type SessionLog } from '@akasha/core';
+import { DEFAULT_LOCALE, type Fetcher, type SessionLog } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../test/fakes/fake-keychain';

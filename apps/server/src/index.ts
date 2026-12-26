@@ -1,7 +1,6 @@
 import {
   EMBEDDING_SPEND_PROVIDER,
   paidCallRecorderOf,
-  systemClock,
   withEmbeddingSpendCap,
   withSpendCap,
   type SpendCap,
@@ -22,6 +21,7 @@ import {
   type Sensitivity,
   CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import {
   sqlAuditLog,
   sqlImportRepository,

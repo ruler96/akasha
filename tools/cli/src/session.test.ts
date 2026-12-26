@@ -1,4 +1,5 @@
-import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
+import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, type Fetcher } from '@akasha/client';
 import { cliFetcherPortsOf, cliOauthPortsOf } from './cli-wiring';
 import { brainConnectionOf } from '../test/adapters/brain-connection';

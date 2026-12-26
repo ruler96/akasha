@@ -8,12 +8,12 @@ import {
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   MediaUploadGoneError,
   SymlinkPolicy,
-  systemClock,
   WriteDisposition,
   type FileSystem,
   type MediaTransferPort,
   type MediaUploadPart,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
 import { createFakeServer, SERVER_URL, TOKEN } from '../test/fakes/fake-server';

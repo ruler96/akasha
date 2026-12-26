@@ -11,13 +11,13 @@ import {
   OUTPUT_TOO_LARGE_TEXT,
   OutputTextKey,
   SymlinkPolicy,
-  systemClock,
   ToolRefusedError,
   WriteDisposition,
   type FileSystem,
   DIRECTORY_MODE,
   FILE_MODE,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Command, EXPORT_PAGE_LIMIT, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
 import { parseCommandLine, runExport } from './export-command';

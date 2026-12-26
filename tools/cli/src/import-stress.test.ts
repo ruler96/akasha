@@ -10,13 +10,13 @@ import {
   FILE_MODE,
   MEDIA_PART_MAX_BYTES,
   SymlinkPolicy,
-  systemClock,
   Tool,
   WriteDisposition,
   type FileSystem,
   type BrainConnection,
   MediaMime,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { createFakeMediaPreparer } from '../test/fakes/fake-media-preparer';

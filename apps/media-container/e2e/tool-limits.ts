@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
-import { MEDIA_MAX_BYTES, systemClock } from '@akasha/core';
+import { MEDIA_MAX_BYTES } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
 import { httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';

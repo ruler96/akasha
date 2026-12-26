@@ -7,12 +7,12 @@ import {
   localDayOf,
   MediaType,
   Sensitivity,
-  systemClock,
   Tool,
   VerificationLanguage,
   ChunkKind,
   EDGE_JOB_RESERVATION_USD,
 } from '@akasha/core';
+import { systemClock } from '@akasha/clock-adapters';
 import { sqlChunkJudgmentRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { OWNER_EDGE_CEILING_KEY, OWNER_EDGE_CEILING_UNKNOWN_MESSAGE } from '../../src/constants';
