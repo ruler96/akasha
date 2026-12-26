@@ -3,7 +3,7 @@ import { MILLISECONDS_PER_SECOND } from '@akasha/client';
 import { AuthenticationExpiredError, type Fetcher } from '@akasha/client';
 import { REFRESH_MARGIN_MILLISECONDS, type FileSystem, type OAuthClientPort } from '@akasha/core';
 import { readJsonFile, prettyJsonOf, writePrivateFile } from './json-files';
-import type { TokenSource } from './types/token-source.types';
+import type { TokenSource } from './token-source-port';
 
 const sessionFileSchema = z.looseObject({ access_token: z.string(), refresh_token: z.string(), clientId: z.string() });
 

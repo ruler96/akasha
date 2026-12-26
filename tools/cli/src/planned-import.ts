@@ -16,7 +16,7 @@ import { environmentLockOf } from './session';
 import type { SessionLock } from '@akasha/core';
 import type { ImportPlan, ImportReport } from './types/import-command.types';
 import type { Preparation } from './types/import-plan.types';
-import type { ProgressReporter } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 
 export async function runPlannedImport({
   preparation,

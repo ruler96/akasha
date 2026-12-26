@@ -61,7 +61,6 @@ import type {
   GifFrameFile,
   ImageSize,
   JpegFile,
-  MediaToolbox,
   MediaToolboxOf,
   ProbeAnswers,
   RenditionStep,
@@ -69,6 +68,7 @@ import type {
   ToolboxInput,
   ToolCommand,
 } from '../types/rendition-plan.types';
+import type { MediaToolbox } from '../media-toolbox-port';
 import type { PreparedRendition } from '../types/media-preparer.types';
 import { invoke, MediaTool } from './media-tool';
 

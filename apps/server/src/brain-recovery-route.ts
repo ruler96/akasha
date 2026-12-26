@@ -1,7 +1,9 @@
 import type { Clock, RecordDigestPort, TimingSafeComparer } from '@akasha/core';
 import { z } from 'zod';
 import { bookmarkBrainOf, restoreBrainOf } from './brain-recovery';
-import { type RecoveryBrain, type RecoveryEvents, type RecoveryOutcome } from './types/brain-recovery.types';
+import { type RecoveryOutcome } from './types/brain-recovery.types';
+import { type RecoveryBrain } from './recovery-brain-port';
+import { type RecoveryEvents } from './recovery-events-port';
 import { type ServerPorts } from './types/server-ports.types';
 import { RECOVERY_RECORD_NOT_UPDATED_MESSAGE } from './constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMethod, HttpStatus } from './enums';

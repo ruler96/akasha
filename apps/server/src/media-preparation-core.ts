@@ -7,7 +7,8 @@ import {
   MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE,
 } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
-import type { PreparationContainer, MediaPreparationCoreInput } from './types/media-preparation-core.types';
+import type { MediaPreparationCoreInput } from './types/media-preparation-core.types';
+import type { PreparationContainer } from './preparation-container-port';
 
 export class MediaPreparationCore {
   private readonly currentContainer: () => PreparationContainer | undefined;

@@ -19,7 +19,8 @@ import {
   type RecordDigestPort,
   instantOf,
 } from '@akasha/core';
-import { type ChunkEdgeSourceReader, type EdgeWriter } from './types/chunk-edge-runner.types';
+import { type ChunkEdgeSourceReader } from './chunk-edge-source-reader-port';
+import { type EdgeWriter } from './edge-writer-port';
 import { submissionWindowsOf } from './edge-client-claim';
 import { EdgeClientRefusal, activeLeaseOf, leaseRefusalOf, leasedSourceOf } from './edge-client-lease';
 import type { EdgeClientSubmission, EdgeClientSubmitOutcome } from './types/edge-client-submit.types';

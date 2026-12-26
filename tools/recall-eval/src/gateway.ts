@@ -4,7 +4,7 @@ import type { Fetcher } from '@akasha/client';
 import { HTTP_UNAUTHORIZED_STATUS_CODE, type ProtocolAnswerReader } from '@akasha/core';
 import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
 import { JSON_CONTENT_TYPE } from './constants';
-import type { TokenSource } from './types/token-source.types';
+import type { TokenSource } from './token-source-port';
 import type { ToolReply } from './types/gateway.types';
 import type { Gateway } from './gateway-port';
 

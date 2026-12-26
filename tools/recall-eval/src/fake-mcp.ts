@@ -11,7 +11,8 @@ import {
 } from '@akasha/core';
 import { TOKEN_ROUTE } from '@akasha/client';
 import type { Fetcher } from '@akasha/client';
-import type { FakeSource, FakeMcp, FakeMcpCall } from './types/fake-mcp.types';
+import type { FakeSource, FakeMcpCall } from './types/fake-mcp.types';
+import type { FakeMcp } from './fake-mcp-port';
 
 export const FAKE_ORIGIN = 'https://akasha.example';
 export const FAKE_CLIENT_IDENTIFIER = 'client-1';

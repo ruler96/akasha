@@ -4,7 +4,7 @@ import { EdgeRejectionReason } from '../../src/edge-extractor-port';
 import { ungroundedClientJobPolicyOf } from '../../src/graph-state-rules';
 import type { EdgeJobRepository } from '../../src/edge-job-repository-port';
 import type { DueEdgeJob, NewEdgeJob } from '../../src/types/edge-job-repository.types';
-import type { UnitOfWork } from '../../src/types/unit-of-work.types';
+import type { UnitOfWork } from '../../src/unit-of-work-port';
 
 export type EdgeJobRepositoryFixture = {
   repository: EdgeJobRepository;

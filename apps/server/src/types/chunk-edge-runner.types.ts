@@ -1,7 +1,6 @@
 import {
   type ProposedEdge,
   type UnitOfWork,
-  type WriteOperation,
   Sensitivity,
   VerificationLanguage,
   type ChunkEdgeExtractor,
@@ -18,29 +17,13 @@ import {
   type RecordDigestPort,
   type SpendLedger,
 } from '@akasha/core';
+import { type ChunkEdgeSourceReader } from '../chunk-edge-source-reader-port';
+import { type JudgmentPolicyMemory } from '../judgment-policy-memory-port';
+import { type EdgeWriter } from '../edge-writer-port';
 
-type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
-
-export type EdgeWriter = {
-  operationsOf: ({
-    sourceId,
-    chunks,
-    isComplete,
-  }: {
-    sourceId: string;
-    chunks: EdgeChunk[];
-    isComplete: boolean;
-  }) => Promise<WriteOperation[]>;
-};
+export type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
 
 export type ChunkEdgeSource = { text: string; contentHash: string; sensitivity: Sensitivity };
-
-export type ChunkEdgeSourceReader = { readSource: ({ sourceId }: { sourceId: string }) => Promise<ChunkEdgeSource | null> };
-
-export type JudgmentPolicyMemory = {
-  lastKey: () => Promise<string | null>;
-  remember: ({ key }: { key: string }) => Promise<void>;
-};
 
 export type EdgeRunEnvironment = {
   language: VerificationLanguage;

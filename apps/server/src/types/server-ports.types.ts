@@ -1,6 +1,6 @@
 import { type RateLimiter } from '@akasha/core';
 import { type BrainStub } from './brain-stub.types';
-import { type RecoveryEvents } from './brain-recovery.types';
+import { type RecoveryEvents } from '../recovery-events-port';
 import { type GrantStore } from '../grant-port';
 import { type PasskeyLibrary } from '../passkey-port';
 import { type ServerStores } from './server-stores.types';

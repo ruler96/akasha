@@ -8,11 +8,9 @@ import {
   MEDIA_PREPARATION_INSTANCE_SIZE,
 } from '../constants';
 import type { MediaPreparationCore } from '../media-preparation-core';
-import {
-  type MediaPreparationContainerPort,
-  type MediaPreparationCoreInput,
-  type PreparationContainer,
-} from '../types/media-preparation-core.types';
+import { type MediaPreparationContainerPort } from '../media-preparation-container-port';
+import { type MediaPreparationCoreInput } from '../types/media-preparation-core.types';
+import { type PreparationContainer } from '../preparation-container-port';
 import { MEDIA_PREPARATION_CONTAINER_ORIGIN } from './media-preparation-adapter';
 
 export function systemPreparationContainerOf({ container }: { container: Container }): PreparationContainer {

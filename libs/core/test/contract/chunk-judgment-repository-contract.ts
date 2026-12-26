@@ -3,7 +3,7 @@ import { ChunkKind } from '../../src/chunk-kind';
 import { ChunkJudgmentStage } from '../../src/chunk-judgment';
 import type { ChunkJudgmentRepository } from '../../src/chunk-judgment-port';
 import type { ChunkJudgment } from '../../src/types/chunk-judgment.types';
-import type { UnitOfWork } from '../../src/types/unit-of-work.types';
+import type { UnitOfWork } from '../../src/unit-of-work-port';
 
 export type ChunkJudgmentFixture = { repository: ChunkJudgmentRepository; unitOfWork: UnitOfWork };
 

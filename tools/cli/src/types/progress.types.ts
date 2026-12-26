@@ -9,4 +9,3 @@ export type ProgressState = {
   total: number | null;
   alreadyDone: number;
 };
-export type ProgressReporter = { update: (state: ProgressState) => void };

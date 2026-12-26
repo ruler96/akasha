@@ -1,4 +1,5 @@
-import type { WriteOperation, UnitOfWork, MemoryWriteOperation } from './types/unit-of-work.types';
+import type { WriteOperation, MemoryWriteOperation } from './types/unit-of-work.types';
+import type { UnitOfWork } from './unit-of-work-port';
 
 const FOREIGN_OPERATION_MESSAGE = 'The memory unit of work only commits operations it planned';
 

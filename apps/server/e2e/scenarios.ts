@@ -20,7 +20,8 @@ import {
 } from '@akasha/core';
 
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
-import type { ScenarioPorts, Fixture, MediaFixture, Toolbox, FileReport, IntakeContract } from './types/scenarios.types';
+import type { ScenarioPorts, Fixture, MediaFixture, FileReport, IntakeContract } from './types/scenarios.types';
+import type { Toolbox } from './toolbox-port';
 import type { ManifestEntry } from './types/media-fixtures.types';
 import type { TotalityEntry } from './types/totality-fixtures.types';
 

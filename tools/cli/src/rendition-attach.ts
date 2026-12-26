@@ -13,7 +13,7 @@ import { ProgressUnit } from './progress';
 import type { SessionLock } from '@akasha/core';
 import type { MediaFile } from './types/media-file.types';
 import type { MediaLimits } from './types/media-client.types';
-import type { ProgressReporter } from './types/progress.types';
+import type { ProgressReporter } from './progress-reporter-port';
 
 import type { AttachWork, RenditionFailure, RenditionOutcome } from './types/rendition-attach.types';
 import type { Attachment } from './types/rendition-attach.types';

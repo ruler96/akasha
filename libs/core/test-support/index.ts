@@ -6,5 +6,6 @@ export { memorySearchStore } from './memory-search-store';
 export { fakePause, pendingPause } from './fake-pause';
 export { describeHttpsListenerContract } from '../test/https-listener-contract';
 export { describeFileSystemContract, type FileSystemWorkspace } from '../test/file-system-contract';
-export type { SearchStore, SeedBox, SeedSource } from './types/search-store.types';
+export type { SeedBox, SeedSource } from './types/search-store.types';
+export type { SearchStore } from './search-store-port';
 export { createFakeBrainConnection } from '../test/fake-brain-connection';

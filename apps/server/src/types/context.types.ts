@@ -1,5 +1,6 @@
 import { type ConnectionCapabilityPort } from '../connection-capability-port';
-import { type ChunkEdgeSourceReader, type EdgeWriter } from './chunk-edge-runner.types';
+import { type ChunkEdgeSourceReader } from '../chunk-edge-source-reader-port';
+import { type EdgeWriter } from '../edge-writer-port';
 import {
   type Clock,
   type OwnerEdgeCeiling,

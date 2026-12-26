@@ -22,7 +22,7 @@ import { callTool, contentOfCall } from './mcp-client';
 import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { ModelSchemaName, requestsNamedOf, startModelStub } from './model-stub';
-import type { ModelStub } from './types/model-stub.types';
+import type { ModelStub } from './model-stub-port';
 import { AiMode, migrateDatabase, startServer } from './server';
 import type { RunningServer } from './types/server.types';
 

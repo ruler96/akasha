@@ -1,7 +1,7 @@
 import { PreparationStatus } from './constants';
 import { isReceivableOf, isStartableOf, isTilableOf } from './media-protocol';
 import type { ServiceState } from './types/media-service.types';
-import type { PreparationMachine } from './types/preparation-machine.types';
+import type { PreparationMachine } from './preparation-machine-port';
 
 export function createPreparationMachine(): PreparationMachine {
   const state: ServiceState = {

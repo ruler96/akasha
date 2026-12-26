@@ -6,7 +6,7 @@ import { mapSequentially } from './sequence';
 import type { QuestionIndexCheck } from './types/index-check.types';
 import type { Metrics } from './types/metrics.types';
 import type { GoldEntry, Question } from './types/questions.types';
-import type { SearchRunner } from './types/search-runner.types';
+import type { SearchRunner } from './search-runner-port';
 import type { SearchStrategy } from './types/strategies.types';
 import type { StrategyReport, IndexReport, EvalReport } from './types/search-eval.types';
 import type { Entry } from './types/search-eval.types';

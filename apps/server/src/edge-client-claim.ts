@@ -15,7 +15,7 @@ import {
   type RecordDigestPort,
 } from '@akasha/core';
 import { isJobTextCurrentOf } from './chunk-edge-runner';
-import { type ChunkEdgeSourceReader } from './types/chunk-edge-runner.types';
+import { type ChunkEdgeSourceReader } from './chunk-edge-source-reader-port';
 import { EDGE_SOURCE_MISSING_ERROR } from './constants';
 import type { ClaimedEdgeJob, ClientEdgePromptOf } from './types/edge-client-claim.types';
 

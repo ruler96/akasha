@@ -12,7 +12,8 @@ import {
 import type { MediaPreparation, MediaPreparer, MediaTiler } from './media-preparer-port';
 import { RenditionRefusedError, mediaRenditionsOf } from './rendition-plan';
 import type { CroppedBands, PreparationInput, PreparedMedia, PreparedRendition } from './types/media-preparer.types';
-import type { JpegFile, MediaToolbox, MediaToolboxOf } from './types/rendition-plan.types';
+import type { JpegFile, MediaToolboxOf } from './types/rendition-plan.types';
+import type { MediaToolbox } from './media-toolbox-port';
 import type { ArchiveSkip } from './types/zip-archive.types';
 
 const RENDITION_KINDS = [PreparationKind.Video, PreparationKind.Gif, PreparationKind.SpeechSource, PreparationKind.Pdf];

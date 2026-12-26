@@ -4,7 +4,7 @@ import { AgentRole } from '@akasha/core';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import type { Fetcher } from '@akasha/client';
-import { type FileRunner } from './types/script-ports.types';
+import { type FileRunner } from './file-runner-port';
 import type { OwnerTokens } from './types/owner-tokens.types';
 
 const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');

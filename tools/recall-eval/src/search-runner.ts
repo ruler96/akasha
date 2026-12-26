@@ -3,7 +3,7 @@ import { FIRST_PAGE_OFFSET, SEARCH_LIMIT } from './constants';
 
 import { parseSourcePage, searchSourceIds } from './tool-results';
 import type { Gateway } from './gateway-port';
-import type { SearchRunner } from './types/search-runner.types';
+import type { SearchRunner } from './search-runner-port';
 
 function textOrFailure({ tool, text, isError }: { tool: string; text: string | null; isError: boolean }): string {
   if (text === null || isError) throw new Error(`Tool ${tool} answered with an error`);

@@ -4,7 +4,7 @@ import { EDGE_MERGE_CANDIDATE_LABEL } from '../../src/constants';
 import { edgeAutoAcceptRuleOf } from '../../src/graph-state-rules';
 import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus, MergeOrigin, ReviewOrigin } from '../../src/graph-enums';
 import type { GraphRepository } from '../../src/graph-repository-port';
-import type { UnitOfWork } from '../../src/types/unit-of-work.types';
+import type { UnitOfWork } from '../../src/unit-of-work-port';
 
 const CONTRACT_VALID_FROM = '2026-12-20';
 

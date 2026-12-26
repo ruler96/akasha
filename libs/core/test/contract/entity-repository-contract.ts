@@ -4,7 +4,8 @@ import { EntityKind, EntityRole } from '../../src/graph-enums';
 import type { GrantScope } from '../../src/types/boxes.types';
 import type { EntityRepository } from '../../src/entity-repository-port';
 import { normalizeText } from '../../src/text';
-import type { UnitOfWork, WriteOperation } from '../../src/types/unit-of-work.types';
+import type { WriteOperation } from '../../src/types/unit-of-work.types';
+import type { UnitOfWork } from '../../src/unit-of-work-port';
 import { boxScopeOf } from '../../src/boxes';
 
 const NOW = '2026-12-01T00:00:00.000Z';

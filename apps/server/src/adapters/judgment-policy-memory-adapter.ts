@@ -1,4 +1,4 @@
-import { type JudgmentPolicyMemory } from '../types/chunk-edge-runner.types';
+import { type JudgmentPolicyMemory } from '../judgment-policy-memory-port';
 import { EDGE_JUDGMENT_POLICY_KEY } from '../constants';
 
 export function storedJudgmentPolicyMemoryOf({ storage }: { storage: DurableObjectStorage }): JudgmentPolicyMemory {

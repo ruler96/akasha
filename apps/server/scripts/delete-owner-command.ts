@@ -4,7 +4,7 @@ import type { Fetcher } from '@akasha/client';
 import type { Environment } from '@akasha/core';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
 import { publicOriginOf } from './invite-command';
-import { type ServerConfigurationReader } from './types/script-ports.types';
+import { type ServerConfigurationReader } from './server-configuration-reader-port';
 import type { OwnerDeletionArguments } from './types/delete-owner-command.types';
 
 const OWNER_FLAG = '--owner';

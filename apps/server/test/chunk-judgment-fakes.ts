@@ -1,5 +1,5 @@
 import { ChunkKind, constantOwnerIgnoredChunkKindsOf, DEFAULT_IGNORED_CHUNK_KINDS } from '@akasha/core';
-import { type JudgmentPolicyMemory } from '../src/types/chunk-edge-runner.types';
+import { type JudgmentPolicyMemory } from '../src/judgment-policy-memory-port';
 
 export const FAKE_PROMPT_VERSION = 'v1';
 export const FAKE_MODEL = 'fake-judge';

@@ -35,7 +35,9 @@ import {
 import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
-import { type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/types/chunk-edge-runner.types';
+import { type ChunkEdgeSource } from '../src/types/chunk-edge-runner.types';
+import { type ChunkEdgeSourceReader } from '../src/chunk-edge-source-reader-port';
+import { type EdgeWriter } from '../src/edge-writer-port';
 import { fakeRecordDigest } from './fake-record-digest';
 
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';

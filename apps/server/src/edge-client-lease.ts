@@ -8,7 +8,8 @@ import {
   type RecordDigestPort,
 } from '@akasha/core';
 import { isJobTextCurrentOf } from './chunk-edge-runner';
-import { type ChunkEdgeSource, type ChunkEdgeSourceReader } from './types/chunk-edge-runner.types';
+import { type ChunkEdgeSource } from './types/chunk-edge-runner.types';
+import { type ChunkEdgeSourceReader } from './chunk-edge-source-reader-port';
 
 export enum EdgeClientRefusal {
   NotLeased = 'The edge job is not leased: it is done, missing or was never claimed',

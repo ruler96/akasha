@@ -10,7 +10,7 @@ import {
 import { activeLeaseOf, leasedSourceOf, type EdgeClientRefusal } from './edge-client-lease';
 import { submissionWindowsOf } from './edge-client-claim';
 import { type ClaimedEdgeWindow } from './types/edge-client-claim.types';
-import { type ChunkEdgeSourceReader } from './types/chunk-edge-runner.types';
+import { type ChunkEdgeSourceReader } from './chunk-edge-source-reader-port';
 import type { EdgeClientWindowOutcome } from './types/edge-client-window.types';
 
 export async function edgeJobWindowOf({

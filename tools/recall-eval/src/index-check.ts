@@ -1,6 +1,6 @@
 import { containsTerm, contentTerms, normalizeText, tokenize } from '@akasha/core';
 import { SEARCH_LIMIT, STEM_LENGTH } from './constants';
-import type { SearchRunner } from './types/search-runner.types';
+import type { SearchRunner } from './search-runner-port';
 import type { QuestionIndexCheck } from './types/index-check.types';
 
 function hasInflection({ normalizedText, term }: { normalizedText: string; term: string }): boolean {

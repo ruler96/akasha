@@ -35,7 +35,7 @@ import {
   type EntityRequest,
   boxScopeOf,
 } from '@akasha/core';
-import { type EdgeWriter } from './types/chunk-edge-runner.types';
+import { type EdgeWriter } from './edge-writer-port';
 import { chunkEdgeOperationsOf } from './edge-origin-operations';
 import { attachEntityNameOperation, ensureEntities, nameDecisionOf, targetOfName, visibleNamesOf } from './entities';
 import { todayIsoDate } from './time';

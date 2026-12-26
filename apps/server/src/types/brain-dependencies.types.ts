@@ -53,7 +53,7 @@ import {
   type HandoffAttachmentBlobStore,
   type MediaBlobStore,
 } from '@akasha/core';
-import { type JudgmentPolicyMemory } from './chunk-edge-runner.types';
+import { type JudgmentPolicyMemory } from '../judgment-policy-memory-port';
 import { type HtmlTextPort } from '../html-text-port';
 import { type MediaPreparationPort } from '../media-preparation-port';
 import { type ToolsServerPorts } from './tools-server.types';

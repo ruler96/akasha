@@ -1,6 +1,8 @@
 import { BRAIN_RESTART_REASON } from './constants';
 import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus } from './enums';
-import type { RecoveryBrain, RecoveryEvents, RecoveryOutcome } from './types/brain-recovery.types';
+import type { RecoveryOutcome } from './types/brain-recovery.types';
+import type { RecoveryBrain } from './recovery-brain-port';
+import type { RecoveryEvents } from './recovery-events-port';
 
 function isRestartAbortOf({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.message.includes(BRAIN_RESTART_REASON);

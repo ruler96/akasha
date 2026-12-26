@@ -18,7 +18,8 @@ import { type OwnerTokens } from './types/owner-tokens.types';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFlagValue } from './flags';
-import { type ReadOnlyBrain, type ServerScriptPorts } from './types/script-ports.types';
+import { type ServerScriptPorts } from './types/script-ports.types';
+import { type ReadOnlyBrain } from './read-only-brain-port';
 import { applyMigrations, pauseSignal, runCommand, stopServerOf, waitUntilServing, LOCAL_SERVER_BINARY } from './server-harness';
 import {
   ExportInputFile,

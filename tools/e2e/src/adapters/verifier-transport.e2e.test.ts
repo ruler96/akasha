@@ -22,7 +22,7 @@ import { contentOfCall } from '../mcp-client';
 import { connect } from '../oauth';
 import type { Connection } from '../types/oauth.types';
 import { startVerifierStub } from '../verifier-stub';
-import type { VerifierStub } from '../types/verifier-stub.types';
+import type { VerifierStub } from '../verifier-stub-port';
 import { migrateDatabase, AiMode, startServer } from '../server';
 import type { RunningServer } from '../types/server.types';
 

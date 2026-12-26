@@ -1,4 +1,5 @@
-import { type ReadOnlyBrain, type RehearsalFiles } from '../types/script-ports.types';
+import { type ReadOnlyBrain } from '../read-only-brain-port';
+import { type RehearsalFiles } from '../rehearsal-files-port';
 import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
