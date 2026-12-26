@@ -1,3 +1,4 @@
+import { stoppedReasonOf, type CommandStop } from '@akasha/core';
 import type { PreparationInput, PreparedMedia, PreparedRendition, TilingInput } from './types/media-preparer.types';
 export type MediaPreparation = (input: PreparationInput) => Promise<PreparedMedia>;
 
@@ -13,5 +14,11 @@ export class MediaToolFailedError extends Error {
     super(`${tool} failed on media ${label}: ${reason}`);
     this.tool = tool;
     this.reason = reason;
+  }
+}
+
+export class MediaToolStoppedError extends MediaToolFailedError {
+  constructor({ tool, label, outcome }: { tool: string; label: string; outcome: CommandStop }) {
+    super({ tool, label, reason: stoppedReasonOf({ outcome }) });
   }
 }
