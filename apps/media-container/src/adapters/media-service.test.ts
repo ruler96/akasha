@@ -7,6 +7,7 @@ import type { MediaPreparation, MediaTiler, PreparationInput } from '@akasha/med
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from '../constants';
 import type { MediaServer } from '../media-server-port';
+import { createPreparationMachine } from '../preparation-machine';
 import { mediaServerOf } from './media-service';
 
 const LOOPBACK_HOST = '127.0.0.1';
@@ -114,7 +115,7 @@ describe('media service', () => {
     preparedNote = null;
     producesTextLayer = false;
     preparedBatch = null;
-    server = mediaServerOf({ preparer, tiler, workDirectory });
+    server = mediaServerOf({ preparer, tiler, workDirectory, machine: createPreparationMachine() });
     baseUrl = await startedOf({ mediaServer: server });
   });
 
@@ -128,7 +129,7 @@ describe('media service', () => {
   });
 
   it('listens on an ephemeral port and returns the port it bound', async () => {
-    const ephemeral = mediaServerOf({ preparer, tiler, workDirectory });
+    const ephemeral = mediaServerOf({ preparer, tiler, workDirectory, machine: createPreparationMachine() });
     const port = await ephemeral.listen({ port: EPHEMERAL_PORT });
     await ephemeral.close();
     expect(port).toBeGreaterThan(0);
@@ -138,7 +139,7 @@ describe('media service', () => {
     const occupier = createServer();
     await new Promise<void>((resolve) => occupier.listen(0, resolve));
     const taken = (occupier.address() as AddressInfo).port;
-    const clash = mediaServerOf({ preparer, tiler, workDirectory });
+    const clash = mediaServerOf({ preparer, tiler, workDirectory, machine: createPreparationMachine() });
     await expect(clash.listen({ port: taken })).rejects.toThrow();
     await new Promise<void>((resolve, reject) => occupier.close((error) => (error ? reject(error) : resolve())));
   });
@@ -160,7 +161,13 @@ describe('media service', () => {
   });
 
   it('refuses an upload past its byte cap with 413 and keeps the file within the cap', async () => {
-    const capped = mediaServerOf({ preparer, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length });
+    const capped = mediaServerOf({
+      preparer,
+      tiler,
+      workDirectory,
+      uploadMaxBytes: FIRST_PART.length,
+      machine: createPreparationMachine(),
+    });
     const cappedUrl = await startedOf({ mediaServer: capped });
     const response = await fetch(`${cappedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     await capped.close();
@@ -448,7 +455,7 @@ describe('media service', () => {
       await writeFile(path, BAND_CONTENT);
       return [{ path, mime: BAND_MIME }];
     };
-    const gated = mediaServerOf({ preparer, tiler: gatedTiler, workDirectory });
+    const gated = mediaServerOf({ preparer, tiler: gatedTiler, workDirectory, machine: createPreparationMachine() });
     const gatedUrl = await startedOf({ mediaServer: gated });
     await fetch(`${gatedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     const tiling = fetch(`${gatedUrl}/tiles`, {
@@ -481,7 +488,7 @@ describe('media service', () => {
       hasStopped = true;
       return { renditions: [], note: null, pageBatch: null };
     };
-    const abortable = mediaServerOf({ preparer: abortablePreparer, tiler, workDirectory });
+    const abortable = mediaServerOf({ preparer: abortablePreparer, tiler, workDirectory, machine: createPreparationMachine() });
     const abortableUrl = await startedOf({ mediaServer: abortable });
     await fetch(`${abortableUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     await fetch(`${abortableUrl}/start`, {

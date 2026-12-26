@@ -50,6 +50,7 @@ import {
   userTextViolationsOf,
   databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
+  adapterTransitionViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
   productionTestImportViolationsOf,
@@ -1375,6 +1376,38 @@ describe('no SQL in the core rule', () => {
   it('is limited to non-test core source', () => {
     expect(noSqlInCoreViolationsOf({ file: 'libs/core/src/planted.test.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
     expect(noSqlInCoreViolationsOf({ file: 'libs/store-sqlite/src/planted.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+  });
+});
+
+describe('adapter files make no state transition', () => {
+  const ADAPTER_FILE = 'apps/media-container/src/adapters/planted.ts';
+
+  it('flags an assignment of an enum member to a property in an adapter', () => {
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.status = PreparationStatus.Running;' })).toEqual([
+      { file: ADAPTER_FILE, rule: 'adapter-transition', detail: 'status' },
+    ]);
+  });
+
+  it('allows an assignment of a value, a variable or a call, and a comparison with an enum member', () => {
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.status = next;' })).toEqual([]);
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.count = 1;' })).toEqual([]);
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.status = statusOf();' })).toEqual([]);
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'if (state.status === PreparationStatus.Idle) run();' })).toEqual([]);
+  });
+
+  it('is limited to adapter source files', () => {
+    expect(
+      adapterTransitionViolationsOf({
+        file: 'apps/media-container/src/preparation-machine.ts',
+        text: 'state.status = PreparationStatus.Running;',
+      }),
+    ).toEqual([]);
+    expect(
+      adapterTransitionViolationsOf({
+        file: 'apps/media-container/src/adapters/planted.test.ts',
+        text: 'state.status = PreparationStatus.Running;',
+      }),
+    ).toEqual([]);
   });
 });
 
