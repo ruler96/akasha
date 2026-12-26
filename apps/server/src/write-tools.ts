@@ -8,6 +8,7 @@ import {
   Sensitivity,
   targetOfEntity,
   Tool,
+  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -31,7 +32,6 @@ type WriteToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
@@ -44,6 +44,7 @@ type WriteToolsContext = Pick<
   | 'mediaJobRepository'
   | 'ownerEdgeCeiling'
   | 'random'
+  | 'digest'
   | 'roleReadModel'
   | 'scheduleMediaExtraction'
   | 'scheduleSourceVectors'
@@ -53,7 +54,7 @@ type WriteToolsContext = Pick<
 >;
 
 export function registerWriteTools({ server, context }: { server: ToolServer; context: WriteToolsContext }): void {
-  const { database, scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
+  const { scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -110,7 +111,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const records = await roleReadModel.pending({ scope, limit });
+      const records = await roleReadModel.pending({ boxScope: boxScopeOf({ scope }), limit });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,
@@ -136,7 +137,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ itemId, classification, model }) => {
-      const item = await roleReadModel.queueItem({ scope, sourceId: itemId });
+      const item = await roleReadModel.queueItem({ boxScope: boxScopeOf({ scope }), sourceId: itemId });
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
       const entities = await Promise.all(
         classification.facts.map((fact) =>

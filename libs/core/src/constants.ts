@@ -324,3 +324,6 @@ export const SERVER_DETAIL_MAX_CHARACTERS = 300;
 export const REDACTED_TEXT = '[redacted]';
 export const BEARER_TOKEN_PATTERN = /Bearer\s+\S+/gi;
 export const ACCESS_TOKEN_PATTERN = /[^\s:]+:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{32}/g;
+export const COMMAND_TIMED_OUT_REASON = 'timed out';
+export const COMMAND_ABORTED_REASON = 'was aborted';
+export const COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX = 'was stopped by';

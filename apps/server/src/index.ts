@@ -61,6 +61,7 @@ import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blob
 import { mediaBlobStoreOf } from './adapters/media-blob-store';
 import { mcpRequestHandlerOf } from './adapters/mcp/handler';
 import { chunkEdgeModelsOf, clientEdgePromptFactoryOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
+import { serverRecordDigest } from './adapters/record-digest';
 import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
@@ -177,6 +178,7 @@ export function brainDependenciesOf({
     clock: systemClock,
     exposeSqlErrorCause,
     random: systemRandom(),
+    digest: serverRecordDigest,
     pause: systemPause,
     sourceVerifier,
     sourceEmbedder: withEmbeddingSpendCap({ embedder: embedderOf({ ai: env.AI }), spend: embeddingSpend }),
@@ -247,9 +249,8 @@ export class BrainStore extends DurableBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
     const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
     super(state, env, {
-      exposeSqlErrorCause,
-      brainOf: ({ runtime, database }) =>
-        new BrainCore({ runtime, database, dependencies: brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause }) }),
+      brainOf: ({ runtime }) =>
+        new BrainCore({ runtime, dependencies: brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause }) }),
     });
   }
 }
@@ -269,6 +270,7 @@ export default {
       clock: systemClock,
       random: systemRandom(),
       timingSafeComparer: systemTimingSafeComparer(),
+      digest: serverRecordDigest,
       oauthServerOf: (input) => oauthServerOf({ env, ...input }),
     }).catch((error: unknown) => unavailableResponseOf({ error }));
     return withHardenedHeaders({ response });

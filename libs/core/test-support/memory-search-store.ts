@@ -13,24 +13,8 @@ import {
   type SearchRow,
   type SourceSummary,
 } from '../src';
-import type { SearchStore, SeedBox, SeedSource } from './types/search-store.types';
-
-type MemoryBox = SeedBox & { id: number };
-
-type MemorySource = {
-  sourceId: string;
-  box: MemoryBox;
-  title: string;
-  text: string;
-  originalDate: string | null;
-  injectionSuspected: boolean;
-};
-
-type MemoryRow = { kind: SearchKind; reference: number; sourceId: string; text: string; position: number | null };
-
-type MemoryChunk = { rowId: number; sourceId: string; model: string; vector: string; box: MemoryBox };
-
-type MemoryFailure = { attempts: number; nextAttemptAt: number; failure: string };
+import type { SearchStore, SeedSource } from './types/search-store.types';
+import type { SeededBox, SeededSource, MemoryRow, MemoryChunk, MemoryFailure } from './types/memory-search-store.types';
 
 const MEMORY_INGESTED_AT = '2026-01-01T00:00:00.000Z';
 const TOKEN_SEPARATOR_PATTERN = /[^\p{L}\p{N}]+/u;
@@ -52,7 +36,7 @@ function termMatches({ term, tokens, prefixMinLength }: { term: string; tokens: 
   return tokens.some((_, start) => words.every((word, offset) => tokens[start + offset] === word));
 }
 
-function isVisible({ boxScope, box }: { boxScope: BoxScope; box: MemoryBox }): boolean {
+function isVisible({ boxScope, box }: { boxScope: BoxScope; box: SeededBox }): boolean {
   if (!boxScope.domains.includes(box.domain)) return false;
   if (!boxScope.sensitivities.includes(box.sensitivity)) return false;
   if (boxScope.allowedSlugs !== null && !boxScope.allowedSlugs.includes(box.slug)) return false;
@@ -65,14 +49,14 @@ function matchedTermsOf({ row, terms, prefixMinLength }: { row: MemoryRow; terms
 }
 
 export function memorySearchStore(): SearchStore {
-  const boxes = new Map<string, MemoryBox>();
-  const sources = new Map<string, MemorySource>();
+  const boxes = new Map<string, SeededBox>();
+  const sources = new Map<string, SeededSource>();
   const rows: MemoryRow[] = [];
   const chunks: MemoryChunk[] = [];
   const failures = new Map<string, MemoryFailure>();
   let sequence = 0;
 
-  function boxOf({ slug }: { slug: string }): MemoryBox {
+  function boxOf({ slug }: { slug: string }): SeededBox {
     const box = boxes.get(slug);
     if (box === undefined) throw new Error(`Unknown box ${slug}`);
     return box;

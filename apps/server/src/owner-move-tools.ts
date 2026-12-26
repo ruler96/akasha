@@ -10,6 +10,7 @@ import {
   type BoxRecord,
   type ChainSource,
   newEdgeReviewOf,
+  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -57,7 +58,7 @@ type OwnerMoveToolsContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
-  | 'database'
+  | 'digest'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'intakeRepository'
@@ -73,12 +74,12 @@ type OwnerMoveToolsContext = Pick<
 >;
 
 export function registerOwnerMoveTools({ server, context }: { server: ToolServer; context: OwnerMoveToolsContext }): void {
-  const { database, scope, boxRepository } = context;
+  const { scope, boxRepository } = context;
   const { role } = scope;
 
   async function locate({ requested, isReference }: { requested: string; isReference: boolean }): Promise<Located[]> {
     return context.sourceMoveRepository.movableSources({
-      scope,
+      boxScope: boxScopeOf({ scope }),
       sourceId: isReference ? null : requested,
       externalReference: isReference ? requested : null,
     });
@@ -127,7 +128,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ sourceIds, externalReferences, toBox }) => {
-      const boxes = await boxRepository.visibleBoxes({ scope });
+      const boxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
       const target = boxes.find((box) => box.slug === toBox);
       if (target === undefined) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       if (target.archivedAt !== null) return errorResult({ message: ARCHIVED_TARGET_MESSAGE });
@@ -166,6 +167,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
         });
         await reapplyHeldJobs({
           clock: context.clock,
+          digest: context.digest,
           repositories: {
             auditLog: context.auditLog,
             edgeJobs: context.edgeJobs,

@@ -2,7 +2,7 @@ import {
   AgentRole,
   Tool,
   type SearchOutcome,
-  type SqlDatabase,
+  type IntakeRepository,
   backfillSourceVectors,
   createSourceVectorCache,
   Domain,
@@ -17,10 +17,9 @@ import {
   boxScopeOf,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { createOwner, primaryOwner } from './owners';
 import { callTool, obtainToken, toolContent } from './client';
-import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlLexicalIndex, sqlUnitOfWork, sqlVectorIndex } from '@akasha/store-sqlite';
 import { fakePause, pendingPause } from '@akasha/core/test-support';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { defaultBoxIdOf } from './default-boxes';
@@ -37,9 +36,9 @@ const CONSTANT_EMBEDDER: Embedder = {
   embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
 };
 
-function sourceOperationOf({ database, index }: { database: SqlDatabase; index: number }): WriteOperation {
+function sourceOperationOf({ intakeRepository, index }: { intakeRepository: IntakeRepository; index: number }): WriteOperation {
   const text = `Roadmap note number ${index}`;
-  return sqlIntakeRepository({ database }).insertOperation({
+  return intakeRepository.insertOperation({
     sourceId: `source-${index}`,
     mediaType: MediaType.Note,
     contentHash: `hash-${index}`,
@@ -62,17 +61,19 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
   it('returns every fused source when the vector leg finds more than 100 of them', async () => {
     const owner = await createOwner();
     const sourceIds = Array.from({ length: SOURCE_COUNT }, (_, index) => `source-${index}`);
-    const outcome = await withBrain({
+    const outcome = await withBrainPorts({
       owner,
-      work: async (database) => {
-        const operations = Array.from({ length: SOURCE_COUNT }, (_, index) => sourceOperationOf({ database, index }));
-        await sqlUnitOfWork({ database }).commit({ operations });
+      work: async ({ repositories }) => {
+        const operations = Array.from({ length: SOURCE_COUNT }, (_, index) =>
+          sourceOperationOf({ intakeRepository: repositories.intakeRepository, index }),
+        );
+        await repositories.unitOfWork.commit({ operations });
         const backfillRuns = Array.from({ length: SOURCE_COUNT / SOURCES_PER_BACKFILL }, () => undefined);
         await backfillRuns.reduce(async (previous) => {
           await previous;
           await backfillSourceVectors({
             clock: systemClock,
-            embeddings: sqlEmbeddingBackfill({ database }),
+            embeddings: repositories.embeddingBackfill,
             embedder: CONSTANT_EMBEDDER,
             pause: fakePause,
           });
@@ -80,8 +81,8 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
         return hybridSearchSources({
           clock: systemClock,
           pause: pendingPause,
-          lexicalIndex: sqlLexicalIndex({ database }),
-          vectorIndex: sqlVectorIndex({ database }),
+          lexicalIndex: repositories.lexicalIndex,
+          vectorIndex: repositories.vectorIndex,
           stopwatch: FAKE_STOPWATCH,
           terms: ['absent'],
           vectorQuery: 'roadmap',
@@ -98,7 +99,7 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
 
 describe('hybrid search is always on', () => {
   it('finds a source by the question when no term matches its text', async () => {
-    await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
+    await withBrainPorts({ owner: primaryOwner(), work: (ports) => embedEverySource({ ...ports, embedder: HASHING_EMBEDDER }) });
     const { access_token: token } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
     const outcome = toolContent(
       await callTool({ token, name: Tool.Search, args: { terms: ['zebra'], question: 'budget memo for the roadmap' } }),

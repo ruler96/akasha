@@ -15,10 +15,11 @@ import {
   type OwnerTimeZone,
   type Pause,
   type Random,
+  type RecordDigestPort,
   type SpendLedger,
 } from '@akasha/core';
 
-export type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
+type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
 
 export type EdgeWriter = {
   operationsOf: ({
@@ -61,6 +62,7 @@ export type EdgeRunEnvironment = {
   writer: EdgeWriter;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
   pause: Pause;
   ownerTimeZone: OwnerTimeZone;
   ownerEdgeCeiling: OwnerEdgeCeiling;

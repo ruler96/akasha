@@ -71,8 +71,8 @@ async function runScenarios(): Promise<{ recorder: RecordingDatabase; inner: Nod
       at: SCENARIO_AT,
     }),
   );
-  await recorder.all(visibleBoxesStatement({ scope: OWNER_SCOPE }));
-  await recorder.first(visibleBoxBySlugStatement({ scope: OWNER_SCOPE, slug: 'career' }));
+  await recorder.all(visibleBoxesStatement({ boxScope: boxScopeOf({ scope: OWNER_SCOPE }) }));
+  await recorder.first(visibleBoxBySlugStatement({ boxScope: boxScopeOf({ scope: OWNER_SCOPE }), slug: 'career' }));
   await recorder.all(
     roleTimelineStatement({ boxScope: boxScopeOf({ scope: OWNER_SCOPE }), entityId: SCENARIO_ENTITY_ID, limit: SCENARIO_LIMIT }),
   );

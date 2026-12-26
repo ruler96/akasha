@@ -4,13 +4,13 @@ import { openBrain } from '../src/brain-routing';
 import { serverPortsOf } from '../src/index';
 import { testEnvironment } from './adapters/test-worker';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthPort, sourcesOf, toolContent, toolError } from './client';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
+import { testPortsOf } from './test-ports';
 import { createOwner, primaryOwner, removeOwnerRow, suspendOwner, type TestOwner } from './owners';
 import { SOURCES, seedBrain } from './seed';
 import { testRandom } from './system-random';
 
 type Registration = { sourceId: string; alreadyRegistered: boolean };
-type Row = Record<string, unknown>;
 type Profile = { entity: { name: string } | null; currentFacts: unknown[]; openCommitments: unknown[] };
 type PendingItem = { itemId: string };
 type Commitment = { description: string };
@@ -35,7 +35,7 @@ async function tokenOf({ owner, role = AgentRole.Owner }: { owner: TestOwner; ro
 
 async function seededRival(): Promise<TestOwner> {
   const rival = await createOwner();
-  await withBrain({ owner: rival, work: (database) => seedBrain({ database }) });
+  await withBrainPorts({ owner: rival, work: seedBrain });
   return rival;
 }
 
@@ -52,8 +52,15 @@ async function call({ token, name, args }: { token: string; name: string; args: 
   return toolContent(await callTool({ token, name, args }));
 }
 
-async function rowsOf({ owner, sql }: { owner: TestOwner; sql: string }): Promise<Row[]> {
-  return queryBrain({ owner, sql, params: [] });
+function sourceIdsOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }) {
+  return withBrainPorts({ owner, work: ({ sourceInspection }) => sourceInspection.sourceIdsById({ sourceId }) });
+}
+
+function proposedFactIdsOf({ owner }: { owner: TestOwner }) {
+  return withBrainPorts({
+    owner,
+    work: ({ sourceInspection }) => sourceInspection.factIdsByPredicate({ predicate: PROPOSED_PREDICATE }),
+  });
 }
 
 describe('owner isolation through every tool', () => {
@@ -111,9 +118,10 @@ describe('owner isolation through every tool', () => {
     expect(own.alreadyRegistered).toBe(false);
     expect(other.alreadyRegistered).toBe(false);
     expect((await remember({ token: ownToken, args: { text: SHARED_TEXT } })).alreadyRegistered).toBe(true);
-    const countSql = `SELECT COUNT(*) AS total FROM sources WHERE title = '${BASIC_INTAKE.title}'`;
-    expect(await rowsOf({ owner: primaryOwner(), sql: countSql })).toEqual([{ total: 1 }]);
-    expect(await rowsOf({ owner: rival, sql: countSql })).toEqual([{ total: 1 }]);
+    const countByTitle = (owner: TestOwner) =>
+      withBrainPorts({ owner, work: ({ sourceInspection }) => sourceInspection.sourceCountByTitle({ title: BASIC_INTAKE.title }) });
+    expect(await countByTitle(primaryOwner())).toEqual([{ total: 1 }]);
+    expect(await countByTitle(rival)).toEqual([{ total: 1 }]);
   });
 
   it('forget: a source id of the other owner is not found, and the same id in one brain leaves the other intact', async () => {
@@ -123,9 +131,9 @@ describe('owner isolation through every tool', () => {
     const rivalOnly = await remember({ token: rivalToken, args: { text: 'Only the rival remembers this' } });
     const foreign = await callTool({ token: ownToken, name: Tool.Forget, args: { sourceId: rivalOnly.sourceId } });
     expect(toolError(foreign)).toContain('not found');
-    expect(await rowsOf({ owner: rival, sql: `SELECT id FROM sources WHERE id = '${rivalOnly.sourceId}'` })).toHaveLength(1);
+    expect(await sourceIdsOf({ owner: rival, sourceId: rivalOnly.sourceId })).toHaveLength(1);
     await call({ token: ownToken, name: Tool.Forget, args: { sourceId: SOURCES.rafaelWork.id } });
-    const stillThere = await rowsOf({ owner: rival, sql: `SELECT id FROM sources WHERE id = '${SOURCES.rafaelWork.id}'` });
+    const stillThere = await sourceIdsOf({ owner: rival, sourceId: SOURCES.rafaelWork.id });
     expect(stillThere).toHaveLength(1);
   });
 
@@ -133,9 +141,9 @@ describe('owner isolation through every tool', () => {
     const rival = await seededRival();
     const ownToken = await tokenOf({ owner: primaryOwner() });
     await call({ token: ownToken, name: Tool.CorrectFact, args: { factId: 1, newObject: 'Corrected only here', validFrom: '2026-03-01' } });
-    const rivalFact = await rowsOf({
+    const rivalFact = await withBrainPorts({
       owner: rival,
-      sql: 'SELECT object_text AS object, valid_to AS validTo FROM facts_unified WHERE id = 1',
+      work: ({ sourceInspection }) => sourceInspection.factObjectValidity({ factId: 1 }),
     });
     expect(rivalFact).toEqual([{ object: 'Mapa Criativo Ltda', validTo: null }]);
     const missing = await callTool({
@@ -163,7 +171,7 @@ describe('owner isolation through every tool', () => {
     });
     expect(toolError(foreignItem)).toContain('not found');
     await call({ token: rivalToken, name: Tool.SubmitEnrichment, args: { itemId: SOURCES.rafaelWork.id, model: 'test', classification } });
-    const [proposed] = await rowsOf({ owner: rival, sql: `SELECT id FROM facts_unified WHERE predicate = '${PROPOSED_PREDICATE}'` });
+    const [proposed] = await proposedFactIdsOf({ owner: rival });
     const proposedId = Number(proposed?.id);
     const foreignReview = await callTool({
       token: ownToken,
@@ -171,11 +179,12 @@ describe('owner isolation through every tool', () => {
       args: { factId: proposedId, verdict: FactStatus.Accepted },
     });
     expect(toolError(foreignReview)).not.toBeNull();
-    const status = await rowsOf({ owner: rival, sql: `SELECT status FROM facts_unified WHERE id = ${proposedId}` });
+    const status = await withBrainPorts({
+      owner: rival,
+      work: ({ sourceInspection }) => sourceInspection.factStatusesById({ factId: proposedId }),
+    });
     expect(status).toEqual([{ status: FactStatus.Proposed }]);
-    expect(await rowsOf({ owner: primaryOwner(), sql: `SELECT id FROM facts_unified WHERE predicate = '${PROPOSED_PREDICATE}'` })).toEqual(
-      [],
-    );
+    expect(await proposedFactIdsOf({ owner: primaryOwner() })).toEqual([]);
   });
 
   it('role scoping still holds inside one brain', async () => {
@@ -203,7 +212,7 @@ describe('routing refuses owners that are suspended or gone', () => {
     expect((await callProtocol({ token, method: 'tools/list', params: {} })).status).toBe(200);
     await suspendOwner({ owner });
     expect((await refusal({ token })).status).toBe(HTTP_UNAUTHORIZED_STATUS_CODE);
-    await testEnvironment.DIRECTORY.prepare('UPDATE owners SET suspended_at = NULL WHERE id = ?').bind(owner.ownerId).run();
+    await testPortsOf().directoryInspection.reinstateOwner({ ownerId: owner.ownerId });
     expect((await callProtocol({ token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 

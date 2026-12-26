@@ -1,5 +1,5 @@
 import type { NotImportedRow } from './types/not-imported-repository.types';
-import type { GrantScope } from './types/boxes.types';
+import type { BoxScope } from './types/boxes.types';
 import type { Domain, Sensitivity } from './contract';
 import type { AuditEntry } from './types/audit-log.types';
 
@@ -21,15 +21,15 @@ type NotImportedEntry = { record: NotImportedRecord; audit: AuditEntry };
 export type NotImportedRepository = {
   recordNotImported({ entries, purgeSince }: { entries: NotImportedEntry[]; purgeSince: string }): Promise<void>;
   notImportedPage({
-    scope,
+    boxScope,
     since,
     limit,
     offset,
   }: {
-    scope: GrantScope;
+    boxScope: BoxScope;
     since: string;
     limit: number;
     offset: number;
   }): Promise<NotImportedRow[]>;
-  notImportedCount({ scope, since }: { scope: GrantScope; since: string }): Promise<number>;
+  notImportedCount({ boxScope, since }: { boxScope: BoxScope; since: string }): Promise<number>;
 };
