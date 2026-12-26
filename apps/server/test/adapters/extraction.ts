@@ -1,4 +1,5 @@
-import { embedderOf } from '../../src/adapters/embedder-adapter';
+import { embeddingModelOf } from '../../src/adapters/embedder-adapter';
+import { embedderOf } from '../../src/source-embedder';
 import { edgeExtractionIdentityOf } from '../../src/adapters/edge-extraction-adapter';
 import { mediaAiOf } from '../../src/adapters/extractor-adapter';
 import { htmlTextPortOf } from '../../src/adapters/html-text-adapter';
@@ -10,7 +11,7 @@ export function testExtractionOf(): ExtractionTestPort {
     plainTextExtractor,
     extractorOf: ({ ai, pause, ownerLanguage, visionPrompt }) =>
       extractorOf({ ai: mediaAiOf({ ai, budget: providerBudgetOf({ pause }) }), htmlText: htmlTextPortOf(), ownerLanguage, visionPrompt }),
-    embedderOf,
+    embedderOf: ({ ai }) => embedderOf({ embeddingModel: embeddingModelOf({ ai }) }),
     edgeExtractionIdentityOf,
   };
 }

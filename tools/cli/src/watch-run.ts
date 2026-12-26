@@ -7,8 +7,14 @@ import type { HomeDirectory } from '@akasha/core';
 import type { CommandRunner, Keychain } from '@akasha/core';
 import type { VerifyCostEstimator } from './types/import-command.types';
 import { join } from 'node:path';
-import { SESSION_LOCK_DIRECTORY } from './auth-constants';
-import { Command, NEVER_ABORTED_SIGNAL, WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } from './constants';
+import {
+  Command,
+  NEVER_ABORTED_SIGNAL,
+  SESSION_LOCK_DIRECTORY,
+  WATCH_INTERVAL_MILLISECONDS,
+  WATCH_PLAN_DIRECTORY,
+  WATCH_STORE_FILE,
+} from './constants';
 import { requiredHomeDirectoryOf } from '@akasha/core';
 import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';

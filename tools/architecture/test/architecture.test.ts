@@ -11,6 +11,7 @@ import {
   compositionRootsOf,
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
+  adapterClassificationViolationsOf,
   adapterContractImportViolationsOf,
   adapterCoreImportViolationsOf,
   adapterDependencyViolationsOf,
@@ -3205,6 +3206,35 @@ describe('prompt file rule', () => {
     expect(violations).toEqual([]);
   });
 
+  it('flags a literal tool description outside src/prompts', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted-tools.ts',
+      text: "server.registerTool(Tool.Search, { description: 'Searches terms.', inputSchema: schema }, handler);",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a template or concatenated description of a prompt or resource', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "server.registerPrompt(Name.Recall, { description: `Up to ${LIMIT} items` }, run);\nserver.registerResource(Name.Scopes, URI, { description: 'a' + LIMIT }, read);",
+    });
+    expect(violations.length).toBe(2);
+  });
+
+  it('allows a description imported from a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted-tools.ts',
+      text: "import { SEARCH_DESCRIPTION } from './prompts/planted.prompt';\nserver.registerTool(Tool.Search, { description: SEARCH_DESCRIPTION, inputSchema: schema }, handler);",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('allows a description that is data and not in a registration call', () => {
+    const violations = promptFileViolationsOf({ file: 'apps/server/src/planted.ts', text: "const box = { description: 'A box' };" });
+    expect(violations).toEqual([]);
+  });
+
   it('allows a user message whose content is a local variable', () => {
     const violations = promptFileViolationsOf({
       file: 'apps/server/src/planted.ts',
@@ -3679,6 +3709,32 @@ describe('adapter dependency rule', () => {
         adapterDirectories: [],
       }),
     ).toEqual([]);
+  });
+});
+
+describe('adapter classification rule', () => {
+  const ADAPTER = 'apps/server/src/adapters/embedder-adapter.ts';
+
+  it('flags an adapter that tests a message against a classification pattern', () => {
+    const text = "import { QUOTA_PATTERN } from '../constants';\nexport const isQuota = (message: string) => QUOTA_PATTERN.test(message);";
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text }).length).toBe(1);
+  });
+
+  it('flags an adapter that raises a transient, quota or gone error', () => {
+    const text = [
+      'export function a(status: number) { return status >= 500 ? new TransientPreparationError() : new Error(); }',
+      'export function b() { return new QuotaExhaustedError(); }',
+      'export function c() { return new MediaUploadGoneError(); }',
+    ].join('\n');
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text }).length).toBe(3);
+  });
+
+  it('allows an adapter that raises a plain error and ignores tests and business files', () => {
+    const text = "export function a() { return new Error('down'); }";
+    const classifying = 'export function a() { return new QuotaExhaustedError(); }';
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text })).toEqual([]);
+    expect(adapterClassificationViolationsOf({ file: 'apps/server/src/adapters/a.test.ts', text: classifying })).toEqual([]);
+    expect(adapterClassificationViolationsOf({ file: 'apps/server/src/source-embedder.ts', text: classifying })).toEqual([]);
   });
 });
 
