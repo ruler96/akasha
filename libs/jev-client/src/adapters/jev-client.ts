@@ -2,24 +2,17 @@ import {
   AUTHORIZATION_HEADER,
   BEARER_PREFIX,
   BoundedBodyStatus,
-  HTTP_BAD_REQUEST_STATUS_CODE,
   type Clock,
   CONTENT_TYPE_HEADER,
   NO_CONTENT_TYPE_LABEL,
   RETRY_AFTER_HEADER,
-  type VerificationDecision,
   readBoundedText,
   retryAfterMillisecondsOf,
   type BoundedBody,
-  type VerificationQuestionTexts,
-  type PaidCallRecorder,
 } from '@akasha/core';
-import { decideByJev } from './jev';
 import type { JevBody } from './types/jev.types';
-import { verifierBodyOf } from './verification-cost';
 import { JEV_REQUEST_TIMEOUT_MILLISECONDS, JEV_RESPONSE_MAX_BYTES } from './constants';
-import { JEV_CALL_ESTIMATED_COST_USD } from './constants';
-import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, TypeSafeStatusError } from './typesafe';
+import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf } from './typesafe';
 import type { JevResponse } from './types/typesafe.types';
 import type { JevTransport } from './types/jev-client.types';
 
@@ -37,26 +30,7 @@ async function boundedTextOf({ response }: { response: Response }): Promise<Boun
   return readBoundedText({ stream: response.body, maxBytes: JEV_RESPONSE_MAX_BYTES });
 }
 
-export async function runJev({
-  body,
-  key,
-  transport,
-  recordPaidCall,
-}: {
-  body: JevBody;
-  key: string;
-  transport: JevTransport;
-  recordPaidCall: PaidCallRecorder;
-}): Promise<JevResponse> {
-  const response = await requestJev({ body, key, transport }).catch(async (error: unknown) => {
-    await recordPaidCall({ costUsd: JEV_CALL_ESTIMATED_COST_USD });
-    throw error;
-  });
-  await recordPaidCall({ costUsd: response.costUsd });
-  return response;
-}
-
-async function requestJev({ body, key, transport }: { body: JevBody; key: string; transport: JevTransport }): Promise<JevResponse> {
+export async function runJev({ body, key, transport }: { body: JevBody; key: string; transport: JevTransport }): Promise<JevResponse> {
   const startedAt = performance.now();
   const { url, fetcher, clock } = transport;
   const response = await fetcher(url, {
@@ -81,27 +55,4 @@ async function requestJev({ body, key, transport }: { body: JevBody; key: string
   }
   if (bounded.status === BoundedBodyStatus.Oversized) throw new JevResponseOversizedError();
   return parseJevResponse({ json: bounded.text, durationMs: performance.now() - startedAt });
-}
-
-export async function decisionWithinLimit({
-  text,
-  key,
-  questionTexts,
-  transport,
-  characterLimit,
-  recordPaidCall,
-}: {
-  text: string;
-  key: string;
-  questionTexts: VerificationQuestionTexts;
-  transport: JevTransport;
-  characterLimit: number;
-  recordPaidCall: PaidCallRecorder;
-}): Promise<VerificationDecision> {
-  const { answers } = await runJev({ body: verifierBodyOf({ text, questionTexts, characterLimit }), key, transport, recordPaidCall });
-  return decideByJev({ answers });
-}
-
-export function isJevRefusal(error: unknown): error is TypeSafeStatusError {
-  return error instanceof TypeSafeStatusError && error.status === HTTP_BAD_REQUEST_STATUS_CODE;
 }

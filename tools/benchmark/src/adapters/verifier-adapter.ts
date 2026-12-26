@@ -1,7 +1,6 @@
-import type { Environment, VerificationAnswerCaller } from '@akasha/core';
-import { systemClock } from '@akasha/core';
+import { systemClock, verificationAnswerCallerOf, type Environment, type VerificationAnswerCaller } from '@akasha/core';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
-import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
+import { typeSafeVerificationPortOf } from '@akasha/jev-client/adapters';
 import { VERIFIER_API_KEY_VARIABLE } from '../constants';
 
 function verifierKeyOf({ environment }: { environment: Environment }): string {
@@ -18,11 +17,13 @@ export function verifierAdapterOf({
   recordPaidCall: ({ costUsd }: { costUsd: number }) => Promise<void>;
   environment: Environment;
 }): VerificationAnswerCaller {
-  return typeSafeAnswerCallerOf({
-    keyOf: () => verifierKeyOf({ environment }),
-    url: VERIFIER_SYSTEM_ONE_URL,
-    clock: systemClock,
-    fetcher: fetch,
+  return verificationAnswerCallerOf({
+    port: typeSafeVerificationPortOf({
+      keyOf: () => verifierKeyOf({ environment }),
+      url: VERIFIER_SYSTEM_ONE_URL,
+      clock: systemClock,
+      fetcher: fetch,
+    }),
     recordPaidCall,
   });
 }

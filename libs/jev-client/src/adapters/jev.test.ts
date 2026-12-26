@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JEV_MODEL } from './constants';
-import { Domain, Sensitivity, VerificationLanguage, VERIFICATION_QUESTION_TEXTS } from '@akasha/core';
-import { buildJevBody, decideByJev, domainQuestionId } from './jev';
+import { Domain, Sensitivity, VerificationLanguage, VERIFICATION_QUESTION_TEXTS, verificationDecisionOf } from '@akasha/core';
+import { answerFactsOf, buildJevBody, domainQuestionId } from './jev';
 import { JevQuestion } from './jev-questions';
 import { JevQuestionType } from './constants';
 
@@ -26,6 +26,10 @@ function simulatedAnswers({
   };
 }
 
+function decisionOfAnswers({ answers }: { answers: Record<string, unknown> }) {
+  return verificationDecisionOf(answerFactsOf({ answers }));
+}
+
 describe('buildJevBody', () => {
   it('sends one question per domain plus sensitivity, injection and commitment in a single body', () => {
     const body = buildJevBody({ text: 'item text', questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.Portuguese] });
@@ -45,9 +49,11 @@ describe('buildJevBody', () => {
   });
 });
 
-describe('decideByJev', () => {
+describe('the decision over the Jev answers', () => {
   it('applies the domain, injection and commitment thresholds', () => {
-    const decision = decideByJev({ answers: simulatedAnswers({ domains: [Domain.Work, Domain.Money], injection: 0.8, commitment: 0.31 }) });
+    const decision = decisionOfAnswers({
+      answers: simulatedAnswers({ domains: [Domain.Work, Domain.Money], injection: 0.8, commitment: 0.31 }),
+    });
     expect(decision).toEqual({
       domains: [Domain.Work, Domain.Money],
       sensitivity: Sensitivity.Personal,
@@ -57,7 +63,7 @@ describe('decideByJev', () => {
   });
 
   it('does not flag injection or commitment below the threshold', () => {
-    const decision = decideByJev({ answers: simulatedAnswers({ injection: 0.49, commitment: 0.29 }) });
+    const decision = decisionOfAnswers({ answers: simulatedAnswers({ injection: 0.49, commitment: 0.29 }) });
     expect(decision.injection).toBe(false);
     expect(decision.commitment).toBe(false);
   });
@@ -65,7 +71,9 @@ describe('decideByJev', () => {
   it('fails loudly when an answer is missing or has the wrong type', () => {
     const withoutInjection = { ...simulatedAnswers({}) };
     delete withoutInjection[JevQuestion.Injection];
-    expect(() => decideByJev({ answers: withoutInjection })).toThrow();
-    expect(() => decideByJev({ answers: { ...simulatedAnswers({}), [JevQuestion.Sensitivity]: { type: 'noul', noul: 0.5 } } })).toThrow();
+    expect(() => decisionOfAnswers({ answers: withoutInjection })).toThrow();
+    expect(() =>
+      decisionOfAnswers({ answers: { ...simulatedAnswers({}), [JevQuestion.Sensitivity]: { type: 'noul', noul: 0.5 } } }),
+    ).toThrow();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Domain, Sensitivity, VerificationDecodeStatus, VerificationLanguage, systemClock } from '@akasha/core';
-import { typeSafeAnswerCallerOf } from './typesafe-verifier-adapter';
+import { Domain, Sensitivity, VerificationDecodeStatus, VerificationLanguage, systemClock, verificationAnswerCallerOf } from '@akasha/core';
+import { typeSafeVerificationPortOf } from './typesafe-verifier-adapter';
 import { domainQuestionId } from './jev';
 import { JevQuestion } from './jev-questions';
 import { JevQuestionType } from './constants';
@@ -31,16 +31,13 @@ const COMPLETE_ANSWERS = {
 const TEST_URL = 'http://127.0.0.1:8787/jev-stub';
 
 function caller({ fetcher, keyOf = () => 'key' }: { fetcher: typeof fetch; keyOf?: () => string }) {
-  return typeSafeAnswerCallerOf({
-    keyOf,
-    url: TEST_URL,
-    clock: systemClock,
-    fetcher,
+  return verificationAnswerCallerOf({
+    port: typeSafeVerificationPortOf({ keyOf, url: TEST_URL, clock: systemClock, fetcher }),
     recordPaidCall: async () => undefined,
   });
 }
 
-describe('typeSafeAnswerCallerOf', () => {
+describe('the answer caller over the TypeSafe verification port', () => {
   it('returns the raw answers, the cost and the duration of the verifier call', async () => {
     const fetcher = vi.fn(async () => new Response(ANSWERS_RESPONSE, { status: 200 })) as unknown as typeof fetch;
     const response = await caller({ fetcher }).call({ text: 'Ask for the quote.', language: VerificationLanguage.Portuguese });

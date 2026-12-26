@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { JEV_DOMAIN_QUESTION_PREFIX, JEV_MODEL } from './constants';
-import { Domain, Sensitivity, type VerificationDecision, type VerificationQuestionTexts, verificationDecisionOf } from '@akasha/core';
+import { Domain, Sensitivity, type VerificationAnswerFacts, type VerificationQuestionTexts } from '@akasha/core';
 import { JevQuestion } from './jev-questions';
 import { JevQuestionType } from './constants';
 import type { NoulQuestion, JevBody } from './types/jev.types';
@@ -48,12 +48,12 @@ function domainProbabilitiesOf({ answers }: { answers: Record<string, unknown> }
   ) as Record<Domain, number>;
 }
 
-export function decideByJev({ answers }: { answers: Record<string, unknown> }): VerificationDecision {
+export function answerFactsOf({ answers }: { answers: Record<string, unknown> }): VerificationAnswerFacts {
   const sensitivity = choiceSchema.parse(answers[JevQuestion.Sensitivity]);
-  return verificationDecisionOf({
+  return {
     domainProbabilities: domainProbabilitiesOf({ answers }),
     sensitivity: { choice: sensitivity.choice, probabilities: sensitivity.probabilities },
     injectionProbability: yesProbability({ answers, id: JevQuestion.Injection }),
     commitmentProbability: yesProbability({ answers, id: JevQuestion.Commitment }),
-  });
+  };
 }
