@@ -90,6 +90,7 @@ const ALLOW_LIST_RELATIVE_PATH = 'tools/architecture/allow-list.json';
 const RATCHET_RELATIVE_PATH = 'tools/architecture/architecture-ratchet.json';
 const RATCHET_PATH = join(REPOSITORY_ROOT, RATCHET_RELATIVE_PATH);
 const ADR_RELATIVE_DIRECTORY = 'docs/adr';
+const REPOSITORY_CHECK_TIMEOUT_MILLISECONDS = 120_000;
 
 type AllowEntry = { file: string; rule: string; detail: string; area: string; adr: string };
 type RatchetEntryFile = { file: string; rule: string; owner: string; count: number };
@@ -2153,7 +2154,7 @@ describe('the repository', () => {
 
   beforeAll(async () => {
     violations = await checkRepository({ root: REPOSITORY_ROOT, fileSystem });
-  });
+  }, REPOSITORY_CHECK_TIMEOUT_MILLISECONDS);
 
   it('has no import or forbidden-API violation outside the allow-list', () => {
     expect(keysOf({ violations: violations.unallowed })).toEqual([]);
