@@ -56,10 +56,6 @@ const JPEG_MIME = 'image/jpeg';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
 const TOTALITY_FLAG = '--totality';
-const DESCENDANT_SOURCES_SQL = `WITH RECURSIVE descendants(id) AS (
-  SELECT id FROM sources WHERE part_of_source_id = ?
-  UNION SELECT s.id FROM sources s JOIN descendants d ON s.part_of_source_id = d.id
-) SELECT id FROM descendants`;
 const TOTALITY_MANIFEST_FILE_NAME = 'totality-manifest.json';
 const INLINE_LABEL_SUFFIX = ' (inline text)';
 const INTAKE_UNSUPPORTED_MIME = 'font/woff2';
@@ -280,21 +276,6 @@ function toolboxOf({ ports, accessToken, ownerId }: { ports: ScenarioPorts; acce
   };
 }
 
-async function queryRows({
-  ports,
-  ownerId,
-  sql,
-  params,
-}: {
-  ports: ScenarioPorts;
-  ownerId: string;
-  sql: string;
-  params: (string | number)[];
-}): Promise<Record<string, number | string>[]> {
-  const response = await ports.fetcher(`${ports.origin}/e2e/rows`, { method: 'POST', body: JSON.stringify({ ownerId, sql, params }) });
-  return (await response.json()) as Record<string, number | string>[];
-}
-
 function authorized({ accessToken }: { accessToken: string }): Record<string, string> {
   return { authorization: `Bearer ${accessToken}` };
 }
@@ -466,18 +447,13 @@ async function intakeContractOf({
   });
   if (blank.sourceId === null) throw new Error(`Import of the blank text failed: ${blank.reason}`);
   await waitUntilSettled({ ports, ownerId: toolbox.ownerId, sourceId: blank.sourceId, sha256: blankSha });
-  const blankJobs = await queryRows({
-    ports,
-    ownerId: toolbox.ownerId,
-    sql: 'SELECT status, last_error AS reason FROM media_jobs WHERE source_id = ?',
-    params: [blank.sourceId],
-  });
+  const blankJobs = await ports.mediaInspection.jobReasons({ ownerId: toolbox.ownerId, sourceId: blank.sourceId });
   return {
     unsupportedSha256: unsupportedSha,
     outcome: refusal.outcome,
     sourceId: refusal.sourceId,
     refusedMedia: refusal.refusedMedia,
-    blankJobs: blankJobs.map((job) => ({ status: String(job.status), reason: job.reason === null ? null : String(job.reason) })),
+    blankJobs,
   };
 }
 
@@ -492,18 +468,9 @@ async function isSettled({
   sourceId: string;
   sha256: string;
 }): Promise<boolean> {
-  const [row] = await queryRows({
-    ports,
-    ownerId,
-    sql: `WITH RECURSIVE family(id) AS (
-        SELECT ? UNION SELECT s.id FROM sources s JOIN family f ON s.part_of_source_id = f.id
-      ) SELECT (SELECT COUNT(*) FROM media_jobs WHERE source_id IN family) AS jobs,
-        (SELECT COUNT(*) FROM media_jobs WHERE source_id IN family AND status = 'pending') AS pending,
-        (SELECT COUNT(*) FROM media_preparations WHERE original_sha256 = ? AND status IN ('pending', 'running')) AS open`,
-    params: [sourceId, sha256],
-  });
-  if (row === undefined) return false;
-  return Number(row.jobs) > 0 && Number(row.pending) === 0 && Number(row.open) === 0;
+  const settlement = await ports.mediaInspection.settlement({ ownerId, sourceId, sha256 });
+  if (settlement === null) return false;
+  return settlement.jobs > 0 && settlement.pending === 0 && settlement.open === 0;
 }
 
 async function waitUntilSettled({
@@ -537,28 +504,11 @@ async function describeOutcome({
   sourceId: string;
   sha256: string;
 }) {
-  const jobs = await queryRows({
-    ports,
-    ownerId,
-    sql: 'SELECT status, COUNT(*) AS count FROM media_jobs WHERE source_id = ? GROUP BY status',
-    params: [sourceId],
-  });
-  const [renditions] = await queryRows({
-    ports,
-    ownerId,
-    sql: 'SELECT COUNT(*) AS count FROM media_renditions WHERE original_sha256 = ?',
-    params: [sha256],
-  });
-  const [preparation] = await queryRows({
-    ports,
-    ownerId,
-    sql: 'SELECT status FROM media_preparations WHERE original_sha256 = ?',
-    params: [sha256],
-  });
+  const preparation = await ports.mediaInspection.preparationStatus({ ownerId, sha256 });
   return {
-    statuses: Object.fromEntries(jobs.map((job) => [String(job.status), Number(job.count)])),
-    renditions: Number(renditions?.count),
-    preparation: preparation === undefined ? 'none' : String(preparation.status),
+    statuses: await ports.mediaInspection.jobStatusCounts({ ownerId, sourceId }),
+    renditions: await ports.mediaInspection.renditionCount({ ownerId, sha256 }),
+    preparation: preparation === null ? 'none' : preparation,
   };
 }
 
@@ -591,13 +541,8 @@ async function jobReasonsOf({
   ownerId: string;
   sourceId: string;
 }): Promise<Record<string, string>> {
-  const rows = await queryRows({
-    ports,
-    ownerId,
-    sql: 'SELECT status, last_error AS reason FROM media_jobs WHERE source_id = ?',
-    params: [sourceId],
-  });
-  return Object.fromEntries(rows.map((row) => [String(row.status), String(row.reason)]));
+  const rows = await ports.mediaInspection.jobReasons({ ownerId, sourceId });
+  return Object.fromEntries(rows.map((row) => [row.status, String(row.reason)]));
 }
 
 async function renditionMimesOf({
@@ -609,13 +554,7 @@ async function renditionMimesOf({
   ownerId: string;
   sha256: string;
 }): Promise<Record<string, number>> {
-  const rows = await queryRows({
-    ports,
-    ownerId,
-    sql: 'SELECT m.mime AS mime, COUNT(*) AS count FROM media_renditions r JOIN media m ON m.sha256 = r.rendition_sha256 WHERE r.original_sha256 = ? GROUP BY m.mime',
-    params: [sha256],
-  });
-  return Object.fromEntries(rows.map((row) => [String(row.mime), Number(row.count)]));
+  return ports.mediaInspection.renditionMimeCounts({ ownerId, sha256 });
 }
 
 async function renditionShasOf({
@@ -629,13 +568,7 @@ async function renditionShasOf({
   sha256: string;
   mime: string;
 }): Promise<string[]> {
-  const rows = await queryRows({
-    ports,
-    ownerId,
-    sql: 'SELECT r.rendition_sha256 AS sha256 FROM media_renditions r JOIN media m ON m.sha256 = r.rendition_sha256 WHERE r.original_sha256 = ? AND m.mime = ?',
-    params: [sha256, mime],
-  });
-  return rows.map((row) => String(row.sha256));
+  return ports.mediaInspection.renditionShas({ ownerId, sha256, mime });
 }
 
 async function lastPageFoundOf({ toolbox, sourceId, sha256 }: { toolbox: Toolbox; sourceId: string; sha256: string }): Promise<boolean> {
@@ -650,15 +583,9 @@ async function sourceTextOf({ toolbox, sourceId, offset }: { toolbox: Toolbox; s
 }
 
 async function sourceIdOf({ ports, ownerId, sha256 }: { ports: ScenarioPorts; ownerId: string; sha256: string }): Promise<string> {
-  const rows = await queryRows({
-    ports,
-    ownerId,
-    sql: 'SELECT source_id AS sourceId FROM media_jobs WHERE sha256 = ? LIMIT 1',
-    params: [sha256],
-  });
-  const [row] = rows;
-  if (row === undefined) throw new Error(`no source for ${sha256}`);
-  return String(row.sourceId);
+  const sourceId = await ports.mediaInspection.sourceIdOfMedia({ ownerId, sha256 });
+  if (sourceId === null) throw new Error(`no source for ${sha256}`);
+  return sourceId;
 }
 
 async function searchFindsIn({ toolbox, sourceIds }: { toolbox: Toolbox; sourceIds: string[] }): Promise<boolean> {
@@ -736,9 +663,7 @@ async function processFixture({
   const workerPeakMebibytes = Math.max(uploadPeak, await preparationSampler.stop());
   const containerPeakMebibytes = await containerSampler.stop();
   const outcome = await describeOutcome({ ports, ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
-  const partIds = (await queryRows({ ports, ownerId: toolbox.ownerId, sql: DESCENDANT_SOURCES_SQL, params: [sourceId] })).map((row) =>
-    String(row.id),
-  );
+  const partIds = await ports.mediaInspection.descendantSourceIds({ ownerId: toolbox.ownerId, sourceId });
   return {
     file: fixture.file,
     sourceType: fixture.sourceType,

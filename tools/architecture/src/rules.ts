@@ -385,7 +385,8 @@ function isAllowedDeepImport({
 }): boolean {
   const subpath = workspaceSubpathOf({ specifier });
   if (subpath === TEST_SUPPORT_SUBPATH) return TEST_PATTERN.test(file);
-  return subpath === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
+  const isAdaptersSubpath = subpath === ADAPTERS_SUBPATH || subpath.startsWith(`${ADAPTERS_SUBPATH}/`);
+  return isAdaptersSubpath && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
 }
 
 const SCRIPT_RUNNER_TARGET_PATTERN = /(?:tsx|esbuild|bun build)\s+(\S+\.ts)(?=\s|$)/g;
@@ -1305,12 +1306,14 @@ export function adapterFileViolationsOf({
   adapterDirectories = [],
   constantNames = [],
   siblingHelperNames = [],
+  packageEntries = [],
 }: {
   file: string;
   text: string;
   adapterDirectories?: string[];
   constantNames?: string[];
   siblingHelperNames?: string[];
+  packageEntries?: string[];
 }): Violation[] {
   if (file.startsWith(`${CORE_DIRECTORY}/`)) {
     return ADAPTER_FILE_PATTERN.test(file) ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_CORE_NAME_DETAIL }] : [];
@@ -1325,7 +1328,9 @@ export function adapterFileViolationsOf({
   const hasRuntimeExport = statements
     .filter((statement) => isExportedValueStatement({ statement }) && !isNamedIn({ statement, names: siblingHelperNames }))
     .some((statement) => !isConstantStatement({ statement, constantNames: knownConstantNames }));
-  const exportViolations: Violation[] = hasRuntimeExport ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }] : [];
+  const isPackageEntryReExport = packageEntries.includes(file) && isReExportOnly({ file, text });
+  const exportViolations: Violation[] =
+    hasRuntimeExport && !isPackageEntryReExport ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }] : [];
   return [...placementViolations, ...exportViolations];
 }
 
@@ -1833,8 +1838,10 @@ function isWiringClass({ declaration, sourceFile }: { declaration: ts.ClassDecla
 }
 
 const ADAPTER_IMPORT_PREFIX = '.';
+const PACKAGE_ADAPTERS_SUBPATH_PATTERN = /^@[^/]+\/[^/]+\/adapters(\/[^/]+)?$/;
 
 function isAdapterFolderPath({ file, specifier }: { file: string; specifier: string }): boolean {
+  if (PACKAGE_ADAPTERS_SUBPATH_PATTERN.test(specifier)) return true;
   return specifier.startsWith(ADAPTER_IMPORT_PREFIX) && ADAPTERS_IN_PATH_PATTERN.test(posix.join(posix.dirname(file), specifier));
 }
 
@@ -2695,7 +2702,7 @@ function typeScriptViolationsOf({
     ...cloudflareImportViolationsOf({ file, text }),
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories, compositionRoots }),
     ...adapterImportDirectionViolationsOf({ file, text, compositionRoots }),
-    ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames, siblingHelperNames }),
+    ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames, siblingHelperNames, packageEntries }),
     ...adapterPortViolationsOf({ file, text, domainPortNames, adapterDirectories, siblingHelperNames }),
     ...adapterPlacementViolationsOf({ file }),
     ...vendorNameViolationsOf({ file, text, compositionRoots }),
