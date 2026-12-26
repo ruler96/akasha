@@ -1,10 +1,8 @@
 import type { SqlDatabase, SqlParameter } from '@akasha/core';
 import type {
-  AuditAction,
   BoxSlugRestriction,
   BrainSourcePort,
   ChildSourceRow,
-  FactObjectValidity,
   SourceBoxPlacement,
   SourceDivergences,
   SourcePart,
@@ -106,19 +104,6 @@ export function sqlBrainSourceOf({ database }: { database: SqlDatabase }): Brain
     sourceCountByTitle: ({ title }) =>
       database.all<{ total: number }>({ sql: 'SELECT COUNT(*) AS total FROM sources WHERE title = ?', params: [title] }),
     sourceIdsById: ({ sourceId }) => database.all<{ id: string }>({ sql: 'SELECT id FROM sources WHERE id = ?', params: [sourceId] }),
-    factObjectValidity: ({ factId }) =>
-      database.all<FactObjectValidity>({
-        sql: 'SELECT object_text AS object, valid_to AS validTo FROM facts_unified WHERE id = ?',
-        params: [factId],
-      }),
-    factIdsByPredicate: ({ predicate }) =>
-      database.all<{ id: number }>({ sql: 'SELECT id FROM facts_unified WHERE predicate = ?', params: [predicate] }),
-    factStatusesById: ({ factId }) =>
-      database.all<{ status: string }>({ sql: 'SELECT status FROM facts_unified WHERE id = ?', params: [factId] }),
-    acceptFactsByPredicate: async ({ predicate }) => {
-      await database.run({ sql: "UPDATE facts_unified SET status = 'accepted' WHERE predicate = ?", params: [predicate] });
-    },
-    mediaCounts: () => database.all<{ total: number }>({ sql: 'SELECT COUNT(*) AS total FROM media', params: [] }),
     sourceCountOfReference: ({ externalReference }) =>
       total({ sql: 'SELECT COUNT(*) AS total FROM sources WHERE external_reference = ?', params: [externalReference] }),
     sourceCountWithReference: () =>
@@ -239,14 +224,6 @@ export function sqlBrainSourceOf({ database }: { database: SqlDatabase }): Brain
         sql: 'INSERT INTO source_verification (source_id, requested_at) SELECT id, ? FROM sources WHERE external_reference = ?',
         params: [requestedAt, externalReference],
       });
-    },
-    auditCountOfAction: ({ action }) => total({ sql: 'SELECT COUNT(*) AS total FROM audit WHERE action = ?', params: [action] }),
-    auditOfAction: ({ action }) =>
-      database.all<AuditAction>({ sql: 'SELECT actor, action, detail FROM audit WHERE action = ?', params: [action] }),
-    auditDetailsOfTarget: ({ targetId }) =>
-      database.all<{ detail: string }>({ sql: 'SELECT detail FROM audit WHERE target_id = ? ORDER BY id', params: [targetId] }),
-    backdateAuditOfAction: async ({ action, happenedAt }) => {
-      await database.run({ sql: 'UPDATE audit SET happened_at = ? WHERE action = ?', params: [happenedAt, action] });
     },
   };
 }

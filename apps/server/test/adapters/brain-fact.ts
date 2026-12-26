@@ -2,6 +2,7 @@ import type { SqlDatabase, SqlParameter } from '@akasha/core';
 import type {
   BrainFactPort,
   EntityAudit,
+  FactObjectValidity,
   FactModel,
   FactObjectRow,
   FactOfSource,
@@ -116,6 +117,18 @@ export function sqlBrainFactOf({ database }: { database: SqlDatabase }): BrainFa
     entityAudit: () => database.all<EntityAudit>({ sql: "SELECT actor, detail FROM audit WHERE target_table = 'entities'", params: [] }),
     setFactStatus: async ({ factId, status }) => {
       await database.run({ sql: 'UPDATE facts_unified SET status = ? WHERE id = ?', params: [status, factId] });
+    },
+    factObjectValidity: ({ factId }) =>
+      database.all<FactObjectValidity>({
+        sql: 'SELECT object_text AS object, valid_to AS validTo FROM facts_unified WHERE id = ?',
+        params: [factId],
+      }),
+    factIdsByPredicate: ({ predicate }) =>
+      database.all<{ id: number }>({ sql: 'SELECT id FROM facts_unified WHERE predicate = ?', params: [predicate] }),
+    factStatusesById: ({ factId }) =>
+      database.all<{ status: string }>({ sql: 'SELECT status FROM facts_unified WHERE id = ?', params: [factId] }),
+    acceptFactsByPredicate: async ({ predicate }) => {
+      await database.run({ sql: "UPDATE facts_unified SET status = 'accepted' WHERE predicate = ?", params: [predicate] });
     },
   };
 }

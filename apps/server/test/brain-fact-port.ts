@@ -22,6 +22,8 @@ export type EntityAudit = { actor: string; detail: string };
 
 export type StoredEdgeStatus = { status: string; relation: string };
 
+export type FactObjectValidity = { object: string; validTo: string | null };
+
 export type BrainFactPort = {
   factsWithPredicate({ predicate }: { predicate: string }): Promise<StoredFactRow[]>;
   factIdsWithPredicate({ predicate }: { predicate: string }): Promise<number[]>;
@@ -47,4 +49,8 @@ export type BrainFactPort = {
   entityAliases({ entityId }: { entityId: number }): Promise<{ alias: string }[]>;
   entityAudit(): Promise<EntityAudit[]>;
   setFactStatus({ factId, status }: { factId: number; status: FactStatus }): Promise<void>;
+  factObjectValidity({ factId }: { factId: number }): Promise<FactObjectValidity[]>;
+  factIdsByPredicate({ predicate }: { predicate: string }): Promise<{ id: number }[]>;
+  factStatusesById({ factId }: { factId: number }): Promise<{ status: string }[]>;
+  acceptFactsByPredicate({ predicate }: { predicate: string }): Promise<void>;
 };

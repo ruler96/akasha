@@ -116,5 +116,6 @@ export function sqlBrainMediaOf({ database }: { database: SqlDatabase }): BrainM
       update({ sql: 'UPDATE media_jobs SET updated_at = ? WHERE source_id = ?', params: [updatedAt, sourceId] }),
     setEdgeJobState: ({ sourceId, state }) =>
       update({ sql: 'UPDATE edge_jobs SET state = ? WHERE source_id = ?', params: [state, sourceId] }),
+    mediaCounts: () => database.all<{ total: number }>({ sql: 'SELECT COUNT(*) AS total FROM media', params: [] }),
   };
 }

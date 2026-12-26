@@ -116,7 +116,7 @@ describe('import_sources', () => {
       { status: 'proposed', model: 'importer-test' },
     ]);
     expect(await inspect({ work: ({ facts }) => facts.edges() })).toEqual([{ status: 'proposed', relation: 'works_with' }]);
-    expect(await inspect({ work: ({ sources }) => sources.auditOfAction({ action: Tool.ImportSources }) })).toEqual([
+    expect(await inspect({ work: ({ audit }) => audit.auditOfAction({ action: Tool.ImportSources }) })).toEqual([
       { actor: 'owner', action: 'import_sources', detail: 'note by importer-test' },
     ]);
   });
@@ -233,7 +233,7 @@ describe('import_sources', () => {
     expect(divergences[0]).toMatch(/^sensitivity floor \w+ above restricted box work-vault$/);
     expect(
       await inspect({
-        work: ({ sources }) => sources.auditDetailsOfTarget({ targetId: String(result.results[0]?.sourceId) }),
+        work: ({ audit }) => audit.auditDetailsOfTarget({ targetId: String(result.results[0]?.sourceId) }),
       }),
     ).toEqual([{ detail: 'note by importer-test' }, { detail: divergences[0] }]);
   });

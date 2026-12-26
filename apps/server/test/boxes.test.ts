@@ -90,7 +90,7 @@ async function seedTwoBoxes({ token }: { token: string }): Promise<string> {
   const kickoff = await remember({ token, box: CLIENT.slug, text: 'Alpha kickoff memo' });
   await withBrainPorts({
     owner: primaryOwner(),
-    work: ({ sources }) => sources.acceptFactsByPredicate({ predicate: 'role' }),
+    work: ({ facts }) => facts.acceptFactsByPredicate({ predicate: 'role' }),
   });
   return kickoff.sourceId;
 }

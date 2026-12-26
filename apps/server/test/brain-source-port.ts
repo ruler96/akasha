@@ -8,8 +8,6 @@ export type ChildSourceRow = { id: string; title: string; boxId: number; partInd
 
 export type BoxSlugRestriction = { slug: string; restricted: number };
 
-export type FactObjectValidity = { object: string; validTo: string | null };
-
 export type StoredSourceSummary = { type: string; title: string; occurredAt: string; url: string; model: string };
 
 export type StoredImportedSource = {
@@ -31,8 +29,6 @@ export type SourceBoxPlacement = { sensitivity: string; divergences: string; box
 export type SourcePart = { id: string; title: string; partIndex: number; injection: number; boxId: number };
 
 export type VerificationAnswer = { reference: string; answered: number };
-
-export type AuditAction = { actor: string; action: string; detail: string };
 
 type QueuedSourceSeed = {
   sourceId: string;
@@ -71,11 +67,6 @@ export type BrainSourcePort = {
   queueSource({ source }: { source: QueuedSourceSeed }): Promise<void>;
   sourceCountByTitle({ title }: { title: string }): Promise<{ total: number }[]>;
   sourceIdsById({ sourceId }: { sourceId: string }): Promise<{ id: string }[]>;
-  factObjectValidity({ factId }: { factId: number }): Promise<FactObjectValidity[]>;
-  factIdsByPredicate({ predicate }: { predicate: string }): Promise<{ id: number }[]>;
-  factStatusesById({ factId }: { factId: number }): Promise<{ status: string }[]>;
-  acceptFactsByPredicate({ predicate }: { predicate: string }): Promise<void>;
-  mediaCounts(): Promise<{ total: number }[]>;
   sourceCountOfReference({ externalReference }: { externalReference: string }): Promise<number>;
   sourceCountWithReference(): Promise<number>;
   sourceIdsOfReference({ externalReference }: { externalReference: string }): Promise<{ id: string }[]>;
@@ -106,8 +97,4 @@ export type BrainSourcePort = {
   verificationAnswers(): Promise<VerificationAnswer[]>;
   answeredVerificationCount(): Promise<number>;
   requestVerificationOfReference({ externalReference, requestedAt }: { externalReference: string; requestedAt: string }): Promise<void>;
-  auditCountOfAction({ action }: { action: string }): Promise<number>;
-  auditOfAction({ action }: { action: string }): Promise<AuditAction[]>;
-  auditDetailsOfTarget({ targetId }: { targetId: string }): Promise<{ detail: string }[]>;
-  backdateAuditOfAction({ action, happenedAt }: { action: string; happenedAt: string }): Promise<void>;
 };

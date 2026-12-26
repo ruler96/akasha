@@ -121,7 +121,7 @@ describe('verify_sources', () => {
       sources: 0,
       verified: 0,
     });
-    const audited = await inspect({ work: ({ sources }) => sources.auditCountOfAction({ action: Tool.VerifySources }) });
+    const audited = await inspect({ work: ({ audit }) => audit.auditCountOfAction({ action: Tool.VerifySources }) });
     expect(audited).toBe(total);
   });
 
@@ -264,7 +264,7 @@ describe('verify_sources', () => {
     await verify({ token, args });
     const fiftySecondsAgo = new Date(Date.now() - FIFTY_SECONDS_MILLISECONDS).toISOString();
     await inspect({
-      work: ({ sources }) => sources.backdateAuditOfAction({ action: Tool.VerifySources, happenedAt: fiftySecondsAgo }),
+      work: ({ audit }) => audit.backdateAuditOfAction({ action: Tool.VerifySources, happenedAt: fiftySecondsAgo }),
     });
     const refused = toolError(await callTool({ token, name: Tool.VerifySources, args }));
     expect(refused).toMatch(/try again in (9|10) seconds/);

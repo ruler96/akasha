@@ -66,4 +66,5 @@ export type BrainMediaPort = {
   setJobNextAttempt({ sourceId, nextAttemptAt }: { sourceId: string; nextAttemptAt: string }): Promise<void>;
   setJobUpdatedAt({ sourceId, updatedAt }: { sourceId: string; updatedAt: string }): Promise<void>;
   setEdgeJobState({ sourceId, state }: { sourceId: string; state: EdgeJobState }): Promise<void>;
+  mediaCounts(): Promise<{ total: number }[]>;
 };
