@@ -13,8 +13,9 @@ import {
 } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY, MEDIA_DOWNLOAD_PHASE } from './constants';
-import { ProgressUnit, type ProgressReporter } from './progress';
+import { ProgressUnit } from './progress';
 import { runWorkerPool } from './worker-pool';
+import type { ProgressReporter } from './types/progress.types';
 
 const PARTIAL_SUFFIX = '.partial';
 async function writeVerifiedDownload({

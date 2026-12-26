@@ -1,4 +1,4 @@
-import type { UserLocale } from '../locale';
+import type { UserLocale } from './locale.types';
 
 export type Whoami = {
   server: { name: string; version: string };

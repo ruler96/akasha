@@ -1,8 +1,5 @@
 import { outputTemplateOf, OutputTextKey } from '@akasha/core';
-
-export type SpawnEnd = { status: number | null; signal: NodeJS.Signals | null; errorText: string | null };
-
-export type SpawnResult = { status: number | null; signal: NodeJS.Signals | null; error?: Error };
+import type { SpawnResult, SpawnEnd } from './types/spawn-outcome.types';
 
 export function spawnEndOf({ result }: { result: SpawnResult }): SpawnEnd {
   return { status: result.status, signal: result.signal, errorText: errorTextOf({ error: result.error }) };

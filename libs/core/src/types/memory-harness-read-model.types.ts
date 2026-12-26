@@ -1,4 +1,4 @@
-import type { BoxRecord } from '../boxes';
+import type { BoxRecord } from './boxes.types';
 import type { Domain, Sensitivity } from '../contract';
 import type { EnrichmentStatus, FactStatus, ReviewOrigin } from '../graph-enums';
 
