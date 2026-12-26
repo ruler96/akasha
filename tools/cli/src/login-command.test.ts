@@ -1,5 +1,5 @@
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
-import { oauthClientOf } from '@akasha/client';
+import { oauthClientOf } from './cli-wiring';
 import { describe, expect, it } from 'vitest';
 import { fakeRandom } from '../test/fakes/fake-random';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
