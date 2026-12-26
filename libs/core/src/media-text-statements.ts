@@ -10,8 +10,7 @@ import { SENSITIVITY_ORDER } from './policy';
 import { segmentsOf } from './segments';
 import type { Excerpt } from './types/segments.types';
 import { verifierDivergences } from './verifier';
-
-type ExtractedAssessment = { isRaised: boolean; floor: Sensitivity; injectionSuspected: boolean };
+import type { ExtractedAssessment } from './types/media-text-statements.types';
 
 const BLOCK_SEPARATOR = '\n';
 

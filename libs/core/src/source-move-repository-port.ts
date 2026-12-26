@@ -1,15 +1,15 @@
 import type { ChainSource, MovableSource, MoveTarget, MoveSource } from './types/source-move-repository.types';
-import type { GrantScope } from './types/boxes.types';
+import type { BoxScope } from './types/boxes.types';
 import type { NewEdgeReview } from './types/owner-relationship-review.types';
 import type { AuditEntry } from './types/audit-log.types';
 
 export type SourceMoveRepository = {
   movableSources({
-    scope,
+    boxScope,
     sourceId,
     externalReference,
   }: {
-    scope: GrantScope;
+    boxScope: BoxScope;
     sourceId: string | null;
     externalReference: string | null;
   }): Promise<MovableSource[]>;

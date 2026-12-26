@@ -1,4 +1,4 @@
-import { EntityKind, AgentRole, normalizeText, EntityRole } from '@akasha/core';
+import { EntityKind, AgentRole, normalizeText, EntityRole, boxScopeOf } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlEntityRepository, sqlUnitOfWork } from '../src';
 import { NOW, WORK_SOURCE, boxIdOf, seedEntity, seedSources } from './graph-fixture';
@@ -13,8 +13,11 @@ describe('sqlEntityRepository', () => {
     const entityId = await seedEntity({ database, name: 'Rafael Lima', aliases: ['Rafa'], source: WORK_SOURCE });
     const repository = sqlEntityRepository({ database });
 
-    const byAlias = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Rafa' }) });
-    const visible = await repository.visibleEntities({ grant: OWNER_GRANT });
+    const byAlias = await repository.aliasCandidates({
+      boxScope: boxScopeOf({ scope: OWNER_GRANT }),
+      normalizedAlias: normalizeText({ text: 'Rafa' }),
+    });
+    const visible = await repository.visibleEntities({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) });
 
     expect(byAlias.map((candidate) => candidate.entityId)).toEqual([entityId]);
     expect(visible.map((candidate) => candidate.name)).toEqual(['Rafael Lima']);
