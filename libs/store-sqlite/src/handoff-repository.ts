@@ -5,7 +5,6 @@ import {
   type HandoffRepository,
   type HandoffListRecord,
   type HandoffPickupRecord,
-  type SqlDatabase,
 } from '@akasha/core';
 import {
   closeHandoffStatement,
@@ -19,6 +18,7 @@ import {
   visibleHandoffStatement,
   visibleHandoffsStatement,
 } from './handoff-statements';
+import type { SqlDatabase } from './sql-database-port';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlHandoffRepository({ database }: { database: SqlDatabase }): HandoffRepository {

@@ -1,5 +1,3 @@
-import type { SqlStatement } from '@akasha/core';
-
 export function splitSiblingsStatement({ parentId }: { parentId: string }): SqlStatement {
   return {
     sql: 'SELECT id AS sourceId, part_index AS partIndex FROM sources WHERE part_of_source_id = ? ORDER BY part_index',
@@ -16,3 +14,4 @@ export function descendantSourcesStatement({ sourceId }: { sourceId: string }): 
     params: [sourceId],
   };
 }
+import type { SqlStatement } from './types/sql-database.types';

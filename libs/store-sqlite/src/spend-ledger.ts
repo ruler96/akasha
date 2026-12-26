@@ -1,4 +1,5 @@
-import { SPEND_LEDGER_ROW_MISSING, type SpendLedger, type SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import { SPEND_LEDGER_ROW_MISSING, type SpendLedger } from '@akasha/core';
 
 export function sqlSpendLedger({ database }: { database: SqlDatabase }): SpendLedger {
   return {

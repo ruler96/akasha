@@ -1,5 +1,3 @@
-import type { SqlStatement } from '@akasha/core';
-
 export function crossBoxCountsStatement(): SqlStatement {
   return {
     sql: `SELECT
@@ -8,3 +6,4 @@ export function crossBoxCountsStatement(): SqlStatement {
     params: [],
   };
 }
+import type { SqlStatement } from './types/sql-database.types';

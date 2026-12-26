@@ -17,6 +17,7 @@ import {
   type ChunkKindJudge,
   type EdgeExtractionFailure,
 } from './edge-extractor-port';
+import { retryOnEmptyChoicesOf } from './edge-empty-choices-retry';
 import type { VerificationLanguage } from './verification-language';
 import type { ChunkCandidate, ChunkJudgmentStep, ScreenedWindow } from './types/chunk-judgment-run.types';
 
@@ -101,10 +102,13 @@ export async function judgeSourceChunksOf({
     };
     const stored = await judgments.find(key);
     if (stored !== null) return { judgment: stored, edges: [], rejections: [], costUsd: 0, isNew: false };
-    const result = await judge.judge({
-      text: chunk.window,
-      instructions: chunkKindPromptOf(),
-      responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+    const result = await retryOnEmptyChoicesOf({
+      attempt: () =>
+        judge.judge({
+          text: chunk.window,
+          instructions: chunkKindPromptOf(),
+          responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+        }),
     });
     if (isEdgeExtractionFailure(result)) return result;
     return {
@@ -123,11 +127,14 @@ export async function judgeSourceChunksOf({
   };
 
   const extractWindow = async ({ window, depth }: { window: string; depth: number }): Promise<ScreenedWindow | EdgeExtractionFailure> => {
-    const result = await extractor.extract({
-      text: window,
-      language,
-      instructions: chunkEdgePromptOf(),
-      responseSchema: CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+    const result = await retryOnEmptyChoicesOf({
+      attempt: () =>
+        extractor.extract({
+          text: window,
+          language,
+          instructions: chunkEdgePromptOf(),
+          responseSchema: CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+        }),
     });
     if (!isEdgeExtractionFailure(result)) {
       const screened = screenedEdgesOf({ edges: result.edges, window });

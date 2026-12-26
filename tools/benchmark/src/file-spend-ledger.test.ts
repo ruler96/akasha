@@ -12,6 +12,9 @@ import {
   type Verifier,
 } from '@akasha/core';
 import { fileSpendLedgerOf } from './file-spend-ledger';
+import { benchmarkFileSystemPortsOf } from './benchmark-wiring';
+
+const { fileSystem } = benchmarkFileSystemPortsOf();
 
 const PROVIDER = 'gateway';
 const OWNER_TIME_ZONE = 'America/Sao_Paulo';
@@ -28,7 +31,7 @@ function temporaryPath(): string {
 describe('fileSpendLedgerOf', () => {
   it('keeps one cumulative total across days and reads the spend file as before', async () => {
     const path = temporaryPath();
-    const ledger = fileSpendLedgerOf({ path });
+    const ledger = fileSpendLedgerOf({ fileSystem, path });
     await ledger.record({
       provider: PROVIDER,
       day: localDayOf({ milliseconds: FIRST_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }),
@@ -49,7 +52,7 @@ describe('fileSpendLedgerOf', () => {
   });
 
   it('refuses on a later day once the cumulative total reaches the cap', async () => {
-    const ledger = fileSpendLedgerOf({ path: temporaryPath() });
+    const ledger = fileSpendLedgerOf({ fileSystem, path: temporaryPath() });
     const verifier: Verifier = {
       verify: async () => ({
         status: VerificationVerdictStatus.Decided,
@@ -87,7 +90,7 @@ describe('fileSpendLedgerOf', () => {
     const path = temporaryPath();
     writeFileSync(path, '{"spentUsd":"x"}');
     await expect(
-      fileSpendLedgerOf({ path }).spentOn({
+      fileSpendLedgerOf({ fileSystem, path }).spentOn({
         provider: PROVIDER,
         day: localDayOf({ milliseconds: FIRST_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }),
       }),

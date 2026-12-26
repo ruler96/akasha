@@ -1,5 +1,5 @@
-import type { SqlDatabase } from '@akasha/core';
 import { CandidateReason, CandidateStatus, ChunkJudgmentStage, EntityKind, FactStatus, RelationKind, ReviewOrigin } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { RestoreSeedingPort } from '../restore-seeding-port';
 
 const ENTITY_CREATED_AT = '2020-01-01T00:00:00.000Z';

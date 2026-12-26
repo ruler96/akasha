@@ -1,5 +1,5 @@
-import type { SqlDatabase } from '@akasha/core';
 import type { NotImportedTestPort } from '../not-imported-test-port';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import { countOf } from './sql-count';
 
 export function sqlNotImportedTestOf({ database }: { database: SqlDatabase }): NotImportedTestPort {

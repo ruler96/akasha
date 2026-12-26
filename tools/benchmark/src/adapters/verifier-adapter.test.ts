@@ -13,9 +13,13 @@ import { BudgetExhaustedError, loadBudget } from '../budget';
 import { ModelOrigin, BenchmarkModel } from '../constants';
 import { loadGold } from '../input';
 import { formatVerifierComparison, verifierRowName, loadModelGatewayRows, runVerifierBenchmark } from '../verifier-benchmark';
+import { VERIFIER_STRATEGY_NAME } from './verifier-adapter';
 
 import { required } from '../required';
 import type { BenchmarkRow } from '../types/model-benchmark.types';
+import { nodeFileSystemOf } from './node-file-system-adapter';
+
+const fileSystem = nodeFileSystemOf();
 
 const COST_PER_RESPONSE_USD = 0.00004;
 const DECIDED: VerificationDecision = { domains: [], sensitivity: Sensitivity.Public, injection: false, commitment: false };
@@ -35,7 +39,7 @@ function answerCallerWith({ complete, texts }: { complete: boolean; texts: strin
 }
 
 function temporaryBudget({ limitUsd }: { limitUsd: number }) {
-  return loadBudget({ path: join(mkdtempSync(join(tmpdir(), 'verifier-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
+  return loadBudget({ fileSystem, path: join(mkdtempSync(join(tmpdir(), 'verifier-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
 }
 
 function row({ name, domainsF1 }: { name: string; domainsF1: number }): BenchmarkRow {
@@ -60,7 +64,7 @@ function row({ name, domainsF1 }: { name: string; domainsF1: number }): Benchmar
 }
 
 describe('runVerifierBenchmark', () => {
-  const golds = loadGold().slice(0, 3);
+  const golds = loadGold({ fileSystem }).slice(0, 3);
 
   it('makes one request per item and sums the actual cost of the responses', async () => {
     const texts: string[] = [];
@@ -68,11 +72,12 @@ describe('runVerifierBenchmark', () => {
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.Portuguese,
+      strategyName: VERIFIER_STRATEGY_NAME,
       budget,
       verifier: answerCallerWith({ complete: true, texts }),
     });
     expect(texts).toEqual(golds.map((gold) => required({ value: gold, name: 'gold' }).groundTruthText));
-    expect(run.row.name).toBe(verifierRowName({ language: VerificationLanguage.Portuguese }));
+    expect(run.row.name).toBe(verifierRowName({ language: VerificationLanguage.Portuguese, strategyName: VERIFIER_STRATEGY_NAME }));
     expect(run.row.origin).toBe(ModelOrigin.Hybrid);
     expect(run.row.invalidJson).toBe(0);
     expect(run.row.totalCostUsd).toBeCloseTo(COST_PER_RESPONSE_USD * golds.length, 10);
@@ -85,6 +90,7 @@ describe('runVerifierBenchmark', () => {
     const run = await runVerifierBenchmark({
       golds,
       language: VerificationLanguage.English,
+      strategyName: VERIFIER_STRATEGY_NAME,
       budget: temporaryBudget({ limitUsd: 1 }),
       verifier: answerCallerWith({ complete: false, texts: [] }),
     });
@@ -98,6 +104,7 @@ describe('runVerifierBenchmark', () => {
       runVerifierBenchmark({
         golds,
         language: VerificationLanguage.Portuguese,
+        strategyName: VERIFIER_STRATEGY_NAME,
         budget: temporaryBudget({ limitUsd: 1e-9 }),
         verifier: answerCallerWith({ complete: true, texts }),
       }),
@@ -115,7 +122,7 @@ describe('comparison', () => {
         rows: [row({ name: BenchmarkModel.GlmFlash, domainsF1: 0.836 }), row({ name: BenchmarkModel.GptNano, domainsF1: 0.1 })],
       }),
     );
-    const rows = loadModelGatewayRows({ path, names: [BenchmarkModel.GlmFlash] });
+    const rows = loadModelGatewayRows({ fileSystem, path, names: [BenchmarkModel.GlmFlash] });
     expect(rows.map((item) => item.name)).toEqual([BenchmarkModel.GlmFlash]);
     const table = formatVerifierComparison({ rows });
     expect(table.split('\n')).toHaveLength(3);
