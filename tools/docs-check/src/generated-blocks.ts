@@ -45,7 +45,7 @@ const LIMIT_ROWS: LimitRow[] = [
 
 function processorLineOf({ processor }: { processor: ExternalProcessor }): string {
   const disclosure = EXTERNAL_PROCESSOR_DISCLOSURES[processor];
-  return `- **${processor}** (${disclosure.where}): receives ${disclosure.receives}; ${disclosure.when}.`;
+  return `- **${disclosure.name}** (${disclosure.where}): receives ${disclosure.receives}; ${disclosure.when}.`;
 }
 
 function limitRowOf({ row }: { row: LimitRow }): [string, string] {

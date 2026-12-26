@@ -1,4 +1,27 @@
+import {
+  completionChunkEdgeExtractorOf,
+  completionChunkKindJudgeOf,
+  completionEdgeExtractorOf,
+  type ChunkEdgeExtractor,
+  type ChunkKindJudge,
+  type EdgeExtractor,
+} from '@akasha/core';
+import { openRouterEdgeCompletionOf } from '../../src/adapters/openrouter-edge-extractor-adapter';
 import { OpenRouterFinishReason } from '../../src/adapters/openrouter-enums';
+
+type OpenRouterConnection = { apiKey: string; baseUrl: string; fetcher?: typeof fetch };
+
+export function edgeExtractorOver({ apiKey, baseUrl, fetcher }: OpenRouterConnection): EdgeExtractor {
+  return completionEdgeExtractorOf({ completion: openRouterEdgeCompletionOf({ apiKey, baseUrl, fetcher }) });
+}
+
+export function chunkEdgeExtractorOver({ apiKey, baseUrl, fetcher }: OpenRouterConnection): ChunkEdgeExtractor {
+  return completionChunkEdgeExtractorOf({ completion: openRouterEdgeCompletionOf({ apiKey, baseUrl, fetcher }) });
+}
+
+export function chunkKindJudgeOver({ apiKey, baseUrl, fetcher }: OpenRouterConnection): ChunkKindJudge {
+  return completionChunkKindJudgeOf({ completion: openRouterEdgeCompletionOf({ apiKey, baseUrl, fetcher }) });
+}
 
 export const OPENROUTER_TEST_BASE_URL = 'https://openrouter.test/api/v1';
 export const OPENROUTER_TEST_API_KEY = 'fake-key-for-tests';
