@@ -8,7 +8,7 @@ import { deleteKeychainItems, hasKeychainItem, loginWithCli, newKeychainService,
 import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { migrateDatabase, AiMode, startServer } from './server';
-import type { RunningServerHandle } from './types/server.types';
+import type { RunningServer } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -17,7 +17,7 @@ const WHOAMI_RUNS = 2;
 
 let directory: string;
 let keychainService: string;
-let server: RunningServerHandle;
+let server: RunningServer;
 let browser: SignedInBrowser;
 
 beforeAll(async () => {

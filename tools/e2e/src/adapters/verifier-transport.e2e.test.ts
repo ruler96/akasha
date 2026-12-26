@@ -24,7 +24,7 @@ import type { Connection } from '../types/oauth.types';
 import { startVerifierStub } from '../verifier-stub';
 import type { VerifierStub } from '../types/verifier-stub.types';
 import { migrateDatabase, AiMode, startServer } from '../server';
-import type { RunningServerHandle } from '../types/server.types';
+import type { RunningServer } from '../types/server.types';
 
 const STUB_KEY = 'e2e-stub-key';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -40,7 +40,7 @@ type Remembered = { sourceId: string; divergences: string[] };
 type VerifyOutcome = { verified: number; unavailable: number };
 
 let directory: string;
-let server: RunningServerHandle;
+let server: RunningServer;
 let stub: VerifierStub;
 let browser: SignedInBrowser;
 let owner: Connection;

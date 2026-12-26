@@ -1,4 +1,4 @@
-import type { PortSource, PortEntry } from './types/ports.types';
+import type { PortSource, Port } from './types/ports.types';
 
 const CORE_SOURCE_PREFIX = 'libs/core/src/';
 const TYPE_EXPORT_PREFIX = 'export type ';
@@ -22,7 +22,7 @@ function isImplementedIn({ name, sources }: { name: string; sources: PortSource[
   return sources.some(({ text }) => pattern.test(text));
 }
 
-export function portsOf({ sources }: { sources: PortSource[] }): PortEntry[] {
+export function portsOf({ sources }: { sources: PortSource[] }): Port[] {
   return sources
     .filter(({ file }) => file.startsWith(CORE_SOURCE_PREFIX))
     .flatMap(({ file, text }) =>
@@ -32,7 +32,7 @@ export function portsOf({ sources }: { sources: PortSource[] }): PortEntry[] {
     );
 }
 
-export function portRowsOf({ text }: { text: string }): PortEntry[] {
+export function portRowsOf({ text }: { text: string }): Port[] {
   const lines = text.split('\n');
   const headingIndex = lines.indexOf(PORT_SECTION_HEADING);
   if (headingIndex === -1) throw new Error('Decision record has no Ports section');

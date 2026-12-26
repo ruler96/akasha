@@ -4,7 +4,7 @@ import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN, VERIFIER_BYTES } from './constants';
 import { migrateDatabase, AiMode, startServer } from './server';
-import type { RunningServerHandle } from './types/server.types';
+import type { RunningServer } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -16,7 +16,7 @@ const CONFIRMATION_FIELD = 'name="confirmedHost"';
 const JSON_HEADERS = { 'content-type': 'application/json' };
 
 let directory: string;
-let server: RunningServerHandle;
+let server: RunningServer;
 
 async function registerUntrustedClient(): Promise<string> {
   const response = await fetch(`${SERVER_ORIGIN}${REGISTER_ROUTE}`, {

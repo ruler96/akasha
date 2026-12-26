@@ -21,7 +21,7 @@ import type { NotImportedItem } from './types/watch-not-imported.types';
 import { importWatchedFilesOf } from './watch-import';
 import { runWatchCycleOf } from './watch-cycle';
 import { saveWatchStore } from './watch-store';
-import type { WatchState } from './types/watch-store.types';
+import type { WatchStore } from './types/watch-store.types';
 import { isIdentifiedFile } from './watch-changes';
 import type { WatchedFile } from './types/watch-changes.types';
 import { outputTemplateOf, OutputTextKey } from '@akasha/core';
@@ -29,7 +29,7 @@ import { writeReportOf } from './report-output';
 import { CommandFailure, errorTextOf } from './command-failure';
 import type { WatchCycleOutcome } from './types/watch-run.types';
 
-export function addWatchFolderOf({ store, folder, box }: { store: WatchState; folder: string; box: string }): WatchState {
+export function addWatchFolderOf({ store, folder, box }: { store: WatchStore; folder: string; box: string }): WatchStore {
   const existing = store.folders.find((watched) => watched.folder === folder);
   if (existing !== undefined && existing.box !== box) {
     throw new CommandFailure({ key: OutputTextKey.WatchAlreadyWatched, values: { folder, box: existing.box } });
@@ -38,7 +38,7 @@ export function addWatchFolderOf({ store, folder, box }: { store: WatchState; fo
   return { ...store, folders: [...store.folders, { folder, box }] };
 }
 
-export function watchStatusLinesOf({ store, locale }: { store: WatchState; locale: string }): string[] {
+export function watchStatusLinesOf({ store, locale }: { store: WatchStore; locale: string }): string[] {
   const folderLines = store.folders.map(({ folder, box }) => {
     const seen = store.seen[folder];
     const seenCount = seen === undefined ? 0 : Object.keys(seen).length;
@@ -60,7 +60,7 @@ export async function watchCycleOfAll({
   locale,
 }: {
   fileSystem: FileSystem;
-  store: WatchState;
+  store: WatchStore;
   storePath: string;
   importFiles: ImportFiles;
   recordItems: RecordItems;
@@ -89,7 +89,7 @@ async function recordPendingOf({
   locale,
 }: {
   fileSystem: FileSystem;
-  store: WatchState;
+  store: WatchStore;
   storePath: string;
   recordItems: RecordItems;
   locale: string;

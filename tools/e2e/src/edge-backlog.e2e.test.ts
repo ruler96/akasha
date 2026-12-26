@@ -25,7 +25,7 @@ import { contentOfCall } from './mcp-client';
 import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { AiMode, migrateDatabase, startServer } from './server';
-import type { RunningServerHandle } from './types/server.types';
+import type { RunningServer } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -68,7 +68,7 @@ type BacklogOutcome = {
 };
 
 let directory: string;
-let server: RunningServerHandle;
+let server: RunningServer;
 let browser: SignedInBrowser;
 let owner: Connection;
 

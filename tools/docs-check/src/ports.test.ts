@@ -4,7 +4,7 @@ import { SymlinkPolicy } from '@akasha/core';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { REPOSITORY_ROOT } from './constants';
 import { portRowsOf, portsOf } from './ports';
-import type { PortEntry, PortSource } from './types/ports.types';
+import type { Port, PortSource } from './types/ports.types';
 
 const CORE_SOURCE_DIRECTORY = join(REPOSITORY_ROOT, 'libs/core/src');
 const SERVER_ADAPTER_DIRECTORY = join(REPOSITORY_ROOT, 'apps/server/src/adapters');
@@ -49,7 +49,7 @@ async function portSourcesOf(): Promise<PortSource[]> {
   ];
 }
 
-function byNameOf(first: PortEntry, second: PortEntry): number {
+function byNameOf(first: Port, second: Port): number {
   return first.name.localeCompare(second.name);
 }
 

@@ -24,6 +24,18 @@
     "count": 1
   },
   {
+    "file": "apps/media-container/e2e/types/tool-limits-probe-run.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "apps/media-container/src/types/preparation-machine.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "apps/server/e2e/media-fixtures.ts",
     "rule": "tooling-infra",
     "owner": "R",
@@ -48,6 +60,30 @@
     "count": 2
   },
   {
+    "file": "apps/server/e2e/types/rows-route.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "apps/server/e2e/types/scenarios.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "apps/server/scripts/types/script-ports.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 8
+  },
+  {
+    "file": "apps/server/scripts/types/token-local-command.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
     "file": "apps/server/src/adapters/account-capability.ts",
     "rule": "adapter-core-import",
     "owner": "T",
@@ -60,6 +96,66 @@
     "count": 3
   },
   {
+    "file": "apps/server/src/adapters/types/timing-safe-comparer-adapter.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/types/application.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 3
+  },
+  {
+    "file": "apps/server/src/types/brain-core.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 2
+  },
+  {
+    "file": "apps/server/src/types/brain-dependencies.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/types/brain-recovery.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 2
+  },
+  {
+    "file": "apps/server/src/types/chunk-edge-runner.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 4
+  },
+  {
+    "file": "apps/server/src/types/context.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/types/media-preparation-core.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 2
+  },
+  {
+    "file": "apps/server/src/types/server-environment.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/types/server-stores.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 2
+  },
+  {
     "file": "libs/client/src/adapters/answer-status.ts",
     "rule": "adapter-core-import",
     "owner": "P",
@@ -69,6 +165,48 @@
     "file": "libs/client/src/adapters/brain-connection-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/core/src/types/brain-inventory.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "libs/core/src/types/file-session-lock.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 2
+  },
+  {
+    "file": "libs/core/src/types/intake-duplicates.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "libs/core/src/types/loopback-listener.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 2
+  },
+  {
+    "file": "libs/core/src/types/media-transfer-policy.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "libs/core/src/types/retry-ports.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "libs/core/src/types/unit-of-work.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
     "count": 2
   },
   {
@@ -110,6 +248,18 @@
   {
     "file": "libs/media-preparer/src/adapters/media-toolbox.ts",
     "rule": "adapter-contract-import",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/media-preparer/src/types/rendition-plan.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "P",
+    "count": 1
+  },
+  {
+    "file": "libs/store-sqlite/src/types/brain-schema.types.ts",
+    "rule": "port-in-types-file",
     "owner": "P",
     "count": 1
   },
@@ -190,6 +340,36 @@
     "rule": "adapter-core-import",
     "owner": "N",
     "count": 2
+  },
+  {
+    "file": "tools/cli/src/types/account-commands.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/types/command-dispatch.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/types/progress.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/types/run-matrix.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/types/scenario-checks.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
   },
   {
     "file": "tools/cli/src/watch-launchd.test.ts",
@@ -294,6 +474,24 @@
     "count": 1
   },
   {
+    "file": "tools/e2e/src/types/model-stub.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/types/server.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/types/verifier-stub.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/e2e/src/verifier-stub.ts",
     "rule": "tooling-infra",
     "owner": "N",
@@ -304,5 +502,35 @@
     "rule": "adapter-core-import",
     "owner": "N",
     "count": 2
+  },
+  {
+    "file": "tools/recall-eval/src/types/commands.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/types/fake-mcp.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/types/search-runner.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/types/strategies.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/types/token-source.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
   }
 ]

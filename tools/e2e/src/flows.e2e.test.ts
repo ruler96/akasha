@@ -23,7 +23,7 @@ import { callTool, contentOfCall } from './mcp-client';
 import { connect, refresh } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { migrateDatabase, AiMode, startServer } from './server';
-import type { RunningServerHandle } from './types/server.types';
+import type { RunningServer } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -40,7 +40,7 @@ type ApprovalRequired = { state: string; approval_url: string; boxes_needing_app
 type Remembered = { sourceId: string };
 
 let directory: string;
-let server: RunningServerHandle;
+let server: RunningServer;
 let browser: SignedInBrowser;
 let owner: Connection;
 let careerSourceId: string;

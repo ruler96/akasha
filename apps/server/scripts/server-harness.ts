@@ -1,4 +1,4 @@
-import { type DevServerHandle, type ServerScriptPorts } from './types/script-ports.types';
+import { type DevServer, type ServerScriptPorts } from './types/script-ports.types';
 import { join } from 'node:path';
 import { RESOURCE_ROUTE } from '../src/constants';
 import type { ExecFailure } from './types/server-harness.types';
@@ -112,7 +112,7 @@ export async function stopServerOf({
   timeoutMilliseconds,
 }: {
   ports: ServerScriptPorts;
-  server: DevServerHandle;
+  server: DevServer;
   origin: string;
   timeoutMilliseconds: number | undefined;
 }): Promise<void> {

@@ -1,3 +1,3 @@
-import type { WatchState } from './watch-store.types';
+import type { WatchStore } from './watch-store.types';
 
-export type WatchCycleOutcome = { store: WatchState; recordFailure: string | null };
+export type WatchCycleOutcome = { store: WatchStore; recordFailure: string | null };

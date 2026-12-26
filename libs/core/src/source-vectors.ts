@@ -29,7 +29,7 @@ import type { OwnerTimeZone } from './owner-time-zone-port';
 import { SpendCapReachedError } from './spend-ledger';
 import type { EmbeddedChunkVector, EmbeddingBackfill, UnembeddedSource } from './embedding-backfill-port';
 import type { IndexedChunk, VectorIndex } from './vector-index-port';
-import type { ChunkToPersist, ClockDeadline, EmbeddedChunk } from './types/source-vectors.types';
+import type { ChunkToStore, ClockDeadline, EmbeddedChunk } from './types/source-vectors.types';
 
 class EmbeddingFailedError extends Error {}
 
@@ -237,7 +237,7 @@ function fullTextOf({ text }: { text: string | null }): string {
   return text;
 }
 
-async function chunksOf({ embeddings, source }: { embeddings: EmbeddingBackfill; source: UnembeddedSource }): Promise<ChunkToPersist[]> {
+async function chunksOf({ embeddings, source }: { embeddings: EmbeddingBackfill; source: UnembeddedSource }): Promise<ChunkToStore[]> {
   const fullText = fullTextOf({ text: await embeddings.sourceText({ sourceId: source.sourceId }) });
   const texts = chunkText({ text: `${source.title}\n${fullText}` });
   return texts.map((text, chunkIndex) => ({ source, chunkIndex, text }));
@@ -300,7 +300,7 @@ async function embedBatch({
   embedder,
   pause,
 }: {
-  batch: ChunkToPersist[];
+  batch: ChunkToStore[];
   embedder: Embedder;
   pause: Pause;
 }): Promise<EmbeddedChunk[]> {
@@ -318,7 +318,7 @@ async function embedSourceChunks({
   embedder,
   pause,
 }: {
-  chunks: ChunkToPersist[];
+  chunks: ChunkToStore[];
   embedder: Embedder;
   pause: Pause;
 }): Promise<EmbeddedChunk[]> {

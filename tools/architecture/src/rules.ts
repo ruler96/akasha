@@ -2472,20 +2472,39 @@ export function duplicateTypeNameViolationsOf({
     .map(() => ({ file, rule: Rule.DuplicateTypeName, detail: DUPLICATE_TYPE_NAME_DETAIL }));
 }
 
-const PORT_TYPE_NAME_PATTERN = /(Port|Store|Server|Gateway)$/;
 const PORT_IN_TYPES_FILE_DETAIL = 'a port is declared in its own *-port.ts file next to its consumer, not in a types file';
 
 export function portInTypesFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file) || !file.endsWith(TYPES_FILE_SUFFIX)) return [];
   return sourceOf({ file, text })
     .statements.filter((statement) => isExportedStatement({ statement }) && isTypeDeclaration({ statement }))
-    .filter((statement) => isPortNamed({ statement }))
+    .filter((statement) => hasFunctionMember({ statement }))
     .map(() => ({ file, rule: Rule.PortInTypesFile, detail: PORT_IN_TYPES_FILE_DETAIL }));
 }
 
-function isPortNamed({ statement }: { statement: ts.Statement }): boolean {
-  const name = declaredNameOf({ statement });
-  return name !== null && PORT_TYPE_NAME_PATTERN.test(name);
+function hasFunctionMember({ statement }: { statement: ts.Statement }): boolean {
+  if (ts.isInterfaceDeclaration(statement)) return statement.members.some((member) => isFunctionMember({ member }));
+  if (!ts.isTypeAliasDeclaration(statement)) return false;
+  return typeLiteralsOf({ node: statement.type }).some((literal) => literal.members.some((member) => isFunctionMember({ member })));
+}
+
+function typeLiteralsOf({ node }: { node: ts.TypeNode }): ts.TypeLiteralNode[] {
+  if (ts.isTypeLiteralNode(node)) return [node];
+  if (ts.isParenthesizedTypeNode(node)) return typeLiteralsOf({ node: node.type });
+  if (ts.isIntersectionTypeNode(node) || ts.isUnionTypeNode(node)) return node.types.flatMap((member) => typeLiteralsOf({ node: member }));
+  return [];
+}
+
+function isFunctionMember({ member }: { member: ts.TypeElement }): boolean {
+  if (ts.isMethodSignature(member)) return true;
+  return ts.isPropertySignature(member) && member.type !== undefined && isFunctionTypeNode({ node: member.type });
+}
+
+function isFunctionTypeNode({ node }: { node: ts.TypeNode }): boolean {
+  if (ts.isFunctionTypeNode(node)) return true;
+  if (ts.isParenthesizedTypeNode(node)) return isFunctionTypeNode({ node: node.type });
+  if (ts.isUnionTypeNode(node)) return node.types.some((member) => isFunctionTypeNode({ node: member }));
+  return false;
 }
 
 const RECORD_TYPE_NAME = 'Record';

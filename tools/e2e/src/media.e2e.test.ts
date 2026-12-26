@@ -12,7 +12,7 @@ import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { e2ePortsOf } from './e2e-ports';
 import { migrateDatabase, AiMode, startServer } from './server';
-import type { RunningServerHandle } from './types/server.types';
+import type { RunningServer } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -27,7 +27,7 @@ const HTTP_STATUS_LINE = /^HTTP\/1\.1 (\d{3})/;
 const HTTP_LINE_BREAK = '\r\n';
 
 let directory: string;
-let server: RunningServerHandle;
+let server: RunningServer;
 let browser: SignedInBrowser;
 let owner: Connection;
 let ownerId: string;

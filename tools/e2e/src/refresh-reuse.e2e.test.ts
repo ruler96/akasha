@@ -9,14 +9,14 @@ import { createInvite } from './invite';
 import { connect, presentRefreshToken, refresh } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { migrateDatabase, AiMode, startServer } from './server';
-import type { RunningServerHandle } from './types/server.types';
+import type { RunningServer } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
 const INVALID_GRANT = 'invalid_grant';
 
 let directory: string;
-let server: RunningServerHandle;
+let server: RunningServer;
 let browser: SignedInBrowser;
 let owner: Connection;
 

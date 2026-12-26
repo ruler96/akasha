@@ -1,4 +1,4 @@
-import type { RunningServerHandle } from './types/server.types';
+import type { RunningServer } from './types/server.types';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { openSync } from 'node:fs';
 import { join } from 'node:path';
@@ -80,7 +80,7 @@ export async function startServer({
   directory: string;
   variables?: Record<string, string>;
   ai: AiMode;
-}): Promise<RunningServerHandle> {
+}): Promise<RunningServer> {
   if (await isAnswering()) throw new Error(`Port ${SERVER_PORT} already has a server; stop it or free the port`);
   const logPath = join(directory, SERVER_LOG_FILE);
   const log = openSync(logPath, 'a');
@@ -103,7 +103,7 @@ export async function startServer({
     ],
     { cwd: SERVER_DIRECTORY, env: wranglerEnvironment({ directory }), detached: true, stdio: ['ignore', log, log] },
   );
-  const server: RunningServerHandle = { stop: () => stopGroup({ child }), logPath };
+  const server: RunningServer = { stop: () => stopGroup({ child }), logPath };
   try {
     await vi.waitFor(
       async () => {
