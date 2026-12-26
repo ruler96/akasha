@@ -5,6 +5,9 @@ import { type MediaAlarmDependencies } from '../../src/types/brain-dependencies.
 import { brainDependenciesOf } from '../../src/index';
 import { HASHING_EMBEDDER } from '../hashing-embedder';
 
+export * from '../../src/index';
+export { default } from '../../src/index';
+
 let armedDependencies: MediaAlarmDependencies | null = null;
 let armedSourceEmbedder: Embedder = HASHING_EMBEDDER;
 let armedJevVerifier: Verifier | null = null;

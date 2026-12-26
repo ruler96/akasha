@@ -19,7 +19,7 @@ import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { createOwner, type TestOwner } from './owners';
-import { armMediaAlarm, armSourceEmbedder } from './worker-entry';
+import { armMediaAlarm, armSourceEmbedder } from './adapters/worker-entry';
 import { mediaKeyOf } from '../src/media-key';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
