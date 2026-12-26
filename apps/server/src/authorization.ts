@@ -1,6 +1,7 @@
 import {
   AgentRole,
   OAuthPortError,
+  OVERWRITABLE_LOCALE_SOURCES,
   outputTextOf,
   OutputTextKey,
   roleDescription,
@@ -9,13 +10,14 @@ import {
   type OAuthAuthRequest,
   type OAuthProviderPort,
   type Random,
+  type RecordDigestPort,
+  instantOf,
 } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
 
 import { requestLocaleOf } from './request-locale';
-import { instantOf } from './time';
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
 import { authenticationResponseSchema, browserLocaleSchema } from './passkey-schemas';
@@ -23,10 +25,10 @@ import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmati
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { sha256Hex } from './sha256-hex';
 import { type TokenProps } from './types/token-props.types';
 import { type ServerPorts } from './types/server-ports.types';
 import { utf8OfBase64Url } from './base64-url';
+import type { AuthorizationContext } from './types/authorization.types';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
@@ -49,15 +51,6 @@ const UNKNOWN_HOST_WARNING =
   'This app is not on the list of known AI apps. Check that you started this from your own app before you confirm.';
 const LOOPBACK_WARNING = 'This address is an app on this device. Any program on this device could be listening there.';
 
-type AuthorizationContext = {
-  request: Request;
-  ports: ServerPorts;
-  oauth: OAuthProviderPort;
-  authRequest: OAuthAuthRequest;
-  clock: Clock;
-  random: Random;
-};
-
 function isValidRequest({ request, resource }: { request: OAuthAuthRequest; resource: string }): boolean {
   return request.codeChallenge !== undefined && request.codeChallengeMethod === CodeChallengeMethod.S256 && request.resource === resource;
 }
@@ -76,13 +69,15 @@ function bindingOf({
   authRequest,
   role,
   confirmedHost,
+  digest,
 }: {
   authRequest: OAuthAuthRequest;
   role: AgentRole;
   confirmedHost: string | undefined;
+  digest: RecordDigestPort;
 }): Promise<string> {
   const { clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope } = authRequest;
-  return sha256Hex({
+  return digest.digestOf({
     text: JSON.stringify([clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope, role, confirmedHost]),
   });
 }
@@ -150,7 +145,7 @@ ${hostConfirmation}
   });
 }
 
-async function respondWithOptions({ request, ports, oauth, authRequest, clock }: AuthorizationContext): Promise<Response> {
+async function respondWithOptions({ request, ports, oauth, authRequest, clock, digest }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const isConfirmed = await isRedirectConfirmed({
@@ -166,7 +161,7 @@ async function respondWithOptions({ request, ports, oauth, authRequest, clock }:
     challenge: options.challenge,
     details: {
       kind: ChallengeKind.Authentication,
-      binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
+      binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost, digest }),
       ownerId: null,
       displayName: null,
     },
@@ -176,7 +171,7 @@ async function respondWithOptions({ request, ports, oauth, authRequest, clock }:
 }
 
 // NB ADR 0007: the sign-in challenge is single use and bound to this exact authorization request, the chosen role and the typed redirect host, so an assertion for one request, role or host cannot complete another.
-async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: AuthorizationContext): Promise<Response> {
+async function respondWithSignIn({ request, ports, oauth, authRequest, clock, digest }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: SIGN_IN_BODY_SCHEMA });
   if (body === null) return refusal();
   const isConfirmed = await isRedirectConfirmed({
@@ -192,7 +187,7 @@ async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: 
     store: ports.stores.challenges,
     challenge,
     kind: ChallengeKind.Authentication,
-    binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
+    binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost, digest }),
     clock,
   });
   if (record === null) return refusal();
@@ -219,6 +214,7 @@ async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: 
   await ports.stores.directory.refreshUserLocale({
     ownerId: passkey.ownerId,
     userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+    overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
   });
   const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId, signedInAt };
   const { redirectTo } = await oauth.completeAuthorization({
@@ -259,6 +255,7 @@ export async function handleAuthorization({
   resource,
   clock,
   random,
+  digest,
 }: {
   request: Request;
   ports: ServerPorts;
@@ -266,12 +263,13 @@ export async function handleAuthorization({
   resource: string;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
 }): Promise<Response> {
   const rejection = await admitRequest({ request, ports });
   if (rejection !== null) return rejection;
   try {
     const authRequest = await oauth.parseAuthRequest({ request: parsableRequestOf({ request }) });
-    return await respondToRequest({ request, ports, oauth, authRequest, resource, clock, random });
+    return await respondToRequest({ request, ports, oauth, authRequest, resource, clock, random, digest });
   } catch (error) {
     if (!(error instanceof OAuthPortError)) throw error;
     if (error.redirectTo !== null) return Response.redirect(error.redirectTo, HttpStatus.Redirect);

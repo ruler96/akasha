@@ -1,10 +1,9 @@
-import { AuditedTable, boxScopeOf, FactStatus, ReviewOrigin, Tool, type Domain, type Sensitivity } from '@akasha/core';
+import { AuditedTable, boxScopeOf, FactStatus, ReviewOrigin, Tool, type Domain, type Sensitivity, instantOf } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
-import { instantOf } from './time';
 
 const IDENTITY_LINKED_DETAIL = 'identity linked';
 const SAME_ENTITY_MESSAGE = 'Choose two different entities';
@@ -15,11 +14,11 @@ const ONLY_PROPOSED_MESSAGE = 'Only proposed or automatically accepted relations
 
 type OwnerRelationshipToolsContext = Pick<
   RoleContext,
-  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphReadModel' | 'graphRepository' | 'scope' | 'unitOfWork'
+  'auditLog' | 'clock' | 'entityRepository' | 'graphReadModel' | 'graphRepository' | 'scope' | 'unitOfWork'
 >;
 
 export function registerOwnerRelationshipTools({ server, context }: { server: ToolServer; context: OwnerRelationshipToolsContext }): void {
-  const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
+  const { scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(

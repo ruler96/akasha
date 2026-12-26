@@ -1,4 +1,4 @@
-import { AuditedTable, factIndexText, FactStatus, invalidateChunkCache, Tool } from '@akasha/core';
+import { AuditedTable, factIndexText, FactStatus, invalidateChunkCache, Tool, boxScopeOf, instantOf } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -6,7 +6,6 @@ import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
 import { type RoleContext } from './types/context.types';
 import { simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
-import { instantOf } from './time';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
@@ -14,7 +13,6 @@ type OwnerDataToolsContext = Pick<
   RoleContext,
   | 'auditLog'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'entityRepository'
   | 'graphRepository'
@@ -26,18 +24,7 @@ type OwnerDataToolsContext = Pick<
 >;
 
 export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: OwnerDataToolsContext }): void {
-  const {
-    database,
-    scope,
-    vectorCache,
-    roleReadModel,
-    auditLog,
-    edgeJobs,
-    entityRepository,
-    graphRepository,
-    splitRepository,
-    unitOfWork,
-  } = context;
+  const { scope, vectorCache, roleReadModel, auditLog, edgeJobs, entityRepository, graphRepository, splitRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -48,7 +35,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ sourceId }) => {
-      const source = await roleReadModel.source({ scope, sourceId });
+      const source = await roleReadModel.source({ boxScope: boxScopeOf({ scope }), sourceId });
       if (source === null) throw new Error('Source not found in this scope');
       const descendantIds = await splitRepository.descendantIds({ sourceId });
       const forgottenIds = [...descendantIds.reverse(), sourceId];
@@ -88,7 +75,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, newObject, validFrom }) => {
-      const fact = await roleReadModel.fact({ scope, factId });
+      const fact = await roleReadModel.fact({ boxScope: boxScopeOf({ scope }), factId });
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Accepted || fact.validTo !== null || fact.supersededBy !== null) {
         throw new Error('Only accepted, current facts can be corrected');
@@ -142,7 +129,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, verdict }) => {
-      const fact = await roleReadModel.fact({ scope, factId });
+      const fact = await roleReadModel.fact({ boxScope: boxScopeOf({ scope }), factId });
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Proposed) throw new Error('Only proposed facts can be reviewed');
       await unitOfWork.commit({

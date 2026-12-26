@@ -1,20 +1,8 @@
 import { createHash } from 'node:crypto';
-import {
-  AgentRole,
-  DATABASE_FALSE,
-  Domain,
-  MediaType,
-  segmentsOf,
-  Sensitivity,
-  Tool,
-  type SqlDatabase,
-  type SqlStatement,
-  type WriteOperation,
-} from '@akasha/core';
-import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
+import { AgentRole, Domain, MediaType, segmentsOf, Sensitivity, Tool, type IntakeRepository, type WriteOperation } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BRIEF_MAX_CHARACTERS, BRIEF_RECENT_SOURCES_LIMIT } from '../src/harness-constants';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, toolContent } from './client';
 import { primaryOwner } from './owners';
 
@@ -33,10 +21,18 @@ const SEED_MODEL = 'seed';
 const BATCH_SLUG_PREFIX = 'work-batch-';
 const LONG_TIMEOUT_MS = 120_000;
 
-function sourceOperationOf({ database, boxId, index }: { database: SqlDatabase; boxId: number; index: number }): WriteOperation {
+function sourceOperationOf({
+  intakeRepository,
+  boxId,
+  index,
+}: {
+  intakeRepository: IntakeRepository;
+  boxId: number;
+  index: number;
+}): WriteOperation {
   const text = `Batch note number ${index} in box ${boxId}`;
   const at = new Date(BASE_INSTANT + index * MINUTE_MS).toISOString();
-  return sqlIntakeRepository({ database }).insertOperation({
+  return intakeRepository.insertOperation({
     sourceId: `source-batch-${index}`,
     mediaType: MediaType.Note,
     contentHash: createHash('sha256').update(text).digest('hex'),
@@ -57,33 +53,26 @@ function sourceOperationOf({ database, boxId, index }: { database: SqlDatabase; 
 }
 
 async function seedWideBrain(): Promise<void> {
-  await withBrain({
+  await withBrainPorts({
     owner: primaryOwner(),
-    work: async (database) => {
-      const boxStatements: SqlStatement[] = Array.from({ length: BATCH_BOX_COUNT }, (_, index) => ({
-        sql: 'INSERT INTO boxes (slug, name, description, domain, sensitivity, restricted, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        params: [
-          `${BATCH_SLUG_PREFIX}${String(index).padStart(2, '0')}`,
-          `Batch ${index}`,
-          null,
-          Domain.Work,
-          Sensitivity.Personal,
-          DATABASE_FALSE,
-          new Date(BASE_INSTANT).toISOString(),
-        ],
-      }));
-      await database.transaction(boxStatements);
-      const boxes = await database.all<{ id: number; slug: string }>({
-        sql: 'SELECT id, slug FROM boxes WHERE slug LIKE ? ORDER BY id',
-        params: [`${BATCH_SLUG_PREFIX}%`],
+    work: async ({ repositories, boxInspection }) => {
+      await boxInspection.insertBoxes({
+        boxes: Array.from({ length: BATCH_BOX_COUNT }, (_, index) => ({
+          slug: `${BATCH_SLUG_PREFIX}${String(index).padStart(2, '0')}`,
+          name: `Batch ${index}`,
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          createdAt: new Date(BASE_INSTANT).toISOString(),
+        })),
       });
+      const boxes = await boxInspection.boxIdsBySlugPrefix({ prefix: BATCH_SLUG_PREFIX });
       const sourceOperations = Array.from({ length: BATCH_BOX_COUNT * SOURCES_PER_BOX }, (_, index) => {
         const box = boxes[index % BATCH_BOX_COUNT];
         if (box === undefined) throw new Error('Batch box missing');
-        return sourceOperationOf({ database, boxId: box.id, index });
+        return sourceOperationOf({ intakeRepository: repositories.intakeRepository, boxId: box.id, index });
       });
       for (let start = 0; start < sourceOperations.length; start += CHUNK_OPERATION_COUNT) {
-        await sqlUnitOfWork({ database }).commit({ operations: sourceOperations.slice(start, start + CHUNK_OPERATION_COUNT) });
+        await repositories.unitOfWork.commit({ operations: sourceOperations.slice(start, start + CHUNK_OPERATION_COUNT) });
       }
     },
   });

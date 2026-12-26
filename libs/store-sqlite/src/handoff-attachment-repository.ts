@@ -1,10 +1,4 @@
-import {
-  boxScopeOf,
-  type HandoffAttachmentReadRecord,
-  type HandoffAttachmentRecord,
-  type HandoffAttachmentRepository,
-  type SqlDatabase,
-} from '@akasha/core';
+import { type HandoffAttachmentReadRecord, type HandoffAttachmentRecord, type HandoffAttachmentRepository } from '@akasha/core';
 import {
   deleteHandoffAttachmentsStatements,
   handoffAttachmentReadsStatement,
@@ -16,6 +10,7 @@ import {
   openHandoffAttachmentBytesStatement,
   recordHandoffAttachmentReadStatement,
 } from './handoff-attachment-statements';
+import type { SqlDatabase } from './sql-database-port';
 import { sqlWriteOperation } from './unit-of-work';
 
 const HANDOFF_ATTACHMENT_BYTES_MISSING_MESSAGE = 'Summing the attachment bytes returned no row';
@@ -42,8 +37,8 @@ export function sqlHandoffAttachmentRepository({ database }: { database: SqlData
     deleteOperation: ({ handoffId }) => sqlWriteOperation({ statements: deleteHandoffAttachmentsStatements({ handoffId }) }),
     expiredHandoffIds: async ({ since }) =>
       (await database.all<{ handoffId: number }>(expiredHandoffAttachmentIdsStatement({ since }))).map((row) => row.handoffId),
-    openBytes: async ({ scope, since }) => {
-      const row = await database.first<{ bytes: number }>(openHandoffAttachmentBytesStatement({ boxScope: boxScopeOf({ scope }), since }));
+    openBytes: async ({ boxScope, since }) => {
+      const row = await database.first<{ bytes: number }>(openHandoffAttachmentBytesStatement({ boxScope, since }));
       if (row === null) throw new Error(HANDOFF_ATTACHMENT_BYTES_MISSING_MESSAGE);
       return row.bytes;
     },

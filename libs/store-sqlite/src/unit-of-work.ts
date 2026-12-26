@@ -1,4 +1,6 @@
-import { type SqlDatabase, type SqlStatement, type UnitOfWork, type WriteOperation } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
+import { type UnitOfWork, type WriteOperation } from '@akasha/core';
 
 const UNPLANNED_OPERATION_MESSAGE = 'The SQLite unit of work only commits operations planned by sqlWriteOperation';
 

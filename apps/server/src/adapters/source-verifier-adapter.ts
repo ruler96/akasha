@@ -1,41 +1,42 @@
 import { JEV_SPEND_PROVIDER } from '@akasha/jev-client';
-import { typeSafeVerifierOf } from '@akasha/jev-client/adapters';
-import type { Clock, PaidCallRecorder, Pause, SpendProvider, Verifier } from '@akasha/core';
+import { typeSafeVerificationAttemptOf, typeSafeVerifierCostsOf } from '@akasha/jev-client/adapters';
+import type { Clock, PaidCallRecorder, SpendProvider } from '@akasha/core';
+import type { SourceVerificationAttemptPort, SourceVerifierCostsPort } from '../source-verifier-port';
 
 export function verifierSpendProviderOf(): SpendProvider {
   return JEV_SPEND_PROVIDER;
 }
 
-export function sourceVerifierOf({
+export function sourceVerificationAttemptOf({
   key,
   urlOf,
   clock,
   fetcher,
-  pause,
   recordPaidCall,
 }: {
   key: string | null;
   urlOf: () => string;
   clock: Clock;
   fetcher: typeof fetch;
-  pause: Pause;
   recordPaidCall: PaidCallRecorder;
-}): Verifier {
-  return typeSafeVerifierOf({ key, urlOf, clock, fetcher, pause, recordPaidCall });
+}): SourceVerificationAttemptPort {
+  return typeSafeVerificationAttemptOf({ key, urlOf, clock, fetcher, recordPaidCall });
 }
 
-export function systemSourceVerifierOf({
+export function systemSourceVerificationAttemptOf({
   key,
   urlOf,
   clock,
-  pause,
   recordPaidCall,
 }: {
   key: string | null;
   urlOf: () => string;
   clock: Clock;
-  pause: Pause;
   recordPaidCall: PaidCallRecorder;
-}): Verifier {
-  return sourceVerifierOf({ key, urlOf, clock, fetcher: fetch, pause, recordPaidCall });
+}): SourceVerificationAttemptPort {
+  return sourceVerificationAttemptOf({ key, urlOf, clock, fetcher: fetch, recordPaidCall });
+}
+
+export function sourceVerifierCostsOf(): SourceVerifierCostsPort {
+  return typeSafeVerifierCostsOf();
 }

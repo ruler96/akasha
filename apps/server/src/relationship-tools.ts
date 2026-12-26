@@ -1,4 +1,13 @@
-import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity, boxScopeOf } from '@akasha/core';
+import {
+  activeEdgeStatusesOf,
+  boxSlugSchema,
+  DEFAULT_LIMIT,
+  RelationKind,
+  Tool,
+  type ResolvedEntity,
+  boxScopeOf,
+  visibleOriginPolicyOf,
+} from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
@@ -30,7 +39,6 @@ type RelationshipToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
-  | 'database'
   | 'unifiedEntityRepository'
   | 'graphReadModel'
   | 'ownerIgnoredChunkKinds'
@@ -39,7 +47,7 @@ type RelationshipToolsContext = Pick<
 >;
 
 export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RelationshipToolsContext }): void {
-  const { database, scope, graphReadModel, boxRepository, ownerIgnoredChunkKinds } = context;
+  const { scope, graphReadModel, boxRepository, ownerIgnoredChunkKinds } = context;
 
   async function locatedEntity({
     boxSlug,
@@ -64,7 +72,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
     boxSlug: string;
     name: string;
   }): Promise<{ boxId: number; entity: ResolvedEntity | null } | null> {
-    const box = await boxRepository.visibleBoxBySlug({ scope, slug: boxSlug });
+    const box = await boxRepository.visibleBoxBySlug({ boxScope: boxScopeOf({ scope }), slug: boxSlug });
     if (box === null) return null;
     return {
       boxId: box.id,
@@ -99,7 +107,8 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         relation,
         limit,
         boxScope: boxScopeOf({ scope }),
-        ignoredChunkKinds,
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       });
       await recordRead({
         auditLog: context.auditLog,
@@ -151,7 +160,8 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
         targetEntityId: target.entity.entityId,
         boxScope: boxScopeOf({ scope }),
-        ignoredChunkKinds: await ownerIgnoredChunkKinds.current(),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: await ownerIgnoredChunkKinds.current() }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       });
       if (reached === null) {
         await recordRead({
@@ -168,7 +178,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
       const edges = await graphReadModel.edgesByIds({
         edgeIds,
         boxScope: boxScopeOf({ scope }),
-        ignoredChunkKinds: await ownerIgnoredChunkKinds.current(),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: await ownerIgnoredChunkKinds.current() }),
       });
       const { hops } = edgeIds.reduce<{ current: number; hops: ReturnType<typeof relationshipView>[] }>(
         (walked, edgeId) => {
@@ -212,7 +222,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         boxId: first.boxId,
         limit,
         boxScope: boxScopeOf({ scope }),
-        ignoredChunkKinds: await ownerIgnoredChunkKinds.current(),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: await ownerIgnoredChunkKinds.current() }),
       });
       await recordRead({
         auditLog: context.auditLog,

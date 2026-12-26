@@ -1,39 +1,42 @@
 import {
-  jsonInSql,
   Tool,
-  type GrantScope,
   type RecentVerification,
-  type SqlDatabase,
-  type SqlParameter,
-  type SqlStatement,
   type UnverifiedSource,
   type VerificationRepository,
+  type BoxScope,
+  type SourceEligibility,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import {
   divergencesStatement,
   sourceVerificationRequestedStatement,
   sourceVerifiedStatement,
   verifiedSourceStatements,
 } from './verification-statements';
-import { scopeClause } from './graph-queries';
+import { rowScopeClauseSql } from './box-scope-sql';
+import { sourceEligibilitySql } from './enrichment-eligibility-sql';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function unverifiedSourcesStatement({
-  scope,
+  boxScope,
   boxSlug,
   sourceIds,
   afterSourceId,
   includeUnrecorded,
+  sourceEligibility,
   limit,
 }: {
-  scope: GrantScope;
+  boxScope: BoxScope;
   boxSlug: string | null;
   sourceIds: string[];
   afterSourceId: string | null;
   includeUnrecorded: boolean;
+  sourceEligibility: SourceEligibility;
   limit: number;
 }): SqlStatement {
-  const filter = scopeClause({ scope, prefix: 's.' });
+  const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
   const conditions: SqlStatement[] = [
     ...(boxSlug === null ? [] : [{ sql: 'b.slug = ?', params: [boxSlug] }]),
     ...(sourceIds.length === 0 ? [] : [jsonInSql({ column: 's.id', values: sourceIds })]),
@@ -47,7 +50,7 @@ export function unverifiedSourcesStatement({
         s.divergences AS divergences, s.injection_suspected AS injectionSuspected
       FROM sources s JOIN boxes b ON b.id = s.box_id JOIN enrichment_queue q ON q.source_id = s.id
         LEFT JOIN source_verification v ON v.source_id = s.id
-      WHERE s.superseded_by IS NULL AND ${pending}${filter.sql}${extra}
+      WHERE ${pending}${sourceEligibilitySql({ rule: sourceEligibility, prefix: 's.' })}${filter.sql}${extra}
       ORDER BY s.id LIMIT ?`,
     params,
   };

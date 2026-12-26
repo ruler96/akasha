@@ -73,7 +73,8 @@ import type { ArchiveReading, ArchiveSkip } from '../types/zip-archive.types';
 import type { PreparationInput, PreparedMedia, PreparedRendition, TilingInput } from '../types/media-preparer.types';
 import type { ImageStep } from '../types/constants.types';
 import type { MediaPreparation, MediaPreparer, MediaTiler } from '../media-preparer-port';
-import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
+import { invoke, MediaTool } from './media-tool';
+import { MediaToolFailedError } from '../media-preparer-port';
 import type { CroppedBands } from '../types/media-preparer.types';
 
 const IMAGE_FIT_TOOL = 'image conversion';

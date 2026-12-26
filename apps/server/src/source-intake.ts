@@ -1,4 +1,3 @@
-import { sha256Hex } from './sha256-hex';
 import {
   assessIntake,
   decisionOf,
@@ -18,12 +17,13 @@ import {
   type Sensitivity,
   type Tool,
   type WriteOperation,
+  boxScopeOf,
+  instantOf,
 } from '@akasha/core';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { type RoleContext } from './types/context.types';
 import { classificationOperations } from './intake';
 import { type ClassificationOutcome, type ReviewedClassification } from './types/intake.types';
-import { instantOf } from './time';
 import type { Provenance, IntakeOutcome, BoxChoice, IngestSourceContext } from './types/source-intake.types';
 
 export enum IntakeStatus {
@@ -103,7 +103,6 @@ export async function ingestSource({
   shouldVerify: boolean;
 }): Promise<IntakeOutcome> {
   const {
-    database,
     scope,
     boxRepository,
     auditLog,
@@ -121,7 +120,7 @@ export async function ingestSource({
   const isOpenBox = box.restricted === DATABASE_FALSE;
   const isRejectedByFloor = isRaisedAboveBox && isOpenBox;
   if (isRejectedByFloor) {
-    const boxes = await boxRepository.visibleBoxes({ scope });
+    const boxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
     const fitting = fittingBoxOf({ domain, sensitivity: assessment.sensitivity, boxes });
     return {
       status: IntakeStatus.Rejected,
@@ -131,7 +130,7 @@ export async function ingestSource({
   }
   const { sensitivity } = box;
   const boxId = box.id;
-  const contentHash = await sha256Hex({ text });
+  const contentHash = await context.digest.digestOf({ text });
   const excerpts = segmentsOf({ text });
   const duplicateSourceId = await intakeRepository.sourceIdByHash({ contentHash, boxId });
   if (duplicateSourceId !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicateSourceId };
@@ -193,7 +192,7 @@ export async function ingestSource({
         ? [
             edgeJobs.enqueueOperation({
               sourceId,
-              contentSha256: await sha256Hex({ text: queuedTextOf({ excerpts }) }),
+              contentSha256: await context.digest.digestOf({ text: queuedTextOf({ excerpts }) }),
               promptVersion: edgeJobIdentity.promptVersion,
               model: edgeJobIdentity.model,
               at,

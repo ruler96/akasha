@@ -1,15 +1,14 @@
 import {
-  boxScopeOf,
   type AttachEntityNameRequest,
   type EntityAliasMatch,
-  type GrantScope,
-  type SqlDatabase,
-  type SqlStatement,
   type UnifiedEntityName,
   type UnifiedEntityNames,
+  type BoxScope,
 } from '@akasha/core';
 import { boxScopeConditionSql } from './box-scope-sql';
 import { mergeEntityStatements, unmergeEntityStatements } from './entity-merge-statements';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 function attachEntityNameStatement({
@@ -38,33 +37,33 @@ const VISIBLE_NAMES_SELECT = `SELECT n.entity_id AS entityId, n.box_id AS boxId,
 export function sqlUnifiedEntityRepository({ database }: { database: SqlDatabase }): UnifiedEntityNames {
   return {
     visibleNamesByNormalizedName: ({
-      grant,
+      boxScope,
       normalizedName,
     }: {
-      grant: GrantScope;
+      boxScope: BoxScope;
       normalizedName: string;
     }): Promise<UnifiedEntityName[]> => {
-      const filter = boxScopeConditionSql({ boxScope: boxScopeOf({ scope: grant }), prefix: 'n.' });
+      const filter = boxScopeConditionSql({ boxScope, prefix: 'n.' });
       return database.all<UnifiedEntityName>({
         sql: `${VISIBLE_NAMES_SELECT} WHERE n.normalized_name = ? AND ${filter.sql} ORDER BY n.entity_id, n.box_id`,
         params: [normalizedName, ...filter.params],
       });
     },
-    visibleNamesOf: ({ grant, entityId }: { grant: GrantScope; entityId: number }): Promise<UnifiedEntityName[]> => {
-      const filter = boxScopeConditionSql({ boxScope: boxScopeOf({ scope: grant }), prefix: 'n.' });
+    visibleNamesOf: ({ boxScope, entityId }: { boxScope: BoxScope; entityId: number }): Promise<UnifiedEntityName[]> => {
+      const filter = boxScopeConditionSql({ boxScope, prefix: 'n.' });
       return database.all<UnifiedEntityName>({
         sql: `${VISIBLE_NAMES_SELECT} WHERE n.entity_id = ? AND ${filter.sql} ORDER BY n.entity_id, n.box_id`,
         params: [entityId, ...filter.params],
       });
     },
     visibleAliasMatchesByNormalizedAlias: ({
-      grant,
+      boxScope,
       normalizedAlias,
     }: {
-      grant: GrantScope;
+      boxScope: BoxScope;
       normalizedAlias: string;
     }): Promise<EntityAliasMatch[]> => {
-      const filter = boxScopeConditionSql({ boxScope: boxScopeOf({ scope: grant }), prefix: 'a.' });
+      const filter = boxScopeConditionSql({ boxScope, prefix: 'a.' });
       return database.all<EntityAliasMatch>({
         sql: `SELECT a.entity_id AS entityId, a.box_id AS boxId FROM entity_aliases_unified a
           WHERE a.normalized_alias = ? AND ${filter.sql} ORDER BY a.entity_id, a.box_id`,

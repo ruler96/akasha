@@ -55,3 +55,12 @@ export type MemoryHarnessState = {
   facts: MemoryFact[];
   edges: MemoryEdge[];
 };
+
+type MemoryBox = {
+  id: number;
+  slug: string;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  restricted: boolean;
+  archived: boolean;
+};
