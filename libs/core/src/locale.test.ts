@@ -7,6 +7,7 @@ import {
   localeOfAcceptLanguage,
   DEFAULT_TIME_ZONE,
   LocaleSource,
+  OVERWRITABLE_LOCALE_SOURCES,
   parseBrowserLocale,
   parseBrowserTimeZone,
   userLocaleOf,
@@ -100,5 +101,12 @@ describe('the locale from the Accept-Language header', () => {
 
   it('falls back to en-US with source fallback when the first range is a wildcard', () => {
     expect(localeOfAcceptLanguage({ acceptLanguage: '*' })).toEqual({ locale: 'en-US', source: LocaleSource.Fallback });
+  });
+});
+
+describe('OVERWRITABLE_LOCALE_SOURCES', () => {
+  it('lets a detected value replace a browser or fallback value and never an owner-set one', () => {
+    expect(OVERWRITABLE_LOCALE_SOURCES).toEqual([LocaleSource.Browser, LocaleSource.Fallback]);
+    expect(OVERWRITABLE_LOCALE_SOURCES).not.toContain(LocaleSource.OwnerSet);
   });
 });

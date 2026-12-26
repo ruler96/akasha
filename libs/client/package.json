@@ -10,7 +10,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && vitest run --config vitest.workers.config.ts"
+    "test": "vitest run && vitest run --config test/vitest.workers.config.ts"
   },
   "dependencies": {
     "@akasha/core": "workspace:*",

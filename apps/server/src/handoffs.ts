@@ -10,6 +10,7 @@ import {
   HANDOFF_LIFETIME_DAYS,
   MILLISECONDS_PER_DAY,
   type Clock,
+  boxScopeOf,
 } from '@akasha/core';
 import { HANDOFF_AGE_UNIT } from './constants';
 import { instantBefore } from './time';
@@ -76,7 +77,7 @@ export async function readableSourcesOf({
   scope: GrantScope;
   sourceIds: string[];
 }): Promise<ReadableSourceRow[]> {
-  const rows = await Promise.all(sourceIds.map((sourceId) => roleReadModel.readableSource({ scope, sourceId })));
+  const rows = await Promise.all(sourceIds.map((sourceId) => roleReadModel.readableSource({ boxScope: boxScopeOf({ scope }), sourceId })));
   return rows.filter((row): row is ReadableSourceRow => row !== null);
 }
 

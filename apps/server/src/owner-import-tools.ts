@@ -15,6 +15,7 @@ import {
   type ProposedBySource,
   importItemSchema,
   type ImportItem,
+  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -201,7 +202,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
         sourceIds: sourceIds === undefined ? [] : sourceIds,
         externalReferencePrefix: externalReferencePrefix === undefined ? null : externalReferencePrefix,
       };
-      const touched = (await context.importRepository.proposedBySource({ scope, selection })).filter(
+      const touched = (await context.importRepository.proposedBySource({ boxScope: boxScopeOf({ scope }), selection })).filter(
         (source) => source.facts + source.relationships > 0,
       );
       const totals = {
@@ -212,7 +213,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
       if (dryRun === true) return simpleResult({ content: { ...totals, accepted: false } });
       const at = instantOf({ clock: context.clock });
       await context.importRepository.acceptProposed({
-        scope,
+        boxScope: boxScopeOf({ scope }),
         selection,
         audits: touched.map((source) => ({
           role: scope.role,
