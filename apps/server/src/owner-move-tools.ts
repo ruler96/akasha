@@ -8,7 +8,6 @@ import {
   SENSITIVITY_ORDER,
   Tool,
   type BoxRecord,
-  type ChainSource,
   newEdgeReviewOf,
   boxScopeOf,
 } from '@akasha/core';
@@ -21,10 +20,7 @@ import { errorResult, simpleResult } from './envelope';
 import { reapplyHeldJobs } from './media-extraction-runner';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
-
-type MoveResult = { requested: string; outcome: MoveOutcome; sourceId: string | null; reason: string | null };
-type Located = { sourceId: string; boxId: number };
-type Plan = { requested: string; chain: ChainSource[] };
+import type { MoveResult, Located, Plan } from './types/owner-move-tools.types';
 
 const SELECTION_REQUIRED_MESSAGE = 'Pass sourceIds or externalReferences';
 const ARCHIVED_TARGET_MESSAGE = 'Target box is archived';
@@ -58,6 +54,7 @@ type OwnerMoveToolsContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
+  | 'digest'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'intakeRepository'
@@ -166,6 +163,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
         });
         await reapplyHeldJobs({
           clock: context.clock,
+          digest: context.digest,
           repositories: {
             auditLog: context.auditLog,
             edgeJobs: context.edgeJobs,

@@ -21,6 +21,7 @@ import {
   type Clock,
   type Random,
   type WriteOperation,
+  mediaPreparationActivityOf,
 } from '@akasha/core';
 import {
   MEDIA_MISSING_OBJECT_REASON,
@@ -43,7 +44,6 @@ import { reasonOf } from './media-error-reason';
 import { cleanUpPreparation } from './media-preparation-cleanup';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
 import { batchLinkOperationsOf, renditionPlanOf } from './media-renditions';
-import { bytesSha256Hex } from './sha256-hex';
 import { instantOf } from './time';
 import type { PreparationRepositories, ReadMediaRange, WriteMedia, PreparationEnvironment } from './types/media-preparation-runner.types';
 
@@ -173,7 +173,7 @@ async function isAwaitingSlotOf({
   existing: MediaPreparationRow | null;
 }): Promise<boolean> {
   if (existing !== null && (existing.status === MediaPreparationStatus.Running || existing.uploadedBytes > 0)) return false;
-  const activeCount = await repositories.mediaPreparationRepository.activeCount();
+  const activeCount = await repositories.mediaPreparationRepository.activeCount({ rule: mediaPreparationActivityOf() });
   return activeCount >= MEDIA_PREPARATION_CONCURRENCY_PER_OWNER;
 }
 
@@ -264,7 +264,7 @@ async function downloadMediaOf({
   return names.reduce<Promise<LinkableMedia[]>>(async (previous, { name, mime, size }) => {
     const downloaded = await previous;
     const bytes = await environment.port.download({ instance, name, size });
-    const sha256 = await bytesSha256Hex({ bytes });
+    const sha256 = await environment.digest.digestOfBytes({ bytes: new Uint8Array(bytes) });
     await environment.writeMedia({ sha256, mime, bytes });
     return [...downloaded, { sha256, mime, size: bytes.byteLength }];
   }, Promise.resolve([]));

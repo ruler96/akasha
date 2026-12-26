@@ -8,6 +8,7 @@ import {
   type BrainConnection,
   type BrainSession,
   type Fetcher,
+  type TransferTimeoutPolicy,
 } from '@akasha/core';
 import { z } from 'zod';
 import {
@@ -58,13 +59,21 @@ async function callToolText({
   return first.text;
 }
 
-export function brainConnectionOf({ session, fetcher }: { session: BrainSession; fetcher: Fetcher }): BrainConnection {
+export function brainConnectionOf({
+  session,
+  fetcher,
+  transferTimeout,
+}: {
+  session: BrainSession;
+  fetcher: Fetcher;
+  transferTimeout: TransferTimeoutPolicy;
+}): BrainConnection {
   return {
     callToolText: ({ name, toolArguments }) => callToolText({ session, fetcher, name, toolArguments }),
     callTool: async ({ name, toolArguments, parse }) => {
       const text = await callToolText({ session, fetcher, name, toolArguments });
       return parse(JSON.parse(answerTextOf({ text })));
     },
-    media: mediaTransferOf({ session, fetcher }),
+    media: mediaTransferOf({ session, fetcher, transferTimeout }),
   };
 }

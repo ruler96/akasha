@@ -57,6 +57,8 @@ import {
   typeFileViolationsOf,
   httpStatusConstantViolationsOf,
   localTypeFileViolationsOf,
+  duplicatedTypeNameKeysOf,
+  duplicateTypeNameViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
@@ -108,6 +110,18 @@ describe('deep import adapters only rule', () => {
 
   it('allows the adapters subpath of a package from an adapters folder of a tool', () => {
     expect(deepImportViolationsOf({ file: 'tools/cli/src/adapters/planted.ts', text: ADAPTERS_SUBPATH, compositionRoots: [] })).toEqual([]);
+  });
+
+  it('allows a composition root to import a factory file of a package adapters subpath', () => {
+    const text = "import { oauthClientOf } from '@akasha/client/adapters/oauth-client';";
+    expect(
+      deepImportViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: ['tools/cli/src/cli-wiring.ts'] }),
+    ).toEqual([]);
+  });
+
+  it('flags a factory file of a package adapters subpath from tool business code', () => {
+    const text = "import { oauthClientOf } from '@akasha/client/adapters/oauth-client';";
+    expect(deepImportViolationsOf({ file: 'tools/cli/src/business.ts', text, compositionRoots: [] }).length).toBe(1);
   });
 
   it('flags the adapters subpath of a package from tool business code', () => {
@@ -1140,6 +1154,23 @@ describe('composition roots come from entry points only', () => {
   });
 });
 
+describe('composition root factories', () => {
+  const FACTORY_WIRING = 'export function cliOauthPortsOf() { return { oauthClient: oauthClientOf() }; }';
+  const COMPOSITION_ROOTS = ['tools/cli/src/cli-wiring.ts'];
+
+  it('counts a factory file of a package adapters subpath as an adapter call', () => {
+    const text = `import { oauthClientOf } from '@akasha/client/adapters/oauth-client';
+${FACTORY_WIRING}`;
+    expect(rootContentViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: COMPOSITION_ROOTS })).toEqual([]);
+  });
+
+  it('does not count a factory imported from the package barrel as an adapter call', () => {
+    const text = `import { oauthClientOf } from '@akasha/client';
+${FACTORY_WIRING}`;
+    expect(rootContentViolationsOf({ file: 'tools/cli/src/cli-wiring.ts', text, compositionRoots: COMPOSITION_ROOTS }).length).toBe(1);
+  });
+});
+
 describe('composition root content', () => {
   it('flags a function, an enum, a value or a plain class exported from a root', () => {
     expect(
@@ -1441,6 +1472,13 @@ describe('adapter files', () => {
         adapterDirectories: ADAPTER_DIRECTORIES,
       }).length,
     ).toBe(1);
+  });
+
+  it('lets a package entry in an adapters folder re-export its adapters without declaring a runtime export', () => {
+    const file = 'apps/server/src/adapters/client-adapters.ts';
+    const text = "export { oauthClientOf } from './oauth-client';";
+    expect(adapterFileViolationsOf({ file, text, adapterDirectories: ADAPTER_DIRECTORIES, packageEntries: [file] })).toEqual([]);
+    expect(adapterFileViolationsOf({ file, text, adapterDirectories: ADAPTER_DIRECTORIES }).length).toBe(1);
   });
 
   it('skips the test files of an adapters folder', () => {
@@ -1799,8 +1837,13 @@ describe('cast, fallback and patch rules', () => {
     expect(graphEdgeReadViolationsOf({ file, text: 'await graph.edgesBetween({ ignoredChunkKinds: [] });' })).toEqual([
       { file, rule: Rule.GraphEdgeRead, detail: 'edgesBetween' },
     ]);
-    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.reachedPath({ ignoredChunkKinds: kinds });' })).toEqual([]);
-    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.neighborEdges({ entityId, ignoredChunkKinds });' })).toEqual([]);
+    expect(
+      graphEdgeReadViolationsOf({
+        file,
+        text: 'await graph.reachedPath({ visibility: visibleOriginPolicyOf({ ignoredChunkKinds: kinds }) });',
+      }),
+    ).toEqual([]);
+    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.neighborEdges({ entityId, visibility });' })).toEqual([]);
     expect(graphEdgeReadViolationsOf({ file: 'apps/server/test/planted.test.ts', text: 'graph.edgesByIds({});' })).toEqual([]);
   });
 });
@@ -1868,18 +1911,11 @@ describe('adapter folder import rule', () => {
     ).toBe(1);
   });
 
-  it('allows an adapters folder module imported from the composition root, a test helper, or an adapter', () => {
+  it('allows an adapters folder module imported from the composition root or from inside an adapters folder', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
     expect(adapterFolderImportViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
       [],
     );
-    expect(
-      adapterFolderImportViolationsOf({
-        file: 'apps/server/test/session-helper.ts',
-        text: "import { lockSession } from '../src/adapters/session-lock';",
-        compositionRoots: TEST_COMPOSITION_ROOTS,
-      }),
-    ).toEqual([]);
     expect(
       adapterFolderImportViolationsOf({
         file: 'apps/server/src/adapters/planted-adapter.ts',
@@ -1887,16 +1923,24 @@ describe('adapter folder import rule', () => {
         compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
-  });
-
-  it('allows a test with the same name as the adapter to import it', () => {
     expect(
       adapterFolderImportViolationsOf({
-        file: 'apps/server/test/session-lock.test.ts',
-        text: "import { lockSession } from '../src/adapters/session-lock';",
+        file: 'apps/server/test/adapters/session-lock.test.ts',
+        text: "import { lockSession } from '../../src/adapters/session-lock';",
         compositionRoots: TEST_COMPOSITION_ROOTS,
       }),
     ).toEqual([]);
+  });
+
+  it('counts a test or a test helper outside an adapters folder that imports an adapters folder module', () => {
+    const text = "import { lockSession } from '../src/adapters/session-lock';";
+    [
+      'apps/server/test/session-helper.ts',
+      'apps/server/test/session-lock.test.ts',
+      'apps/server/test/session-lock.contract.test.ts',
+    ].forEach((file) => {
+      expect(adapterFolderImportViolationsOf({ file, text, compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(1);
+    });
   });
 
   it('allows a package entry that only re-exports its adapters, and flags one that mixes in logic', () => {
@@ -3629,6 +3673,44 @@ describe('local type file rule', () => {
 
   it('exempts a test file', () => {
     expect(countedOf({ file: 'libs/core/src/planted.test.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+});
+
+describe('duplicate type name rule', () => {
+  const countedOf = ({ sources, file }: { sources: { file: string; text: string }[]; file: string }): number => {
+    const source = sources.find((candidate) => candidate.file === file);
+    if (source === undefined) throw new Error(`no source for ${file}`);
+    return duplicateTypeNameViolationsOf({ file, text: source.text, duplicatedKeys: duplicatedTypeNameKeysOf({ sources }) }).length;
+  };
+
+  it('counts a type name that another file of the same package also exports, in each declaring file', () => {
+    const sources = [
+      { file: 'apps/planted/src/a.ts', text: 'export type Planted = { id: string };' },
+      { file: 'apps/planted/src/b.ts', text: 'export interface Planted { id: string }' },
+    ];
+    expect(countedOf({ sources, file: 'apps/planted/src/a.ts' })).toBe(1);
+    expect(countedOf({ sources, file: 'apps/planted/src/b.ts' })).toBe(1);
+  });
+
+  it('does not count the same name in another package', () => {
+    const sources = [
+      { file: 'apps/planted/src/a.ts', text: 'export type Planted = { id: string };' },
+      { file: 'libs/planted/src/b.ts', text: 'export type Planted = { id: string };' },
+    ];
+    expect(countedOf({ sources, file: 'apps/planted/src/a.ts' })).toBe(0);
+  });
+
+  it('does not count a name exported once', () => {
+    const sources = [{ file: 'apps/planted/src/a.ts', text: 'export type Planted = { id: string };' }];
+    expect(countedOf({ sources, file: 'apps/planted/src/a.ts' })).toBe(0);
+  });
+
+  it('counts a duplicate in a test file too, the same as type-file', () => {
+    const sources = [
+      { file: 'apps/planted/src/a.ts', text: 'export type Planted = { id: string };' },
+      { file: 'apps/planted/test/a.test.ts', text: 'export type Planted = { id: string };' },
+    ];
+    expect(countedOf({ sources, file: 'apps/planted/test/a.test.ts' })).toBe(1);
   });
 });
 

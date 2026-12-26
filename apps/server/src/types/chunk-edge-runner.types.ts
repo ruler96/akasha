@@ -15,6 +15,7 @@ import {
   type OwnerTimeZone,
   type Pause,
   type Random,
+  type RecordDigestPort,
   type SpendLedger,
 } from '@akasha/core';
 
@@ -61,6 +62,7 @@ export type EdgeRunEnvironment = {
   writer: EdgeWriter;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
   pause: Pause;
   ownerTimeZone: OwnerTimeZone;
   ownerEdgeCeiling: OwnerEdgeCeiling;

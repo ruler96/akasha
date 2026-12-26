@@ -38,7 +38,7 @@ import {
 } from '../constants';
 import { z } from 'zod';
 import { VisionFinishReason } from '../enums';
-import { htmlTextOf } from '../html-text';
+import { htmlTextOf } from './html-text-adapter';
 
 export const MEDIA_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';

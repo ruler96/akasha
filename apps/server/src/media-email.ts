@@ -8,13 +8,13 @@ import {
   type ExtractedText,
   type ParsedEmail,
   type WriteOperation,
+  type RecordDigestPort,
 } from '@akasha/core';
+import { type HtmlTextPort } from './html-text-port';
 import { linkAttachmentOperationsOf } from './media-attachments';
 import { MEDIA_EMAIL_BLOCK_SEPARATOR, MEDIA_EMAIL_HEADER_LABELS, MEDIA_EMAIL_TEXT_MIME, MEDIA_HTML_MIMES } from './constants';
 import { type RoleContext } from './types/context.types';
-import { htmlTextOf } from './html-text';
 import { type WriteMedia } from './types/media-preparation-runner.types';
-import { bytesSha256Hex } from './sha256-hex';
 import type { EmailAttachmentRepositories } from './types/media-email.types';
 
 function headerLinesOf({ email }: { email: ParsedEmail }): string[] {
@@ -25,18 +25,18 @@ function headerLinesOf({ email }: { email: ParsedEmail }): string[] {
   });
 }
 
-async function bodyTextOf({ email }: { email: ParsedEmail }): Promise<string> {
+async function bodyTextOf({ email, htmlText }: { email: ParsedEmail; htmlText: HtmlTextPort }): Promise<string> {
   const bodyParts = email.parts.filter((part) => part.isAttachment === false);
   const plainParts = bodyParts.filter((part) => part.mime === MEDIA_EMAIL_TEXT_MIME);
   if (plainParts.length > 0)
     return plainParts.map((part) => decodeTextOf({ bytes: new Uint8Array(part.bytes), charset: part.charset })).join(TEXT_LINE_BREAK);
   const htmlParts = bodyParts.filter((part) => MEDIA_HTML_MIMES.includes(part.mime));
-  const htmlTexts = await Promise.all(htmlParts.map((part) => htmlTextOf({ bytes: part.bytes })));
+  const htmlTexts = await Promise.all(htmlParts.map((part) => htmlText({ bytes: part.bytes })));
   return htmlTexts.join(TEXT_LINE_BREAK);
 }
 
-export async function emailExtractionOf({ email }: { email: ParsedEmail }): Promise<ExtractedText> {
-  const text = [headerLinesOf({ email }).join(TEXT_LINE_BREAK), await bodyTextOf({ email })]
+export async function emailExtractionOf({ email, htmlText }: { email: ParsedEmail; htmlText: HtmlTextPort }): Promise<ExtractedText> {
+  const text = [headerLinesOf({ email }).join(TEXT_LINE_BREAK), await bodyTextOf({ email, htmlText })]
     .filter((section) => section.trim().length > 0)
     .join(MEDIA_EMAIL_BLOCK_SEPARATOR);
   if (text.length === 0) return { outcome: ExtractionOutcome.NoText };
@@ -49,18 +49,20 @@ export async function linkEmailAttachmentsOf({
   parts,
   writeMedia,
   at,
+  digest,
 }: {
   repositories: EmailAttachmentRepositories;
   job: DueMediaJob;
   parts: EmailPart[];
   writeMedia: WriteMedia;
   at: string;
+  digest: RecordDigestPort;
 }): Promise<void> {
   const attachments = await Promise.all(
     parts
       .filter((part) => part.isAttachment)
       .map(async (part) => {
-        const sha256 = await bytesSha256Hex({ bytes: part.bytes });
+        const sha256 = await digest.digestOfBytes({ bytes: new Uint8Array(part.bytes) });
         await writeMedia({ sha256, mime: part.mime, bytes: part.bytes });
         return { sha256, mime: part.mime, size: part.bytes.byteLength };
       }),

@@ -1,11 +1,6 @@
-import {
-  encodeVector,
-  type EmbeddedChunkVector,
-  type EmbeddingBackfill,
-  type SqlDatabase,
-  type SqlStatement,
-  type UnembeddedSource,
-} from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
+import { encodeVector, type EmbeddedChunkVector, type EmbeddingBackfill, type UnembeddedSource } from '@akasha/core';
 
 const UNEMBEDDED_COUNT_FAILED_MESSAGE = 'Unembedded source count returned no row';
 

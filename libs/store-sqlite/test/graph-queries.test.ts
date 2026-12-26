@@ -1,5 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, Domain, HIDDEN_OWNER_NAME, Sensitivity, FactStatus, RelationKind, type GrantScope, boxScopeOf } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  HIDDEN_OWNER_NAME,
+  Sensitivity,
+  FactStatus,
+  RelationKind,
+  type GrantScope,
+  boxScopeOf,
+  currentFactRuleOf,
+  openCommitmentStatusesOf,
+  timelineFactStatusesOf,
+  activeEdgeStatusesOf,
+  activeFactStatusesOf,
+  enrichmentEligibilityOf,
+  visibleOriginPolicyOf,
+} from '@akasha/core';
 import { sqlEntityRepository } from '../src/entity-repository';
 import {
   entitiesInScopeStatement,
@@ -85,8 +101,12 @@ describe('facts over time', () => {
   });
 
   it('truth at a date ignores proposed facts and respects closed intervals', async () => {
-    const before = await database.first<Row>(truthAtStatement({ entityId: henriqueId, predicate: 'dose', date: '2026-04-01' }));
-    const after = await database.first<Row>(truthAtStatement({ entityId: henriqueId, predicate: 'dose', date: '2026-12-16' }));
+    const before = await database.first<Row>(
+      truthAtStatement({ entityId: henriqueId, predicate: 'dose', date: '2026-04-01', activeFacts: activeFactStatusesOf() }),
+    );
+    const after = await database.first<Row>(
+      truthAtStatement({ entityId: henriqueId, predicate: 'dose', date: '2026-12-16', activeFacts: activeFactStatusesOf() }),
+    );
     expect(before?.objectText).toBe('10 mg');
     expect(after?.objectText).toBe('15 mg');
   });
@@ -101,10 +121,20 @@ describe('facts over time', () => {
   it('role timeline hides rejected facts and facts outside the scope', async () => {
     await database.run({ sql: "UPDATE facts_unified SET status = 'rejected' WHERE object_text = '20 mg'", params: [] });
     const asMentor = await database.all<Row>(
-      roleTimelineStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), entityId: henriqueId, limit: LIMIT }),
+      roleTimelineStatement({
+        factStatuses: timelineFactStatusesOf(),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
+        entityId: henriqueId,
+        limit: LIMIT,
+      }),
     );
     const asFinance = await database.all<Row>(
-      roleTimelineStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Finance }) }), entityId: henriqueId, limit: LIMIT }),
+      roleTimelineStatement({
+        factStatuses: timelineFactStatusesOf(),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Finance }) }),
+        entityId: henriqueId,
+        limit: LIMIT,
+      }),
     );
     expect(asMentor.map((row) => row.object)).toEqual(['10 mg', '15 mg']);
     expect(asFinance).toEqual([]);
@@ -113,6 +143,7 @@ describe('facts over time', () => {
   it('role current facts keep only accepted open-ended facts', async () => {
     const rows = await database.all<Row>(
       roleCurrentFactsStatement({
+        rule: currentFactRuleOf(),
         boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
         entityId: henriqueId,
         limit: LIMIT,
@@ -138,6 +169,7 @@ describe('commitments', () => {
   it('role open commitments never include what the role cannot see', async () => {
     const asMentor = await database.all<Row>(
       roleOpenCommitmentsStatement({
+        commitmentStatuses: openCommitmentStatusesOf(),
         boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
         entityId: undefined,
         from: LONG_AGO,
@@ -147,6 +179,7 @@ describe('commitments', () => {
     );
     const ownedByCarla = await database.all<Row>(
       roleOpenCommitmentsStatement({
+        commitmentStatuses: openCommitmentStatusesOf(),
         boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }),
         entityId: carlaId,
         from: LONG_AGO,
@@ -224,7 +257,11 @@ describe('entities, evidence and sources', () => {
       roleQueueItemStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), sourceId: WORK_SOURCE.id }),
     );
     const pending = await database.all<Row>(
-      rolePendingStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), limit: LIMIT }),
+      rolePendingStatement({
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
+        eligibility: enrichmentEligibilityOf(),
+        limit: LIMIT,
+      }),
     );
     expect(visible).toMatchObject({ id: LEGAL_SOURCE.id, mediaType: 'note' });
     expect(hidden).toBeNull();
@@ -237,6 +274,7 @@ describe('entities, evidence and sources', () => {
     await seedCommitment({ database, ownerId: outsider, description: 'Call back', dueDate: '2026-12-11', source: WORK_SOURCE });
     const asMentor = await database.all<Row>(
       roleOpenCommitmentsStatement({
+        commitmentStatuses: openCommitmentStatusesOf(),
         boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
         entityId: undefined,
         from: LONG_AGO,
@@ -246,6 +284,7 @@ describe('entities, evidence and sources', () => {
     );
     const asLegal = await database.all<Row>(
       roleOpenCommitmentsStatement({
+        commitmentStatuses: openCommitmentStatusesOf(),
         boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }),
         entityId: undefined,
         from: LONG_AGO,
@@ -295,7 +334,8 @@ describe('paths', () => {
         asOf: ASOF,
         ...extra,
         ...(scope === undefined ? {} : { boxScope: boxScopeOf({ scope }) }),
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     );
 
@@ -322,7 +362,15 @@ describe('paths', () => {
   it('does not cross boxes', async () => {
     const otherBoxId = boxIdOf({ source: LEGAL_SOURCE });
     const otherBoxWalk = await database.all<Row>(
-      pathsStatement({ entityId: rafaelId, depth: 3, limit: LIMIT, boxId: otherBoxId, asOf: ASOF, ignoredChunkKinds: [] }),
+      pathsStatement({
+        entityId: rafaelId,
+        depth: 3,
+        limit: LIMIT,
+        boxId: otherBoxId,
+        asOf: ASOF,
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
+      }),
     );
     expect(otherBoxWalk).toEqual([]);
   });

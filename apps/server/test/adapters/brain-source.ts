@@ -1,5 +1,5 @@
-import type { SqlDatabase } from '@akasha/core';
-import type { BoxRow, BrainSourcePort, ChildSourceRow, SourceTitleAndBox } from '../brain-source-port';
+import type { SqlDatabase } from '@akasha/store-sqlite';
+import type { BoxSlugRestriction, BrainSourcePort, ChildSourceRow, SourceTitleAndBox } from '../brain-source-port';
 
 export function sqlBrainSourceOf({ database }: { database: SqlDatabase }): BrainSourcePort {
   return {
@@ -37,7 +37,7 @@ export function sqlBrainSourceOf({ database }: { database: SqlDatabase }): Brain
         sql: 'SELECT id, title, box_id AS boxId, part_index AS partIndex FROM sources WHERE part_of_source_id = ? ORDER BY part_index',
         params: [parentSourceId],
       }),
-    boxOf: ({ boxId }) => database.first<BoxRow>({ sql: 'SELECT slug, restricted FROM boxes WHERE id = ?', params: [boxId] }),
+    boxOf: ({ boxId }) => database.first<BoxSlugRestriction>({ sql: 'SELECT slug, restricted FROM boxes WHERE id = ?', params: [boxId] }),
     countSourcesWithTitle: async ({ title }) => {
       const row = await database.first<{ total: number }>({
         sql: 'SELECT COUNT(*) AS total FROM sources WHERE title = ?',

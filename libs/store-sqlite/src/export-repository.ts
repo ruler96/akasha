@@ -7,9 +7,9 @@ import {
   type ExportRow,
   type ExportRowsRequest,
   type GrantScope,
-  type SqlDatabase,
-  type SqlStatement,
 } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import type { ExportTable } from './types/export-repository.types';
 
 const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {

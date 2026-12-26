@@ -1,4 +1,5 @@
-import { type Fetcher, withRateLimitRetry } from '@akasha/client';
+import type { Fetcher } from '@akasha/client';
+import { cliFetcherPortsOf } from './cli-wiring';
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -19,7 +20,7 @@ import { createFakeServer, SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
 import { downloadExportMedia } from './media-download';
 import { uploadMedia } from './media-client';
-import { brainConnectionOf } from '../test/adapters/brain-connection';
+import { cliBrainPortsOf } from './cli-wiring';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 import type { MediaLimits, MultipartProgress } from './types/media-client.types';
@@ -85,7 +86,16 @@ function limitedServer({ media }: { media: Record<string, string> }) {
     state.isPaused = false;
     state.served = 0;
   }
-  return { state, fetcher: withRateLimitRetry({ clock: systemClock.now, jitter: () => 0, fetcher, pause }) };
+  return {
+    state,
+    fetcher: cliFetcherPortsOf({
+      clock: systemClock.now,
+      jitter: () => 0,
+      fetcher,
+      pause,
+      timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
+    }).fetcher,
+  };
 }
 
 describe('export media download', () => {
@@ -93,7 +103,7 @@ describe('export media download', () => {
     const { media, records } = mediaFixture();
     const { state, fetcher } = limitedServer({ media });
     await downloadExportMedia({
-      media: brainConnectionOf({ session: SESSION, fetcher }).media,
+      media: cliBrainPortsOf({ session: SESSION, fetcher }).brain.media,
       directory: workspace,
       records,
       progress: SILENT_PROGRESS,
@@ -108,7 +118,7 @@ describe('export media download', () => {
     const { media, records } = mediaFixture();
     const { state, fetcher } = limitedServer({ media });
     await downloadExportMedia({
-      media: brainConnectionOf({ session: SESSION, fetcher }).media,
+      media: cliBrainPortsOf({ session: SESSION, fetcher }).brain.media,
       directory: workspace,
       records,
       progress: SILENT_PROGRESS,

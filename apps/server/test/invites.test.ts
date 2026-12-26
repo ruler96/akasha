@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { testEnvironment, testWorker } from './adapters/test-worker';
 import { serverPortsOf } from '../src/index';
 import {
@@ -28,6 +29,7 @@ import {
   TEST_DISPLAY_NAME,
 } from './invite-client';
 import { createOwner } from './owners';
+import { testPortsOf } from './test-ports';
 import { handleInvite } from '../src/invites';
 import { testRandom } from './system-random';
 
@@ -48,19 +50,11 @@ async function ownerCount(): Promise<number> {
 }
 
 async function passkeyCountOf({ ownerId }: { ownerId: string }): Promise<number> {
-  const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
-    .bind(ownerId)
-    .first<{ total: number }>();
-  if (row === null) throw new Error('Count unavailable');
-  return row.total;
+  return testPortsOf().directoryInspection.passkeyCountOfOwner({ ownerId });
 }
 
 async function isInviteUsed({ tokenHash }: { tokenHash: string }): Promise<boolean> {
-  const row = await testEnvironment.DIRECTORY.prepare('SELECT used_at FROM invites WHERE token_hash = ?')
-    .bind(tokenHash)
-    .first<{ used_at: string | null }>();
-  if (row === null) throw new Error('Invite missing');
-  return row.used_at !== null;
+  return (await testPortsOf().directoryInspection.inviteUsedAt({ tokenHash })) !== null;
 }
 
 describe('the invite clock', () => {
@@ -69,6 +63,7 @@ describe('the invite clock', () => {
     const pastExpiry = Date.now() + INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND + MINUTE_MS;
     const page = (clock: { now: () => number }): Promise<Response> =>
       handleInvite({
+        digest: fakeRecordDigest,
         request: new Request(inviteUrl({ token: invite.token, step: '' })),
         ports: serverPortsOf({ env: testEnvironment }),
         clock,
@@ -95,8 +90,7 @@ describe('invite redemption', () => {
     expect(await ownerCount()).toBe(before + 1);
     expect(await passkeyCountOf({ ownerId: owner.ownerId })).toBe(1);
     expect(await isInviteUsed({ tokenHash })).toBe(true);
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT display_name FROM owners WHERE id = ?').bind(owner.ownerId).first();
-    expect(row).toEqual({ display_name: TEST_DISPLAY_NAME });
+    expect(await testPortsOf().directoryInspection.ownerDisplayName({ ownerId: owner.ownerId })).toBe(TEST_DISPLAY_NAME);
     const accessToken = await obtainToken({ owner, role: AgentRole.Owner });
     const found = sourcesOf({
       content: toolContent(await callTool({ token: accessToken.access_token, name: Tool.Search, args: { terms: ['rafael'] } })),
@@ -213,9 +207,7 @@ describe('invite redemption', () => {
 
   it('a re-enroll registration reveals neither the owner name nor the credentials the owner already holds', async () => {
     const existing = await createOwner();
-    await testEnvironment.DIRECTORY.prepare('UPDATE owners SET display_name = ? WHERE id = ?')
-      .bind('Dhyego Private Name', existing.ownerId)
-      .run();
+    await testPortsOf().directoryInspection.renameOwner({ ownerId: existing.ownerId, displayName: 'Dhyego Private Name' });
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { options } = await openRegistration({ token });
     expect(options.excludeCredentials).toEqual([]);
@@ -319,6 +311,7 @@ describe('the invite random source', () => {
     const invite = await seedOpenInvite({ ownerId: null });
     const newOwnerId = 'random-owner-id';
     const response = await handleInvite({
+      digest: fakeRecordDigest,
       ports: serverPortsOf({ env: testEnvironment }),
       clock: systemClock,
       request: new Request(inviteUrl({ token: invite.token, step: '/options' }), {
@@ -329,9 +322,6 @@ describe('the invite random source', () => {
       random: { uuid: () => newOwnerId, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     });
     expect(response.status).toBe(HTTP_OK_STATUS_CODE);
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT owner_id AS ownerId FROM challenges WHERE binding = ?')
-      .bind(invite.tokenHash)
-      .first<{ ownerId: string }>();
-    expect(row?.ownerId).toBe(newOwnerId);
+    expect(await testPortsOf().directoryInspection.challengeOwnerOfBinding({ binding: invite.tokenHash })).toBe(newOwnerId);
   });
 });
