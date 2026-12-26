@@ -164,13 +164,13 @@ describe('read_source', () => {
     await readAs({ role: AgentRole.Mentor, sourceId: 'source-unknown' });
     const rows = await withBrainPorts({
       owner: primaryOwner(),
-      work: ({ readAudit }) => readAudit.latestEntriesOfTool({ tool: Tool.ReadSource, limit: 2 }),
+      work: ({ audit }) => audit.latestReadAuditsOfTool({ tool: Tool.ReadSource, limit: 2 }),
     });
     expect(rows).toEqual([
       { tool: Tool.ReadSource, count: 0 },
       { tool: Tool.ReadSource, count: 1 },
     ]);
-    const everything = JSON.stringify(await withBrainPorts({ owner: primaryOwner(), work: ({ readAudit }) => readAudit.everyRow() }));
+    const everything = JSON.stringify(await withBrainPorts({ owner: primaryOwner(), work: ({ audit }) => audit.everyReadAudit() }));
     expect(everything).not.toContain(SOURCES.rafaelWork.id);
   });
 });
@@ -241,10 +241,10 @@ describe('read_source guided by a query', () => {
     await callTool({ token, name: Tool.ReadSource, args: { sourceId: careerId, query: 'roadmap' } });
     const rows = await withBrainPorts({
       owner: primaryOwner(),
-      work: ({ readAudit }) => readAudit.latestEntriesOfTool({ tool: Tool.ReadSource, limit: 1 }),
+      work: ({ audit }) => audit.latestReadAuditsOfTool({ tool: Tool.ReadSource, limit: 1 }),
     });
     expect(rows).toEqual([{ tool: Tool.ReadSource, count: 1 }]);
-    const everything = JSON.stringify(await withBrainPorts({ owner: primaryOwner(), work: ({ readAudit }) => readAudit.everyRow() }));
+    const everything = JSON.stringify(await withBrainPorts({ owner: primaryOwner(), work: ({ audit }) => audit.everyReadAudit() }));
     expect(everything).not.toContain('roadmap');
   });
 });
@@ -326,10 +326,10 @@ describe('read_sources', () => {
     await readSourcesAs({ role: AgentRole.Mentor, sourceIds: [careerId, clientId, 'source-unknown'], query: 'roadmap' });
     const rows = await withBrainPorts({
       owner: primaryOwner(),
-      work: ({ readAudit }) => readAudit.entriesOfTool({ tool: Tool.ReadSources }),
+      work: ({ audit }) => audit.readAuditsOfTool({ tool: Tool.ReadSources }),
     });
     expect(rows).toEqual([{ tool: Tool.ReadSources, count: 1 }]);
-    const everything = JSON.stringify(await withBrainPorts({ owner: primaryOwner(), work: ({ readAudit }) => readAudit.everyRow() }));
+    const everything = JSON.stringify(await withBrainPorts({ owner: primaryOwner(), work: ({ audit }) => audit.everyReadAudit() }));
     expect(everything).not.toContain(careerId);
     expect(everything).not.toContain('roadmap');
   });

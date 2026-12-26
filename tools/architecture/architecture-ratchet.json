@@ -12,12 +12,6 @@
     "count": 10
   },
   {
-    "file": "apps/server/e2e/types/rows-route.types.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 2
-  },
-  {
     "file": "apps/server/scripts/cutover-rehearse-command.ts",
     "rule": "database-access",
     "owner": "R",
@@ -168,12 +162,6 @@
     "count": 12
   },
   {
-    "file": "apps/server/test/brain-recovery-route.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/cli-session.test.ts",
     "rule": "adapter-barrel-import",
     "owner": "T",
@@ -186,22 +174,10 @@
     "count": 3
   },
   {
-    "file": "apps/server/test/cutover.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 9
-  },
-  {
     "file": "apps/server/test/edge-backlog-tool.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 4
-  },
-  {
-    "file": "apps/server/test/edge-chunk-policy.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 5
   },
   {
     "file": "apps/server/test/edge-intake-trigger.test.ts",
@@ -210,19 +186,7 @@
     "count": 2
   },
   {
-    "file": "apps/server/test/edge-retry-tool.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
     "file": "apps/server/test/edge-source-reader.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
-  },
-  {
-    "file": "apps/server/test/edge-status.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 3
@@ -235,12 +199,6 @@
   },
   {
     "file": "apps/server/test/handoff-attachments.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 5
-  },
-  {
-    "file": "apps/server/test/intake-duplicates.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 5
@@ -262,30 +220,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 1
-  },
-  {
-    "file": "apps/server/test/media-preparation.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 12
-  },
-  {
-    "file": "apps/server/test/media.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 4
-  },
-  {
-    "file": "apps/server/test/move-sources.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 16
-  },
-  {
-    "file": "apps/server/test/narrow-role-context.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
   },
   {
     "file": "apps/server/test/not-imported.test.ts",
@@ -312,28 +246,10 @@
     "count": 5
   },
   {
-    "file": "apps/server/test/restore-roundtrip.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 68
-  },
-  {
     "file": "apps/server/test/rows-route.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 2
-  },
-  {
-    "file": "apps/server/test/source-intake-failed-verdict.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/test/write-tools.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 9
   },
   {
     "file": "libs/core/src/index.ts",

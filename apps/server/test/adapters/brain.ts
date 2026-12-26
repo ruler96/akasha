@@ -47,18 +47,34 @@ import type { GraphInspectionPort } from '../graph-inspection-port';
 import type { SourceInspectionPort } from '../source-inspection-port';
 import type { SourceSeedingPort } from '../source-seeding-port';
 import type { PreviousShapePort } from '../previous-shape-port';
-import type { ReadAuditPort } from '../read-audit-port';
 import { sqlBrainInspectionOf } from './brain-inspection';
 import { sqlBoxInspectionOf } from './box-inspection';
 import { sqlBrainSeedingOf } from './brain-seeding';
 import { sqlIntakeInspectionOf } from './intake-inspection';
 import { sqlMediaInspectionOf } from './media-inspection';
-import { sqlReadAuditOf } from './read-audit';
 import { sqlSourceInspectionOf } from './source-inspection';
 import { sqlEdgeJobTestOf } from './edge-job-test';
 import { sqlGraphInspectionOf } from './graph-inspection';
 import { sqlSourceSeedingOf } from './source-seeding';
 import { storagePreviousShapeOf } from './previous-shape';
+import type { BrainAuditPort } from '../brain-audit-port';
+import type { RestoreInspectionPort } from '../restore-inspection-port';
+import type { RestoreSeedingPort } from '../restore-seeding-port';
+import type { BrainMovePort } from '../brain-move-port';
+import type { BrainFactPort } from '../brain-fact-port';
+import type { BrainEdgePort } from '../brain-edge-port';
+import type { BrainMediaPort } from '../brain-media-port';
+import type { BrainSourcePort } from '../brain-source-port';
+import type { BrainTablePort } from '../brain-table-port';
+import { sqlBrainAuditOf } from './brain-audit';
+import { sqlRestoreInspectionOf } from './restore-inspection';
+import { sqlRestoreSeedingOf } from './restore-seeding';
+import { sqlBrainMoveOf } from './brain-move';
+import { sqlBrainFactOf } from './brain-fact';
+import { sqlBrainEdgeOf } from './brain-edge';
+import { sqlBrainMediaOf } from './brain-media';
+import { sqlBrainSourceOf } from './brain-source';
+import { sqlBrainTableOf } from './brain-table';
 import type { TestOwner } from '../owners';
 
 type Row = Record<string, unknown>;
@@ -123,7 +139,6 @@ export function withBrain<Result>({
       seeding: sqlBrainSeedingOf({ database }),
       inspection: sqlBrainInspectionOf({ database }),
       previousShape: storagePreviousShapeOf({ storage: state.storage }),
-      readAudit: sqlReadAuditOf({ database }),
       sourceInspection: sqlSourceInspectionOf({ database }),
       intakeInspection: sqlIntakeInspectionOf({ database }),
       mediaInspection: sqlMediaInspectionOf({ database }),
@@ -131,6 +146,15 @@ export function withBrain<Result>({
       boxInspection: sqlBoxInspectionOf({ database }),
       edgeJobTest: sqlEdgeJobTestOf({ database }),
       sourceSeeding: sqlSourceSeedingOf({ database }),
+      tables: sqlBrainTableOf({ database }),
+      sources: sqlBrainSourceOf({ database }),
+      media: sqlBrainMediaOf({ database }),
+      edges: sqlBrainEdgeOf({ database }),
+      audit: sqlBrainAuditOf({ database }),
+      facts: sqlBrainFactOf({ database }),
+      moves: sqlBrainMoveOf({ database }),
+      restoreSeeding: sqlRestoreSeedingOf({ database }),
+      restoreInspection: sqlRestoreInspectionOf({ database }),
       storedSettings: {
         ignoredKinds: storedOwnerIgnoredChunkKindsOf({ storage: state.storage }),
         judgmentPolicy: storedJudgmentPolicyMemoryOf({ storage: state.storage }),
@@ -145,7 +169,6 @@ export type BrainTestPorts = {
   seeding: BrainSeedingPort;
   inspection: BrainInspectionPort;
   previousShape: PreviousShapePort;
-  readAudit: ReadAuditPort;
   sourceInspection: SourceInspectionPort;
   intakeInspection: IntakeInspectionPort;
   mediaInspection: MediaInspectionPort;
@@ -153,6 +176,15 @@ export type BrainTestPorts = {
   boxInspection: BoxInspectionPort;
   edgeJobTest: EdgeJobTestPort;
   sourceSeeding: SourceSeedingPort;
+  tables: BrainTablePort;
+  sources: BrainSourcePort;
+  media: BrainMediaPort;
+  edges: BrainEdgePort;
+  audit: BrainAuditPort;
+  facts: BrainFactPort;
+  moves: BrainMovePort;
+  restoreSeeding: RestoreSeedingPort;
+  restoreInspection: RestoreInspectionPort;
   storedSettings: { ignoredKinds: OwnerIgnoredChunkKinds; judgmentPolicy: JudgmentPolicyMemory };
 };
 

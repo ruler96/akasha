@@ -139,8 +139,8 @@ describe('export_records', () => {
   it('audits each page with the count and no content', async () => {
     const token = await ownerToken();
     await exportPageOf({ token, limit: SMALL_PAGE });
-    const rows = await withBrainPorts({ owner: primaryOwner(), work: ({ readAudit }) => readAudit.latestEntries({ limit: 1 }) });
-    expect(rows).toEqual([{ tool: Tool.ExportRecords, count: SMALL_PAGE }]);
+    const last = await withBrainPorts({ owner: primaryOwner(), work: ({ audit }) => audit.lastReadAudit() });
+    expect(last).toEqual({ tool: Tool.ExportRecords, count: SMALL_PAGE });
   });
 });
 
