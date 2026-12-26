@@ -13,22 +13,7 @@ import type {
 } from './types/edge-job-repository.types';
 import { memoryWriteOperationOf } from './unit-of-work';
 import type { WriteOperation } from './types/unit-of-work.types';
-
-type StoredEdgeJob = {
-  id: number;
-  sourceId: string;
-  contentSha256: string;
-  promptVersion: string;
-  model: string;
-  state: EdgeJobState;
-  attempts: number;
-  lastError: string | null;
-  costUsd: number;
-  startedAt: string | null;
-  updatedAt: string;
-  rejections: EdgeRejection[];
-  leaseId: string | null;
-};
+import type { StoredEdgeJob } from './types/memory-edge-job-repository.types';
 
 function leasedJobOf({ job, leaseId, leasedAt }: { job: StoredEdgeJob; leaseId: string; leasedAt: string }): LeasedEdgeJob {
   return {

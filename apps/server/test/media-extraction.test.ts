@@ -1,4 +1,4 @@
-import { unavailablePreparationOf } from './adapters/unavailable-preparation';
+import { testPortsOf } from './test-ports';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   backoffMillisecondsOf,
@@ -62,7 +62,7 @@ import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork, sqlVerificat
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { queryBrain, withBrain } from './adapters/brain';
+import { queryBrain, withBrain, withBrainPorts } from './adapters/brain';
 import { callTool, listTools, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
@@ -246,7 +246,7 @@ async function unsupportedLegacyImport({
 function runSlice({
   owner,
   extractor,
-  port = unavailablePreparationOf(),
+  port = testPortsOf().unavailablePreparation,
   verify = cleanVerifier,
   random = testRandom,
 }: {
@@ -755,7 +755,7 @@ describe('Jev on extracted text', () => {
         extractor: echoExtractor().extractor,
         htmlText: htmlTextPortOf(),
         verify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(calls).toHaveLength(1);
@@ -791,7 +791,7 @@ describe('Jev on extracted text', () => {
         extractor,
         htmlText: htmlTextPortOf(),
         verify: unavailableVerify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(calls).toHaveLength(1);
@@ -815,7 +815,7 @@ describe('Jev on extracted text', () => {
         extractor: echoExtractor().extractor,
         htmlText: htmlTextPortOf(),
         verify: rejectingVerify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -840,7 +840,7 @@ describe('Jev on extracted text', () => {
         extractor: echoExtractor().extractor,
         htmlText: htmlTextPortOf(),
         verify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(calls).toEqual([]);
@@ -861,7 +861,7 @@ describe('Jev on extracted text', () => {
         extractor: echoExtractor().extractor,
         htmlText: htmlTextPortOf(),
         verify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -1008,7 +1008,7 @@ describe('held extracted text in an open box', () => {
     owner: TestOwner;
     sourceId: string;
   }): Promise<{ stored: string[]; expected: string[] }> {
-    await withBrain({ owner, work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
+    await withBrainPorts({ owner, work: (ports) => embedEverySource({ ...ports, embedder: HASHING_EMBEDDER }) });
     const stored = await queryBrain({
       owner,
       sql: 'SELECT vector FROM source_chunks WHERE source_id = ? ORDER BY chunk_index',
@@ -1314,7 +1314,7 @@ describe('held extracted text in an open box', () => {
           calls.push(text);
           return HEALTH_DECISION;
         },
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held });

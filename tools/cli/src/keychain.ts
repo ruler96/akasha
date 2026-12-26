@@ -12,7 +12,7 @@ import {
   SECURITY_UPDATE_FLAG,
   SecurityCommand,
 } from './auth-constants';
-import { completedOf } from '@akasha/media-preparer';
+import { completedOf } from '@akasha/core';
 import type { CommandRunner, Keychain, StoredCredentials } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';

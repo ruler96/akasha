@@ -1,5 +1,5 @@
 import { htmlTextPortOf } from '../src/index';
-import { unavailablePreparationOf } from './adapters/unavailable-preparation';
+import { testPortsOf } from './test-ports';
 import {
   AgentRole,
   Domain,
@@ -124,7 +124,7 @@ describe('media alarm', () => {
     const { extractor, calls } = recordingExtractor();
 
     armSourceEmbedder({ embedder: FAILING_EMBEDDER });
-    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: unavailablePreparationOf() } });
+    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: testPortsOf().unavailablePreparation } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);
@@ -136,7 +136,7 @@ describe('media alarm', () => {
     const sha256 = await storeImage({ owner });
     const { extractor, calls } = recordingExtractor();
 
-    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: unavailablePreparationOf() } });
+    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: testPortsOf().unavailablePreparation } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);
