@@ -8,7 +8,7 @@ import {
 import type { Clock, Random, RecordDigestPort } from '@akasha/core';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
-import { type ServerConfiguration, type ServerDatabase } from './types/script-ports.types';
+import { type ServerConfigurationReader, type ServerDatabase } from './types/script-ports.types';
 import type { InviteArguments, InviteRecordInput } from './types/invite-command.types';
 
 const LABEL_FLAG = '--label';
@@ -67,7 +67,7 @@ export async function createInviteLinkOf({
   digest,
 }: {
   args: string[];
-  configuration: ServerConfiguration;
+  configuration: ServerConfigurationReader;
   database: ServerDatabase;
   random: Random;
   clock: Clock;

@@ -1,5 +1,5 @@
 import type { Fetcher } from '@akasha/client';
-import type { MediaInspectionPort } from '../media-inspection-port';
+import type { EndToEndMediaInspectionPort } from '../media-inspection-port';
 
 const ROWS_ROUTE = '/e2e/rows';
 const DESCENDANT_SOURCES_SQL = `WITH RECURSIVE descendants(id) AS (
@@ -12,7 +12,7 @@ const SETTLEMENT_SQL = `WITH RECURSIVE family(id) AS (
     (SELECT COUNT(*) FROM media_jobs WHERE source_id IN family AND status = 'pending') AS pending,
     (SELECT COUNT(*) FROM media_preparations WHERE original_sha256 = ? AND status IN ('pending', 'running')) AS open`;
 
-export function rowsMediaInspectionOf({ fetcher, origin }: { fetcher: Fetcher; origin: string }): MediaInspectionPort {
+export function rowsMediaInspectionOf({ fetcher, origin }: { fetcher: Fetcher; origin: string }): EndToEndMediaInspectionPort {
   async function rowsOf({
     ownerId,
     sql,
