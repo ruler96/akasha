@@ -5,6 +5,7 @@ node_modules/
 !.env.example
 .dev.vars
 *.sqlite
+!libs/file-system-adapters/test/fixtures/**/*.sqlite
 *.db
 coverage/
 .DS_Store

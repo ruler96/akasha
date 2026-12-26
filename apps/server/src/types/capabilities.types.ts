@@ -21,14 +21,14 @@ export type Connection = {
 
 export type GrantConnection = Omit<Connection, 'clientName'>;
 
-export type GrantIdPage = { grantIds: string[]; cursor: string | undefined };
+export type GrantPage<Item> = { items: Item[]; cursor: string | undefined };
 
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
 export type AccountCapabilityPort = {
-  listConnections: () => Promise<GrantConnection[]>;
+  listConnectionPage: ({ cursor }: { cursor: string | undefined }) => Promise<GrantPage<GrantConnection>>;
   lookupClient: OAuthProviderPort['lookupClient'];
-  listGrantPage: ({ cursor }: { cursor: string | undefined }) => Promise<GrantIdPage>;
+  listGrantPage: ({ cursor }: { cursor: string | undefined }) => Promise<GrantPage<string>>;
   revokeGrant: ({ grantId }: { grantId: string }) => Promise<void>;
   deleteSelection: ({ grantId }: { grantId: string }) => Promise<void>;
   setUserLocale: ({ locale, timeZone }: { locale: string; timeZone: string }) => Promise<void>;
@@ -42,6 +42,16 @@ export type AccountCapabilityPort = {
 
 export type ConnectionCapabilityPort = {
   selection: () => Promise<ConnectionBoxSelection | null>;
-  save: ({ selection }: { selection: ConnectionBoxSelection }) => Promise<void>;
-  requestApproval: ({ id, selection }: { id: string; selection: ConnectionBoxSelection }) => Promise<string>;
+  save: ({ selection, at }: { selection: ConnectionBoxSelection; at: string }) => Promise<void>;
+  requestApproval: ({
+    id,
+    selection,
+    at,
+    expiresAt,
+  }: {
+    id: string;
+    selection: ConnectionBoxSelection;
+    at: string;
+    expiresAt: string;
+  }) => Promise<string>;
 };

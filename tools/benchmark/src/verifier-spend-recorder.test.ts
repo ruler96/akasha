@@ -1,13 +1,14 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBudget } from './budget';
 import { verifierSpendRecorderOf } from './verifier-spend-recorder';
+import { benchmarkFileSystemPortsOf } from './benchmark-wiring';
+
+const { fileSystem } = benchmarkFileSystemPortsOf();
 
 function temporaryBudget() {
-  const path = join(mkdtempSync(join(tmpdir(), 'verifier-recorder-')), 'spend.json');
-  return { path, budget: loadBudget({ path, capUsd: 2, marginUsd: 0.1 }) };
+  const path = join(fileSystem.makeTemporaryDirectory({ prefix: 'verifier-recorder-' }), 'spend.json');
+  return { path, budget: loadBudget({ fileSystem, path, capUsd: 2, marginUsd: 0.1 }) };
 }
 
 describe('verifier spend recorder', () => {
@@ -18,7 +19,7 @@ describe('verifier spend recorder', () => {
     await record({ costUsd: 0.2 });
     expect(budget.spentUsd).toBeCloseTo(0.5, 10);
     expect(budget.calls).toBe(2);
-    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ spentUsd: 0.5, calls: 2 });
+    expect(JSON.parse(fileSystem.readText({ path }))).toEqual({ spentUsd: 0.5, calls: 2 });
   });
 
   it('rejects a negative cost and leaves the budget unchanged', async () => {

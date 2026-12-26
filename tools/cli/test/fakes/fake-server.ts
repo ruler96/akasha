@@ -16,7 +16,7 @@ import {
   UNTRUSTED_OPENING_TAG,
 } from '@akasha/core';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
-import { brainConnectionOf } from '../adapters/brain-connection';
+import { cliBrainPortsOf } from '../../src/cli-wiring';
 import { toolRequestOf, type ToolRequest } from './tool-envelope';
 
 export const TOKEN = 'test-token';
@@ -239,7 +239,7 @@ export function createFakeServer({
   };
   const brain = createFakeBrainConnection({
     answerTextOf,
-    media: brainConnectionOf({ session: { serverUrl: SERVER_URL, token: TOKEN }, fetcher }).media,
+    media: cliBrainPortsOf({ session: { serverUrl: SERVER_URL, token: TOKEN }, fetcher }).brain.media,
   });
   return { fetcher, brain };
 }

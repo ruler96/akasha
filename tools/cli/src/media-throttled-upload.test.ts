@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
-import { brainConnectionOf } from '../test/adapters/brain-connection';
+import { cliBrainPortsOf } from './cli-wiring';
 import { TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
 import { uploadMedia } from './media-client';
@@ -82,7 +82,7 @@ describe('media upload over a throttled link', () => {
       });
       const startedMilliseconds = Date.now();
       await uploadMedia({
-        media: brainConnectionOf({ session, fetcher: (input, init) => fetch(input, init) }).media,
+        media: cliBrainPortsOf({ session, fetcher: (input, init) => fetch(input, init) }).brain.media,
         file,
         limits,
         resume: null,

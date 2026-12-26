@@ -1,7 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { AgentRole } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser } from './browser';
 import type { SignedInBrowser } from './types/browser.types';
@@ -10,6 +9,8 @@ import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { migrateDatabase, AiMode, startServer } from './server';
 import type { RunningServer } from './types/server.types';
+
+const fileSystem = nodeFileSystemOf();
 
 const SIGN_IN_TIMEOUT_MILLISECONDS = 300_000;
 const WHOAMI_RUNS = 2;
@@ -20,7 +21,7 @@ let server: RunningServer;
 let browser: SignedInBrowser;
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   keychainService = newKeychainService();
   migrateDatabase({ directory });
   server = await startServer({ directory, ai: AiMode.Local });
@@ -36,7 +37,7 @@ afterAll(async () => {
   deleteKeychainItems({ keychainService });
   await browser?.browser.close();
   await server?.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 describe.runIf(process.platform === 'darwin')('the CLI session on the real server', () => {

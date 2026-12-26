@@ -1,9 +1,9 @@
 import { sanitizeTextOf, sliceTextOf, verifierInputTokensOf, VERIFIER_CHARACTER_LIMIT, type VerificationQuestionTexts } from '@akasha/core';
 import { buildJevBody } from './jev';
-import type { JevBody } from '../types/jev.types';
+import type { JevBody } from './types/jev.types';
 import { estimateJevCostUsd } from './typesafe';
 import { jevCostUsd } from './typesafe';
-import type { VerifiableItem } from '../types/verification-cost.types';
+import type { VerifiableItem } from './types/verification-cost.types';
 
 export function verifierBodyOf({
   text,

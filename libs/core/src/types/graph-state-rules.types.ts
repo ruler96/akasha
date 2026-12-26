@@ -1,3 +1,4 @@
+import type { ChunkKind } from '../constants';
 import type { EdgeRejectionReason } from '../edge-extractor-port';
 import type { CommitmentStatus, EnrichmentStatus, FactStatus } from '../graph-enums';
 import type { MediaJobStatus } from '../media-extraction';
@@ -31,3 +32,5 @@ export type MediaPreparationActivity = StateRule<'mediaPreparationActivity'> & {
 };
 
 export type UngroundedClientJobPolicy = StateRule<'ungroundedClientJobPolicy'> & { rejectionReason: EdgeRejectionReason };
+
+export type VisibleOriginPolicy = StateRule<'visibleOrigin'> & { ignoredKinds: ChunkKind[]; hidesInjectionSignalled: boolean };

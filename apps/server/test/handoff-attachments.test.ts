@@ -1,8 +1,16 @@
 import { createHash } from 'node:crypto';
 import { testEnvironment } from './adapters/test-worker';
-import { AgentRole, Domain, HANDOFF_LIFETIME_DAYS, HandoffAttachmentMime, MILLISECONDS_PER_DAY, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  HANDOFF_LIFETIME_DAYS,
+  HandoffAttachmentMime,
+  MILLISECONDS_PER_DAY,
+  Sensitivity,
+  Tool,
+  handoffAttachmentKeyOf,
+} from '@akasha/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { handoffAttachmentKeyOf } from '../src/media-key';
 import {
   HANDOFF_ATTACHMENT_DELETE_FAILED_MESSAGE,
   HANDOFF_ATTACHMENT_MAX_BYTES,
@@ -144,7 +152,7 @@ async function closeOf({ handoffId, confirmUnread }: { handoffId: number; confir
 }
 
 function memoryCountsOf(owner: TestOwner): Promise<Record<string, number>> {
-  return withBrainPorts({ owner, work: ({ sourceInspection }) => sourceInspection.memoryCounts() });
+  return withBrainPorts({ owner, work: ({ sources }) => sources.memoryCounts() });
 }
 
 const LAPSED_TITLE = 'Lapsed attachment handoff';
@@ -362,7 +370,7 @@ describe('handoff attachments', () => {
     await closeOf({ handoffId, confirmUnread: true });
     const kept = await withBrainPorts({
       owner: primaryOwner(),
-      work: ({ sourceInspection }) => sourceInspection.sourceCountOfId({ sourceId: remembered.sourceId }),
+      work: ({ sources }) => sources.sourceCountOfId({ sourceId: remembered.sourceId }),
     });
     expect(kept).toBe(1);
   });

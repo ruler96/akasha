@@ -1,4 +1,4 @@
-import { AuditedTable, factIndexText, FactStatus, invalidateChunkCache, Tool, boxScopeOf } from '@akasha/core';
+import { AuditedTable, factIndexText, FactStatus, invalidateChunkCache, Tool, boxScopeOf, instantOf } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -6,7 +6,6 @@ import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
 import { type RoleContext } from './types/context.types';
 import { simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
-import { instantOf } from './time';
 import { FORGET_DESCRIPTION, CORRECT_FACT_DESCRIPTION, REVIEW_FACT_DESCRIPTION } from './prompts/owner-data-tool-descriptions.prompt';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
