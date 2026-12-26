@@ -78,6 +78,7 @@ Both plans are reviewed by a sub-agent before building (`reviewer` role, lens: "
 ## 6. Review
 
 - A `reviewer` sub-agent, fresh and read-only, reviews the diff: agreement with the spec, conventions, correctness, security, performance, tests, refutation of the three riskiest claims, blast radius. Output: numbered findings `CRITICAL | IMPORTANT | MINOR` with file:line, then `Merge sensitivity: LOW | MEDIUM | HIGH` and `Ship-ready? YES | NO | WITH RESERVATIONS`.
+- The reviewer checks that no adapter holds a decision: retry, backoff, circuit, error classification or any policy belongs in a decorator over the port outside `adapters/`, and the adapter does only I/O (AGENTS.md rule X).
 - A `security-reviewer`, fresh and read-only, attacks the same diff: OAuth and sessions, owner isolation, roles and sensitivity, passkeys and invites, secrets and memory in logs, supply chain. Verdict `CLEAR | FINDINGS | NOT APPLICABLE`; a `CRITICAL` or `IMPORTANT` finding goes back to Build.
 - Findings are delivered in chat and fixed before the PR. Reviewers never post to GitHub.
 
