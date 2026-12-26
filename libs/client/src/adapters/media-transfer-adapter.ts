@@ -5,6 +5,7 @@ import {
   type BrainSession,
   type Fetcher,
   type MediaTransferPort,
+  type TransferTimeoutPolicy,
 } from '@akasha/core';
 import { z } from 'zod';
 import {
@@ -12,7 +13,6 @@ import {
   JSON_CONTENT_TYPE,
   MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
   MEDIA_ROUTE_SEGMENT,
-  MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND,
   MILLISECONDS_PER_SECOND,
   UPLOADS_SEGMENT,
 } from '../constants';
@@ -35,8 +35,8 @@ function authorizationOf({ session }: { session: BrainSession }): Record<string,
   return { authorization: `${BEARER_SCHEME} ${session.token}` };
 }
 
-function transferTimeoutOf({ bytes }: { bytes: number }): number {
-  return MEDIA_REQUEST_TIMEOUT_MILLISECONDS + Math.floor((bytes * MILLISECONDS_PER_SECOND) / MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND);
+function transferTimeoutOf({ bytes, policy }: { bytes: number; policy: TransferTimeoutPolicy }): number {
+  return policy.baseMilliseconds + Math.floor((bytes * MILLISECONDS_PER_SECOND) / policy.floorBytesPerSecond);
 }
 
 async function answeredOrGone({ response }: { response: Response }): Promise<void> {
@@ -44,7 +44,15 @@ async function answeredOrGone({ response }: { response: Response }): Promise<voi
   await assertAnswered({ response });
 }
 
-export function mediaTransferOf({ session, fetcher }: { session: BrainSession; fetcher: Fetcher }): MediaTransferPort {
+export function mediaTransferOf({
+  session,
+  fetcher,
+  transferTimeout,
+}: {
+  session: BrainSession;
+  fetcher: Fetcher;
+  transferTimeout: TransferTimeoutPolicy;
+}): MediaTransferPort {
   return {
     putSingle: async ({ sha256, mime, bytes }) => {
       const response = await fetcher(
@@ -55,7 +63,7 @@ export function mediaTransferOf({ session, fetcher }: { session: BrainSession; f
             headers: { ...authorizationOf({ session }), 'content-type': mime, 'content-length': String(bytes.length) },
             body: bytes,
           },
-          timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length }),
+          timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length, policy: transferTimeout }),
         }),
       );
       await assertAnswered({ response });
@@ -76,7 +84,7 @@ export function mediaTransferOf({ session, fetcher }: { session: BrainSession; f
         `${uploadAddressOf({ session, sha256, uploadId })}/${partNumber}`,
         timedInit({
           init: { method: 'PUT', headers: { ...authorizationOf({ session }), 'content-length': String(bytes.length) }, body: bytes },
-          timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length }),
+          timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length, policy: transferTimeout }),
         }),
       );
       await answeredOrGone({ response });
@@ -92,7 +100,7 @@ export function mediaTransferOf({ session, fetcher }: { session: BrainSession; f
             headers: { ...authorizationOf({ session }), 'content-type': JSON_CONTENT_TYPE },
             body: completion,
           },
-          timeoutMilliseconds: transferTimeoutOf({ bytes: new TextEncoder().encode(completion).byteLength }),
+          timeoutMilliseconds: transferTimeoutOf({ bytes: new TextEncoder().encode(completion).byteLength, policy: transferTimeout }),
         }),
       );
       await answeredOrGone({ response });
@@ -100,7 +108,10 @@ export function mediaTransferOf({ session, fetcher }: { session: BrainSession; f
     openMedia: async ({ sha256, size }) => {
       const response = await fetcher(
         mediaAddressOf({ session, sha256 }),
-        timedInit({ init: { headers: authorizationOf({ session }) }, timeoutMilliseconds: transferTimeoutOf({ bytes: size }) }),
+        timedInit({
+          init: { headers: authorizationOf({ session }) },
+          timeoutMilliseconds: transferTimeoutOf({ bytes: size, policy: transferTimeout }),
+        }),
       );
       await assertAnswered({ response });
       return response.body;
