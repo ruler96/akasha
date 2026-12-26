@@ -1,7 +1,16 @@
 import { MediaType, type Clock, type Pause } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
+import type { MediaInspectionPort } from '../media-inspection-port';
 
-export type ScenarioPorts = { fetcher: Fetcher; pause: Pause; clock: Clock; origin: string; port: number; inspectorPort: number };
+export type ScenarioPorts = {
+  fetcher: Fetcher;
+  pause: Pause;
+  clock: Clock;
+  origin: string;
+  port: number;
+  inspectorPort: number;
+  mediaInspection: MediaInspectionPort;
+};
 
 export type ManifestEntry = { file: string; mime: string; size: number };
 

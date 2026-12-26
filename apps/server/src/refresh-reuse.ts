@@ -59,10 +59,11 @@ async function replyToReuse({
     const isIssued = await isIssuedToken({ grants, presented });
     if (isIssued)
       await revokeGrantWithBoxes({
-        oauth,
-        selections: stores.connectionSelections,
+        revocation: {
+          revokeGrant: ({ grantId }) => oauth.revokeGrant({ grantId, userId: presented.ownerId }),
+          deleteSelection: ({ grantId }) => stores.connectionSelections.deleteSelection({ grantId }),
+        },
         grantId: presented.grantId,
-        ownerId: presented.ownerId,
       });
     return jsonResponse({ body: REUSE_BODY, status: HttpStatus.BadRequest });
   } catch (error) {

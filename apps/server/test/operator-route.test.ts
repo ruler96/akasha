@@ -8,6 +8,7 @@ import { OPERATOR_ROUTE } from '../src/constants';
 import { HttpMethod, HttpStatus, OwnerDeletionMode, OwnerDeletionRefusal } from '../src/enums';
 import { handleOwnerDeletionOperator } from '../src/operator-route';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
+import { testPortsOf } from './test-ports';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
 const OPERATOR_TOKEN = 'test-operator-token';
@@ -32,8 +33,7 @@ async function suspendedOwner(): Promise<TestOwner> {
 }
 
 async function ownerExists({ ownerId }: { ownerId: string }): Promise<boolean> {
-  const row = await testEnvironment.DIRECTORY.prepare('SELECT id FROM owners WHERE id = ?').bind(ownerId).first();
-  return row !== null;
+  return testPortsOf().directoryInspection.ownerExists({ ownerId });
 }
 
 describe('operator route', () => {

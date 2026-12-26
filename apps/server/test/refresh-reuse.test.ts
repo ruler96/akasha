@@ -10,6 +10,7 @@ import { type GrantStore } from '../src/types/grants.types';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, oauthPort, obtainToken, ORIGIN_ADDRESS, refreshToken, type IssuedToken } from './client';
 import { primaryOwner } from './owners';
+import { testPortsOf } from './test-ports';
 
 type Rotation = { access_token: string; refresh_token: string };
 
@@ -43,9 +44,8 @@ async function rotations({ issued, count }: { issued: IssuedToken; count: number
   );
 }
 
-async function spentCount(): Promise<number> {
-  const row = await testEnvironment.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM spent_refresh_tokens').first<{ total: number }>();
-  return row === null ? 0 : row.total;
+function spentCount(): Promise<number> {
+  return testPortsOf().directory.countRows({ table: 'spent_refresh_tokens' });
 }
 
 function statusOf({ accessToken }: { accessToken: string }): Promise<number> {
@@ -175,29 +175,20 @@ describe('what the guard records', () => {
 
   it('prunes the tokens spent longer ago than a refresh token lives', async () => {
     const longAgo = new Date(Date.now() - (REFRESH_TOKEN_IDLE_SECONDS + 1) * MILLISECONDS_PER_SECOND).toISOString();
-    await testEnvironment.DIRECTORY.prepare(
-      'INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)',
-    )
-      .bind('old-hash', 'old-grant', 'old-owner', longAgo)
-      .run();
+    await testPortsOf().ownerRows.insertSpentRefreshToken({
+      token: { tokenHash: 'old-hash', grantId: 'old-grant', ownerId: 'old-owner', spentAt: longAgo },
+    });
     const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     await rotate({ clientId: issued.clientId, refresh: issued.refresh_token });
-    const old = await testEnvironment.DIRECTORY.prepare(
-      "SELECT COUNT(*) AS total FROM spent_refresh_tokens WHERE token_hash = 'old-hash'",
-    ).first<{
-      total: number;
-    }>();
-    expect(old?.total).toBe(0);
+    expect(await testPortsOf().ownerRows.spentRefreshTokenCount({ tokenHash: 'old-hash' })).toBe(0);
   });
 
   it('keeps a spent token that is inside the idle window of the injected clock', async () => {
     const clockedAt = Date.UTC(2026, 0, 1);
     const withinWindow = new Date(clockedAt - (REFRESH_TOKEN_IDLE_SECONDS - 60) * MILLISECONDS_PER_SECOND).toISOString();
-    await testEnvironment.DIRECTORY.prepare(
-      'INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)',
-    )
-      .bind('recent-hash', 'recent-grant', 'recent-owner', withinWindow)
-      .run();
+    await testPortsOf().ownerRows.insertSpentRefreshToken({
+      token: { tokenHash: 'recent-hash', grantId: 'recent-grant', ownerId: 'recent-owner', spentAt: withinWindow },
+    });
     await serveWithRefreshGuard({
       digest: fakeRecordDigest,
       request: new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
@@ -210,12 +201,7 @@ describe('what the guard records', () => {
       serve: () => Promise.resolve(new Response('ok')),
       clock: { now: () => clockedAt },
     });
-    const kept = await testEnvironment.DIRECTORY.prepare(
-      "SELECT COUNT(*) AS total FROM spent_refresh_tokens WHERE token_hash = 'recent-hash'",
-    ).first<{
-      total: number;
-    }>();
-    expect(kept?.total).toBe(1);
+    expect(await testPortsOf().ownerRows.spentRefreshTokenCount({ tokenHash: 'recent-hash' })).toBe(1);
   });
 
   it('passes through a token endpoint request that is not a refresh', async () => {
