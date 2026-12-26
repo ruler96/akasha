@@ -5,11 +5,17 @@ import {
   decisionOf,
   VerificationVerdictStatus,
   verifiedWithRetry,
+  verifierOf,
   type VerificationVerdict,
   type VerificationAttempt,
 } from '../src/verifier-port';
 import type { Pause } from '../src/pause-port';
-import { VERIFIER_RETRY_AFTER_MAX_MILLISECONDS, VERIFIER_RETRY_BASE_DELAY_MILLISECONDS, VERIFIER_MAX_PAID_CALLS } from '../src/constants';
+import {
+  VERIFIER_CHARACTER_LIMIT,
+  VERIFIER_RETRY_AFTER_MAX_MILLISECONDS,
+  VERIFIER_RETRY_BASE_DELAY_MILLISECONDS,
+  VERIFIER_MAX_PAID_CALLS,
+} from '../src/constants';
 import { VerificationLanguage } from '../src/verification-language';
 import { ProviderFailureKind } from '../src/provider-failure';
 
@@ -76,6 +82,7 @@ describe('verifiedWithRetry', () => {
         signals.push(signal);
       },
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
     });
     expect(signals.map((signal) => signal.aborted)).toEqual([true]);
   });
@@ -88,6 +95,7 @@ describe('verifiedWithRetry', () => {
       language: VerificationLanguage.Portuguese,
       pause: recordingPause().pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
     });
     expect(verdict).toEqual(DECIDED);
     expect(calls()).toBe(2);
@@ -101,6 +109,7 @@ describe('verifiedWithRetry', () => {
       language: VerificationLanguage.Portuguese,
       pause: recordingPause().pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
     });
     expect(verdict).toEqual(failedWith({ failureKind: ProviderFailureKind.ProviderDown }));
     expect(calls()).toBe(VERIFIER_MAX_PAID_CALLS);
@@ -114,6 +123,7 @@ describe('verifiedWithRetry', () => {
       language: VerificationLanguage.Portuguese,
       pause: recordingPause().pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
     });
     expect(verdict).toEqual(DECIDED);
     expect(calls()).toBe(1);
@@ -127,6 +137,7 @@ describe('verifiedWithRetry', () => {
       language: VerificationLanguage.Portuguese,
       pause: recordingPause().pause,
       maxPaidCalls: 1,
+      onRefusal: () => undefined,
     });
     expect(verdict).toEqual(failedWith({ failureKind: ProviderFailureKind.Timeout }));
     expect(calls()).toBe(1);
@@ -141,6 +152,7 @@ describe('verifiedWithRetry', () => {
       language: VerificationLanguage.Portuguese,
       pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
     });
     expect(waits()).toEqual([VERIFIER_RETRY_BASE_DELAY_MILLISECONDS, VERIFIER_RETRY_BASE_DELAY_MILLISECONDS * 2]);
   });
@@ -157,6 +169,7 @@ describe('verifiedWithRetry', () => {
       language: VerificationLanguage.Portuguese,
       pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
     });
     expect(waits()).toEqual([RETRY_AFTER_MILLISECONDS]);
   });
@@ -173,6 +186,7 @@ describe('verifiedWithRetry', () => {
       language: VerificationLanguage.Portuguese,
       pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
     });
     expect(waits()).toEqual([VERIFIER_RETRY_AFTER_MAX_MILLISECONDS]);
   });
@@ -193,9 +207,85 @@ describe('verifiedWithRetry', () => {
       language: VerificationLanguage.Portuguese,
       pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
     });
     expect(verdict).toEqual(failedWith({ failureKind }));
     expect(calls()).toBe(1);
     expect(waits()).toEqual([]);
+  });
+});
+
+describe('verifiedWithRetry refusals', () => {
+  const DECIDED: VerificationVerdict = { status: VerificationVerdictStatus.Decided, decision: DECISION };
+  const REFUSED: VerificationVerdict = {
+    status: VerificationVerdictStatus.Refused,
+    message: 'text part is too long',
+    failureKind: ProviderFailureKind.Rejected,
+    detail: 'too long',
+    retryAfterMilliseconds: null,
+  };
+  const noPause: Pause = async () => undefined;
+
+  it('retries a refusal once with the shorter limit, and reports it with its message', async () => {
+    const limits: number[] = [];
+    const messages: string[] = [];
+    const attempt: VerificationAttempt = async ({ characterLimit }) => {
+      limits.push(characterLimit);
+      return limits.length === 1 ? REFUSED : DECIDED;
+    };
+    const verdict = await verifiedWithRetry({
+      attempt,
+      text: 'text',
+      language: VerificationLanguage.English,
+      pause: noPause,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: ({ message }) => {
+        messages.push(message);
+      },
+    });
+    expect(verdict).toEqual(DECIDED);
+    expect(limits).toEqual([VERIFIER_CHARACTER_LIMIT, VERIFIER_CHARACTER_LIMIT / 2]);
+    expect(messages).toEqual(['text part is too long']);
+  });
+
+  it('settles a refusal that repeats to a rejected failure, with the same detail', async () => {
+    const verdict = await verifiedWithRetry({
+      attempt: async () => REFUSED,
+      text: 'text',
+      language: VerificationLanguage.English,
+      pause: noPause,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
+    });
+    expect(verdict).toEqual({
+      status: VerificationVerdictStatus.Failed,
+      failureKind: ProviderFailureKind.Rejected,
+      detail: 'too long',
+      retryAfterMilliseconds: null,
+    });
+  });
+});
+
+describe('verifierOf', () => {
+  it('verifies through the single attempt and keeps the given cost estimates', async () => {
+    const limits: number[] = [];
+    const verifier = verifierOf({
+      attempt: async ({ characterLimit }) => {
+        limits.push(characterLimit);
+        return { status: VerificationVerdictStatus.Decided, decision: DECISION };
+      },
+      pause: async () => undefined,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      onRefusal: () => undefined,
+      estimateCostUsd: () => 0.5,
+      costOfUsage: () => 0.25,
+    });
+    expect(await verifier.verify({ text: 'text', language: VerificationLanguage.English })).toEqual({
+      status: VerificationVerdictStatus.Decided,
+      decision: DECISION,
+    });
+    expect(limits).toEqual([VERIFIER_CHARACTER_LIMIT]);
+    expect(verifier.estimateCostUsd({ texts: [], language: VerificationLanguage.English })).toBe(0.5);
+    expect(verifier.costOfUsage({ inputTokens: 1 })).toBe(0.25);
   });
 });

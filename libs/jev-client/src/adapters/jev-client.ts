@@ -7,19 +7,17 @@ import {
   CONTENT_TYPE_HEADER,
   NO_CONTENT_TYPE_LABEL,
   RETRY_AFTER_HEADER,
-  type PaidCallBudget,
   type VerificationDecision,
   readBoundedText,
   retryAfterMillisecondsOf,
   type BoundedBody,
   type VerificationQuestionTexts,
   type PaidCallRecorder,
-  withRefusalRetry,
 } from '@akasha/core';
 import { decideByJev } from './jev';
 import type { JevBody } from '../types/jev.types';
 import { verifierBodyOf } from './verification-cost';
-import { JEV_REQUEST_TIMEOUT_MILLISECONDS, JEV_RESPONSE_MAX_BYTES, VERIFIER_REFUSED_RETRY_MESSAGE } from '../constants';
+import { JEV_REQUEST_TIMEOUT_MILLISECONDS, JEV_RESPONSE_MAX_BYTES } from '../constants';
 import { JEV_CALL_ESTIMATED_COST_USD } from '../constants';
 import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, TypeSafeStatusError } from './typesafe';
 import type { JevResponse } from '../types/typesafe.types';
@@ -85,7 +83,7 @@ async function requestJev({ body, key, transport }: { body: JevBody; key: string
   return parseJevResponse({ json: bounded.text, durationMs: performance.now() - startedAt });
 }
 
-async function decisionWithinLimit({
+export async function decisionWithinLimit({
   text,
   key,
   questionTexts,
@@ -104,29 +102,6 @@ async function decisionWithinLimit({
   return decideByJev({ answers });
 }
 
-function isJevRefusal(error: unknown): error is TypeSafeStatusError {
+export function isJevRefusal(error: unknown): error is TypeSafeStatusError {
   return error instanceof TypeSafeStatusError && error.status === HTTP_BAD_REQUEST_STATUS_CODE;
-}
-
-export async function decisionWithRefusalRetry({
-  text,
-  key,
-  questionTexts,
-  transport,
-  budget,
-  recordPaidCall,
-}: {
-  text: string;
-  key: string;
-  questionTexts: VerificationQuestionTexts;
-  transport: JevTransport;
-  budget: PaidCallBudget;
-  recordPaidCall: PaidCallRecorder;
-}): Promise<VerificationDecision> {
-  return withRefusalRetry({
-    attempt: ({ characterLimit }) => decisionWithinLimit({ text, key, questionTexts, transport, characterLimit, recordPaidCall }),
-    isRefusal: isJevRefusal,
-    budget,
-    onRefusal: ({ error }) => console.error(VERIFIER_REFUSED_RETRY_MESSAGE, error.message),
-  });
 }

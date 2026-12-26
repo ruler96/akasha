@@ -5,23 +5,20 @@ function refusedRetryCharacterLimit(): number {
   return Math.max(VERIFIER_CHARACTER_LIMIT / 2, VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR);
 }
 
-export async function withRefusalRetry<Result, Refusal extends Error>({
+export async function withRefusalRetry<Outcome, Refusal extends Outcome>({
   attempt,
   isRefusal,
   budget,
-  onRefusal,
+  onRetry,
 }: {
-  attempt: ({ characterLimit }: { characterLimit: number }) => Promise<Result>;
-  isRefusal: (error: unknown) => error is Refusal;
+  attempt: ({ characterLimit }: { characterLimit: number }) => Promise<Outcome>;
+  isRefusal: (outcome: Outcome) => outcome is Refusal;
   budget: PaidCallBudget;
-  onRefusal: ({ error }: { error: Refusal }) => void;
-}): Promise<Result> {
-  try {
-    return await attempt({ characterLimit: VERIFIER_CHARACTER_LIMIT });
-  } catch (error) {
-    if (!isRefusal(error) || !budget.hasCallsLeft()) throw error;
-    onRefusal({ error });
-    budget.spendCall();
-  }
+  onRetry: ({ refusal }: { refusal: Refusal }) => void;
+}): Promise<Outcome> {
+  const outcome = await attempt({ characterLimit: VERIFIER_CHARACTER_LIMIT });
+  if (!isRefusal(outcome) || !budget.hasCallsLeft()) return outcome;
+  onRetry({ refusal: outcome });
+  budget.spendCall();
   return attempt({ characterLimit: refusedRetryCharacterLimit() });
 }

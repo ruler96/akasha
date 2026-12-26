@@ -3,98 +3,78 @@ import { VERIFIER_CHARACTER_LIMIT, VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR } from
 import { withRefusalRetry } from '../src/verifier-refusal-retry';
 import { paidCallBudgetOf } from '../src/verifier-port';
 
-class Refusal extends Error {}
+type Outcome = 'decided' | 'refused';
 
-function isRefusal(error: unknown): error is Refusal {
-  return error instanceof Refusal;
+function isRefusal(outcome: Outcome): outcome is 'refused' {
+  return outcome === 'refused';
 }
 
 describe('withRefusalRetry', () => {
-  it('returns the first attempt without retrying when it succeeds', async () => {
+  it('returns the first outcome without retrying when it is not a refusal', async () => {
     const limits: number[] = [];
-    const result = await withRefusalRetry({
+    const outcome = await withRefusalRetry<Outcome, 'refused'>({
       attempt: async ({ characterLimit }) => {
         limits.push(characterLimit);
         return 'decided';
       },
       isRefusal,
       budget: paidCallBudgetOf({ maxCalls: 3 }),
-      onRefusal: () => undefined,
+      onRetry: () => undefined,
     });
-    expect(result).toBe('decided');
+    expect(outcome).toBe('decided');
     expect(limits).toEqual([VERIFIER_CHARACTER_LIMIT]);
   });
 
-  it('retries a refusal once with half the limit, and reports and spends the call', async () => {
+  it('retries a refusal once with half the limit, reports it and spends the call', async () => {
     const limits: number[] = [];
-    const refusals: Refusal[] = [];
+    const refusals: string[] = [];
     const budget = paidCallBudgetOf({ maxCalls: 3 });
-    const result = await withRefusalRetry({
+    const outcome = await withRefusalRetry<Outcome, 'refused'>({
       attempt: async ({ characterLimit }) => {
         limits.push(characterLimit);
-        if (limits.length === 1) throw new Refusal('too long');
-        return 'decided';
+        return limits.length === 1 ? 'refused' : 'decided';
       },
       isRefusal,
       budget,
-      onRefusal: ({ error }) => {
-        refusals.push(error);
+      onRetry: ({ refusal }) => {
+        refusals.push(refusal);
       },
     });
-    expect(result).toBe('decided');
+    expect(outcome).toBe('decided');
     expect(limits).toEqual([VERIFIER_CHARACTER_LIMIT, VERIFIER_CHARACTER_LIMIT / 2]);
-    expect(refusals.map((error) => error.message)).toEqual(['too long']);
+    expect(refusals).toEqual(['refused']);
     expect(budget.hasCallsLeft()).toBe(true);
   });
 
   it('keeps the refused retry at the character floor when half the limit is below it', async () => {
     const limits: number[] = [];
-    const floorBudget = paidCallBudgetOf({ maxCalls: 3 });
     expect(VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR).toBeLessThanOrEqual(VERIFIER_CHARACTER_LIMIT / 2);
-    await withRefusalRetry({
+    await withRefusalRetry<Outcome, 'refused'>({
       attempt: async ({ characterLimit }) => {
         limits.push(characterLimit);
-        if (limits.length === 1) throw new Refusal('too long');
-        return 'decided';
+        return limits.length === 1 ? 'refused' : 'decided';
       },
       isRefusal,
-      budget: floorBudget,
-      onRefusal: () => undefined,
+      budget: paidCallBudgetOf({ maxCalls: 3 }),
+      onRetry: () => undefined,
     });
     expect(limits[1]).toBe(VERIFIER_CHARACTER_LIMIT / 2);
   });
 
-  it('does not retry when the budget has no call left, and rethrows the refusal', async () => {
+  it('returns the refusal without retrying when the budget has no call left', async () => {
     let attempts = 0;
     const budget = paidCallBudgetOf({ maxCalls: 1 });
     budget.spendCall();
-    await expect(
-      withRefusalRetry({
-        attempt: async () => {
-          attempts += 1;
-          throw new Refusal('too long');
-        },
-        isRefusal,
-        budget,
-        onRefusal: () => undefined,
-      }),
-    ).rejects.toBeInstanceOf(Refusal);
-    expect(attempts).toBe(1);
-  });
-
-  it('rethrows an error that is not a refusal without retrying', async () => {
-    let attempts = 0;
-    await expect(
-      withRefusalRetry({
-        attempt: async () => {
-          attempts += 1;
-          throw new Error('unavailable');
-        },
-        isRefusal,
-        budget: paidCallBudgetOf({ maxCalls: 3 }),
-        onRefusal: () => undefined,
-      }),
-    ).rejects.toThrow('unavailable');
+    const outcome = await withRefusalRetry<Outcome, 'refused'>({
+      attempt: async () => {
+        attempts += 1;
+        return 'refused';
+      },
+      isRefusal,
+      budget,
+      onRetry: () => undefined,
+    });
+    expect(outcome).toBe('refused');
     expect(attempts).toBe(1);
   });
 });
