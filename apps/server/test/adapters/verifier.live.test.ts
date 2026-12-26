@@ -1,5 +1,5 @@
 import { systemClock, VerificationLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
-import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
+import { VERIFIER_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { sourceVerifierUnder } from './source-verifier-under';
 import { systemPause } from '../../src/adapters/pause-adapter';
@@ -17,7 +17,7 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
     const language = VerificationLanguage.Portuguese;
     const verifier = sourceVerifierUnder({
       key: LIVE_KEY,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       clock: systemClock,
       fetcher: fetch,
       pause: systemPause,
@@ -34,7 +34,7 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
   it('fails an invalid key as Unauthorized', async () => {
     const verdict = await sourceVerifierUnder({
       key: INVALID_KEY,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       clock: systemClock,
       fetcher: fetch,
       pause: systemPause,
