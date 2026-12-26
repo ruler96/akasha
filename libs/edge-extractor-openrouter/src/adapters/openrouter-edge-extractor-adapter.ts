@@ -28,20 +28,20 @@ import {
   OPENROUTER_TIMEOUT_ERROR_NAMES,
   OPENROUTER_UNAUTHORIZED_STATUSES,
   ROOT_INVALID_PATH,
-} from '../constants';
+} from './constants';
 import {
   OpenRouterDataCollection,
   OpenRouterFinishReason,
   OpenRouterReasoningEffort,
   OpenRouterResponseFormatType,
-} from '../openrouter-enums';
+} from './openrouter-enums';
 import type {
   OpenRouterCompletion,
   OpenRouterMessage,
   ParseResult,
   OpenRouterCallInput,
   OpenRouterResponseFormat,
-} from '../types/openrouter-edge-extractor.types';
+} from './types/openrouter-edge-extractor.types';
 
 const billingSchema = z.object({ usage: z.object({ cost: z.number() }) });
 
