@@ -1,13 +1,13 @@
 import {
   type Domain,
-  type GrantScope,
   type NotImportedRepository,
   type NotImportedRow,
   type Sensitivity,
   type SqlDatabase,
   type SqlStatement,
+  type BoxScope,
 } from '@akasha/core';
-import { scopeCondition } from './graph-queries';
+import { boxScopeConditionSql } from './box-scope-sql';
 import { auditStatement } from './audit-statements';
 
 function recordNotImportedStatement({
@@ -42,8 +42,8 @@ function recordNotImportedStatement({
   };
 }
 
-function liveVisibleWhere({ scope, since }: { scope: GrantScope; since: string }): SqlStatement {
-  const visibility = scopeCondition({ scope, prefix: 'n.' });
+function liveVisibleWhere({ boxScope, since }: { boxScope: BoxScope; since: string }): SqlStatement {
+  const visibility = boxScopeConditionSql({ boxScope, prefix: 'n.' });
   return {
     sql: `n.recorded_at > ? AND NOT EXISTS (SELECT 1 FROM source_media m WHERE m.sha256 = n.sha256) AND ${visibility.sql}`,
     params: [since, ...visibility.params],
@@ -51,17 +51,17 @@ function liveVisibleWhere({ scope, since }: { scope: GrantScope; since: string }
 }
 
 function notImportedPageStatement({
-  scope,
+  boxScope,
   since,
   limit,
   offset,
 }: {
-  scope: GrantScope;
+  boxScope: BoxScope;
   since: string;
   limit: number;
   offset: number;
 }): SqlStatement {
-  const where = liveVisibleWhere({ scope, since });
+  const where = liveVisibleWhere({ boxScope, since });
   return {
     sql: `SELECT b.slug AS box, n.name AS name, n.mime AS mime, n.size AS size, n.reason AS reason, n.detail AS detail, n.sha256 AS sha256, n.recorded_at AS recordedAt
       FROM not_imported n JOIN boxes b ON b.id = n.box_id
@@ -70,8 +70,8 @@ function notImportedPageStatement({
   };
 }
 
-function notImportedCountStatement({ scope, since }: { scope: GrantScope; since: string }): SqlStatement {
-  const where = liveVisibleWhere({ scope, since });
+function notImportedCountStatement({ boxScope, since }: { boxScope: BoxScope; since: string }): SqlStatement {
+  const where = liveVisibleWhere({ boxScope, since });
   return { sql: `SELECT COUNT(*) AS count FROM not_imported n WHERE ${where.sql}`, params: where.params };
 }
 
@@ -86,10 +86,10 @@ export function sqlNotImportedRepository({ database }: { database: SqlDatabase }
         purgeExpiredNotImportedStatement({ since: purgeSince }),
         ...entries.flatMap(({ record, audit }) => [recordNotImportedStatement(record), auditStatement(audit)]),
       ]),
-    notImportedPage: ({ scope, since, limit, offset }) =>
-      database.all<NotImportedRow>(notImportedPageStatement({ scope, since, limit, offset })),
-    notImportedCount: async ({ scope, since }) => {
-      const row = await database.first<{ count: number }>(notImportedCountStatement({ scope, since }));
+    notImportedPage: ({ boxScope, since, limit, offset }) =>
+      database.all<NotImportedRow>(notImportedPageStatement({ boxScope, since, limit, offset })),
+    notImportedCount: async ({ boxScope, since }) => {
+      const row = await database.first<{ count: number }>(notImportedCountStatement({ boxScope, since }));
       if (row === null) throw new Error('Not imported count returned no row');
       return row.count;
     },

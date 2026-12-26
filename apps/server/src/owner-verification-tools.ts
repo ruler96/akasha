@@ -12,6 +12,7 @@ import {
   type Clock,
   type UnverifiedSource,
   type VerificationRepository,
+  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -128,7 +129,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
           });
     if (retryAfterSeconds !== null) return errorResult({ message: verificationRateLimitMessage({ retryAfterSeconds }) });
     const sources = await context.verificationRepository.unverifiedSources({
-      scope,
+      boxScope: boxScopeOf({ scope }),
       boxSlug: boxSlug === undefined ? null : boxSlug,
       sourceIds: sourceIds === undefined ? [] : sourceIds,
       afterSourceId: cursor === undefined ? null : cursor,

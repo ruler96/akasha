@@ -6,22 +6,10 @@
     "count": 1
   },
   {
-    "file": "apps/server/e2e/pdf-fixtures.ts",
-    "rule": "local-type-file",
-    "owner": "R",
-    "count": 2
-  },
-  {
     "file": "apps/server/e2e/scenarios.ts",
     "rule": "database-access",
     "owner": "R",
     "count": 10
-  },
-  {
-    "file": "apps/server/e2e/scenarios.ts",
-    "rule": "local-type-file",
-    "owner": "R",
-    "count": 8
   },
   {
     "file": "apps/server/e2e/types/rows-route.types.ts",
@@ -30,22 +18,10 @@
     "count": 2
   },
   {
-    "file": "apps/server/e2e/worker.ts",
-    "rule": "local-type-file",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "apps/server/scripts/cutover-rehearse-command.ts",
     "rule": "database-access",
     "owner": "R",
     "count": 2
-  },
-  {
-    "file": "apps/server/scripts/cutover-rehearse-command.ts",
-    "rule": "local-type-file",
-    "owner": "R",
-    "count": 3
   },
   {
     "file": "apps/server/scripts/cutover-rehearse-report.ts",
@@ -64,12 +40,6 @@
     "rule": "database-access",
     "owner": "R",
     "count": 2
-  },
-  {
-    "file": "apps/server/scripts/server-harness.ts",
-    "rule": "local-type-file",
-    "owner": "R",
-    "count": 1
   },
   {
     "file": "apps/server/scripts/types/script-ports.types.ts",
@@ -292,6 +262,12 @@
     "rule": "database-access",
     "owner": "T",
     "count": 2
+  },
+  {
+    "file": "apps/server/test/cli-session.test.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "T",
+    "count": 1
   },
   {
     "file": "apps/server/test/connection-approval-clock.test.ts",
@@ -766,5 +742,83 @@
     "rule": "local-type-file",
     "owner": "N",
     "count": 5
+  },
+  {
+    "file": "tools/cli/src/account-commands.test.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/account-commands.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/export-command.test.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/keychain.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/login-command.test.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/media-client.test.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/planned-import.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/rendition-attach.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/request-timeout.test.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/session.test.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/src/setup-command.test.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/setup-command.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/token-source.ts",
+    "rule": "adapter-barrel-import",
+    "owner": "N",
+    "count": 1
   }
 ]

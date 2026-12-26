@@ -24,6 +24,7 @@ import {
   ownerLanguageOf,
   type VerificationLanguage,
   type RelationshipReview,
+  boxScopeOf,
 } from '@akasha/core';
 import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './types/capabilities.types';
 import { type VerificationFlight } from './types/context.types';
@@ -95,7 +96,7 @@ export class BrainCore {
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
-    const boxes = await this.dependencies.boxRepository.visibleBoxes({ scope: { role, allowedBoxes: slugs } });
+    const boxes = await this.dependencies.boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope: { role, allowedBoxes: slugs } }) });
     return boxes.map((box) => box.slug);
   }
 
