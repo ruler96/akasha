@@ -7,6 +7,7 @@ import {
   HTTP_FORBIDDEN_STATUS_CODE,
   HTTP_NOT_FOUND_STATUS_CODE,
   HTTP_OK_STATUS_CODE,
+  HTTP_SERVICE_UNAVAILABLE_STATUS_CODE,
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   RE_ENROLL_USER_NAME,
   Tool,
@@ -230,6 +231,16 @@ describe('invite redemption', () => {
     expect(await ownerCount()).toBe(before);
     expect(await isInviteUsed({ tokenHash })).toBe(false);
     expect((await enroll({ token, flaws: {} })).response.status).toBe(200);
+  });
+
+  it('answers 503 and keeps the invite usable when the directory fails while redeeming', async () => {
+    const { token, tokenHash } = await seedOpenInvite({ ownerId: null });
+    const opened = await openRegistration({ token });
+    const failingBatch = vi.spyOn(testEnvironment.DIRECTORY, 'batch').mockRejectedValue(new Error('D1_ERROR: database is unavailable'));
+    const response = await submitRegistration({ token, ...opened, flaws: {} });
+    failingBatch.mockRestore();
+    expect(response.status).toBe(HTTP_SERVICE_UNAVAILABLE_STATUS_CODE);
+    expect(await isInviteUsed({ tokenHash })).toBe(false);
   });
 
   it('a registration challenge works once', async () => {

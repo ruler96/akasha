@@ -3,8 +3,8 @@ import { systemClock } from '@akasha/clock-adapters';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { sourceVerifierUnder } from './source-verifier-under';
-import { systemPause } from '../../src/adapters/pause-adapter';
-import { verifierKeyOf } from '../../src/verifier-key';
+import { systemPause } from '@akasha/timing';
+import { verifierKeyOf } from '@akasha/core';
 
 const LIVE_KEY = verifierKeyOf({ value: process.env.TYPESAFE_API_KEY });
 const LIVE_TEXT = 'Pedir o orcamento da pintura da sala ao fornecedor.';

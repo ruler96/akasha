@@ -1,7 +1,7 @@
 import { type VerificationLanguage } from '@akasha/core';
 import { systemClock } from '@akasha/clock-adapters';
 import { sourceVerifierUnder } from './source-verifier-under';
-import { systemPause } from '../../src/adapters/pause-adapter';
+import { systemPause } from '@akasha/timing';
 
 export function estimateCostUsd({ texts, language }: { texts: string[]; language: VerificationLanguage }): number {
   return sourceVerifierUnder({

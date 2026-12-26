@@ -1,7 +1,7 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
 import { createProcessLock } from './adapters/session-lock-adapter';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
-import { type BrainConnector } from '@akasha/core';
+import { tokenFailureOf, type BrainConnector } from '@akasha/core';
 import { systemClock } from '@akasha/clock-adapters';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
@@ -19,7 +19,7 @@ import {
   nodePauseOf,
   nodeRetryAdapters,
 } from './adapters/node-adapters';
-import { MEDIA_TRANSFER_TIMEOUT, oauthClientOf } from '@akasha/client';
+import { MEDIA_TRANSFER_POLICY, oauthClientOf } from '@akasha/client';
 import { cliProviderFetcherOf } from './provider-fetcher-composition';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dispatchCommand } from './command-dispatch';
@@ -29,7 +29,7 @@ import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
 
 const connectBrain: BrainConnector = ({ session, fetcher }) =>
-  brainConnectionOf({ session, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT });
+  brainConnectionOf({ session, fetcher, transferPolicy: MEDIA_TRANSFER_POLICY });
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
@@ -47,7 +47,7 @@ const keychain = createKeychain({
 const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
 const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
 const newProviderFetcher = () => cliProviderFetcherOf({ ...nodeRetryAdapters(), timedFetcher: nodeFetcher() });
-const oauthClient = oauthClientOf();
+const oauthClient = oauthClientOf({ tokenFailureOf });
 
 const dependencies: CommandDependencies = {
   clock,

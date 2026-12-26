@@ -13,6 +13,12 @@
   },
   {
     "file": "apps/media-container/e2e/tool-limits-probe.ts",
+    "rule": "local-tool-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "apps/media-container/e2e/tool-limits-probe.ts",
     "rule": "tooling-infra",
     "owner": "N",
     "count": 1
@@ -45,7 +51,7 @@
     "file": "apps/server/src/adapters/account-capability.ts",
     "rule": "adapter-core-import",
     "owner": "T",
-    "count": 6
+    "count": 1
   },
   {
     "file": "apps/server/src/adapters/edge-extraction-adapter.ts",
@@ -156,6 +162,18 @@
     "count": 1
   },
   {
+    "file": "tools/cli/docker/fake-akasha-server.ts",
+    "rule": "local-tool-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/docker/run-matrix.ts",
+    "rule": "local-tool-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/docker/run-matrix.ts",
     "rule": "tooling-infra",
     "owner": "N",
@@ -163,7 +181,25 @@
   },
   {
     "file": "tools/cli/docker/scenario-checks.ts",
+    "rule": "local-tool-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/docker/scenario-checks.ts",
     "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/docker/scenarios.ts",
+    "rule": "local-tool-vocabulary",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "tools/cli/docker/tcp-forwarder.ts",
+    "rule": "local-tool-vocabulary",
     "owner": "N",
     "count": 1
   },
@@ -210,6 +246,24 @@
     "count": 1
   },
   {
+    "file": "tools/e2e/src/constants.ts",
+    "rule": "local-tool-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/e2e-ports.ts",
+    "rule": "local-tool-vocabulary",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/e2e/src/invite.ts",
+    "rule": "local-tool-vocabulary",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/e2e/src/invite.ts",
     "rule": "tooling-infra",
     "owner": "N",
@@ -242,6 +296,12 @@
   {
     "file": "tools/e2e/src/ports.e2e.test.ts",
     "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/server.ts",
+    "rule": "local-tool-vocabulary",
     "owner": "N",
     "count": 1
   },

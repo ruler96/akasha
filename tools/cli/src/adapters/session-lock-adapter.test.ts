@@ -1,4 +1,5 @@
 import { oauthClientOf } from '@akasha/client';
+import { tokenFailureOf } from '@akasha/core';
 import { systemClock } from '@akasha/clock-adapters';
 import { dirname } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -474,7 +475,7 @@ describe('the session lock shared by two processes', () => {
     const sessions = await Promise.all(
       [1, 2].map(() =>
         openSession({
-          oauthClient: oauthClientOf(),
+          oauthClient: oauthClientOf({ tokenFailureOf }),
           clock: systemClock.now,
           lock,
           environment: fakeEnvironmentOf({ values: {} }),
@@ -496,7 +497,7 @@ describe('the session lock shared by two processes', () => {
     const opened = await Promise.all(
       [1, 2].map(() =>
         openSession({
-          oauthClient: oauthClientOf(),
+          oauthClient: oauthClientOf({ tokenFailureOf }),
           clock: systemClock.now,
           lock,
           environment: fakeEnvironmentOf({ values: {} }),
