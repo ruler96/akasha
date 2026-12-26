@@ -1,25 +1,17 @@
 import {
-  boxesOfSelection,
-  connectionBoxStateOf,
   instantOf,
-  redirectHostOf,
-  roleOfGrant,
-  selectionOfGrant,
-  type AgentRole,
   type ChunkKind,
   type Clock,
-  type ConnectionBoxSelection,
-  type ConnectionBoxState,
   type OAuthGrant,
   type OAuthProviderPort,
   type RelationshipReview,
   type Sensitivity,
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
-import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
+import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH } from '../constants';
 import { type ConnectionSelectionStore } from '../types/connection-selection.types';
 import { type DirectoryStore } from '../types/directory.types';
-import { type AccountCapabilityPort, type GrantConnection, type GrantIdPage, type PasskeyListing } from '../types/capabilities.types';
+import { type AccountCapabilityPort, type ConnectionSources, type GrantIdPage, type PasskeyListing } from '../types/capabilities.types';
 
 import type { AccountContext } from '../types/account-capability.types';
 
@@ -37,23 +29,9 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     return items;
   }
 
-  async listConnections(): Promise<GrantConnection[]> {
-    const { connectionSelections, ownerId, oauth } = this.#context;
-    const grants = await this.#grants();
-    const selections = await connectionSelections.listSelections({ ownerId });
-    return Promise.all(
-      grants.map(async (grant) => {
-        const selection = selectionOfGrant({ selections, grantId: grant.id });
-        return {
-          grantId: grant.id,
-          clientId: grant.clientId,
-          redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
-          role: roleOfGrant({ grant }),
-          createdAt: new Date(grant.createdAt * MILLISECONDS_PER_SECOND).toISOString(),
-          boxes: { state: connectionBoxStateOf({ selection }), boxes: boxesOfSelection({ selection }) },
-        };
-      }),
-    );
+  async connectionSources(): Promise<ConnectionSources> {
+    const { connectionSelections, ownerId } = this.#context;
+    return { grants: await this.#grants(), selections: await connectionSelections.listSelections({ ownerId }) };
   }
 
   async lookupClient({ clientId }: { clientId: string }): ReturnType<OAuthProviderPort['lookupClient']> {

@@ -4,6 +4,8 @@ import {
   type ChunkKind,
   type ConnectionBoxSelection,
   type ConnectionBoxState,
+  type GrantSelection,
+  type OAuthGrant,
   type RelationshipReview,
   type Sensitivity,
 } from '@akasha/core';
@@ -19,6 +21,8 @@ export type Connection = {
   boxes: { state: ConnectionBoxState; boxes: string[] };
 };
 
+export type ConnectionSources = { grants: OAuthGrant[]; selections: GrantSelection[] };
+
 export type GrantConnection = Omit<Connection, 'clientName'>;
 
 export type GrantIdPage = { grantIds: string[]; cursor: string | undefined };
@@ -26,7 +30,7 @@ export type GrantIdPage = { grantIds: string[]; cursor: string | undefined };
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
 export type AccountCapabilityPort = {
-  listConnections: () => Promise<GrantConnection[]>;
+  connectionSources: () => Promise<ConnectionSources>;
   lookupClient: OAuthProviderPort['lookupClient'];
   listGrantPage: ({ cursor }: { cursor: string | undefined }) => Promise<GrantIdPage>;
   revokeGrant: ({ grantId }: { grantId: string }) => Promise<void>;

@@ -1,7 +1,17 @@
-import { OAuthErrorKind, OAuthPortError, roleOfGrant, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
-import { CONNECTIONS_LIMIT } from './constants';
+import {
+  boxesOfSelection,
+  connectionBoxStateOf,
+  OAuthErrorKind,
+  OAuthPortError,
+  redirectHostOf,
+  roleOfGrant,
+  selectionOfGrant,
+  type OAuthGrant,
+  type OAuthProviderPort,
+} from '@akasha/core';
+import { CONNECTIONS_LIMIT, MILLISECONDS_PER_SECOND } from './constants';
 import type { GrantIdentity, GrantRevocationPort } from './types/grants.types';
-import type { AccountCapabilityPort, Connection } from './types/capabilities.types';
+import type { AccountCapabilityPort, Connection, ConnectionSources, GrantConnection } from './types/capabilities.types';
 
 async function clientNameOf({
   lookupClient,
@@ -35,8 +45,22 @@ export async function grantIdentityOf({
   return { clientName: await clientNameOf({ lookupClient: oauth.lookupClient, clientId: grant.clientId }), role: roleOfGrant({ grant }) };
 }
 
+export function grantConnectionsOf({ grants, selections }: ConnectionSources): GrantConnection[] {
+  return grants.map((grant) => {
+    const selection = selectionOfGrant({ selections, grantId: grant.id });
+    return {
+      grantId: grant.id,
+      clientId: grant.clientId,
+      redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
+      role: roleOfGrant({ grant }),
+      createdAt: new Date(grant.createdAt * MILLISECONDS_PER_SECOND).toISOString(),
+      boxes: { state: connectionBoxStateOf({ selection }), boxes: boxesOfSelection({ selection }) },
+    };
+  });
+}
+
 export async function connectionsWithClientNamesOf({ account }: { account: AccountCapabilityPort }): Promise<Connection[]> {
-  const connections = await account.listConnections();
+  const connections = grantConnectionsOf(await account.connectionSources());
   return Promise.all(
     connections.map(async (connection) => ({
       grantId: connection.grantId,
