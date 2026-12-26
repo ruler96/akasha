@@ -61,6 +61,7 @@ export enum Rule {
   StatementImport = 'statement-import',
   UserText = 'user-text',
   NoSqlInCore = 'no-sql-in-core',
+  AdapterPolicy = 'adapter-policy',
   DatabaseAccess = 'database-access',
   TestSupport = 'test-support',
   ProductionTestImport = 'production-test-import',
@@ -1293,6 +1294,29 @@ export function adapterPlacementViolationsOf({ file }: { file: string }): Violat
 
 function isAdapterCandidate({ file }: { file: string }): boolean {
   return (ADAPTER_FILE_PATTERN.test(file) || (ADAPTERS_FOLDER_PATTERN.test(file) && !TEST_PATTERN.test(file))) && !TEST_PATTERN.test(file);
+}
+
+const ADAPTER_POLICY_WHILE_DETAIL = 'while';
+const ADAPTER_POLICY_DO_DETAIL = 'do';
+const ADAPTER_POLICY_FOR_DETAIL = 'for';
+
+function adapterPolicyDetailsOf({ node }: { node: ts.Node }): string[] {
+  if (ts.isWhileStatement(node)) return [ADAPTER_POLICY_WHILE_DETAIL];
+  if (ts.isDoStatement(node)) return [ADAPTER_POLICY_DO_DETAIL];
+  if (ts.isForStatement(node) || ts.isForInStatement(node)) return [ADAPTER_POLICY_FOR_DETAIL];
+  if (ts.isForOfStatement(node) && node.awaitModifier === undefined) return [ADAPTER_POLICY_FOR_DETAIL];
+  return [];
+}
+
+export function adapterPolicyViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isAdapterCandidate({ file })) return [];
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    details.push(...adapterPolicyDetailsOf({ node }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.AdapterPolicy, detail }));
 }
 
 export function adapterFileViolationsOf({
@@ -2688,6 +2712,7 @@ function typeScriptViolationsOf({
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
     ...databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots }),
+    ...adapterPolicyViolationsOf({ file, text }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...adapterFolderImportViolationsOf({ file, text, compositionRoots, packageEntries }),
