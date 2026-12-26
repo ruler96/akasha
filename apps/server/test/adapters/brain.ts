@@ -40,7 +40,6 @@ import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
 import type { BrainInspectionPort } from '../brain-inspection-port';
 import type { BoxInspectionPort } from '../box-inspection-port';
 import type { BrainSeedingPort } from '../brain-seeding-port';
-import type { CopyCheckPort } from '../copy-check-port';
 import type { EdgeJobTestPort } from '../edge-job-test-port';
 import type { GraphInspectionPort } from '../graph-inspection-port';
 import type { SourceInspectionPort } from '../source-inspection-port';
@@ -49,7 +48,6 @@ import type { PreviousShapePort } from '../previous-shape-port';
 import { sqlBrainInspectionOf } from './brain-inspection';
 import { sqlBoxInspectionOf } from './box-inspection';
 import { sqlBrainSeedingOf } from './brain-seeding';
-import { storageCopyCheckOf } from './copy-check';
 import { sqlEdgeJobTestOf } from './edge-job-test';
 import { sqlGraphInspectionOf } from './graph-inspection';
 import { sqlSourceInspectionOf } from './source-inspection';
@@ -124,7 +122,6 @@ export function withBrain<Result>({
       boxInspection: sqlBoxInspectionOf({ database }),
       edgeJobTest: sqlEdgeJobTestOf({ database }),
       sourceSeeding: sqlSourceSeedingOf({ database }),
-      copyCheck: storageCopyCheckOf({ storage: state.storage }),
       storedSettings: {
         ignoredKinds: storedOwnerIgnoredChunkKindsOf({ storage: state.storage }),
         judgmentPolicy: storedJudgmentPolicyMemoryOf({ storage: state.storage }),
@@ -144,7 +141,6 @@ export type BrainTestPorts = {
   boxInspection: BoxInspectionPort;
   edgeJobTest: EdgeJobTestPort;
   sourceSeeding: SourceSeedingPort;
-  copyCheck: CopyCheckPort;
   storedSettings: { ignoredKinds: OwnerIgnoredChunkKinds; judgmentPolicy: JudgmentPolicyMemory };
 };
 

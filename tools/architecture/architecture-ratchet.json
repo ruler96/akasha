@@ -198,6 +198,12 @@
     "count": 4
   },
   {
+    "file": "apps/server/test/cutover-rehearse-report.test.ts",
+    "rule": "database-access",
+    "owner": "T",
+    "count": 3
+  },
+  {
     "file": "apps/server/test/cutover.test.ts",
     "rule": "database-access",
     "owner": "T",
@@ -274,6 +280,12 @@
     "rule": "database-access",
     "owner": "T",
     "count": 20
+  },
+  {
+    "file": "apps/server/test/invite-command.test.ts",
+    "rule": "database-access",
+    "owner": "T",
+    "count": 2
   },
   {
     "file": "apps/server/test/invites.test.ts",
