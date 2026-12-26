@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { destroyOwnerPreparations, systemClock } from '@akasha/core';
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
@@ -6,6 +6,7 @@ import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '..
 import { serverPortsOf } from '../src/index';
 import { type ServerStores } from '../src/types/server-stores.types';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
+import { deleteOauthState } from '../src/oauth-state';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
 import { withBrainPorts } from './adapters/brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
@@ -246,7 +247,10 @@ describe('owner deletion', () => {
   it('resumes after an interrupted run: the steps already done count as zero and the rest is removed', async () => {
     const owner = await suspendedStockOwner();
     await serverPortsOf({ env: testEnvironment }).stores.mediaBlobStoreOf({ ownerId: owner.ownerId }).deleteAll();
-    await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().oauthState.deleteAll({ ownerId: owner.ownerId });
+    await deleteOauthState({
+      oauthState: serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().oauthState,
+      ownerId: owner.ownerId,
+    });
     const resumed = await planOwnerDeletion({ stores, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
     expect(resumed.counts).toMatchObject({
       storedObjects: NOTHING_LEFT,
@@ -293,9 +297,10 @@ describe('owner deletion stores', () => {
     const deleted: string[] = [];
     const oauthNamespace = testPortsOf().ownerDeletionBindings.pagedOauthNamespaceOf({ names, pageSize: PAGE_SIZE, deleted });
     expect(
-      await serverPortsOf({ env: { ...testEnvironment, OAUTH_KV: oauthNamespace } })
-        .stores.ownerDeletion()
-        .oauthState.deleteAll({ ownerId }),
+      await deleteOauthState({
+        oauthState: serverPortsOf({ env: { ...testEnvironment, OAUTH_KV: oauthNamespace } }).stores.ownerDeletion().oauthState,
+        ownerId,
+      }),
     ).toBe(ownKeys.length);
     expect(deleted.toSorted()).toEqual(ownKeys.toSorted());
   });
@@ -310,12 +315,12 @@ describe('owner deletion stores', () => {
         },
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
-    await serverPortsOf({ env: { ...testEnvironment, MEDIA_PREPARER: namespace } })
-      .stores.ownerDeletion()
-      .brain.destroyPreparations({
-        ownerId: 'owner-one',
-        sha256s: [SHA256, SHA256_STAGED],
-      });
+    await destroyOwnerPreparations({
+      ownerId: 'owner-one',
+      sha256s: [SHA256, SHA256_STAGED],
+      destroyInstance: serverPortsOf({ env: { ...testEnvironment, MEDIA_PREPARER: namespace } }).stores.ownerDeletion().brain
+        .destroyPreparation,
+    });
     expect(destroyed).toEqual([`owner-one:${SHA256}`, `owner-one:${SHA256_STAGED}`]);
   });
 
@@ -332,21 +337,24 @@ describe('owner deletion stores', () => {
       }),
     } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
     await expect(
-      serverPortsOf({ env: { ...testEnvironment, MEDIA_PREPARER: namespace } })
-        .stores.ownerDeletion()
-        .brain.destroyPreparations({
-          ownerId: 'owner-one',
-          sha256s: [SHA256, SHA256_STAGED],
-        }),
+      destroyOwnerPreparations({
+        ownerId: 'owner-one',
+        sha256s: [SHA256, SHA256_STAGED],
+        destroyInstance: serverPortsOf({ env: { ...testEnvironment, MEDIA_PREPARER: namespace } }).stores.ownerDeletion().brain
+          .destroyPreparation,
+      }),
     ).rejects.toThrow('container busy');
     expect(settled).toEqual([`owner-one:${SHA256_STAGED}`]);
   });
 
   it('does nothing when the deployment has no preparation container', async () => {
     await expect(
-      serverPortsOf({ env: { ...testEnvironment, MEDIA_PREPARER: undefined } })
-        .stores.ownerDeletion()
-        .brain.destroyPreparations({ ownerId: 'owner-one', sha256s: [SHA256] }),
+      destroyOwnerPreparations({
+        ownerId: 'owner-one',
+        sha256s: [SHA256],
+        destroyInstance: serverPortsOf({ env: { ...testEnvironment, MEDIA_PREPARER: undefined } }).stores.ownerDeletion().brain
+          .destroyPreparation,
+      }),
     ).resolves.toBeUndefined();
   });
 
@@ -370,7 +378,10 @@ describe('owner deletion stores', () => {
   it('deletes the OAuth grants and tokens of the owner only', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
-    const deleted = await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().oauthState.deleteAll({ ownerId: owner.ownerId });
+    const deleted = await deleteOauthState({
+      oauthState: serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().oauthState,
+      ownerId: owner.ownerId,
+    });
     expect(deleted).toBe(2);
     expect(await oauthKeysOf({ ownerId: owner.ownerId })).toEqual([]);
     expect(await oauthKeysOf({ ownerId: rival.ownerId })).toHaveLength(2);
