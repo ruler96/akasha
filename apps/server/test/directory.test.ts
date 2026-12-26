@@ -5,6 +5,7 @@ import { type NewPasskey } from '../src/types/directory.types';
 import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 import { directoryStoreOf } from './adapters/directory-store';
+import { testPortsOf } from './test-ports';
 
 const ALREADY_EXPIRED_SECONDS = -60;
 
@@ -59,8 +60,7 @@ describe('invite redemption in the directory', () => {
     const owners = await countRows({ table: 'owners' });
     await expect(redeem({ tokenHash: other.tokenHash, ownerId: crypto.randomUUID(), credentialId: 'shared-credential' })).rejects.toThrow();
     expect(await countRows({ table: 'owners' })).toBe(owners);
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT used_at FROM invites WHERE token_hash = ?').bind(other.tokenHash).first();
-    expect(row).toEqual({ used_at: null });
+    expect(await testPortsOf().directoryInspection.inviteUsedAt({ tokenHash: other.tokenHash })).toBeNull();
   });
 });
 

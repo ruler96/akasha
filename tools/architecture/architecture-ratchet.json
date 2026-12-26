@@ -252,31 +252,13 @@
     "count": 12
   },
   {
-    "file": "apps/server/test/boxes.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 7
-  },
-  {
     "file": "apps/server/test/brain-recovery-route.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 2
   },
   {
-    "file": "apps/server/test/brief-budget.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 4
-  },
-  {
     "file": "apps/server/test/challenge-store.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 4
-  },
-  {
-    "file": "apps/server/test/chunk-edge-runner.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 4
@@ -294,22 +276,10 @@
     "count": 8
   },
   {
-    "file": "apps/server/test/cutover-rehearse-report.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
-  },
-  {
     "file": "apps/server/test/cutover.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 9
-  },
-  {
-    "file": "apps/server/test/directory.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
   },
   {
     "file": "apps/server/test/edge-backlog-tool.test.ts",
@@ -322,18 +292,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 5
-  },
-  {
-    "file": "apps/server/test/edge-client-tools.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 20
-  },
-  {
-    "file": "apps/server/test/edge-entity-writer.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 47
   },
   {
     "file": "apps/server/test/edge-intake-trigger.test.ts",
@@ -378,12 +336,6 @@
     "count": 5
   },
   {
-    "file": "apps/server/test/hybrid-search.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/import-sources.test.ts",
     "rule": "database-access",
     "owner": "T",
@@ -402,22 +354,10 @@
     "count": 20
   },
   {
-    "file": "apps/server/test/invite-command.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
     "file": "apps/server/test/invites.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 10
-  },
-  {
-    "file": "apps/server/test/isolation.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 9
   },
   {
     "file": "apps/server/test/local-origin.test.ts",
@@ -436,12 +376,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 50
-  },
-  {
-    "file": "apps/server/test/media-multipart.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
   },
   {
     "file": "apps/server/test/media-preparation.test.ts",
@@ -504,22 +438,10 @@
     "count": 10
   },
   {
-    "file": "apps/server/test/relationships.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 18
-  },
-  {
     "file": "apps/server/test/restore-roundtrip.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 68
-  },
-  {
-    "file": "apps/server/test/roles.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
   },
   {
     "file": "apps/server/test/rows-route.test.ts",
@@ -538,12 +460,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 6
-  },
-  {
-    "file": "apps/server/test/unified-entity-ensure.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 11
   },
   {
     "file": "apps/server/test/verify-sources.test.ts",

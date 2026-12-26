@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
 import { INVITE_TOKEN_PATTERN, generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { createInviteLinkOf, inviteLink, inviteStatement, parseInviteArguments, publicOriginOf } from '../scripts/invite-command';
+import { testPortsOf } from './test-ports';
 import { testRandom } from './system-random';
 
 const OWNER_ID = '0b9c4a8e-7f3d-4c52-9a1e-6d2f8b3c5e71';
@@ -61,7 +62,13 @@ describe('invite statement', () => {
     const statement = inviteStatement({ tokenHash: 'abc123', label: "O'Brien", ownerId: null, createdAt: CREATED_AT });
     const expiresAt = new Date(CREATED_AT.getTime() + INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString();
     expect(statement).toBe(
-      `INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES ('abc123', 'O''Brien', NULL, '2026-12-16T12:00:00.000Z', '${expiresAt}')`,
+      testPortsOf().inviteStatement.expectedOf({
+        tokenHash: 'abc123',
+        label: "O'Brien",
+        ownerId: null,
+        createdAt: CREATED_AT.toISOString(),
+        expiresAt,
+      }),
     );
     expect(expiresAt).toBe('2026-12-23T12:00:00.000Z');
   });
@@ -110,8 +117,7 @@ describe('invite creation', () => {
       clock: { now: () => CREATED_AT.getTime() },
     });
     expect(link.startsWith('http://localhost:8787')).toBe(true);
-    expect(statements).toEqual([
-      expect.objectContaining({ isRemote: false, persistTo: null, statement: expect.stringContaining('INSERT INTO invites') }),
-    ]);
+    expect(statements).toEqual([expect.objectContaining({ isRemote: false, persistTo: null })]);
+    expect(statements.map(({ statement }) => testPortsOf().inviteStatement.isInsert({ statement }))).toEqual([true]);
   });
 });

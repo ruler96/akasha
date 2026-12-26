@@ -3,6 +3,7 @@ import type { SqlDatabase, SqlParameter } from '@akasha/core';
 import {
   sqlAuditLog,
   sqlBoxRepository,
+  sqlChunkJudgmentRepository,
   sqlEdgeOriginRepository,
   sqlEmbeddingBackfill,
   sqlGraphReadModel,
@@ -25,6 +26,7 @@ import {
   sqlUnifiedEntityRepository,
   sqlGraphRepository,
   sqlMediaPreparationRepository,
+  sqlSpendLedger,
   sqlSplitRepository,
   sqlNotImportedRepository,
   sqlRestoreRepository,
@@ -33,10 +35,22 @@ import {
 } from '@akasha/store-sqlite';
 import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
 import type { BrainInspectionPort } from '../brain-inspection-port';
+import type { BoxInspectionPort } from '../box-inspection-port';
 import type { BrainSeedingPort } from '../brain-seeding-port';
+import type { CopyCheckPort } from '../copy-check-port';
+import type { EdgeJobTestPort } from '../edge-job-test-port';
+import type { GraphInspectionPort } from '../graph-inspection-port';
+import type { SourceInspectionPort } from '../source-inspection-port';
+import type { SourceSeedingPort } from '../source-seeding-port';
 import type { PreviousShapePort } from '../previous-shape-port';
 import { sqlBrainInspectionOf } from './brain-inspection';
+import { sqlBoxInspectionOf } from './box-inspection';
 import { sqlBrainSeedingOf } from './brain-seeding';
+import { storageCopyCheckOf } from './copy-check';
+import { sqlEdgeJobTestOf } from './edge-job-test';
+import { sqlGraphInspectionOf } from './graph-inspection';
+import { sqlSourceInspectionOf } from './source-inspection';
+import { sqlSourceSeedingOf } from './source-seeding';
 import { storagePreviousShapeOf } from './previous-shape';
 import type { TestOwner } from '../owners';
 
@@ -49,6 +63,8 @@ export function brainOf({ owner }: { owner: TestOwner }) {
 function repositoriesOf({ database }: { database: SqlDatabase }) {
   return {
     boxRepository: sqlBoxRepository({ database }),
+    chunkJudgments: sqlChunkJudgmentRepository({ database }),
+    spendLedger: sqlSpendLedger({ database }),
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
@@ -100,6 +116,12 @@ export function withBrain<Result>({
       seeding: sqlBrainSeedingOf({ database }),
       inspection: sqlBrainInspectionOf({ database }),
       previousShape: storagePreviousShapeOf({ storage: state.storage }),
+      graphInspection: sqlGraphInspectionOf({ database }),
+      sourceInspection: sqlSourceInspectionOf({ database }),
+      boxInspection: sqlBoxInspectionOf({ database }),
+      edgeJobTest: sqlEdgeJobTestOf({ database }),
+      sourceSeeding: sqlSourceSeedingOf({ database }),
+      copyCheck: storageCopyCheckOf({ storage: state.storage }),
     };
     return work(database, state.storage, repositories, ports);
   });
@@ -110,6 +132,12 @@ export type BrainTestPorts = {
   seeding: BrainSeedingPort;
   inspection: BrainInspectionPort;
   previousShape: PreviousShapePort;
+  graphInspection: GraphInspectionPort;
+  sourceInspection: SourceInspectionPort;
+  boxInspection: BoxInspectionPort;
+  edgeJobTest: EdgeJobTestPort;
+  sourceSeeding: SourceSeedingPort;
+  copyCheck: CopyCheckPort;
 };
 
 export function withBrainPorts<Result>({
