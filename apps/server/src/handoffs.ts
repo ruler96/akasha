@@ -11,9 +11,9 @@ import {
   MILLISECONDS_PER_DAY,
   type Clock,
   boxScopeOf,
+  instantBefore,
 } from '@akasha/core';
 import { HANDOFF_AGE_UNIT } from './constants';
-import { instantBefore } from './time';
 import type { HandoffView, HandoffSummaryView, HandoffBriefItem } from './types/handoffs.types';
 
 export function handoffTextOf({

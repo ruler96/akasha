@@ -24,6 +24,7 @@ import {
   type VerificationLanguage,
   type RelationshipReview,
   boxScopeOf,
+  instantOf,
 } from '@akasha/core';
 import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './types/capabilities.types';
 import { type VerificationFlight } from './types/context.types';
@@ -53,7 +54,6 @@ import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
 import { registerToolsOf } from './tools-server';
-import { instantOf } from './time';
 import type { BrainGrant, BrainRuntime } from './types/brain-core.types';
 
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
