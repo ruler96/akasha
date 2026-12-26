@@ -1,9 +1,7 @@
 import { type ConnectionBoxSelection } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
-import { APPROVAL_ROUTE_PREFIX, APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../constants';
+import { APPROVAL_ROUTE_PREFIX } from '../constants';
 import { type ConnectionCapabilityPort } from '../types/capabilities.types';
-import { type ConnectionSelectionStore } from '../types/connection-selection.types';
-import { instantAfter, instantOf } from '../time';
 import type { ConnectionContext } from '../types/connection-capability.types';
 
 // NB ADR 0009: the only way a tool reads or writes the box selection of a connection; owner and grant are fixed at construction from the verified token, so a tool cannot name another connection.
@@ -19,21 +17,24 @@ export class ConnectionCapability extends RpcTarget implements ConnectionCapabil
     return this.#context.connectionSelections.findSelection({ grantId: this.#context.grantId });
   }
 
-  async save({ selection }: { selection: ConnectionBoxSelection }): Promise<void> {
-    const { connectionSelections, grantId, ownerId, clock } = this.#context;
-    await connectionSelections.saveSelection({ grantId, ownerId, selection, at: instantOf({ clock }) });
+  async save({ selection, at }: { selection: ConnectionBoxSelection; at: string }): Promise<void> {
+    const { connectionSelections, grantId, ownerId } = this.#context;
+    await connectionSelections.saveSelection({ grantId, ownerId, selection, at });
   }
 
-  async requestApproval({ id, selection }: { id: string; selection: ConnectionBoxSelection }): Promise<string> {
-    const { connectionSelections, grantId, ownerId, origin, clock } = this.#context;
-    await connectionSelections.createApproval({
-      id,
-      grantId,
-      ownerId,
-      selection,
-      at: instantOf({ clock }),
-      expiresAt: instantAfter({ clock, milliseconds: APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND }),
-    });
+  async requestApproval({
+    id,
+    selection,
+    at,
+    expiresAt,
+  }: {
+    id: string;
+    selection: ConnectionBoxSelection;
+    at: string;
+    expiresAt: string;
+  }): Promise<string> {
+    const { connectionSelections, grantId, ownerId, origin } = this.#context;
+    await connectionSelections.createApproval({ id, grantId, ownerId, selection, at, expiresAt });
     return `${origin}${APPROVAL_ROUTE_PREFIX}${id}`;
   }
 }
