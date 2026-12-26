@@ -10,6 +10,7 @@ export {
   localDayOf,
   LocaleSource,
   nextLocalMidnightMilliseconds,
+  OVERWRITABLE_LOCALE_SOURCES,
   localeOfAcceptLanguage,
   PORTUGUESE_LOCALE,
   userLocaleOf,
@@ -118,6 +119,8 @@ export * from './free-port-finder-port';
 export * from './retry-after';
 export * from './owner-time-zone';
 export * from './owner-time-zone-port';
+export * from './new-owner-settings';
+export * from './types/new-owner-settings.types';
 export * from './owner-edge-ceiling';
 export * from './owner-edge-ceiling-port';
 export * from './owner-relationship-review';

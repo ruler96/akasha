@@ -20,7 +20,6 @@ describe('source intake reads source ids from the injected random source', () =>
       owner: primaryOwner(),
       work: async (database, _storage, repositories) => {
         const context = intakeRoleContextOf({
-          database,
           repositories,
           random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
           sourceVerifier: UNUSED_VERIFIER,
