@@ -237,7 +237,7 @@ type OwnerMediaToolsContext = Pick<
   | 'boxRepository'
   | 'clock'
   | 'crossBoxCountRepository'
-  | 'database'
+  | 'digest'
   | 'edgeJobs'
   | 'edgeTotalSpendCapUsd'
   | 'edgeJobIdentity'
@@ -264,7 +264,7 @@ async function hasPendingEdgeJobsOf({ edgeJobs }: { edgeJobs: EdgeJobRepository 
 }
 
 export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: OwnerMediaToolsContext }): void {
-  const { database, scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
+  const { scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
 
   server.registerTool(
     Tool.RecordNotImported,
@@ -489,6 +489,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         ceiling: await context.ownerEdgeCeiling.current(),
         chunkJudgments: context.chunkJudgments,
         ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        digest: context.digest,
       });
       if (await hasPendingEdgeJobsOf({ edgeJobs: context.edgeJobs })) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });

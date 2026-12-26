@@ -45,7 +45,6 @@ import {
   type RestoreRepository,
   type SpendCap,
   type SpendLedger,
-  type SqlDatabase,
   type BoxRepository,
   type EmbeddingBackfill,
   type LexicalIndex,
@@ -53,6 +52,7 @@ import {
   type VectorIndex,
   type UnitOfWork,
   type UserLocale,
+  type RecordDigestPort,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -60,7 +60,6 @@ export type VerificationFlight = { isRunning: boolean };
 export type RoleContext = {
   scope: GrantScope;
   clientId: string;
-  database: SqlDatabase;
   boxRepository: BoxRepository;
   sourceVerifier: Verifier;
   ownerLanguage: OwnerLanguage;
@@ -108,6 +107,7 @@ export type RoleContext = {
   edgeTotalSpendCapUsd: number;
   spendLedger: SpendLedger;
   random: Random;
+  digest: RecordDigestPort;
   clock: Clock;
   userLocale: UserLocale;
   ownerTimeZone: OwnerTimeZone;
