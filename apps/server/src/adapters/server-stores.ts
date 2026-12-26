@@ -36,8 +36,7 @@ export function serverStoresOf({
           env.MEDIA_PREPARER === undefined ? null : preparationDestroyerOf({ namespace: env.MEDIA_PREPARER, instanceNameOf }),
       }),
     }),
-    accountCapabilityOf: ({ ownerId, oauth, clock }) =>
-      new AccountCapability({ ownerId, directory: directoryStore, connectionSelections, oauth, clock }),
+    accountCapabilityOf: ({ ownerId, oauth }) => new AccountCapability({ ownerId, directory: directoryStore, connectionSelections, oauth }),
     connectionCapabilityOf: ({ ownerId, grantId, origin }) => new ConnectionCapability({ ownerId, grantId, connectionSelections, origin }),
   };
 }
