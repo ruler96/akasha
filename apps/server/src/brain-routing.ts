@@ -57,7 +57,7 @@ export async function openBrain({
   if (owner.suspendedAt !== null) return null;
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
   if (isSignedInBeforeCutOff) return null;
-  const account = role === AgentRole.Owner ? stores.accountCapabilityOf({ ownerId, oauth, clock }) : null;
+  const account = role === AgentRole.Owner ? stores.accountCapabilityOf({ ownerId, oauth }) : null;
   const connection = stores.connectionCapabilityOf({
     ownerId,
     grantId: issued.grantId,

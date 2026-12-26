@@ -25,12 +25,11 @@ describe('last passkey', () => {
     const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: oauthPort(),
-      clock: systemClock,
     });
     const prefixOf = ({ credentialIdText }: { credentialIdText: string }): string => credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     const outcomes = await Promise.all([
-      revokePasskeyOf({ account, credentialIdPrefix: prefixOf(existing.authenticator) }),
-      revokePasskeyOf({ account, credentialIdPrefix: prefixOf(added.authenticator) }),
+      revokePasskeyOf({ account, credentialIdPrefix: prefixOf(existing.authenticator), clock: systemClock }),
+      revokePasskeyOf({ account, credentialIdPrefix: prefixOf(added.authenticator), clock: systemClock }),
     ]);
     expect(outcomes.filter((outcome) => outcome === PasskeyRevocation.Revoked)).toHaveLength(1);
     expect(await passkeyCountOf({ ownerId: existing.ownerId })).toBe(SINGLE_PASSKEY);

@@ -36,12 +36,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/adapters/account-capability.ts",
-    "rule": "adapter-core-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "libs/jev-client/src/adapters/jev-client.ts",
     "rule": "adapter-core-import",
     "owner": "P",
