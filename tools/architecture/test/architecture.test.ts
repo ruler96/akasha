@@ -69,6 +69,7 @@ import {
   vendorNameViolationsOf,
   ratchetOwnerOf,
   vendorVocabularyViolationsOf,
+  localToolVocabularyViolationsOf,
 } from '../src/rules';
 import type { Violation } from '../src/types/rules.types';
 
@@ -3317,6 +3318,12 @@ describe('vendor vocabulary rule', () => {
     ).toBe(1);
   });
 
+  it('flags a vendor name in the string value of an exported constant in a constants module', () => {
+    const text = "export const SPEND_FILE_NAME = 'spend-openrouter.json';";
+    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/constants.ts', text, adapterDirectories }).length).toBe(1);
+    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/paths.ts', text, adapterDirectories })).toEqual([]);
+  });
+
   it('does not flag a name that only contains vocabulary letters', () => {
     const text = 'export const kvalue = 1;\nexport const jevons = 2;\nexport const d10 = 3;';
     expect(vendorVocabularyViolationsOf({ file: 'libs/core/src/planted.ts', text, adapterDirectories })).toEqual([]);
@@ -3347,14 +3354,17 @@ describe('vendor vocabulary rule', () => {
     'flags a local tool name in the non-test file %s of a test root',
     (file) => {
       const text = "export const wranglerConfig = 'wrangler.toml';";
-      expect(vendorVocabularyViolationsOf({ file, text, adapterDirectories }).length).toBeGreaterThan(0);
+      expect(localToolVocabularyViolationsOf({ file, text, adapterDirectories }).length).toBeGreaterThan(0);
     },
   );
 
-  it('allows a local tool name in the adapters folder of a test root', () => {
-    const text = "export const wranglerConfig = 'wrangler.toml';";
-    expect(vendorVocabularyViolationsOf({ file: 'tools/e2e/src/adapters/planted.ts', text, adapterDirectories })).toEqual([]);
-  });
+  it.each(['tools/e2e/src/adapters/planted.ts', 'tools/e2e/src/planted.test.ts', 'libs/media-preparer/src/planted.ts'])(
+    'leaves %s to the other rules: an adapters folder, a test file or business code',
+    (file) => {
+      const text = "export const wranglerConfig = 'wrangler.toml';";
+      expect(localToolVocabularyViolationsOf({ file, text, adapterDirectories })).toEqual([]);
+    },
+  );
 
   it('flags a vendor name in a business file or folder name', () => {
     expect(

@@ -48,6 +48,7 @@ export enum Rule {
   HandoffAttachmentIsolation = 'handoff-attachment-isolation',
   McpSdkIsolation = 'mcp-sdk-isolation',
   VendorVocabulary = 'vendor-vocabulary',
+  LocalToolVocabulary = 'local-tool-vocabulary',
   AdapterDependency = 'adapter-dependency',
   Environment = 'environment',
   PortShadow = 'port-shadow',
@@ -2620,6 +2621,7 @@ export function checkRepository({ root }: { root: string }): Report {
       .filter(({ file }) => SOURCE_PATTERN.test(file))
       .flatMap(({ file, text }) => [
         ...vendorVocabularyViolationsOf({ file, text, adapterDirectories }),
+        ...localToolVocabularyViolationsOf({ file, text, adapterDirectories }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
       ]),
     ...sources.flatMap(({ file, text }) => [
@@ -2864,6 +2866,13 @@ function declaredNamesOf({ statement }: { statement: ts.Statement }): string[] {
   return [statement.name.text];
 }
 
+function constantValuesOf({ statement }: { statement: ts.Statement }): string[] {
+  if (!ts.isVariableStatement(statement) || !isExportedNode({ node: statement })) return [];
+  return statement.declarationList.declarations.flatMap((declaration) =>
+    declaration.initializer !== undefined && ts.isStringLiteral(declaration.initializer) ? [declaration.initializer.text] : [],
+  );
+}
+
 function namesOfStatement({ statement }: { statement: ts.Statement }): string[] {
   if (ts.isImportDeclaration(statement))
     return [...importedNamesOf({ clause: statement.importClause }), ...moduleTextOf({ node: statement.moduleSpecifier })];
@@ -2898,11 +2907,37 @@ export function vendorVocabularyViolationsOf({
   adapterDirectories: string[];
 }): Violation[] {
   if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX) || isVendorVocabularyExemptFile({ file, adapterDirectories })) return [];
-  const names = [...pathNamesOf({ file }), ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement }))];
-  const terms = TEST_FILE_PATTERN.test(file) ? SERVICE_VENDOR_TERMS : [...SERVICE_VENDOR_TERMS, ...LOCAL_TOOL_TERMS];
+  const constantValues = CONSTANTS_MODULE_PATTERN.test(file)
+    ? sourceOf({ file, text }).statements.flatMap((statement) => constantValuesOf({ statement }))
+    : [];
+  const names = [
+    ...pathNamesOf({ file }),
+    ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement })),
+    ...constantValues,
+  ];
+  const terms = TEST_ROOT_PATTERN.test(file) ? SERVICE_VENDOR_TERMS : [...SERVICE_VENDOR_TERMS, ...LOCAL_TOOL_TERMS];
   return names
     .filter((name) => isVendorVocabularyName({ name, terms }) && !isListedVendorSymbol({ file, name }))
     .map((name) => ({ file, rule: Rule.VendorVocabulary, detail: `${name}: ${VENDOR_VOCABULARY_DETAIL}` }));
+}
+
+const LOCAL_TOOL_VOCABULARY_DETAIL = 'local tool vocabulary outside an adapters folder or a test file';
+
+export function localToolVocabularyViolationsOf({
+  file,
+  text,
+  adapterDirectories,
+}: {
+  file: string;
+  text: string;
+  adapterDirectories: string[];
+}): Violation[] {
+  if (!TEST_ROOT_PATTERN.test(file) || TEST_FILE_PATTERN.test(file) || isVendorVocabularyExemptFile({ file, adapterDirectories }))
+    return [];
+  const names = [...pathNamesOf({ file }), ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement }))];
+  return names
+    .filter((name) => isVendorVocabularyName({ name, terms: LOCAL_TOOL_TERMS }))
+    .map((name) => ({ file, rule: Rule.LocalToolVocabulary, detail: `${name}: ${LOCAL_TOOL_VOCABULARY_DETAIL}` }));
 }
 
 function pathNamesOf({ file }: { file: string }): string[] {
