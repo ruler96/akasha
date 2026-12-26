@@ -4,7 +4,7 @@ import { openBrain } from '../src/brain-routing';
 import { serverPortsOf } from '../src/index';
 import { testEnvironment } from './adapters/test-worker';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthPort, sourcesOf, toolContent, toolError } from './client';
-import { queryBrain, withBrain } from './adapters/brain';
+import { queryBrain, withBrainPorts } from './adapters/brain';
 import { createOwner, primaryOwner, removeOwnerRow, suspendOwner, type TestOwner } from './owners';
 import { SOURCES, seedBrain } from './seed';
 import { testRandom } from './system-random';
@@ -35,7 +35,7 @@ async function tokenOf({ owner, role = AgentRole.Owner }: { owner: TestOwner; ro
 
 async function seededRival(): Promise<TestOwner> {
   const rival = await createOwner();
-  await withBrain({ owner: rival, work: (database) => seedBrain({ database }) });
+  await withBrainPorts({ owner: rival, work: seedBrain });
   return rival;
 }
 

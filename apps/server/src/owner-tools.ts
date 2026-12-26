@@ -39,7 +39,6 @@ type OwnerToolsContext = Pick<
   RoleContext,
   | 'auditLog'
   | 'clock'
-  | 'database'
   | 'entityRepository'
   | 'graphRepository'
   | 'edgeOriginRepository'
@@ -80,7 +79,7 @@ export async function revokePasskeyOf({
   if (match === undefined || matches.length > 1) return PasskeyRevocation.NotFound;
   if (credentialIds.length === SOLE_PASSKEY_COUNT) return PasskeyRevocation.LastPasskey;
   await revokeAllGrantsOf({ account, cursor: undefined });
-  const isDeleted = await account.deletePasskey({ credentialId: match });
+  const isDeleted = await account.deletePasskey({ credentialId: match, passkeyCount: credentialIds.length });
   if (!isDeleted) return PasskeyRevocation.LastPasskey;
   await revokeAllGrantsOf({ account, cursor: undefined });
   return PasskeyRevocation.Revoked;
@@ -95,7 +94,7 @@ export function registerOwnerTools({
   context: OwnerToolsContext;
   account: AccountCapabilityPort;
 }): void {
-  const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
+  const { scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
