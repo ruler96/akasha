@@ -48,6 +48,7 @@ export enum Rule {
   McpSdkIsolation = 'mcp-sdk-isolation',
   VendorVocabulary = 'vendor-vocabulary',
   AdapterDependency = 'adapter-dependency',
+  AdapterContractImport = 'adapter-contract-import',
   Environment = 'environment',
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
@@ -2593,6 +2594,7 @@ export function checkRepository({ root }: { root: string }): Report {
       .flatMap(({ file, text }) => [
         ...vendorVocabularyViolationsOf({ file, text, adapterDirectories }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
+        ...adapterContractImportViolationsOf({ file, text, constantNames }),
       ]),
     ...sources.flatMap(({ file, text }) => [
       ...hostViolationsOf({ file, text }),
@@ -2788,6 +2790,9 @@ const NON_WORD_PATTERN = /[^A-Za-z0-9]+/;
 const ARCHITECTURE_DIRECTORY_PREFIX = 'tools/architecture/';
 const VENDOR_VOCABULARY_DETAIL = 'vendor vocabulary outside an adapters folder';
 const CONSTANTS_MODULE_PATTERN = /(^|\/)constants(\.ts)?$/;
+const CONTRACT_MODULE_PATTERN = /(^|\/)(constants|enums)(\.ts)?$|-port(\.ts)?$/;
+const ADAPTER_CONTRACT_IMPORT_DETAIL =
+  'adapter imports an enum, constant or error from a module that is not a port, constants or enums module';
 const ADAPTER_DEPENDENCY_DETAIL = 'adapter imports a use case or service at runtime: import types and constants only';
 
 function wordsOf({ text }: { text: string }): string[] {
@@ -2938,6 +2943,26 @@ function exportedConstantNamesOf({ statement }: { statement: ts.Statement }): st
       !ts.isFunctionExpression(declaration.initializer);
     return ts.isIdentifier(declaration.name) && isValue ? [declaration.name.text] : [];
   });
+}
+
+export function adapterContractImportViolationsOf({
+  file,
+  text,
+  constantNames,
+}: {
+  file: string;
+  text: string;
+  constantNames: string[];
+}): Violation[] {
+  if (!ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
+  return sourceOf({ file, text })
+    .statements.filter(ts.isImportDeclaration)
+    .filter((declaration) => isRuntimeImport({ declaration }))
+    .flatMap((declaration) => moduleTextOf({ node: declaration.moduleSpecifier }).map((specifier) => ({ declaration, specifier })))
+    .filter(({ specifier }) => specifier.startsWith('.') && !CONTRACT_MODULE_PATTERN.test(specifier))
+    .filter(({ specifier }) => !ADAPTERS_IN_PATH_PATTERN.test(posix.join(posix.dirname(file), specifier)))
+    .filter(({ declaration }) => runtimeNamesOf({ declaration }).every((name) => constantNames.includes(name)))
+    .map(({ specifier }) => ({ file, rule: Rule.AdapterContractImport, detail: `${specifier}: ${ADAPTER_CONTRACT_IMPORT_DETAIL}` }));
 }
 
 export function adapterDependencyViolationsOf({

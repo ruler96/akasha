@@ -10,6 +10,7 @@ import {
   compositionRootsOf,
   adapterDirectoriesOf,
   adapterImportDirectionViolationsOf,
+  adapterContractImportViolationsOf,
   adapterDependencyViolationsOf,
   constantNamesOf,
   adapterPackageImportViolationsOf,
@@ -3352,6 +3353,57 @@ describe('adapter dependency rule', () => {
         constantNames: [],
         adapterDirectories: [],
       }),
+    ).toEqual([]);
+  });
+});
+
+describe('adapter contract import rule', () => {
+  it('flags an adapter that imports an error class and an enum from a business module', () => {
+    const text = "import { GrantStoreError, GrantStoreFailure } from '../grants';";
+    const violations = adapterContractImportViolationsOf({
+      file: 'apps/server/src/adapters/grant-store.ts',
+      text,
+      constantNames: ['GrantStoreError', 'GrantStoreFailure'],
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows constants, enums and port modules, and imports inside an adapters folder', () => {
+    const text = [
+      "import { LIMIT } from '../constants';",
+      "import { HttpMethod } from '../enums';",
+      "import { MediaToolFailedError } from '../media-preparer-port';",
+      "import { helperOf } from './helper';",
+      "import { tokenOf } from './adapters/token';",
+    ].join('\n');
+    expect(
+      adapterContractImportViolationsOf({
+        file: 'apps/server/src/adapters/box-adapter.ts',
+        text,
+        constantNames: ['LIMIT', 'HttpMethod', 'MediaToolFailedError', 'helperOf', 'tokenOf'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('leaves a function import to the adapter dependency rule and ignores type imports, tests and business files', () => {
+    const functionImport = "import { instantOf } from '../time';";
+    const typeImport = "import type { GrantStoreError } from '../grants';";
+    const errorImport = "import { GrantStoreError } from '../grants';";
+    expect(adapterContractImportViolationsOf({ file: 'apps/server/src/adapters/a.ts', text: functionImport, constantNames: [] })).toEqual(
+      [],
+    );
+    expect(
+      adapterContractImportViolationsOf({ file: 'apps/server/src/adapters/a.ts', text: typeImport, constantNames: ['GrantStoreError'] }),
+    ).toEqual([]);
+    expect(
+      adapterContractImportViolationsOf({
+        file: 'apps/server/src/adapters/a.test.ts',
+        text: errorImport,
+        constantNames: ['GrantStoreError'],
+      }),
+    ).toEqual([]);
+    expect(
+      adapterContractImportViolationsOf({ file: 'apps/server/src/grants.ts', text: errorImport, constantNames: ['GrantStoreError'] }),
     ).toEqual([]);
   });
 });
