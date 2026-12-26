@@ -1,9 +1,8 @@
-import type { BrainConnection, BrainConnector, Environment, Fetcher, Random, SessionLog, UserLocale, OAuthClientPort } from '@akasha/core';
+import type { BrainConnection, Environment, UserLocale } from '@akasha/core';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
-import type { FileSystem } from '@akasha/core';
-import type { HomeDirectory, RecordDigestPort } from '@akasha/core';
-import type { Keychain } from '@akasha/core';
+
+import type { RecordDigestPort } from '@akasha/core';
 
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
@@ -11,9 +10,10 @@ import { hasSession, openProgramOfEnvironment, originOfEnvironment, openSession 
 import { reportingFailures } from './session-log';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
-import { FALLBACK_USER_LOCALE, fetchWhoami, type SessionLock } from '@akasha/core';
+import { FALLBACK_USER_LOCALE, fetchWhoami } from '@akasha/core';
 import type { StartCallbackServer } from './types/callback-server.types';
 import type { OpenedSession } from './types/session.types';
+import type { ProcessSessionInputs } from './types/account-commands.types';
 
 function announce(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -22,20 +22,6 @@ function announce(line: string): void {
 function browserOpenerOf({ environment }: { environment: Environment }): (target: { address: string }) => Promise<void> {
   return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner: runCommand });
 }
-
-type ProcessSessionInputs = {
-  clock: () => number;
-  random: Random;
-  environment: Environment;
-  keychain: Keychain;
-  fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
-  connectBrain: BrainConnector;
-  lock: SessionLock;
-  attempts: SessionLog;
-  newProviderFetcher: () => Fetcher;
-  oauthClient: OAuthClientPort;
-};
 
 async function processUserLocale(inputs: ProcessSessionInputs): Promise<UserLocale> {
   return userLocaleOfSession(await openProcessSession({ ...inputs, locale: FALLBACK_USER_LOCALE.locale }));

@@ -46,6 +46,7 @@ import {
   processorImportViolationsOf,
   localeViolationsOf,
   userTextViolationsOf,
+  databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
@@ -60,11 +61,11 @@ import {
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   testSupportViolationsOf,
-  type Violation,
   vendorNameViolationsOf,
   ratchetOwnerOf,
   vendorVocabularyViolationsOf,
 } from '../src/rules';
+import type { Violation } from '../src/types/rules.types';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
@@ -3468,5 +3469,68 @@ describe('local type file rule', () => {
 
   it('exempts a test file', () => {
     expect(countedOf({ file: 'libs/core/src/planted.test.ts', text: 'type Planted = { id: string };' })).toBe(0);
+  });
+});
+
+describe('database access rule', () => {
+  const FILE = 'apps/server/src/planted.ts';
+  const ROOT = 'apps/server/src/main.ts';
+  const ADAPTER_PACKAGE = 'libs/store-sqlite';
+  const violationsOf = ({
+    file = FILE,
+    text,
+    compositionRoots = [],
+    adapterDirectories = [],
+  }: {
+    file?: string;
+    text: string;
+    compositionRoots?: string[];
+    adapterDirectories?: string[];
+  }) => databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots });
+
+  it('flags an SQL statement literal outside an adapter', () => {
+    expect(violationsOf({ text: "const sql = 'SELECT id FROM boxes';" })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'SELECT' },
+    ]);
+    expect(violationsOf({ text: 'const sql = `INSERT INTO boxes ${columns}`;' }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'DELETE FROM facts';" }).length).toBe(1);
+    expect(violationsOf({ text: "const sql = 'UPDATE facts SET status = ?';" }).length).toBe(1);
+    expect(violationsOf({ text: 'const sql = `id IN (SELECT id FROM sources)`;' }).length).toBe(1);
+  });
+
+  it('flags a database type or API reference outside an adapter', () => {
+    expect(violationsOf({ text: 'function open(database: D1Database): void {}' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'D1Database' },
+    ]);
+    expect(violationsOf({ text: 'const storage = object.storage.sql;' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: '.storage.sql' },
+    ]);
+    expect(violationsOf({ text: 'const statement = database.prepare(query);' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: '.prepare(' },
+    ]);
+  });
+
+  it('lets a composition root name the binding type but not query', () => {
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const database: D1Database = env.DB;' })).toEqual([]);
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: "const sql = 'SELECT 1';" }).length).toBe(1);
+    expect(violationsOf({ file: ROOT, compositionRoots: [ROOT], text: 'const statement = database.prepare(query);' }).length).toBe(1);
+  });
+
+  it('exempts adapter folders and libs adapter packages', () => {
+    expect(violationsOf({ file: 'apps/server/src/adapters/d1.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+    expect(
+      violationsOf({ file: `${ADAPTER_PACKAGE}/src/boxes.ts`, adapterDirectories: [ADAPTER_PACKAGE], text: "const sql = 'SELECT 1';" }),
+    ).toEqual([]);
+  });
+
+  it('does not exempt an app package that holds the adapter role', () => {
+    expect(
+      violationsOf({ file: 'apps/server/scripts/cutover.ts', adapterDirectories: ['apps/server'], text: "const sql = 'SELECT 1';" }).length,
+    ).toBe(1);
+  });
+
+  it('ignores imports and ordinary words', () => {
+    expect(violationsOf({ text: "import type { SqlDatabase } from '@akasha/core';" })).toEqual([]);
+    expect(violationsOf({ text: "const label = 'Select a box';" })).toEqual([]);
   });
 });
