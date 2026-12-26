@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPOSITORY_ROOT } from './constants';
-import { portRowsOf, portsOf, type Port, type PortSource } from './ports';
+import { portRowsOf, portsOf } from './ports';
+import type { Port, PortSource } from './types/ports.types';
 
 const CORE_SOURCE_DIRECTORY = join(REPOSITORY_ROOT, 'libs/core/src');
 const SERVER_ADAPTER_DIRECTORY = join(REPOSITORY_ROOT, 'apps/server/src/adapters');

@@ -1,0 +1,24 @@
+{
+  "name": "@akasha/software-authenticator",
+  "private": true,
+  "type": "module",
+  "main": "./src/adapters/software-authenticator-adapter.ts",
+  "types": "./src/adapters/software-authenticator-adapter.ts",
+  "exports": {
+    ".": "./src/adapters/software-authenticator-adapter.ts",
+    "./types": "./src/types/software-authenticator.types.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@akasha/core": "workspace:*",
+    "@simplewebauthn/server": "14.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2"
+  },
+  "akasha": {
+    "role": "adapter"
+  }
+}

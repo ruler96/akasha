@@ -1,6 +1,5 @@
 import { readFileSpend, writeFileSpend } from './file-spend-ledger';
-
-export type Budget = { path: string; limitUsd: number; spentUsd: number; calls: number };
+import type { Budget } from './types/budget.types';
 
 export class BudgetExhaustedError extends Error {}
 

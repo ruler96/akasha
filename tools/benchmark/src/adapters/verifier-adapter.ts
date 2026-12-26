@@ -1,9 +1,8 @@
-import type { Environment } from '@akasha/core';
+import type { Environment, VerificationAnswerCaller } from '@akasha/core';
 import { systemClock } from '@akasha/core';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
-import { buildJevBody, decideByJev, runJev, typeSafeTransportOf, verificationRequestCostUsd } from '@akasha/jev-client';
-import type { VerifierPort } from '../verifier-benchmark';
-import { VERIFIER_API_KEY_VARIABLE } from './constants';
+import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
+import { VERIFIER_API_KEY_VARIABLE } from '../constants';
 
 function verifierKeyOf({ environment }: { environment: Environment }): string {
   const key = environment.valueOf({ name: VERIFIER_API_KEY_VARIABLE });
@@ -18,16 +17,12 @@ export function verifierAdapterOf({
 }: {
   recordPaidCall: ({ costUsd }: { costUsd: number }) => Promise<void>;
   environment: Environment;
-}): VerifierPort {
-  return {
-    callVerifier: ({ text, language }) =>
-      runJev({
-        body: buildJevBody({ text, language }),
-        key: verifierKeyOf({ environment }),
-        transport: typeSafeTransportOf({ clock: systemClock, url: VERIFIER_SYSTEM_ONE_URL, fetcher: fetch }),
-        recordPaidCall,
-      }),
-    estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),
-    decide: decideByJev,
-  };
+}): VerificationAnswerCaller {
+  return typeSafeAnswerCallerOf({
+    keyOf: () => verifierKeyOf({ environment }),
+    url: VERIFIER_SYSTEM_ONE_URL,
+    clock: systemClock,
+    fetcher: fetch,
+    recordPaidCall,
+  });
 }

@@ -1,7 +1,15 @@
-import { spawnSync } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import {
+  CommandOutcomeKind,
+  FILE_MODE,
+  outputTemplateOf,
+  outputTextOf,
+  OutputTextKey,
+  SymlinkPolicy,
+  WriteDisposition,
+  type CommandRunner,
+  type FileSystem,
+} from '@akasha/core';
 import { join } from 'node:path';
-import { outputTemplateOf, outputTextOf, OutputTextKey } from '@akasha/core';
 import {
   LAUNCHCTL_COMMAND,
   LAUNCHCTL_DOMAIN_PREFIX,
@@ -13,6 +21,7 @@ import {
 } from './constants';
 import { launchAgentPlistOf } from './watch-launchd';
 import { CommandFailure } from './command-failure';
+import type { RunLaunchctl, LaunchctlResult } from './types/watch-install.types';
 
 const PLIST_EXTENSION = '.plist';
 
@@ -21,13 +30,12 @@ enum LaunchctlVerb {
   Bootstrap = 'bootstrap',
 }
 
-export type LaunchctlResult = { succeeded: boolean; stderr: string };
-export type RunLaunchctl = (args: string[]) => LaunchctlResult;
-
-export function runLaunchctl(args: string[]): LaunchctlResult {
-  const result = spawnSync(LAUNCHCTL_COMMAND, args, { encoding: 'utf8' });
-  if (result.error !== undefined) return { succeeded: false, stderr: result.error.message };
-  return { succeeded: result.status === 0, stderr: result.stderr };
+export function launchctlOf({ run }: { run: CommandRunner }): RunLaunchctl {
+  return async (args) => {
+    const outcome = await run({ program: LAUNCHCTL_COMMAND, args, input: null });
+    if (outcome.kind !== CommandOutcomeKind.Completed) return { succeeded: false, stderr: outcome.kind };
+    return { succeeded: outcome.status === 0, stderr: outcome.errorOutput };
+  };
 }
 
 function unloadStepOf({ bootout, locale }: { bootout: LaunchctlResult; locale: string }): string {
@@ -37,12 +45,14 @@ function unloadStepOf({ bootout, locale }: { bootout: LaunchctlResult; locale: s
 }
 
 export async function installLaunchAgentOf({
+  fileSystem,
   home,
   userId,
   programArguments,
   runLaunchctl,
   locale,
 }: {
+  fileSystem: FileSystem;
   home: string;
   userId: number;
   programArguments: string[];
@@ -54,14 +64,18 @@ export async function installLaunchAgentOf({
   const logPath = join(logDirectory, WATCH_LOG_FILE_NAME);
   const path = join(agentsDirectory, `${WATCH_LAUNCH_AGENT_LABEL}${PLIST_EXTENSION}`);
   const domain = `${LAUNCHCTL_DOMAIN_PREFIX}${userId}`;
-  await mkdir(agentsDirectory, { recursive: true });
-  await mkdir(logDirectory, { recursive: true });
-  await writeFile(path, launchAgentPlistOf({ label: WATCH_LAUNCH_AGENT_LABEL, programArguments, logPath }));
-  const unloadStep = unloadStepOf({
-    bootout: runLaunchctl([LaunchctlVerb.Bootout, `${domain}/${WATCH_LAUNCH_AGENT_LABEL}`]),
-    locale,
+  await fileSystem.makeDirectory({ path: agentsDirectory, mode: null });
+  await fileSystem.makeDirectory({ path: logDirectory, mode: null });
+  await fileSystem.writeText({
+    path,
+    text: launchAgentPlistOf({ label: WATCH_LAUNCH_AGENT_LABEL, programArguments, logPath }),
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Refuse,
   });
-  const bootstrap = runLaunchctl([LaunchctlVerb.Bootstrap, domain, path]);
+  const bootout = await runLaunchctl([LaunchctlVerb.Bootout, `${domain}/${WATCH_LAUNCH_AGENT_LABEL}`]);
+  const unloadStep = unloadStepOf({ bootout, locale });
+  const bootstrap = await runLaunchctl([LaunchctlVerb.Bootstrap, domain, path]);
   if (!bootstrap.succeeded) {
     throw new CommandFailure({ key: OutputTextKey.LaunchctlBootstrapFailed, values: { stderr: bootstrap.stderr, domain, path } });
   }

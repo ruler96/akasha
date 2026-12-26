@@ -1,7 +1,7 @@
 import { AgentRole, Domain, EnrichmentStatus, MediaType, Sensitivity, Tool } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ENRICHMENT_HINT_MAX_COUNT, BRIEF_SOURCES_PER_BOX } from '../src/harness-constants';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
 

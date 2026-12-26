@@ -1,7 +1,13 @@
+import type { JudgedChunk, ChunkRunOutcome } from './types/chunk-judgment-run.types';
 import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind';
-import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgment, type ChunkJudgmentRepository } from './chunk-judgment';
-import { redactedTextOf, screenedEdgesOf, splitWindowOf, textWindowsOf, type ProposedEdge } from './edge-extraction';
+import { ChunkJudgmentStage, effectiveKindsOf } from './chunk-judgment';
+import type { ChunkJudgmentRepository } from './chunk-judgment-port';
+import type { ChunkJudgment } from './types/chunk-judgment.types';
+import { redactedTextOf, screenedEdgesOf, splitWindowOf, textWindowsOf } from './edge-extraction';
+import type { ProposedEdge } from './types/edge-extraction.types';
 import { EDGE_SPLIT_MAX_DEPTH } from './constants';
+import { chunkEdgePromptOf, chunkKindPromptOf } from './prompts/edge-extraction.prompt';
+import { CHUNK_EDGE_RESPONSE_JSON_SCHEMA, CHUNK_KIND_RESPONSE_JSON_SCHEMA } from './edge-response-json-schemas';
 import {
   EdgeExtractionFailureReason,
   isEdgeExtractionFailure,
@@ -19,27 +25,6 @@ export enum ChunkRunStatus {
   JudgedSkipped = 'JudgedSkipped',
   Failed = 'Failed',
 }
-
-type JudgedChunk = { windowIndex: number; edges: ProposedEdge[]; judgment: ChunkJudgment };
-
-export type ChunkRunOutcome =
-  | { status: ChunkRunStatus.Judged; chunks: JudgedChunk[]; newJudgments: ChunkJudgment[]; rejections: EdgeRejection[]; costUsd: number }
-  | {
-      status: ChunkRunStatus.JudgedSkipped;
-      chunks: JudgedChunk[];
-      newJudgments: ChunkJudgment[];
-      rejections: EdgeRejection[];
-      costUsd: number;
-    }
-  | {
-      status: ChunkRunStatus.Failed;
-      reason: EdgeExtractionFailureReason;
-      invalidPath: string | null;
-      chunks: JudgedChunk[];
-      newJudgments: ChunkJudgment[];
-      rejections: EdgeRejection[];
-      costUsd: number | null;
-    };
 
 type ChunkCandidate = { windowIndex: number; window: string; windowSha256: string };
 
@@ -122,7 +107,11 @@ export async function judgeSourceChunksOf({
     };
     const stored = await judgments.find(key);
     if (stored !== null) return { judgment: stored, edges: [], rejections: [], costUsd: 0, isNew: false };
-    const result = await judge.judge({ text: chunk.window });
+    const result = await judge.judge({
+      text: chunk.window,
+      instructions: chunkKindPromptOf(),
+      responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+    });
     if (isEdgeExtractionFailure(result)) return result;
     return {
       judgment: {
@@ -140,7 +129,12 @@ export async function judgeSourceChunksOf({
   };
 
   const extractWindow = async ({ window, depth }: { window: string; depth: number }): Promise<ScreenedWindow | EdgeExtractionFailure> => {
-    const result = await extractor.extract({ text: window, language });
+    const result = await extractor.extract({
+      text: window,
+      language,
+      instructions: chunkEdgePromptOf(),
+      responseSchema: CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+    });
     if (!isEdgeExtractionFailure(result)) {
       const screened = screenedEdgesOf({ edges: result.edges, window });
       return {

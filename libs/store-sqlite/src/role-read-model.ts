@@ -2,7 +2,6 @@ import {
   boxScopeOf,
   HIDDEN_OWNER_NAME,
   type ReadableSourceRow,
-  type RoleCommitment,
   type RoleFact,
   type RoleFactDetail,
   type RoleQueueItem,
@@ -27,8 +26,7 @@ import {
   roleTimelineStatement,
   sourceMediaStatement,
 } from './role-statements';
-
-type RoleCommitmentRow = Omit<RoleCommitment, 'owner'> & { owner: string | null };
+import type { RoleCommitmentRow } from './types/role-read-model.types';
 
 function ownerNameOf({ name }: { name: string | null }): string {
   if (name === null) return HIDDEN_OWNER_NAME;

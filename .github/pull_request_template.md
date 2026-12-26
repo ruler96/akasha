@@ -64,7 +64,8 @@ flowchart LR
 - [ ] No vendor or infrastructure name in `libs/core`
 - [ ] No SQL in `libs/core`
 - [ ] Every new outbound host is registered as a processor
-- [ ] Every model prompt lives in a `*.prompt.ts` file (`prompt-file` architecture rule)
+- [ ] Every model prompt lives in a `*.prompt.ts` file inside `src/prompts/` (`prompt-file` architecture rule)
+- [ ] If the architecture ratchet conflicted on merge, it was regenerated with `npm run ratchet` in `tools/architecture` (not hand-merged), and the no-raise test passes
 
 ## Human checklist
 

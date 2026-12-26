@@ -14,7 +14,7 @@ import {
 import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { BRIEF_MAX_CHARACTERS, BRIEF_RECENT_SOURCES_LIMIT } from '../src/harness-constants';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent } from './client';
 import { primaryOwner } from './owners';
 

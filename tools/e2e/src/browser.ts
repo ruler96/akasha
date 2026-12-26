@@ -1,4 +1,5 @@
-import { chromium, type Browser, type Page } from 'playwright-core';
+import type { SignedInBrowser } from './types/browser.types';
+import { chromium, type Page } from 'playwright-core';
 import { BROWSER_CHANNEL, PASSKEY_HOLDER_NAME } from './constants';
 
 const VIRTUAL_AUTHENTICATOR_OPTIONS = {
@@ -17,8 +18,6 @@ const CLIENT_ADDRESS_PREFIX = '127.1.0.';
 const FIRST_CLIENT_ADDRESS_SUFFIX = 1;
 
 let nextClientAddressSuffix = FIRST_CLIENT_ADDRESS_SUFFIX;
-
-export type SignedInBrowser = { browser: Browser; page: Page };
 
 export async function openBrowser(): Promise<SignedInBrowser> {
   const browser = await chromium.launch({ channel: BROWSER_CHANNEL, headless: true });

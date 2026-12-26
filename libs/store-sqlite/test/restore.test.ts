@@ -74,7 +74,11 @@ describe('restore statements', () => {
 
   it('splits into batches by count and sends the records ordered', async () => {
     const records = [factOf({ id: 1, subjectEntityId: 1, supersededBy: null }), entityOf({ id: 1 }), entityOf({ id: 2 })];
-    const batches = await restoreBatchesOf({ records, maxRecords: 2, digest: { digestOf: async ({ text }) => text } });
+    const batches = await restoreBatchesOf({
+      records,
+      maxRecords: 2,
+      digest: { digestOf: async ({ text }) => text, digestOfBytes: async ({ bytes }) => String(bytes.length) },
+    });
     expect(batches.map((batch) => batch.map((record) => record.record))).toEqual([
       [ExportRecordKind.Entity, ExportRecordKind.Entity],
       [ExportRecordKind.Fact],

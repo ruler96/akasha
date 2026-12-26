@@ -1,4 +1,4 @@
-import { callTool, type Fetcher, exportPageSchema, type ExportedPage, type ExportedRecord } from '@akasha/client';
+import { exportPageSchema, type ExportedPage, type ExportedRecord } from '@akasha/client';
 import {
   completesTextPart,
   ExportRecordKind,
@@ -6,88 +6,76 @@ import {
   OUTPUT_TOO_LARGE_TEXT,
   Tool,
   OutputTextKey,
-  type ExportFormat,
+  type BrainConnection,
 } from '@akasha/core';
 import { EXPORT_MIN_PAGE_LIMIT, EXPORT_PAGE_LIMIT } from './constants';
-import { ProgressUnit, type ProgressState } from './progress';
-import type { Session } from './session';
+import { ProgressUnit } from './progress';
 import { CommandFailure } from './command-failure';
+import type { ProgressState } from './types/progress.types';
+import type { ExportedBrain, KindCounts, ExportTally } from './types/export-client.types';
+import type { FetchedPage } from './types/export-client.types';
 
-export type ExportedBrain = { format: ExportFormat; records: ExportedRecord[]; counts: Record<ExportRecordKind, number> };
 const KIND_SEPARATOR = ', ';
-
-type KindCounts = Record<ExportRecordKind, number>;
-export type ExportTally = { announced: KindCounts; received: KindCounts };
-
-type FetchedPage = { page: ExportedPage; limit: number };
 
 function isOutputTooLarge({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.message.endsWith(OUTPUT_TOO_LARGE_TEXT);
 }
 
 async function fetchExportPage({
-  session,
+  brain,
   cursor,
-  fetcher,
   limit,
 }: {
-  session: Session;
+  brain: BrainConnection;
   cursor: string | null;
-  fetcher: Fetcher;
   limit: number;
 }): Promise<FetchedPage> {
   try {
-    const page = await callTool({
-      session,
-      fetcher,
+    const page = await brain.callTool({
       name: Tool.ExportRecords,
       toolArguments: cursor === null ? { limit } : { cursor, limit },
-      answer: exportPageSchema,
+      parse: (value) => exportPageSchema.parse(value),
     });
     return { page, limit };
   } catch (error) {
     if (!isOutputTooLarge({ error }) || limit <= EXPORT_MIN_PAGE_LIMIT) throw error;
-    return fetchExportPage({ session, cursor, fetcher, limit: Math.floor(limit / 2) });
+    return fetchExportPage({ brain, cursor, limit: Math.floor(limit / 2) });
   }
 }
 
 export async function fetchRemainingPages({
-  session,
-  fetcher,
+  brain,
   pages,
   onPage,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   pages: ExportedPage[];
   onPage: (page: ExportedPage) => Promise<void>;
 }): Promise<ExportedPage[]> {
   const last = pages.at(-1);
-  if (last === undefined) return collectFrom({ session, fetcher, cursor: null, limit: EXPORT_PAGE_LIMIT, pages, onPage });
+  if (last === undefined) return collectFrom({ brain, cursor: null, limit: EXPORT_PAGE_LIMIT, pages, onPage });
   if (last.nextCursor === null) return pages;
-  return collectFrom({ session, fetcher, cursor: last.nextCursor, limit: EXPORT_PAGE_LIMIT, pages, onPage });
+  return collectFrom({ brain, cursor: last.nextCursor, limit: EXPORT_PAGE_LIMIT, pages, onPage });
 }
 
 async function collectFrom({
-  session,
-  fetcher,
+  brain,
   cursor,
   limit,
   pages,
   onPage,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   cursor: string | null;
   limit: number;
   pages: ExportedPage[];
   onPage: (page: ExportedPage) => Promise<void>;
 }): Promise<ExportedPage[]> {
-  const fetched = await fetchExportPage({ session, cursor, fetcher, limit });
+  const fetched = await fetchExportPage({ brain, cursor, limit });
   await onPage(fetched.page);
   const collected = [...pages, fetched.page];
   if (fetched.page.nextCursor === null) return collected;
-  return collectFrom({ session, fetcher, cursor: fetched.page.nextCursor, limit: fetched.limit, pages: collected, onPage });
+  return collectFrom({ brain, cursor: fetched.page.nextCursor, limit: fetched.limit, pages: collected, onPage });
 }
 
 export function brainOf({ pages }: { pages: ExportedPage[] }): ExportedBrain {

@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkKind, isEdgeHidden, DEFAULT_IGNORED_CHUNK_KINDS } from '../src/chunk-kind';
-import {
-  ChunkJudgmentStage,
-  effectiveKindsOf,
-  judgedKindCountsOf,
-  KindVisibility,
-  winningJudgmentOf,
-  type ChunkJudgment,
-} from '../src/chunk-judgment';
+import { ChunkJudgmentStage, effectiveKindsOf, judgedKindCountsOf, KindVisibility, winningJudgmentOf } from '../src/chunk-judgment';
+import type { ChunkJudgment } from '../src/types/chunk-judgment.types';
 
 const JUDGMENT: Omit<ChunkJudgment, 'kind' | 'injectionSignal' | 'stage'> = {
   sourceId: 'source-a',

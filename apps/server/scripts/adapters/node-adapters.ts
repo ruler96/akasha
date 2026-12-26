@@ -1,5 +1,7 @@
-import type { FileRunner } from '../script-ports';
-import type { Deadline, Environment, Pause, Stopwatch } from '@akasha/core';
+import { type FileRunner } from '../types/script-ports.types';
+import { systemRandom } from '../../src/adapters/random-adapter';
+import { systemPasskeyAuthenticator } from '@akasha/software-authenticator';
+import type { Deadline, Environment, Pause, PasskeyAuthenticatorFactory, Random, Stopwatch } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -45,4 +47,12 @@ export function deadlineOf(): Deadline {
 
 export function fileRunnerOf(): FileRunner {
   return { run: ({ command, args, directory }) => execFileAsync(command, args, { cwd: directory }) };
+}
+
+export function systemRandomOf(): Random {
+  return systemRandom();
+}
+
+export function passkeyAuthenticatorFactoryOf(): PasskeyAuthenticatorFactory {
+  return { create: systemPasskeyAuthenticator };
 }

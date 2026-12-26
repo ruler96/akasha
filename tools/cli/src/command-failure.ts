@@ -1,7 +1,18 @@
-import { AuthenticationExpiredError, HTTP_UNAUTHORIZED } from '@akasha/client';
-import { DEFAULT_LOCALE, OutputTextKey, outputTemplateOf, outputTextOf, type UserLocale } from '@akasha/core';
-
-export type FailureValues = Record<string, string | number>;
+import {
+  AuthenticationExpiredError,
+  DEFAULT_LOCALE,
+  HomeDirectoryMissingError,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  OutputTextKey,
+  outputTemplateOf,
+  outputTextOf,
+  SessionLockBusyError,
+  SessionLockLostError,
+  type UserLocale,
+} from '@akasha/core';
+import { EntityNotInExportError } from './markdown';
+import type { FailureValues } from './types/command-failure.types';
+import type { FailureLocale } from './types/command-failure.types';
 
 export class CommandFailure extends Error {
   readonly key: OutputTextKey;
@@ -21,12 +32,16 @@ export class CommandFailure extends Error {
 export function errorTextOf({ error, locale }: { error: unknown; locale: string }): string {
   if (error instanceof CommandFailure) return error.textOf({ locale });
   if (error instanceof AuthenticationExpiredError)
-    return outputTemplateOf({ key: OutputTextKey.TokenRejected, locale, values: { status: HTTP_UNAUTHORIZED } }).text;
+    return outputTemplateOf({ key: OutputTextKey.TokenRejected, locale, values: { status: HTTP_UNAUTHORIZED_STATUS_CODE } }).text;
+  if (error instanceof SessionLockBusyError) return outputTextOf({ key: OutputTextKey.SessionLockBusy, locale }).text;
+  if (error instanceof SessionLockLostError) return outputTextOf({ key: OutputTextKey.SessionLockLost, locale }).text;
+  if (error instanceof HomeDirectoryMissingError) return outputTextOf({ key: OutputTextKey.NoHomeDirectory, locale }).text;
+  if (error instanceof EntityNotInExportError) {
+    return outputTemplateOf({ key: OutputTextKey.ExportEntityMissing, locale, values: { id: error.entityId } }).text;
+  }
   if (error instanceof Error) return error.message;
   return String(error);
 }
-
-type FailureLocale = { locale: string; unavailableNote: string | null };
 
 export async function failureOutputOf({
   error,

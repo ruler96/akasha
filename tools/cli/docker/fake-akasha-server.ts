@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ExportRecordKind, Tool } from '@akasha/core';
+import { ExportRecordKind, HTTP_NOT_FOUND_STATUS_CODE, Tool } from '@akasha/core';
 import { statusText } from '../test/fakes/fake-auth-server';
 import { createFakeImportServer } from '../test/fakes/fake-import-server';
 import { createFakeMoveServer } from '../test/fakes/fake-move-server';
@@ -14,7 +14,6 @@ import { nodeEnvironmentOf } from '../src/adapters/node-adapters';
 
 const MEDIA_PATH_SEGMENT = '/media/';
 const MCP_PATH = '/mcp';
-const NOT_FOUND_STATUS = 404;
 const VERIFY_PAGE_COUNT = 200;
 const HOST_NAME = 'akasha-fake';
 
@@ -88,7 +87,7 @@ function readBody({ request }: { request: IncomingMessage }): Promise<Buffer> {
 function fetcherOf({ method, path, body }: { method: string | undefined; path: string; body: Buffer }): Fetcher {
   if (method === 'GET' && path.includes(MEDIA_PATH_SEGMENT)) return exportFake.fetcher;
   if (path.includes(MEDIA_PATH_SEGMENT)) return importFake.fetcher;
-  if (!path.endsWith(MCP_PATH)) return async () => new Response('not found', { status: NOT_FOUND_STATUS });
+  if (!path.endsWith(MCP_PATH)) return async () => new Response('not found', { status: HTTP_NOT_FOUND_STATUS_CODE });
   const { params } = JSON.parse(body.toString('utf8')) as { params: { name: string } };
   if (params.name === Tool.Status) return statusFetcher;
   if (params.name === Tool.ExportRecords) return exportFake.fetcher;

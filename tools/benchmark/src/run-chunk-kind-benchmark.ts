@@ -1,8 +1,15 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
-import { ChunkKind, VerificationLanguage } from '@akasha/core';
-import { type Budget, loadBudget, recordSpend, requireBalance } from './budget';
-import { type ChunkKindCorpusRow, type ChunkPrediction, chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
+import {
+  CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+  CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+  ChunkKind,
+  VerificationLanguage,
+  chunkEdgePromptOf,
+  chunkKindPromptOf,
+} from '@akasha/core';
+import { loadBudget, recordSpend, requireBalance } from './budget';
+import { chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
 import { JSON_INDENT, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD } from './constants';
 import { environmentOf } from './adapters/env';
 import { durationRecordingFetcherOf, nodeFetcher } from './adapters/node-adapters';
@@ -14,6 +21,9 @@ import {
   CHUNK_KIND_PREDICTIONS_PATH,
   MODEL_SPEND_PATH,
 } from './paths';
+import type { Budget } from './types/budget.types';
+import type { ChunkKindCorpusRow, ChunkPrediction } from './types/chunk-kind-summary.types';
+import type { ExtractorPrediction } from './types/run-chunk-kind-benchmark.types';
 
 enum RunMode {
   Judge = 'judge',
@@ -40,8 +50,6 @@ const predictionSchema = z.object({
 });
 const predictionsSchema = z.array(predictionSchema);
 const extractorPredictionsSchema = z.array(predictionSchema.extend({ edgeCount: z.number().int().nonnegative() }));
-
-type ExtractorPrediction = ChunkPrediction & { edgeCount: number };
 
 function loadCorpus(): ChunkKindCorpusRow[] {
   const corpus = corpusSchema.parse(JSON.parse(readFileSync(CHUNK_KIND_CORPUS_PATH, 'utf8')));
@@ -76,7 +84,11 @@ async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; b
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_JUDGE_ESTIMATE_USD });
     const durationsBefore = durations.length;
-    const outcome = await judge.judge({ text: row.text });
+    const outcome = await judge.judge({
+      text: row.text,
+      instructions: chunkKindPromptOf(),
+      responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA,
+    });
     const latencyMs = sumOf({ values: durations.slice(durationsBefore) });
     if ('reason' in outcome) {
       return [...predictions, { id: row.id, kind: null, costUsd: NO_COST, latencyMs, failureReason: outcome.reason }];
@@ -94,7 +106,12 @@ async function extractCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[];
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_EXTRACT_ESTIMATE_USD });
     const durationsBefore = durations.length;
-    const outcome = await extractor.extract({ text: row.text, language: EXTRACT_LANGUAGE });
+    const outcome = await extractor.extract({
+      text: row.text,
+      language: EXTRACT_LANGUAGE,
+      instructions: chunkEdgePromptOf(),
+      responseSchema: CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
+    });
     const latencyMs = sumOf({ values: durations.slice(durationsBefore) });
     if ('reason' in outcome) {
       return [...predictions, { id: row.id, kind: null, costUsd: NO_COST, latencyMs, failureReason: outcome.reason, edgeCount: NO_EDGES }];

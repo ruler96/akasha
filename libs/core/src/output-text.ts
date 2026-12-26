@@ -1,3 +1,4 @@
+import type { OutputText } from './types/output-text.types';
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from './locale';
 
 export enum OutputTextKey {
@@ -82,6 +83,7 @@ export enum OutputTextKey {
   ExportDirectoryNotEmpty = 'exportDirectoryNotEmpty',
   RestoreRefused = 'restoreRefused',
   ExportBoxMissing = 'exportBoxMissing',
+  ExportEntityMissing = 'exportEntityMissing',
   ImportCostAboveCap = 'importCostAboveCap',
   ImportPlanTextAndPath = 'importPlanTextAndPath',
   ImportPlanTextOrPath = 'importPlanTextOrPath',
@@ -171,8 +173,6 @@ export enum OutputTextKey {
 export enum OutputFallbackReason {
   NoTextForLocale = 'no-text-for-locale',
 }
-
-export type OutputText = { text: string; usedLocale: string; reason: OutputFallbackReason | null };
 
 type OutputTexts = Record<OutputTextKey, string>;
 
@@ -267,6 +267,7 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.ExportDirectoryNotEmpty]: '{directory} is not empty; pass --force to replace it',
   [OutputTextKey.RestoreRefused]: 'The restore was refused and discarded: {reason}; run the same restore command again to start it over',
   [OutputTextKey.ExportBoxMissing]: 'Box {id} is not in the export',
+  [OutputTextKey.ExportEntityMissing]: 'Entity {id} is not in the export',
   [OutputTextKey.ImportCostAboveCap]: 'Estimated verification cost US${cost} is above --max-verify-usd {cap}; nothing was sent',
   [OutputTextKey.ImportPlanTextAndPath]: 'give either text or path, not both',
   [OutputTextKey.ImportPlanTextOrPath]: 'give text or path',
@@ -452,6 +453,7 @@ const PORTUGUESE_TEXTS: OutputTexts = {
   [OutputTextKey.RestoreRefused]:
     'A restauração foi recusada e descartada: {reason}; rode o mesmo comando de restauração de novo para começar do zero',
   [OutputTextKey.ExportBoxMissing]: 'A caixa {id} não está na exportação',
+  [OutputTextKey.ExportEntityMissing]: 'A entidade {id} não está na exportação',
   [OutputTextKey.ImportCostAboveCap]: 'O custo estimado de verificação US${cost} está acima de --max-verify-usd {cap}; nada foi enviado',
   [OutputTextKey.ImportPlanTextAndPath]: 'informe text ou path, não os dois',
   [OutputTextKey.ImportPlanTextOrPath]: 'informe text ou path',
