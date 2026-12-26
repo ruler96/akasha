@@ -1,16 +1,20 @@
-import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import { MediaToolFailedError, MissingToolError, type MediaPreparer, MediaTool } from '@akasha/media-preparer';
+
+const RENDITION_MODE = 0o600;
 
 export type FakeRendition = { mime: string; content: string };
 
 export type FakeMediaPreparer = { preparer: MediaPreparer; calls: string[]; directories: string[] };
 
 export function createFakeMediaPreparer({
+  fileSystem,
   renditions,
   failingSha256s = [],
   isToolMissing = false,
 }: {
+  fileSystem: FileSystem;
   renditions: Map<string, FakeRendition[]>;
   failingSha256s?: string[];
   isToolMissing?: boolean;
@@ -29,7 +33,13 @@ export function createFakeMediaPreparer({
     return Promise.all(
       produced.map(async ({ mime, content }, index) => {
         const path = join(directory, `rendition-${index + 1}`);
-        await writeFile(path, content);
+        await fileSystem.writeText({
+          path,
+          text: content,
+          mode: RENDITION_MODE,
+          disposition: WriteDisposition.Truncate,
+          symlinkPolicy: SymlinkPolicy.Follow,
+        });
         return { path, mime };
       }),
     );

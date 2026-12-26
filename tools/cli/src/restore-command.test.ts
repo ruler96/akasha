@@ -1,9 +1,6 @@
-import { AuthenticationExpiredError } from '@akasha/client';
 import { CommandFailure } from './command-failure';
 import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   CURRENT_EXPORT_FORMAT,
@@ -15,18 +12,23 @@ import {
   MediaType,
   RESTORE_BATCH_MAX_RECORDS,
   Sensitivity,
+  SymlinkPolicy,
+  systemClock,
   Tool,
+  WriteDisposition,
+  type FileSystem,
 } from '@akasha/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { EXPORT_STATE_FILE } from './constants';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { ImportSourceKind, statePathOf } from './import-command';
-import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
+import { planRestore, readRestorePreparation, runRestore } from './restore-command';
 import { SILENT_PROGRESS } from './progress';
+import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import type { RestoreReport } from './types/restore-command.types';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
-const PERMISSION_MASK = 0o777;
 const FILE_PERMISSIONS = 0o600;
 const ENTITY_COUNT = RESTORE_BATCH_MAX_RECORDS + 5;
 const MEDIA_BYTES = Buffer.from('bytes of a scanned receipt');
@@ -79,40 +81,76 @@ const ENTITIES = Array.from({ length: ENTITY_COUNT }, (_, index) => ({
 const MEDIA = { record: ExportRecordKind.SourceMedia, sourceId: SOURCE_ID, sha256: MEDIA_SHA, mime: 'image/png', size: MEDIA_BYTES.length };
 const RECORDS = [BOX, SOURCE, ...ENTITIES, MEDIA];
 
+const DIRECTORY_PATH = '/akasha-restore';
+
+type ModeRequest = Parameters<FileSystem['setMode']>[0];
+
 let directory: string;
+let fileSystem: FileSystem;
+let modeRequests: ModeRequest[] = [];
 
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'akasha-restore-'));
+  modeRequests = [];
+  const fake = createFakeFileSystem({ clock: systemClock.now });
+  fileSystem = {
+    ...fake,
+    setMode: async (request) => {
+      modeRequests.push(request);
+      return fake.setMode(request);
+    },
+  };
+  directory = DIRECTORY_PATH;
+  await fileSystem.makeDirectory({ path: directory, mode: null });
 });
 
-afterEach(async () => {
-  await rm(directory, { recursive: true, force: true });
-});
+async function writeTextOf({ path, text }: { path: string; text: string }): Promise<void> {
+  await fileSystem.writeText({
+    path,
+    text,
+    mode: FILE_PERMISSIONS,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
+}
+
+async function readTextOf({ path }: { path: string }): Promise<string> {
+  return fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
+}
 
 async function writeExport({ records = RECORDS, withMedia }: { records?: unknown[]; withMedia: boolean }): Promise<void> {
-  await writeFile(
-    join(directory, 'records.jsonl'),
-    `${[CURRENT_EXPORT_FORMAT, ...records].map((record) => JSON.stringify(record)).join('\n')}\n`,
-  );
+  await writeTextOf({
+    path: join(directory, 'records.jsonl'),
+    text: `${[CURRENT_EXPORT_FORMAT, ...records].map((record) => JSON.stringify(record)).join('\n')}\n`,
+  });
   if (!withMedia) return;
-  await mkdir(join(directory, 'media'));
-  await writeFile(join(directory, 'media', MEDIA_SHA), MEDIA_BYTES);
+  await fileSystem.makeDirectory({ path: join(directory, 'media'), mode: null });
+  await fileSystem.writeBytes({
+    path: join(directory, 'media', MEDIA_SHA),
+    bytes: MEDIA_BYTES,
+    mode: FILE_PERMISSIONS,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
 }
 
 async function executeRestore({ server, dryRun = false }: { server: FakeImportServer; dryRun?: boolean }): Promise<RestoreReport> {
-  const preparation = await readRestorePreparation({ directory, digest: { digestOf: async ({ text }) => text } });
+  const preparation = await readRestorePreparation({
+    directory,
+    digest: { digestOf: async ({ text }) => text, digestOfBytes: async ({ bytes }) => String(bytes.length) },
+    fileSystem,
+  });
   const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
-  const { state, report } = await planRestore({ preparation, statePath, dryRun });
+  const { state, report } = await planRestore({ preparation, statePath, dryRun, fileSystem });
   if (dryRun) return report;
   return runRestore({
     lock: PASS_THROUGH_LOCK,
-    session: SESSION,
-    fetcher: server.fetcher,
+    brain: server.brain,
     preparation,
     state,
     report,
     statePath,
     progress: SILENT_PROGRESS,
+    fileSystem,
   });
 }
 
@@ -123,7 +161,7 @@ describe('akasha import --from-export', () => {
     const report = await executeRestore({ server });
     expect(report).toMatchObject({ records: RECORDS.length, batches: 2, restored: RECORDS.length, mediaToUpload: 1, mediaMissing: 0 });
     expect(server.media.get(MEDIA_SHA)).toEqual({ mime: 'image/png', size: MEDIA_BYTES.length, authorization: `Bearer ${TOKEN}` });
-    expect(server.calls.map((call) => call.name)).toEqual([Tool.RestoreRecords, Tool.RestoreRecords]);
+    expect(server.brain.calls.map((call) => call.tool)).toEqual([Tool.RestoreRecords, Tool.RestoreRecords]);
     expect(server.restoreBatches.map((batch) => [batch.records.length, batch.isLastBatch])).toEqual([
       [RESTORE_BATCH_MAX_RECORDS, false],
       [RECORDS.length - RESTORE_BATCH_MAX_RECORDS, true],
@@ -174,17 +212,17 @@ describe('akasha import --from-export', () => {
     await writeExport({ withMedia: true });
     const report = await executeRestore({ server: createFakeImportServer({}), dryRun: true });
     expect(report).toMatchObject({ dryRun: true, records: RECORDS.length, batches: 2, alreadyDone: 0, mediaToUpload: 1, restored: 0 });
-    expect((await readdir(directory)).sort()).toEqual(['media', 'records.jsonl']);
+    expect((await fileSystem.listNames({ path: directory })).sort()).toEqual(['media', 'records.jsonl']);
   });
 
   it('resumes from the state file after the token expires, with the file private', async () => {
     await writeExport({ withMedia: true });
     const expiring = createFakeImportServer({ expireAfterBatches: 1 });
-    await expect(executeRestore({ server: expiring })).rejects.toThrow(AuthenticationExpiredError);
+    await expect(executeRestore({ server: expiring })).rejects.toThrow('run the same command again');
     const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
     expect(statePath.endsWith(EXPORT_STATE_FILE)).toBe(true);
-    expect((await stat(statePath)).mode & PERMISSION_MASK).toBe(FILE_PERMISSIONS);
-    expect(JSON.parse(await readFile(statePath, 'utf8')).completed).toEqual(['restore-batch-0']);
+    expect(modeRequests).toContainEqual({ path: `${statePath}.tmp`, mode: FILE_PERMISSIONS });
+    expect(JSON.parse(await readTextOf({ path: statePath })).completed).toEqual(['restore-batch-0']);
     const fresh = createFakeImportServer({});
     const report = await executeRestore({ server: fresh });
     expect(report).toMatchObject({ alreadyDone: 1, mediaToUpload: 0, restored: RECORDS.length - RESTORE_BATCH_MAX_RECORDS });
@@ -197,7 +235,7 @@ describe('akasha import --from-export', () => {
     const refusing = createFakeImportServer({ refuseRestoreCall: 2 });
     await expect(executeRestore({ server: refusing })).rejects.toThrow(CommandFailure);
     const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
-    expect(JSON.parse(await readFile(statePath, 'utf8'))).toMatchObject({ completed: ['restore-batch-0'], restoreRefused: true });
+    expect(JSON.parse(await readTextOf({ path: statePath }))).toMatchObject({ completed: ['restore-batch-0'], restoreRefused: true });
     const fresh = createFakeImportServer({});
     const report = await executeRestore({ server: fresh });
     expect(fresh.restoreBatches.map((batch) => batch.restart)).toEqual(fresh.restoreBatches.map((_, index) => index === 0));
@@ -214,7 +252,10 @@ describe('akasha import --from-export', () => {
   });
 
   it('restores a format 1 file, which has no format line, by sending no format', async () => {
-    await writeFile(join(directory, 'records.jsonl'), `${[BOX, SOURCE].map((record) => JSON.stringify(record)).join('\n')}\n`);
+    await writeTextOf({
+      path: join(directory, 'records.jsonl'),
+      text: `${[BOX, SOURCE].map((record) => JSON.stringify(record)).join('\n')}\n`,
+    });
     const server = createFakeImportServer({});
     const report = await executeRestore({ server });
     expect(report).toMatchObject({ records: 2, restored: 2 });
@@ -226,6 +267,6 @@ describe('akasha import --from-export', () => {
     await writeExport({ records: [BOX, { ...SOURCE, surprise: 1 }], withMedia: false });
     const server = createFakeImportServer({});
     await expect(executeRestore({ server })).rejects.toThrow();
-    expect(server.calls).toEqual([]);
+    expect(server.brain.calls).toEqual([]);
   });
 });

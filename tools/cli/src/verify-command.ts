@@ -1,16 +1,21 @@
-import { MILLISECONDS_PER_SECOND, callTool, type Fetcher } from '@akasha/client';
-import { outputTemplateOf, OutputTextKey, Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN, type Pause } from '@akasha/core';
+import { MILLISECONDS_PER_SECOND } from '@akasha/client';
+import {
+  outputTemplateOf,
+  OutputTextKey,
+  Tool,
+  VERIFY_SOURCES_MAX_COUNT,
+  VERIFY_SOURCES_RETRY_PATTERN,
+  type BrainConnection,
+  type Pause,
+} from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';
-import { ProgressUnit, type ProgressReporter } from './progress';
-import type { Session } from './session';
+import { ProgressUnit } from './progress';
 import { dryRunPrefixOf } from './report-output';
 import { CommandFailure } from './command-failure';
-
-export type VerifyArguments = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean };
-
-export type VerifyReport = { pages: number; sources: number; verified: number; unavailable: number; estimatedUsd: number };
+import type { ProgressReporter } from './types/progress.types';
+import type { VerifyReport, VerifyArguments } from './types/verify-command.types';
 
 const verifyPageSchema = z.object({
   sources: z.number(),
@@ -44,16 +49,14 @@ function retryAfterMillisecondsOf({ error }: { error: unknown }): number | null 
 }
 
 async function pageOf({
-  session,
-  fetcher,
+  brain,
   toolArguments,
   progress,
   pause,
   waits,
   pagesSoFar,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   toolArguments: Record<string, unknown>;
   progress: ProgressReporter;
   pause: Pause;
@@ -61,7 +64,7 @@ async function pageOf({
   pagesSoFar: number;
 }): Promise<VerifyPage> {
   try {
-    return await callTool({ session, fetcher, name: Tool.VerifySources, toolArguments, answer: verifyPageSchema });
+    return await brain.callTool({ name: Tool.VerifySources, toolArguments, parse: (value) => verifyPageSchema.parse(value) });
   } catch (error) {
     const retryAfterMilliseconds = retryAfterMillisecondsOf({ error });
     if (retryAfterMilliseconds === null || waits >= VERIFY_RATE_LIMIT_MAX_WAITS) throw error;
@@ -74,21 +77,19 @@ async function pageOf({
       total: null,
     });
     await pause({ milliseconds: retryAfterMilliseconds, signal: new AbortController().signal });
-    return pageOf({ session, fetcher, toolArguments, progress, pause, waits: waits + 1, pagesSoFar });
+    return pageOf({ brain, toolArguments, progress, pause, waits: waits + 1, pagesSoFar });
   }
 }
 
 export async function runVerify({
-  session,
-  fetcher,
+  brain,
   boxSlug,
   dryRun,
   includeUnrecorded,
   progress,
   pause,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   boxSlug: string;
   dryRun: boolean;
   includeUnrecorded: boolean;
@@ -103,7 +104,7 @@ export async function runVerify({
       maxSources: VERIFY_SOURCES_MAX_COUNT,
       ...(cursor === null ? {} : { cursor }),
     };
-    const page = await pageOf({ session, fetcher, toolArguments, progress, pause, waits: 0, pagesSoFar: report.pages });
+    const page = await pageOf({ brain, toolArguments, progress, pause, waits: 0, pagesSoFar: report.pages });
     const next: VerifyReport = {
       pages: report.pages + 1,
       sources: report.sources + page.sources,

@@ -10,7 +10,6 @@
   "dependencies": {
     "@akasha/core": "workspace:*",
     "@akasha/free-port": "workspace:*",
-    "@akasha/jev-client": "workspace:*",
     "playwright-core": "1.66.0"
   },
   "devDependencies": {

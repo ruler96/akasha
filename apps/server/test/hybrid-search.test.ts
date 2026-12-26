@@ -17,15 +17,15 @@ import {
   boxScopeOf,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner, primaryOwner } from './owners';
 import { callTool, obtainToken, toolContent } from './client';
 import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlLexicalIndex, sqlUnitOfWork, sqlVectorIndex } from '@akasha/store-sqlite';
+import { fakePause, pendingPause } from '@akasha/core/test-support';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { defaultBoxIdOf } from './default-boxes';
 import { embedEverySource } from './seed';
 import { HASHING_EMBEDDER } from './hashing-embedder';
-import { systemPauseOf } from './adapters/system-pause';
 
 const SOURCE_COUNT = 120;
 const SOURCES_PER_BACKFILL = 10;
@@ -74,12 +74,12 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
             clock: systemClock,
             embeddings: sqlEmbeddingBackfill({ database }),
             embedder: CONSTANT_EMBEDDER,
-            pause: systemPauseOf(),
+            pause: fakePause,
           });
         }, Promise.resolve());
         return hybridSearchSources({
           clock: systemClock,
-          pause: systemPauseOf(),
+          pause: pendingPause,
           lexicalIndex: sqlLexicalIndex({ database }),
           vectorIndex: sqlVectorIndex({ database }),
           stopwatch: FAKE_STOPWATCH,

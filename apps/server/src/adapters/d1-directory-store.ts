@@ -1,4 +1,4 @@
-import type { AuthenticatorTransport } from '@simplewebauthn/server';
+import type { PasskeyTransport } from '../passkey-port';
 import {
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
@@ -9,7 +9,14 @@ import {
   type Sensitivity,
   type UserLocale,
 } from '@akasha/core';
-import type { DirectoryStore, InviteRecord, NewPasskey, OwnerRecord, PasskeyRecord, PasskeySummary } from '../directory';
+import {
+  type DirectoryStore,
+  type InviteRecord,
+  type NewPasskey,
+  type OwnerRecord,
+  type PasskeyRecord,
+  type PasskeySummary,
+} from '../types/directory.types';
 
 type OwnerRow = {
   id: string;
@@ -153,7 +160,7 @@ async function findPasskey({ directory, credentialId }: { directory: D1Database;
     ownerId: row.owner_id,
     publicKey: Uint8Array.from(row.public_key as number[]),
     counter: row.counter,
-    transports: JSON.parse(row.transports) as AuthenticatorTransport[],
+    transports: JSON.parse(row.transports) as PasskeyTransport[],
     ownerSuspendedAt: row.suspended_at,
   };
 }

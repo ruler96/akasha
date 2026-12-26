@@ -1,11 +1,9 @@
 import { testEnvironment, testWorker } from './adapters/test-worker';
-import { isoBase64URL } from '@simplewebauthn/server/helpers';
-import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/server';
 import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { ORIGIN_ADDRESS, RELYING_PARTY_ID, browserHeaders } from './client';
-import type { AuthenticatorFlaws } from './software-authenticator';
-import { SoftwareAuthenticator } from './software-authenticator';
+import type { AuthenticatorFlaws, PasskeyCreationOptions } from '@akasha/software-authenticator/types';
+import { SoftwareAuthenticator, userIdTextOf } from '@akasha/software-authenticator';
 import type { TestOwner } from './owners';
 import { testRandom } from './system-random';
 
@@ -71,11 +69,11 @@ export async function openRegistration({
   token,
 }: {
   token: string;
-}): Promise<{ options: PublicKeyCredentialCreationOptionsJSON; authenticator: SoftwareAuthenticator }> {
+}): Promise<{ options: PasskeyCreationOptions; authenticator: SoftwareAuthenticator }> {
   const response = await requestRegistrationOptions({ token, displayName: TEST_DISPLAY_NAME });
   if (!response.ok) throw new Error(`Registration options refused: ${response.status}`);
-  const options = await response.json<PublicKeyCredentialCreationOptionsJSON>();
-  const authenticator = await SoftwareAuthenticator.create({ ownerId: isoBase64URL.toUTF8String(options.user.id) });
+  const options = await response.json<PasskeyCreationOptions>();
+  const authenticator = await SoftwareAuthenticator.create({ ownerId: userIdTextOf({ userId: options.user.id }) });
   return { options, authenticator };
 }
 
@@ -87,7 +85,7 @@ export async function submitRegistration({
   origin = ORIGIN_ADDRESS,
 }: {
   token: string;
-  options: PublicKeyCredentialCreationOptionsJSON;
+  options: PasskeyCreationOptions;
   authenticator: SoftwareAuthenticator;
   flaws: AuthenticatorFlaws;
   origin?: string;
@@ -114,7 +112,7 @@ export async function enroll({
 }): Promise<{ response: Response; owner: TestOwner }> {
   const { options, authenticator } = await openRegistration({ token });
   const response = await submitRegistration({ token, options, authenticator, flaws });
-  return { response, owner: { ownerId: isoBase64URL.toUTF8String(options.user.id), authenticator } };
+  return { response, owner: { ownerId: userIdTextOf({ userId: options.user.id }), authenticator } };
 }
 
 export async function countRows({ table }: { table: string }): Promise<number> {

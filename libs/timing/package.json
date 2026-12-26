@@ -2,15 +2,11 @@
   "name": "@akasha/timing",
   "private": true,
   "type": "module",
-  "exports": {
-    "./adapters": "./src/adapters/pause-adapter.ts"
-  },
+  "main": "./src/adapters/pause-adapter.ts",
+  "types": "./src/adapters/pause-adapter.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
-  },
-  "dependencies": {
-    "@akasha/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

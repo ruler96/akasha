@@ -21,7 +21,6 @@ import {
   type RelationshipReview,
   type Sensitivity,
   CHUNK_EDGE_PROMPT_VERSION,
-  verifierKeyOf,
 } from '@akasha/core';
 import {
   sqlAuditLog,
@@ -58,55 +57,56 @@ import {
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { serverEnvironmentOf } from './adapters/environment';
+import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
+import { mediaBlobStoreOf } from './adapters/media-blob-store';
+import { mcpRequestHandlerOf } from './adapters/mcp/handler';
 import { chunkEdgeModelsOf, clientEdgePromptFactoryOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
 import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
-import { brainRouterOf, preparationRequesterOf } from './adapters/object-stubs-adapter';
-import { containerPreparationPort } from './adapters/media-preparation-adapter';
+import { brainRouterOf } from './adapters/object-stubs-adapter';
+import { mediaPreparationPortOf } from './adapters/media-preparation-adapter';
 import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
-import type { ServerPorts } from './server-ports';
+import { type ServerPorts } from './types/server-ports.types';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
-import type { MediaPreparationPort } from './media-preparation-port';
-import { systemVerifierTransportOf, sourceVerifierOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
+import { systemSourceVerifierOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
 import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter';
 import { storedJudgmentPolicyMemoryOf } from './adapters/judgment-policy-memory-adapter';
 import { storedOwnerIgnoredChunkKindsOf } from './adapters/owner-ignored-chunk-kinds-adapter';
 import { storedOwnerTimeZoneOf } from './adapters/owner-time-zone-adapter';
 import { storedOwnerRelationshipReviewOf } from './adapters/owner-relationship-review-adapter';
-import { RateLimiterUnavailableError, ownerLanguageOf } from '@akasha/core';
+import { systemPause } from '@akasha/timing';
+import { RateLimiterUnavailableError, ownerLanguageOf, verifierKeyOf } from '@akasha/core';
 import { DirectoryUnavailableError } from './directory';
-import { BrainStore as CoreBrainStore } from './brain-store';
-import type { BrainDependencies } from './brain-dependencies';
+import { DurableBrainStore } from './adapters/durable-brain-store';
+export { DurableBrainStore } from './adapters/durable-brain-store';
+import { BrainCore } from './brain-core';
+import { type BrainDependencies } from './types/brain-dependencies.types';
 import { createDurableDatabase } from './adapters/durable-sql-database';
 import { HttpStatus } from './enums';
-import { MediaPreparationContainer as CoreMediaPreparationContainer } from './media-preparation-container';
+import { DurableMediaPreparationContainer } from './adapters/durable-media-preparation-container';
+import { MediaPreparationCore } from './media-preparation-core';
+import { type MediaPreparationCoreInput } from './types/media-preparation-core.types';
 import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
-import { textResponse, withHardenedHeaders } from './responses';
+import { unavailableResponseOf, withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
+import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
+import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   OWNER_EDGE_CEILING_KEY,
   OWNER_IGNORED_CHUNK_KINDS_KEY,
   OWNER_RELATIONSHIP_REVIEW_KEY,
   SQL_ERROR_CAUSE_ENABLED_VALUE,
 } from './constants';
-import { systemPauseOf } from '@akasha/timing/adapters';
 
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
-
-const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
-
-export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPreparationPort | null {
-  const namespace = env.MEDIA_PREPARER;
-  if (namespace === undefined) return null;
-  return containerPreparationPort({ requester: preparationRequesterOf({ namespace }) });
-}
+export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
   const configuration = serverEnvironmentOf({ env }).configuration();
@@ -122,6 +122,7 @@ export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
     },
     brainOf: brainRouterOf({ env }),
     recoveryEvents: brainRecoveryEventsOf({ directory: serverEnvironmentOf({ env }).directoryBinding() }),
+    passkeys: systemPasskeyLibraryOf(),
     publicOrigin: configuration.publicOrigin,
     trustedRedirectUris: configuration.trustedRedirectUris,
     operatorToken: configuration.operatorToken,
@@ -149,14 +150,11 @@ export function brainDependenciesOf({
   const ownerRelationshipReview = storedOwnerRelationshipReviewOf({ storage });
   const ownerIgnoredChunkKinds = storedOwnerIgnoredChunkKindsOf({ storage });
   const sourceVerifier = withSpendCap({
-    verifier: sourceVerifierOf({
+    verifier: systemSourceVerifierOf({
       key: verifierKeyOf({ value: environment.verifierApiKey() }),
-      transportOf: () =>
-        systemVerifierTransportOf({
-          clock: systemClock,
-          url: environment.verifierSystemUrl(),
-        }),
-      pause: systemPauseOf(),
+      urlOf: () => environment.verifierSystemUrl(),
+      clock: systemClock,
+      pause: systemPause,
       recordPaidCall: paidCallRecorderOf({ ledger, provider: verifierSpendProviderOf(), clock: systemClock, ownerTimeZone }),
     }),
     spend: {
@@ -178,7 +176,7 @@ export function brainDependenciesOf({
     clock: systemClock,
     exposeSqlErrorCause,
     random: systemRandom(),
-    pause: systemPauseOf(),
+    pause: systemPause,
     sourceVerifier,
     sourceEmbedder: withEmbeddingSpendCap({ embedder: embedderOf({ ai: env.AI }), spend: embeddingSpend }),
     embeddingSpend,
@@ -216,10 +214,11 @@ export function brainDependenciesOf({
     mediaAlarm: {
       extractor: extractorOf({
         ai: env.AI,
-        pause: systemPauseOf(),
+        pause: systemPause,
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
+        visionPrompt: MEDIA_VISION_PROMPT,
       }),
-      port: preparationPortOf({ env }),
+      port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeJobIdentity: edgeExtractionIdentityOf(),
@@ -237,17 +236,27 @@ export function brainDependenciesOf({
     storeOwnerRelationshipReview: ({ mode }) => storeOwnerRelationshipReview({ storage, mode }),
     ownerIgnoredChunkKinds,
     storeOwnerIgnoredChunkKinds: ({ ignoredKinds }) => storeOwnerIgnoredChunkKinds({ storage, ignoredKinds }),
+    mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ env, ownerId }),
+    handoffAttachmentBlobStoreOf: ({ ownerId }) => handoffAttachmentBlobStoreOf({ env, ownerId }),
+    mcpRequestHandlerOf,
   };
 }
 
-export class BrainStore extends CoreBrainStore {
+export class BrainStore extends DurableBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
-    super(state, env, brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause: sqlErrorCauseExposedOf({ env }) }));
+    const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
+    super(state, env, {
+      exposeSqlErrorCause,
+      brainOf: ({ runtime, database }) =>
+        new BrainCore({ runtime, database, dependencies: brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause }) }),
+    });
   }
 }
 
-export class MediaPreparationDurableContainer extends CoreMediaPreparationContainer {
-  protected readonly pause = systemPauseOf();
+export class MediaPreparationDurableContainer extends DurableMediaPreparationContainer {
+  constructor(state: DurableObjectState, env: Cloudflare.Env) {
+    super(state, env, { coreOf: (input) => new MediaPreparationCore(input), pause: systemPause });
+  }
 }
 
 export default {
@@ -260,13 +269,7 @@ export default {
       random: systemRandom(),
       timingSafeComparer: systemTimingSafeComparer(),
       oauthServerOf: (input) => oauthServerOf({ env, ...input }),
-    }).catch((error: unknown) => {
-      if (error instanceof DirectoryUnavailableError)
-        return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
-      if (error instanceof RateLimiterUnavailableError)
-        return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
-      throw error;
-    });
+    }).catch((error: unknown) => unavailableResponseOf({ error }));
     return withHardenedHeaders({ response });
   },
 };

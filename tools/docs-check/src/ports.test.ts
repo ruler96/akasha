@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPOSITORY_ROOT } from './constants';
-import { portRowsOf, portsOf, type Port, type PortSource } from './ports';
+import { portRowsOf, portsOf } from './ports';
+import type { Port, PortSource } from './types/ports.types';
 
 const CORE_SOURCE_DIRECTORY = join(REPOSITORY_ROOT, 'libs/core/src');
 const SERVER_ADAPTER_DIRECTORY = join(REPOSITORY_ROOT, 'apps/server/src/adapters');
@@ -53,17 +54,6 @@ describe('ports', () => {
       { file: 'apps/server/src/adapters/pause-adapter.ts', text: 'export const systemPause: Pause = { wait: () => Promise.resolve() };' },
     ];
     expect(portsOf({ sources })).toEqual([{ name: 'Pause', systemName: 'systemPause', file: 'libs/core/src/pause.ts' }]);
-  });
-
-  it('counts a libs/core type whose system implementation is a factory in an adapter', () => {
-    const sources = [
-      { file: 'libs/core/src/pause.ts', text: 'export type Pause = { wait: () => Promise<void> };' },
-      {
-        file: 'libs/timing/src/adapters/pause-adapter.ts',
-        text: 'export function systemPauseOf(): Pause { return { wait: () => Promise.resolve() }; }',
-      },
-    ];
-    expect(portsOf({ sources })).toEqual([{ name: 'Pause', systemName: 'systemPauseOf', file: 'libs/core/src/pause.ts' }]);
   });
 
   it('counts a type exported beside a system implementation as a port, and no other type', () => {

@@ -1,41 +1,55 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Server } from 'node:http';
-import { Tool } from '@akasha/core';
+import { Tool, type LoopbackReply, type LoopbackRequest } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ProxyRoute } from './constants';
 import { createFakeMcp, FAKE_ORIGIN } from './fake-mcp';
 import { createGateway } from './gateway';
 import { SOURCES } from './fixtures';
 import { staticTokenSource } from './token-source';
 import { traceEntrySchema } from './trace-log';
-import { createTraceProxy, listenOnLoopback } from './trace-proxy';
+import { createTraceProxy } from './trace-proxy';
+import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
 
 const PERMISSION_MASK = 0o777;
 const PRIVATE_FILE_MODE = 0o600;
 
 let workspace: string;
 let logPath: string;
-let server: Server;
-let base: string;
+let proxy: (request: LoopbackRequest) => Promise<LoopbackReply>;
 
 async function startProxy({ isCompact = false, token = 'stale' }: { isCompact?: boolean; token?: string }): Promise<void> {
   const fake = createFakeMcp({ sources: SOURCES, isCompact });
-  const gateway = createGateway({ origin: FAKE_ORIGIN, tokenSource: staticTokenSource({ token }), fetcher: fake.fetcher });
-  server = createTraceProxy({ gateway, logPath, clock: Date.now });
-  base = `http://127.0.0.1:${await listenOnLoopback({ server, port: 0 })}`;
+  const gateway = createGateway({
+    origin: FAKE_ORIGIN,
+    tokenSource: staticTokenSource({ token }),
+    fetcher: fake.fetcher,
+    readAnswer: fakeAnswerReader,
+  });
+  proxy = createTraceProxy({ fileSystem, gateway, logPath, clock: Date.now });
 }
 
-async function post({
+function headerValueOf({ headers, name }: { headers: Record<string, string>; name: string }): string | null {
+  const [match] = Object.entries(headers).filter(([key]) => key === name);
+  return match === undefined ? null : match[1];
+}
+
+function requestOf({
   path = '/',
-  body,
+  body = '',
   headers = {},
 }: {
   path?: string;
-  body: string;
+  body?: string;
   headers?: Record<string, string>;
-}): Promise<Response> {
-  return fetch(`${base}${path}`, { method: 'POST', body, headers });
+}): LoopbackRequest {
+  return { url: new URL(path, 'http://127.0.0.1'), headerOf: (name) => headerValueOf({ headers, name }), text: body };
+}
+
+async function post({ body, headers = {} }: { body: string; headers?: Record<string, string> }): Promise<LoopbackReply> {
+  return proxy(requestOf({ body, headers }));
 }
 
 async function logged() {
@@ -52,9 +66,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await new Promise((resolve) => server.close(resolve));
   await rm(workspace, { recursive: true, force: true });
 });
+
+const fileSystem = nodeFileSystemOf();
 
 describe('trace proxy', () => {
   it('forwards a call, answers the protocol body and logs the labels, the args and the sources in order', async () => {
@@ -63,7 +78,7 @@ describe('trace proxy', () => {
       body: JSON.stringify({ tool: Tool.Search, args: { terms: ['apartment'], limit: 5 } }),
       headers: { 'x-agent': 'worker-1', 'x-question': 'FACT-01' },
     });
-    const body = await response.json();
+    const body = JSON.parse(response.text);
     expect(response.status).toBe(200);
     expect(body.result.content[0].text).toContain('source-mortgage');
     const [entry, ...rest] = await logged();
@@ -99,7 +114,7 @@ describe('trace proxy', () => {
     await startProxy({});
     const broken = await post({ body: '{"tool": "search", "args": {oops' });
     expect(broken.status).toBe(400);
-    expect((await broken.json()).error).toContain('proxy:');
+    expect(JSON.parse(broken.text).error).toContain('proxy:');
     const missingTool = await post({ body: '{}' });
     expect(missingTool.status).toBe(400);
     const healthy = await post({ body: JSON.stringify({ tool: Tool.Search, args: { terms: ['hotel'], limit: 5 } }) });
@@ -121,8 +136,8 @@ describe('trace proxy', () => {
   it('lists the tools without logging', async () => {
     await startProxy({});
     await writeFile(logPath, '');
-    const response = await fetch(`${base}/tools`);
-    expect((await response.json()).result.tools).toHaveLength(2);
+    const response = await proxy(requestOf({ path: ProxyRoute.Tools }));
+    expect(JSON.parse(response.text).result.tools).toHaveLength(2);
     expect(await readFile(logPath, 'utf8')).toBe('');
   });
 });

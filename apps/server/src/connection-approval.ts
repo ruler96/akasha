@@ -10,21 +10,21 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import type { ApprovalRecord } from './connection-selection';
+import { type ApprovalRecord } from './types/connection-selection.types';
 import { APPROVAL_ROUTE_PREFIX } from './constants';
 
 import { requestLocaleOf } from './request-locale';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
-import { grantIdentityOf, type GrantIdentity } from './grants';
+import { grantIdentityOf } from './grants';
+import { type GrantIdentity } from './types/grants.types';
 import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
 import { authenticationResponseSchema } from './passkey-schemas';
-import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
-import type { ServerPorts } from './server-ports';
-import type { ServerStores } from './server-stores';
+import { type ServerPorts } from './types/server-ports.types';
+import { type ServerStores } from './types/server-stores.types';
 
 enum ApprovalStep {
   Options = 'options',
@@ -136,7 +136,7 @@ async function respondWithPage({ request, ports, oauth, approval, random }: Appr
 }
 
 async function respondWithOptions({ ports, approval, clock }: ApprovalContext): Promise<Response> {
-  const options = await createAuthenticationOptions({ publicOrigin: ports.publicOrigin });
+  const options = await ports.passkeys.authenticationOptionsOf({ publicOrigin: ports.publicOrigin });
   await saveChallenge({
     store: ports.stores.challenges,
     challenge: options.challenge,
@@ -196,7 +196,7 @@ async function respondWithVerification({ request, ports, oauth, approval, clock 
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
   const passkey = await ports.stores.directory.findPasskey({ credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
-  const counter = await verifyAuthentication({
+  const counter = await ports.passkeys.verifyAuthentication({
     publicOrigin: ports.publicOrigin,
     response: body.response,
     expectedChallenge: challenge,

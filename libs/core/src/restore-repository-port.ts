@@ -1,0 +1,31 @@
+import type { StagedRestore, RestoreTextPartKey } from './types/restore-repository.types';
+import type { ExportRecordKind } from './export-records';
+import type { AnyRestoreRecord, RestoreTextPart } from './types/restore-records.types';
+
+export type RestoreRepository = {
+  abandonExpiredSession({ at }: { at: string }): Promise<void>;
+  isSessionOpen(): Promise<boolean>;
+  sessionFormatVersion(): Promise<number | null>;
+  isSessionRefused(): Promise<boolean>;
+  refuseRestore({ at, formatVersion }: { at: string; formatVersion: number }): Promise<void>;
+  hasSources(): Promise<boolean>;
+  mappedOldIds({ kind, oldIds }: { kind: ExportRecordKind; oldIds: number[] }): Promise<number[]>;
+  stageBatch({
+    records,
+    at,
+    isSessionOpen,
+    formatVersion,
+  }: {
+    records: AnyRestoreRecord[];
+    at: string;
+    isSessionOpen: boolean;
+    formatVersion: number;
+  }): Promise<void>;
+  stageTextParts({ parts }: { parts: RestoreTextPart[] }): Promise<void>;
+  stagedTextPartsOf({ kind, oldId }: RestoreTextPartKey): Promise<string[]>;
+  stagedTextPartCount(): Promise<number>;
+  discardTextParts({ kind, oldId }: RestoreTextPartKey): Promise<void>;
+  stagedRestore(): Promise<StagedRestore>;
+  commit({ at }: { at: string }): Promise<void>;
+  discardRestore(): Promise<void>;
+};

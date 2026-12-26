@@ -4,7 +4,7 @@ import { verifierAdapterOf } from './adapters/verifier-adapter';
 import { environmentOf } from './adapters/env';
 import { loadBudget } from './budget';
 import { verifierSpendRecorderOf } from './verifier-spend-recorder';
-import { MODEL_GATEWAY_IDS } from './adapters/constants';
+import { MODEL_GATEWAY_IDS } from './constants';
 import {
   COST_DECIMALS,
   JSON_INDENT,
@@ -14,9 +14,11 @@ import {
   VERIFIER_COMPARISON_MODELS,
 } from './constants';
 import { loadGold } from './input';
-import { formatVerifierComparison, loadModelGatewayRows, runVerifierBenchmark, type VerifierRun } from './verifier-benchmark';
-import { formatRanking, loadReference, QUALITY_NOTE, roundRow, type BenchmarkRow } from './model-benchmark';
+import { formatVerifierComparison, loadModelGatewayRows, runVerifierBenchmark } from './verifier-benchmark';
+import { formatRanking, loadReference, QUALITY_NOTE, roundRow } from './model-benchmark';
 import { VERIFIER_BENCHMARK_PATH, MODEL_BENCHMARK_PATH, RULES_REFERENCE_PATH, VERIFIER_SPEND_PATH } from './paths';
+import type { VerifierRun } from './types/verifier-benchmark.types';
+import type { BenchmarkRow } from './types/model-benchmark.types';
 
 async function main(): Promise<void> {
   const golds = loadGold();
