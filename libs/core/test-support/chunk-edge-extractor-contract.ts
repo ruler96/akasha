@@ -22,6 +22,7 @@ export function describeChunkEdgeExtractorContract({
         responseSchema: CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
       });
       if (isEdgeExtractionFailure(outcome)) throw new Error(`the extraction failed: ${outcome.reason}`);
+      if ('emptyChoicesCostUsd' in outcome) throw new Error('the reply had no choices');
       expect(JUDGED_CHUNK_KINDS).toContain(outcome.kind);
       expect(outcome.edges).toEqual(expect.any(Array));
       expect(outcome.costUsd).toEqual(expect.any(Number));
