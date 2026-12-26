@@ -8,12 +8,12 @@ import {
   NO_CONTENT_TYPE_LABEL,
   RETRY_AFTER_HEADER,
   type VerificationDecision,
-  readBoundedText,
   retryAfterMillisecondsOf,
   type BoundedBody,
   type VerificationQuestionTexts,
   type PaidCallRecorder,
 } from '@akasha/core';
+import { readBoundedText } from '@akasha/adapter-support';
 import { decideByJev } from './jev';
 import type { JevBody } from './types/jev.types';
 import { verifierBodyOf } from './verification-cost';

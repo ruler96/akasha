@@ -56,6 +56,7 @@ import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import { type ServerPorts } from './types/server-ports.types';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
+import { boundedBodyReaderOf } from './adapters/bounded-body-adapter';
 import { sourceVerifierCostsOf, systemSourceVerificationAttemptOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
 import { sourceVerifierOf } from './source-verifier';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
@@ -202,6 +203,7 @@ export function brainDependenciesOf({
     vectorIndex: sqlVectorIndex({ database }),
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: systemStopwatch(),
+    boundedBodyReader: boundedBodyReaderOf(),
     mediaAlarm: {
       extractor: extractorOf({
         ai: mediaAiOf({ ai: env.AI, budget: providerBudgetOf({ pause: systemPause }) }),
