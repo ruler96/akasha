@@ -1,6 +1,6 @@
 import { MediaType, type Clock, type Pause } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
-import type { MediaInspectionPort } from '../media-inspection-port';
+import type { EndToEndMediaInspectionPort } from '../media-inspection-port';
 
 export type ScenarioPorts = {
   fetcher: Fetcher;
@@ -9,9 +9,8 @@ export type ScenarioPorts = {
   origin: string;
   port: number;
   inspectorPort: number;
-  mediaInspection: MediaInspectionPort;
+  mediaInspection: EndToEndMediaInspectionPort;
 };
-
 
 export type Fixture = {
   sourceType: MediaType;

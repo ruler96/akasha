@@ -1,8 +1,7 @@
 import type { Domain, Sensitivity } from '@akasha/core';
+import type { MediaRow } from './brain-media-port';
 
 export type FactObjectValidity = { object: string; validTo: string | null };
-
-export type MediaRow = { sha256: string; mime: string; size: number };
 
 export type StoredSourceSummary = { type: string; title: string; occurredAt: string; url: string; model: string };
 

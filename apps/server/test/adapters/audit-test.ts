@@ -1,5 +1,5 @@
 import type { SqlDatabase } from '@akasha/core';
-import type { AuditDetail, AuditSummary, AuditTestPort, ReadAuditEntry, WriteAuditEntry } from '../audit-test-port';
+import type { AuditDetail, AuditSummary, AuditTestPort, ReadAuditDetail, WriteAuditEntry } from '../audit-test-port';
 import { countOf } from './sql-count';
 
 const NO_AUDIT_MESSAGE = 'Audit without rows';
@@ -8,7 +8,7 @@ export function sqlAuditTestOf({ database }: { database: SqlDatabase }): AuditTe
   return {
     readAuditCount: () => countOf({ database, sql: 'SELECT COUNT(*) AS total FROM read_audit', params: [] }),
     lastReadAudit: async () => {
-      const row = await database.first<ReadAuditEntry>({
+      const row = await database.first<ReadAuditDetail>({
         sql: 'SELECT role, client_id AS clientId, tool, count FROM read_audit ORDER BY id DESC LIMIT 1',
         params: [],
       });

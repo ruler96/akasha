@@ -1,8 +1,8 @@
 import type { SqlDatabase, SqlParameter } from '@akasha/core';
+import type { MediaRow } from '../brain-media-port';
 import type {
   AuditAction,
   FactObjectValidity,
-  MediaRow,
   SourceBoxPlacement,
   SourceDivergences,
   SourceInspectionPort,
