@@ -16,10 +16,10 @@ function replyOf({ response, status, text }: { response: ServerResponse } & Loop
   response.end(text);
 }
 
-async function bodyTextOf({ request }: { request: IncomingMessage }): Promise<string> {
+async function bodyBytesOf({ request }: { request: IncomingMessage }): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of request) chunks.push(chunk);
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 }
 
 function headerOfOf({ request }: { request: IncomingMessage }): (name: string) => string | null {
@@ -44,8 +44,18 @@ export function nodeLoopbackListener(): LoopbackListener {
   return async ({ lifetime, binding, onRequest }) => {
     const server = createServer(async (request, response) => {
       const url = new URL(request.url === undefined ? '' : request.url, LOOPBACK_URL_BASE);
-      const text = await bodyTextOf({ request });
-      replyOf({ response, ...(await onRequest({ url, headerOf: headerOfOf({ request }), text })) });
+      const bytes = await bodyBytesOf({ request });
+      const method = request.method === undefined ? '' : request.method;
+      replyOf({
+        response,
+        ...(await onRequest({
+          method,
+          url,
+          headerOf: headerOfOf({ request }),
+          text: bytes.toString('utf8'),
+          bytes: new Uint8Array(bytes),
+        })),
+      });
     });
     const timer = lifetimeTimerOf({ lifetime });
     await new Promise<void>((resolve) => server.listen(listenPortOf({ binding }), LOOPBACK_HOST, resolve));
