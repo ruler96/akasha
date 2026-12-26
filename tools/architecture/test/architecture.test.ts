@@ -3359,7 +3359,8 @@ describe('constant names', () => {
 
 describe('adapter dependency on another adapter package', () => {
   it('allows an adapter to import the runtime of an accepted adapter package', () => {
-    const text = "import { openRouterChunkEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';";
+    const text =
+      "import { openRouterChunkEdgeExtractorOf } from '@akasha/edge-extractor-openrouter/adapters/openrouter-edge-extractor-adapter';";
     const adapterDirectories = ['libs/edge-extractor-openrouter'];
     expect(
       adapterDependencyViolationsOf({ file: 'apps/server/src/adapters/edge-adapter.ts', text, constantNames: [], adapterDirectories }),
