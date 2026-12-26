@@ -152,7 +152,7 @@ async function closeOf({ handoffId, confirmUnread }: { handoffId: number; confir
 }
 
 function memoryCountsOf(owner: TestOwner): Promise<Record<string, number>> {
-  return withBrainPorts({ owner, work: ({ sourceInspection }) => sourceInspection.memoryCounts() });
+  return withBrainPorts({ owner, work: ({ sources }) => sources.memoryCounts() });
 }
 
 const LAPSED_TITLE = 'Lapsed attachment handoff';
@@ -370,7 +370,7 @@ describe('handoff attachments', () => {
     await closeOf({ handoffId, confirmUnread: true });
     const kept = await withBrainPorts({
       owner: primaryOwner(),
-      work: ({ sourceInspection }) => sourceInspection.sourceCountOfId({ sourceId: remembered.sourceId }),
+      work: ({ sources }) => sources.sourceCountOfId({ sourceId: remembered.sourceId }),
     });
     expect(kept).toBe(1);
   });

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { JEV_DOMAIN_QUESTION_PREFIX, JEV_MODEL } from '../constants';
+import { JEV_DOMAIN_QUESTION_PREFIX, JEV_MODEL } from './constants';
 import { Domain, Sensitivity, type VerificationDecision, type VerificationQuestionTexts, verificationDecisionOf } from '@akasha/core';
 import { JevQuestion } from './jev-questions';
-import { JevQuestionType } from '../constants';
-import type { NoulQuestion, JevBody } from '../types/jev.types';
+import { JevQuestionType } from './constants';
+import type { NoulQuestion, JevBody } from './types/jev.types';
 
 const noulSchema = z.object({ type: z.literal(JevQuestionType.Noul), noul: z.number().min(0).max(1) });
 
