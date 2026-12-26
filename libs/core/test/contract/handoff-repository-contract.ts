@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, Sensitivity } from '../../src/contract';
-import type { GrantScope } from '../../src/boxes';
-import type { HandoffRepository, NewHandoff } from '../../src/handoff-repository';
-import type { UnitOfWork, WriteOperation } from '../../src/unit-of-work';
+import type { GrantScope } from '../../src/types/boxes.types';
+import type { HandoffRepository } from '../../src/handoff-repository-port';
+import type { NewHandoff } from '../../src/types/handoff-repository.types';
+import type { UnitOfWork, WriteOperation } from '../../src/types/unit-of-work.types';
 import type { ContractBox } from './entity-repository-contract';
 
 export type HandoffRepositoryFixture = {

@@ -1,30 +1,33 @@
-import { nodeRetryAdapters } from './adapters/node-adapters';
-import { HTTP_SERVER_ERROR, HTTP_TOO_MANY_REQUESTS, type Fetcher, type TimedRequestInit, withRateLimitRetry } from '@akasha/client';
+import { type Fetcher, withRateLimitRetry } from '@akasha/client';
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
   ExportRecordKind,
-  MEDIA_MAX_BYTES,
-  MEDIA_PART_MAX_BYTES,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  MediaUploadGoneError,
   SymlinkPolicy,
   systemClock,
   WriteDisposition,
   type FileSystem,
+  type MediaTransferPort,
+  type MediaUploadPart,
 } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { HTTP_OK, MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
 import { createFakeServer, SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { describeMemoryFile } from './media-file';
 import { downloadExportMedia } from './media-download';
 import { uploadMedia } from './media-client';
+import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
+import type { MediaLimits, MultipartProgress } from './types/media-client.types';
 
-const ONE_MEGABYTE_BYTES = 1000 * 1000;
-const INJECTED_BASE_MILLISECONDS = 1000;
-const ONE_MEGABYTE_TRANSFER_MILLISECONDS = 8000;
+const FILE_BYTES = 5;
+const UPLOAD_ID = 'upload-1';
+const LIMITS: MediaLimits = { singleMaxBytes: 1, partBytes: 2 };
+const PARTS: MediaUploadPart[] = [1, 2, 3].map((partNumber) => ({ partNumber, etag: `etag-${partNumber}` }));
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const MEDIA_COUNT = 40;
 const REQUESTS_PER_WINDOW = 7;
@@ -72,7 +75,7 @@ function limitedServer({ media }: { media: Record<string, string> }) {
     state.served += 1;
     if (state.served > REQUESTS_PER_WINDOW) {
       state.rejected += 1;
-      return new Response('slow down', { status: HTTP_TOO_MANY_REQUESTS, headers: { 'retry-after': '60' } });
+      return new Response('slow down', { status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, headers: { 'retry-after': '60' } });
     }
     return inner(input, init);
   };
@@ -82,14 +85,20 @@ function limitedServer({ media }: { media: Record<string, string> }) {
     state.isPaused = false;
     state.served = 0;
   }
-  return { state, fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher, pause }) };
+  return { state, fetcher: withRateLimitRetry({ clock: systemClock.now, jitter: () => 0, fetcher, pause }) };
 }
 
 describe('export media download', () => {
   it('downloads every media through a bounded pool that rides out the rate limit', async () => {
     const { media, records } = mediaFixture();
     const { state, fetcher } = limitedServer({ media });
-    await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records, progress: SILENT_PROGRESS, fileSystem });
+    await downloadExportMedia({
+      media: brainConnectionOf({ session: SESSION, fetcher }).media,
+      directory: workspace,
+      records,
+      progress: SILENT_PROGRESS,
+      fileSystem,
+    });
     expect(await downloadedNamesOf({ directory: workspace })).toHaveLength(MEDIA_COUNT);
     expect(state.rejected).toBeGreaterThan(0);
     expect(state.peak).toBeLessThanOrEqual(MEDIA_DOWNLOAD_CONCURRENCY);
@@ -98,135 +107,148 @@ describe('export media download', () => {
   it('holds every worker back while one of them waits out a rate limit', async () => {
     const { media, records } = mediaFixture();
     const { state, fetcher } = limitedServer({ media });
-    await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records, progress: SILENT_PROGRESS, fileSystem });
+    await downloadExportMedia({
+      media: brainConnectionOf({ session: SESSION, fetcher }).media,
+      directory: workspace,
+      records,
+      progress: SILENT_PROGRESS,
+      fileSystem,
+    });
     expect(state.sentWhilePaused).toBe(0);
   });
 });
 
+enum GonePoint {
+  PutPart = 'putPart',
+  CompleteUpload = 'completeUpload',
+}
+
+function inMemoryMedia({ goneOn = null }: { goneOn?: GonePoint | null } = {}): {
+  media: MediaTransferPort;
+  singles: { sha256: string; mime: string; length: number }[];
+  startedUploads: { sha256: string; mime: string }[];
+  parts: { partNumber: number; length: number }[];
+  completions: MediaUploadPart[][];
+} {
+  const singles: { sha256: string; mime: string; length: number }[] = [];
+  const startedUploads: { sha256: string; mime: string }[] = [];
+  const parts: { partNumber: number; length: number }[] = [];
+  const completions: MediaUploadPart[][] = [];
+  const media: MediaTransferPort = {
+    putSingle: async ({ sha256, mime, bytes }) => {
+      singles.push({ sha256, mime, length: bytes.length });
+    },
+    startUpload: async ({ sha256, mime }) => {
+      startedUploads.push({ sha256, mime });
+      return UPLOAD_ID;
+    },
+    putPart: async ({ partNumber, bytes }) => {
+      if (goneOn === GonePoint.PutPart) throw new MediaUploadGoneError();
+      parts.push({ partNumber, length: bytes.length });
+      return { partNumber, etag: `etag-${partNumber}` };
+    },
+    completeUpload: async ({ parts: completed }) => {
+      if (goneOn === GonePoint.CompleteUpload) throw new MediaUploadGoneError();
+      completions.push(completed);
+    },
+    openMedia: async () => null,
+  };
+  return { media, singles, startedUploads, parts, completions };
+}
+
+async function memoryFileOf({ length }: { length: number }): ReturnType<typeof describeMemoryFile> {
+  return describeMemoryFile({ bytes: Buffer.alloc(length), mime: 'application/octet-stream', digest: SHA256_RECORD_DIGEST });
+}
+
 describe('uploadMedia', () => {
-  it('bounds a single upload with its own timeout', async () => {
-    const sentInits: (TimedRequestInit | undefined)[] = [];
-    const fetcher: Fetcher = async (_input, init) => {
-      sentInits.push(init);
-      return new Response(null, { status: HTTP_OK });
-    };
+  it('sends a file within the single limit in one request', async () => {
+    const { media, singles, startedUploads } = inMemoryMedia();
+    const file = await memoryFileOf({ length: 1 });
+    await uploadMedia({ media, file, limits: LIMITS, resume: null, checkpoint: async () => undefined, fileSystem });
+    expect(singles).toEqual([{ sha256: file.sha256, mime: file.mime, length: 1 }]);
+    expect(startedUploads).toEqual([]);
+  });
+
+  it('splits a file over the single limit into numbered parts and completes with their etags', async () => {
+    const { media, startedUploads, parts, completions } = inMemoryMedia();
+    const file = await memoryFileOf({ length: FILE_BYTES });
+    await uploadMedia({ media, file, limits: LIMITS, resume: null, checkpoint: async () => undefined, fileSystem });
+    expect(startedUploads).toEqual([{ sha256: file.sha256, mime: file.mime }]);
+    expect(parts).toEqual([
+      { partNumber: 1, length: 2 },
+      { partNumber: 2, length: 2 },
+      { partNumber: 3, length: 1 },
+    ]);
+    expect(completions).toEqual([PARTS.slice(0, 3)]);
+  });
+
+  it('checkpoints the upload when it starts, after every part, and never clears it on success', async () => {
+    const { media } = inMemoryMedia();
+    const checkpoints: (MultipartProgress | null)[] = [];
     await uploadMedia({
-      session: SESSION,
-      fetcher,
-      file: await describeMemoryFile({ bytes: Buffer.from('media'), mime: 'text/plain', digest: SHA256_RECORD_DIGEST }),
+      media,
+      file: await memoryFileOf({ length: FILE_BYTES }),
+      limits: LIMITS,
       resume: null,
+      checkpoint: async (progress) => {
+        checkpoints.push(progress);
+      },
+      fileSystem,
+    });
+    expect(checkpoints).toEqual([
+      { uploadId: UPLOAD_ID, parts: [] },
+      { uploadId: UPLOAD_ID, parts: PARTS.slice(0, 1) },
+      { uploadId: UPLOAD_ID, parts: PARTS.slice(0, 2) },
+      { uploadId: UPLOAD_ID, parts: PARTS.slice(0, 3) },
+    ]);
+  });
+
+  it('resumes after the parts already sent without starting another upload', async () => {
+    const { media, startedUploads, parts, completions } = inMemoryMedia();
+    await uploadMedia({
+      media,
+      file: await memoryFileOf({ length: FILE_BYTES }),
+      limits: LIMITS,
+      resume: { uploadId: UPLOAD_ID, parts: PARTS.slice(0, 1) },
       checkpoint: async () => undefined,
       fileSystem,
     });
-    expect(sentInits).toEqual([expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS })]);
+    expect(startedUploads).toEqual([]);
+    expect(parts.map((part) => part.partNumber)).toEqual([2, 3]);
+    expect(completions).toEqual([PARTS.slice(0, 3)]);
   });
 
-  it('scales the upload timeout with the bytes it sends, at the transfer floor', async () => {
-    const sentInits: (TimedRequestInit | undefined)[] = [];
-    const fetcher: Fetcher = async (_input, init) => {
-      sentInits.push(init);
-      return new Response(null, { status: HTTP_OK });
-    };
-    await uploadMedia({
-      session: SESSION,
-      fetcher,
-      file: await describeMemoryFile({
-        bytes: Buffer.alloc(ONE_MEGABYTE_BYTES),
-        mime: 'application/octet-stream',
-        digest: SHA256_RECORD_DIGEST,
+  it.each(Object.values(GonePoint))('forgets the checkpoint when the server no longer has the upload at %s', async (goneOn) => {
+    const { media } = inMemoryMedia({ goneOn });
+    const checkpoints: (MultipartProgress | null)[] = [];
+    await expect(
+      uploadMedia({
+        media,
+        file: await memoryFileOf({ length: FILE_BYTES }),
+        limits: LIMITS,
+        resume: { uploadId: UPLOAD_ID, parts: PARTS.slice(0, 1) },
+        checkpoint: async (progress) => {
+          checkpoints.push(progress);
+        },
+        fileSystem,
       }),
-      resume: null,
-      checkpoint: async () => undefined,
-      fileSystem,
-    });
-    expect(sentInits).toEqual([
-      expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
-    ]);
-  });
-
-  it('scales the download timeout with the size of the media it fetches', async () => {
-    const content = 'x'.repeat(ONE_MEGABYTE_BYTES);
-    const sha256 = createHash('sha256').update(content).digest('hex');
-    const workspaceDirectory = WORKSPACE_PATH;
-    const sentInits: (TimedRequestInit | undefined)[] = [];
-    const fetcher: Fetcher = async (_input, init) => {
-      sentInits.push(init);
-      return new Response(content);
-    };
-    await downloadExportMedia({
-      session: SESSION,
-      fetcher,
-      directory: workspaceDirectory,
-      records: [
-        { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: ONE_MEGABYTE_BYTES },
-      ],
-      progress: SILENT_PROGRESS,
-      fileSystem,
-    });
-    expect(sentInits).toEqual([
-      expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
-    ]);
-  });
-
-  it('takes its base timeout from the limits it is given', async () => {
-    const sentInits: (TimedRequestInit | undefined)[] = [];
-    const fetcher: Fetcher = async (_input, init) => {
-      sentInits.push(init);
-      return new Response(null, { status: HTTP_OK });
-    };
-    await uploadMedia({
-      session: SESSION,
-      fetcher,
-      file: await describeMemoryFile({
-        bytes: Buffer.alloc(ONE_MEGABYTE_BYTES),
-        mime: 'application/octet-stream',
-        digest: SHA256_RECORD_DIGEST,
-      }),
-      limits: { singleMaxBytes: MEDIA_MAX_BYTES, partBytes: MEDIA_PART_MAX_BYTES, requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS },
-      resume: null,
-      checkpoint: async () => undefined,
-      fileSystem,
-    });
-    expect(sentInits).toEqual([
-      expect.objectContaining({ timeoutMilliseconds: INJECTED_BASE_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
-    ]);
-  });
-
-  it('starts a multipart upload with the base timeout from the limits', async () => {
-    const sentInits: (TimedRequestInit | undefined)[] = [];
-    const fetcher: Fetcher = async (_input, init) => {
-      sentInits.push(init);
-      if (init?.method === 'POST') return Response.json({ uploadId: 'upload-1' });
-      return new Response('stop', { status: HTTP_SERVER_ERROR });
-    };
-    await uploadMedia({
-      session: SESSION,
-      fetcher,
-      file: await describeMemoryFile({ bytes: Buffer.alloc(2), mime: 'application/octet-stream', digest: SHA256_RECORD_DIGEST }),
-      limits: { singleMaxBytes: 1, partBytes: 1, requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS },
-      resume: null,
-      checkpoint: async () => undefined,
-      fileSystem,
-    }).catch(() => undefined);
-    expect(sentInits[0]).toEqual(expect.objectContaining({ timeoutMilliseconds: INJECTED_BASE_MILLISECONDS }));
+    ).rejects.toBeInstanceOf(MediaUploadGoneError);
+    expect(checkpoints.at(-1)).toBeNull();
   });
 });
 
+function openingWith({ body }: { body: ReadableStream<Uint8Array> | null }): MediaTransferPort {
+  return { ...inMemoryMedia().media, openMedia: async () => body };
+}
+
 describe('downloadExportMedia streaming', () => {
-  it('writes each download as it arrives instead of buffering it whole', async () => {
+  it('writes the downloaded media into the media directory', async () => {
     const content = 'media-streamed';
     const sha256 = createHash('sha256').update(content).digest('hex');
     const workspaceDirectory = WORKSPACE_PATH;
-    const response = new Response(content);
-    Object.defineProperty(response, 'arrayBuffer', {
-      value: async () => {
-        throw new Error('buffered whole');
-      },
-    });
-    const fetcher: Fetcher = async () => response;
+    const media = openingWith({ body: new Response(content).body });
     await downloadExportMedia({
-      session: SESSION,
-      fetcher,
+      media,
       directory: workspaceDirectory,
       records: [
         { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: content.length },
@@ -235,6 +257,41 @@ describe('downloadExportMedia streaming', () => {
       fileSystem,
     });
     expect(await downloadedNamesOf({ directory: workspaceDirectory })).toEqual([sha256]);
+  });
+
+  it('writes each download as it arrives instead of buffering it whole', async () => {
+    const content = 'media-streamed';
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    const partialPath = join(WORKSPACE_PATH, MEDIA_DIRECTORY, `${sha256}.partial`);
+    const firstChunk = 'media-';
+    const written = { beforeStreamEnds: '' };
+    const encoder = new TextEncoder();
+    const chunks = [firstChunk, content.slice(firstChunk.length)];
+    const body = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          const next = chunks.shift();
+          if (next === undefined) {
+            written.beforeStreamEnds = await fileSystem.readText({ path: partialPath, symlinkPolicy: SymlinkPolicy.Follow });
+            controller.close();
+            return;
+          }
+          controller.enqueue(encoder.encode(next));
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    await downloadExportMedia({
+      media: openingWith({ body }),
+      directory: WORKSPACE_PATH,
+      records: [
+        { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: content.length },
+      ],
+      progress: SILENT_PROGRESS,
+      fileSystem,
+    });
+    expect(written.beforeStreamEnds).toBe(content);
+    expect(await downloadedNamesOf({ directory: WORKSPACE_PATH })).toEqual([sha256]);
   });
 
   it('leaves no partial file behind when the download breaks mid-stream', async () => {
@@ -247,11 +304,10 @@ describe('downloadExportMedia streaming', () => {
         controller.error(new Error('connection cut'));
       },
     });
-    const fetcher: Fetcher = async () => new Response(body);
+    const media = openingWith({ body });
     await expect(
       downloadExportMedia({
-        session: SESSION,
-        fetcher,
+        media,
         directory: workspaceDirectory,
         records: [
           { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: content.length },
@@ -276,10 +332,9 @@ describe('downloadExportMedia streaming', () => {
       disposition: WriteDisposition.Truncate,
       symlinkPolicy: SymlinkPolicy.Follow,
     });
-    const fetcher: Fetcher = async () => new Response(content);
+    const media = openingWith({ body: new Response(content).body });
     await downloadExportMedia({
-      session: SESSION,
-      fetcher,
+      media,
       directory: workspaceDirectory,
       records: [
         { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: content.length },

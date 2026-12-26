@@ -7,6 +7,13 @@ import {
   ownerLanguageOf,
 } from '../src/verification-language';
 
+describe('the verification language tags', () => {
+  it('keep the stored tags of the Portuguese and English texts', () => {
+    expect(VerificationLanguage.Portuguese).toBe('pt-BR');
+    expect(VerificationLanguage.English).toBe('en');
+  });
+});
+
 describe('ownerLanguageOf', () => {
   it('follows a locale with Jev texts and its transcription language', () => {
     expect(ownerLanguageOf({ locale: 'pt-BR' })).toEqual({

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FILE_MODE, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import { LINE_SEPARATOR } from './constants';
+import type { TraceEntry } from './types/trace-log.types';
 
 export const traceEntrySchema = z.object({
   at: z.string(),
@@ -13,8 +14,6 @@ export const traceEntrySchema = z.object({
   milliseconds: z.number(),
   status: z.number(),
 });
-
-export type TraceEntry = z.infer<typeof traceEntrySchema>;
 
 export function createTraceLog({ fileSystem, path }: { fileSystem: FileSystem; path: string }): {
   append: (entry: TraceEntry) => Promise<void>;

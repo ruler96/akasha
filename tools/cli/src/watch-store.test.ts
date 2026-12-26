@@ -1,9 +1,12 @@
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LEGACY_SEEN_MODIFIED_AT, LEGACY_SEEN_SIZE } from './constants';
 import { EMPTY_WATCH_STORE, loadWatchStore, saveWatchStore } from './watch-store';
+
+const fileSystem = nodeFileSystemOf();
 
 describe('watch store', () => {
   it('keeps the folder and box config and the seen hashes across a restart', async () => {
@@ -14,14 +17,14 @@ describe('watch store', () => {
       pending: [],
     };
 
-    await saveWatchStore({ path, store });
+    await saveWatchStore({ fileSystem, path, store });
 
-    expect(await loadWatchStore({ path })).toEqual(store);
+    expect(await loadWatchStore({ fileSystem, path })).toEqual(store);
   });
 
   it('starts empty when nothing was saved yet', async () => {
     const path = join(await mkdtemp(join(tmpdir(), 'akasha-watch-')), 'missing.json');
-    expect(await loadWatchStore({ path })).toEqual(EMPTY_WATCH_STORE);
+    expect(await loadWatchStore({ fileSystem, path })).toEqual(EMPTY_WATCH_STORE);
   });
 
   it('loads a store written before the seen entries carried size and modification time, and marks them for one rehash', async () => {
@@ -35,7 +38,7 @@ describe('watch store', () => {
       }),
     );
 
-    expect(await loadWatchStore({ path })).toEqual({
+    expect(await loadWatchStore({ fileSystem, path })).toEqual({
       folders: [{ folder: '/Receipts', box: 'home' }],
       seen: {
         '/Receipts': {

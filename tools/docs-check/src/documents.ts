@@ -1,5 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { readFileSync } from 'node:fs';
+import { FileEntryKind, SymlinkPolicy, type FileSystem } from '@akasha/core';
 import { dirname, join, resolve } from 'node:path';
 import {
   COMMAND_LINE_FLAG_PATTERN,
@@ -20,12 +19,17 @@ const HEADING_PATTERN = /^#{1,6} (.*)$/gm;
 const HEADING_SLUG_DISALLOWED_PATTERN = /[^\p{L}\p{N}\s_-]/gu;
 const WHITESPACE_PATTERN = /\s/g;
 
-export function markdownFilesOf({ directory }: { directory: string }): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) return SKIPPED_DIRECTORY_NAMES.includes(entry.name) ? [] : markdownFilesOf({ directory: path });
-    return entry.isFile() && entry.name.endsWith(MARKDOWN_EXTENSION) ? [path] : [];
-  });
+export async function markdownFilesOf({ fileSystem, directory }: { fileSystem: FileSystem; directory: string }): Promise<string[]> {
+  const entries = await fileSystem.entriesOf({ path: directory });
+  const filesPerEntry = await Promise.all(
+    entries.map(async (entry) => {
+      const path = join(directory, entry.name);
+      if (entry.kind === FileEntryKind.Directory)
+        return SKIPPED_DIRECTORY_NAMES.includes(entry.name) ? [] : markdownFilesOf({ fileSystem, directory: path });
+      return entry.kind === FileEntryKind.File && entry.name.endsWith(MARKDOWN_EXTENSION) ? [path] : [];
+    }),
+  );
+  return filesPerEntry.flat();
 }
 
 export function captureOf({ pattern, text }: { pattern: RegExp; text: string }): string | null {
@@ -72,31 +76,56 @@ export function headingSlugsOf({ text }: { text: string }): string[] {
   return capturesOf({ pattern: HEADING_PATTERN, text }).map((heading) => headingSlugOf({ heading }));
 }
 
-function isBrokenTarget({ file, text, target }: { file: string; text: string; target: string }): boolean {
+async function isBrokenTarget({
+  fileSystem,
+  file,
+  text,
+  target,
+}: {
+  fileSystem: FileSystem;
+  file: string;
+  text: string;
+  target: string;
+}): Promise<boolean> {
   const [path, anchor] = target.split(ANCHOR_SEPARATOR);
   const resolved = path === '' || path === undefined ? file : resolve(dirname(file), path);
-  if (!existsSync(resolved)) return true;
+  if (!(await fileSystem.existsOf({ path: resolved }))) return true;
   if (anchor === undefined || anchor === '') return false;
-  const targetText = path === '' || path === undefined ? text : readFileSync(resolved, 'utf8');
+  const targetText =
+    path === '' || path === undefined ? text : await fileSystem.readText({ path: resolved, symlinkPolicy: SymlinkPolicy.Follow });
   return !headingSlugsOf({ text: targetText }).includes(anchor);
 }
 
-export function brokenLinksOf({ file, text }: { file: string; text: string }): string[] {
-  return capturesOf({ pattern: LINK_PATTERN, text: outsideCodeFencesOf({ text }) })
+export async function brokenLinksOf({ fileSystem, file, text }: { fileSystem: FileSystem; file: string; text: string }): Promise<string[]> {
+  const targets = capturesOf({ pattern: LINK_PATTERN, text: outsideCodeFencesOf({ text }) })
     .filter((target) => !EXTERNAL_TARGET_PATTERN.test(target))
-    .filter((target) => !target.includes(PLACEHOLDER_TARGET_MARKER))
-    .filter((target) => isBrokenTarget({ file, text, target }));
+    .filter((target) => !target.includes(PLACEHOLDER_TARGET_MARKER));
+  const brokenPerTarget = await Promise.all(
+    targets.map(async (target) => ((await isBrokenTarget({ fileSystem, file, text, target })) ? [target] : [])),
+  );
+  return brokenPerTarget.flat();
 }
 
-export function workspacePackageNamesOf({ root }: { root: string }): string[] {
-  return WORKSPACE_DIRECTORIES.flatMap((directory) =>
-    readdirSync(join(root, directory), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(join(root, directory, entry.name, PACKAGE_MANIFEST_NAME)))
-      .map((entry) => {
-        const manifest: { name: string } = JSON.parse(readFileSync(join(root, directory, entry.name, PACKAGE_MANIFEST_NAME), 'utf8'));
-        return manifest.name;
-      }),
+export async function workspacePackageNamesOf({ fileSystem, root }: { fileSystem: FileSystem; root: string }): Promise<string[]> {
+  const namesPerDirectory = await Promise.all(
+    WORKSPACE_DIRECTORIES.map(async (directory) => {
+      const entries = await fileSystem.entriesOf({ path: join(root, directory) });
+      const names = await Promise.all(
+        entries
+          .filter((entry) => entry.kind === FileEntryKind.Directory)
+          .map(async (entry) => {
+            const manifestPath = join(root, directory, entry.name, PACKAGE_MANIFEST_NAME);
+            if (!(await fileSystem.existsOf({ path: manifestPath }))) return [];
+            const manifest: { name: string } = JSON.parse(
+              await fileSystem.readText({ path: manifestPath, symlinkPolicy: SymlinkPolicy.Follow }),
+            );
+            return [manifest.name];
+          }),
+      );
+      return names.flat();
+    }),
   );
+  return namesPerDirectory.flat();
 }
 
 export function sectionOf({ text, heading }: { text: string; heading: string }): string {

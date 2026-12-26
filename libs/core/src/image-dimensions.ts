@@ -1,6 +1,5 @@
+import type { ImageDimensions } from './types/image-dimensions.types';
 import { JPEG_SIGNATURE, MEDIA_IMAGE_TOO_SMALL_MESSAGE, MEDIA_VISION_MIN_DIMENSION_PIXELS, PNG_SIGNATURE } from './constants';
-
-export type ImageDimensions = { width: number; height: number };
 
 const PNG_WIDTH_OFFSET = 16;
 const PNG_HEIGHT_OFFSET = 20;

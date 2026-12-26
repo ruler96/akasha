@@ -4,7 +4,8 @@ import { AgentRole } from '@akasha/core';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import type { Fetcher } from '@akasha/client';
-import type { FileRunner } from './script-ports';
+import { type FileRunner } from './types/script-ports.types';
+import type { OwnerTokens } from './types/owner-tokens.types';
 
 const SERVER_DIRECTORY = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TSX_BINARY = join('node_modules', '.bin', 'tsx');
@@ -13,8 +14,6 @@ const tokenSchema = z.object({ access_token: z.string().min(1), refresh_token: z
 const refreshedTokenSchema = z.object({ access_token: z.string().min(1), refresh_token: z.string().min(1) });
 const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
 const REFRESH_GRANT_TYPE = 'refresh_token';
-
-export type OwnerTokens = { accessToken: string; refreshToken: string; clientId: string };
 
 export async function issueOwnerTokens({
   fileRunner,

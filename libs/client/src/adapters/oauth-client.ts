@@ -3,7 +3,6 @@ import {
   CODE_CHALLENGE_METHOD,
   EMPTY_SCOPE,
   FORM_CONTENT_TYPE,
-  HTTP_BAD_REQUEST,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
   GrantType,
   INSECURE_ADDRESS_MESSAGE,
@@ -17,33 +16,21 @@ import {
   RESPONSE_TYPE_CODE,
   SECURE_PROTOCOL,
   TOKEN_ROUTE,
-  HTTP_UNAUTHORIZED,
 } from '../constants';
 import { jsonOf, timedInit } from './provider-fetch';
-import type { Fetcher } from '@akasha/core';
+import {
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  TokenRequestFailedError,
+  TokenRequestRefusedError,
+  type Fetcher,
+  type IssuedTokens,
+  type OAuthClientPort,
+} from '@akasha/core';
 import { z } from 'zod';
 
-export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
-
-export class TokenRequestRefusedError extends Error {
-  readonly status: number;
-  readonly isAfterLostResponse: boolean;
-
-  constructor({ status, isAfterLostResponse = false }: { status: number; isAfterLostResponse?: boolean }) {
-    super(`Token request refused with status ${status}`);
-    this.status = status;
-    this.isAfterLostResponse = isAfterLostResponse;
-  }
-}
-
-export class TokenRequestFailedError extends Error {
-  constructor({ status }: { status: number }) {
-    super(`Token request failed with status ${status}`);
-  }
-}
-
 function tokenFailureOf({ status }: { status: number }): Error {
-  const isRefusal = status === HTTP_BAD_REQUEST || status === HTTP_UNAUTHORIZED;
+  const isRefusal = status === HTTP_BAD_REQUEST_STATUS_CODE || status === HTTP_UNAUTHORIZED_STATUS_CODE;
   if (isRefusal) return new TokenRequestRefusedError({ status });
   return new TokenRequestFailedError({ status });
 }
@@ -59,18 +46,18 @@ function parsedAddressOf({ address }: { address: string }): URL {
   }
 }
 
-export function originOfAddress({ address }: { address: string }): string {
+function originOfAddress({ address }: { address: string }): string {
   const parsed = parsedAddressOf({ address });
   const isLoopback = LOOPBACK_HOSTNAMES.includes(parsed.hostname);
   if (parsed.protocol !== SECURE_PROTOCOL && !isLoopback) throw new Error(INSECURE_ADDRESS_MESSAGE);
   return parsed.origin;
 }
 
-export function resourceOf({ origin }: { origin: string }): string {
+function resourceOf({ origin }: { origin: string }): string {
   return `${origin}${MCP_ROUTE}`;
 }
 
-export async function registerClient({
+async function registerClient({
   origin,
   redirectUri,
   clientName,
@@ -102,7 +89,7 @@ export async function registerClient({
   return registrationSchema.parse(await jsonOf({ response })).client_id;
 }
 
-export function authorizationAddress({
+function authorizationAddress({
   origin,
   clientId,
   redirectUri,
@@ -149,7 +136,7 @@ async function requestTokens({
   return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token, expiresInSeconds: tokens.expires_in };
 }
 
-export function exchangeAuthorizationCode({
+function exchangeAuthorizationCode({
   origin,
   clientId,
   redirectUri,
@@ -178,7 +165,7 @@ export function exchangeAuthorizationCode({
   });
 }
 
-export function refreshTokens({
+function refreshTokens({
   origin,
   clientId,
   refreshToken,
@@ -198,4 +185,8 @@ export function refreshTokens({
       [OAuthParameter.ClientId]: clientId,
     },
   });
+}
+
+export function oauthClientOf(): OAuthClientPort {
+  return { originOfAddress, resourceOf, authorizationAddress, registerClient, exchangeAuthorizationCode, refreshTokens };
 }

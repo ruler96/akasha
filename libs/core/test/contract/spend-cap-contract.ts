@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Clock } from '../../src/clock';
+import type { Clock } from '../../src/clock-port';
 import { FailureDisposition, ProviderConsumer, ProviderFailureKind, dispositionOf } from '../../src/provider-failure';
 import { localDayOf } from '../../src/locale';
 import { constantOwnerTimeZoneOf } from '../../src/owner-time-zone';
-import { withSpendCap, type SpendCap, type SpendLedger } from '../../src/spend-ledger';
+import { withSpendCap } from '../../src/spend-ledger';
+import type { SpendLedger } from '../../src/spend-ledger-port';
+import type { SpendCap } from '../../src/types/spend-ledger.types';
 import { VerificationLanguage } from '../../src/verification-language';
 import { VerificationVerdictStatus, type Verifier } from '../../src/verifier-port';
 

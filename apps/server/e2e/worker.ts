@@ -46,14 +46,16 @@ export class BrainStore extends DurableBrainStore {
   }
 }
 
+type E2eEnv = Omit<Cloudflare.Env, 'BRAIN'> & { BRAIN: DurableObjectNamespace<BrainStore> };
+
 export default {
-  fetch(request: Request, env: Cloudflare.Env, context: ExecutionContext): Promise<Response> {
+  fetch(request: Request, env: E2eEnv, context: ExecutionContext): Promise<Response> {
     return routedResponseOf({
       request,
       env,
       context,
       fallback: ({ request, env, context }) => index.fetch(request, env, context),
-      brainOf: ({ env, ownerId }) => env.BRAIN.get(env.BRAIN.idFromName(ownerId)) as unknown as BrainStore,
+      brainOf: ({ env, ownerId }) => env.BRAIN.get(env.BRAIN.idFromName(ownerId)),
     });
   },
-} satisfies ExportedHandler<Cloudflare.Env>;
+} satisfies ExportedHandler<E2eEnv>;

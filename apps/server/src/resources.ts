@@ -7,22 +7,10 @@ import {
   SCOPES_CURRENT_URI,
   type BoxRecord,
 } from '@akasha/core';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { JSON_MIME_TYPE, MARKDOWN_MIME_TYPE } from './harness-constants';
 import { ResourceName } from './harness-enums';
-
-export type ResourcesContext = Pick<RoleContext, 'boxRepository' | 'connection' | 'scope'>;
-
-type ResourceContents = { contents: { uri: string; mimeType: string; text: string }[] };
-
-export type ResourceServer = {
-  registerResource: (
-    name: string,
-    uri: string,
-    config: { title: string; description: string; mimeType: string },
-    read: () => ResourceContents | Promise<ResourceContents>,
-  ) => void;
-};
+import type { ResourcesContext, ResourceServer } from './types/resources.types';
 
 export function registerResources({ server, context }: { server: ResourceServer; context: ResourcesContext }): void {
   const { boxRepository, scope, connection } = context;

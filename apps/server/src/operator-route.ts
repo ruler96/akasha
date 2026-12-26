@@ -6,7 +6,7 @@ import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { deleteOwner, planOwnerDeletion } from './owner-deletion';
-import type { ServerPorts } from './server-ports';
+import { type ServerPorts } from './types/server-ports.types';
 
 const NOT_FOUND_TEXT = 'Not found';
 const UNAUTHORIZED_TEXT = 'Unauthorized';
