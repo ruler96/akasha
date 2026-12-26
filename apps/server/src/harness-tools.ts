@@ -12,6 +12,9 @@ import {
   subtractDays,
   DEFAULT_LOCALE,
   Tool,
+  openCommitmentStatusesOf,
+  enrichmentEligibilityOf,
+  sourceEligibilityOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -118,12 +121,16 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
         entityId: undefined,
         from: subtractDays({ iso: today, days: OVERDUE_WINDOW_DAYS }),
         until: addDays({ iso: today, days: BRIEF_COMMITMENT_WINDOW_DAYS }),
+        commitmentStatuses: openCommitmentStatusesOf(),
         limit: BRIEF_COMMITMENT_LIMIT,
       });
       const factRows = await harnessReadModel.recentFacts({ boxScope: boxScopeOf({ scope }), limit: BRIEF_FACT_LIMIT });
       const boxRows = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
       const visibleBoxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
-      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({
+        boxScope: boxScopeOf({ scope }),
+        eligibility: enrichmentEligibilityOf(),
+      });
       const proposed = await harnessReadModel.proposedCounts({
         boxScope: boxScopeOf({ scope }),
         ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
@@ -165,12 +172,17 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
       const sourceRows = (
         await Promise.all(
           visibleBoxes.map(async (box) =>
-            (await roleReadModel.recentSources({ boxScope: boxScopeOf({ scope }), boxId: box.id, limit: BRIEF_SOURCES_PER_BOX })).map(
-              (row) => ({
-                box: box.slug,
-                ...row,
-              }),
-            ),
+            (
+              await roleReadModel.recentSources({
+                boxScope: boxScopeOf({ scope }),
+                boxId: box.id,
+                sourceEligibility: sourceEligibilityOf(),
+                limit: BRIEF_SOURCES_PER_BOX,
+              })
+            ).map((row) => ({
+              box: box.slug,
+              ...row,
+            })),
           ),
         )
       ).flat();
@@ -237,7 +249,10 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
     async () => {
       const selection = await connection.selection();
       const boxes = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
-      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({
+        boxScope: boxScopeOf({ scope }),
+        eligibility: enrichmentEligibilityOf(),
+      });
       const vectorBackfill = await vectorBackfillOf({ context });
       await recordRead({
         auditLog: context.auditLog,

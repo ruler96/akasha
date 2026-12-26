@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, RelationKind, Sensitivity } from '../../src/contract';
 import { boxScopeOf } from '../../src/boxes';
+import { enrichmentEligibilityOf } from '../../src/graph-state-rules';
 import type { GrantScope } from '../../src/types/boxes.types';
 import { HIDDEN_OWNER_NAME } from '../../src/constants';
 import { FactStatus } from '../../src/graph-enums';
@@ -289,7 +290,9 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       supersededBy: 'source-successor',
     });
 
-    expect(await readModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) })).toBe(2);
+    expect(
+      await readModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), eligibility: enrichmentEligibilityOf() }),
+    ).toBe(2);
   });
 
   it('counts proposed facts and relationships only inside visible boxes', async () => {

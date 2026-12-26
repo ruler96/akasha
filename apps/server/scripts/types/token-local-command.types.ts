@@ -1,10 +1,16 @@
-import { AgentRole, type Clock, type PasskeyAuthenticatorFactory, type RecordDigestPort, type Random } from '@akasha/core';
+import {
+  AgentRole,
+  type Clock,
+  type LocalOwnerRepository,
+  type PasskeyAuthenticatorFactory,
+  type RecordDigestPort,
+  type Random,
+} from '@akasha/core';
 import { type Fetcher } from '@akasha/client';
-import { type ServerDatabase } from './script-ports.types';
 
 export type LocalTokenPorts = {
   httpFetch: Fetcher;
-  database: ServerDatabase;
+  localOwnerRepositoryOf: (target: { persistTo: string | null }) => LocalOwnerRepository;
   random: Random;
   digest: RecordDigestPort;
   clock: Clock;
