@@ -53,6 +53,7 @@ import {
   type RecordDigestPort,
   instantOf,
 } from '@akasha/core';
+import { type HtmlTextPort } from './html-text-port';
 import { type RoleContext } from './types/context.types';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
@@ -551,6 +552,7 @@ async function runJob({
   repositories,
   job,
   extractor,
+  htmlText,
   readMedia,
   verify,
   preparation,
@@ -564,6 +566,7 @@ async function runJob({
   repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   extractor: MediaTextExtractor;
+  htmlText: HtmlTextPort;
   readMedia: ReadMedia;
   verify: MediaVerifier;
   preparation: PreparationEnvironment;
@@ -605,7 +608,7 @@ async function runJob({
     if (isEmailOf({ mime: job.mime })) {
       const email = parseEmailOf({ bytes });
       await linkEmailAttachmentsOf({ repositories, job, parts: email.parts, writeMedia, at: instantOf({ clock }), digest });
-      const extracted = await emailExtractionOf({ email });
+      const extracted = await emailExtractionOf({ email, htmlText });
       await completeJob({
         clock,
         digest,
@@ -636,6 +639,7 @@ async function runJob({
 export async function runExtractionSlice({
   repositories,
   extractor,
+  htmlText,
   readMedia,
   verify,
   preparation,
@@ -647,6 +651,7 @@ export async function runExtractionSlice({
 }: {
   repositories: MediaRunnerRepositories;
   extractor: MediaTextExtractor;
+  htmlText: HtmlTextPort;
   readMedia: ReadMedia;
   verify: MediaVerifier;
   preparation: PreparationEnvironment;
@@ -673,6 +678,7 @@ export async function runExtractionSlice({
         repositories,
         job,
         extractor,
+        htmlText,
         readMedia,
         verify,
         preparation,

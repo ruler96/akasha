@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 import {
   CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
@@ -13,6 +12,7 @@ import { loadBudget, recordSpend, requireBalance } from './budget';
 import { chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
 import { JSON_INDENT, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD } from './constants';
 import { environmentOf } from './adapters/env';
+import { nodeFileSystemOf } from './adapters/node-file-system-adapter';
 import { durationRecordingFetcherOf, nodeFetcher } from './adapters/node-adapters';
 import { chunkEdgeExtractorOf, chunkKindJudgeOf } from './adapters/model-gateway-adapter';
 import {
@@ -25,6 +25,8 @@ import {
 import type { Budget } from './types/budget.types';
 import type { ChunkKindCorpusRow, ChunkPrediction } from './types/chunk-kind-summary.types';
 import type { ExtractorPrediction } from './types/run-chunk-kind-benchmark.types';
+
+const fileSystem = nodeFileSystemOf();
 
 enum RunMode {
   Judge = 'judge',
@@ -53,9 +55,9 @@ const predictionsSchema = z.array(predictionSchema);
 const extractorPredictionsSchema = z.array(predictionSchema.extend({ edgeCount: z.number().int().nonnegative() }));
 
 function loadCorpus(): ChunkKindCorpusRow[] {
-  const corpus = corpusSchema.parse(JSON.parse(readFileSync(CHUNK_KIND_CORPUS_PATH, 'utf8')));
+  const corpus = corpusSchema.parse(JSON.parse(fileSystem.readText({ path: CHUNK_KIND_CORPUS_PATH })));
   const kindById = new Map(
-    answerKeySchema.parse(JSON.parse(readFileSync(CHUNK_KIND_ANSWER_KEY_PATH, 'utf8'))).map((entry) => [entry.id, entry.kind]),
+    answerKeySchema.parse(JSON.parse(fileSystem.readText({ path: CHUNK_KIND_ANSWER_KEY_PATH }))).map((entry) => [entry.id, entry.kind]),
   );
   return corpus.map((row) => {
     const kind = kindById.get(row.id);
@@ -65,8 +67,8 @@ function loadCorpus(): ChunkKindCorpusRow[] {
 }
 
 function loadPredictions(): ChunkPrediction[] {
-  if (!existsSync(CHUNK_KIND_PREDICTIONS_PATH)) throw new Error('No predictions file: run the judge mode first');
-  return predictionsSchema.parse(JSON.parse(readFileSync(CHUNK_KIND_PREDICTIONS_PATH, 'utf8')));
+  if (!fileSystem.exists({ path: CHUNK_KIND_PREDICTIONS_PATH })) throw new Error('No predictions file: run the judge mode first');
+  return predictionsSchema.parse(JSON.parse(fileSystem.readText({ path: CHUNK_KIND_PREDICTIONS_PATH })));
 }
 
 function sumOf({ values }: { values: number[] }): number {
@@ -74,7 +76,7 @@ function sumOf({ values }: { values: number[] }): number {
 }
 
 function budgetOf(): Budget {
-  return loadBudget({ path: MODEL_SPEND_PATH, capUsd: MODEL_SPEND_CAP_USD, marginUsd: MODEL_SAFETY_MARGIN_USD });
+  return loadBudget({ path: MODEL_SPEND_PATH, capUsd: MODEL_SPEND_CAP_USD, marginUsd: MODEL_SAFETY_MARGIN_USD, fileSystem });
 }
 
 async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; budget: Budget }): Promise<ChunkPrediction[]> {
@@ -136,12 +138,15 @@ async function main(): Promise<void> {
   const corpus = loadCorpus();
   if (mode === RunMode.Judge) {
     const predictions = await judgeCorpus({ corpus, budget: budgetOf() });
-    writeFileSync(CHUNK_KIND_PREDICTIONS_PATH, `${JSON.stringify(predictions, null, JSON_INDENT)}\n`);
+    fileSystem.writeText({ path: CHUNK_KIND_PREDICTIONS_PATH, text: `${JSON.stringify(predictions, null, JSON_INDENT)}\n` });
   }
   if (mode === RunMode.Extract) {
     const judgePredictions = loadPredictions();
     const extractorPredictions = await extractCorpus({ corpus, budget: budgetOf() });
-    writeFileSync(CHUNK_KIND_EXTRACTOR_PREDICTIONS_PATH, `${JSON.stringify(extractorPredictions, null, JSON_INDENT)}\n`);
+    fileSystem.writeText({
+      path: CHUNK_KIND_EXTRACTOR_PREDICTIONS_PATH,
+      text: `${JSON.stringify(extractorPredictions, null, JSON_INDENT)}\n`,
+    });
     const summary = {
       ...chunkKindSummaryOf({ corpus, predictions: extractorPredictions }),
       edgeCount: sumOf({ values: extractorPredictions.map((prediction) => prediction.edgeCount) }),

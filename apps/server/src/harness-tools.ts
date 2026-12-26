@@ -2,20 +2,21 @@ import {
   addDays,
   AgentRole,
   boxScopeOf,
+  connectionBoxStateOf,
+  DEFAULT_LOCALE,
+  EMBEDDING_SPEND_CAP_REASON,
+  enrichmentEligibilityOf,
+  instantOf,
   localDayOf,
   nextLocalMidnightMilliseconds,
-  EMBEDDING_SPEND_CAP_REASON,
-  unembeddedSourceCount,
-  connectionBoxStateOf,
+  openCommitmentStatusesOf,
   OVERDUE_WINDOW_DAYS,
   roleDescription,
-  subtractDays,
-  DEFAULT_LOCALE,
-  Tool,
-  openCommitmentStatusesOf,
-  enrichmentEligibilityOf,
   sourceEligibilityOf,
-  instantOf,
+  subtractDays,
+  Tool,
+  unembeddedSourceCount,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -134,7 +135,7 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
       });
       const proposed = await harnessReadModel.proposedCounts({
         boxScope: boxScopeOf({ scope }),
-        ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current() }),
       });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
       const openHandoffCount = await handoffRepository.openHandoffCount({ boxScope: boxScopeOf({ scope }), since: handoffSince });

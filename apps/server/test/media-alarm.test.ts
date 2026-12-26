@@ -1,3 +1,4 @@
+import { htmlTextPortOf } from '../src/index';
 import { testPortsOf } from './test-ports';
 import {
   AgentRole,
@@ -119,7 +120,7 @@ describe('media alarm', () => {
     const { extractor, calls } = recordingExtractor();
 
     armSourceEmbedder({ embedder: FAILING_EMBEDDER });
-    armMediaAlarm({ dependencies: { extractor, port: testPortsOf().unavailablePreparation } });
+    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: testPortsOf().unavailablePreparation } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);
@@ -131,7 +132,7 @@ describe('media alarm', () => {
     const sha256 = await storeImage({ owner });
     const { extractor, calls } = recordingExtractor();
 
-    armMediaAlarm({ dependencies: { extractor, port: testPortsOf().unavailablePreparation } });
+    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: testPortsOf().unavailablePreparation } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);
