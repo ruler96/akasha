@@ -159,7 +159,6 @@ const INFRA_API_NAMES: string[] = [
 const INFRA_MODULE_PREFIXES: string[] = ['node:'];
 const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
 const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
-const INFRA_ENTRY_FILES: string[] = ['apps/media-container/src/main.ts'];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
 const DURABLE_OBJECT_BRANCH_DETAIL = 'branching logic in a Durable Object class: map domain errors in an adapter, the class only wires';
 const DURABLE_OBJECT_METHOD_DETAIL = 'Durable Object method has too many statements: the class only wires';
@@ -624,22 +623,11 @@ export function statementImportViolationsOf({ file, text }: { file: string; text
 }
 
 function isInfraRoleScope({ file, compositionRoots }: { file: string; compositionRoots: string[] }): boolean {
-  return (
-    APP_SOURCE_PATTERN.test(file) &&
-    isProductionSource({ file }) &&
-    !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
-    !compositionRoots.includes(file) &&
-    !INFRA_ENTRY_FILES.includes(file)
-  );
+  return isInfraScope({ file }) && !compositionRoots.includes(file);
 }
 
 function isInfraScope({ file }: { file: string }): boolean {
-  return (
-    APP_SOURCE_PATTERN.test(file) &&
-    isProductionSource({ file }) &&
-    !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
-    !INFRA_ENTRY_FILES.includes(file)
-  );
+  return APP_SOURCE_PATTERN.test(file) && isProductionSource({ file }) && !SRC_ADAPTERS_FOLDER_PATTERN.test(file);
 }
 
 function declaredNameOf({ statement }: { statement: ts.Statement }): string | null {
@@ -2462,18 +2450,15 @@ function localeDetailsOf({ node, sourceFile }: { node: ts.Node; sourceFile: ts.S
 }
 
 const CLI_SOURCE_PREFIX = 'tools/cli/src/';
-const CLI_TEXT_EXEMPT_FILES = ['tools/cli/src/markdown.ts', 'tools/cli/src/watch-launchd.ts'];
-const FAKE_MODULE_PREFIX = 'fake-';
 const PROSE_PATTERN = /[A-Za-z]+ [A-Za-z]+/;
+const MARKUP_PATTERN = /^\s*<[?!A-Za-z]/;
 
 function isUserTextScope({ file }: { file: string }): boolean {
-  if (!file.startsWith(CLI_SOURCE_PREFIX) || TEST_PATTERN.test(file)) return false;
-  if (CLI_TEXT_EXEMPT_FILES.includes(file)) return false;
-  return !file.slice(CLI_SOURCE_PREFIX.length).startsWith(FAKE_MODULE_PREFIX);
+  return file.startsWith(CLI_SOURCE_PREFIX) && !TEST_PATTERN.test(file);
 }
 
 function isProseLiteral({ value }: { value: string }): boolean {
-  return PROSE_PATTERN.test(value) && databaseStatementDetailsOf({ value }).length === 0;
+  return PROSE_PATTERN.test(value) && !MARKUP_PATTERN.test(value) && databaseStatementDetailsOf({ value }).length === 0;
 }
 
 function literalTextOf({ node }: { node: ts.Node }): string | null {
@@ -2510,31 +2495,23 @@ export function localeViolationsOf({ file, text }: { file: string; text: string 
 const TEST_SUPPORT_SPECIFIER = '@akasha/core/test-support';
 const FAKE_MODULE_PATTERN = /(^|\/)fake-[^/]+\.ts$/;
 const FAKE_FACTORY_PATTERN = /^export function (?:fake|memory)\w*\(.*\)\s*:\s*(\w+)/gm;
+const HTTP_DOUBLE_PATTERN = /\b(?:new Response\(|Response\.json\()/;
+const EXPORTED_PORT_RETURN_PATTERN = /^export (?:async )?function \w+\(.*\)\s*:\s*(\w+)|^export class \w+ implements (\w+)/gm;
 const EXPORTED_TYPE_NAME_PATTERN = /^export (?:type|interface) (\w+)/gm;
 const NO_CONTRACT_SUITE_DETAIL = 'no contract suite';
-const CONTRACT_SUITE_EXCLUSIONS: { file: string; reason: string }[] = [
-  { file: 'tools/cli/docker/fake-akasha-server.ts', reason: 'HTTP test double for the docker end-to-end run' },
-  { file: 'tools/cli/test/fakes/fake-auth-server.ts', reason: 'HTTP test double for command-level sign-in tests' },
-  { file: 'tools/cli/test/fakes/fake-import-server.ts', reason: 'HTTP test double for command-level import tests' },
-  { file: 'tools/cli/test/fakes/fake-move-server.ts', reason: 'HTTP test double for command-level move tests' },
-  { file: 'tools/cli/test/fakes/fake-not-imported-server.ts', reason: 'HTTP test double for command-level record tests' },
-  { file: 'tools/cli/test/fakes/fake-server.ts', reason: 'HTTP test double for command-level tests' },
-  { file: 'tools/cli/test/fakes/fake-verify-server.ts', reason: 'HTTP test double for command-level verify tests' },
-  { file: 'tools/recall-eval/src/fake-mcp.ts', reason: 'MCP test server for recall evaluation' },
-  { file: 'tools/e2e/src/fake-verifier-answers.ts', reason: 'verifier answers fixture for the end-to-end run' },
-  {
-    file: 'tools/cli/test/fakes/fake-media-preparer.ts',
-    reason: 'MediaPreparer fake with no contract suite yet; the real preparer needs ffmpeg',
-  },
-  { file: 'tools/cli/test/fakes/fake-session-lock.ts', reason: 'SessionLock fake with no contract suite yet' },
-];
 
 function exportedTypeNamesOf({ text }: { text: string }): string[] {
   return [...text.matchAll(EXPORTED_TYPE_NAME_PATTERN)].map((match) => match.at(1)).filter((name): name is string => name !== undefined);
 }
 
+function exportsPortOf({ text, portTypeNames }: { text: string; portTypeNames: string[] }): boolean {
+  return [...text.matchAll(EXPORTED_PORT_RETURN_PATTERN)].some((match) =>
+    match.slice(1).some((portType) => portType !== undefined && portTypeNames.includes(portType)),
+  );
+}
+
 function isContractCandidate({ file, text, portTypeNames }: { file: string; text: string; portTypeNames: string[] }): boolean {
-  if (FAKE_MODULE_PATTERN.test(file)) return true;
+  if (FAKE_MODULE_PATTERN.test(file)) return exportsPortOf({ text, portTypeNames }) && !HTTP_DOUBLE_PATTERN.test(text);
   return [...text.matchAll(FAKE_FACTORY_PATTERN)].some((match) => {
     const returnType = match.at(1);
     return returnType !== undefined && portTypeNames.includes(returnType);
@@ -2559,7 +2536,6 @@ export function contractSuiteViolationsOf({
   return sources
     .filter(({ file, text }) => isContractCandidate({ file, text, portTypeNames }))
     .filter(({ file }) => !TYPES_FOLDER_PATTERN.test(file))
-    .filter(({ file }) => !CONTRACT_SUITE_EXCLUSIONS.some((exclusion) => exclusion.file === file))
     .filter(({ file }) => !contractTexts.some((text) => text.includes(`/${basenameOf({ file })}'`)))
     .map(({ file }) => ({ file, rule: Rule.ContractSuite, detail: NO_CONTRACT_SUITE_DETAIL }));
 }

@@ -1319,18 +1319,23 @@ describe('user-facing text in the command line', () => {
     expect(userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const line = `${status}: ${sourceId}`;' })).toEqual([]);
   });
 
-  it('ignores type literals, test files, test doubles, markdown export content and the launchd plist', () => {
+  it('ignores type literals, test files and markup', () => {
     expect(userTextViolationsOf({ file: 'tools/cli/src/setup-command.ts', text: "type Mode = 'Plugin install failed';" })).toEqual([]);
     expect(
       userTextViolationsOf({ file: 'tools/cli/src/setup-command.test.ts', text: "throw new Error('Plugin install failed');" }),
     ).toEqual([]);
-    expect(userTextViolationsOf({ file: 'tools/cli/src/fake-server.ts', text: "const reply = 'Source not found';" })).toEqual([]);
-    expect(userTextViolationsOf({ file: 'tools/cli/src/markdown.ts', text: "const line = 'Entity is not in the export';" })).toEqual([]);
     expect(userTextViolationsOf({ file: 'tools/cli/src/watch-launchd.ts', text: 'const xml = \'<plist version="1.0">\';' })).toEqual([]);
     expect(userTextViolationsOf({ file: 'apps/server/src/setup-command.ts', text: "throw new Error('Plugin install failed');" })).toEqual(
       [],
     );
   });
+
+  it.each(['tools/cli/src/fake-server.ts', 'tools/cli/src/markdown.ts', 'tools/cli/src/watch-launchd.ts'])(
+    'exempts no file by name: %s',
+    (file) => {
+      expect(userTextViolationsOf({ file, text: "const reply = 'Source not found';" }).length).toBe(1);
+    },
+  );
 });
 
 describe('no SQL in the core rule', () => {
@@ -2583,6 +2588,13 @@ describe('infra role rule', () => {
     ).toEqual([]);
   });
 
+  it('exempts the media container entry only as a composition root, never by name', () => {
+    const file = 'apps/media-container/src/main.ts';
+    const text = "import { createServer } from 'node:http';";
+    expect(infraRoleViolationsOf({ file, text, compositionRoots: [], durableObjectClassNames: [] }).length).toBe(1);
+    expect(infraRoleViolationsOf({ file, text, compositionRoots: [file], durableObjectClassNames: [] })).toEqual([]);
+  });
+
   it.each(['ExecutionContext', 'RpcTarget', 'Container', 'D1Result', 'D1PreparedStatement', 'WorkerEntrypoint'])(
     'flags the Cloudflare runtime type %s in business code of an app',
     (name) => {
@@ -3212,7 +3224,7 @@ describe('contract suite rule', () => {
   }
 
   it('flags a new fake with no contract suite that imports it', () => {
-    const sources = sourcesOf({ 'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}' });
+    const sources = sourcesOf({ 'tools/cli/src/fake-planted.ts': 'export function createFakePlanted(): SpendLedger {}' });
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
       { file: 'tools/cli/src/fake-planted.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
     ]);
@@ -3225,7 +3237,7 @@ describe('contract suite rule', () => {
 
   it('passes a fake whose contract suite imports it', () => {
     const sources = sourcesOf({
-      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted(): SpendLedger {}',
       'tools/cli/src/planted.contract.test.ts': "import { createFakePlanted } from './fake-planted';",
     });
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
@@ -3233,7 +3245,7 @@ describe('contract suite rule', () => {
 
   it('does not count an ordinary test that imports the fake as its contract suite', () => {
     const sources = sourcesOf({
-      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted(): SpendLedger {}',
       'tools/cli/src/planted.test.ts': "import { createFakePlanted } from './fake-planted';",
     });
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toHaveLength(1);
@@ -3251,9 +3263,18 @@ describe('contract suite rule', () => {
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
   });
 
-  it('skips a fake that is on the explicit exclusion list', () => {
-    const sources = sourcesOf({ 'tools/cli/test/fakes/fake-server.ts': 'export function createFakeServer() {}' });
+  it('skips a fake module that exports no port, an HTTP double included', () => {
+    const sources = sourcesOf({
+      'tools/cli/test/fakes/fake-server.ts': 'export function createFakeServer(): FakeServer {}',
+      'tools/cli/test/fakes/fake-reply.ts': 'export function createFakeReply(): SpendLedger { return new Response(); }',
+      'tools/cli/test/fakes/fake-json.ts': 'export function createFakeJson(): SpendLedger { return Response.json({}); }',
+    });
     expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
+  it('flags a fake class that implements a port with no contract suite', () => {
+    const sources = sourcesOf({ 'tools/cli/test/fakes/fake-ledger.ts': 'export class FakeLedger implements SpendLedger {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES }).length).toBe(1);
   });
 });
 
