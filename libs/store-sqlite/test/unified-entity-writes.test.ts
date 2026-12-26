@@ -1,4 +1,4 @@
-import { AgentRole, Domain, EntityKind, EntityRole, normalizeText, Sensitivity } from '@akasha/core';
+import { AgentRole, Domain, EntityKind, EntityRole, normalizeText, Sensitivity, boxScopeOf } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlEntityRepository, sqlUnifiedEntityRepository, sqlUnitOfWork } from '../src';
 import { NodeSqliteDatabase } from './node-sqlite-database';
@@ -137,8 +137,14 @@ describe('unified entity writes', () => {
     await sqlUnitOfWork({ database }).commit({ operations: [attach] });
 
     const repository = sqlUnifiedEntityRepository({ database });
-    const visibleToCareer = await repository.visibleNamesByNormalizedName({ grant: CAREER_ONLY_GRANT, normalizedName: ANA_KEY });
-    const visibleToOwner = await repository.visibleNamesByNormalizedName({ grant: OWNER_GRANT, normalizedName: ANA_KEY });
+    const visibleToCareer = await repository.visibleNamesByNormalizedName({
+      boxScope: boxScopeOf({ scope: CAREER_ONLY_GRANT }),
+      normalizedName: ANA_KEY,
+    });
+    const visibleToOwner = await repository.visibleNamesByNormalizedName({
+      boxScope: boxScopeOf({ scope: OWNER_GRANT }),
+      normalizedName: ANA_KEY,
+    });
 
     expect(visibleToCareer.map((name) => name.boxSlug)).toEqual([CAREER_BOX.slug]);
     expect(visibleToOwner.map((name) => name.boxSlug)).toEqual([CAREER_BOX.slug, CLIENT_BOX.slug]);

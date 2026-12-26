@@ -3,7 +3,7 @@ import type {
   HandoffAttachmentRecord,
   HandoffAttachmentReadRecord,
 } from './types/handoff-attachment-repository.types';
-import type { GrantScope } from './types/boxes.types';
+import type { BoxScope } from './types/boxes.types';
 import type { WriteOperation } from './types/unit-of-work.types';
 
 export type HandoffAttachmentRepository = {
@@ -32,6 +32,6 @@ export type HandoffAttachmentRepository = {
     done: boolean;
   }): WriteOperation;
   deleteOperation({ handoffId }: { handoffId: number }): WriteOperation;
-  openBytes({ scope, since }: { scope: GrantScope; since: string }): Promise<number>;
+  openBytes({ boxScope, since }: { boxScope: BoxScope; since: string }): Promise<number>;
   expiredHandoffIds({ since }: { since: string }): Promise<number[]>;
 };

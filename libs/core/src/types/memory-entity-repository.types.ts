@@ -3,9 +3,9 @@ import type { EntityCandidate } from './entity-pick.types';
 import type { EntityRepository } from '../entity-repository-port';
 import type { EntityRole } from '../graph-enums';
 
-export type MemoryEntity = EntityCandidate & { canonicalName: string; originSourceId: string; role: EntityRole };
+export type RecordedEntity = EntityCandidate & { canonicalName: string; originSourceId: string; role: EntityRole };
 
-export type MemoryAlias = {
+type MemoryAlias = {
   normalizedAlias: string;
   alias: string;
   entityId: number;
@@ -15,4 +15,6 @@ export type MemoryAlias = {
   originSourceId: string;
 };
 
-export type MemoryEntityRepository = EntityRepository & { entities: MemoryEntity[]; aliases: MemoryAlias[] };
+export type MemoryEntityRepository = EntityRepository & { entities: RecordedEntity[]; aliases: MemoryAlias[] };
+
+export type EntityState = { entities: RecordedEntity[]; aliases: MemoryAlias[]; lastEntityId: number };

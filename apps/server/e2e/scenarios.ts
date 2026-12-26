@@ -17,12 +17,19 @@ import {
   Sensitivity,
   Tool,
   type SearchOutcome,
-  type Clock,
-  type Pause,
 } from '@akasha/core';
-import type { Fetcher } from '@akasha/client';
-import type { MediaInspectionPort } from './media-inspection-port';
+
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
+import type {
+  ScenarioPorts,
+  ManifestEntry,
+  TotalityEntry,
+  Fixture,
+  MediaFixture,
+  Toolbox,
+  FileReport,
+  IntakeContract,
+} from './types/scenarios.types';
 
 const pauseSignal = new AbortController().signal;
 const execute = promisify(execFile);
@@ -86,51 +93,6 @@ const MARKER_TERM = 'extrato';
 const SEARCH_LIMIT = 50;
 const JSON_TYPE = 'application/json';
 const EVENT_DATA_PREFIX = 'data:';
-
-type ScenarioPorts = {
-  fetcher: Fetcher;
-  pause: Pause;
-  clock: Clock;
-  origin: string;
-  port: number;
-  inspectorPort: number;
-  mediaInspection: MediaInspectionPort;
-};
-
-type ManifestEntry = { file: string; mime: string; size: number };
-
-type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
-
-type Fixture = {
-  sourceType: MediaType;
-  file: string | null;
-  mime: string;
-  size: number;
-  sha256: string | null;
-  lastPartTerm?: string;
-};
-
-type MediaFixture = Fixture & { file: string; sha256: string };
-
-type Toolbox = { call: (input: { name: string; args: Record<string, unknown> }) => Promise<unknown>; ownerId: string };
-
-type FileReport = {
-  file: string;
-  sourceType: MediaType;
-  size: number;
-  importToDoneSeconds: number;
-  renditions: number;
-  statuses: Record<string, number>;
-  preparation: string;
-  searchVerified: boolean;
-  parts: number;
-  partSearchVerified: boolean;
-  lastPartSearchVerified: boolean | null;
-  renditionMimes: Record<string, number>;
-  jobReasons: Record<string, string>;
-  workerPeakMebibytes: number;
-  containerPeakMebibytes: number;
-};
 
 const FIXTURE_FILES = [
   'video-speech.mp4',
@@ -410,14 +372,6 @@ async function importFixture({ toolbox, fixture }: { toolbox: Toolbox; fixture: 
   if (result === undefined || result.sourceId === null) throw new Error(`Import of ${label} failed: ${result?.reason}`);
   return result.sourceId;
 }
-
-type IntakeContract = {
-  unsupportedSha256: string;
-  outcome: string;
-  sourceId: string | null;
-  refusedMedia: { sha256: string; reason: string }[];
-  blankJobs: { status: string; reason: string | null }[];
-};
 
 async function putBytes({
   ports,

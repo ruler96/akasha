@@ -10,8 +10,14 @@ const SOURCE_ID = 'source-reader';
 const CONTENT_HASH = 'c'.repeat(64);
 const TEXT = 'Helena é sócia da Brisa Tecnologia.';
 
-function seedSource({ sources, injectionSuspected }: { sources: SourceInspectionPort; injectionSuspected: boolean }): Promise<void> {
-  return sources.queueSource({
+function seedSource({
+  sourceInspection,
+  injectionSuspected,
+}: {
+  sourceInspection: SourceInspectionPort;
+  injectionSuspected: boolean;
+}): Promise<void> {
+  return sourceInspection.queueSource({
     source: {
       sourceId: SOURCE_ID,
       contentHash: CONTENT_HASH,
@@ -30,8 +36,8 @@ describe('edge source reader', () => {
     const owner = await createOwner();
     await withBrainPorts({
       owner,
-      work: async ({ sources, repositories }) => {
-        await seedSource({ sources, injectionSuspected: true });
+      work: async ({ sourceInspection, repositories }) => {
+        await seedSource({ sourceInspection, injectionSuspected: true });
         const source = await edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }).readSource({
           sourceId: SOURCE_ID,
         });
@@ -44,8 +50,8 @@ describe('edge source reader', () => {
     const owner = await createOwner();
     await withBrainPorts({
       owner,
-      work: async ({ sources, repositories }) => {
-        await seedSource({ sources, injectionSuspected: false });
+      work: async ({ sourceInspection, repositories }) => {
+        await seedSource({ sourceInspection, injectionSuspected: false });
         const source = await edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }).readSource({
           sourceId: SOURCE_ID,
         });

@@ -34,7 +34,7 @@ describe('a failed verification leaves the source unverified on intake', () => {
   it('stores the source with its verification requested and not verified', async () => {
     const outcome = await withBrain({
       owner: primaryOwner(),
-      work: async (database, _storage, repositories) => {
+      work: async (_database, _storage, repositories, { sources }) => {
         const context = intakeRoleContextOf({
           repositories,
           random: { uuid: () => SOURCE_ID, fraction: () => 0, bytes: ({ length }) => new Uint8Array(length) },
@@ -57,15 +57,12 @@ describe('a failed verification leaves the source unverified on intake', () => {
           provenance: null,
           shouldVerify: true,
         });
-        const verification = await database.first<{ verified_at: string | null }>({
-          sql: 'SELECT verified_at FROM source_verification WHERE source_id = ?',
-          params: [SOURCE_ID],
-        });
+        const verification = await sources.verificationOf({ sourceId: SOURCE_ID });
         return { created, verification };
       },
     });
     expect(outcome.created).toMatchObject({ status: IntakeStatus.Created, sourceId: SOURCE_ID });
-    expect(outcome.verification).toEqual({ verified_at: null });
+    expect(outcome.verification).toEqual({ verifiedAt: null });
   });
 
   it('makes the media path throw for the same failed verdict, so the extraction retries', async () => {

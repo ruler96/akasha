@@ -17,6 +17,8 @@ export enum LocaleSource {
   OwnerSet = 'owner_set',
 }
 
+export const OVERWRITABLE_LOCALE_SOURCES: LocaleSource[] = [LocaleSource.Browser, LocaleSource.Fallback];
+
 export function canonicalLocaleOf({ candidate }: { candidate: unknown }): string | null {
   if (typeof candidate !== 'string') return null;
   try {
