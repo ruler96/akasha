@@ -1,4 +1,4 @@
-import { type Deadline, type Pause, type SqlDatabase, type Stopwatch } from '@akasha/core';
+import { type Deadline, type Pause, type RehearsalRepository, type SqlDatabase, type Stopwatch } from '@akasha/core';
 import { type Fetcher } from '@akasha/client';
 
 export type FileRunner = {
@@ -39,4 +39,5 @@ export type ServerScriptPorts = {
   freePort: () => Promise<number>;
   devServers: DevServerLauncher;
   files: RehearsalFiles;
+  rehearsalRepositoryOf: (database: ReadOnlyDatabase) => RehearsalRepository;
 };

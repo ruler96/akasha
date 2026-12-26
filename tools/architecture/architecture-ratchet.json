@@ -18,18 +18,6 @@
     "count": 2
   },
   {
-    "file": "apps/server/scripts/cutover-rehearse-command.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "apps/server/scripts/cutover-rehearse-report.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 5
-  },
-  {
     "file": "apps/server/scripts/invite-command.ts",
     "rule": "database-access",
     "owner": "R",
@@ -232,12 +220,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 4
-  },
-  {
-    "file": "apps/server/test/cutover-rehearse-report.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
   },
   {
     "file": "apps/server/test/cutover.test.ts",

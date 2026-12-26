@@ -10,7 +10,7 @@ import {
   importBatchBytes,
   RehearsalMeasure,
 } from '@akasha/core';
-import { sqlChunkJudgmentRepository, sqlRehearsalRepository } from '@akasha/store-sqlite';
+import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { bytesSha256Hex, serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
@@ -346,7 +346,7 @@ async function ownerIgnoredChunkKindsOf({
     ports.files
       .namesIn({ directory })
       .filter((name) => BRAIN_FILE_PATTERN.test(name))
-      .map((name) => ownerRowsOf({ database: ports.files.openReadOnlyDatabase({ path: join(directory, name) }) })),
+      .map((name) => ownerRowsOf({ ports, database: ports.files.openReadOnlyDatabase({ path: join(directory, name) }) })),
   );
   const ownerRows = ownerRowLists.flat();
   const [ownerRow, ...otherRows] = ownerRows;
@@ -354,9 +354,9 @@ async function ownerIgnoredChunkKindsOf({
   return z.array(z.nativeEnum(ChunkKind)).parse(JSON.parse(ownerRow));
 }
 
-async function ownerRowsOf({ database }: { database: ReadOnlyDatabase }): Promise<string[]> {
+async function ownerRowsOf({ ports, database }: { ports: ServerScriptPorts; database: ReadOnlyDatabase }): Promise<string[]> {
   try {
-    return await sqlRehearsalRepository({ database: database.sql }).ownerIgnoredKindRows();
+    return await ports.rehearsalRepositoryOf(database).ownerIgnoredKindRows();
   } finally {
     database.close();
   }
@@ -398,7 +398,7 @@ async function runMainPhase({
       const counts = await exportCountsOf({ ports, origin, tokens });
       const ignoredKinds = await ownerIgnoredChunkKindsOf({ ports, persistDirectory });
       const database = brainDatabaseOf({ ports, persistDirectory });
-      const rehearsal = sqlRehearsalRepository({ database: database.sql });
+      const rehearsal = ports.rehearsalRepositoryOf(database);
       try {
         return {
           tokens,
@@ -445,7 +445,7 @@ async function runTrunkPhase({
       const counts = await exportCountsOf({ ports, origin, tokens });
       const ignoredKinds = await ownerIgnoredChunkKindsOf({ ports, persistDirectory });
       const database = brainDatabaseOf({ ports, persistDirectory });
-      const rehearsal = sqlRehearsalRepository({ database: database.sql });
+      const rehearsal = ports.rehearsalRepositoryOf(database);
       try {
         return {
           counts,
