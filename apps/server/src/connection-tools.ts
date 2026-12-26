@@ -19,7 +19,8 @@ import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { boxView } from './box-tools';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
-import { CONNECTION_BOXES_MAX_COUNT } from './constants';
+import { APPROVAL_TTL_SECONDS, CONNECTION_BOXES_MAX_COUNT, MILLISECONDS_PER_SECOND } from './constants';
+import { instantAfter, instantOf } from './time';
 import { type RoleContext } from './types/context.types';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 
@@ -42,7 +43,7 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
 type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'random' | 'scope'>;
 
 export function registerConnectionTools({ server, context }: { server: ToolServer; context: ConnectionToolsContext }): void {
-  const { scope, connection, boxRepository, random } = context;
+  const { scope, connection, boxRepository, random, clock } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -104,8 +105,10 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };
       const decision = selectionDecisionOf({ role, stored: await connection.selection(), selection, foundBoxes });
       if (decision.outcome === SelectionOutcome.BoxNotFound) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
+      const at = instantOf({ clock });
       if (decision.outcome === SelectionOutcome.ApprovalRequired) {
-        const approvalUrl = await connection.requestApproval({ id: generateApprovalId({ random }), selection });
+        const expiresAt = instantAfter({ clock, milliseconds: APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND });
+        const approvalUrl = await connection.requestApproval({ id: generateApprovalId({ random }), selection, at, expiresAt });
         return simpleResult({
           content: {
             state: decision.outcome,
@@ -115,7 +118,7 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
           },
         });
       }
-      await connection.save({ selection });
+      await connection.save({ selection, at });
       return simpleResult({ content: { state: connectionBoxStateOf({ selection }), boxes: slugs } });
     },
   );
