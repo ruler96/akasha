@@ -1,5 +1,4 @@
 import {
-  boxScopeOf,
   type HandoffAttachmentReadRecord,
   type HandoffAttachmentRecord,
   type HandoffAttachmentRepository,
@@ -42,8 +41,8 @@ export function sqlHandoffAttachmentRepository({ database }: { database: SqlData
     deleteOperation: ({ handoffId }) => sqlWriteOperation({ statements: deleteHandoffAttachmentsStatements({ handoffId }) }),
     expiredHandoffIds: async ({ since }) =>
       (await database.all<{ handoffId: number }>(expiredHandoffAttachmentIdsStatement({ since }))).map((row) => row.handoffId),
-    openBytes: async ({ scope, since }) => {
-      const row = await database.first<{ bytes: number }>(openHandoffAttachmentBytesStatement({ boxScope: boxScopeOf({ scope }), since }));
+    openBytes: async ({ boxScope, since }) => {
+      const row = await database.first<{ bytes: number }>(openHandoffAttachmentBytesStatement({ boxScope, since }));
       if (row === null) throw new Error(HANDOFF_ATTACHMENT_BYTES_MISSING_MESSAGE);
       return row.bytes;
     },

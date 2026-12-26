@@ -2,6 +2,7 @@ import {
   AUTHORIZATION_HEADER,
   BEARER_PREFIX,
   BoundedBodyStatus,
+  HTTP_BAD_REQUEST_STATUS_CODE,
   type Clock,
   CONTENT_TYPE_HEADER,
   NO_CONTENT_TYPE_LABEL,
@@ -19,7 +20,6 @@ import { decideByJev } from './jev';
 import type { JevBody } from '../types/jev.types';
 import { verifierBodyOf } from './verification-cost';
 import {
-  JEV_REFUSED_STATUS_CODE,
   JEV_REQUEST_TIMEOUT_MILLISECONDS,
   JEV_RESPONSE_MAX_BYTES,
   VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
@@ -132,7 +132,7 @@ export async function decisionWithRefusalRetry({
   try {
     return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
   } catch (error) {
-    const isRefused = error instanceof TypeSafeStatusError && error.status === JEV_REFUSED_STATUS_CODE;
+    const isRefused = error instanceof TypeSafeStatusError && error.status === HTTP_BAD_REQUEST_STATUS_CODE;
     const isRetryableRefusal = isRefused && budget.hasCallsLeft();
     if (!isRetryableRefusal) throw error;
     console.error(VERIFIER_REFUSED_RETRY_MESSAGE, error.message);

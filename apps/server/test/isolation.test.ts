@@ -1,5 +1,4 @@
-import { AgentRole, Domain, FactStatus, Sensitivity, systemClock, Tool } from '@akasha/core';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { AgentRole, Domain, FactStatus, HTTP_UNAUTHORIZED_STATUS_CODE, Sensitivity, systemClock, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { serverPortsOf } from '../src/index';
@@ -16,7 +15,6 @@ type Profile = { entity: { name: string } | null; currentFacts: unknown[]; openC
 type PendingItem = { itemId: string };
 type Commitment = { description: string };
 
-const STATUS_UNAUTHORIZED = 401;
 const SECRET_MARKER = 'Zanzibar orchid ledger';
 const OTHER_PERSON = 'Zeno Beta';
 const OTHER_COMMITMENT = 'Water the Zanzibar orchids';
@@ -204,7 +202,7 @@ describe('routing refuses owners that are suspended or gone', () => {
     const token = await tokenOf({ owner });
     expect((await callProtocol({ token, method: 'tools/list', params: {} })).status).toBe(200);
     await suspendOwner({ owner });
-    expect((await refusal({ token })).status).toBe(STATUS_UNAUTHORIZED);
+    expect((await refusal({ token })).status).toBe(HTTP_UNAUTHORIZED_STATUS_CODE);
     await testEnvironment.DIRECTORY.prepare('UPDATE owners SET suspended_at = NULL WHERE id = ?').bind(owner.ownerId).run();
     expect((await callProtocol({ token, method: 'tools/list', params: {} })).status).toBe(200);
   });
@@ -218,7 +216,7 @@ describe('routing refuses owners that are suspended or gone', () => {
     await removeOwnerRow({ owner: removed });
     const first = await refusal({ token: suspendedToken });
     const second = await refusal({ token: removedToken });
-    expect(first.status).toBe(STATUS_UNAUTHORIZED);
+    expect(first.status).toBe(HTTP_UNAUTHORIZED_STATUS_CODE);
     expect(second).toEqual(first);
   });
 

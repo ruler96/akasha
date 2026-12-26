@@ -65,7 +65,7 @@ const MATRIX: MatrixCase[] = [
 let database: NodeSqliteDatabase;
 
 async function visibleSlugs({ scope }: { scope: GrantScope }): Promise<string[]> {
-  const boxes = await database.all<{ slug: string }>(visibleBoxesStatement({ scope }));
+  const boxes = await database.all<{ slug: string }>(visibleBoxesStatement({ boxScope: boxScopeOf({ scope }) }));
   return boxes.map((box) => box.slug);
 }
 
@@ -82,9 +82,9 @@ describe('box visibility matrix', () => {
 
   it('a lookup by slug answers the same as the list', async () => {
     const scope = scopeOf({ role: AgentRole.Legal });
-    const found = await database.first(visibleBoxBySlugStatement({ scope, slug: CAREER_BOX.slug }));
-    const restricted = await database.first(visibleBoxBySlugStatement({ scope, slug: CLIENT_BOX.slug }));
-    const missing = await database.first(visibleBoxBySlugStatement({ scope, slug: 'no-such-box' }));
+    const found = await database.first(visibleBoxBySlugStatement({ boxScope: boxScopeOf({ scope }), slug: CAREER_BOX.slug }));
+    const restricted = await database.first(visibleBoxBySlugStatement({ boxScope: boxScopeOf({ scope }), slug: CLIENT_BOX.slug }));
+    const missing = await database.first(visibleBoxBySlugStatement({ boxScope: boxScopeOf({ scope }), slug: 'no-such-box' }));
     expect(found).toMatchObject({ slug: CAREER_BOX.slug });
     expect(restricted).toBeNull();
     expect(missing).toBeNull();

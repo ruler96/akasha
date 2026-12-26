@@ -10,17 +10,10 @@ import { toInputItem } from './input';
 import { keyMetrics, median, qualityOf } from './model-benchmark';
 import { scorePredictions } from './scoring';
 import type { Budget } from './types/budget.types';
-import type { ClassificationResult } from './types/classification.types';
+
 import type { BenchmarkRow } from './types/model-benchmark.types';
 import type { VerifierRun } from './types/verifier-benchmark.types';
-
-type ExecutedItem = {
-  id: string;
-  prediction: ClassificationResult | null;
-  answers: Record<string, unknown>;
-  durationMs: number;
-  costUsd: number;
-};
+import type { ExecutedItem } from './types/verifier-benchmark.types';
 
 const TABLE_HEADER = ['strategy', 'domains F1', 'sensitivity', 'dangerous', 'injection', 'US$/1k items'];
 

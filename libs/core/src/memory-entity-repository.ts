@@ -1,11 +1,12 @@
 import type { RecordedEntity, MemoryEntityRepository } from './types/memory-entity-repository.types';
 import type { BoxRecord } from './types/boxes.types';
+import type { BoxScope } from './types/boxes.types';
 
 import type { EntityCandidate } from './types/entity-pick.types';
 
 import type { EntityScopeRecord, CreateEntityRequest, MergeEntitiesRequest } from './types/entity-repository.types';
 import { EntityKind, EntityRole } from './graph-enums';
-import { isRowInScope } from './memory-box-visibility';
+import { isRowInBoxScope } from './memory-box-visibility';
 import { normalizeText } from './text';
 import { memoryWriteOperationOf } from './unit-of-work';
 import type { WriteOperation } from './types/unit-of-work.types';
@@ -51,16 +52,16 @@ export function memoryEntityRepository({ boxes }: { boxes: BoxRecord[] }): Memor
       };
       return record;
     },
-    aliasCandidates: async ({ grant, normalizedAlias }) => {
+    aliasCandidates: async ({ boxScope, normalizedAlias }) => {
       const entityIds = state.aliases
-        .filter((alias) => alias.normalizedAlias === normalizedAlias && isRowInScope({ scope: grant, row: alias, boxes }))
+        .filter((alias) => alias.normalizedAlias === normalizedAlias && isRowInBoxScope({ boxScope, row: alias, boxes }))
         .map((alias) => alias.entityId);
       return state.entities
-        .filter((entity) => entityIds.includes(entity.entityId) && isRowInScope({ scope: grant, row: entity, boxes }))
+        .filter((entity) => entityIds.includes(entity.entityId) && isRowInBoxScope({ boxScope, row: entity, boxes }))
         .map(candidateOf);
     },
-    visibleEntities: async ({ grant }) =>
-      state.entities.filter((entity) => isRowInScope({ scope: grant, row: entity, boxes })).map(candidateOf),
+    visibleEntities: async ({ boxScope }) =>
+      state.entities.filter((entity) => isRowInBoxScope({ boxScope, row: entity, boxes })).map(candidateOf),
     ownerEntity: async ({ boxId }) => {
       const owner = state.entities.find((entity) => entity.role === EntityRole.Owner && entity.boxId === boxId);
       return owner === undefined ? null : candidateOf(owner);

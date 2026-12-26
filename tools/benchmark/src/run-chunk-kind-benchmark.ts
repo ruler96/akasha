@@ -23,6 +23,7 @@ import {
 } from './paths';
 import type { Budget } from './types/budget.types';
 import type { ChunkKindCorpusRow, ChunkPrediction } from './types/chunk-kind-summary.types';
+import type { ExtractorPrediction } from './types/run-chunk-kind-benchmark.types';
 
 enum RunMode {
   Judge = 'judge',
@@ -49,8 +50,6 @@ const predictionSchema = z.object({
 });
 const predictionsSchema = z.array(predictionSchema);
 const extractorPredictionsSchema = z.array(predictionSchema.extend({ edgeCount: z.number().int().nonnegative() }));
-
-type ExtractorPrediction = ChunkPrediction & { edgeCount: number };
 
 function loadCorpus(): ChunkKindCorpusRow[] {
   const corpus = corpusSchema.parse(JSON.parse(readFileSync(CHUNK_KIND_CORPUS_PATH, 'utf8')));

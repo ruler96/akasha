@@ -22,8 +22,7 @@ import {
 } from '@akasha/core';
 import { EXTERNAL_PROCESSOR_DISCLOSURES, ExternalProcessor, SIGN_IN_REDIRECT_HOSTS } from '@akasha/processors';
 import { GeneratedBlock, LimitUnit, MARKDOWN_FENCE, UNIT_DIVISORS } from './constants';
-
-type LimitRow = { label: string; value: number; unit: LimitUnit };
+import type { LimitRow } from './types/generated-blocks.types';
 
 const LIMIT_ROWS: LimitRow[] = [
   { label: 'Characters in one remembered text', value: TEXT_MAX_LENGTH, unit: LimitUnit.Characters },

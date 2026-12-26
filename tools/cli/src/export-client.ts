@@ -13,9 +13,9 @@ import { ProgressUnit } from './progress';
 import { CommandFailure } from './command-failure';
 import type { ProgressState } from './types/progress.types';
 import type { ExportedBrain, KindCounts, ExportTally } from './types/export-client.types';
-const KIND_SEPARATOR = ', ';
+import type { FetchedPage } from './types/export-client.types';
 
-type FetchedPage = { page: ExportedPage; limit: number };
+const KIND_SEPARATOR = ', ';
 
 function isOutputTooLarge({ error }: { error: unknown }): boolean {
   return error instanceof Error && error.message.endsWith(OUTPUT_TOO_LARGE_TEXT);

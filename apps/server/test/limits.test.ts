@@ -1,12 +1,19 @@
-import { AgentRole, Domain, MediaType, Sensitivity, TERMS_MAX_COUNT, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  MediaType,
+  Sensitivity,
+  TERMS_MAX_COUNT,
+  Tool,
+} from '@akasha/core';
 import { testWorker } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { CLASSIFICATION_LIST_MAX_COUNT, MCP_BODY_MAX_BYTES, TERM_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH } from '../src/constants';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, RESOURCE_ADDRESS, sourcesOf, toolContent, toolError } from './client';
 import { createOwner, primaryOwner } from './owners';
 
-const STATUS_PAYLOAD_TOO_LARGE = 413;
-const STATUS_TOO_MANY_REQUESTS = 429;
 const MCP_LIMIT_PER_WINDOW = 120;
 const MCP_WINDOWS_SPANNED = 2;
 const MCP_ATTEMPTS = MCP_LIMIT_PER_WINDOW * MCP_WINDOWS_SPANNED + 1;
@@ -30,7 +37,7 @@ describe('limits on /mcp', () => {
       Array.from({ length: MCP_ATTEMPTS }, async () => (await callProtocol({ token, method: 'tools/list', params: {} })).status),
     );
     expect(statuses).toContain(200);
-    expect(statuses).toContain(STATUS_TOO_MANY_REQUESTS);
+    expect(statuses).toContain(HTTP_TOO_MANY_REQUESTS_STATUS_CODE);
     const other = await obtainToken({ owner: await createOwner(), role: AgentRole.Mentor });
     expect((await callProtocol({ token: other.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
@@ -39,7 +46,7 @@ describe('limits on /mcp', () => {
     const token = await mentorToken();
     const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${token}` };
     const oversized = await testWorker.fetch(RESOURCE_ADDRESS, { method: 'POST', headers, body: 'x'.repeat(MCP_BODY_MAX_BYTES + 1) });
-    expect(oversized.status).toBe(STATUS_PAYLOAD_TOO_LARGE);
+    expect(oversized.status).toBe(HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE);
     const accepted = await callProtocol({ token, method: 'tools/list', params: {} });
     expect(accepted.status).toBe(200);
   });
