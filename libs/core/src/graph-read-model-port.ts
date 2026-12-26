@@ -8,6 +8,7 @@ import type {
   EdgesBetweenQuery,
 } from './types/graph-read-model.types';
 import type { BoxScope } from './types/boxes.types';
+import type { EdgeAutoAcceptRule } from './types/graph-state-rules.types';
 import type { ChunkKind } from './chunk-kind';
 
 export type GraphReadModel = {
@@ -17,5 +18,5 @@ export type GraphReadModel = {
   edgesByIds: (query: { edgeIds: number[]; boxScope: BoxScope; ignoredChunkKinds: ChunkKind[] }) => Promise<EdgeRow[]>;
   edgeAccess: (query: { edgeId: number; boxScope: BoxScope }) => Promise<EdgeAccessRow | null>;
   identityLinksOf: (query: { entityId: number; boxScope: BoxScope }) => Promise<IdentityLinkRow[]>;
-  proposedEdgeIds: (query: { limit: number; boxScope: BoxScope }) => Promise<number[]>;
+  proposedEdgeIds: (query: { limit: number; boxScope: BoxScope; rule: EdgeAutoAcceptRule }) => Promise<number[]>;
 };
