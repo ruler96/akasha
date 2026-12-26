@@ -1,6 +1,7 @@
 import { MEDIA_MAX_BYTES } from '@akasha/core';
 
 export const CONTAINER_PORT = 8080;
+export const ALL_INTERFACES_HOST = '0.0.0.0';
 export const BIND_FAILURE_EXIT_CODE = 1;
 export const WORK_DIRECTORY = '/work';
 export const INPUT_FILE_NAME = 'input';

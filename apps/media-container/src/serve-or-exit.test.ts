@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BIND_FAILURE_EXIT_CODE } from './constants';
 import { serveOrExit } from './serve-or-exit';
 
+const HOST = '0.0.0.0';
 const PORT = 8080;
 const EADDRINUSE_MESSAGE = 'listen EADDRINUSE: address already in use :::8080';
 const STACK_FRAME_MARKER = '    at ';
@@ -12,6 +13,7 @@ describe('serve or exit', () => {
     const exitCodes: number[] = [];
     await serveOrExit({
       listen: async () => PORT,
+      host: HOST,
       port: PORT,
       report: (message) => reports.push(message),
       setExitCode: (code) => exitCodes.push(code),
@@ -24,6 +26,7 @@ describe('serve or exit', () => {
     const exitCodes: number[] = [];
     await serveOrExit({
       listen: () => Promise.reject(new Error(EADDRINUSE_MESSAGE)),
+      host: HOST,
       port: PORT,
       report: (message) => reports.push(message),
       setExitCode: (code) => exitCodes.push(code),

@@ -285,10 +285,10 @@ export function mediaServerOf({
 }): MediaServer {
   const server = createServer(mediaListenerOf({ preparer, tiler, workDirectory, uploadMaxBytes, machine }));
   return {
-    listen: ({ port }) =>
+    listen: ({ host, port }) =>
       new Promise<number>((resolve, reject) => {
         server.once('error', reject);
-        server.listen(port, () => {
+        server.listen(port, host, () => {
           server.off('error', reject);
           const address = server.address();
           if (address === null || typeof address === 'string') return reject(new Error(NOT_TCP_ADDRESS_MESSAGE));

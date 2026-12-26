@@ -12,9 +12,10 @@ import { mediaServerOf } from './media-service';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const EPHEMERAL_PORT = 0;
+const ADDRESS_IN_USE_CODE = 'EADDRINUSE';
 
 async function startedOf({ mediaServer }: { mediaServer: MediaServer }): Promise<string> {
-  const port = await mediaServer.listen({ port: EPHEMERAL_PORT });
+  const port = await mediaServer.listen({ host: LOOPBACK_HOST, port: EPHEMERAL_PORT });
   return `http://${LOOPBACK_HOST}:${port}`;
 }
 const ORIGINAL = 'original-bytes';
@@ -130,17 +131,30 @@ describe('media service', () => {
 
   it('listens on an ephemeral port and returns the port it bound', async () => {
     const ephemeral = mediaServerOf({ preparer, tiler, workDirectory, machine: createPreparationMachine() });
-    const port = await ephemeral.listen({ port: EPHEMERAL_PORT });
+    const port = await ephemeral.listen({ host: LOOPBACK_HOST, port: EPHEMERAL_PORT });
     await ephemeral.close();
     expect(port).toBeGreaterThan(0);
   });
 
+  it('binds the loopback host it is given, so no other listener on that port can answer for it', async () => {
+    const bound = mediaServerOf({ preparer, tiler, workDirectory, machine: createPreparationMachine() });
+    const port = await bound.listen({ host: LOOPBACK_HOST, port: EPHEMERAL_PORT });
+    const intruder = createServer();
+    const clash = await new Promise<NodeJS.ErrnoException | null>((resolve) => {
+      intruder.once('error', (error: NodeJS.ErrnoException) => resolve(error));
+      intruder.listen(port, LOOPBACK_HOST, () => resolve(null));
+    });
+    intruder.close();
+    await bound.close();
+    expect(clash?.code).toBe(ADDRESS_IN_USE_CODE);
+  });
+
   it('rejects listen when the port is already taken', async () => {
     const occupier = createServer();
-    await new Promise<void>((resolve) => occupier.listen(0, resolve));
+    await new Promise<void>((resolve) => occupier.listen(0, LOOPBACK_HOST, resolve));
     const taken = (occupier.address() as AddressInfo).port;
     const clash = mediaServerOf({ preparer, tiler, workDirectory, machine: createPreparationMachine() });
-    await expect(clash.listen({ port: taken })).rejects.toThrow();
+    await expect(clash.listen({ host: LOOPBACK_HOST, port: taken })).rejects.toThrow();
     await new Promise<void>((resolve, reject) => occupier.close((error) => (error ? reject(error) : resolve())));
   });
 
