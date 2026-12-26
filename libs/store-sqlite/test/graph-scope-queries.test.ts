@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, FactStatus, type GrantScope } from '@akasha/core';
-import { scopeClause } from '../src/graph-queries';
+import { AgentRole, boxScopeOf, FactStatus, type GrantScope } from '@akasha/core';
+import { rowScopeClauseSql } from '../src/box-scope-sql';
 import { HEALTH_SOURCE, LEGAL_SOURCE, scopeOf, seedCommitment, seedEntity, seedFact, seedSources, WORK_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
@@ -46,9 +46,9 @@ beforeEach(async () => {
   await seedCommitment({ database, ownerId: carlaId, description: 'Review the lease', dueDate: '2026-12-10', source: LEGAL_SOURCE });
 });
 
-describe('scopeClause', () => {
+describe('rowScopeClauseSql', () => {
   it('lists the domains and sensitivities the role may see and the boxes visible to it', () => {
-    const clause = scopeClause({ scope: scopeOf({ role: AgentRole.Content }), prefix: 'f.' });
+    const clause = rowScopeClauseSql({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Content }) }), prefix: 'f.' });
     expect(clause.sql).toContain(' AND f.domain IN (?) AND f.sensitivity IN (?)');
     expect(clause.sql).toContain('f.box_id IN (SELECT visible_box.id FROM boxes visible_box WHERE');
     expect(clause.params.slice(0, 2)).toEqual(['ideas', 'public']);

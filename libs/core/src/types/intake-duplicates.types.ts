@@ -1,4 +1,4 @@
-import type { GrantScope } from './boxes.types';
+import type { BoxScope } from './boxes.types';
 
 export type DuplicateSourceGroup = { key: string; sourceIds: string[]; boxSlugs: string[] };
 
@@ -13,5 +13,5 @@ export type IntakeDuplicateReport = {
 };
 
 export type IntakeDuplicates = {
-  report: ({ scope, limit }: { scope: GrantScope; limit: number }) => Promise<IntakeDuplicateReport>;
+  report: ({ boxScope, limit }: { boxScope: BoxScope; limit: number }) => Promise<IntakeDuplicateReport>;
 };

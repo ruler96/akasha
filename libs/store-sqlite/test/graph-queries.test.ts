@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AgentRole, Domain, HIDDEN_OWNER_NAME, Sensitivity, FactStatus, RelationKind, type GrantScope, boxScopeOf } from '@akasha/core';
-import { scopeClause } from '../src/graph-queries';
 import { sqlEntityRepository } from '../src/entity-repository';
 import {
   entitiesInScopeStatement,
