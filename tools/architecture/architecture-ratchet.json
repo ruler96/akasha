@@ -1,11 +1,5 @@
 [
   {
-    "file": "apps/media-container/e2e/tool-limits-probe-run.ts",
-    "rule": "database-access",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "apps/media-container/src/main.ts",
     "rule": "vendor-vocabulary",
     "owner": "N",
@@ -45,7 +39,7 @@
     "file": "apps/server/scripts/cutover-rehearse-command.ts",
     "rule": "database-access",
     "owner": "R",
-    "count": 4
+    "count": 2
   },
   {
     "file": "apps/server/scripts/cutover-rehearse-command.ts",
@@ -57,7 +51,7 @@
     "file": "apps/server/scripts/cutover-rehearse-report.ts",
     "rule": "database-access",
     "owner": "R",
-    "count": 7
+    "count": 5
   },
   {
     "file": "apps/server/scripts/invite-command.ts",
@@ -273,7 +267,7 @@
     "file": "apps/server/test/brain-recovery-route.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/test/brief-budget.test.ts",
@@ -285,7 +279,7 @@
     "file": "apps/server/test/challenge-store.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 4
+    "count": 2
   },
   {
     "file": "apps/server/test/chunk-edge-runner.test.ts",
@@ -303,13 +297,13 @@
     "file": "apps/server/test/connection-approval-clock.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/test/connection-boxes.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 8
+    "count": 4
   },
   {
     "file": "apps/server/test/cutover-rehearse-report.test.ts",
@@ -327,7 +321,7 @@
     "file": "apps/server/test/directory.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/test/edge-backlog-tool.test.ts",
@@ -453,7 +447,7 @@
     "file": "apps/server/test/invite-client.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 4
+    "count": 2
   },
   {
     "file": "apps/server/test/invite-command.test.ts",
@@ -465,13 +459,13 @@
     "file": "apps/server/test/invites.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 10
+    "count": 5
   },
   {
     "file": "apps/server/test/isolation.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 9
+    "count": 8
   },
   {
     "file": "apps/server/test/local-origin.test.ts",
@@ -531,31 +525,31 @@
     "file": "apps/server/test/operator-route.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/test/owner-deletion.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 32
+    "count": 22
   },
   {
     "file": "apps/server/test/owner-tools.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 15
+    "count": 9
   },
   {
     "file": "apps/server/test/owners.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 10
+    "count": 5
   },
   {
     "file": "apps/server/test/passkey-authorization.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 4
+    "count": 2
   },
   {
     "file": "apps/server/test/previous-shape.ts",
@@ -567,13 +561,13 @@
     "file": "apps/server/test/refresh-reuse.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 10
+    "count": 5
   },
   {
     "file": "apps/server/test/relationships.test.ts",
     "rule": "database-access",
     "owner": "T",
-    "count": 18
+    "count": 16
   },
   {
     "file": "apps/server/test/restore-roundtrip.test.ts",
@@ -769,38 +763,8 @@
   },
   {
     "file": "tools/cli/docker/run-matrix.ts",
-    "rule": "database-access",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/docker/run-matrix.ts",
     "rule": "local-type-file",
     "owner": "N",
     "count": 5
-  },
-  {
-    "file": "tools/e2e/src/degraded.e2e.test.ts",
-    "rule": "database-access",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/e2e/src/media.e2e.test.ts",
-    "rule": "database-access",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/e2e/src/owner-day.e2e.test.ts",
-    "rule": "database-access",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/e2e/src/test-owner.e2e.test.ts",
-    "rule": "database-access",
-    "owner": "N",
-    "count": 1
   }
 ]
