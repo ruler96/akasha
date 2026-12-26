@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXTERNAL_PROCESSOR_DISCLOSURES, ExternalProcessor } from '../src/external-processors';
+import { VERIFIER_CHARACTER_LIMIT } from '@akasha/core';
 
 describe('external processor disclosures', () => {
   it('names the host the Jev verifier calls', () => {
@@ -7,7 +8,9 @@ describe('external processor disclosures', () => {
   });
 
   it('states the verifier character limit from the shared constant', () => {
-    expect(EXTERNAL_PROCESSOR_DISCLOSURES[ExternalProcessor.TypeSafe].receives).toContain('the first 90,000 characters');
+    expect(EXTERNAL_PROCESSOR_DISCLOSURES[ExternalProcessor.TypeSafe].receives).toContain(
+      `the first ${VERIFIER_CHARACTER_LIMIT} characters`,
+    );
   });
 
   it('discloses every processor the enum declares', () => {

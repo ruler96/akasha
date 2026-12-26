@@ -98,14 +98,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/processors/src/external-processors.ts",
-    "rule": "locale",
-    "detail": "en-US",
-    "area": "processors",
-    "adr": "0038",
-    "removedBy": "L6"
-  },
-  {
     "file": "libs/media-preparer/src/adapters/media-preparer.ts",
     "rule": "locale",
     "detail": "en",
