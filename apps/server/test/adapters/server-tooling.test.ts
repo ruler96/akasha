@@ -85,31 +85,34 @@ describe('local owner enrollment SQL', () => {
     };
   }
 
-  function executedOf(): string {
-    const [, args] = vi.mocked(execFileSync).mock.lastCall as [string, string[], unknown];
-    return args[args.length - 1];
+  function expectExecuted({ sql }: { sql: string }): void {
+    expect(execFileSync).toHaveBeenLastCalledWith('pnpm', expect.arrayContaining(['--command', sql]), STDIO);
   }
 
   it('enrolls a new owner with the same SQL the script built before', async () => {
     await serverLocalOwnerRepositoryOf({ database: serverDatabaseOf(), persistTo: null }).enrollPasskey({
       enrollment: enrollOf({ displayName: 'Local owner', newOwner: true }),
     });
-    expect(executedOf()).toBe(
-      `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source) VALUES ('owner-1', 'Local owner', '${CREATED_AT}', 'en-US', 'fallback', 'UTC', 'fallback'); ${PASSKEY_SQL}`,
-    );
+    expectExecuted({
+      sql: `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source) VALUES ('owner-1', 'Local owner', '${CREATED_AT}', 'en-US', 'fallback', 'UTC', 'fallback'); ${PASSKEY_SQL}`,
+    });
   });
 
   it('adds only a passkey for an existing owner, the same SQL the script built before', async () => {
     await serverLocalOwnerRepositoryOf({ database: serverDatabaseOf(), persistTo: null }).enrollPasskey({
       enrollment: enrollOf({ displayName: 'unused', newOwner: false }),
     });
-    expect(executedOf()).toBe(PASSKEY_SQL);
+    expectExecuted({ sql: PASSKEY_SQL });
   });
 
   it('escapes a quote in the owner name the way the invite does', async () => {
     await serverLocalOwnerRepositoryOf({ database: serverDatabaseOf(), persistTo: null }).enrollPasskey({
       enrollment: enrollOf({ displayName: "O'Brien", newOwner: true }),
     });
-    expect(executedOf()).toContain(`VALUES ('owner-1', 'O''Brien', '${CREATED_AT}'`);
+    expect(execFileSync).toHaveBeenLastCalledWith(
+      'pnpm',
+      expect.arrayContaining(['--command', expect.stringContaining(`VALUES ('owner-1', 'O''Brien', '${CREATED_AT}'`)]),
+      STDIO,
+    );
   });
 });
