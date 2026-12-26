@@ -1,5 +1,4 @@
 import { AgentRole } from '@akasha/core';
-import { BrainCore } from '../brain-core';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
@@ -18,21 +17,3 @@ export type BrainRuntime = {
   abort(reason: string): void;
   applySchema(): Promise<void>;
 };
-
-export type BrainPort = Pick<
-  BrainCore,
-  | 'reachableSlugs'
-  | 'bookmark'
-  | 'armRestore'
-  | 'restart'
-  | 'deleteAll'
-  | 'countSources'
-  | 'mediaSha256s'
-  | 'registerMedia'
-  | 'scheduleMediaExtraction'
-  | 'runMediaExtractionSlice'
-  | 'runEdgeExtractionSlice'
-  | 'scheduleSourceVectors'
-  | 'alarm'
-  | 'serveMcp'
->;

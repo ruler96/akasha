@@ -22,7 +22,7 @@ import {
   VerificationLanguage,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
-import type { ConnectionCapabilityPort } from '../src/types/capabilities.types';
+import type { ConnectionCapabilityPort } from '../src/connection-capability-port';
 import { type RoleContext } from '../src/types/context.types';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import type { TestRepositories } from './adapters/brain';

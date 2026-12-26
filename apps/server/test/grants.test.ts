@@ -10,7 +10,8 @@ import {
 import { describe, expect, it } from 'vitest';
 import { connectionsWithClientNamesOf, grantConnectionsOf, grantIdentityOf } from '../src/grants';
 import { oauthPort } from './client';
-import { type AccountCapabilityPort, type ConnectionSources, type GrantConnection } from '../src/types/capabilities.types';
+import { type ConnectionSources, type GrantConnection } from '../src/types/capabilities.types';
+import { type AccountCapabilityPort } from '../src/account-capability-port';
 
 const LOOKUP_FAILURE = 'lookup failed';
 

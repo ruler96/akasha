@@ -1,5 +1,6 @@
 import { type ChunkKind, type RelationshipReview, type Sensitivity, type UserLocale } from '@akasha/core';
-import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './capabilities.types';
+import { type AccountCapabilityPort } from '../account-capability-port';
+import { type ConnectionCapabilityPort } from '../connection-capability-port';
 import { type BrainGrant } from './brain-core.types';
 import { type BrainStub } from './brain-stub.types';
 

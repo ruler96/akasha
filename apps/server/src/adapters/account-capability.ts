@@ -9,9 +9,10 @@ import {
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH } from '../constants';
-import { type ConnectionSelectionStore } from '../types/connection-selection.types';
-import { type DirectoryStore } from '../types/directory.types';
-import { type AccountCapabilityPort, type ConnectionSourcesPage, type GrantPage, type PasskeyListing } from '../types/capabilities.types';
+import { type ConnectionSelectionStore } from '../connection-selection-port';
+import { type DirectoryStore } from '../directory-port';
+import { type ConnectionSourcesPage, type GrantPage, type PasskeyListing } from '../types/capabilities.types';
+import { type AccountCapabilityPort } from '../account-capability-port';
 
 import type { AccountContext } from '../types/account-capability.types';
 

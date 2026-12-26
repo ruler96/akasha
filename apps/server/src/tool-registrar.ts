@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { OWNER_SELECTION_LIMITED_MESSAGE, TEXT_RESPONSE_TYPE } from './constants';
 import { errorResult } from './envelope';
 import { type ToolResult } from './types/envelope.types';
-import type { ToolServer } from './types/tool-registrar.types';
+import type { ToolServer } from './tool-server-port';
 
 const HINT_CONTENT = { type: TEXT_RESPONSE_TYPE, text: JSON.stringify(CONNECTION_SETUP_HINT) } as const;
 

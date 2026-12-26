@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { refreshTokenIdsOf } from '../src/grant-tokens';
 import { GrantStoreError, GrantStoreFailure } from '../src/grants';
-import type { GrantStore } from '../src/types/grants.types';
+import type { GrantStore } from '../src/grant-port';
 
 const OWNER_ID = 'owner-1';
 const GRANT_ID = 'grant-1';

@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { ChallengeKind } from './enums';
 import { utf8OfBase64Url } from './base64-url';
-import type { ChallengeRecord, ChallengeStore } from './types/challenges.types';
+import type { ChallengeRecord } from './types/challenges.types';
+import type { ChallengeStore } from './challenge-port';
 
 const challengeRowSchema = z.object({
   kind: z.enum(ChallengeKind),

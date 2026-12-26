@@ -16,7 +16,3 @@ export type ToolConfig<InputArgs extends z.ZodObject> = {
 };
 
 export type ToolHandler<InputArgs extends z.ZodObject> = (args: z.infer<InputArgs>) => ToolResult | Promise<ToolResult>;
-
-export type ToolServer = {
-  registerTool: <InputArgs extends z.ZodObject>(name: string, config: ToolConfig<InputArgs>, handler: ToolHandler<InputArgs>) => void;
-};

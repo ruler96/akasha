@@ -24,6 +24,12 @@
     "count": 1
   },
   {
+    "file": "apps/media-container/src/types/preparation-machine.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "apps/server/e2e/media-fixtures.ts",
     "rule": "tooling-infra",
     "owner": "R",
@@ -46,6 +52,18 @@
     "rule": "tooling-infra",
     "owner": "R",
     "count": 2
+  },
+  {
+    "file": "apps/server/e2e/types/rows-route.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "apps/server/scripts/types/script-ports.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 5
   },
   {
     "file": "apps/server/src/adapters/account-capability.ts",
@@ -72,9 +90,75 @@
     "count": 3
   },
   {
+    "file": "apps/server/src/adapters/types/timing-safe-comparer-adapter.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/types/application.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/types/brain-core.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/types/brain-recovery.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 2
+  },
+  {
+    "file": "apps/server/src/types/chunk-edge-runner.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 3
+  },
+  {
+    "file": "apps/server/src/types/server-environment.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/types/server-stores.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "T",
+    "count": 1
+  },
+  {
     "file": "libs/client/src/adapters/brain-connection-adapter.ts",
     "rule": "adapter-core-import",
     "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/core/src/types/brain-inventory.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "libs/core/src/types/intake-duplicates.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "libs/core/src/types/media-transfer-policy.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
+    "count": 1
+  },
+  {
+    "file": "libs/core/src/types/unit-of-work.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "R",
     "count": 2
   },
   {
@@ -216,6 +300,12 @@
     "count": 2
   },
   {
+    "file": "tools/cli/src/types/progress.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
     "file": "tools/cli/src/watch-launchd.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
@@ -326,6 +416,18 @@
   {
     "file": "tools/recall-eval/src/adapters/mcp-answer-adapters.ts",
     "rule": "adapter-core-import",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/types/search-runner.types.ts",
+    "rule": "port-in-types-file",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/types/token-source.types.ts",
+    "rule": "port-in-types-file",
     "owner": "N",
     "count": 1
   }

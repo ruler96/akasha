@@ -1,4 +1,4 @@
-import { type AccountCapabilityPort } from './types/capabilities.types';
+import { type AccountCapabilityPort } from './account-capability-port';
 import { type RoleContext } from './types/context.types';
 import { registerBoxTools } from './box-tools';
 import { registerConnectionTools } from './connection-tools';
@@ -17,14 +17,14 @@ import { registerOwnerRelationshipTools } from './owner-relationship-tools';
 import { registerOwnerEdgeClientTools } from './owner-edge-client-tools';
 import { registerOwnerTools } from './owner-tools';
 import { registerPrompts } from './prompts';
-import { type PromptServer } from './types/prompts.types';
+import { type PromptServer } from './prompt-server-port';
 import { registerReadTools } from './read-tools';
 import { registerRelationshipTools } from './relationship-tools';
 import { registerResources } from './resources';
-import { type ResourceServer } from './types/resources.types';
+import { type ResourceServer } from './resource-server-port';
 import { registerWriteTools } from './write-tools';
 import { hintingToolServerOf, refusingToolServerOf } from './tool-registrar';
-import { type ToolServer } from './types/tool-registrar.types';
+import { type ToolServer } from './tool-server-port';
 import type { ToolsServerPorts } from './types/tools-server.types';
 
 export function registerToolsOf({

@@ -7,7 +7,8 @@ import {
   type OAuthHelpers,
   type OAuthProviderOptions,
 } from '@cloudflare/workers-oauth-provider';
-import { type OAuthServer, type OAuthServerInput } from '../types/application.types';
+import { type OAuthServerInput } from '../types/application.types';
+import { type OAuthServer } from '../oauth-server-port';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   AUTHORIZE_ROUTE,

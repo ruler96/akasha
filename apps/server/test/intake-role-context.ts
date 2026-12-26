@@ -21,7 +21,7 @@ import {
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { type RoleContext } from '../src/types/context.types';
-import type { ConnectionCapabilityPort } from '../src/types/capabilities.types';
+import type { ConnectionCapabilityPort } from '../src/connection-capability-port';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import type { TestRepositories } from './adapters/brain';
 import { TEST_USER_LOCALE } from './owners';

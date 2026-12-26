@@ -5,7 +5,7 @@ import { OWNER_SELECTION_LIMITED_MESSAGE, TEXT_RESPONSE_TYPE } from '../src/cons
 import { errorResult } from '../src/envelope';
 import { type ToolResult } from '../src/types/envelope.types';
 import { hintingToolServerOf, refusingToolServerOf } from '../src/tool-registrar';
-import { type ToolServer } from '../src/types/tool-registrar.types';
+import { type ToolServer } from '../src/tool-server-port';
 
 type RecordedHandler = (...parameters: never[]) => unknown;
 

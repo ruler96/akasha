@@ -15,7 +15,7 @@ import {
 import type { PasskeyRequestOptions } from '@akasha/software-authenticator/types';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { testPortsOf } from './test-ports';
-import { type OAuthServer } from '../src/types/application.types';
+import { type OAuthServer } from '../src/oauth-server-port';
 import { oversizedRegistrationDescriptionOf } from '../src/registration';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from '@akasha/software-authenticator/types';

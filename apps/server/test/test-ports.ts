@@ -17,7 +17,7 @@ import type { DirectoryRecoveryPort } from './directory-recovery-port';
 import type { DirectoryTestPort } from './directory-test-port';
 import type { ExtractionTestPort } from './extraction-port';
 import type { ServerComposition } from './server-composition-port';
-import type { DirectoryStore } from '../src/types/directory.types';
+import type { DirectoryStore } from '../src/directory-port';
 import type { MediaPreparationPort } from '../src/media-preparation-port';
 import type { Fetcher, OAuthClientPort } from '@akasha/core';
 

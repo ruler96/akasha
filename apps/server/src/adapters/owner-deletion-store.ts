@@ -1,4 +1,5 @@
-import { type OwnerDeletionStore, type OwnerDirectoryCounts } from '../types/owner-deletion.types';
+import { type OwnerDirectoryCounts } from '../types/owner-deletion.types';
+import { type OwnerDeletionStore } from '../owner-deletion-port';
 import type { OwnerDirectoryCountRow } from '../types/owner-deletion-store.types';
 
 const SINGLE_CHANGE = 1;

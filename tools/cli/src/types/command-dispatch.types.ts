@@ -15,7 +15,7 @@ import type {
   SessionLog,
 } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
-import type { StartCallbackServer } from './callback-server.types';
+import type { StartCallbackServer } from '../callback-server-port';
 import type { VerifyCostEstimator } from './import-command.types';
 
 export type CommandDependencies = {

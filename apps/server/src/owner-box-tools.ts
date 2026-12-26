@@ -1,5 +1,5 @@
 import { boxSlugSchema, AuditedTable, BOX_EXISTS_MESSAGE, Domain, Sensitivity, Tool, instantOf } from '@akasha/core';
-import { type ToolServer } from './types/tool-registrar.types';
+import { type ToolServer } from './tool-server-port';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { BOX_DESCRIPTION_MAX_LENGTH, BOX_NAME_MAX_LENGTH } from './constants';

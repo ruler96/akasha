@@ -1,6 +1,6 @@
 import { collectAllPages } from '@akasha/core';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX } from './constants';
-import type { OauthStateStore } from './types/owner-deletion.types';
+import type { OauthStateStore } from './owner-deletion-port';
 
 function oauthPrefixesOf({ ownerId }: { ownerId: string }): string[] {
   return [OAUTH_GRANT_KEY_PREFIX, OAUTH_TOKEN_KEY_PREFIX].map((prefix) => [prefix, ownerId, ''].join(OAUTH_KEY_SEPARATOR));

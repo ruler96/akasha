@@ -24,7 +24,7 @@ import {
   type RestoreTextPart,
   type RestoreTextPartKey,
 } from '@akasha/core';
-import { type ToolServer } from './types/tool-registrar.types';
+import { type ToolServer } from './tool-server-port';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';

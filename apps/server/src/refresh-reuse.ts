@@ -4,7 +4,7 @@ import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from
 import { HttpMethod, HttpStatus } from './enums';
 import { refreshTokenIdsOf } from './grant-tokens';
 import { GrantStoreError, revokeGrantWithBoxes } from './grants';
-import { type GrantStore } from './types/grants.types';
+import { type GrantStore } from './grant-port';
 import { issuedTokenPartsOf } from './issued-token';
 import { jsonResponse } from './responses';
 import { type ServerStores } from './types/server-stores.types';

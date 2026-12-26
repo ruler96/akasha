@@ -65,6 +65,7 @@ import {
   typeFileViolationsOf,
   httpStatusConstantViolationsOf,
   localTypeFileViolationsOf,
+  portInTypesFileViolationsOf,
   duplicatedTypeNameKeysOf,
   duplicateTypeNameViolationsOf,
   Rule,
@@ -4275,5 +4276,38 @@ describe('composition root wiring', () => {
   it('counts a root function that calls a business function as domain logic', () => {
     const text = `${ADAPTER_IMPORT}\nexport function portsOf({ directory }: { directory: string }) {\n  return { total: calculateTotal({ directory }) };\n}\n`;
     expect(rootContentViolationsOf({ file: ROOT_FILE, text, compositionRoots: [ROOT_FILE] }).length).toBe(1);
+  });
+});
+
+describe('port in types file rule', () => {
+  const SOURCE = 'apps/server/src/types/planted.types.ts';
+  const countedOf = ({ file = SOURCE, text }: { file?: string; text: string }): number =>
+    portInTypesFileViolationsOf({ file, text }).length;
+
+  it.each([
+    'export type Whatever = { run: () => Promise<void> };',
+    'export type Whatever = { run(): Promise<void>; stop(): void };',
+    'export interface Whatever { run(): Promise<void> }',
+    'export type Whatever = { stop?: (() => void) | undefined; run: () => void };',
+    'export type Whatever = { run: () => void } & { stop: () => void };',
+  ])('flags a type whose members are all functions: %s', (text) => {
+    expect(countedOf({ text })).toBe(1);
+  });
+
+  it.each([
+    'export type DirectoryStore = { id: string; rows: number[] };',
+    'export type Whatever = { name: string; stop: () => void };',
+    'export type Whatever = { clock: () => number; pause: Pause };',
+    'export type Bag = { directory: DirectoryStorePort; limiter: LimiterPort };',
+    'export type WatchStore = z.infer<typeof watchStoreSchema>;',
+    'export type Handler = (input: string) => void;',
+    'export type Empty = {};',
+  ])('ignores a type that is not only functions, whatever its name: %s', (text) => {
+    expect(countedOf({ text })).toBe(0);
+  });
+
+  it('ignores a port in its own port file and a test file', () => {
+    expect(countedOf({ file: 'apps/server/src/directory-port.ts', text: 'export type Whatever = { run: () => void };' })).toBe(0);
+    expect(countedOf({ file: 'apps/server/test/planted.types.ts', text: 'export type Whatever = { run: () => void };' })).toBe(0);
   });
 });

@@ -1,13 +1,7 @@
 import type { PasskeyTransport } from '../passkey-port';
 import { RelationshipReview, LocaleSource, type ChunkKind, type NewOwnerSettings, type Sensitivity, type UserLocale } from '@akasha/core';
-import {
-  type DirectoryStore,
-  type InviteRecord,
-  type NewPasskey,
-  type OwnerRecord,
-  type PasskeyRecord,
-  type PasskeySummary,
-} from '../types/directory.types';
+import { type InviteRecord, type NewPasskey, type OwnerRecord, type PasskeyRecord, type PasskeySummary } from '../types/directory.types';
+import { type DirectoryStore } from '../directory-port';
 import type { OwnerRow, PasskeyRow, PasskeySummaryRow, InviteRow } from './types/d1-directory-store.types';
 
 const OWNER_COLUMNS =

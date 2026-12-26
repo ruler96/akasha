@@ -1,4 +1,4 @@
-import { type ConnectionSelectionStore } from './connection-selection.types';
+import { type ConnectionSelectionStore } from '../connection-selection-port';
 
 export type ConnectionContext = {
   ownerId: string;
