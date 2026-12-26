@@ -1,4 +1,5 @@
-import { EDGE_MERGE_CANDIDATE_LABEL } from './constants';
+import { ChunkKind, EDGE_MERGE_CANDIDATE_LABEL } from './constants';
+import { EdgeRejectionReason } from './edge-extractor-port';
 import { CommitmentStatus, EnrichmentStatus, FactStatus } from './graph-enums';
 import { MediaJobStatus } from './media-extraction';
 import { MediaPreparationStatus } from './media-preparation';
@@ -12,6 +13,8 @@ import type {
   OpenCommitmentStatuses,
   SourceEligibility,
   TimelineFactStatuses,
+  UngroundedClientJobPolicy,
+  VisibleOriginPolicy,
 } from './types/graph-state-rules.types';
 
 export function timelineFactStatusesOf(): TimelineFactStatuses {
@@ -58,4 +61,15 @@ export function mediaPreparationActivityOf(): MediaPreparationActivity {
       { status: MediaPreparationStatus.Pending, requiresUploadedBytes: true },
     ],
   } as MediaPreparationActivity;
+}
+
+export function visibleOriginPolicyOf({ ignoredChunkKinds }: { ignoredChunkKinds: ChunkKind[] }): VisibleOriginPolicy {
+  return {
+    ignoredKinds: ignoredChunkKinds,
+    hidesInjectionSignalled: ignoredChunkKinds.includes(ChunkKind.ManipulationAttempt),
+  } as VisibleOriginPolicy;
+}
+
+export function ungroundedClientJobPolicyOf(): UngroundedClientJobPolicy {
+  return { rejectionReason: EdgeRejectionReason.Ungrounded } as UngroundedClientJobPolicy;
 }

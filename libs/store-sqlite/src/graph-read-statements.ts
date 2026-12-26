@@ -15,6 +15,7 @@ import {
   type RelationKind,
   type SqlParameter,
   type SqlStatement,
+  type VisibleOriginPolicy,
 } from '@akasha/core';
 
 const FACT_COLUMNS = `id, subject_entity_id AS subjectEntityId, predicate, object_text AS objectText, valid_from AS validFrom,
@@ -105,7 +106,7 @@ export function pathsStatement({
   asOf,
   targetEntityId,
   boxScope,
-  ignoredChunkKinds,
+  visibility,
   activeEdgeStatuses,
 }: {
   entityId: number;
@@ -115,11 +116,11 @@ export function pathsStatement({
   asOf: string;
   targetEntityId?: number;
   boxScope?: BoxScope;
-  ignoredChunkKinds: ChunkKind[];
+  visibility: VisibleOriginPolicy;
   activeEdgeStatuses: ActiveEdgeStatuses;
 }): SqlStatement {
   const scopeFilter = boxScope === undefined ? { sql: '', params: [] } : rowScopeClauseSql({ boxScope, prefix: 'a.' });
-  const visibilityFilter = edgeVisibilitySql({ prefix: 'a.', ignoredChunkKinds });
+  const visibilityFilter = edgeVisibilitySql({ prefix: 'a.', visibility });
   const targetFilter: { sql: string; params: SqlParameter[] } =
     targetEntityId === undefined ? { sql: '', params: [] } : { sql: ' AND entity_id = ?', params: [targetEntityId] };
   return {
@@ -156,7 +157,7 @@ export function neighborEdgesStatement({
   relation,
   limit,
   boxScope,
-  ignoredChunkKinds,
+  visibility,
   activeEdgeStatuses,
 }: {
   entityId: number;
@@ -165,11 +166,11 @@ export function neighborEdgesStatement({
   relation?: RelationKind;
   limit: number;
   boxScope: BoxScope;
-  ignoredChunkKinds: ChunkKind[];
+  visibility: VisibleOriginPolicy;
   activeEdgeStatuses: ActiveEdgeStatuses;
 }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
-  const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
+  const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', visibility });
   const relationFilter: { sql: string; params: SqlParameter[] } =
     relation === undefined ? { sql: '', params: [] } : { sql: ' AND e.relation = ?', params: [relation] };
   const boxFilter = boxFilterOf({ boxId });
@@ -204,17 +205,17 @@ export function edgesBetweenStatement({
   boxId,
   limit,
   boxScope,
-  ignoredChunkKinds,
+  visibility,
 }: {
   entityId: number;
   otherEntityId: number;
   boxId: number | null;
   limit: number;
   boxScope: BoxScope;
-  ignoredChunkKinds: ChunkKind[];
+  visibility: VisibleOriginPolicy;
 }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
-  const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
+  const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', visibility });
   const boxFilter = boxFilterOf({ boxId });
   const columns = edgeColumnsOf({ boxScope });
   return {
@@ -239,14 +240,14 @@ export function edgesBetweenStatement({
 export function edgesByIdsStatement({
   edgeIds,
   boxScope,
-  ignoredChunkKinds,
+  visibility,
 }: {
   edgeIds: number[];
   boxScope: BoxScope;
-  ignoredChunkKinds: ChunkKind[];
+  visibility: VisibleOriginPolicy;
 }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
-  const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
+  const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', visibility });
   const edgeIdCondition = jsonInSql({ column: 'e.id', values: edgeIds });
   const columns = edgeColumnsOf({ boxScope });
   return {

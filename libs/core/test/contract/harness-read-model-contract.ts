@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, RelationKind, Sensitivity } from '../../src/contract';
 import { boxScopeOf } from '../../src/boxes';
-import { enrichmentEligibilityOf } from '../../src/graph-state-rules';
+import { enrichmentEligibilityOf, visibleOriginPolicyOf } from '../../src/graph-state-rules';
 import type { GrantScope } from '../../src/types/boxes.types';
 import { HIDDEN_OWNER_NAME } from '../../src/constants';
 import { FactStatus } from '../../src/graph-enums';
@@ -353,12 +353,22 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       sensitivity: Sensitivity.Personal,
     });
 
-    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }), ignoredChunkKinds: [] })).toEqual({
+    expect(
+      await readModel.proposedCounts({
+        boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      }),
+    ).toEqual({
       facts: 1,
       relationships: 1,
       automaticRelationships: 0,
     });
-    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), ignoredChunkKinds: [] })).toEqual({
+    expect(
+      await readModel.proposedCounts({
+        boxScope: boxScopeOf({ scope: OWNER_GRANT }),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      }),
+    ).toEqual({
       facts: 2,
       relationships: 1,
       automaticRelationships: 0,

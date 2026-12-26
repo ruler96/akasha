@@ -6,6 +6,7 @@ import {
   type BoxScope,
   type EnrichmentEligibility,
   type SqlStatement,
+  type VisibleOriginPolicy,
 } from '@akasha/core';
 import { boxScopeConditionSql, boxVisibilitySql, rowScopeClauseSql } from './box-scope-sql';
 import { edgeVisibilitySql } from './edge-visibility-sql';
@@ -41,14 +42,14 @@ export function rolePendingCountStatement({
 
 export function roleProposedCountStatement({
   boxScope,
-  ignoredChunkKinds,
+  visibility,
 }: {
   boxScope: BoxScope;
-  ignoredChunkKinds: ChunkKind[];
+  visibility: VisibleOriginPolicy;
 }): SqlStatement {
   const factFilter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
   const edgeFilter = rowScopeClauseSql({ boxScope, prefix: 'g.' });
-  const edgeVisibility = edgeVisibilitySql({ prefix: 'g.', ignoredChunkKinds });
+  const edgeVisibility = edgeVisibilitySql({ prefix: 'g.', visibility });
   return {
     sql: `SELECT (SELECT COUNT(*) FROM facts_unified f WHERE f.status = ?${factFilter.sql}) AS facts,
         (SELECT COUNT(*) FROM edges_unified g WHERE g.status = ?${edgeFilter.sql}${edgeVisibility.sql}) AS relationships,

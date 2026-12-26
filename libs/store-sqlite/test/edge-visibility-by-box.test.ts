@@ -12,6 +12,7 @@ import {
   Sensitivity,
   type SqlStatement,
   activeEdgeStatusesOf,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { insertChunkJudgmentStatement } from '../src/chunk-judgment-statements';
 import { insertEdgeStatement, intakeStatements } from '../src/graph-statements';
@@ -92,7 +93,7 @@ async function careerNeighborNames(): Promise<string[]> {
     asOf: AS_OF,
     limit: LIMIT,
     boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }) }),
-    ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    visibility: visibleOriginPolicyOf({ ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS }),
     activeEdgeStatuses: activeEdgeStatusesOf(),
   });
   return rows.map((row) => row.fromName);
