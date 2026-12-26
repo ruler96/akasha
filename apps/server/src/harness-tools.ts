@@ -40,6 +40,7 @@ import { handoffBriefLineOf, handoffLiveSinceOf } from './handoffs';
 import { sweepExpiredAttachmentsOf } from './handoff-attachments';
 import { notImportedBriefLineOf, notImportedLiveSinceOf } from './not-imported';
 import { todayIsoDate } from './time';
+import { BRIEF_DESCRIPTION, STATUS_DESCRIPTION } from './prompts/harness-tool-descriptions.prompt';
 
 function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
@@ -111,8 +112,7 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
   server.registerTool(
     Tool.Brief,
     {
-      description:
-        'Compact state for the start of a session: open commitments due soon, the most recent accepted facts, the most recent sources per box, the counts per box and how many items wait for review or enrichment, inside the boxes of this connection. Call it once at the start.',
+      description: BRIEF_DESCRIPTION,
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -244,8 +244,7 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
   server.registerTool(
     Tool.Status,
     {
-      description:
-        'Server version, the role of this connection, its box selection state, the counts per visible box and how many items wait for enrichment. No content.',
+      description: STATUS_DESCRIPTION,
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },

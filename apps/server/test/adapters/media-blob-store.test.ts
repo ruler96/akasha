@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { env } from 'cloudflare:test';
-import { MediaBlobOutcomeKind, MediaUploadOutcomeKind, type MediaBlobStore, mediaKeyOf } from '@akasha/core';
+import { MediaBlobOutcomeKind, MediaUploadOutcomeKind, type MediaBlobStore, mediaBlobStoreOf, mediaKeyOf } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { storeMediaBlob } from '../../src/media';
-import { mediaBlobStoreOf } from '../../src/adapters/media-blob-store';
+import { mediaBlobStorageOf } from '../../src/adapters/media-blob-store';
 
 const OWNER_ID = 'owner-blob-a';
 const READ_OWNER_ID = 'owner-blob-read';
@@ -35,7 +35,7 @@ function uploadStep({ operation }: { operation: 'uploadPart' | 'completeUpload' 
 }
 
 function storeOf({ ownerId }: { ownerId: string }) {
-  return mediaBlobStoreOf({ env, ownerId });
+  return mediaBlobStoreOf({ storage: mediaBlobStorageOf({ env, ownerId }) });
 }
 
 describe('r2MediaBlobStore', () => {

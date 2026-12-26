@@ -54,6 +54,7 @@ import {
   userTextViolationsOf,
   databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
+  adapterTransitionViolationsOf,
   adapterPolicyViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
@@ -347,6 +348,32 @@ describe('deep import adapters only rule', () => {
 });
 
 describe('import direction rule', () => {
+  const SUPPORT_DIRS = { core: 'libs/core', client: 'libs/client', 'adapter-support': 'libs/adapter-support' };
+
+  it('lets an adapter file of a product library import an adapter package', () => {
+    const text = "import { detailOf } from '@akasha/adapter-support';";
+    expect(
+      importViolationsOf({
+        file: 'libs/client/src/adapters/planted.ts',
+        text,
+        packageDirs: SUPPORT_DIRS,
+        adapterDirectories: ['libs/adapter-support'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags business code of a product library importing an adapter package', () => {
+    const text = "import { detailOf } from '@akasha/adapter-support';";
+    expect(
+      importViolationsOf({
+        file: 'libs/client/src/planted.ts',
+        text,
+        packageDirs: SUPPORT_DIRS,
+        adapterDirectories: ['libs/adapter-support'],
+      }).length,
+    ).toBe(1);
+  });
+
   it('flags libs/core importing another workspace package', () => {
     const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { x } from '@akasha/jev-client';" });
     expect(violations.length).toBe(1);
@@ -1403,6 +1430,38 @@ describe('no SQL in the core rule', () => {
   });
 });
 
+describe('adapter files make no state transition', () => {
+  const ADAPTER_FILE = 'apps/media-container/src/adapters/planted.ts';
+
+  it('flags an assignment of an enum member to a property in an adapter', () => {
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.status = PreparationStatus.Running;' })).toEqual([
+      { file: ADAPTER_FILE, rule: 'adapter-transition', detail: 'status' },
+    ]);
+  });
+
+  it('allows an assignment of a value, a variable or a call, and a comparison with an enum member', () => {
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.status = next;' })).toEqual([]);
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.count = 1;' })).toEqual([]);
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'state.status = statusOf();' })).toEqual([]);
+    expect(adapterTransitionViolationsOf({ file: ADAPTER_FILE, text: 'if (state.status === PreparationStatus.Idle) run();' })).toEqual([]);
+  });
+
+  it('is limited to adapter source files', () => {
+    expect(
+      adapterTransitionViolationsOf({
+        file: 'apps/media-container/src/preparation-machine.ts',
+        text: 'state.status = PreparationStatus.Running;',
+      }),
+    ).toEqual([]);
+    expect(
+      adapterTransitionViolationsOf({
+        file: 'apps/media-container/src/adapters/planted.test.ts',
+        text: 'state.status = PreparationStatus.Running;',
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe('adapter bodies hold no policy loop', () => {
   const ADAPTER_FILE = 'tools/cli/src/adapters/planted.ts';
 
@@ -2439,6 +2498,71 @@ describe('the allow-list ratchet over the merge base', () => {
 function existsAdr({ adr, adrNames }: { adr: string; adrNames: string[] }): boolean {
   return adrNames.some((name) => name.startsWith(`${adr}-`));
 }
+
+describe('media tool names outside the media adapter', () => {
+  it('flags a media tool name in a tool or app source outside any adapters folder', () => {
+    expect(
+      vendorNameViolationsOf({
+        file: 'tools/cli/src/planted.ts',
+        text: "export const tool = 'ffmpeg';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      vendorNameViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "export const tool = 'pdfinfo';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows a media tool name in an e2e fixture builder', () => {
+    expect(
+      vendorNameViolationsOf({
+        file: 'apps/server/e2e/planted.ts',
+        text: "export const tool = 'ffmpeg';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags a media tool name in a string of a media-preparer business file', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/planted.ts',
+      text: "export const tool = 'ffmpeg';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a media tool flag constant in a media-preparer business file', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/planted.ts',
+      text: "export const FFPROBE_FLAGS = ['-v'];",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a media tool name inside an adapters folder of media-preparer', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/adapters/planted.ts',
+      text: "export const tool = 'pdftoppm';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('allows a media tool name in a media-preparer test file', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/planted.test.ts',
+      text: "const tool = 'pdftotext';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations).toEqual([]);
+  });
+});
 
 describe('vendor names in the core', () => {
   it('flags a registered processor name in an identifier of libs/core', () => {
