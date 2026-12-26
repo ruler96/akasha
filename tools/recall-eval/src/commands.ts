@@ -76,6 +76,7 @@ async function searchCommand({ argv, fileSystem, network }: { argv: string[]; fi
     fetcher: network.fetcher,
     readAnswer: network.readAnswer,
     clock: network.clock,
+    oauthClient: network.oauthClient,
   });
   const report = await runSearchEval({ questions, gold, runner: createSearchRunner({ gateway }), strategies: BUILT_IN_STRATEGIES });
   const directory = resolve(required({ value: values.out }));
@@ -107,6 +108,7 @@ async function traceProxyCommand({
     fetcher: network.fetcher,
     readAnswer: network.readAnswer,
     clock: network.clock,
+    oauthClient: network.oauthClient,
   });
   const handler = createTraceProxy({
     fileSystem,

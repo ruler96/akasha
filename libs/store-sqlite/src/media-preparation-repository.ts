@@ -5,12 +5,13 @@ import {
   MEDIA_RETRY_FAILED_MAX_JOBS,
   type InProgressPreparation,
   type LinkableMedia,
+  type MediaPreparationActivity,
   type MediaPreparationRepository,
   type MediaPreparationRow,
   type PageBatchProgress,
-  type SqlDatabase,
-  type SqlStatement,
 } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 const FAILED_JOB_KEYS_CAPPED = `SELECT source_id, sha256 FROM media_jobs WHERE status = ? ORDER BY updated_at, source_id, sha256 LIMIT ?`;
@@ -110,12 +111,15 @@ function linkedMediaOfSourceStatement({ sourceId }: { sourceId: string }): SqlSt
   return { sql: 'SELECT sha256 AS sha256 FROM source_media WHERE source_id = ?', params: [sourceId] };
 }
 
-function activeMediaPreparationCountStatement(): SqlStatement {
+function activeMediaPreparationCountStatement({ rule }: { rule: MediaPreparationActivity }): SqlStatement {
+  const activityConditions = rule.steps.map((activity) =>
+    activity.requiresUploadedBytes ? '(p.status = ? AND p.uploaded_bytes > 0)' : 'p.status = ?',
+  );
   return {
     sql: `SELECT COUNT(*) AS count FROM media_preparations p
       WHERE EXISTS (SELECT 1 FROM media_jobs j WHERE j.sha256 = p.original_sha256 AND j.status = ?)
-        AND (p.status = ? OR (p.status = ? AND p.uploaded_bytes > 0))`,
-    params: [MediaJobStatus.Pending, MediaPreparationStatus.Running, MediaPreparationStatus.Pending],
+        AND (${activityConditions.join(' OR ')})`,
+    params: [rule.jobStatus, ...rule.steps.map((activity) => activity.status)],
   };
 }
 
@@ -130,8 +134,8 @@ function retryFailedMediaPreparationsStatement({ at }: { at: string }): SqlState
 export function sqlMediaPreparationRepository({ database }: { database: SqlDatabase }): MediaPreparationRepository {
   return {
     preparationOf: ({ sha256 }) => database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256 })),
-    activeCount: async () => {
-      const row = await database.first<{ count: number }>(activeMediaPreparationCountStatement());
+    activeCount: async ({ rule }) => {
+      const row = await database.first<{ count: number }>(activeMediaPreparationCountStatement({ rule }));
       if (row === null) throw new Error(MISSING_COUNT_MESSAGE);
       return row.count;
     },

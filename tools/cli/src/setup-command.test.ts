@@ -1,4 +1,4 @@
-import { oauthClientOf } from '@akasha/client';
+import { cliOauthPortsOf } from './cli-wiring';
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
@@ -14,6 +14,8 @@ import { installPlugin, parseSetupCommandLine, runSetup } from './setup-command'
 import { fakeRandom } from '../test/fakes/fake-random';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
+
+const { oauthClient } = cliOauthPortsOf();
 
 const MARKETPLACE = 'ruler96/akasha';
 
@@ -112,7 +114,7 @@ describe('setup', () => {
       lock: createSerialLock(),
       clock: systemClock.now,
       fetcher: server.fetcher,
-      oauthClient: oauthClientOf(),
+      oauthClient,
       environment: fakeEnvironmentOf({ values: {} }),
       isInteractive: true,
       openBrowser,

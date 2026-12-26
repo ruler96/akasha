@@ -6,10 +6,10 @@ import type {
   EdgeJobRepository,
   EdgeRejection,
   LeasedEdgeJob,
-  SqlDatabase,
   UngroundedClientJob,
 } from '@akasha/core';
 import { sqlWriteOperation } from './unit-of-work';
+import type { SqlDatabase } from './sql-database-port';
 import {
   claimEdgeJobStatement,
   ungroundedClientJobsStatement,
@@ -66,8 +66,8 @@ export function sqlEdgeJobRepository({ database }: { database: SqlDatabase }): E
     defer: ({ id, attempts, lastError, costUsd, at }) => database.run(deferEdgeJobStatement({ id, attempts, lastError, costUsd, at })),
     finish: ({ id, state, attempts, lastError, costUsd, at }) =>
       database.run(finishEdgeJobStatement({ id, state, attempts, lastError, costUsd, at })),
-    ungroundedClientCandidates: ({ identity, limit }) =>
-      database.all<UngroundedClientJob>(ungroundedClientJobsStatement({ identity, limit })),
+    ungroundedClientCandidates: ({ identity, policy, limit }) =>
+      database.all<UngroundedClientJob>(ungroundedClientJobsStatement({ identity, policy, limit })),
     deleteJobOperation: ({ id }) => sqlWriteOperation({ statements: [deleteEdgeJobStatement({ id })] }),
     finishOperation: (finished) => sqlWriteOperation({ statements: [finishEdgeJobStatement(finished)] }),
     countByState: () => database.all<EdgeJobCount>(edgeJobCountsStatement()),

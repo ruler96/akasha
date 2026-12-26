@@ -61,6 +61,7 @@ import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blob
 import { mediaBlobStoreOf } from './adapters/media-blob-store';
 import { mcpRequestHandlerOf } from './adapters/mcp/handler';
 import { chunkEdgeModelsOf, clientEdgePromptFactoryOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
+import { serverRecordDigest } from './adapters/record-digest';
 import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
@@ -71,7 +72,8 @@ import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
 import { type ServerPorts } from './types/server-ports.types';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
-import { systemSourceVerifierOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
+import { sourceVerifierCostsOf, systemSourceVerificationAttemptOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
+import { sourceVerifierOf } from './source-verifier';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
 import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter';
 import { storedJudgmentPolicyMemoryOf } from './adapters/judgment-policy-memory-adapter';
@@ -151,12 +153,15 @@ export function brainDependenciesOf({
   const ownerRelationshipReview = storedOwnerRelationshipReviewOf({ storage });
   const ownerIgnoredChunkKinds = storedOwnerIgnoredChunkKindsOf({ storage });
   const sourceVerifier = withSpendCap({
-    verifier: systemSourceVerifierOf({
-      key: verifierKeyOf({ value: environment.verifierApiKey() }),
-      urlOf: () => environment.verifierSystemUrl(),
-      clock: systemClock,
+    verifier: sourceVerifierOf({
+      attempt: systemSourceVerificationAttemptOf({
+        key: verifierKeyOf({ value: environment.verifierApiKey() }),
+        urlOf: () => environment.verifierSystemUrl(),
+        clock: systemClock,
+        recordPaidCall: paidCallRecorderOf({ ledger, provider: verifierSpendProviderOf(), clock: systemClock, ownerTimeZone }),
+      }),
       pause: systemPause,
-      recordPaidCall: paidCallRecorderOf({ ledger, provider: verifierSpendProviderOf(), clock: systemClock, ownerTimeZone }),
+      costs: sourceVerifierCostsOf(),
     }),
     spend: {
       ledger,
@@ -177,6 +182,7 @@ export function brainDependenciesOf({
     clock: systemClock,
     exposeSqlErrorCause,
     random: systemRandom(),
+    digest: serverRecordDigest,
     pause: systemPause,
     sourceVerifier,
     sourceEmbedder: withEmbeddingSpendCap({ embedder: embedderOf({ ai: env.AI }), spend: embeddingSpend }),
@@ -247,9 +253,8 @@ export class BrainStore extends DurableBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
     const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
     super(state, env, {
-      exposeSqlErrorCause,
-      brainOf: ({ runtime, database }) =>
-        new BrainCore({ runtime, database, dependencies: brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause }) }),
+      brainOf: ({ runtime }) =>
+        new BrainCore({ runtime, dependencies: brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause }) }),
     });
   }
 }
@@ -269,6 +274,7 @@ export default {
       clock: systemClock,
       random: systemRandom(),
       timingSafeComparer: systemTimingSafeComparer(),
+      digest: serverRecordDigest,
       oauthServerOf: (input) => oauthServerOf({ env, ...input }),
     }).catch((error: unknown) => unavailableResponseOf({ error }));
     return withHardenedHeaders({ response });

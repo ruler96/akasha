@@ -4,7 +4,7 @@ import { createProcessSessionLog } from './adapters/session-log-adapter';
 import { systemClock, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
-import { runCommand } from '@akasha/media-preparer';
+import { localPreparerOf, runCommand } from '@akasha/media-preparer';
 import { verifyCostEstimatorOf } from './adapters/verifier-cost-adapter';
 import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
@@ -18,7 +18,7 @@ import {
   nodePauseOf,
   nodeRetryAdapters,
 } from './adapters/node-adapters';
-import { oauthClientOf, providerFetcherOf } from '@akasha/client';
+import { MEDIA_TRANSFER_TIMEOUT, oauthClientOf, providerFetcherOf, RATE_LIMIT_BACKOFF } from '@akasha/client';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dispatchCommand } from './command-dispatch';
 import type { CommandDependencies } from './types/command-dispatch.types';
@@ -26,7 +26,8 @@ import { failureOutputOf } from './command-failure';
 import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
 
-const connectBrain: BrainConnector = brainConnectionOf;
+const connectBrain: BrainConnector = ({ session, fetcher }) =>
+  brainConnectionOf({ session, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT });
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
@@ -43,7 +44,7 @@ const keychain = createKeychain({
 
 const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
 const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
-const newProviderFetcher = () => providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() });
+const newProviderFetcher = () => providerFetcherOf({ ...nodeRetryAdapters(), backoff: RATE_LIMIT_BACKOFF, fetcher: nodeFetcher() });
 const oauthClient = oauthClientOf();
 
 const dependencies: CommandDependencies = {
@@ -57,6 +58,7 @@ const dependencies: CommandDependencies = {
   lock: processLock,
   attempts: processSessionLog,
   newProviderFetcher,
+  newLocalPreparer: ({ prefersSips }) => localPreparerOf({ run: runCommand, prefersSips }),
   oauthClient,
   digest: recordDigest,
   startCallback: startCallbackServer,

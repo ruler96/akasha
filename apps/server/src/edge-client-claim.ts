@@ -12,17 +12,17 @@ import {
   type OwnerEdgeCeiling,
   type SubmissionWindow,
   type VerificationLanguage,
+  type RecordDigestPort,
 } from '@akasha/core';
 import { isJobTextCurrentOf } from './chunk-edge-runner';
 import { type ChunkEdgeSourceReader } from './types/chunk-edge-runner.types';
 import { EDGE_SOURCE_MISSING_ERROR } from './constants';
-import { sha256Hex } from './sha256-hex';
 import type { ClaimedEdgeJob, ClientEdgePromptOf } from './types/edge-client-claim.types';
 
-export async function submissionWindowsOf({ text }: { text: string }): Promise<SubmissionWindow[]> {
+export async function submissionWindowsOf({ text, digest }: { text: string; digest: RecordDigestPort }): Promise<SubmissionWindow[]> {
   const windows = textWindowsOf({ text: redactedTextOf({ text }) });
   return Promise.all(
-    windows.map(async (window, windowIndex) => ({ windowIndex, window, windowSha256: await sha256Hex({ text: window }) })),
+    windows.map(async (window, windowIndex) => ({ windowIndex, window, windowSha256: await digest.digestOf({ text: window }) })),
   );
 }
 
@@ -52,6 +52,7 @@ async function claimedJobOf({
   sources,
   at,
   clientPromptOf,
+  digest,
 }: {
   job: LeasedEdgeJob;
   language: VerificationLanguage;
@@ -61,6 +62,7 @@ async function claimedJobOf({
   sources: ChunkEdgeSourceReader;
   at: string;
   clientPromptOf: ClientEdgePromptOf;
+  digest: RecordDigestPort;
 }): Promise<ClaimedEdgeJob | null> {
   const running = nextEdgeJobStateOf({ state: EdgeJobState.Running, event: EdgeJobEvent.Exhaust });
   const source = await sources.readSource({ sourceId: job.sourceId });
@@ -73,7 +75,7 @@ async function claimedJobOf({
       at,
     });
   const isEligible = isEligibleForChunkJudgment({ text: source.text, sensitivity: source.sensitivity, ceiling });
-  if (!isEligible || !(await isJobTextCurrentOf({ edgeJobs, job, source })))
+  if (!isEligible || !(await isJobTextCurrentOf({ edgeJobs, job, source, digest })))
     return finishJobOf({
       edgeJobs,
       job,
@@ -81,7 +83,7 @@ async function claimedJobOf({
       lastError: null,
       at,
     });
-  const windows = await submissionWindowsOf({ text: source.text });
+  const windows = await submissionWindowsOf({ text: source.text, digest });
   return {
     jobId: job.id,
     leaseId: job.leaseId,
@@ -103,6 +105,7 @@ export async function claimEdgeJobsOf({
   sources,
   ownerEdgeCeiling,
   clientPromptOf,
+  digest,
 }: {
   limit: number;
   leaseId: string;
@@ -113,11 +116,12 @@ export async function claimEdgeJobsOf({
   sources: ChunkEdgeSourceReader;
   ownerEdgeCeiling: OwnerEdgeCeiling;
   clientPromptOf: ClientEdgePromptOf;
+  digest: RecordDigestPort;
 }): Promise<ClaimedEdgeJob[]> {
   const leasedJobs = await edgeJobs.leaseDue({ limit, leaseId, at });
   const ceiling = await ownerEdgeCeiling.current();
   const claimed = await Promise.all(
-    leasedJobs.map((job) => claimedJobOf({ job, language, ignoredKinds, ceiling, edgeJobs, sources, at, clientPromptOf })),
+    leasedJobs.map((job) => claimedJobOf({ job, language, ignoredKinds, ceiling, edgeJobs, sources, at, clientPromptOf, digest })),
   );
   return claimed.flatMap((job) => (job === null ? [] : [job]));
 }

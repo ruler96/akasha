@@ -1,14 +1,7 @@
-import {
-  DATABASE_FALSE,
-  DATABASE_TRUE,
-  type BoxRecord,
-  type BoxRepository,
-  type NewBox,
-  type SqlDatabase,
-  type SqlStatement,
-  type BoxScope,
-} from '@akasha/core';
+import { DATABASE_FALSE, DATABASE_TRUE, type BoxRecord, type BoxRepository, type NewBox, type BoxScope } from '@akasha/core';
 import { boxVisibilitySql } from './box-scope-sql';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import { auditStatement } from './audit-statements';
 
 const BOX_COLUMNS = `b.id AS id, b.slug AS slug, b.name AS name, b.description AS description, b.domain AS domain,

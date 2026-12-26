@@ -17,12 +17,10 @@ export type ServerStores = {
     grantId,
     origin,
     clock,
-    random,
   }: {
     ownerId: string;
     grantId: string;
     origin: string;
     clock: Clock;
-    random: Random;
   }) => ConnectionCapabilityPort;
 };
