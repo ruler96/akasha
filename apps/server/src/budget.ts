@@ -1,4 +1,4 @@
-type Budget<Item> = { kept: Item[]; used: number };
+import type { Budget } from './types/budget.types';
 
 export function withinBudget<Item>({ items, budget }: { items: Item[]; budget: number }): Budget<Item> {
   return items.reduce<Budget<Item>>(
