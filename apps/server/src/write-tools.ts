@@ -49,6 +49,7 @@ type WriteToolsContext = Pick<
   | 'mediaJobRepository'
   | 'ownerEdgeCeiling'
   | 'random'
+  | 'digest'
   | 'roleReadModel'
   | 'scheduleMediaExtraction'
   | 'scheduleSourceVectors'

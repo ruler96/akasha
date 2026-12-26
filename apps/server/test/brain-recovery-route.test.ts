@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { testEnvironment } from './adapters/test-worker';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -104,6 +105,7 @@ async function callRoute({
   events?: RecoveryEvents;
 }): Promise<Response> {
   return handleBrainRecoveryOperator({
+    digest: fakeRecordDigest,
     request: recoveryRequest({ body, token }),
     ports: fakePortsOf({ calls, behaviour, events, operatorToken: OPERATOR_TOKEN }),
     clock: systemClock,
@@ -143,6 +145,7 @@ describe('brain recovery route, authentication', () => {
     const owner = await createOwner();
     const calls = freshCalls();
     const response = await handleBrainRecoveryOperator({
+      digest: fakeRecordDigest,
       request: recoveryRequest({ body: bookmarkBody({ owner }) }),
       ports: fakePortsOf({
         calls,
@@ -385,6 +388,7 @@ describe('brain recovery route, restore', () => {
   it('takes a real bookmark from the brain object of the owner', async () => {
     const owner = await createOwner();
     const response = await handleBrainRecoveryOperator({
+      digest: fakeRecordDigest,
       request: recoveryRequest({ body: bookmarkBody({ owner }) }),
       ports: { ...serverPortsOf({ env: testEnvironment }), operatorToken: OPERATOR_TOKEN },
       clock: systemClock,

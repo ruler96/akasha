@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { systemClock } from '@akasha/core';
 import { serverPortsOf } from '../src/index';
 import { testEnvironment, testWorker } from './adapters/test-worker';
@@ -7,6 +8,7 @@ import { OPERATOR_ROUTE } from '../src/constants';
 import { HttpMethod, HttpStatus, OwnerDeletionMode, OwnerDeletionRefusal } from '../src/enums';
 import { handleOwnerDeletionOperator } from '../src/operator-route';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
+import { testPortsOf } from './test-ports';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
 const OPERATOR_TOKEN = 'test-operator-token';
@@ -31,14 +33,14 @@ async function suspendedOwner(): Promise<TestOwner> {
 }
 
 async function ownerExists({ ownerId }: { ownerId: string }): Promise<boolean> {
-  const row = await testEnvironment.DIRECTORY.prepare('SELECT id FROM owners WHERE id = ?').bind(ownerId).first();
-  return row !== null;
+  return testPortsOf().directoryInspection.ownerExists({ ownerId });
 }
 
 describe('operator route', () => {
   it('answers 404 to every request when no operator token is configured', async () => {
     const owner = await suspendedOwner();
     const response = await handleOwnerDeletionOperator({
+      digest: fakeRecordDigest,
       timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
       request: operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Plan, confirmation: DISPLAY_NAME } }),
@@ -51,6 +53,7 @@ describe('operator route', () => {
   it('answers 404 when the configured operator token is empty, even to an empty bearer', async () => {
     const owner = await suspendedOwner();
     const response = await handleOwnerDeletionOperator({
+      digest: fakeRecordDigest,
       timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
       request: new Request(ROUTE_URL, {
