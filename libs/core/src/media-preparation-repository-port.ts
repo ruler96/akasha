@@ -2,10 +2,11 @@ import type { LinkableMedia } from './types/media-job.types';
 import type { MediaPreparationStatus } from './media-preparation';
 import type { InProgressPreparation, MediaPreparationRow, PageBatchProgress } from './types/media-preparation-statements.types';
 import type { WriteOperation } from './types/unit-of-work.types';
+import type { MediaPreparationActivity } from './types/graph-state-rules.types';
 
 export type MediaPreparationRepository = {
   preparationOf({ sha256 }: { sha256: string }): Promise<MediaPreparationRow | null>;
-  activeCount(): Promise<number>;
+  activeCount({ rule }: { rule: MediaPreparationActivity }): Promise<number>;
   linkedMediaOfSource({ sourceId }: { sourceId: string }): Promise<string[]>;
   sourcesLinkingMedia({ sha256 }: { sha256: string }): Promise<string[]>;
   renditionsOf({ originalSha256 }: { originalSha256: string }): Promise<LinkableMedia[]>;

@@ -11,6 +11,7 @@ import {
   RelationKind,
   Sensitivity,
   type SqlStatement,
+  activeEdgeStatusesOf,
 } from '@akasha/core';
 import { insertChunkJudgmentStatement } from '../src/chunk-judgment-statements';
 import { insertEdgeStatement, intakeStatements } from '../src/graph-statements';
@@ -92,6 +93,7 @@ async function careerNeighborNames(): Promise<string[]> {
     limit: LIMIT,
     boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }) }),
     ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    activeEdgeStatuses: activeEdgeStatusesOf(),
   });
   return rows.map((row) => row.fromName);
 }
