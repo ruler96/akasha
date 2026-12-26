@@ -1,4 +1,4 @@
-import { type Clock, type Random } from '@akasha/core';
+import { type Clock } from '@akasha/core';
 import { type ConnectionSelectionStore } from './connection-selection.types';
 
 export type ConnectionContext = {
@@ -7,5 +7,4 @@ export type ConnectionContext = {
   connectionSelections: ConnectionSelectionStore;
   origin: string;
   clock: Clock;
-  random: Random;
 };

@@ -1,5 +1,5 @@
 import { testEnvironment } from './adapters/test-worker';
-import { serverStoresOf } from '../src/adapters/server-stores';
+import { testPortsOf } from './test-ports';
 import {
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
@@ -32,11 +32,10 @@ export async function callToolWithGrant({
     headers: PROTOCOL_HEADERS,
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
   });
-  const connection = serverStoresOf({ env: testEnvironment }).connectionCapabilityOf({
+  const connection = testPortsOf().server.connectionCapabilityOf({
     ownerId: owner.ownerId,
     grantId: crypto.randomUUID(),
     origin: new URL(testEnvironment.PUBLIC_ORIGIN).origin,
-    random: testRandom,
     clock: systemClock,
   });
   const grant = { role, clientId: GRANT_CLIENT_ID, allowedBoxes, isSetupNeeded: false };
