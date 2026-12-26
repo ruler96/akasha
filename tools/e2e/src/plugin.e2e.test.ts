@@ -1,11 +1,12 @@
-import { execFileSync } from 'node:child_process';
 import { access, constants, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DIRECTORY_PREFIX, MARKETPLACE_DIRECTORY, PLUGIN_DIRECTORY } from './constants';
 import { isClaudeAvailable, validate } from './plugin';
 
+const processSpawner = nodeProcessSpawnerOf();
 const SKILLS_DIRECTORY = 'skills';
 const SKILL_FILE = 'SKILL.md';
 const FRONTMATTER_PATTERN = /^---\nname: (\S+)\ndescription: .+\n---\n/;
@@ -55,7 +56,7 @@ describe('the Claude Code plugin files', () => {
   });
 
   it('prints the session start context that sends the agent to the brief tool', () => {
-    const output = execFileSync(join(PLUGIN_DIRECTORY, 'hooks', 'session-start.sh'), { encoding: 'utf8' });
+    const { stdout: output } = processSpawner.executeSync({ program: join(PLUGIN_DIRECTORY, 'hooks', 'session-start.sh'), args: [] });
     const { hookSpecificOutput } = JSON.parse(output) as HookOutput;
     expect(hookSpecificOutput.hookEventName).toBe(SESSION_START_EVENT);
     expect(hookSpecificOutput.additionalContext).toContain(BRIEF_TOOL);

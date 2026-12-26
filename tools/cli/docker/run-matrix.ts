@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
 import { nodeFetcher, nodePauseOf } from '../src/adapters/node-adapters';
-import { nodeProcessSpawnerOf } from '../src/adapters/process-spawner-adapter';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import { observabilityOf } from '../src/adapters/observability-adapter';
 import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';

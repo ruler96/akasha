@@ -1,8 +1,10 @@
-import { execFileSync } from 'node:child_process';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { ManifestEntry } from './types/media-fixtures.types';
+
+const processSpawner = nodeProcessSpawnerOf();
 
 const MANIFEST_FILE_NAME = 'manifest.json';
 const SPEECH_VOICE = 'Luciana';
@@ -37,12 +39,13 @@ enum FixtureMime {
 }
 
 function run({ program, args, cwd }: { program: string; args: string[]; cwd: string }): void {
-  execFileSync(program, args, { cwd, stdio: ['ignore', 'ignore', 'inherit'] });
+  processSpawner.executeSync({ program, args, cwd });
 }
 
 function durationSecondsOf({ path }: { path: string }): number {
-  const text = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path], {
-    encoding: 'utf8',
+  const { stdout: text } = processSpawner.executeSync({
+    program: 'ffprobe',
+    args: ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path],
   });
   return Number(text.trim());
 }

@@ -1,10 +1,9 @@
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { promisify } from 'node:util';
 import {
   AgentRole,
   Domain,
@@ -18,6 +17,7 @@ import {
   Tool,
   type SearchOutcome,
 } from '@akasha/core';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
 import type { ScenarioPorts, Fixture, MediaFixture, Toolbox, FileReport, IntakeContract } from './types/scenarios.types';
@@ -25,7 +25,7 @@ import type { ManifestEntry } from './types/media-fixtures.types';
 import type { TotalityEntry } from './types/totality-fixtures.types';
 
 const pauseSignal = new AbortController().signal;
-const execute = promisify(execFile);
+const processSpawner = nodeProcessSpawnerOf();
 
 const SERVER_DIRECTORY = resolve(import.meta.dirname, '..');
 const E2E_DIRECTORY = import.meta.dirname;
@@ -126,7 +126,7 @@ async function readPart({ path, from, length }: { path: string; from: number; le
 }
 
 async function processRows(): Promise<{ pid: number; parent: number; rss: number; command: string }[]> {
-  const { stdout } = await execute('ps', ['-A', '-o', 'pid=,ppid=,rss=,comm=']);
+  const { stdout } = await processSpawner.execute({ program: 'ps', args: ['-A', '-o', 'pid=,ppid=,rss=,comm='] });
   return stdout
     .split('\n')
     .map((line) => line.trim().split(/\s+/))
@@ -150,13 +150,16 @@ async function workerMebibytes({ rootPid }: { rootPid: number }): Promise<number
 }
 
 async function runningContainers(): Promise<string[]> {
-  const { stdout } = await execute('docker', ['ps', '--format', '{{.ID}}']);
+  const { stdout } = await processSpawner.execute({ program: 'docker', args: ['ps', '--format', '{{.ID}}'] });
   return stdout.split('\n').filter((identifier) => identifier !== '');
 }
 
 async function containerMebibytes({ identifiers }: { identifiers: string[] }): Promise<number> {
   if (identifiers.length === 0) return 0;
-  const { stdout } = await execute('docker', ['stats', '--no-stream', '--format', '{{.MemUsage}}', ...identifiers]);
+  const { stdout } = await processSpawner.execute({
+    program: 'docker',
+    args: ['stats', '--no-stream', '--format', '{{.MemUsage}}', ...identifiers],
+  });
   const usages = stdout
     .split('\n')
     .filter((line) => line !== '')
@@ -229,9 +232,9 @@ async function issueToken({
   ports: ScenarioPorts;
   stateDirectory: string;
 }): Promise<{ accessToken: string; ownerId: string }> {
-  const { stdout } = await execute(
-    'pnpm',
-    [
+  const { stdout } = await processSpawner.execute({
+    program: 'pnpm',
+    args: [
       'exec',
       'tsx',
       join(SERVER_DIRECTORY, 'scripts', 'token-local.ts'),
@@ -241,8 +244,8 @@ async function issueToken({
       '--persist-to',
       stateDirectory,
     ],
-    { cwd: SERVER_DIRECTORY },
-  );
+    cwd: SERVER_DIRECTORY,
+  });
   const issued = JSON.parse(stdout) as { access_token: string; ownerId: string };
   return { accessToken: issued.access_token, ownerId: issued.ownerId };
 }
@@ -725,10 +728,10 @@ export async function main({ ports }: { ports: ScenarioPorts }): Promise<void> {
   const directory = resolve(flagValue({ flag: FIXTURES_FLAG }));
   const stateDirectory = await mkdtemp(join(tmpdir(), STATE_PREFIX));
   const fixtures = await loadFixtures({ directory });
-  await execute('pnpm', ['--filter', '@akasha/media-container', 'build'], { cwd: REPOSITORY_DIRECTORY });
-  await execute(
-    'pnpm',
-    [
+  await processSpawner.execute({ program: 'pnpm', args: ['--filter', '@akasha/media-container', 'build'], cwd: REPOSITORY_DIRECTORY });
+  await processSpawner.execute({
+    program: 'pnpm',
+    args: [
       'exec',
       'wrangler',
       'd1',
@@ -741,8 +744,8 @@ export async function main({ ports }: { ports: ScenarioPorts }): Promise<void> {
       '--persist-to',
       stateDirectory,
     ],
-    { cwd: SERVER_DIRECTORY },
-  );
+    cwd: SERVER_DIRECTORY,
+  });
   const baselineContainers = await runningContainers();
   const server = startServer({ ports, stateDirectory });
   try {

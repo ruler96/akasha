@@ -1,10 +1,11 @@
-import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { MediaType } from '@akasha/core';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import type { TotalityEntry } from './types/totality-fixtures.types';
 
 const MEBIBYTE = 1024 * 1024;
+const processSpawner = nodeProcessSpawnerOf();
 const MARKER = 'EXTRATO DE TESTE';
 const MANIFEST_FILE_NAME = 'totality-manifest.json';
 const LARGE_CSV_BYTES = 21 * MEBIBYTE;
@@ -26,7 +27,7 @@ const COLORS_GIF_SECONDS = 1;
 const AAC_SECONDS = 20;
 
 function run({ directory, program, args }: { directory: string; program: string; args: string[] }): void {
-  execFileSync(program, args, { cwd: directory, stdio: 'ignore' });
+  processSpawner.executeSync({ program, args, cwd: directory });
 }
 
 function textPdfOf({ line }: { line: string }): string {

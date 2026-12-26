@@ -4,7 +4,7 @@ import { ScenarioGroup, ToolState } from '../src/scenario-groups';
 import type { CheckResult } from '../src/types/scenario-groups.types';
 import { requiredVariable, scenariosOf } from './scenario-checks';
 import { ffmpegFixtureEncoderOf } from '../src/adapters/ffmpeg-fixture-encoder-adapter';
-import { nodeProcessSpawnerOf } from '../src/adapters/process-spawner-adapter';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import type { ScenarioContext } from '../src/types/scenario-checks.types';
 
 const environment = nodeEnvironmentOf();

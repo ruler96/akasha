@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@akasha/core": "workspace:*",
-    "@akasha/media-preparer": "workspace:*"
+    "@akasha/media-preparer": "workspace:*",
+    "@akasha/process-adapters": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

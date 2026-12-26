@@ -1,5 +1,5 @@
 import type { CliResult } from './types/cli.types';
-import { spawn, spawnSync } from 'node:child_process';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import type { Page } from 'playwright-core';
 import { signInWithRole } from './browser';
 import {
@@ -15,6 +15,7 @@ import {
 const KEYCHAIN_ITEM_NOT_FOUND_STATUS = 44;
 const ADDRESS_PATTERN = /Opening (\S+)/;
 const ADDRESS_CAPTURE_INDEX = 1;
+const processSpawner = nodeProcessSpawnerOf();
 
 function cliEnvironment({ keychainService }: { keychainService: string }): NodeJS.ProcessEnv {
   const { AKASHA_TOKEN: ignoredToken, ...inherited } = process.env;
@@ -26,23 +27,24 @@ export function newKeychainService(): string {
 }
 
 export function hasKeychainItem({ keychainService }: { keychainService: string }): boolean {
-  const { status } = spawnSync(SECURITY_PROGRAM, ['find-generic-password', '-s', keychainService], { stdio: 'ignore' });
+  const { status } = processSpawner.runSync({ program: SECURITY_PROGRAM, args: ['find-generic-password', '-s', keychainService] });
   return status !== KEYCHAIN_ITEM_NOT_FOUND_STATUS;
 }
 
 export function readKeychainSecret({ keychainService }: { keychainService: string }): string {
-  const { stdout } = spawnSync(SECURITY_PROGRAM, ['find-generic-password', '-s', keychainService, '-w'], { encoding: 'utf8' });
+  const { stdout } = processSpawner.runSync({ program: SECURITY_PROGRAM, args: ['find-generic-password', '-s', keychainService, '-w'] });
   return stdout.trim();
 }
 
 export function deleteKeychainItems({ keychainService }: { keychainService: string }): void {
-  spawnSync(SECURITY_PROGRAM, ['delete-generic-password', '-s', keychainService], { stdio: 'ignore' });
+  processSpawner.runSync({ program: SECURITY_PROGRAM, args: ['delete-generic-password', '-s', keychainService] });
 }
 
 export function runCli({ args, keychainService }: { args: string[]; keychainService: string }): CliResult {
-  const { status, stdout, stderr } = spawnSync(TSX_BINARY, [CLI_ENTRY, ...args], {
+  const { status, stdout, stderr } = processSpawner.runSync({
+    program: TSX_BINARY,
+    args: [CLI_ENTRY, ...args],
     env: cliEnvironment({ keychainService }),
-    encoding: 'utf8',
   });
   return { status: status === null ? 1 : status, output: `${stdout}${stderr}` };
 }
@@ -56,9 +58,10 @@ export async function loginWithCli({
   keychainService: string;
   role: string;
 }): Promise<CliResult> {
-  const child = spawn(TSX_BINARY, [CLI_ENTRY, 'login', '--url', SERVER_ORIGIN], {
+  const child = processSpawner.start({
+    program: TSX_BINARY,
+    args: [CLI_ENTRY, 'login', '--url', SERVER_ORIGIN],
     env: cliEnvironment({ keychainService }),
-    stdio: ['ignore', 'pipe', 'pipe'],
   });
   const output: string[] = [];
   const finished = new Promise<number>((resolve) => child.on('close', (status) => resolve(status === null ? 1 : status)));

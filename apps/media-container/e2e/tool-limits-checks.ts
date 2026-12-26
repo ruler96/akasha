@@ -1,12 +1,11 @@
-import { execFile } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { MEDIA_MAX_BYTES } from '@akasha/core';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import { clockOf, httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import {
   AUDIO_WAV_MIME,
   CONTAINER_PORT,
@@ -42,7 +41,7 @@ const clock = clockOf();
 
 const httpFetch = httpFetchOf();
 const pause = pauseOf();
-const execute = promisify(execFile);
+const processSpawner = nodeProcessSpawnerOf();
 const EXPECTED_MIME_PNG = 'image/png';
 const EXPECTED_MIME_JPEG = 'image/jpeg';
 const PDF_PAGE_COUNT = 3;
@@ -54,34 +53,39 @@ const PROBE_CONTAINER_NAME_PREFIX = 'akasha-tool-limits';
 
 async function generateFixtures(directory: string): Promise<void> {
   const video = join(directory, FixtureName.Video);
-  await execute('ffmpeg', [
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-y',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc=size=160x120:rate=5',
-    '-t',
-    '90',
-    '-c:v',
-    'libx264',
-    '-g',
-    '10',
-    '-pix_fmt',
-    'yuv420p',
-    video,
-  ]);
+  await processSpawner.execute({
+    program: 'ffmpeg',
+    args: [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=size=160x120:rate=5',
+      '-t',
+      '90',
+      '-c:v',
+      'libx264',
+      '-g',
+      '10',
+      '-pix_fmt',
+      'yuv420p',
+      video,
+    ],
+  });
   const original = await readFile(video);
   const corrupted = Buffer.from(original);
   const start = Math.floor(original.length * CORRUPT_VIDEO_TIMES_FRACTION);
   corrupted.fill(CORRUPT_FILL_BYTE, start, start + CORRUPT_VIDEO_BYTES);
   await writeFile(join(directory, FixtureName.CorruptVideo), corrupted);
   const pages = PAGE_COLORS.map((color, index) => ({ color, path: join(directory, `page-${index + 1}.png`) }));
-  await Promise.all(pages.map(({ color, path }) => execute('magick', ['-size', PAGE_SIZE, `xc:${color}`, path])));
+  await Promise.all(
+    pages.map(({ color, path }) => processSpawner.execute({ program: 'magick', args: ['-size', PAGE_SIZE, `xc:${color}`, path] })),
+  );
   const pdf = join(directory, FixtureName.Pdf);
-  await execute('magick', [...pages.map(({ path }) => path), pdf]);
+  await processSpawner.execute({ program: 'magick', args: [...pages.map(({ path }) => path), pdf] });
   const document = await readFile(pdf);
   const first = document.indexOf(PAGE_CONTENT_MARKER);
   const second = document.indexOf(PAGE_CONTENT_MARKER, first + PAGE_CONTENT_MARKER.length);
@@ -93,19 +97,24 @@ async function generateFixtures(directory: string): Promise<void> {
 }
 
 async function buildImage(): Promise<void> {
-  await execute('pnpm', ['run', 'build']);
-  await execute('pnpm', [
-    'exec',
-    'esbuild',
-    'e2e/tool-limits-probe.ts',
-    '--bundle',
-    '--platform=node',
-    '--format=esm',
-    '--target=node24',
-    '--outfile=dist/tool-limits-probe.mjs',
-  ]);
-  await execute('docker', ['build', '--build-arg', `PLATFORM=${nativePlatform()}`, '-t', IMAGE_TAG, '-f', 'Dockerfile', '.'], {
-    maxBuffer: 64 * 1024 * 1024,
+  await processSpawner.execute({ program: 'pnpm', args: ['run', 'build'] });
+  await processSpawner.execute({
+    program: 'pnpm',
+    args: [
+      'exec',
+      'esbuild',
+      'e2e/tool-limits-probe.ts',
+      '--bundle',
+      '--platform=node',
+      '--format=esm',
+      '--target=node24',
+      '--outfile=dist/tool-limits-probe.mjs',
+    ],
+  });
+  await processSpawner.execute({
+    program: 'docker',
+    args: ['build', '--build-arg', `PLATFORM=${nativePlatform()}`, '-t', IMAGE_TAG, '-f', 'Dockerfile', '.'],
+    maxBufferBytes: 64 * 1024 * 1024,
   });
 }
 
@@ -114,9 +123,9 @@ function nativePlatform(): string {
 }
 
 async function runProbe({ directory }: { directory: string }): Promise<ProbeResults> {
-  const { stdout } = await execute(
-    'docker',
-    [
+  const { stdout } = await processSpawner.execute({
+    program: 'docker',
+    args: [
       'run',
       '--rm',
       '--name',
@@ -130,8 +139,8 @@ async function runProbe({ directory }: { directory: string }): Promise<ProbeResu
       IMAGE_TAG,
       PROBE_BUNDLE_PATH_IN_CONTAINER,
     ],
-    { maxBuffer: 16 * 1024 * 1024 },
-  );
+    maxBufferBytes: 16 * 1024 * 1024,
+  });
   const lastLine = stdout.trim().split('\n').at(PROBE_LAST_LINE_INDEX);
   if (lastLine === undefined) throw new Error('the probe printed nothing');
   return JSON.parse(lastLine) as ProbeResults;
@@ -183,7 +192,10 @@ async function waitForStatus({ url }: { url: string }): Promise<void> {
 }
 
 async function uploadPastCapStatusOf({ directory }: { directory: string }): Promise<number> {
-  await execute('docker', ['run', '-d', '--name', UPLOAD_CONTAINER_NAME, '-p', `${UPLOAD_HOST_PORT}:${CONTAINER_PORT}`, IMAGE_TAG]);
+  await processSpawner.execute({
+    program: 'docker',
+    args: ['run', '-d', '--name', UPLOAD_CONTAINER_NAME, '-p', `${UPLOAD_HOST_PORT}:${CONTAINER_PORT}`, IMAGE_TAG],
+  });
   try {
     const url = `http://127.0.0.1:${UPLOAD_HOST_PORT}`;
     await waitForStatus({ url });
@@ -191,23 +203,26 @@ async function uploadPastCapStatusOf({ directory }: { directory: string }): Prom
     const response = await httpFetch(`${url}/input?offset=0&mime=${UPLOAD_MIME}`, { method: 'PUT', body: oversized });
     return response.status;
   } finally {
-    await execute('docker', ['rm', '-f', UPLOAD_CONTAINER_NAME]);
+    await processSpawner.execute({ program: 'docker', args: ['rm', '-f', UPLOAD_CONTAINER_NAME] });
   }
 }
 
 async function withUploadContainer<Result>(action: (url: string) => Promise<Result>): Promise<Result> {
-  await execute('docker', ['run', '-d', '--name', UPLOAD_CONTAINER_NAME, '-p', `${UPLOAD_HOST_PORT}:${CONTAINER_PORT}`, IMAGE_TAG]);
+  await processSpawner.execute({
+    program: 'docker',
+    args: ['run', '-d', '--name', UPLOAD_CONTAINER_NAME, '-p', `${UPLOAD_HOST_PORT}:${CONTAINER_PORT}`, IMAGE_TAG],
+  });
   try {
     const url = `http://127.0.0.1:${UPLOAD_HOST_PORT}`;
     await waitForStatus({ url });
     return await action(url);
   } finally {
-    await execute('docker', ['rm', '-f', UPLOAD_CONTAINER_NAME]);
+    await processSpawner.execute({ program: 'docker', args: ['rm', '-f', UPLOAD_CONTAINER_NAME] });
   }
 }
 
 async function toolProcessesOf(): Promise<string[]> {
-  const { stdout } = await execute('docker', ['top', UPLOAD_CONTAINER_NAME]);
+  const { stdout } = await processSpawner.execute({ program: 'docker', args: ['top', UPLOAD_CONTAINER_NAME] });
   return stdout.split('\n').filter((line) => line.includes(TOOL_PROCESS_NAME));
 }
 
@@ -266,21 +281,24 @@ async function stoppedPartResumeStatusOf(): Promise<number> {
 export async function runToolLimits(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'akasha-tool-limits-'));
   await generateFixtures(directory);
-  await execute('ffmpeg', [
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-y',
-    '-f',
-    'lavfi',
-    '-i',
-    `sine=f=440:d=${LONG_AUDIO_SECONDS}`,
-    '-ac',
-    '1',
-    '-ar',
-    '16000',
-    join(directory, FixtureName.LongAudio),
-  ]);
+  await processSpawner.execute({
+    program: 'ffmpeg',
+    args: [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=f=440:d=${LONG_AUDIO_SECONDS}`,
+      '-ac',
+      '1',
+      '-ar',
+      '16000',
+      join(directory, FixtureName.LongAudio),
+    ],
+  });
   await buildImage();
   const checks = checksOf(await runProbe({ directory }));
   const toolsLeft = await deletedPreparationStopsToolOf({ directory });

@@ -1,10 +1,9 @@
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import { PreparationStatus } from '../src/constants';
 import { clockOf, environmentOf, httpFetchOf, pauseOf } from './adapters/node-adapters';
-import { execFile } from 'node:child_process';
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import {
   CONTAINER_NAME_PREFIX,
   CONTAINER_PORT,
@@ -31,7 +30,7 @@ const clock = clockOf();
 const httpFetch = httpFetchOf();
 const environment = environmentOf();
 const pause = pauseOf();
-const execute = promisify(execFile);
+const processSpawner = nodeProcessSpawnerOf();
 
 type Expectation = (renditions: ReportedRendition[]) => string[];
 
@@ -79,13 +78,15 @@ async function waitUntil<T>({ read, isReady }: { read: () => Promise<T>; isReady
 async function buildImage(): Promise<void> {
   const requestedPlatform = environment.valueOf({ name: 'E2E_PLATFORM' });
   const platform = requestedPlatform === null ? nativePlatform() : requestedPlatform;
-  await execute('docker', ['build', '--build-arg', `PLATFORM=${platform}`, '-t', IMAGE_TAG, '-f', 'Dockerfile', '.'], {
-    maxBuffer: 64 * MEBIBYTE,
+  await processSpawner.execute({
+    program: 'docker',
+    args: ['build', '--build-arg', `PLATFORM=${platform}`, '-t', IMAGE_TAG, '-f', 'Dockerfile', '.'],
+    maxBufferBytes: 64 * MEBIBYTE,
   });
 }
 
 async function startContainer({ name, port }: { name: string; port: number }): Promise<string> {
-  await execute('docker', ['run', '-d', '--name', name, '-p', `${port}:${CONTAINER_PORT}`, IMAGE_TAG]);
+  await processSpawner.execute({ program: 'docker', args: ['run', '-d', '--name', name, '-p', `${port}:${CONTAINER_PORT}`, IMAGE_TAG] });
   const url = `http://127.0.0.1:${port}`;
   await waitUntil({
     read: () => httpFetch(`${url}/status`).then((response) => response.json() as Promise<StatusBody>),
@@ -95,7 +96,7 @@ async function startContainer({ name, port }: { name: string; port: number }): P
 }
 
 async function removeContainer(name: string): Promise<void> {
-  await execute('docker', ['rm', '-f', name]);
+  await processSpawner.execute({ program: 'docker', args: ['rm', '-f', name] });
 }
 
 function parseMebibytes(usage: string): number {
@@ -109,7 +110,7 @@ function parseMebibytes(usage: string): number {
 }
 
 async function readMemoryMebibytes(name: string): Promise<number> {
-  const { stdout } = await execute('docker', ['stats', '--no-stream', '--format', '{{.MemUsage}}', name]);
+  const { stdout } = await processSpawner.execute({ program: 'docker', args: ['stats', '--no-stream', '--format', '{{.MemUsage}}', name] });
   return parseMebibytes(stdout);
 }
 

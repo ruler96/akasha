@@ -1,15 +1,14 @@
-import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { nodeProcessSpawnerOf } from '@akasha/process-adapters';
 import { describe, expect, it } from 'vitest';
 import { TSX_BINARY } from './constants';
 
-const execute = promisify(execFile);
+const processSpawner = nodeProcessSpawnerOf();
 const CONSTANTS_FILE = fileURLToPath(new URL('./constants.ts', import.meta.url));
 const PRINT_PORTS = `import(${JSON.stringify(CONSTANTS_FILE)}).then((m) => console.log(JSON.stringify([m.SERVER_PORT, m.INSPECTOR_PORT])))`;
 
 async function portsOfRun(): Promise<number[]> {
-  const { stdout } = await execute(TSX_BINARY, ['--eval', PRINT_PORTS]);
+  const { stdout } = await processSpawner.execute({ program: TSX_BINARY, args: ['--eval', PRINT_PORTS] });
   return JSON.parse(stdout) as number[];
 }
 

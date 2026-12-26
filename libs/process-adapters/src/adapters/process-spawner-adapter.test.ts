@@ -16,6 +16,26 @@ describe('node process spawner', () => {
     expect(result.status).toBe(3);
   });
 
+  it('executes a program synchronously and returns its output', () => {
+    expect(nodeProcessSpawnerOf().executeSync({ program: process.execPath, args: ['-e', ECHO_SCRIPT] })).toEqual({
+      stdout: 'ok',
+      stderr: '',
+    });
+  });
+
+  it('throws when an executed program exits with a failing status', () => {
+    expect(() => nodeProcessSpawnerOf().executeSync({ program: process.execPath, args: ['-e', FAILING_SCRIPT] })).toThrow();
+  });
+
+  it('executes a program and resolves with its output', async () => {
+    const output = await nodeProcessSpawnerOf().execute({ program: process.execPath, args: ['-e', ECHO_SCRIPT] });
+    expect(output).toEqual({ stdout: 'ok', stderr: '' });
+  });
+
+  it('rejects when an executed program exits with a failing status', async () => {
+    await expect(nodeProcessSpawnerOf().execute({ program: process.execPath, args: ['-e', FAILING_SCRIPT] })).rejects.toThrow();
+  });
+
   it('starts a program and reports its output when it closes', async () => {
     const child = nodeProcessSpawnerOf().start({ program: process.execPath, args: ['-e', ECHO_SCRIPT] });
     let output = '';
