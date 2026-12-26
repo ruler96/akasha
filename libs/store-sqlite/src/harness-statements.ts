@@ -1,15 +1,16 @@
 import {
   ChunkKind,
-  DATABASE_FALSE,
-  EnrichmentStatus,
   FactStatus,
   HIDDEN_OWNER_NAME,
   ReviewOrigin,
   type BoxScope,
-  type SqlStatement,
+  type EnrichmentEligibility,
+  type VisibleOriginPolicy,
 } from '@akasha/core';
 import { boxScopeConditionSql, boxVisibilitySql, rowScopeClauseSql } from './box-scope-sql';
+import type { SqlStatement } from './types/sql-database.types';
 import { edgeVisibilitySql } from './edge-visibility-sql';
+import { sourceEligibilitySql } from './enrichment-eligibility-sql';
 
 export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
@@ -24,25 +25,31 @@ export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxSco
   };
 }
 
-export function rolePendingCountStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+export function rolePendingCountStatement({
+  boxScope,
+  eligibility,
+}: {
+  boxScope: BoxScope;
+  eligibility: EnrichmentEligibility;
+}): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'q.' });
   return {
     sql: `SELECT COUNT(*) AS count FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
-      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}`,
-    params: [EnrichmentStatus.Pending, ...filter.params],
+      WHERE q.status = ?${sourceEligibilitySql({ rule: eligibility.source, prefix: 's.' })}${filter.sql}`,
+    params: [eligibility.status, ...filter.params],
   };
 }
 
 export function roleProposedCountStatement({
   boxScope,
-  ignoredChunkKinds,
+  visibility,
 }: {
   boxScope: BoxScope;
-  ignoredChunkKinds: ChunkKind[];
+  visibility: VisibleOriginPolicy;
 }): SqlStatement {
   const factFilter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
   const edgeFilter = rowScopeClauseSql({ boxScope, prefix: 'g.' });
-  const edgeVisibility = edgeVisibilitySql({ prefix: 'g.', ignoredChunkKinds });
+  const edgeVisibility = edgeVisibilitySql({ prefix: 'g.', visibility });
   return {
     sql: `SELECT (SELECT COUNT(*) FROM facts_unified f WHERE f.status = ?${factFilter.sql}) AS facts,
         (SELECT COUNT(*) FROM edges_unified g WHERE g.status = ?${edgeFilter.sql}${edgeVisibility.sql}) AS relationships,

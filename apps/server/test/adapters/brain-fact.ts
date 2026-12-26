@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { BrainFactPort, FactObjectRow, FactValidityRow, StoredFactRow } from '../brain-fact-port';
 
 async function totalOf({ database, sql, params }: { database: SqlDatabase; sql: string; params: (string | number)[] }): Promise<number> {

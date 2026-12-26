@@ -8,7 +8,6 @@ import {
   type Sensitivity,
 } from '@akasha/core';
 import { type OAuthProviderPort } from '@akasha/core';
-import { type SelectionResult } from './connection-selection.types';
 
 export type Connection = {
   grantId: string;
@@ -43,13 +42,16 @@ export type AccountCapabilityPort = {
 
 export type ConnectionCapabilityPort = {
   selection: () => Promise<ConnectionBoxSelection | null>;
-  select: ({
+  save: ({ selection, at }: { selection: ConnectionBoxSelection; at: string }) => Promise<void>;
+  requestApproval: ({
+    id,
     selection,
-    foundBoxes,
-    role,
+    at,
+    expiresAt,
   }: {
+    id: string;
     selection: ConnectionBoxSelection;
-    foundBoxes: BoxRecord[];
-    role: AgentRole;
-  }) => Promise<SelectionResult>;
+    at: string;
+    expiresAt: string;
+  }) => Promise<string>;
 };

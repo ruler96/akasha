@@ -34,6 +34,7 @@ export enum Rule {
   AdapterBarrelImport = 'adapter-barrel-import',
   AdapterFile = 'adapter-file',
   InfraRole = 'infra-role',
+  ToolingInfra = 'tooling-infra',
   CompositionNeutrality = 'composition-neutrality',
   CloudflareImport = 'cloudflare-import',
   AdapterPackageImport = 'adapter-package-import',
@@ -155,6 +156,17 @@ const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
 const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
 const INFRA_ENTRY_FILES: string[] = ['apps/media-container/src/main.ts'];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
+const TOOLING_INFRA_MODULES: string[] = [
+  'node:child_process',
+  'node:fs',
+  'node:fs/promises',
+  'node:http',
+  'node:https',
+  'node:net',
+  'miniflare',
+  'wrangler',
+];
+const TOOLING_INFRA_SCOPE_PATTERN = /^(tools\/[^/]+|apps\/[^/]+\/(e2e|scripts|test|docker))\//;
 const DURABLE_OBJECT_BRANCH_DETAIL = 'branching logic in a Durable Object class: map domain errors in an adapter, the class only wires';
 const DURABLE_OBJECT_METHOD_DETAIL = 'Durable Object method has too many statements: the class only wires';
 const MAX_DURABLE_OBJECT_METHOD_STATEMENTS = 5;
@@ -178,7 +190,7 @@ const ENVIRONMENT_TYPE_NAMES = ['NodeJS.ProcessEnv', 'Cloudflare.Env', 'Env'];
 const UNKNOWN_CAST_DETAIL = 'as unknown as';
 const REGISTERED_TOOL_MEMBER = 'registerTool';
 const GRAPH_EDGE_READ_METHODS = ['neighborEdges', 'edgesBetween', 'reachedPath', 'edgesByIds'];
-const IGNORED_CHUNK_KINDS_PROPERTY = 'ignoredChunkKinds';
+const VISIBILITY_PROPERTY = 'visibility';
 const GLOBAL_OBJECT_NAMES = ['window', 'globalThis', 'self'];
 const FORBIDDEN_GLOBALS = ['fetch', 'setTimeout', 'setInterval', 'randomUUID', 'getRandomValues'];
 const FORBIDDEN_MEMBERS: [string, string][] = [
@@ -663,6 +675,21 @@ function isDeclaredDurableObject({
   durableObjectClassNames: string[];
 }): boolean {
   return declaration.name !== undefined && durableObjectClassNames.includes(declaration.name.text);
+}
+
+function isToolingInfraScope({ file }: { file: string }): boolean {
+  return TOOLING_INFRA_SCOPE_PATTERN.test(file) && isWorkspaceSource({ file }) && !ADAPTERS_IN_PATH_PATTERN.test(file);
+}
+
+export function toolingInfraViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isToolingInfraScope({ file })) return [];
+  return sourceOf({ file, text })
+    .statements.filter(
+      (statement): statement is ts.ImportDeclaration => ts.isImportDeclaration(statement) && statement.importClause?.isTypeOnly !== true,
+    )
+    .flatMap((statement) => (ts.isStringLiteral(statement.moduleSpecifier) ? [statement.moduleSpecifier.text] : []))
+    .filter((specifier) => TOOLING_INFRA_MODULES.includes(specifier))
+    .map((specifier) => ({ file, rule: Rule.ToolingInfra, detail: `${specifier}: ${INFRA_ROLE_DETAIL}` }));
 }
 
 export function infraRoleViolationsOf({
@@ -1267,15 +1294,10 @@ export function adapterFolderImportViolationsOf({
   packageEntries?: string[];
 }): Violation[] {
   if (!isWorkspaceSource({ file })) return [];
-  if (compositionRoots.includes(file) || ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_HELPER_PATTERN.test(file)) return [];
+  if (compositionRoots.includes(file) || ADAPTERS_IN_PATH_PATTERN.test(file)) return [];
   if (packageEntries.includes(file) && isReExportOnly({ file, text })) return [];
   return moduleSpecifiersOf({ file, text })
-    .filter(
-      (specifier) =>
-        isAdapterFolderImport({ file, specifier }) &&
-        !isSameNameTestImport({ file, specifier }) &&
-        !isAllowedAdapterImport({ file, specifier }),
-    )
+    .filter((specifier) => isAdapterFolderImport({ file, specifier }))
     .map((specifier) => ({ file, rule: Rule.AdapterFolderImport, detail: `${specifier}: ${ADAPTER_FOLDER_IMPORT_DETAIL}` }));
 }
 
@@ -1593,9 +1615,8 @@ function isFilteredGraphEdgeRead({ call }: { call: ts.CallExpression }): boolean
   const [request] = call.arguments;
   if (request === undefined || !ts.isObjectLiteralExpression(request)) return false;
   return request.properties.some((property) => {
-    if (ts.isShorthandPropertyAssignment(property)) return property.name.text === IGNORED_CHUNK_KINDS_PROPERTY;
-    if (!ts.isPropertyAssignment(property) || property.name.getText() !== IGNORED_CHUNK_KINDS_PROPERTY) return false;
-    return !(ts.isArrayLiteralExpression(property.initializer) && property.initializer.elements.length === 0);
+    if (ts.isShorthandPropertyAssignment(property)) return property.name.text === VISIBILITY_PROPERTY;
+    return ts.isPropertyAssignment(property) && property.name.getText() === VISIBILITY_PROPERTY;
   });
 }
 
@@ -2698,6 +2719,7 @@ function typeScriptViolationsOf({
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...adapterFolderImportViolationsOf({ file, text, compositionRoots, packageEntries }),
     ...infraRoleViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
+    ...toolingInfraViolationsOf({ file, text }),
     ...durableObjectNeutralityViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
     ...cloudflareImportViolationsOf({ file, text }),
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories, compositionRoots }),
@@ -2841,6 +2863,13 @@ function declaredNamesOf({ statement }: { statement: ts.Statement }): string[] {
   return [statement.name.text];
 }
 
+function constantValuesOf({ statement }: { statement: ts.Statement }): string[] {
+  if (!ts.isVariableStatement(statement) || !isExportedNode({ node: statement })) return [];
+  return statement.declarationList.declarations.flatMap((declaration) =>
+    declaration.initializer !== undefined && ts.isStringLiteral(declaration.initializer) ? [declaration.initializer.text] : [],
+  );
+}
+
 function namesOfStatement({ statement }: { statement: ts.Statement }): string[] {
   if (ts.isImportDeclaration(statement))
     return [...importedNamesOf({ clause: statement.importClause }), ...moduleTextOf({ node: statement.moduleSpecifier })];
@@ -2875,7 +2904,14 @@ export function vendorVocabularyViolationsOf({
   adapterDirectories: string[];
 }): Violation[] {
   if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX) || isVendorVocabularyExemptFile({ file, adapterDirectories })) return [];
-  const names = [...pathNamesOf({ file }), ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement }))];
+  const constantValues = CONSTANTS_MODULE_PATTERN.test(file)
+    ? sourceOf({ file, text }).statements.flatMap((statement) => constantValuesOf({ statement }))
+    : [];
+  const names = [
+    ...pathNamesOf({ file }),
+    ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement })),
+    ...constantValues,
+  ];
   const terms = TEST_ROOT_PATTERN.test(file) ? SERVICE_VENDOR_TERMS : [...SERVICE_VENDOR_TERMS, ...LOCAL_TOOL_TERMS];
   return names
     .filter((name) => isVendorVocabularyName({ name, terms }) && !isListedVendorSymbol({ file, name }))
