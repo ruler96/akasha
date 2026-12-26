@@ -29,8 +29,14 @@ export async function grantIdentityOf({
   ownerId: string;
   grantId: string;
 }): Promise<GrantIdentity | null> {
-  const { items } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT });
-  const grant = items.find((item) => item.id === grantId);
+  const grants = await allItemsOf({
+    page: async ({ cursor }) => {
+      const { items, cursor: nextCursor } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT, cursor });
+      return { items, cursor: nextCursor };
+    },
+    cursor: undefined,
+  });
+  const grant = grants.find((item) => item.id === grantId);
   if (grant === undefined) return null;
   return { clientName: await clientNameOf({ lookupClient: oauth.lookupClient, clientId: grant.clientId }), role: roleOfGrant({ grant }) };
 }

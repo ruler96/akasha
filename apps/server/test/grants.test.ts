@@ -1,6 +1,7 @@
-import { AgentRole, ConnectionBoxState, OAuthErrorKind, OAuthPortError } from '@akasha/core';
+import { AgentRole, ConnectionBoxState, OAuthErrorKind, OAuthPortError, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { connectionsWithClientNamesOf } from '../src/grants';
+import { connectionsWithClientNamesOf, grantIdentityOf } from '../src/grants';
+import { oauthPort } from './client';
 import { type AccountCapabilityPort, type GrantConnection } from '../src/types/capabilities.types';
 
 const LOOKUP_FAILURE = 'lookup failed';
@@ -61,5 +62,20 @@ describe('connections with client names', () => {
   it('fails the whole list when the client lookup fails for another reason', async () => {
     const account = accountWithLookup({ lookupClient: () => Promise.reject(new Error(LOOKUP_FAILURE)) });
     await expect(connectionsWithClientNamesOf({ account })).rejects.toThrow(LOOKUP_FAILURE);
+  });
+});
+
+describe('the identity of a grant', () => {
+  it('is found on a later page of the owner grants', async () => {
+    const lateGrant: OAuthGrant = { id: 'grant-on-page-two', clientId: 'client-2', metadata: { role: AgentRole.Mentor }, createdAt: 1 };
+    const oauth: OAuthProviderPort = {
+      ...oauthPort(),
+      listUserGrants: async ({ cursor }) => (cursor === undefined ? { items: [], cursor: 'page-two' } : { items: [lateGrant] }),
+      lookupClient: async () => ({ clientId: 'client-2', clientName: 'Claude' }),
+    };
+    expect(await grantIdentityOf({ oauth, ownerId: 'owner-1', grantId: lateGrant.id })).toEqual({
+      clientName: 'Claude',
+      role: AgentRole.Mentor,
+    });
   });
 });
