@@ -7,6 +7,7 @@ import {
   SearchKind,
   TermMatch,
   unverifiedSourceEligibilityOf,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { registeredMediaStatement } from '../src/import-statements';
 import {
@@ -148,7 +149,7 @@ describe('statements with a variable-size list bind no more than DATABASE_MAX_BO
       await sqlGraphReadModel({ database }).edgesByIds({
         edgeIds: numbersOverLimit(),
         boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
       }),
     ).toEqual([]);
   });

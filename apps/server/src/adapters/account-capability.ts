@@ -21,14 +21,7 @@ import { type DirectoryStore } from '../types/directory.types';
 import { type AccountCapabilityPort, type GrantConnection, type GrantIdPage, type PasskeyListing } from '../types/capabilities.types';
 
 import { instantOf } from '../time';
-
-type AccountContext = {
-  ownerId: string;
-  directory: DirectoryStore;
-  connectionSelections: ConnectionSelectionStore;
-  oauth: OAuthProviderPort;
-  clock: Clock;
-};
+import type { AccountContext } from '../types/account-capability.types';
 
 // NB ADR 0007: the only way an owner tool touches the directory or the OAuth grants; the owner id is fixed at construction from verified token props. Revoking a passkey revokes every grant of the owner first and deletes the passkey last, so a failure leaves it in place to retry.
 export class AccountCapability extends RpcTarget implements AccountCapabilityPort {

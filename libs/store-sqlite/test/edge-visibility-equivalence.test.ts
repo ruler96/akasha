@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto';
-import { ChunkJudgmentStage, ChunkKind, DEFAULT_IGNORED_CHUNK_KINDS, FactStatus, RelationKind, type ChunkJudgment } from '@akasha/core';
+import {
+  ChunkJudgmentStage,
+  ChunkKind,
+  DEFAULT_IGNORED_CHUNK_KINDS,
+  FactStatus,
+  RelationKind,
+  type ChunkJudgment,
+  visibleOriginPolicyOf,
+} from '@akasha/core';
 import { placeholders } from '../src/graph-queries';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from './node-sqlite-database';
@@ -159,7 +167,7 @@ async function attachOriginOf({
 
 async function visibleEdgeIds({ boxes, ignoredChunkKinds }: { boxes: BoxSeed[]; ignoredChunkKinds: ChunkKind[] }): Promise<number[]> {
   const boxIds = await Promise.all(boxes.map((box) => boxIdBySlug({ database, slug: box.slug })));
-  const filter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
+  const filter = edgeVisibilitySql({ prefix: 'e.', visibility: visibleOriginPolicyOf({ ignoredChunkKinds }) });
   const rows = await database.all<{ id: number }>({
     sql: `SELECT e.id AS id FROM edges_unified e WHERE e.box_id IN (${placeholders({ values: boxIds })})${filter.sql} ORDER BY e.id`,
     params: [...boxIds, ...filter.params],
