@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { GoldItem } from '@akasha/core';
 import { BudgetExhaustedError, recordSpend, requireBalance } from './budget';
@@ -32,6 +31,7 @@ import type { InputItem } from './types/input.types';
 
 import type { BenchmarkRow, ModelRun, BenchmarkResult } from './types/model-benchmark.types';
 import type { KeySummary, BatchRun, PartialMetric } from './types/model-benchmark.types';
+import type { FileSystem } from './file-system-port';
 
 type KeyMetrics = Pick<
   BenchmarkRow,
@@ -164,9 +164,9 @@ export function consolidateModel({ model, name, runs }: { model: BenchmarkModel;
   };
 }
 
-export function loadReference({ path, name }: { path: string; name: string }): BenchmarkRow | null {
-  if (!existsSync(path)) return null;
-  const report = referenceSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+export function loadReference({ path, name, fileSystem }: { path: string; name: string; fileSystem: FileSystem }): BenchmarkRow | null {
+  if (!fileSystem.exists({ path })) return null;
+  const report = referenceSchema.parse(JSON.parse(fileSystem.readText({ path })));
   const metrics = keyMetrics({ summary: report.metrics });
   return {
     name,

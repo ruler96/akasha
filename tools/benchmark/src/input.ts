@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
+import type { FileSystem } from './file-system-port';
 import type { GoldItem } from '@akasha/core';
 import { GOLD_PATH } from './paths';
 import type { InputItem } from './types/input.types';
 
-export function loadGold(): GoldItem[] {
-  return JSON.parse(readFileSync(GOLD_PATH, 'utf8')) as GoldItem[];
+export function loadGold({ fileSystem }: { fileSystem: FileSystem }): GoldItem[] {
+  return JSON.parse(fileSystem.readText({ path: GOLD_PATH })) as GoldItem[];
 }
 
 export function toInputItem({ item }: { item: GoldItem }): InputItem {

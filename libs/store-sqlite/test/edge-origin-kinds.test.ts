@@ -9,6 +9,7 @@ import {
   Sensitivity,
   type ChunkJudgment,
   EntityRole,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from './node-sqlite-database';
@@ -153,7 +154,7 @@ describe('edge visibility counts only origins from the edge box', () => {
   const CROSS_SLUG = 'work-cross';
 
   async function visibleEdgeCount(): Promise<number> {
-    const filter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds: [ChunkKind.Code] });
+    const filter = edgeVisibilitySql({ prefix: 'e.', visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [ChunkKind.Code] }) });
     const row = await database.first<{ total: number }>({
       sql: `SELECT COUNT(*) AS total FROM edges_unified e WHERE 1 = 1${filter.sql}`,
       params: filter.params,
