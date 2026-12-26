@@ -1,18 +1,26 @@
-import {
-  HTML_BLOCK_SELECTOR,
-  HTML_BREAK_SELECTOR,
-  HTML_DECIMAL_RADIX,
-  HTML_ELEMENT_SELECTOR,
-  HTML_ENTITY_PATTERN,
-  HTML_HEX_RADIX,
-  HTML_INLINE_WHITESPACE_PATTERN,
-  HTML_LINE_BREAKS_PATTERN,
-  HTML_MAX_CODE_POINT,
-  HTML_NAMED_ENTITIES,
-  HTML_SKIPPED_SELECTOR,
-  HTML_SURROGATE_MAX,
-  HTML_SURROGATE_MIN,
-} from './constants';
+import { type HtmlTextPort } from '../html-text-port';
+
+const HTML_SKIPPED_SELECTOR = 'script, style, noscript, template';
+const HTML_BLOCK_SELECTOR =
+  'p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, tr, table, section, article, header, footer, nav, aside, main, blockquote, pre, form, fieldset, figure, figcaption, dl, dt, dd';
+const HTML_BREAK_SELECTOR = 'br, hr';
+const HTML_ELEMENT_SELECTOR = '*';
+const HTML_NAMED_ENTITIES: ReadonlyMap<string, string> = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['nbsp', ' '],
+]);
+const HTML_ENTITY_PATTERN = /&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi;
+const HTML_MAX_CODE_POINT = 0x10ffff;
+const HTML_SURROGATE_MIN = 0xd800;
+const HTML_SURROGATE_MAX = 0xdfff;
+const HTML_HEX_RADIX = 16;
+const HTML_DECIMAL_RADIX = 10;
+const HTML_INLINE_WHITESPACE_PATTERN = /[^\S\n]+/g;
+const HTML_LINE_BREAKS_PATTERN = /\n+/g;
 
 const LINE_BREAK = '\n';
 
@@ -80,4 +88,8 @@ export async function htmlTextOf({ bytes }: { bytes: ArrayBuffer }): Promise<str
     .transform(new Response(bytes))
     .arrayBuffer();
   return tidyOf({ text: decodedEntitiesOf({ text: pieces.join('') }) });
+}
+
+export function htmlTextPortOf(): HtmlTextPort {
+  return htmlTextOf;
 }

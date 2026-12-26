@@ -1,3 +1,4 @@
+import { htmlTextPortOf } from '../src/index';
 import { createHash } from 'node:crypto';
 import { testEnvironment, runInTestObject, runTestObjectAlarm, testWorker } from './adapters/test-worker';
 import {
@@ -918,6 +919,7 @@ describe('restore_records', () => {
         random: testRandom,
         clock: systemClock,
         extractor: refusingExtractor,
+        htmlText: htmlTextPortOf(),
         verify: async () => null,
         port: refusingPort,
       }),
