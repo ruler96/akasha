@@ -2550,6 +2550,19 @@ describe('infra role rule', () => {
     expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('D1Database')]);
   });
 
+  it.each(['ExecutionContext', 'RpcTarget', 'Container', 'D1Result', 'D1PreparedStatement', 'WorkerEntrypoint'])(
+    'flags the infrastructure type %s in business code of an app',
+    (name) => {
+      const violations = infraRoleViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: `export function run({ handle }: { handle: ${name} }): void {}`,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      });
+      expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining(name)]);
+    },
+  );
+
   it('flags a node module import in business code of an app', () => {
     const violations = infraRoleViolationsOf({
       file: 'apps/media-container/src/planted.ts',
