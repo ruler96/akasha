@@ -3,12 +3,12 @@ import {
   type DuplicateRecordGroup,
   type DuplicateSourceGroup,
   type IntakeDuplicates,
-  type SqlDatabase,
-  type SqlStatement,
   type BoxScope,
 } from '@akasha/core';
 import { boxVisibilitySql } from './box-scope-sql';
 import { firstRowOf } from './first-row';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import type { SourceRow, RecordRow, TotalRow } from './types/intake-duplicates.types';
 
 const SOURCE_BOX_JOIN = 'FROM sources s JOIN boxes b ON b.id = s.box_id';

@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { SourceSeedingPort } from '../source-seeding-port';
 
 export function sqlSourceSeedingOf({ database }: { database: SqlDatabase }): SourceSeedingPort {

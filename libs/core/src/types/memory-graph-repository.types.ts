@@ -34,6 +34,7 @@ export type MemoryGraphFact = {
 };
 
 type MemoryGraphEdge = {
+  label: string | null;
   id: number;
   fromEntityId: number;
   toEntityId: number;

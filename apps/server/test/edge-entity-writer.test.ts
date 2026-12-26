@@ -15,6 +15,7 @@ import {
   RelationKind,
   ReviewOrigin,
   Sensitivity,
+  activeEdgeStatusesOf,
   defaultBoxSlug,
   type ChunkJudgment,
   ChunkJudgmentStage,
@@ -745,6 +746,7 @@ describe('relationships accepted automatically', () => {
             limit: 10,
             boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
             ignoredChunkKinds: [],
+            activeEdgeStatuses: activeEdgeStatusesOf(),
           });
         expect(await readNeighbors()).toEqual([]);
 
@@ -943,6 +945,7 @@ describe('relationships accepted automatically', () => {
           asOf: '2026-12-31',
           targetEntityId: marcos.entityId,
           boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
+          activeEdgeStatuses: activeEdgeStatusesOf(),
           ignoredChunkKinds: [],
         });
         expect(path).not.toBeNull();

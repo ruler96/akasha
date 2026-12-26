@@ -22,7 +22,7 @@ import {
   VerificationLanguage,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
-import { ConnectionCapability } from '../src/adapters/connection-capability';
+import type { ConnectionCapabilityPort } from '../src/types/capabilities.types';
 import { type RoleContext } from '../src/types/context.types';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import type { TestRepositories } from './adapters/brain';
@@ -43,7 +43,7 @@ function roleContextOf({ repositories }: { repositories: TestRepositories }): Ro
       costOfUsage: () => 0,
     },
     ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
-    connection: {} as ConnectionCapability,
+    connection: {} as ConnectionCapabilityPort,
     verificationFlight: { isRunning: false },
     scheduleMediaExtraction: () => Promise.resolve(),
     preparesMedia: false,

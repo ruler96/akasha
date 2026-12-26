@@ -11,6 +11,7 @@ import {
   type ProposedRelationship,
   boxScopeOf,
   normalizeText,
+  activeEdgeStatusesOf,
 } from '@akasha/core';
 import { forgetSourceStatements, insertEdgeStatement } from '../src/graph-statements';
 import { reviewEdgeStatement } from '../src/graph-statements';
@@ -100,6 +101,7 @@ const neighbors = async ({ entityId, scope = OWNER, relation }: { entityId: numb
       limit: LIMIT,
       boxScope: boxScopeOf({ scope }),
       ignoredChunkKinds: [],
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     }),
   );
 
@@ -182,6 +184,7 @@ describe('reading relationships', () => {
         limit: LIMIT,
         boxScope: boxScopeOf({ scope: OWNER }),
         ignoredChunkKinds: [],
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     );
     expect(earlier.map((row) => row.relation)).toEqual([RelationKind.WorksWith]);
@@ -226,6 +229,7 @@ describe('reading relationships', () => {
           limit: LIMIT,
           boxScope: boxScopeOf({ scope }),
           ignoredChunkKinds: [],
+          activeEdgeStatuses: activeEdgeStatusesOf(),
         }),
       );
     const between = (scope: GrantScope) =>
@@ -249,6 +253,7 @@ describe('reading relationships', () => {
           asOf: AS_OF,
           boxScope: boxScopeOf({ scope }),
           ignoredChunkKinds: [],
+          activeEdgeStatuses: activeEdgeStatusesOf(),
         }),
       );
     expect(await near(legal)).toEqual([]);

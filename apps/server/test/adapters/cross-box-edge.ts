@@ -1,5 +1,5 @@
 import { CROSS_BOX_ORIGIN_NORMALIZATION_SQL } from '@akasha/store-sqlite';
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { BoxedEntityName, CrossBoxEdgePort, EdgeText } from '../cross-box-edge-port';
 
 const STATEMENT_END = ';\n';
