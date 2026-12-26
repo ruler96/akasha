@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { systemClock, AgentRole } from '@akasha/core';
+import { systemClock, AgentRole, LocaleSource, type LocalEnrollmentRecord } from '@akasha/core';
 import { systemPasskeyAuthenticator } from '@akasha/software-authenticator';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { issueLocalTokenOf } from '../scripts/token-local-command';
@@ -29,14 +29,14 @@ function fakeServerFetch(): LocalTokenPorts['httpFetch'] {
   };
 }
 
-function portsWithStatements(statements: { statement: string; isRemote: boolean; persistTo: string | null }[]): LocalTokenPorts {
+function portsWithEnrollments(enrollments: LocalEnrollmentRecord[]): LocalTokenPorts {
   return {
     httpFetch: fakeServerFetch(),
-    database: {
-      execute: (input) => {
-        statements.push(input);
+    localOwnerRepositoryOf: () => ({
+      enrollPasskey: async ({ enrollment }) => {
+        enrollments.push(enrollment);
       },
-    },
+    }),
     random: testRandom,
     digest: fakeRecordDigest,
     clock: systemClock,
@@ -46,10 +46,10 @@ function portsWithStatements(statements: { statement: string; isRemote: boolean;
 
 describe('local token issuance', () => {
   it('registers a client, signs in and returns the issued tokens while recording the new owner', async () => {
-    const statements: { statement: string; isRemote: boolean; persistTo: string | null }[] = [];
+    const enrollments: LocalEnrollmentRecord[] = [];
     const issued = await issueLocalTokenOf({
       args: [AgentRole.Owner, '--origin', ORIGIN],
-      ports: portsWithStatements(statements),
+      ports: portsWithEnrollments(enrollments),
     });
     expect(issued).toMatchObject({
       role: AgentRole.Owner,
@@ -59,12 +59,16 @@ describe('local token issuance', () => {
       expires_in: 3600,
     });
     expect(issued.ownerId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(statements).toEqual([
-      expect.objectContaining({ isRemote: false, persistTo: null, statement: expect.stringContaining('INSERT') }),
+    expect(enrollments).toEqual([
+      {
+        ownerId: issued.ownerId,
+        passkey: expect.objectContaining({ credentialId: expect.any(String), publicKeyHex: expect.any(String) }),
+        newOwner: expect.objectContaining({ displayName: 'Local owner', localeSource: LocaleSource.Fallback }),
+      },
     ]);
   });
 
   it('refuses a role that is not one of the agent roles', async () => {
-    await expect(issueLocalTokenOf({ args: ['nobody'], ports: portsWithStatements([]) })).rejects.toThrow('Invalid role');
+    await expect(issueLocalTokenOf({ args: ['nobody'], ports: portsWithEnrollments([]) })).rejects.toThrow('Invalid role');
   });
 });

@@ -18,7 +18,7 @@ import {
 import { memorySpendLedger } from '../../../../libs/core/test/memory-spend-ledger';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
-import { sourceVerifierOf } from '../../src/adapters/source-verifier-adapter';
+import { sourceVerifierUnder } from './source-verifier-under';
 import { FAKE_VERIFIER_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './verifier-fake';
 
 const SPEND_CAP_USD = 5;
@@ -37,7 +37,7 @@ const ANSWERED = { answers: FAKE_VERIFIER_ANSWERS, usage: { input_tokens: 1, out
 
 function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: typeof fetch }): Verifier {
   return withSpendCap({
-    verifier: sourceVerifierOf({
+    verifier: sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -58,7 +58,7 @@ function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: t
 describe('sourceVerifierOf', () => {
   it('fails with NotConfigured and calls nothing when there is no key', async () => {
     const fetcher = vi.fn();
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
@@ -84,7 +84,7 @@ describe('sourceVerifierOf', () => {
       .fn()
       .mockResolvedValueOnce(new Response('slow down', { status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE, headers: { 'retry-after': '2' } }))
       .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: HTTP_OK_STATUS_CODE })) as unknown as typeof fetch;
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       key: 'key',
       clock: systemClock,
@@ -123,7 +123,7 @@ describe('sourceVerifierOf', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: HTTP_BAD_REQUEST_STATUS_CODE }))
       .mockResolvedValueOnce(new Response('{}', { status: HTTP_TOO_MANY_REQUESTS_STATUS_CODE }))
       .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: HTTP_OK_STATUS_CODE })) as unknown as typeof fetch;
-    const verifier = sourceVerifierOf({
+    const verifier = sourceVerifierUnder({
       pause: noPause,
       key: 'key',
       clock: systemClock,
@@ -139,7 +139,7 @@ describe('sourceVerifierOf', () => {
   });
 
   it('decides from the answers of a successful call', async () => {
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -157,7 +157,7 @@ describe('sourceVerifierOf', () => {
   });
 
   it('maps a rate limit to RateLimited', async () => {
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -173,7 +173,7 @@ describe('sourceVerifierOf', () => {
 
   it('keeps the refusal excerpt of a 400 as a Rejected detail', async () => {
     const body = { error: REFUSAL_DETAIL };
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -194,7 +194,7 @@ describe('sourceVerifierOf', () => {
 
   it('keeps only the sanitised, capped excerpt of a refusal', async () => {
     const body = { error: `bell\u0007${'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH * 2)}` };
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -214,7 +214,7 @@ describe('sourceVerifierOf', () => {
     const fetcher = vi.fn(async () => {
       throw new TypeError('fetch failed');
     }) as unknown as typeof fetch;
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -235,7 +235,7 @@ describe('sourceVerifierOf', () => {
 
   it('logs a provider failure with its kind so an outage is visible', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await sourceVerifierOf({
+    await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -254,7 +254,7 @@ describe('sourceVerifierOf', () => {
     const resolveUrl = vi.fn(() => {
       throw new Error('Missing configuration: JEV_SYSTEM_ONE_URL');
     });
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       pause: noPause,
       key: null,
       urlOf: resolveUrl,
@@ -276,7 +276,7 @@ describe('sourceVerifierOf', () => {
 
   it('does not log when no key is configured', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await sourceVerifierOf({
+    await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
@@ -296,7 +296,7 @@ describe('sourceVerifierOf', () => {
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: HTTP_BAD_REQUEST_STATUS_CODE }))
       .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: HTTP_OK_STATUS_CODE }));
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
@@ -313,7 +313,7 @@ describe('sourceVerifierOf', () => {
 
   it('fails Rejected with the detail when the shorter retry is refused too', async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: HTTP_BAD_REQUEST_STATUS_CODE }));
-    const verdict = await sourceVerifierOf({
+    const verdict = await sourceVerifierUnder({
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
