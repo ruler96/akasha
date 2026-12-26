@@ -19,3 +19,5 @@ export type SubmissionOutcome =
       chunks: SubmittedChunk[];
       rejections: EdgeRejection[];
     };
+
+export type PairedWindow = { window: SubmissionWindow; submission: SubmittedWindow; isVisible: boolean };

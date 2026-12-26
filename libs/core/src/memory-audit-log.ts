@@ -1,9 +1,8 @@
 import type { MemoryAuditLog } from './types/memory-audit-log.types';
 
-import type { AuditEntry, RecentRead } from './types/audit-log.types';
+import type { AuditEntry } from './types/audit-log.types';
 import { memoryWriteOperationOf } from './unit-of-work';
-
-type MemoryRead = RecentRead & { tool: string; clientId: string };
+import type { MemoryRead } from './types/memory-audit-log.types';
 
 export function memoryAuditLog(): MemoryAuditLog {
   const reads: MemoryRead[] = [];
