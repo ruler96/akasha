@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandOutcome, CommandRunner } from '@akasha/core';
 import { MediaMime, tileBandsOf } from '@akasha/core';
-import { createMediaTiler } from './media-preparer';
+import { magickImageConverter } from './image-converters';
+import { createMediaTiler } from '../../test/adapters/preparation-fixtures';
 
 const WIDTH = 2000;
 const HEIGHT = 1000;
@@ -34,7 +35,7 @@ describe('tileBandsOf', () => {
 describe('createMediaTiler', () => {
   it('reads the size of the image and writes one PNG band per cut, in order', async () => {
     const { run, invocations } = recordingRunner({ identifyOutput: `${WIDTH} ${HEIGHT}` });
-    const renditions = await createMediaTiler({ run })({
+    const renditions = await createMediaTiler({ run, imageConverter: magickImageConverter({ run }) })({
       inputPath: '/work/input',
       mime: MediaMime.Png,
       size: 1,
@@ -58,7 +59,7 @@ describe('createMediaTiler', () => {
       if (isSecondBandCrop) return { kind: CommandOutcomeKind.Completed, status: 1, output: '', errorOutput: 'crop failed' };
       return { kind: CommandOutcomeKind.Completed, status: 0, output: `${WIDTH} ${HEIGHT}`, errorOutput: '' };
     };
-    const renditions = await createMediaTiler({ run })({
+    const renditions = await createMediaTiler({ run, imageConverter: magickImageConverter({ run }) })({
       inputPath: '/work/input',
       mime: MediaMime.Png,
       size: 1,
@@ -80,7 +81,7 @@ describe('createMediaTiler', () => {
       return { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' };
     };
     await expect(
-      createMediaTiler({ run })({
+      createMediaTiler({ run, imageConverter: magickImageConverter({ run }) })({
         inputPath: '/work/input',
         mime: MediaMime.Png,
         size: 1,

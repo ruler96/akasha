@@ -1,7 +1,9 @@
 import { EmbedOutcomeKind, ProviderFailureKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_EMBEDDING_DIMENSION } from '../src/constants';
-import { embedderOf } from '../src/index';
+import { testPortsOf } from './test-ports';
+
+const { embedderOf } = testPortsOf().extraction;
 
 const TEXTS = ['primeiro trecho', 'segundo trecho'];
 

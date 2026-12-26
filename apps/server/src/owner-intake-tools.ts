@@ -6,6 +6,7 @@ import { INTAKE_DUPLICATE_DEFAULT_LIMIT, INTAKE_DUPLICATE_MAX_LIMIT } from './co
 import { type RoleContext } from './types/context.types';
 import { simpleResult } from './envelope';
 import { type ToolServer } from './types/tool-registrar.types';
+import { INTAKE_DUPLICATES_DESCRIPTION } from './prompts/owner-intake-tool-descriptions.prompt';
 
 function sourceMembersOf({ groups }: { groups: DuplicateSourceGroup[] }): number {
   return groups.reduce((total, group) => total + group.sourceIds.length, 0);
@@ -29,8 +30,7 @@ export function registerOwnerIntakeTools({ server, context }: { server: ToolServ
   server.registerTool(
     Tool.IntakeDuplicates,
     {
-      description:
-        'Reports, without writing anything, the content that is registered more than once across boxes: the same text, the same external reference, and the same file recorded as not imported. Owner only. Each section gives the full count and up to limit groups.',
+      description: INTAKE_DUPLICATES_DESCRIPTION,
       inputSchema: z.object({
         limit: z.number().int().min(1).max(INTAKE_DUPLICATE_MAX_LIMIT).default(INTAKE_DUPLICATE_DEFAULT_LIMIT),
       }),
