@@ -2,6 +2,8 @@ export const FILE_MODE = 0o600;
 
 export const DIRECTORY_MODE = 0o700;
 
+export const PERMISSION_BITS_MASK = 0o777;
+
 import { NotImportedReason } from './not-imported-reason';
 
 export enum ChunkKind {
