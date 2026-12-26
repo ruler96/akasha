@@ -10,7 +10,7 @@ import {
   type SessionLock,
 } from '@akasha/core';
 import { dirname, join } from 'node:path';
-import { SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE } from '../constants';
+import { SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE } from './constants';
 
 export function createFileLock(settings: Omit<FileSessionLockSettings, 'directoryPath'>): SessionLock {
   return createFileSessionLock({ ...settings, directoryPath: dirname(settings.path) });

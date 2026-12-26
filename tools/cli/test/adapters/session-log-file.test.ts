@@ -3,7 +3,7 @@ import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';
 import { SymlinkPolicy, type FileSystem, KeychainWriteOutcome, LockState, RefreshTimeout } from '@akasha/core';
-import { createProcessSessionLog, createSessionLog } from './session-log-adapter';
+import { createProcessSessionLog, createSessionLog } from '../../src/session-log-file';
 
 const LOG_FILE_NAME = 'session.log';
 const LOG_DIRECTORY = join(sep, 'akasha-log');

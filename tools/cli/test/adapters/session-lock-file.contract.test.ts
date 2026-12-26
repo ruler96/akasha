@@ -1,9 +1,9 @@
 import { systemClock, type SessionLock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { createLockWorkspace, createSerialLock } from '../../test/fakes/fake-session-lock';
-import { fakeRandom } from '../../test/fakes/fake-random';
-import { createFileLock } from './session-lock-adapter';
-import { nodePauseOf, nodeRepeatOf } from './node-adapters';
+import { createLockWorkspace, createSerialLock } from '../fakes/fake-session-lock';
+import { fakeRandom } from '../fakes/fake-random';
+import { createFileLock } from '../../src/session-lock-file';
+import { nodePauseOf, nodeRepeatOf } from '../../src/adapters/node-adapters';
 
 const TURN_MILLISECONDS = 10;
 

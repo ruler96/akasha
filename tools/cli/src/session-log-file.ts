@@ -1,5 +1,5 @@
 import { dirname, join } from 'node:path';
-import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from '../constants';
+import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from './constants';
 import {
   DIRECTORY_MODE,
   FILE_MODE,
