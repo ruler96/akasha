@@ -1,4 +1,12 @@
-import { DEFAULT_LOCALE, LocaleSource, OutputTextKey, outputTextOf, PORTUGUESE_LOCALE, type UserLocale } from '@akasha/core';
+import {
+  DEFAULT_LOCALE,
+  HomeDirectoryMissingError,
+  LocaleSource,
+  OutputTextKey,
+  outputTextOf,
+  PORTUGUESE_LOCALE,
+  type UserLocale,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { AuthenticationExpiredError } from '@akasha/client';
 import { CommandFailure, errorTextOf, failureOutputOf } from './command-failure';
@@ -16,6 +24,14 @@ describe('authentication failure text', () => {
 
   it('renders a rejected token in English for the default locale', () => {
     expect(errorTextOf({ error: new AuthenticationExpiredError(), locale: DEFAULT_LOCALE })).toContain('the token was rejected');
+  });
+});
+
+describe('missing home directory failure', () => {
+  it('renders the no home directory text in the requested locale', () => {
+    expect(errorTextOf({ error: new HomeDirectoryMissingError(), locale: PORTUGUESE_LOCALE })).toBe(
+      outputTextOf({ key: OutputTextKey.NoHomeDirectory, locale: PORTUGUESE_LOCALE }).text,
+    );
   });
 });
 

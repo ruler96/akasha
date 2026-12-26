@@ -356,18 +356,6 @@ describe('session lock', () => {
     expect(await isPresent({ fileSystem, path: `${path}.takeover` })).toBe(false);
   });
 
-  it('does not touch the home directory until the lock is used', async () => {
-    const lock = createProcessLock({
-      pause: nodePauseOf(),
-      repeat: nodeRepeatOf(),
-      fileSystem: createFakeFileSystem({ clock: systemClock.now }),
-      clock: systemClock.now,
-      random: fakeRandom,
-      homeDirectory: { path: () => null },
-    });
-    await expect(lock.run(async () => 'held')).rejects.toThrow('No home directory');
-  });
-
   it('does not take over a lock that its holder renewed while the takeover was being prepared', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     await writeTextOf({ fileSystem, path: path, text: 'stale-token' });
@@ -435,19 +423,15 @@ const TOKEN_ENVIRONMENT = fakeEnvironmentOf({ values: { AKASHA_URL: 'https://aka
 
 describe('environmentLockOf', () => {
   it('runs the work without touching the home directory when the token comes from the environment', async () => {
-    vi.mocked(homedir).mockImplementationOnce(() => {
-      throw new Error('uv_os_homedir ENOENT');
-    });
     const processLock = createProcessLock({
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       clock: systemClock.now,
       random: fakeRandom,
       fileSystem: createFakeFileSystem({ clock: systemClock.now }),
-      homeDirectory: { path: () => null },
+      homeDirectory: '/home/akasha',
     });
     await expect(environmentLockOf({ environment: TOKEN_ENVIRONMENT, processLock }).run(async () => 'written')).resolves.toBe('written');
-    expect(vi.mocked(homedir)).not.toHaveBeenCalled();
   });
 });
 

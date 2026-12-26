@@ -4,7 +4,6 @@ import type {
   CommandRunner,
   Environment,
   FileSystem,
-  HomeDirectory,
   Keychain,
   OAuthClientPort,
   Pause,
@@ -24,7 +23,7 @@ export type CommandDependencies = {
   environment: Environment;
   keychain: Keychain;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   digest: RecordDigestPort;
   startCallback: StartCallbackServer;

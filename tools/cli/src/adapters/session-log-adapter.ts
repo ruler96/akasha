@@ -4,12 +4,10 @@ import {
   DIRECTORY_MODE,
   FILE_MODE,
   isMissingFile,
-  requiredHomeDirectoryOf,
   SymlinkPolicy,
   WriteDisposition,
   type AttemptFacts,
   type FileSystem,
-  type HomeDirectory,
   type SessionLog,
 } from '@akasha/core';
 
@@ -70,11 +68,11 @@ export function createProcessSessionLog({
 }: {
   clock: () => number;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
 }): SessionLog {
   const processSessionLogOf = (): SessionLog =>
     createSessionLog({
-      path: join(requiredHomeDirectoryOf({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
+      path: join(homeDirectory, ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
       pid: process.pid,
       command: process.argv.slice(2, 3).join(''),
       clock,

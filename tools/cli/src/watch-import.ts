@@ -3,7 +3,7 @@ import type { NewLocalPreparer } from './types/command-dispatch.types';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort, FILE_MODE } from '@akasha/core';
-import type { HomeDirectory, SessionLock } from '@akasha/core';
+import type { SessionLock } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
 import { FloorPolicy } from './import-floor';
 import { prepareImport, planImport, statePathOf, ImportSourceKind } from './import-command';
@@ -50,7 +50,7 @@ export async function importWatchedFilesOf({
   fileSystem: FileSystem;
   digest: RecordDigestPort;
   temporaryParent: string;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;

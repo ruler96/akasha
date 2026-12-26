@@ -3,13 +3,11 @@ import type { NewLocalPreparer } from './types/command-dispatch.types';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem, RecordDigestPort } from '@akasha/core';
-import type { HomeDirectory } from '@akasha/core';
 import type { CommandRunner, Keychain } from '@akasha/core';
 import type { VerifyCostEstimator } from './types/import-command.types';
 import { join } from 'node:path';
 import { SESSION_LOCK_DIRECTORY } from './auth-constants';
 import { Command, NEVER_ABORTED_SIGNAL, WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } from './constants';
-import { requiredHomeDirectoryOf } from '@akasha/core';
 import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession, processLocaleOrFallback } from './account-commands';
@@ -159,7 +157,7 @@ function importFilesOf({
   fileSystem: FileSystem;
   digest: RecordDigestPort;
   temporaryParent: string;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
@@ -218,7 +216,7 @@ function recordItemsOf({
   environment: Environment;
   keychain: Keychain;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
@@ -276,7 +274,7 @@ async function watchCycleCommandOf({
   fileSystem: FileSystem;
   digest: RecordDigestPort;
   temporaryParent: string;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
@@ -380,7 +378,7 @@ export async function watchCommand({
   fileSystem: FileSystem;
   digest: RecordDigestPort;
   temporaryParent: string;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
@@ -391,8 +389,7 @@ export async function watchCommand({
   pause: Pause;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
-  const homePath = requiredHomeDirectoryOf({ homeDirectory });
-  const { storePath, planDirectory } = watchPathsOf({ homeDirectory: homePath });
+  const { storePath, planDirectory } = watchPathsOf({ homeDirectory });
   await fileSystem.makeDirectory({ path: planDirectory, mode: null });
   if (parsed.action === WatchAction.Install)
     return installWatchAgentCommand({
@@ -500,7 +497,7 @@ async function installWatchAgentCommand({
   environment: Environment;
   keychain: Keychain;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
@@ -514,7 +511,7 @@ async function installWatchAgentCommand({
   if (userId === undefined) throw new CommandFailure({ key: OutputTextKey.WatchUserIdMissing, values: {} });
   const outcome = await installLaunchAgentOf({
     fileSystem,
-    home: requiredHomeDirectoryOf({ homeDirectory }),
+    home: homeDirectory,
     userId,
     programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
     runLaunchctl: launchctlOf({ run: runner }),
@@ -557,7 +554,7 @@ async function statusWatchCommand({
   environment: Environment;
   keychain: Keychain;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
@@ -605,7 +602,7 @@ async function addWatchFolderCommand({
   environment: Environment;
   keychain: Keychain;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;
@@ -657,7 +654,7 @@ async function runLoopCommand({
   environment: Environment;
   keychain: Keychain;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   connectBrain: BrainConnector;
   lock: SessionLock;
   attempts: SessionLog;

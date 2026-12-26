@@ -70,13 +70,4 @@ describe('session log adapter', () => {
     expect((await fileSystem.statOf({ path: `${path}.1` })).size).toBeGreaterThan(0);
     expect(await log.tail({ lines: APPENDS_PAST_CAP })).not.toHaveLength(APPENDS_PAST_CAP);
   });
-
-  it('reports a missing home directory when the log is read, not when it is created', async () => {
-    const log = createProcessSessionLog({
-      fileSystem: createFakeFileSystem({ clock: systemClock.now }),
-      clock: systemClock.now,
-      homeDirectory: { path: () => null },
-    });
-    await expect(log.tail({ lines: 1 })).rejects.toThrow('No home directory');
-  });
 });

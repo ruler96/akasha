@@ -1,9 +1,7 @@
 import {
   createFileSessionLock,
-  requiredHomeDirectoryOf,
   type FileSessionLockSettings,
   type FileSystem,
-  type HomeDirectory,
   type Pause,
   type Random,
   type Repeat,
@@ -16,8 +14,8 @@ export function createFileLock(settings: Omit<FileSessionLockSettings, 'director
   return createFileSessionLock({ ...settings, directoryPath: dirname(settings.path) });
 }
 
-function processLockPathOf({ homeDirectory }: { homeDirectory: HomeDirectory }): string {
-  return join(requiredHomeDirectoryOf({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
+function processLockPathOf({ homeDirectory }: { homeDirectory: string }): string {
+  return join(homeDirectory, ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
 }
 
 export function createProcessLock({
@@ -31,7 +29,7 @@ export function createProcessLock({
   clock: () => number;
   random: Random;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: string;
   pause: Pause;
   repeat: Repeat;
 }): SessionLock {

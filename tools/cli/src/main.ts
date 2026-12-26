@@ -1,7 +1,7 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
 import { createProcessLock } from './adapters/session-lock-adapter';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
-import { systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
+import { DEFAULT_LOCALE, systemClock, tokenFailureOf, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { localPreparerOf, runCommand } from '@akasha/media-preparer';
@@ -13,7 +13,7 @@ import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG } from './constants';
 import {
   nodeEnvironmentOf,
   nodeFetcher,
-  nodeHomeDirectoryOf,
+  nodeRequiredHomeDirectoryOf,
   nodeRepeatOf,
   nodePauseOf,
   nodeRetryAdapters,
@@ -23,7 +23,7 @@ import { cliProviderFetcherOf } from './provider-fetcher-composition';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dispatchCommand } from './command-dispatch';
 import type { CommandDependencies } from './types/command-dispatch.types';
-import { failureOutputOf } from './command-failure';
+import { errorTextOf, failureOutputOf } from './command-failure';
 import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
 
@@ -32,7 +32,17 @@ const connectBrain: BrainConnector = ({ session, fetcher }) =>
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
-const homeDirectory = nodeHomeDirectoryOf();
+
+function resolvedHomeDirectoryOrExit(): string {
+  try {
+    return nodeRequiredHomeDirectoryOf()();
+  } catch (error) {
+    process.stderr.write(`${errorTextOf({ error, locale: DEFAULT_LOCALE })}\n`);
+    return process.exit(FAILURE_EXIT_CODE);
+  }
+}
+
+const homeDirectory = resolvedHomeDirectoryOrExit();
 const recordDigest = nodeRecordDigest();
 const temporaryParent = fileSystem.temporaryParent();
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
