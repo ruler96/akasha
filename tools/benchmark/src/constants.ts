@@ -44,7 +44,7 @@ export const VARIABLE_PRICE_TEXT = 'variable';
 export const NO_MEASUREMENT_TEXT = '-';
 
 export const ENV_KEY_VALUE_SEPARATOR = '=';
-export const ENV_QUOTE_PATTERN = /^(['"])(.*)\1$/;
+export const ENV_QUOTED_VALUE_REGEX = /^(['"])(.*)\1$/;
 export const FILE_NOT_FOUND_CODE = 'ENOENT';
 
 export const COMMITMENT_WORDS = [

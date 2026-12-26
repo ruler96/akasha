@@ -156,12 +156,6 @@
     "count": 1
   },
   {
-    "file": "tools/benchmark/src/adapters/env.ts",
-    "rule": "adapter-classification",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/docker/fake-akasha-server.ts",
     "rule": "local-tool-vocabulary",
     "owner": "N",
