@@ -21,6 +21,7 @@ import {
   type Clock,
   type Random,
   type WriteOperation,
+  mediaPreparationActivityOf,
 } from '@akasha/core';
 import {
   MEDIA_MISSING_OBJECT_REASON,
@@ -171,7 +172,7 @@ async function isAwaitingSlotOf({
   existing: MediaPreparationRow | null;
 }): Promise<boolean> {
   if (existing !== null && (existing.status === MediaPreparationStatus.Running || existing.uploadedBytes > 0)) return false;
-  const activeCount = await repositories.mediaPreparationRepository.activeCount();
+  const activeCount = await repositories.mediaPreparationRepository.activeCount({ rule: mediaPreparationActivityOf() });
   return activeCount >= MEDIA_PREPARATION_CONCURRENCY_PER_OWNER;
 }
 
