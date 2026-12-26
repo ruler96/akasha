@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { activeEdgeStatusesOf, visibleOriginPolicyOf } from '../../src/graph-state-rules';
 import {
   AgentRole,
   boxScopeOf,
@@ -120,7 +121,8 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       asOf: AS_OF,
       limit: LIMIT,
       boxScope: OWNER,
-      ignoredChunkKinds: [],
+      visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(edges.map((edge) => edge.id)).toEqual([early, late]);
   });
@@ -166,7 +168,8 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       relation: RelationKind.Spouse,
       limit: LIMIT,
       boxScope: OWNER,
-      ignoredChunkKinds: [],
+      visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(onlySpouse.map((edge) => edge.id)).toEqual([spouse]);
   });
@@ -209,7 +212,7 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       boxId: boxes.career,
       limit: LIMIT,
       boxScope: OWNER,
-      ignoredChunkKinds: [],
+      visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
     });
     expect(between.map((edge) => edge.id)).toEqual([forward, backward]);
   });
@@ -241,12 +244,22 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
     const mentor = visibleTo({ role: AgentRole.Mentor });
     const legal = visibleTo({ role: AgentRole.Legal });
     expect(
-      (await store.graphReadModel.edgesByIds({ edgeIds: [careerEdge, clientEdge], boxScope: mentor, ignoredChunkKinds: [] })).map(
-        (edge) => edge.id,
-      ),
+      (
+        await store.graphReadModel.edgesByIds({
+          edgeIds: [careerEdge, clientEdge],
+          boxScope: mentor,
+          visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+        })
+      ).map((edge) => edge.id),
     ).toEqual([careerEdge]);
     expect(
-      (await store.graphReadModel.edgesByIds({ edgeIds: [careerEdge, clientEdge], boxScope: OWNER, ignoredChunkKinds: [] }))
+      (
+        await store.graphReadModel.edgesByIds({
+          edgeIds: [careerEdge, clientEdge],
+          boxScope: OWNER,
+          visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+        })
+      )
         .map((edge) => edge.id)
         .sort(),
     ).toEqual([careerEdge, clientEdge].sort());
@@ -278,9 +291,13 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
     const [mentorRow] = await store.graphReadModel.edgesByIds({
       edgeIds: [careerEdge],
       boxScope: visibleTo({ role: AgentRole.Mentor }),
-      ignoredChunkKinds: [],
+      visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
     });
-    const [ownerRow] = await store.graphReadModel.edgesByIds({ edgeIds: [careerEdge], boxScope: OWNER, ignoredChunkKinds: [] });
+    const [ownerRow] = await store.graphReadModel.edgesByIds({
+      edgeIds: [careerEdge],
+      boxScope: OWNER,
+      visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+    });
     expect(mentorRow).toMatchObject({ fromName: 'Ana', toName: HIDDEN_OWNER_NAME });
     expect(ownerRow).toMatchObject({ fromName: 'Ana', toName: 'Duda' });
   });
@@ -307,7 +324,8 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
         asOf: AS_OF,
         limit: LIMIT,
         boxScope: legal,
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     ).toEqual([]);
     const owner = await store.graphReadModel.neighborEdges({
@@ -316,7 +334,8 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       asOf: AS_OF,
       limit: LIMIT,
       boxScope: OWNER,
-      ignoredChunkKinds: [],
+      visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(owner.map((edge) => edge.id)).toEqual([archived]);
   });
@@ -371,7 +390,8 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       asOf: AS_OF,
       targetEntityId: carla,
       boxScope: OWNER,
-      ignoredChunkKinds: [],
+      visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+      activeEdgeStatuses: activeEdgeStatusesOf(),
     });
     expect(reached).toEqual({ entityId: carla, depth: 2, edgeTrail: `,${first},${second},` });
     expect(
@@ -383,7 +403,8 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
         asOf: AS_OF,
         targetEntityId: carla,
         boxScope: OWNER,
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     ).toBeNull();
     expect(
@@ -395,7 +416,8 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
         asOf: AS_OF,
         targetEntityId: ana,
         boxScope: OWNER,
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     ).toBeNull();
   });
@@ -433,7 +455,8 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
         asOf: AS_OF,
         targetEntityId: homeContact,
         boxScope: OWNER,
-        ignoredChunkKinds: [],
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: [] }),
+        activeEdgeStatuses: activeEdgeStatusesOf(),
       }),
     ).toBeNull();
   });

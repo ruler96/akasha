@@ -1,6 +1,7 @@
-import { type IntakeRepository, type SourceTextRow, type SqlDatabase } from '@akasha/core';
+import { type IntakeRepository, type SourceTextRow } from '@akasha/core';
 import { registerMediaStatement, supersedeSourceStatements } from './import-statements';
 import { excerptStatements, intakeStatements, staleChunksStatement } from './graph-statements';
+import type { SqlDatabase } from './sql-database-port';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlIntakeRepository({ database }: { database: SqlDatabase }): IntakeRepository {

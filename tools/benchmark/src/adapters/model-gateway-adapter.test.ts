@@ -1,6 +1,6 @@
 import type { Environment } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BenchmarkModel, MODEL_GATEWAY_IDS, ReasoningEffort } from '../constants';
+import { BenchmarkModel, ReasoningEffort } from '../constants';
 import { parseBatchOutput } from '../batch-output';
 import { buildSystemInstruction } from '../prompts/classification.prompt';
 import { ChatRole, type ChatMessage } from '../model-gateway-port';
@@ -70,8 +70,10 @@ describe('the OpenRouter adapter model list', () => {
     });
   });
 
-  it('maps every benchmark model to the gateway id it is benchmarked with', () => {
-    expect(MODEL_GATEWAY_IDS).toEqual({
+  it('maps every benchmark model to the gateway id it is benchmarked with, both ways', () => {
+    const gateway = modelGatewayAdapterOf({ fetcher: fetch, environment: TEST_ENVIRONMENT });
+    const providerIds = Object.fromEntries(Object.values(BenchmarkModel).map((model) => [model, gateway.providerIdOf(model)]));
+    expect(providerIds).toEqual({
       [BenchmarkModel.GptNano]: 'openai/gpt-5.4-nano',
       [BenchmarkModel.GptMini]: 'openai/gpt-5.4-mini',
       [BenchmarkModel.GptNanoCheaper]: 'openai/gpt-5-nano',
@@ -89,6 +91,8 @@ describe('the OpenRouter adapter model list', () => {
       [BenchmarkModel.TencentFlash]: 'tencent/hy4-flash',
       [BenchmarkModel.XiaomiFlash]: 'xiaomi/mimo-v2.6-flash',
     });
+    expect(gateway.modelOfProviderId('openai/gpt-5-nano')).toBe(BenchmarkModel.GptNanoCheaper);
+    expect(gateway.modelOfProviderId('x/y')).toBeNull();
   });
 
   it('refuses to call the gateway when the key is missing or empty', async () => {

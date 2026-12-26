@@ -1,4 +1,4 @@
-import type { Clock, TimingSafeComparer } from '@akasha/core';
+import type { Clock, RecordDigestPort, TimingSafeComparer } from '@akasha/core';
 import { z } from 'zod';
 import { bookmarkBrainOf, restoreBrainOf } from './brain-recovery';
 import { type RecoveryBrain, type RecoveryEvents, type RecoveryOutcome } from './types/brain-recovery.types';
@@ -8,7 +8,7 @@ import { BrainRecoveryFailure, BrainRecoveryKind, BrainRecoveryStatus, HttpMetho
 import { isAuthorized } from './operator-route';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
-import { instantOf } from './time';
+import { instantOf } from '@akasha/core';
 
 const NOT_FOUND_TEXT = 'Not found';
 const UNAUTHORIZED_TEXT = 'Unauthorized';
@@ -40,16 +40,18 @@ export async function handleBrainRecoveryOperator({
   ports,
   clock,
   timingSafeComparer,
+  digest,
 }: {
   request: Request;
   ports: ServerPorts;
   clock: Clock;
   timingSafeComparer: TimingSafeComparer;
+  digest: RecordDigestPort;
 }): Promise<Response> {
   const expected = ports.operatorToken;
   const isTokenUnconfigured = expected === null || expected === '';
   if (isTokenUnconfigured) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
-  if (!(await isAuthorized({ request, expected, timingSafeComparer })))
+  if (!(await isAuthorized({ request, expected, timingSafeComparer, digest })))
     return textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const body = await readJsonBody({ request, schema: RECOVERY_BODY_SCHEMA });

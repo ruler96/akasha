@@ -1,12 +1,6 @@
-import {
-  DATABASE_TRUE,
-  EvidenceKind,
-  type EdgeBacklogCursor,
-  type EdgeSourceCatalog,
-  type EdgeSourcePlacement,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import { DATABASE_TRUE, EvidenceKind, type EdgeBacklogCursor, type EdgeSourceCatalog, type EdgeSourcePlacement } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import type { BacklogSourceRow } from './types/edge-source-catalog.types';
 
 const BACKLOG_SELECT = `SELECT s.id AS sourceId, s.ingested_at AS ingestedAt, s.content_hash AS contentHash, s.sensitivity AS sensitivity, s.injection_suspected AS injectionSuspected, q.text AS text

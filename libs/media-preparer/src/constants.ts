@@ -1,4 +1,3 @@
-import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import type { ImageStep } from './types/constants.types';
 
 export const IMAGE_STEPS: ImageStep[] = [
@@ -61,10 +60,6 @@ export const FFMPEG_FLAGS = ['-hide_banner', '-loglevel', 'error', '-y'];
 export const SUCCESS_STATUS = 0;
 export const COMMAND_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
 export const COMMAND_KILL_GRACE_MILLISECONDS = 1_000;
-export const COMMAND_OUTPUT_MAX_BYTES = MEDIA_PDF_TEXT_CEILING_BYTES;
-export const COMMAND_TIMED_OUT_REASON = 'timed out';
-export const COMMAND_ABORTED_REASON = 'was aborted';
-export const COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX = 'was stopped by';
 export const LOCAL_PROTOCOL_FLAGS = ['-protocol_whitelist', 'file'];
 export const TRANSPORT_PACKET_BYTES = 188;
 export const TRANSPORT_PACKETS_CHECKED = 3;
@@ -75,3 +70,4 @@ export const MEDIA_TYPE_CHECK_REASON_PREFIX = 'the bytes are not';
 export const GIF_MAX_FRAMES = 12;
 export const GIF_FRAME_COUNT_PROBE_ENTRY = 'stream=nb_read_frames';
 export const GIF_FRAMES_READ_NOTE_SUFFIX = 'frames read';
+export const FILE_NAME_SORT_LOCALE = 'en';

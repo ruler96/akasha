@@ -1,5 +1,5 @@
 import { testPortsOf } from './test-ports';
-import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { instantOf, MEDIA_VISION_PROMPT, mediaKeyOf, type RecordDigestPort } from '@akasha/core';
 import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
@@ -49,19 +49,16 @@ import {
   MEDIA_PREPARATION_RUNNING_REASON,
 } from '../src/constants';
 import { PreparationInstanceStatus } from '../src/enums';
-import { htmlTextOf } from '../src/html-text';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
   type PreparationInstance,
   type PreparationStatus,
 } from '../src/media-preparation-port';
-import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
-import { extractorOf } from '../src/index';
-import { instantOf } from '../src/time';
+import { extractorOf, htmlTextPortOf } from '../src/index';
 import { runPreparation } from '../src/media-preparation-runner';
-import { fakePause } from '@akasha/core/test-support';
+import { describeRecordDigestContract, fakePause } from '@akasha/core/test-support';
 import { testRandom } from './system-random';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
@@ -104,6 +101,13 @@ type FakeContainer = {
 function shaOf({ bytes }: { bytes: Uint8Array }): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
+
+const localRecordDigest: RecordDigestPort = {
+  digestOf: async ({ text }) => shaOf({ bytes: new TextEncoder().encode(text) }),
+  digestOfBytes: async ({ bytes }) => shaOf({ bytes }),
+};
+
+describeRecordDigestContract({ name: 'media-preparation test digest', createDigest: () => localRecordDigest });
 
 function doneStatus({
   renditions,
@@ -257,7 +261,14 @@ function runSlice({
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
   return runInTestObject(brainOf({ owner }), (instance) =>
-    instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: async () => null, port }),
+    instance.runMediaExtractionSlice({
+      random: testRandom,
+      clock: systemClock,
+      extractor,
+      htmlText: htmlTextPortOf(),
+      verify: async () => null,
+      port,
+    }),
   );
 }
 
@@ -940,6 +951,7 @@ describe('media preparation batches', () => {
             writeMedia: async () => {
               throw new Error('a done preparation writes no media');
             },
+            digest: localRecordDigest,
           },
           original: { sourceId, sha256, mime: 'application/pdf', size: bytes.byteLength, attempts: 0 },
           deadline: Number.MAX_SAFE_INTEGER,
@@ -1128,7 +1140,7 @@ describe('html text extraction', () => {
     <h1>Titulo</h1><p>Primeira &amp; segunda</p><div>Bloco<span> inline</span></div><ul><li>um</li><li>dois</li></ul>linha<br>quebrada</body></html>`;
 
   it('drops script, style, noscript and template content and puts newlines around block elements', async () => {
-    const text = await htmlTextOf({ bytes: new TextEncoder().encode(PAGE).buffer as ArrayBuffer });
+    const text = await htmlTextPortOf()({ bytes: new TextEncoder().encode(PAGE).buffer as ArrayBuffer });
     expect(text).toBe('Fatura\nTitulo\nPrimeira & segunda\nBloco inline\num\ndois\nlinha\nquebrada');
   });
 

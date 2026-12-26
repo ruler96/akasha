@@ -1,19 +1,18 @@
 import {
-  jsonInSql,
   type ChainSource,
   type MovableSource,
   type MoveSource,
   type MoveTarget,
   type NewEdgeReview,
   type SourceMoveRepository,
-  type SqlDatabase,
-  type SqlParameter,
-  type SqlStatement,
   type BoxScope,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import { rowScopeClauseSql } from './box-scope-sql';
 import { auditStatement } from './audit-statements';
 import { ownBoxTextSql } from '../src/cross-box-origin-schema';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import { nameReferencedSql, sourceReferencedSql } from './unified-name-sql';
 
 const MOVED_ROW_TABLES = ['enrichment_queue', 'source_chunks'];

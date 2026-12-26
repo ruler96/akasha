@@ -1,4 +1,4 @@
-import { SubmissionStatus, Tool, judgedKindSchema } from '@akasha/core';
+import { SubmissionStatus, Tool, judgedKindSchema, instantOf } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -8,7 +8,6 @@ import { claimEdgeJobsOf } from './edge-client-claim';
 import { edgeJobWindowOf } from './edge-client-window';
 import { submitEdgeJobOf } from './edge-client-submit';
 import { errorResult, simpleResult } from './envelope';
-import { instantOf } from './time';
 
 type OwnerEdgeClientToolsContext = Pick<
   RoleContext,
@@ -20,6 +19,7 @@ type OwnerEdgeClientToolsContext = Pick<
   | 'ownerIgnoredChunkKinds'
   | 'ownerLanguage'
   | 'random'
+  | 'digest'
   | 'unitOfWork'
   | 'clock'
   | 'clientEdgePromptOf'
@@ -45,6 +45,7 @@ export function registerOwnerEdgeClientTools({ server, context }: { server: Tool
           sources: context.edgeSourceReader,
           ownerEdgeCeiling: context.ownerEdgeCeiling,
           clientPromptOf: context.clientEdgePromptOf,
+          digest: context.digest,
         }),
       }),
   );
@@ -70,6 +71,7 @@ export function registerOwnerEdgeClientTools({ server, context }: { server: Tool
         sources: context.edgeSourceReader,
         ownerEdgeCeiling: context.ownerEdgeCeiling,
         clock: context.clock,
+        digest: context.digest,
       });
       if (outcome.status === SubmissionStatus.Refused) return errorResult({ message: outcome.refusal });
       return simpleResult({ content: outcome.window });
@@ -100,6 +102,7 @@ export function registerOwnerEdgeClientTools({ server, context }: { server: Tool
         unitOfWork: context.unitOfWork,
         writer: context.edgeWriterFor({ originModel: model }),
         clock: context.clock,
+        digest: context.digest,
       });
       if (outcome.status === SubmissionStatus.Refused) return errorResult({ message: outcome.refusal });
       return simpleResult({

@@ -15,6 +15,7 @@ import {
 import { scopedRunOf } from './command-runner';
 import { type CommandRunner } from '@akasha/core';
 import {
+  FILE_NAME_SORT_LOCALE,
   STREAM_PROBE_ENTRY,
   BAND_IDENTIFY_FORMAT,
   BAND_NAME_DIGITS,
@@ -72,7 +73,8 @@ import type { ArchiveReading, ArchiveSkip } from '../types/zip-archive.types';
 import type { PreparationInput, PreparedMedia, PreparedRendition, TilingInput } from '../types/media-preparer.types';
 import type { ImageStep } from '../types/constants.types';
 import type { MediaPreparation, MediaPreparer, MediaTiler } from '../media-preparer-port';
-import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
+import { invoke, MediaTool } from './media-tool';
+import { MediaToolFailedError } from '../media-preparer-port';
 import type { CroppedBands } from '../types/media-preparer.types';
 
 const IMAGE_FIT_TOOL = 'image conversion';
@@ -80,7 +82,7 @@ const IMAGE_FIT_TOOL = 'image conversion';
 async function outputsOf({ directory, prefix, mime }: { directory: string; prefix: string; mime: string }): Promise<PreparedRendition[]> {
   const names = (await readdir(directory))
     .filter((name) => name.startsWith(prefix))
-    .sort((first, second) => first.localeCompare(second, 'en', { numeric: true }));
+    .sort((first, second) => first.localeCompare(second, FILE_NAME_SORT_LOCALE, { numeric: true }));
   return names.map((name) => ({ path: join(directory, name), mime }));
 }
 

@@ -15,9 +15,9 @@ import {
   type ChunkJudgmentIdentity,
   type EdgeSourceCatalog,
   type Sensitivity,
+  type RecordDigestPort,
 } from '@akasha/core';
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
-import { sha256Hex } from './sha256-hex';
 import type { EdgeBacklog, BacklogTally, HashedBacklogSource } from './types/edge-backlog.types';
 
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
@@ -94,6 +94,7 @@ async function scanBacklogOf({
   ceiling,
   after,
   tally,
+  digest,
 }: {
   edgeSources: EdgeSourceCatalog;
   queuedKeys: Set<string>;
@@ -101,12 +102,13 @@ async function scanBacklogOf({
   ceiling: Sensitivity;
   after: EdgeBacklogCursor | null;
   tally: BacklogTally;
+  digest: RecordDigestPort;
 }): Promise<BacklogTally> {
   const page = await edgeSources.backlogPage({ after, limit: EDGE_BACKLOG_PAGE_SIZE });
   const hashedPage = await Promise.all(
     page.map(async (source) => {
       const { text } = source;
-      return { source, text, contentSha256: await sha256Hex({ text }) };
+      return { source, text, contentSha256: await digest.digestOf({ text }) };
     }),
   );
   const next = tallyOf({ tally, page: hashedPage, queuedKeys, limit, ceiling });
@@ -119,6 +121,7 @@ async function scanBacklogOf({
     ceiling,
     after: { ingestedAt: lastSource.ingestedAt, sourceId: lastSource.sourceId },
     tally: next,
+    digest,
   });
 }
 
@@ -138,6 +141,7 @@ export async function enqueueEdgeBacklogOf({
   ceiling,
   chunkJudgments,
   ignoredChunkKinds,
+  digest,
 }: {
   edgeSources: EdgeSourceCatalog;
   edgeJobs: EdgeJobRepository;
@@ -147,9 +151,10 @@ export async function enqueueEdgeBacklogOf({
   ceiling: Sensitivity;
   chunkJudgments: ChunkJudgmentRepository;
   ignoredChunkKinds: ChunkKind[];
+  digest: RecordDigestPort;
 }): Promise<EdgeBacklog> {
   const queuedKeys = new Set((await edgeJobs.queuedKeys({ model: edgeJobIdentity.model })).map(edgeKeyOf));
-  const tally = await scanBacklogOf({ edgeSources, queuedKeys, limit, ceiling, after: null, tally: EMPTY_TALLY });
+  const tally = await scanBacklogOf({ edgeSources, queuedKeys, limit, ceiling, after: null, tally: EMPTY_TALLY, digest });
   await edgeJobs.enqueueAll({
     jobs: tally.pending.map((source) => ({
       sourceId: source.sourceId,

@@ -1,7 +1,6 @@
 import {
   DATABASE_TRUE,
   FTS_PREFIX_MARK,
-  jsonInSql,
   SEARCH_LINES_PER_SOURCE,
   SEARCH_SNIPPET_CLOSING,
   SEARCH_SNIPPET_ELLIPSIS,
@@ -14,11 +13,11 @@ import {
   type LexicalQuery,
   type PassagePositionRow,
   type SourceSummary,
-  type SqlDatabase,
-  type SqlParameter,
-  type SqlStatement,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import { rowScopeClauseSql } from './box-scope-sql';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import type { StoredSearchRow } from './types/sql-lexical-index.types';
 
 const TERM_QUOTE = '"';

@@ -4,7 +4,7 @@ import type { Fetcher } from '@akasha/client';
 import type { Environment } from '@akasha/core';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
 import { publicOriginOf } from './invite-command';
-import { type ServerConfiguration } from './types/script-ports.types';
+import { type ServerConfigurationReader } from './types/script-ports.types';
 import type { OwnerDeletionArguments } from './types/delete-owner-command.types';
 
 const OWNER_FLAG = '--owner';
@@ -59,7 +59,7 @@ export async function ownerDeletionTextOf({
   args: string[];
   httpFetch: Fetcher;
   environment: Environment;
-  serverConfiguration: ServerConfiguration;
+  serverConfiguration: ServerConfigurationReader;
 }): Promise<string> {
   const { ownerId, confirmation, mode, isRemote } = parseOwnerDeletionArguments({ args });
   const origin = publicOriginOf({ configuration: serverConfiguration.readText(), isRemote });

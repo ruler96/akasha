@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
 import { edgeExtractionIdentityOf } from '../src/index';
 import {
@@ -20,7 +21,7 @@ import {
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { type RoleContext } from '../src/types/context.types';
-import type { ConnectionCapability } from '../src/adapters/connection-capability';
+import type { ConnectionCapabilityPort } from '../src/types/capabilities.types';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import type { TestRepositories } from './adapters/brain';
 import { TEST_USER_LOCALE } from './owners';
@@ -37,12 +38,13 @@ export function intakeRoleContextOf({
   sourceVerifier: Verifier;
 }): RoleContext {
   return {
+    digest: fakeRecordDigest,
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     ...repositories,
     sourceVerifier,
     ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
-    connection: {} as ConnectionCapability,
+    connection: {} as ConnectionCapabilityPort,
     verificationFlight: { isRunning: false },
     scheduleMediaExtraction: () => Promise.resolve(),
     preparesMedia: false,

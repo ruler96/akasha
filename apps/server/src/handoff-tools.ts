@@ -10,6 +10,7 @@ import {
   assessIntake,
   boxSlugSchema,
   boxScopeOf,
+  instantOf,
 } from '@akasha/core';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -50,7 +51,6 @@ import {
 import { chooseBox } from './source-intake';
 import { handoffFitMessage, handoffLiveSinceOf, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf } from './handoffs';
 import { identifierSchema } from './schemas';
-import { instantOf } from './time';
 import { type ToolServer } from './types/tool-registrar.types';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
@@ -70,6 +70,7 @@ type HandoffToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
+  | 'digest'
   | 'handoffAttachmentBlobs'
   | 'handoffAttachmentRepository'
   | 'handoffRepository'
@@ -131,7 +132,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       if (assessment.sensitivity !== box.sensitivity) {
         return errorResult({ message: handoffFitMessage({ sensitivity: assessment.sensitivity, boxSlug: box.slug }) });
       }
-      const decoded = await decodedAttachmentsOf({ inputs: attachmentInputs });
+      const decoded = await decodedAttachmentsOf({ inputs: attachmentInputs, digest: context.digest });
       if (decoded.problem !== null) return errorResult({ message: decoded.problem });
       const readableSources = await readableSourcesOf({ roleReadModel, scope, sourceIds });
       await sweepExpiredAttachmentsOf({
