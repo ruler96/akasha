@@ -8,8 +8,9 @@ import {
   restoreLegacyRecordSchema,
   type ChunkJudgmentTally,
   importBatchBytes,
+  RehearsalMeasure,
 } from '@akasha/core';
-import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
+import { sqlChunkJudgmentRepository, sqlRehearsalRepository } from '@akasha/store-sqlite';
 import { bytesSha256Hex, serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
@@ -35,20 +36,7 @@ import {
   UnauthorizedRequestError,
 } from './cutover-rehearse-input';
 import { type ExportManifest } from './types/cutover-rehearse-input.types';
-import {
-  SAME_LABEL_ACROSS_BOXES_STATEMENT,
-  SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT,
-  LEGACY_CROSS_BOX_STATEMENT,
-  OWNED_ACROSS_BOXES_STATEMENT,
-  UNIFIED_CROSS_BOX_STATEMENT,
-  countOf,
-  ignoredEdgeCountOf,
-  isPassingOf,
-  kindCountsOf,
-  relationsOf,
-  reportLinesOf,
-  windowedOriginsWithoutVersionOf,
-} from './cutover-rehearse-report';
+import { ignoredEdgeCountOf, isPassingOf, kindCountsOf, relationsOf, reportLinesOf } from './cutover-rehearse-report';
 import { type ExportCounts, type RehearsalResult } from './types/cutover-rehearse-report.types';
 import type { ToolReply, MainOutcome, TrunkOutcome } from './types/cutover-rehearse-command.types';
 
@@ -92,8 +80,6 @@ const KEEP_SERVER_FLAG = '--keep-server';
 const USAGE_MESSAGE = 'Usage: pnpm cutover:rehearse --export <path to a v1 export json file or an akasha export directory>';
 const BRAIN_STORE_DIRECTORY = join('v3', 'do', 'akasha-local-BrainStore');
 const DIRECTORY_STORE_DIRECTORY = join('v3', 'd1', 'miniflare-D1DatabaseObject');
-const OWNERS_TABLE_STATEMENT = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'owners'";
-const OWNER_IGNORED_KINDS_STATEMENT = 'SELECT ignored_chunk_kinds FROM owners';
 const BRAIN_FILE_PATTERN = /^[0-9a-f]{64}\.sqlite$/;
 const PROTOCOL_HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
 const JSON_RPC_VERSION = '2.0';
@@ -348,25 +334,29 @@ async function winningTalliesOf({ database }: { database: ReadOnlyDatabase }): P
   return sqlChunkJudgmentRepository({ database: database.sql }).countWinningByKind();
 }
 
-function ownerIgnoredChunkKindsOf({ ports, persistDirectory }: { ports: ServerScriptPorts; persistDirectory: string }): ChunkKind[] {
+async function ownerIgnoredChunkKindsOf({
+  ports,
+  persistDirectory,
+}: {
+  ports: ServerScriptPorts;
+  persistDirectory: string;
+}): Promise<ChunkKind[]> {
   const directory = join(persistDirectory, DIRECTORY_STORE_DIRECTORY);
-  const ownerRows = ports.files
-    .namesIn({ directory })
-    .filter((name) => BRAIN_FILE_PATTERN.test(name))
-    .flatMap((name) => ownerRowsOf({ database: ports.files.openReadOnlyDatabase({ path: join(directory, name) }) }));
+  const ownerRowLists = await Promise.all(
+    ports.files
+      .namesIn({ directory })
+      .filter((name) => BRAIN_FILE_PATTERN.test(name))
+      .map((name) => ownerRowsOf({ database: ports.files.openReadOnlyDatabase({ path: join(directory, name) }) })),
+  );
+  const ownerRows = ownerRowLists.flat();
   const [ownerRow, ...otherRows] = ownerRows;
   if (ownerRow === undefined || otherRows.length > 0) throw new Error('Expected exactly one owner');
   return z.array(z.nativeEnum(ChunkKind)).parse(JSON.parse(ownerRow));
 }
 
-function ownerRowsOf({ database }: { database: ReadOnlyDatabase }): string[] {
+async function ownerRowsOf({ database }: { database: ReadOnlyDatabase }): Promise<string[]> {
   try {
-    const tables = z.array(z.object({ name: z.string() })).parse(database.prepare(OWNERS_TABLE_STATEMENT).all());
-    if (tables.length === 0) return [];
-    return z
-      .array(z.object({ ignored_chunk_kinds: z.string() }))
-      .parse(database.prepare(OWNER_IGNORED_KINDS_STATEMENT).all())
-      .map((row) => row.ignored_chunk_kinds);
+    return await sqlRehearsalRepository({ database: database.sql }).ownerIgnoredKindRows();
   } finally {
     database.close();
   }
@@ -406,13 +396,14 @@ async function runMainPhase({
       const tokens = await issueOwnerTokens({ fileRunner: ports.fileRunner, origin, persistDirectory });
       await restoreRecords({ ports, origin, tokens, records });
       const counts = await exportCountsOf({ ports, origin, tokens });
-      const ignoredKinds = ownerIgnoredChunkKindsOf({ ports, persistDirectory });
+      const ignoredKinds = await ownerIgnoredChunkKindsOf({ ports, persistDirectory });
       const database = brainDatabaseOf({ ports, persistDirectory });
+      const rehearsal = sqlRehearsalRepository({ database: database.sql });
       try {
         return {
           tokens,
           counts,
-          crossBoxBefore: countOf({ database, statement: LEGACY_CROSS_BOX_STATEMENT }),
+          crossBoxBefore: await rehearsal.countOf({ measure: RehearsalMeasure.LegacyCrossBox }),
           ignoredBefore: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
         };
       } finally {
@@ -452,17 +443,18 @@ async function runTrunkPhase({
     keepServerOnFailure,
     work: async (origin) => {
       const counts = await exportCountsOf({ ports, origin, tokens });
-      const ignoredKinds = ownerIgnoredChunkKindsOf({ ports, persistDirectory });
+      const ignoredKinds = await ownerIgnoredChunkKindsOf({ ports, persistDirectory });
       const database = brainDatabaseOf({ ports, persistDirectory });
+      const rehearsal = sqlRehearsalRepository({ database: database.sql });
       try {
         return {
           counts,
-          crossBoxAfter: countOf({ database, statement: UNIFIED_CROSS_BOX_STATEMENT }),
+          crossBoxAfter: await rehearsal.countOf({ measure: RehearsalMeasure.UnifiedCrossBox }),
           ignoredAfter: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
-          ownedAcrossBoxesAfter: countOf({ database, statement: OWNED_ACROSS_BOXES_STATEMENT }),
-          sharedEvidenceAfter: countOf({ database, statement: SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT }),
-          sameLabelAfter: countOf({ database, statement: SAME_LABEL_ACROSS_BOXES_STATEMENT }),
-          windowedWithoutVersion: windowedOriginsWithoutVersionOf({ database }),
+          ownedAcrossBoxesAfter: await rehearsal.countOf({ measure: RehearsalMeasure.OwnedAcrossBoxes }),
+          sharedEvidenceAfter: await rehearsal.countOf({ measure: RehearsalMeasure.SharedEvidenceAcrossBoxes }),
+          sameLabelAfter: await rehearsal.countOf({ measure: RehearsalMeasure.SameLabelAcrossBoxes }),
+          windowedWithoutVersion: await rehearsal.windowedOriginsWithoutVersion(),
         };
       } finally {
         database.close();

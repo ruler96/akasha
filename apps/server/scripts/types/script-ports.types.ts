@@ -11,10 +11,7 @@ export type ServerDatabase = {
 
 export type ServerConfiguration = { readText: () => string };
 
-type RehearsalStatement = { all: () => unknown[]; get: () => unknown };
-
 export type ReadOnlyDatabase = {
-  prepare: (statement: string) => RehearsalStatement;
   sql: SqlDatabase;
   close: () => void;
 };

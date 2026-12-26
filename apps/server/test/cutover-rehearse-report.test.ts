@@ -1,25 +1,17 @@
 import { ChunkKind, ExportRecordKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createOwner } from './owners';
+import { sameLabelAcrossBoxesStatementOf, sharedEvidenceAcrossBoxesStatementOf } from '@akasha/store-sqlite';
 import { withBrain } from './adapters/brain';
 import {
-  sameLabelAcrossBoxesStatementOf,
-  sharedEvidenceAcrossBoxesStatementOf,
   RehearsalRelation,
-  countOf,
   ignoredEdgeCountOf,
   isPassingOf,
   kindCountsOf,
   relationsOf,
   reportLinesOf,
-  windowedOriginsWithoutVersionOf,
 } from '../scripts/cutover-rehearse-report';
-import {
-  type ExportCounts,
-  type KindCounts,
-  type RehearsalDatabase,
-  type RehearsalResult,
-} from '../scripts/types/cutover-rehearse-report.types';
+import { type ExportCounts, type KindCounts, type RehearsalResult } from '../scripts/types/cutover-rehearse-report.types';
 
 const MAIN_COUNTS: ExportCounts = {
   [ExportRecordKind.Entity]: 4,
@@ -56,15 +48,6 @@ const PASSING_RESULT: RehearsalResult = {
 
 function resultOf(overrides: Partial<RehearsalResult>): RehearsalResult {
   return { ...PASSING_RESULT, ...overrides };
-}
-
-function databaseOf({ columns, total }: { columns: string[]; total: number }): RehearsalDatabase {
-  return {
-    prepare: () => ({
-      all: () => columns.map((name) => ({ name })),
-      get: () => ({ total }),
-    }),
-  };
 }
 
 describe('kindCountsOf', () => {
@@ -139,12 +122,6 @@ describe('relationsOf', () => {
   });
 });
 
-describe('countOf', () => {
-  it('reads the total of the statement', () => {
-    expect(countOf({ database: databaseOf({ columns: [], total: 2 }), statement: 'SELECT 2 AS total' })).toBe(2);
-  });
-});
-
 describe('ignoredEdgeCountOf', () => {
   it('counts judged edges whose kind is ignored by the owner', () => {
     const tallies = [
@@ -152,18 +129,6 @@ describe('ignoredEdgeCountOf', () => {
       { kind: ChunkKind.Legal, injectionSignal: false, count: 5 },
     ];
     expect(ignoredEdgeCountOf({ tallies, ignoredKinds: [ChunkKind.Code] })).toBe(2);
-  });
-});
-
-describe('windowedOriginsWithoutVersionOf', () => {
-  it('reports the count when the trunk has the prompt version column', () => {
-    const database = databaseOf({ columns: ['id', 'window_index', 'prompt_version'], total: 3 });
-    expect(windowedOriginsWithoutVersionOf({ database })).toBe(3);
-  });
-
-  it('reports the column as absent when the trunk does not have it', () => {
-    const database = databaseOf({ columns: ['id', 'window_index'], total: 3 });
-    expect(windowedOriginsWithoutVersionOf({ database })).toBeNull();
   });
 });
 
