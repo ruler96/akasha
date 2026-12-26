@@ -96,7 +96,8 @@ import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapte
 import { unavailableResponseOf, withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
-import { extractorOf } from './adapters/extractor-adapter';
+import { mediaAiOf } from './adapters/media-ai-adapter';
+import { mediaTextExtractorOf } from './media-text-extraction';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   OWNER_EDGE_CEILING_KEY,
@@ -105,7 +106,7 @@ import {
   SQL_ERROR_CAUSE_ENABLED_VALUE,
 } from './constants';
 
-export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
+export { plainTextExtractor } from './media-text-extraction';
 export { embedderOf } from './adapters/embedder-adapter';
 export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
@@ -213,9 +214,8 @@ export function brainDependenciesOf({
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: systemStopwatch(),
     mediaAlarm: {
-      extractor: extractorOf({
-        ai: env.AI,
-        pause: systemPause,
+      extractor: mediaTextExtractorOf({
+        mediaAi: mediaAiOf({ ai: env.AI, pause: systemPause }),
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
         visionPrompt: MEDIA_VISION_PROMPT,
       }),

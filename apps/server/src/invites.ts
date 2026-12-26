@@ -7,12 +7,13 @@ import {
   userLocaleOf,
   type Clock,
   type Random,
+  type UserLocale,
 } from '@akasha/core';
 import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RESOURCE_ROUTE } from './constants';
-import { type InviteRecord } from './types/directory.types';
+import { type InviteRecord, type NewPasskey } from './types/directory.types';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
 import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
@@ -132,6 +133,44 @@ async function respondWithOptions({ request, ports, stores, invite, clock, rando
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
 
+function redeemInviteOf({
+  stores,
+  invite,
+  ownerId,
+  displayName,
+  passkey,
+  userLocale,
+  at,
+}: {
+  stores: ServerStores;
+  invite: InviteRecord;
+  ownerId: string;
+  displayName: string;
+  passkey: NewPasskey;
+  userLocale: UserLocale;
+  at: string;
+}): Promise<boolean> {
+  if (invite.ownerId === null) {
+    return stores.directory.createOwnerFromInvite({
+      invite,
+      ownerId,
+      displayName,
+      passkey,
+      userLocale,
+      newOwnerSettings: newOwnerSettingsOf(),
+      at,
+    });
+  }
+  return stores.directory.addPasskeyFromInvite({
+    invite,
+    ownerId,
+    passkey,
+    userLocale,
+    overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
+    at,
+  });
+}
+
 async function respondWithVerification({ request, ports, stores, invite, clock, random }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: VERIFY_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
@@ -153,18 +192,15 @@ async function respondWithVerification({ request, ports, stores, invite, clock, 
     expectedChallenge: challenge,
   });
   if (passkey === null) return invalidInviteJson();
-  const isRedeemed = await stores.directory
-    .redeemInvite({
-      invite,
-      ownerId: record.ownerId,
-      displayName: record.displayName,
-      passkey,
-      userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
-      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
-      newOwnerSettings: newOwnerSettingsOf(),
-      at: instantOf({ clock }),
-    })
-    .catch(() => false);
+  const isRedeemed = await redeemInviteOf({
+    stores,
+    invite,
+    ownerId: record.ownerId,
+    displayName: record.displayName,
+    passkey,
+    userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+    at: instantOf({ clock }),
+  }).catch(() => false);
   if (!isRedeemed) return invalidInviteJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }

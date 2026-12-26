@@ -57,7 +57,7 @@ import {
 } from '../src/media-preparation-port';
 import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
-import { extractorOf } from '../src/index';
+import { extractorOf } from './adapters/extractor';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
 import { fakePause } from '@akasha/core/test-support';

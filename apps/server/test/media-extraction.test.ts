@@ -68,7 +68,7 @@ import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
-import { extractorOf } from '../src/index';
+import { extractorOf } from './adapters/extractor';
 import { MEDIA_QUEUED_REASON, MEDIA_TEXT_WINDOW_BYTES, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, PDF_MIME } from '@akasha/core';
 import { mediaKeyOf } from '../src/media-key';

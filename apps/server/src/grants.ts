@@ -50,17 +50,3 @@ export async function revokeGrantWithBoxes({
   await oauth.revokeGrant({ grantId, userId: ownerId });
   await selections.deleteSelection({ grantId });
 }
-
-export enum GrantStoreFailure {
-  Unavailable = 'unavailable',
-  Malformed = 'malformed',
-}
-
-export class GrantStoreError extends Error {
-  readonly failure: GrantStoreFailure;
-
-  constructor({ failure }: { failure: GrantStoreFailure }) {
-    super(failure);
-    this.failure = failure;
-  }
-}

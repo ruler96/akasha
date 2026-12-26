@@ -230,3 +230,5 @@ export const HANDOFF_NOT_FOUND_MESSAGE = 'Handoff not found';
 export const EDGE_JUDGMENT_POLICY_KEY = 'edgeJudgmentPolicyKey';
 
 export const SERVICE_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
+
+export const TOKEN_PART_SEPARATOR = ':';

@@ -1,7 +1,8 @@
 import type { Clock, OAuthProviderPort } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
-import { GrantStoreError, revokeGrantWithBoxes } from './grants';
+import { GrantStoreError } from './grant-store-error';
+import { revokeGrantWithBoxes } from './grants';
 import { type GrantStore } from './types/grants.types';
 import { issuedTokenPartsOf } from './issued-token';
 import { jsonResponse } from './responses';

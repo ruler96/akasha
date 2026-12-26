@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { grantStoreOf } from '../../src/adapters/grant-store';
-import { GrantStoreError, GrantStoreFailure } from '../../src/grants';
+import { GrantStoreError, GrantStoreFailure } from '../../src/grant-store-error';
 
 const OWNER_ID = 'owner-1';
 const GRANT_ID = 'grant-1';
