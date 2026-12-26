@@ -1,6 +1,8 @@
 import { EmbedOutcomeKind, ProviderFailureKind, type Embedder, type EmbedOutcome } from '@akasha/core';
 import { z } from 'zod';
-import { MEDIA_QUOTA_EXHAUSTED_PATTERN, SOURCE_EMBEDDING_DIMENSION, SOURCE_EMBEDDING_MODEL } from '../constants';
+import { MEDIA_QUOTA_EXHAUSTED_PATTERN, SOURCE_EMBEDDING_DIMENSION } from '../constants';
+
+export const SOURCE_EMBEDDING_MODEL = '@cf/baai/bge-m3';
 
 const EMBEDDING_RESPONSE_SCHEMA = z.object({ data: z.array(z.array(z.number())) });
 

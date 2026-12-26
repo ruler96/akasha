@@ -1,4 +1,4 @@
-import type { BenchmarkModel, ReasoningEffort } from './constants';
+import type { ModelOrigin, ReasoningEffort } from './constants';
 
 type TokenUsage = { input: number; output: number };
 
@@ -17,17 +17,20 @@ export type PricePerToken = { input: number; output: number };
 
 export type ListedModel = { id: string; price: PricePerToken | null; supportsReasoning: boolean };
 
+export type ModelDescriptor = { name: string; origin: ModelOrigin; verifierComparison: boolean };
+
 export type ModelGatewayPort = {
-  providerIdOf: (model: BenchmarkModel) => string;
-  modelOfProviderId: (providerId: string) => BenchmarkModel | null;
+  models: () => ModelDescriptor[];
+  providerIdOf: (name: string) => string;
+  modelOfProviderId: (providerId: string) => string | null;
   fetchAccountUsage: () => Promise<AccountUsage>;
-  fetchListedModels: () => Promise<Map<BenchmarkModel, ListedModel>>;
+  fetchListedModels: () => Promise<Map<string, ListedModel>>;
   chat: ({
     model,
     messages,
     reasoningEffort,
   }: {
-    model: BenchmarkModel;
+    model: string;
     messages: ChatMessage[];
     reasoningEffort: ReasoningEffort | null;
   }) => Promise<ModelGatewayResponse>;

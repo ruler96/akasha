@@ -8,6 +8,7 @@ import type { Port, PortSource } from './types/ports.types';
 
 const CORE_SOURCE_DIRECTORY = join(REPOSITORY_ROOT, 'libs/core/src');
 const SERVER_ADAPTER_DIRECTORY = join(REPOSITORY_ROOT, 'apps/server/src/adapters');
+const TIMING_ADAPTER_DIRECTORY = join(REPOSITORY_ROOT, 'libs/timing/src/adapters');
 const DECISION_RECORD_PATH = join(REPOSITORY_ROOT, 'docs/adr/0030-dependency-rule-and-composition-root.md');
 
 const fileSystem = nodeFileSystemOf();
@@ -38,6 +39,11 @@ async function portSourcesOf(): Promise<PortSource[]> {
     ...(await sourcesIn({
       directory: SERVER_ADAPTER_DIRECTORY,
       relative: 'apps/server/src/adapters',
+      matches: (name) => name.endsWith('-adapter.ts'),
+    })),
+    ...(await sourcesIn({
+      directory: TIMING_ADAPTER_DIRECTORY,
+      relative: 'libs/timing/src/adapters',
       matches: (name) => name.endsWith('-adapter.ts'),
     })),
   ];

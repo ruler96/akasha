@@ -1,4 +1,4 @@
-import type { Clock, Environment, Repeat } from '@akasha/core';
+import type { Clock, Environment, Pause, Repeat } from '@akasha/core';
 import type { ScenarioGroup, ToolState } from '../scenario-groups';
 import type { CheckResult } from './scenario-groups.types';
 import type { FixtureEncoder } from '../fixture-encoder-port';
@@ -11,6 +11,7 @@ export type ScenarioContext = {
   clock: Clock;
   environment: Environment;
   repeat: Repeat;
+  pause: Pause;
   serverUrl: string;
   toolState: ToolState;
   scenarioName: string;
