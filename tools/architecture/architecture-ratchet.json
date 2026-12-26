@@ -18,6 +18,12 @@
     "count": 2
   },
   {
+    "file": "apps/server/scripts/adapters/server-tooling.ts",
+    "rule": "adapter-file",
+    "owner": "R",
+    "count": 2
+  },
+  {
     "file": "apps/server/scripts/cutover-rehearse-command.ts",
     "rule": "database-access",
     "owner": "R",
@@ -30,16 +36,16 @@
     "count": 5
   },
   {
-    "file": "apps/server/scripts/invite-command.ts",
-    "rule": "database-access",
+    "file": "apps/server/scripts/invite.ts",
+    "rule": "vendor-vocabulary",
     "owner": "R",
     "count": 1
   },
   {
-    "file": "apps/server/scripts/local-origin.ts",
-    "rule": "database-access",
+    "file": "apps/server/scripts/token-local.ts",
+    "rule": "vendor-vocabulary",
     "owner": "R",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/scripts/types/script-ports.types.ts",
@@ -378,12 +384,6 @@
     "count": 2
   },
   {
-    "file": "apps/server/test/invite-command.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
     "file": "apps/server/test/invites.test.ts",
     "rule": "database-access",
     "owner": "T",
@@ -394,12 +394,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 8
-  },
-  {
-    "file": "apps/server/test/local-origin.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
   },
   {
     "file": "apps/server/test/media-alarm.test.ts",

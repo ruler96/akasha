@@ -5,11 +5,11 @@ import {
   MILLISECONDS_PER_SECOND,
   OWNER_INVITE_TTL_SECONDS,
 } from '../src/constants';
-import type { Clock, Random } from '@akasha/core';
+import type { Clock, InviteRepository, Random } from '@akasha/core';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
-import { type ServerConfiguration, type ServerDatabase } from './types/script-ports.types';
-import type { InviteArguments, InviteRecordInput } from './types/invite-command.types';
+import { type ServerConfiguration } from './types/script-ports.types';
+import type { InviteArguments, InviteTarget } from './types/invite-command.types';
 
 const LABEL_FLAG = '--label';
 const OWNER_FLAG = '--owner';
@@ -20,11 +20,6 @@ const CONTROL_CHARACTERS = /\p{Cc}/u;
 const LOCAL_ORIGIN_PATTERN = /^\[vars\][^[]*?PUBLIC_ORIGIN\s*=\s*"([^"]+)"/m;
 const PRODUCTION_ORIGIN_PATTERN = /^\[env\.production\.vars\][^[]*?PUBLIC_ORIGIN\s*=\s*"([^"]+)"/m;
 const ORIGIN_CAPTURE_INDEX = 1;
-
-function sqlLiteral({ value }: { value: string | null }): string {
-  if (value === null) return 'NULL';
-  return `'${value.replaceAll("'", "''")}'`;
-}
 
 export function parseInviteArguments({ args }: { args: string[] }): InviteArguments {
   const cleaned = argumentsAfterSeparator({ args });
@@ -40,11 +35,9 @@ export function parseInviteArguments({ args }: { args: string[] }): InviteArgume
   return { label: label.trim(), ownerId, isRemote: cleaned.includes(REMOTE_FLAG), persistTo };
 }
 
-export function inviteStatement({ tokenHash, label, ownerId, createdAt }: InviteRecordInput): string {
+function expiresAtOf({ createdAt, ownerId }: { createdAt: Date; ownerId: string | null }): Date {
   const ttlSeconds = ownerId === null ? INVITE_TTL_SECONDS : OWNER_INVITE_TTL_SECONDS;
-  const expiresAt = new Date(createdAt.getTime() + ttlSeconds * MILLISECONDS_PER_SECOND);
-  const values = [tokenHash, label, ownerId, createdAt.toISOString(), expiresAt.toISOString()].map((value) => sqlLiteral({ value }));
-  return `INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (${values.join(', ')})`;
+  return new Date(createdAt.getTime() + ttlSeconds * MILLISECONDS_PER_SECOND);
 }
 
 export function publicOriginOf({ configuration, isRemote }: { configuration: string; isRemote: boolean }): string {
@@ -61,25 +54,28 @@ export function inviteLink({ origin, token }: { origin: string; token: string })
 export async function createInviteLinkOf({
   args,
   configuration,
-  database,
+  inviteRepositoryOf,
   random,
   clock,
 }: {
   args: string[];
   configuration: ServerConfiguration;
-  database: ServerDatabase;
+  inviteRepositoryOf: (target: InviteTarget) => InviteRepository;
   random: Random;
   clock: Clock;
 }): Promise<string> {
   const { label, ownerId, isRemote, persistTo } = parseInviteArguments({ args });
   const origin = publicOriginOf({ configuration: configuration.readText(), isRemote });
   const token = generateInviteToken({ random });
-  const statement = inviteStatement({
-    tokenHash: await hashInviteToken({ token }),
-    label,
-    ownerId,
-    createdAt: new Date(clock.now()),
+  const createdAt = new Date(clock.now());
+  await inviteRepositoryOf({ isRemote, persistTo }).insertInvite({
+    invite: {
+      tokenHash: await hashInviteToken({ token }),
+      label,
+      ownerId,
+      createdAt: createdAt.toISOString(),
+      expiresAt: expiresAtOf({ createdAt, ownerId }).toISOString(),
+    },
   });
-  database.execute({ statement, isRemote, persistTo });
   return inviteLink({ origin, token });
 }
