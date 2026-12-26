@@ -7,6 +7,9 @@ import {
   type BoxRecord,
   type ConnectionBoxSelection,
   boxScopeOf,
+  isDiscoverableBox,
+  isSelectedOwner,
+  SelectionOutcome,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -16,7 +19,6 @@ import { boxView } from './box-tools';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { CONNECTION_BOXES_MAX_COUNT } from './constants';
 import { type RoleContext } from './types/context.types';
-import { isDiscoverableBox, isSelectedOwner, SelectionOutcome } from './connection-selection';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 
 const BOXES_WITH_ALL_MESSAGE = 'Mode all takes no boxes';

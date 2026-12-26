@@ -1,5 +1,5 @@
 import { testEnvironment } from './adapters/test-worker';
-import { SelectionOutcome } from '../src/connection-selection';
+import { SelectionOutcome } from '@akasha/core';
 import { serverPortsOf } from '../src/index';
 import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, Domain, Sensitivity, type BoxRecord } from '@akasha/core';
 import { describe, expect, it } from 'vitest';

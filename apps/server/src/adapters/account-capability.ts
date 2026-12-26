@@ -9,10 +9,11 @@ import {
   type ChunkKind,
   type RelationshipReview,
   type Sensitivity,
+  boxesOfSelection,
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
-import { boxesOfSelection, selectionOfGrant } from '../connection-selection';
+import { selectionOfGrant } from '../connection-selection';
 import { type ConnectionSelectionStore } from '../types/connection-selection.types';
 import { type DirectoryStore } from '../types/directory.types';
 import { PasskeyRevocation } from '../capabilities';
