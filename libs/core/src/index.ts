@@ -10,6 +10,7 @@ export {
   localDayOf,
   LocaleSource,
   nextLocalMidnightMilliseconds,
+  OVERWRITABLE_LOCALE_SOURCES,
   localeOfAcceptLanguage,
   PORTUGUESE_LOCALE,
   userLocaleOf,

@@ -1,6 +1,15 @@
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
-import { ChunkKind, LocaleSource, RelationshipReview, Sensitivity, newOwnerSettingsOf, systemClock, userLocaleOf } from '@akasha/core';
+import {
+  ChunkKind,
+  LocaleSource,
+  RelationshipReview,
+  Sensitivity,
+  newOwnerSettingsOf,
+  OVERWRITABLE_LOCALE_SOURCES,
+  systemClock,
+  userLocaleOf,
+} from '@akasha/core';
 import { type NewPasskey } from '../src/types/directory.types';
 import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
@@ -27,6 +36,7 @@ async function redeem({
     displayName: 'Maria',
     passkey: passkeyOf({ credentialId }),
     userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+    overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
     newOwnerSettings: newOwnerSettingsOf(),
     at: instantOf({ clock: systemClock }),
   });
@@ -77,6 +87,7 @@ describe('passkey use time in the directory', () => {
       displayName: 'Maria',
       passkey: passkeyOf({ credentialId }),
       userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
       newOwnerSettings: newOwnerSettingsOf(),
       at: instantOf({ clock: systemClock }),
     });
@@ -125,6 +136,7 @@ describe('user locale in the directory', () => {
     await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).refreshUserLocale({
       ownerId,
       userLocale: userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
     });
     const owner = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).findOwner({ ownerId });
     expect(owner?.userLocale.locale).toBe('en-GB');
@@ -139,6 +151,7 @@ describe('user locale in the directory', () => {
     await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).refreshUserLocale({
       ownerId,
       userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
     });
     const owner = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).findOwner({ ownerId });
     expect(owner?.userLocale).toEqual({
@@ -147,5 +160,26 @@ describe('user locale in the directory', () => {
       localeSource: LocaleSource.OwnerSet,
       timeZoneSource: LocaleSource.OwnerSet,
     });
+  });
+});
+
+describe('locale policy in the directory', () => {
+  it('a refresh overwrites only the sources the caller allows', async () => {
+    const { tokenHash } = await seedOpenInvite({ ownerId: null });
+    const ownerId = crypto.randomUUID();
+    await redeem({ tokenHash, ownerId, credentialId: 'policy-credential' });
+    const store = directoryStoreOf({ directory: testEnvironment.DIRECTORY });
+    await store.refreshUserLocale({
+      ownerId,
+      userLocale: userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' }),
+      overwritableSources: [LocaleSource.Fallback],
+    });
+    expect((await store.findOwner({ ownerId }))?.userLocale.locale).toBe('pt-BR');
+    await store.refreshUserLocale({
+      ownerId,
+      userLocale: userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' }),
+      overwritableSources: [LocaleSource.Browser],
+    });
+    expect((await store.findOwner({ ownerId }))?.userLocale.locale).toBe('en-GB');
   });
 });

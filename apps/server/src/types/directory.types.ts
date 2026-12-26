@@ -1,5 +1,12 @@
 import { type PasskeyTransport } from '../passkey-port';
-import { type ChunkKind, type NewOwnerSettings, type RelationshipReview, type Sensitivity, type UserLocale } from '@akasha/core';
+import {
+  type ChunkKind,
+  type LocaleSource,
+  type NewOwnerSettings,
+  type RelationshipReview,
+  type Sensitivity,
+  type UserLocale,
+} from '@akasha/core';
 
 export type OwnerRecord = {
   id: string;
@@ -34,7 +41,15 @@ export type NewPasskey = {
 
 export type DirectoryStore = {
   findOwner: ({ ownerId }: { ownerId: string }) => Promise<OwnerRecord | null>;
-  refreshUserLocale: ({ ownerId, userLocale }: { ownerId: string; userLocale: UserLocale }) => Promise<void>;
+  refreshUserLocale: ({
+    ownerId,
+    userLocale,
+    overwritableSources,
+  }: {
+    ownerId: string;
+    userLocale: UserLocale;
+    overwritableSources: LocaleSource[];
+  }) => Promise<void>;
   setOwnerLocale: ({ ownerId, locale, timeZone }: { ownerId: string; locale: string; timeZone: string }) => Promise<void>;
   setOwnerEdgeCeiling: ({ ownerId, ceiling }: { ownerId: string; ceiling: Sensitivity }) => Promise<void>;
   setOwnerRelationshipReview: ({ ownerId, mode }: { ownerId: string; mode: RelationshipReview }) => Promise<void>;
@@ -60,6 +75,7 @@ export type DirectoryStore = {
     displayName,
     passkey,
     userLocale,
+    overwritableSources,
     newOwnerSettings,
     at,
   }: {
@@ -68,6 +84,7 @@ export type DirectoryStore = {
     displayName: string;
     passkey: NewPasskey;
     userLocale: UserLocale;
+    overwritableSources: LocaleSource[];
     newOwnerSettings: NewOwnerSettings;
     at: string;
   }) => Promise<boolean>;
