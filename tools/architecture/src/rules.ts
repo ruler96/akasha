@@ -34,6 +34,7 @@ export enum Rule {
   AdapterBarrelImport = 'adapter-barrel-import',
   AdapterFile = 'adapter-file',
   InfraRole = 'infra-role',
+  ToolingInfra = 'tooling-infra',
   CompositionNeutrality = 'composition-neutrality',
   CloudflareImport = 'cloudflare-import',
   AdapterPackageImport = 'adapter-package-import',
@@ -155,6 +156,17 @@ const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
 const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
 const INFRA_ENTRY_FILES: string[] = ['apps/media-container/src/main.ts'];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
+const TOOLING_INFRA_MODULES: string[] = [
+  'node:child_process',
+  'node:fs',
+  'node:fs/promises',
+  'node:http',
+  'node:https',
+  'node:net',
+  'miniflare',
+  'wrangler',
+];
+const TOOLING_INFRA_SCOPE_PATTERN = /^(tools\/[^/]+|apps\/[^/]+\/(e2e|scripts|test|docker))\//;
 const DURABLE_OBJECT_BRANCH_DETAIL = 'branching logic in a Durable Object class: map domain errors in an adapter, the class only wires';
 const DURABLE_OBJECT_METHOD_DETAIL = 'Durable Object method has too many statements: the class only wires';
 const MAX_DURABLE_OBJECT_METHOD_STATEMENTS = 5;
@@ -663,6 +675,21 @@ function isDeclaredDurableObject({
   durableObjectClassNames: string[];
 }): boolean {
   return declaration.name !== undefined && durableObjectClassNames.includes(declaration.name.text);
+}
+
+function isToolingInfraScope({ file }: { file: string }): boolean {
+  return TOOLING_INFRA_SCOPE_PATTERN.test(file) && isWorkspaceSource({ file }) && !ADAPTERS_IN_PATH_PATTERN.test(file);
+}
+
+export function toolingInfraViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isToolingInfraScope({ file })) return [];
+  return sourceOf({ file, text })
+    .statements.filter(
+      (statement): statement is ts.ImportDeclaration => ts.isImportDeclaration(statement) && statement.importClause?.isTypeOnly !== true,
+    )
+    .flatMap((statement) => (ts.isStringLiteral(statement.moduleSpecifier) ? [statement.moduleSpecifier.text] : []))
+    .filter((specifier) => TOOLING_INFRA_MODULES.includes(specifier))
+    .map((specifier) => ({ file, rule: Rule.ToolingInfra, detail: `${specifier}: ${INFRA_ROLE_DETAIL}` }));
 }
 
 export function infraRoleViolationsOf({
@@ -2692,6 +2719,7 @@ function typeScriptViolationsOf({
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...adapterFolderImportViolationsOf({ file, text, compositionRoots, packageEntries }),
     ...infraRoleViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
+    ...toolingInfraViolationsOf({ file, text }),
     ...durableObjectNeutralityViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
     ...cloudflareImportViolationsOf({ file, text }),
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories, compositionRoots }),
@@ -2835,6 +2863,13 @@ function declaredNamesOf({ statement }: { statement: ts.Statement }): string[] {
   return [statement.name.text];
 }
 
+function constantValuesOf({ statement }: { statement: ts.Statement }): string[] {
+  if (!ts.isVariableStatement(statement) || !isExportedNode({ node: statement })) return [];
+  return statement.declarationList.declarations.flatMap((declaration) =>
+    declaration.initializer !== undefined && ts.isStringLiteral(declaration.initializer) ? [declaration.initializer.text] : [],
+  );
+}
+
 function namesOfStatement({ statement }: { statement: ts.Statement }): string[] {
   if (ts.isImportDeclaration(statement))
     return [...importedNamesOf({ clause: statement.importClause }), ...moduleTextOf({ node: statement.moduleSpecifier })];
@@ -2869,7 +2904,14 @@ export function vendorVocabularyViolationsOf({
   adapterDirectories: string[];
 }): Violation[] {
   if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX) || isVendorVocabularyExemptFile({ file, adapterDirectories })) return [];
-  const names = [...pathNamesOf({ file }), ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement }))];
+  const constantValues = CONSTANTS_MODULE_PATTERN.test(file)
+    ? sourceOf({ file, text }).statements.flatMap((statement) => constantValuesOf({ statement }))
+    : [];
+  const names = [
+    ...pathNamesOf({ file }),
+    ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement })),
+    ...constantValues,
+  ];
   const terms = TEST_ROOT_PATTERN.test(file) ? SERVICE_VENDOR_TERMS : [...SERVICE_VENDOR_TERMS, ...LOCAL_TOOL_TERMS];
   return names
     .filter((name) => isVendorVocabularyName({ name, terms }) && !isListedVendorSymbol({ file, name }))
