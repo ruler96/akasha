@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEDIA_TRANSFER_TIMEOUT } from '../constants';
+import { MEDIA_TRANSFER_POLICY } from '../constants';
 import { brainConnectionOf } from './brain-connection-adapter';
 import {
   HTTP_SERVER_ERROR_STATUS_CODE,
@@ -29,7 +29,7 @@ describe('brainConnectionOf', () => {
     const connection = brainConnectionOf({
       session: SESSION,
       fetcher: answeringWith(textResult('plain answer')),
-      transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+      transferPolicy: MEDIA_TRANSFER_POLICY,
     });
     expect(await connection.callToolText({ name: 'search', toolArguments: {} })).toBe('plain answer');
   });
@@ -38,7 +38,7 @@ describe('brainConnectionOf', () => {
     const connection = brainConnectionOf({
       session: SESSION,
       fetcher: answeringWith(textResult('{"count":2}')),
-      transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+      transferPolicy: MEDIA_TRANSFER_POLICY,
     });
     const answer = await connection.callTool({
       name: 'search',
@@ -53,7 +53,7 @@ describe('brainConnectionOf', () => {
     const connection = brainConnectionOf({
       session: SESSION,
       fetcher: answeringWith(textResult(wrapped)),
-      transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+      transferPolicy: MEDIA_TRANSFER_POLICY,
     });
     const answer = await connection.callTool({
       name: 'search',
@@ -67,7 +67,7 @@ describe('brainConnectionOf', () => {
     const connection = brainConnectionOf({
       session: SESSION,
       fetcher: answeringWith(textResult('no such box', true)),
-      transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+      transferPolicy: MEDIA_TRANSFER_POLICY,
     });
     await expect(connection.callToolText({ name: 'search', toolArguments: {} })).rejects.toBeInstanceOf(ToolRefusedError);
   });
@@ -90,7 +90,7 @@ const COUNT_ANSWER = z.object({ count: z.number() });
 
 function countOutcomeOf({ fetcher }: { fetcher: Fetcher }): Promise<Outcome> {
   return outcomeOf(() =>
-    brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT }).callTool({
+    brainConnectionOf({ session: SESSION, fetcher, transferPolicy: MEDIA_TRANSFER_POLICY }).callTool({
       name: 'search',
       toolArguments: {},
       parse: (value) => COUNT_ANSWER.parse(value),
@@ -127,7 +127,7 @@ describe('brainConnectionOf unauthorized answers', () => {
       brainConnectionOf({
         session: SESSION,
         fetcher: responding(new Response('{}', { status: 401 })),
-        transferTimeout: MEDIA_TRANSFER_TIMEOUT,
+        transferPolicy: MEDIA_TRANSFER_POLICY,
       }).callToolText({
         name: 'search',
         toolArguments: {},
@@ -144,7 +144,7 @@ const SHORT_OWNER_TOKEN = 'owner-7:fAl-NmXIgFaYmdCs:Fzfwr8ZMswsHwj-tasKh4BFP5TV2
 
 async function failureOf({ fetcher }: { fetcher: Fetcher }): Promise<string> {
   try {
-    await brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT }).callToolText({
+    await brainConnectionOf({ session: SESSION, fetcher, transferPolicy: MEDIA_TRANSFER_POLICY }).callToolText({
       name: 'search',
       toolArguments: {},
     });
@@ -172,7 +172,7 @@ describe('brainConnectionOf server errors', () => {
     );
     const fetcher = responding(new Response(body, { status: 200 }));
     await expect(
-      brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT }).media.putSingle({
+      brainConnectionOf({ session: SESSION, fetcher, transferPolicy: MEDIA_TRANSFER_POLICY }).media.putSingle({
         sha256: 'a'.repeat(64),
         mime: 'text/plain',
         bytes: new Uint8Array(1),

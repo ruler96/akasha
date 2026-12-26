@@ -53,6 +53,7 @@ import {
   userTextViolationsOf,
   databaseAccessViolationsOf,
   noSqlInCoreViolationsOf,
+  adapterPolicyViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
   workerEntryLogicViolationsOf,
@@ -72,6 +73,7 @@ import {
   vendorNameViolationsOf,
   ratchetOwnerOf,
   vendorVocabularyViolationsOf,
+  localToolVocabularyViolationsOf,
 } from '../src/rules';
 import type { Report, Violation } from '../src/types/rules.types';
 
@@ -1397,6 +1399,32 @@ describe('no SQL in the core rule', () => {
   it('is limited to non-test core source', () => {
     expect(noSqlInCoreViolationsOf({ file: 'libs/core/src/planted.test.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
     expect(noSqlInCoreViolationsOf({ file: 'libs/store-sqlite/src/planted.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+  });
+});
+
+describe('adapter bodies hold no policy loop', () => {
+  const ADAPTER_FILE = 'tools/cli/src/adapters/planted.ts';
+
+  it('flags a while, do or plain for loop in an adapter', () => {
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'while (ready()) await step();' })).toEqual([
+      { file: ADAPTER_FILE, rule: 'adapter-policy', detail: 'while' },
+    ]);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'do { await step(); } while (ready());' }).length).toBe(1);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'for (let index = 0; index < 3; index += 1) step(index);' }).length).toBe(
+      1,
+    );
+  });
+
+  it('allows a for await over a stream, which is I/O, and a call to another function', () => {
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'for await (const chunk of request) chunks.push(chunk);' })).toEqual([]);
+    expect(adapterPolicyViolationsOf({ file: ADAPTER_FILE, text: 'async function read() { return readAll(); }' })).toEqual([]);
+  });
+
+  it('is limited to adapter source files', () => {
+    expect(adapterPolicyViolationsOf({ file: 'libs/core/src/planted.ts', text: 'while (ready()) await step();' })).toEqual([]);
+    expect(adapterPolicyViolationsOf({ file: 'tools/cli/src/adapters/planted.test.ts', text: 'while (ready()) await step();' })).toEqual(
+      [],
+    );
   });
 });
 
@@ -3456,6 +3484,22 @@ describe('vendor vocabulary rule', () => {
     expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/src/planted.ts', text }).length).toBeGreaterThan(0);
     expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/test/planted.test.ts', text })).toEqual([]);
   });
+
+  it.each(['tools/e2e/src/planted.ts', 'apps/server/e2e/planted.ts', 'tools/cli/docker/planted.ts'])(
+    'flags a local tool name in the non-test file %s of a test root',
+    (file) => {
+      const text = "export const wranglerConfig = 'wrangler.toml';";
+      expect(localToolVocabularyViolationsOf({ file, text }).length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(['tools/e2e/src/adapters/planted.ts', 'tools/e2e/src/planted.test.ts', 'libs/media-preparer/src/planted.ts'])(
+    'leaves %s to the other rules: an adapters folder, a test file or business code',
+    (file) => {
+      const text = "export const wranglerConfig = 'wrangler.toml';";
+      expect(localToolVocabularyViolationsOf({ file, text })).toEqual([]);
+    },
+  );
 
   it('flags a vendor name in a business file or folder name', () => {
     expect(

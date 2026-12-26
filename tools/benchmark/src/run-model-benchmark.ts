@@ -33,7 +33,13 @@ async function main(): Promise<void> {
   const modelGateway = modelGatewayAdapterOf({ fetcher: nodeFetcher(), environment: environmentOf() });
   const { runs, capUsd, only } = readBenchmarkArguments({ modelOfProviderId: modelGateway.modelOfProviderId });
   const golds = loadGold({ fileSystem });
-  const estimates = estimateAllModels({ models: await modelGateway.fetchListedModels(), golds, runs, only });
+  const estimates = estimateAllModels({
+    models: await modelGateway.fetchListedModels(),
+    descriptors: modelGateway.models(),
+    golds,
+    runs,
+    only,
+  });
   const usageBefore = await modelGateway.fetchAccountUsage();
   process.stdout.write(formatAccountUsage({ label: 'before', usage: usageBefore }));
   const budget = loadBudget({ path: MODEL_SPEND_PATH, capUsd, marginUsd: MODEL_SAFETY_MARGIN_USD, fileSystem });

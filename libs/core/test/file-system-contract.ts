@@ -105,7 +105,7 @@ export function describeFileSystemContract({
       const path = `${root}/stamp.txt`;
       await writeOf({ fileSystem, path, text: TEXT, disposition: WriteDisposition.Truncate });
       await fileSystem.setModifiedTime({ path, at: new Date(EARLIER_MILLISECONDS) });
-      expect(await fileSystem.statOf({ path })).toEqual({ size: TEXT.length, modifiedMilliseconds: EARLIER_MILLISECONDS });
+      expect(await fileSystem.statOf({ path })).toEqual({ size: TEXT.length, modifiedMilliseconds: EARLIER_MILLISECONDS, mode: FILE_MODE });
     });
 
     it('writes bytes that read back unchanged, including bytes that are not UTF-8', async () => {
