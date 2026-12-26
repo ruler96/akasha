@@ -100,6 +100,31 @@ export function describeFileSystemContract({
       });
     });
 
+    it('answers null for a missing file and the content for a present one', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/maybe.txt`;
+      expect(await fileSystem.readTextIfPresent({ path, symlinkPolicy: SymlinkPolicy.Follow })).toBeNull();
+      await writeOf({ fileSystem, path, text: TEXT, disposition: WriteDisposition.Truncate });
+      expect(await fileSystem.readTextIfPresent({ path, symlinkPolicy: SymlinkPolicy.Follow })).toBe(TEXT);
+    });
+
+    it('answers null for the status of a missing file and the status of a present one', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/maybe.txt`;
+      expect(await fileSystem.statIfPresent({ path })).toBeNull();
+      await writeOf({ fileSystem, path, text: TEXT, disposition: WriteDisposition.Truncate });
+      expect(await fileSystem.statIfPresent({ path })).toEqual(await fileSystem.statOf({ path }));
+    });
+
+    it('sets the modified time of a present file and reports a missing one without failing', async () => {
+      const { fileSystem, root } = await createWorkspace();
+      const path = `${root}/maybe.txt`;
+      expect(await fileSystem.setModifiedTimeIfPresent({ path, at: new Date(EARLIER_MILLISECONDS) })).toBe(false);
+      await writeOf({ fileSystem, path, text: TEXT, disposition: WriteDisposition.Truncate });
+      expect(await fileSystem.setModifiedTimeIfPresent({ path, at: new Date(EARLIER_MILLISECONDS) })).toBe(true);
+      expect((await fileSystem.statOf({ path })).modifiedMilliseconds).toBe(EARLIER_MILLISECONDS);
+    });
+
     it('reports the size and the modified time, and sets the modified time', async () => {
       const { fileSystem, root } = await createWorkspace();
       const path = `${root}/stamp.txt`;

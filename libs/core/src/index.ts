@@ -201,7 +201,6 @@ export * from './authorized-session';
 export * from './session-log-port';
 export * from './whoami';
 export * from './types/whoami.types';
-export * from './file-errors';
 export * from './rate-limiter-port';
 export * from './restore-identity';
 export { DOMAIN_KEYWORDS } from './rule-keywords';
