@@ -24,6 +24,7 @@ import {
 } from '../constants';
 import type { MediaServer } from '../media-server-port';
 import { isTilesRequest, routeUrlOf, startRequestGuardOf } from './media-rules';
+import type { MediaProtocol } from '../media-protocol-port';
 import type { StartRequest } from '../types/media-rules.types';
 import type { Rendition, ServiceState } from '../types/media-service.types';
 
@@ -77,11 +78,13 @@ function describeFailure(error: unknown): string {
 }
 
 function mediaListenerOf({
+  protocol,
   preparer,
   tiler,
   workDirectory,
   uploadMaxBytes = UPLOAD_MAX_BYTES,
 }: {
+  protocol: MediaProtocol;
   preparer: MediaPreparation;
   tiler: MediaTiler;
   workDirectory: string;
@@ -102,9 +105,7 @@ function mediaListenerOf({
   };
 
   async function receiveInput({ request, response, offset }: { request: IncomingMessage; response: ServerResponse; offset: number }) {
-    const isOffsetMismatch = offset !== state.receivedBytes;
-    const isLocked = state.isUploading || state.status !== PreparationStatus.Idle;
-    if (isOffsetMismatch || isLocked)
+    if (!protocol.isReceivable({ state, offset }))
       return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.isUploading = true;
     try {
@@ -164,8 +165,8 @@ function mediaListenerOf({
   async function tiles({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
     if (!isTilesRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
-    const isTilable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
-    if (!isTilable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
+    if (!protocol.isTilable({ state, body }))
+      return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.status = PreparationStatus.Running;
     const { generation } = state;
     const controller = new AbortController();
@@ -201,12 +202,8 @@ function mediaListenerOf({
   async function start({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
     if (!isStartRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
-    const isNextBatch = state.pageBatch !== null && state.pageBatch.nextPage === body.fromPage;
-    const isStartable =
-      (state.status === PreparationStatus.Idle || (state.status === PreparationStatus.Done && isNextBatch)) &&
-      !state.isUploading &&
-      body.size === state.receivedBytes;
-    if (!isStartable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
+    if (!protocol.isStartable({ state, body }))
+      return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.status = PreparationStatus.Running;
     const controller = new AbortController();
     state.work = {
@@ -292,17 +289,19 @@ function mediaListenerOf({
 }
 
 export function mediaServerOf({
+  protocol,
   preparer,
   tiler,
   workDirectory,
   uploadMaxBytes = UPLOAD_MAX_BYTES,
 }: {
+  protocol: MediaProtocol;
   preparer: MediaPreparation;
   tiler: MediaTiler;
   workDirectory: string;
   uploadMaxBytes?: number;
 }): MediaServer {
-  const server = createServer(mediaListenerOf({ preparer, tiler, workDirectory, uploadMaxBytes }));
+  const server = createServer(mediaListenerOf({ protocol, preparer, tiler, workDirectory, uploadMaxBytes }));
   return {
     listen: ({ port }) =>
       new Promise<number>((resolve, reject) => {

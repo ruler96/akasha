@@ -25,9 +25,9 @@ import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, oversizedRegistrationDescriptionOf } from './registration';
 import { boundedRequestOf } from './request-body';
 import { isOwnerRateLimited } from './request-guards';
-import { textResponse } from './responses';
+import { textResponse, unavailableResponseOf } from './responses';
 import { type ServerPorts } from './types/server-ports.types';
-import type { OAuthRouteInput, OAuthRoutes, OAuthServerInput, OAuthServer, RouteContext } from './types/application.types';
+import type { OAuthRouteInput, OAuthRoutes, ServeRequestInput, RouteContext } from './types/application.types';
 
 const UNAUTHORIZED_TEXT = 'Unauthorized';
 const BEARER_CHALLENGE = 'Bearer';
@@ -141,25 +141,19 @@ function publicRequestOf({ request }: { request: Request }): Promise<Request | n
   return boundedRequestOf({ request, maxBytes: REQUEST_BODY_MAX_BYTES });
 }
 
-export async function serveRequest({
+export function serveRequest(input: ServeRequestInput): Promise<Response> {
+  return routedResponseOf(input).catch((error: unknown) => unavailableResponseOf({ error }));
+}
+
+async function routedResponseOf({
   request,
   ports,
-  executionContext,
   clock,
   random,
   timingSafeComparer,
   digest,
   oauthServerOf,
-}: {
-  request: Request;
-  ports: ServerPorts;
-  executionContext: ExecutionContext;
-  clock: Clock;
-  random: Random;
-  timingSafeComparer: TimingSafeComparer;
-  digest: RecordDigestPort;
-  oauthServerOf: (input: OAuthServerInput) => OAuthServer;
-}): Promise<Response> {
+}: ServeRequestInput): Promise<Response> {
   const rejection = await admitRegistration({ request, limiters: ports.limiters });
   if (rejection !== null) return rejection;
   const bounded = await publicRequestOf({ request });
@@ -177,7 +171,7 @@ export async function serveRequest({
     stores: ports.stores,
     oauth: server.oauth,
     grants: ports.grants,
-    serve: (guarded) => server.serve(guarded, executionContext),
+    serve: (guarded) => server.serve(guarded),
     clock,
     digest,
   });

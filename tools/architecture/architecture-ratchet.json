@@ -42,40 +42,118 @@
     "count": 2
   },
   {
+    "file": "apps/server/src/adapters/account-capability.ts",
+    "rule": "adapter-core-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/adapters/edge-extraction-adapter.ts",
+    "rule": "adapter-core-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/adapters/extractor-adapter.ts",
+    "rule": "adapter-core-import",
+    "owner": "T",
+    "count": 6
+  },
+  {
+    "file": "apps/server/src/adapters/handoff-attachment-blobs.ts",
+    "rule": "adapter-core-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "apps/server/src/adapters/media-blob-store.ts",
+    "rule": "adapter-core-import",
+    "owner": "T",
+    "count": 3
+  },
+  {
+    "file": "apps/server/src/adapters/object-stubs-adapter.ts",
+    "rule": "adapter-core-import",
+    "owner": "T",
+    "count": 1
+  },
+  {
     "file": "apps/server/test/e2e-free-port.test.ts",
     "rule": "tooling-infra",
     "owner": "T",
     "count": 1
   },
   {
-    "file": "tools/architecture/src/regenerate-ratchet.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
+    "file": "libs/client/src/adapters/answer-status.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/client/src/adapters/brain-connection-adapter.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/client/src/adapters/provider-fetch.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
     "count": 1
   },
   {
-    "file": "tools/architecture/src/rules.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
+    "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/jev-client/src/adapters/jev-client.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
+    "count": 2
+  },
+  {
+    "file": "libs/jev-client/src/adapters/jev.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
     "count": 1
   },
   {
-    "file": "tools/architecture/src/sql-inventory.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
+    "file": "libs/jev-client/src/adapters/typesafe-verifier-adapter.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
+    "count": 2
   },
   {
-    "file": "tools/architecture/test/agent-rule-names.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
+    "file": "libs/jev-client/src/adapters/typesafe.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/jev-client/src/adapters/verification-cost.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
+    "count": 3
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-preparer.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
+    "count": 5
+  },
+  {
+    "file": "libs/media-preparer/src/adapters/media-tool.ts",
+    "rule": "adapter-core-import",
+    "owner": "P",
     "count": 1
   },
   {
     "file": "tools/architecture/test/architecture.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/benchmark/src/adapters/env.ts",
@@ -84,25 +162,13 @@
     "count": 1
   },
   {
-    "file": "tools/cli/docker/fake-akasha-server.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 2
-  },
-  {
     "file": "tools/cli/docker/run-matrix.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/cli/docker/scenario-checks.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 2
-  },
-  {
-    "file": "tools/cli/docker/tcp-forwarder.ts",
     "rule": "tooling-infra",
     "owner": "N",
     "count": 1
@@ -114,10 +180,22 @@
     "count": 1
   },
   {
+    "file": "tools/cli/src/adapters/session-lock-adapter.ts",
+    "rule": "adapter-core-import",
+    "owner": "N",
+    "count": 2
+  },
+  {
     "file": "tools/cli/src/adapters/session-log-adapter.ts",
     "rule": "adapter-contract-import",
     "owner": "N",
     "count": 1
+  },
+  {
+    "file": "tools/cli/src/adapters/session-log-adapter.ts",
+    "rule": "adapter-core-import",
+    "owner": "N",
+    "count": 2
   },
   {
     "file": "tools/cli/src/media-throttled-upload.test.ts",
@@ -208,6 +286,12 @@
     "rule": "tooling-infra",
     "owner": "N",
     "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/adapters/mcp-answer-adapters.ts",
+    "rule": "adapter-core-import",
+    "owner": "N",
+    "count": 3
   },
   {
     "file": "tools/recall-eval/src/commands.test.ts",
