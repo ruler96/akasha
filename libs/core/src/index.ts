@@ -264,6 +264,8 @@ export type { SqlParameter } from './types/sql-database.types';
 export * from './text';
 export { Tool } from './tool';
 export * from './verifier';
+export * from './rehearsal-measure';
+export * from './rehearsal-repository-port';
 export * from './media-sniff';
 export * from './image-dimensions';
 export * from './types/image-dimensions.types';

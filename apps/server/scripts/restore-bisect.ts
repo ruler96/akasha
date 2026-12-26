@@ -5,6 +5,7 @@ import { serverRecordDigest } from '../src/adapters/record-digest';
 import { deadlineOf, fileRunnerOf, httpFetchOf, pauseOf, stopwatchOf } from './adapters/node-adapters';
 import { devServerLauncherOf } from './adapters/dev-server-adapters';
 import { rehearsalFilesOf } from './adapters/rehearsal-files-adapters';
+import { sqlRehearsalRepository } from './adapters/rehearsal-repository-adapters';
 
 const freePortFinder = freePortFinderOf();
 
@@ -19,6 +20,7 @@ restoreBisectOf({
     freePort: () => freePortFinder.freePort(),
     devServers: devServerLauncherOf(),
     files: rehearsalFilesOf(),
+    rehearsalRepositoryOf: (database) => sqlRehearsalRepository({ database: database.sql }),
     digest: serverRecordDigest,
   },
 }).catch((error: unknown) => {

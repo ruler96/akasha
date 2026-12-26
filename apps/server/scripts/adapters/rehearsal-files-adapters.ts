@@ -19,7 +19,6 @@ export function rehearsalFilesOf(): RehearsalFiles {
 
 function readOnlyDatabaseOf({ database }: { database: DatabaseSync }): ReadOnlyDatabase {
   return {
-    prepare: (statement) => database.prepare(statement),
     sql: readOnlySqlDatabaseOf({ database }),
     close: () => database.close(),
   };
