@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EvidenceKind, FactStatus, MergeOrigin, RelationKind, ReviewOrigin, ReviewState, type SqlDatabase } from '@akasha/core';
+import { EvidenceKind, FactStatus, MergeOrigin, RelationKind, ReviewOrigin, ReviewState } from '@akasha/core';
 import { sqlUnifiedEntityRepository, sqlUnitOfWork } from '../src';
 import { boxIdOf, LEGAL_SOURCE, seedCommitment, seedEntity, seedFact, seedSources, WORK_SOURCE } from './graph-fixture';
+import type { SqlDatabase } from '../src/sql-database-port';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const AT = '2026-12-22T00:00:00.000Z';

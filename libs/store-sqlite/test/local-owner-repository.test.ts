@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LocaleSource, type SqlStatement } from '@akasha/core';
+import { LocaleSource } from '@akasha/core';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { sqlLocalOwnerRepository } from '../src/local-owner-repository';
 
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';

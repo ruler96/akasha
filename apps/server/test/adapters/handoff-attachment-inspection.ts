@@ -1,5 +1,5 @@
-import type { SqlDatabase } from '@akasha/core';
 import type { HandoffAttachmentInspectionPort } from '../handoff-attachment-inspection-port';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import { countOf } from './sql-count';
 
 export function sqlHandoffAttachmentInspectionOf({ database }: { database: SqlDatabase }): HandoffAttachmentInspectionPort {

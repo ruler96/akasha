@@ -6,7 +6,6 @@ import {
   nextLocalMidnightMilliseconds,
   EMBEDDING_SPEND_CAP_REASON,
   unembeddedSourceCount,
-  type SqlDatabase,
   connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
   roleDescription,

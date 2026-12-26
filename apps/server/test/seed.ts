@@ -15,7 +15,7 @@ import {
   DEFAULT_TIME_ZONE,
   systemClock,
 } from '@akasha/core';
-import { systemPause } from '../src/adapters/pause-adapter';
+import { testPortsOf } from './test-ports';
 import { todayIsoDate } from '../src/time';
 import type { BrainTestPorts } from './adapters/brain';
 import type {
@@ -370,7 +370,7 @@ export async function embedEverySource({
     clock: systemClock,
     embeddings: repositories.embeddingBackfill,
     embedder,
-    pause: systemPause,
+    pause: testPortsOf().server.pause,
   });
   if (embeddedCount > 0) await embedEverySource({ repositories, embedder });
 }

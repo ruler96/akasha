@@ -6,10 +6,10 @@ import type {
   EdgeJobRepository,
   EdgeRejection,
   LeasedEdgeJob,
-  SqlDatabase,
   UngroundedClientJob,
 } from '@akasha/core';
 import { sqlWriteOperation } from './unit-of-work';
+import type { SqlDatabase } from './sql-database-port';
 import {
   claimEdgeJobStatement,
   ungroundedClientJobsStatement,
@@ -49,7 +49,8 @@ export function sqlEdgeJobRepository({ database }: { database: SqlDatabase }): E
     requeueFailedJobOperation: (job) => sqlWriteOperation({ statements: [requeueFailedJobStatement(job)] }),
     resetStaleRunning: ({ staleBefore, at }) => database.run(staleRunningJobsStatement({ staleBefore, at })),
     requeueJudgedSkipped: ({ at }) => database.run(requeueJudgedSkippedStatement({ at })),
-    requeueFailed: ({ at, skippedReasonPrefix }) => database.run(requeueFailedStatement({ at, skippedReasonPrefix })),
+    requeueFailed: ({ at, skippedReasonPrefix, resetAttempts }) =>
+      database.run(requeueFailedStatement({ at, skippedReasonPrefix, resetAttempts })),
     countRequeueableFailed: async ({ skippedReasonPrefix }) =>
       (await database.all<{ id: number }>(requeueableFailedStatement({ skippedReasonPrefix }))).length,
     dueJobs: ({ limit }) => database.all<DueEdgeJob>(dueEdgeJobsStatement({ limit })),

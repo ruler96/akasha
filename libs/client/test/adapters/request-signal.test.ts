@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Fetcher } from '@akasha/core';
-import { withTimeoutSignal } from '../src/adapters/request-signal';
-import type { TimeoutSignal } from '../src/request-signal-port';
+import { withTimeoutSignal } from '../../src/adapters/request-signal';
+import type { TimeoutSignal } from '../../src/request-signal-port';
 
 const URL_ADDRESS = 'https://akasha.example.com/mcp';
 const TIMEOUT_MILLISECONDS = 1500;
