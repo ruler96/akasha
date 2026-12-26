@@ -1,8 +1,11 @@
 import {
   AgentRole,
+  DEFAULT_LOCALE,
   DEFAULT_TIME_ZONE,
+  LocaleSource,
   PORTUGUESE_LOCALE,
   type Clock,
+  type LocalEnrollmentRecord,
   type PasskeyAuthenticator,
   type PasskeyAuthenticatorFactory,
   type RecordDigestPort,
@@ -12,8 +15,7 @@ import type { Fetcher } from '@akasha/client';
 import { base64UrlOf } from '../src/base64-url';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { readFlagValue } from './flags';
-import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
-import { type ServerDatabase } from './types/script-ports.types';
+import { assertLocalOrigin, existingOwnerIdOf } from './local-origin';
 import type { LocalTokenPorts, IssuedToken, VerifierPair, SignInOptions } from './types/token-local-command.types';
 
 const DEFAULT_ORIGIN = 'http://localhost:8787';
@@ -66,7 +68,7 @@ function hexOf({ bytes }: { bytes: Uint8Array }): string {
   return Array.from(bytes, (byte) => byte.toString(HEX_RADIX).padStart(HEX_BYTE_WIDTH, '0')).join('');
 }
 
-function createLocalOwner({
+async function createLocalOwner({
   ports,
   authenticator,
   ownerId,
@@ -78,15 +80,25 @@ function createLocalOwner({
   ownerId: string;
   persistTo: string | null;
   isNewOwner: boolean;
-}): void {
-  const passkey = {
+}): Promise<void> {
+  const enrollment: LocalEnrollmentRecord = {
     ownerId,
-    credentialId: authenticator.credentialIdText,
-    publicKeyHex: hexOf({ bytes: authenticator.publicKeyCose }),
-    createdAt: new Date(ports.clock.now()).toISOString(),
+    passkey: {
+      credentialId: authenticator.credentialIdText,
+      publicKeyHex: hexOf({ bytes: authenticator.publicKeyCose }),
+      createdAt: new Date(ports.clock.now()).toISOString(),
+    },
+    newOwner: isNewOwner
+      ? {
+          displayName: LOCAL_DISPLAY_NAME,
+          locale: DEFAULT_LOCALE,
+          localeSource: LocaleSource.Fallback,
+          timeZone: DEFAULT_TIME_ZONE,
+          timeZoneSource: LocaleSource.Fallback,
+        }
+      : null,
   };
-  const statement = isNewOwner ? ownerStatements({ ...passkey, displayName: LOCAL_DISPLAY_NAME }) : passkeyStatementOf(passkey);
-  ports.database.execute({ statement, isRemote: false, persistTo });
+  await ports.localOwnerRepositoryOf({ persistTo }).enrollPasskey({ enrollment });
 }
 
 async function registerClient({ ports, origin }: { ports: LocalTokenPorts; origin: string }): Promise<string> {
@@ -168,7 +180,7 @@ async function issueToken({
 }): Promise<IssuedToken> {
   const ownerId = existingOwnerId === null ? ports.random.uuid() : existingOwnerId;
   const authenticator = await ports.authenticators.create({ ownerId });
-  createLocalOwner({ ports, authenticator, ownerId, persistTo, isNewOwner: existingOwnerId === null });
+  await createLocalOwner({ ports, authenticator, ownerId, persistTo, isNewOwner: existingOwnerId === null });
   const resource = `${origin}${RESOURCE_ROUTE}`;
   const clientId = await registerClient({ ports, origin });
   const { verifier, challenge } = await generateVerifierPair({ ports });
