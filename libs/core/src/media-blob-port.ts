@@ -4,6 +4,11 @@ export enum MediaBlobOutcomeKind {
   Failed = 'failed',
 }
 
+export enum MediaUploadOutcomeKind {
+  Done = 'done',
+  Failed = 'failed',
+}
+
 export type MediaBlobBody = ArrayBuffer | ReadableStream<Uint8Array> | null;
 
 export type MediaBlobWriteOutcome =
@@ -12,6 +17,12 @@ export type MediaBlobWriteOutcome =
 export type MediaBlobObject = { body: ReadableStream<Uint8Array>; size: number; mime: string | null };
 
 export type MediaUploadedPart = { partNumber: number; etag: string };
+
+type MediaUploadFailure = { kind: MediaUploadOutcomeKind.Failed; errorCode: number | null };
+
+export type MediaPartOutcome = { kind: MediaUploadOutcomeKind.Done; part: MediaUploadedPart } | MediaUploadFailure;
+
+export type MediaUploadStepOutcome = { kind: MediaUploadOutcomeKind.Done } | MediaUploadFailure;
 
 export interface MediaBlobReader {
   open(input: { sha256: string }): Promise<MediaBlobObject | null>;
@@ -30,16 +41,11 @@ interface MediaBlobErasure {
 
 interface MediaUploadSession {
   startUpload(input: { sha256: string; mime: string }): Promise<string>;
-  uploadPart(input: {
-    sha256: string;
-    uploadId: string;
-    partNumber: number;
-    body: ReadableStream<Uint8Array>;
-  }): Promise<MediaUploadedPart | null>;
-  completeUpload(input: { sha256: string; uploadId: string; parts: MediaUploadedPart[] }): Promise<boolean>;
+  uploadPart(input: { sha256: string; uploadId: string; partNumber: number; body: ReadableStream<Uint8Array> }): Promise<MediaPartOutcome>;
+  completeUpload(input: { sha256: string; uploadId: string; parts: MediaUploadedPart[] }): Promise<MediaUploadStepOutcome>;
   openStaged(input: { sha256: string }): Promise<MediaBlobObject | null>;
   deleteStaged(input: { sha256: string }): Promise<void>;
-  abortUpload(input: { sha256: string; uploadId: string }): Promise<boolean>;
+  abortUpload(input: { sha256: string; uploadId: string }): Promise<MediaUploadStepOutcome>;
 }
 
 export type MediaBlobStore = MediaBlobReader & MediaBlobWriter & MediaBlobErasure & MediaUploadSession;

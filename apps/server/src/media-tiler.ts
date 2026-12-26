@@ -1,4 +1,5 @@
 import { MEDIA_VISION_TILE_COUNT, type ExtractionInput, type MediaTiler, type TileBand } from '@akasha/core';
+import { cleanUpPreparation } from './media-preparation-cleanup';
 import type { MediaPreparationPort, PreparationInstance } from './media-preparation-port';
 
 export function mediaTilerOf({ port, ownerId }: { port: MediaPreparationPort; ownerId: string }): MediaTiler {
@@ -21,7 +22,7 @@ export function mediaTilerOf({ port, ownerId }: { port: MediaPreparationPort; ow
         Promise.resolve([]),
       );
     } finally {
-      await port.cleanup({ instance }).catch(() => undefined);
+      await cleanUpPreparation({ port, instance });
     }
   };
 }

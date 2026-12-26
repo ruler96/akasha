@@ -1,3 +1,4 @@
+import { DIRECTORY_MODE } from '../src/constants';
 import { DigestAlgorithm, FileEntryKind, WriteDisposition } from '../src/file-system';
 import type { FileSystem } from '../src/file-system-port';
 import type { FileEntry } from '../src/types/file-system.types';
@@ -108,9 +109,9 @@ export function createFakeFileSystem({ clock }: { clock: () => number }): FileSy
     linesOf: ({ path }) => linesOfText({ text: DECODER.decode(requireFile({ files, path }).bytes) }),
     statOf: async ({ path }) => {
       const file = files.get(path);
-      if (file !== undefined) return { size: file.bytes.length, modifiedMilliseconds: file.modifiedMilliseconds };
+      if (file !== undefined) return { size: file.bytes.length, modifiedMilliseconds: file.modifiedMilliseconds, mode: file.mode };
       requireDirectory({ directories, path });
-      return { size: 0, modifiedMilliseconds: clock() };
+      return { size: 0, modifiedMilliseconds: clock(), mode: DIRECTORY_MODE };
     },
     realPathOf: async ({ path }) => path,
     existsOf: async ({ path }) => files.has(path) || directories.has(path),
