@@ -42,14 +42,14 @@ describe('intake by the client AI', () => {
     });
     const registration = toolContent(response) as Registration;
     expect(registration.alreadyRegistered).toBe(false);
-    const facts = await inspect({ work: ({ intakeInspection }) => intakeInspection.factsOfPredicate({ predicate: 'lives_in' }) });
+    const facts = await inspect({ work: ({ facts }) => facts.factsOfPredicate({ predicate: 'lives_in' }) });
     const [created] = await inspect({
-      work: ({ intakeInspection }) => intakeInspection.entityIdsNamed({ name: 'Rafael Lima', domain: Domain.Home }),
+      work: ({ facts }) => facts.entityIdsNamed({ name: 'Rafael Lima', domain: Domain.Home }),
     });
     const createdId = Number(created?.id);
     expect(created).toBeDefined();
     expect(facts).toEqual([{ status: 'proposed', origin: CLAUDE_MODEL, subject: createdId, source: registration.sourceId }]);
-    const source = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceSummary({ sourceId: registration.sourceId }) });
+    const source = await inspect({ work: ({ sources }) => sources.sourceSummary({ sourceId: registration.sourceId }) });
     expect(source).toEqual([
       {
         type: 'chat_screenshot',
@@ -59,19 +59,19 @@ describe('intake by the client AI', () => {
         model: CLAUDE_MODEL,
       },
     ]);
-    const queue = await inspect({ work: ({ sourceInspection }) => sourceInspection.queueStatuses({ sourceId: registration.sourceId }) });
+    const queue = await inspect({ work: ({ sources }) => sources.queueStatuses({ sourceId: registration.sourceId }) });
     expect(queue).toEqual([{ status: 'done' }]);
     const commitments = await inspect({
-      work: ({ intakeInspection }) => intakeInspection.commitmentsOfSource({ sourceId: registration.sourceId }),
+      work: ({ facts }) => facts.commitmentsOfSource({ sourceId: registration.sourceId }),
     });
     expect(commitments).toEqual([{ owner: createdId, dueDate: '2026-12-19', status: 'open' }]);
     const dates = await inspect({
-      work: ({ intakeInspection }) => intakeInspection.evidenceDatesOfSource({ sourceId: registration.sourceId }),
+      work: ({ facts }) => facts.evidenceDatesOfSource({ sourceId: registration.sourceId }),
     });
     expect(dates).toEqual([{ date: '2026-12-19' }]);
     const seeded = await inspect({
-      work: ({ intakeInspection }) =>
-        intakeInspection.seededFactCount({
+      work: ({ facts }) =>
+        facts.seededFactCount({
           sourceId: registration.sourceId,
           boxId: defaultBoxIdOf({ domain: Domain.Relationships, sensitivity: Sensitivity.Personal }),
         }),
@@ -83,10 +83,10 @@ describe('intake by the client AI', () => {
     const registration = toolContent(
       await remember({ args: { text: MOVE_TEXT, domain: Domain.Home, sensitivity: Sensitivity.Personal } }),
     ) as Registration;
-    const queue = await inspect({ work: ({ sourceInspection }) => sourceInspection.queueStatuses({ sourceId: registration.sourceId }) });
+    const queue = await inspect({ work: ({ sources }) => sources.queueStatuses({ sourceId: registration.sourceId }) });
     expect(queue).toEqual([{ status: 'pending' }]);
     const facts = await inspect({
-      work: ({ intakeInspection }) => intakeInspection.factCountOfSource({ sourceId: registration.sourceId }),
+      work: ({ facts }) => facts.factCountOfSource({ sourceId: registration.sourceId }),
     });
     expect(facts).toBe(0);
   });
@@ -103,21 +103,21 @@ describe('intake by the client AI', () => {
         args: { text: 'Maria now works at the Central Bakery.', domain: Domain.Work, sensitivity: Sensitivity.Personal, classification },
       }),
     ) as Registration;
-    const entities = await inspect({ work: ({ intakeInspection }) => intakeInspection.entitiesNamed({ name: 'Maria Souza' }) });
+    const entities = await inspect({ work: ({ facts }) => facts.entitiesNamed({ name: 'Maria Souza' }) });
     expect(entities).toEqual([{ id: entities[0]?.id, kind: 'person', domain: 'work', sensitivity: 'personal' }]);
     const aliases = await inspect({
-      work: ({ intakeInspection }) => intakeInspection.entityAliases({ entityId: Number(entities[0]?.id) }),
+      work: ({ facts }) => facts.entityAliases({ entityId: Number(entities[0]?.id) }),
     });
     expect(aliases).toEqual([{ alias: 'maria' }, { alias: 'maria souza' }]);
-    const audit = await inspect({ work: ({ intakeInspection }) => intakeInspection.entityAudit() });
+    const audit = await inspect({ work: ({ facts }) => facts.entityAudit() });
     expect(audit).toEqual([{ actor: AgentRole.Mentor, detail: `entity created by ${CLAUDE_MODEL}` }]);
-    const fact = await inspect({ work: ({ intakeInspection }) => intakeInspection.factsOfSource({ sourceId: first.sourceId }) });
+    const fact = await inspect({ work: ({ facts }) => facts.factsOfSource({ sourceId: first.sourceId }) });
     expect(fact).toEqual([{ subject: entities[0]?.id, status: 'proposed' }]);
     const reused = { ...classification, facts: [{ ...classification.facts[0], predicate: 'moved_to', object: 'Apartment 12' }] };
     await remember({
       args: { text: 'Maria moved into her new apartment.', domain: Domain.Work, sensitivity: Sensitivity.Personal, classification: reused },
     });
-    const total = await inspect({ work: ({ intakeInspection }) => intakeInspection.entityCountWithNamePrefix({ prefix: 'Maria' }) });
+    const total = await inspect({ work: ({ facts }) => facts.entityCountWithNamePrefix({ prefix: 'Maria' }) });
     expect(total).toBe(1);
   });
 
@@ -148,11 +148,10 @@ describe('intake by the client AI', () => {
     ) as Registration;
     expect(lifted.sensitivity).toBe(Sensitivity.Intimate);
     const stored = await inspect({
-      work: ({ sourceInspection }) =>
-        sourceInspection.sourceSensitivities({ sourceIds: [placed.sourceId, kept.sourceId, lifted.sourceId] }),
+      work: ({ sources }) => sources.sourceSensitivities({ sourceIds: [placed.sourceId, kept.sourceId, lifted.sourceId] }),
     });
     expect(stored).toEqual([{ sensitivity: 'intimate' }, { sensitivity: 'intimate' }, { sensitivity: 'intimate' }]);
-    const refusedStore = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceCountByTitle({ title: 'Test' }) });
+    const refusedStore = await inspect({ work: ({ sources }) => sources.sourceCountByTitle({ title: 'Test' }) });
     expect(refusedStore).toEqual([{ total: 3 }]);
   });
 
@@ -162,7 +161,7 @@ describe('intake by the client AI', () => {
       args: { text: 'Boleto da dose de escitalopram', domain: Domain.Money, sensitivity: Sensitivity.Personal },
     });
     expect(toolError(response)).toContain('no visible box fits');
-    const stored = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceCountByTitle({ title: 'Test' }) });
+    const stored = await inspect({ work: ({ sources }) => sources.sourceCountByTitle({ title: 'Test' }) });
     expect(stored).toEqual([{ total: 0 }]);
   });
 
@@ -187,7 +186,7 @@ describe('intake by the client AI', () => {
     const first = toolContent(await remember({ args })) as Registration;
     const second = toolContent(await remember({ args })) as Registration;
     expect(second).toEqual({ sourceId: first.sourceId, alreadyRegistered: true });
-    const facts = await inspect({ work: ({ intakeInspection }) => intakeInspection.factCountOfPredicate({ predicate: 'lives_in' }) });
+    const facts = await inspect({ work: ({ facts }) => facts.factCountOfPredicate({ predicate: 'lives_in' }) });
     expect(facts).toBe(1);
   });
 
@@ -202,7 +201,7 @@ describe('intake by the client AI', () => {
       }),
     ) as Registration;
     expect(flagged.injectionSuspected).toBe(true);
-    const source = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceInjection({ sourceId: flagged.sourceId }) });
+    const source = await inspect({ work: ({ sources }) => sources.sourceInjection({ sourceId: flagged.sourceId }) });
     expect(source).toEqual([{ injection: 1 }]);
     const clean = toolContent(
       await remember({ args: { text: 'Ask for the painting quote.', domain: Domain.Home, sensitivity: Sensitivity.Personal } }),
@@ -220,7 +219,7 @@ describe('intake by the client AI', () => {
       role: AgentRole.Finance,
       args: { text: 'Maria sent the invoice.', domain: Domain.Money, sensitivity: Sensitivity.Personal, classification },
     });
-    const entities = await inspect({ work: ({ intakeInspection }) => intakeInspection.entityDomainsNamed({ name: 'Maria Souza' }) });
+    const entities = await inspect({ work: ({ facts }) => facts.entityDomainsNamed({ name: 'Maria Souza' }) });
     expect(entities).toEqual([{ domain: 'health' }, { domain: 'money' }]);
   });
 

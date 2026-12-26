@@ -101,7 +101,7 @@ describe('import_sources', () => {
     });
     expect(result.counts).toMatchObject({ created: 1, skipped: 0, superseded: 0, error: 0 });
     const [source] = await inspect({
-      work: ({ sourceInspection }) => sourceInspection.importedSource({ externalReference: 'notion:page-1' }),
+      work: ({ sources }) => sources.importedSource({ externalReference: 'notion:page-1' }),
     });
     expect(source).toMatchObject({
       originalDate: ORIGINAL_DATE,
@@ -112,13 +112,11 @@ describe('import_sources', () => {
       supersededBy: null,
     });
     expect(String(source?.ingestedAt).slice(0, 4)).not.toBe('2019');
-    expect(await inspect({ work: ({ intakeInspection }) => intakeInspection.factModelsOfPredicate({ predicate: 'role' }) })).toEqual([
+    expect(await inspect({ work: ({ facts }) => facts.factModelsOfPredicate({ predicate: 'role' }) })).toEqual([
       { status: 'proposed', model: 'importer-test' },
     ]);
-    expect(await inspect({ work: ({ intakeInspection }) => intakeInspection.edges() })).toEqual([
-      { status: 'proposed', relation: 'works_with' },
-    ]);
-    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.auditOfAction({ action: Tool.ImportSources }) })).toEqual([
+    expect(await inspect({ work: ({ facts }) => facts.edges() })).toEqual([{ status: 'proposed', relation: 'works_with' }]);
+    expect(await inspect({ work: ({ sources }) => sources.auditOfAction({ action: Tool.ImportSources }) })).toEqual([
       { actor: 'owner', action: 'import_sources', detail: 'note by importer-test' },
     ]);
   });
@@ -128,20 +126,20 @@ describe('import_sources', () => {
     const first = await importItems({ token, items: [itemOf({ overrides: { people: PEOPLE, facts: [FACT] } })] });
     const again = await importItems({ token, items: [itemOf({})].map((item) => ({ ...item, people: PEOPLE, facts: [FACT] })) });
     expect(again.results[0]).toMatchObject({ outcome: ImportOutcome.Skipped, sourceId: first.results[0]?.sourceId });
-    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceCountWithReference() })).toBe(1);
+    expect(await inspect({ work: ({ sources }) => sources.sourceCountWithReference() })).toBe(1);
     const revised = await importItems({
       token,
       items: [itemOf({ overrides: { text: `${PLAIN_TEXT}, revised`, facts: [{ ...FACT, object: 'head of product' }], people: PEOPLE } })],
     });
     expect(revised.results[0]).toMatchObject({ outcome: ImportOutcome.Superseded });
     const versions = await inspect({
-      work: ({ sourceInspection }) => sourceInspection.sourceVersions({ externalReference: 'notion:page-1' }),
+      work: ({ sources }) => sources.sourceVersions({ externalReference: 'notion:page-1' }),
     });
     expect(versions).toEqual([
       { id: first.results[0]?.sourceId, supersededBy: revised.results[0]?.sourceId },
       { id: revised.results[0]?.sourceId, supersededBy: null },
     ]);
-    expect(await inspect({ work: ({ intakeInspection }) => intakeInspection.factVersionsOfPredicate({ predicate: 'role' }) })).toEqual([
+    expect(await inspect({ work: ({ facts }) => facts.factVersionsOfPredicate({ predicate: 'role' }) })).toEqual([
       { sourceId: first.results[0]?.sourceId, object: 'product lead', status: 'rejected' },
       { sourceId: revised.results[0]?.sourceId, object: 'head of product', status: 'proposed' },
     ]);
@@ -168,13 +166,13 @@ describe('import_sources', () => {
       ],
     });
     expect(result.counts).toMatchObject({ created: 3 });
-    const divergences = await inspect({ work: ({ sourceInspection }) => sourceInspection.referencedDivergences() });
+    const divergences = await inspect({ work: ({ sources }) => sources.referencedDivergences() });
     expect(divergences).toEqual([
       { reference: 'plain', divergences: '[]' },
       { reference: 'verified', divergences: JSON.stringify([Divergence.DomainMismatch]) },
       { reference: 'vault', divergences: JSON.stringify([Divergence.DomainMismatch]) },
     ]);
-    const verified = await inspect({ work: ({ sourceInspection }) => sourceInspection.verifiedReferencesByIntake() });
+    const verified = await inspect({ work: ({ sources }) => sources.verifiedReferencesByIntake() });
     expect(verified).toEqual([{ reference: 'verified' }, { reference: 'vault' }]);
   });
 
@@ -210,7 +208,7 @@ describe('import_sources', () => {
     expect(result.results.filter((_, index) => index !== 3).map((entry) => entry.suggestedBox)).toEqual(Array(6).fill(null));
     expect(result.results[4]?.reason).toBe(`Media not uploaded: ${UNKNOWN_SHA}`);
     expect(result.counts).toMatchObject({ created: 2, error: 5 });
-    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.referencedSources() })).toEqual([
+    expect(await inspect({ work: ({ sources }) => sources.referencedSources() })).toEqual([
       { reference: 'good-1' },
       { reference: 'good-2' },
     ]);
@@ -227,7 +225,7 @@ describe('import_sources', () => {
     });
     expect(result.results[0]).toMatchObject({ outcome: ImportOutcome.Created, reason: null, suggestedBox: null });
     const [stored] = await inspect({
-      work: ({ sourceInspection }) => sourceInspection.sourcePlacement({ externalReference: 'raised-vault' }),
+      work: ({ sources }) => sources.sourcePlacement({ externalReference: 'raised-vault' }),
     });
     expect(stored).toMatchObject({ sensitivity: VAULT.sensitivity, box: VAULT.slug });
     const divergences = JSON.parse(String(stored?.divergences)) as string[];
@@ -235,7 +233,7 @@ describe('import_sources', () => {
     expect(divergences[0]).toMatch(/^sensitivity floor \w+ above restricted box work-vault$/);
     expect(
       await inspect({
-        work: ({ sourceInspection }) => sourceInspection.auditDetailsOfTarget({ targetId: String(result.results[0]?.sourceId) }),
+        work: ({ sources }) => sources.auditDetailsOfTarget({ targetId: String(result.results[0]?.sourceId) }),
       }),
     ).toEqual([{ detail: 'note by importer-test' }, { detail: divergences[0] }]);
   });

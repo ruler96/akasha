@@ -146,7 +146,7 @@ describe('multipart media upload', () => {
     const completed = await complete({ token, uploadId, parts });
     expect(completed.status).toBe(STATUS.ok);
     expect(await completed.json()).toEqual({ sha256: SHA256, size: FIRST_PART.length + LAST_PART.length });
-    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ sourceInspection }) => sourceInspection.mediaRows() })).toEqual([
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ media }) => media.mediaRows() })).toEqual([
       { sha256: SHA256, mime: VIDEO, size: FIRST_PART.length + LAST_PART.length },
     ]);
     const served = await testWorker.fetch(`${ORIGIN_ADDRESS}${MEDIA_ROUTE}/${SHA256}`, { headers: authorized({ token }) });
@@ -164,9 +164,7 @@ describe('multipart media upload', () => {
     const completed = await complete({ token, uploadId, parts, sha256: WRONG_SHA256 });
     expect(completed.status).toBe(STATUS.mismatch);
     expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: WRONG_SHA256 }))).toBeNull();
-    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ sourceInspection }) => sourceInspection.mediaCounts() })).toEqual([
-      { total: 0 },
-    ]);
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ sources }) => sources.mediaCounts() })).toEqual([{ total: 0 }]);
   });
 
   it('answers 503 and registers nothing when the verified copy cannot be written', async () => {
@@ -177,9 +175,7 @@ describe('multipart media upload', () => {
     const completed = await complete({ token, uploadId, parts });
     failingPut.mockRestore();
     expect(completed.status).toBe(STATUS.unavailable);
-    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ sourceInspection }) => sourceInspection.mediaCounts() })).toEqual([
-      { total: 0 },
-    ]);
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ sources }) => sources.mediaCounts() })).toEqual([{ total: 0 }]);
   });
 
   it('keeps a stored object under the same sha256 when a multipart upload with other bytes fails, and leaves no staging object', async () => {

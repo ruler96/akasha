@@ -40,19 +40,13 @@ import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
 import type { BrainInspectionPort } from '../brain-inspection-port';
 import type { BoxInspectionPort } from '../box-inspection-port';
 import type { BrainSeedingPort } from '../brain-seeding-port';
-import type { IntakeInspectionPort } from '../intake-inspection-port';
-import type { MediaInspectionPort } from '../media-inspection-port';
 import type { EdgeJobTestPort } from '../edge-job-test-port';
 import type { GraphInspectionPort } from '../graph-inspection-port';
-import type { SourceInspectionPort } from '../source-inspection-port';
 import type { SourceSeedingPort } from '../source-seeding-port';
 import type { PreviousShapePort } from '../previous-shape-port';
 import { sqlBrainInspectionOf } from './brain-inspection';
 import { sqlBoxInspectionOf } from './box-inspection';
 import { sqlBrainSeedingOf } from './brain-seeding';
-import { sqlIntakeInspectionOf } from './intake-inspection';
-import { sqlMediaInspectionOf } from './media-inspection';
-import { sqlSourceInspectionOf } from './source-inspection';
 import { sqlEdgeJobTestOf } from './edge-job-test';
 import { sqlGraphInspectionOf } from './graph-inspection';
 import { sqlSourceSeedingOf } from './source-seeding';
@@ -155,9 +149,6 @@ export function withBrain<Result>({
       seeding: sqlBrainSeedingOf({ database }),
       inspection: sqlBrainInspectionOf({ database }),
       previousShape: storagePreviousShapeOf({ storage: state.storage }),
-      sourceInspection: sqlSourceInspectionOf({ database }),
-      intakeInspection: sqlIntakeInspectionOf({ database }),
-      mediaInspection: sqlMediaInspectionOf({ database }),
       graphInspection: sqlGraphInspectionOf({ database }),
       boxInspection: sqlBoxInspectionOf({ database }),
       edgeJobTest: sqlEdgeJobTestOf({ database }),
@@ -193,9 +184,6 @@ export type BrainTestPorts = {
   seeding: BrainSeedingPort;
   inspection: BrainInspectionPort;
   previousShape: PreviousShapePort;
-  sourceInspection: SourceInspectionPort;
-  intakeInspection: IntakeInspectionPort;
-  mediaInspection: MediaInspectionPort;
   graphInspection: GraphInspectionPort;
   boxInspection: BoxInspectionPort;
   edgeJobTest: EdgeJobTestPort;

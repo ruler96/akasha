@@ -68,11 +68,11 @@ function inspect<Result>({ work }: { work: (ports: BrainTestPorts) => Promise<Re
 }
 
 function storedCount(): Promise<number> {
-  return inspect({ work: ({ sourceInspection }) => sourceInspection.sourceCount() });
+  return inspect({ work: ({ sources }) => sources.sourceCount() });
 }
 
 async function verifiedReferences(): Promise<string[]> {
-  const rows = await inspect({ work: ({ sourceInspection }) => sourceInspection.verifiedReferencesByReference() });
+  const rows = await inspect({ work: ({ sources }) => sources.verifiedReferencesByReference() });
   return rows.map((row) => String(row.reference));
 }
 
@@ -98,8 +98,8 @@ describe('verify_sources', () => {
     const result = await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT, dryRun: true, includeUnrecorded: true } });
     expect(result).toMatchObject({ dryRun: true, sources: await storedCount(), verified: 0, nextCursor: null });
     expect(result.estimatedUsd).toBeGreaterThan(0);
-    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.requestedVerificationIds() })).toEqual([]);
-    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.divergentSourceIds() })).toEqual([]);
+    expect(await inspect({ work: ({ sources }) => sources.requestedVerificationIds() })).toEqual([]);
+    expect(await inspect({ work: ({ sources }) => sources.divergentSourceIds() })).toEqual([]);
   });
 
   it('verifies stored sources of every box, restricted included, and is idempotent', async () => {
@@ -114,14 +114,14 @@ describe('verify_sources', () => {
       nextCursor: null,
     });
     expect(await verifiedReferences()).toEqual(['a', 'b', 'c']);
-    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.distinctReferencedDivergences() })).toEqual([
+    expect(await inspect({ work: ({ sources }) => sources.distinctReferencedDivergences() })).toEqual([
       { divergences: JSON.stringify([Divergence.DomainMismatch]) },
     ]);
     expect(await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT, includeUnrecorded: true } })).toMatchObject({
       sources: 0,
       verified: 0,
     });
-    const audited = await inspect({ work: ({ sourceInspection }) => sourceInspection.auditCountOfAction({ action: Tool.VerifySources }) });
+    const audited = await inspect({ work: ({ sources }) => sources.auditCountOfAction({ action: Tool.VerifySources }) });
     expect(audited).toBe(total);
   });
 
@@ -137,7 +137,7 @@ describe('verify_sources', () => {
   it('stays inside the source ids', async () => {
     const token = await ownerToken();
     await seedUnverified({ token });
-    const [first] = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceIdsOfReference({ externalReference: 'a' }) });
+    const [first] = await inspect({ work: ({ sources }) => sources.sourceIdsOfReference({ externalReference: 'a' }) });
     expect(
       await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT, sourceIds: [String(first?.id)], includeUnrecorded: true } }),
     ).toMatchObject({
@@ -164,8 +164,7 @@ describe('verify_sources', () => {
     const total = await storedCount();
     expect(await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT } })).toMatchObject({ sources: 0, verified: 0 });
     await inspect({
-      work: ({ sourceInspection }) =>
-        sourceInspection.requestVerificationOfReference({ externalReference: 'b', requestedAt: '2026-12-17T00:00:00.000Z' }),
+      work: ({ sources }) => sources.requestVerificationOfReference({ externalReference: 'b', requestedAt: '2026-12-17T00:00:00.000Z' }),
     });
     expect(await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT } })).toMatchObject({ sources: 1, verified: 1 });
     expect(await verifiedReferences()).toEqual(['b']);
@@ -183,9 +182,7 @@ describe('verify_sources', () => {
       { ...itemOf({ reference: 'declined', box: WORK_BOX }), verify: false },
     ];
     expect(toolError(await callTool({ token, name: Tool.ImportSources, args: { items } }))).toBeNull();
-    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.verificationAnswers() })).toEqual([
-      { reference: 'asked', answered: 1 },
-    ]);
+    expect(await inspect({ work: ({ sources }) => sources.verificationAnswers() })).toEqual([{ reference: 'asked', answered: 1 }]);
     expect(await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT } })).toMatchObject({ sources: 0 });
   });
 
@@ -193,11 +190,11 @@ describe('verify_sources', () => {
     const token = await ownerToken();
     await seedUnverified({ token });
     await inspect({
-      work: ({ sourceInspection }) =>
-        sourceInspection.setDivergences({ externalReference: 'a', divergences: JSON.stringify([Divergence.VerifierUnavailable]) }),
+      work: ({ sources }) =>
+        sources.setDivergences({ externalReference: 'a', divergences: JSON.stringify([Divergence.VerifierUnavailable]) }),
     });
     await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT, includeUnrecorded: true } });
-    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.divergencesOfReference({ externalReference: 'a' }) })).toEqual([
+    expect(await inspect({ work: ({ sources }) => sources.divergencesOfReference({ externalReference: 'a' }) })).toEqual([
       { divergences: JSON.stringify([Divergence.DomainMismatch]) },
     ]);
   });
@@ -267,7 +264,7 @@ describe('verify_sources', () => {
     await verify({ token, args });
     const fiftySecondsAgo = new Date(Date.now() - FIFTY_SECONDS_MILLISECONDS).toISOString();
     await inspect({
-      work: ({ sourceInspection }) => sourceInspection.backdateAuditOfAction({ action: Tool.VerifySources, happenedAt: fiftySecondsAgo }),
+      work: ({ sources }) => sources.backdateAuditOfAction({ action: Tool.VerifySources, happenedAt: fiftySecondsAgo }),
     });
     const refused = toolError(await callTool({ token, name: Tool.VerifySources, args }));
     expect(refused).toMatch(/try again in (9|10) seconds/);
@@ -291,7 +288,7 @@ describe('verify_sources', () => {
       },
     });
     expect(toolError(response)).toBeNull();
-    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.answeredVerificationCount() })).toBe(1);
+    expect(await inspect({ work: ({ sources }) => sources.answeredVerificationCount() })).toBe(1);
   });
 
   it('refuses a missing box and a bound above the maximum', async () => {
