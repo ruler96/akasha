@@ -9,8 +9,9 @@ import { mediaBlobStoreOf } from './media-blob-store';
 import { brainDeletionStoreOf, oauthStateStoreOf } from './owner-deletion-stores';
 import { brainRouterOf, preparationDestroyerOf } from './object-stubs-adapter';
 import { serverEnvironmentOf } from './environment';
+import { type PreparationInstanceNameOf } from '../media-preparation-port';
 
-export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStores {
+export function serverStoresOf({ env, instanceNameOf }: { env: Cloudflare.Env; instanceNameOf: PreparationInstanceNameOf }): ServerStores {
   const environment = serverEnvironmentOf({ env });
   const directory = environment.directoryBinding();
   const directoryStore = directoryStoreOf({ directory });
@@ -25,12 +26,12 @@ export function serverStoresOf({ env }: { env: Cloudflare.Env }): ServerStores {
       oauthState: oauthStateStoreOf({ oauthNamespace: environment.oauthKvBinding() }),
       brain: brainDeletionStoreOf({
         brainOf: brainRouterOf({ env }),
-        preparationDestroyer: env.MEDIA_PREPARER === undefined ? null : preparationDestroyerOf({ namespace: env.MEDIA_PREPARER }),
+        preparationDestroyer:
+          env.MEDIA_PREPARER === undefined ? null : preparationDestroyerOf({ namespace: env.MEDIA_PREPARER, instanceNameOf }),
       }),
     }),
     accountCapabilityOf: ({ ownerId, oauth, clock }) =>
       new AccountCapability({ ownerId, directory: directoryStore, connectionSelections, oauth, clock }),
-    connectionCapabilityOf: ({ ownerId, grantId, origin, clock }) =>
-      new ConnectionCapability({ ownerId, grantId, connectionSelections, origin, clock }),
+    connectionCapabilityOf: ({ ownerId, grantId, origin }) => new ConnectionCapability({ ownerId, grantId, connectionSelections, origin }),
   };
 }

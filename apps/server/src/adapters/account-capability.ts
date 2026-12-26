@@ -1,34 +1,19 @@
 import {
-  boxesOfSelection,
-  connectionBoxStateOf,
-  redirectHostOf,
-  roleOfGrant,
-  selectionOfGrant,
-  type AgentRole,
+  instantOf,
+  type ChunkKind,
   type Clock,
-  type ConnectionBoxSelection,
-  type ConnectionBoxState,
   type OAuthGrant,
   type OAuthProviderPort,
-  type ChunkKind,
   type RelationshipReview,
   type Sensitivity,
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
-import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
+import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH } from '../constants';
 import { type ConnectionSelectionStore } from '../types/connection-selection.types';
 import { type DirectoryStore } from '../types/directory.types';
-import { type AccountCapabilityPort, type GrantConnection, type GrantIdPage, type PasskeyListing } from '../types/capabilities.types';
+import { type AccountCapabilityPort, type ConnectionSourcesPage, type GrantPage, type PasskeyListing } from '../types/capabilities.types';
 
-import { instantOf } from '../time';
-
-type AccountContext = {
-  ownerId: string;
-  directory: DirectoryStore;
-  connectionSelections: ConnectionSelectionStore;
-  oauth: OAuthProviderPort;
-  clock: Clock;
-};
+import type { AccountContext } from '../types/account-capability.types';
 
 // NB ADR 0007: the only way an owner tool touches the directory or the OAuth grants; the owner id is fixed at construction from verified token props. Revoking a passkey revokes every grant of the owner first and deletes the passkey last, so a failure leaves it in place to retry.
 export class AccountCapability extends RpcTarget implements AccountCapabilityPort {
@@ -39,38 +24,25 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     this.#context = context;
   }
 
-  async #grants(): Promise<OAuthGrant[]> {
-    const { items } = await this.#context.oauth.listUserGrants({ userId: this.#context.ownerId, limit: CONNECTIONS_LIMIT });
-    return items;
+  async #grantPage({ cursor }: { cursor: string | undefined }): Promise<{ grants: OAuthGrant[]; cursor: string | undefined }> {
+    const { oauth, ownerId } = this.#context;
+    const { items, cursor: nextCursor } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT, cursor });
+    return { grants: items, cursor: nextCursor };
   }
 
-  async listConnections(): Promise<GrantConnection[]> {
-    const { connectionSelections, ownerId, oauth } = this.#context;
-    const grants = await this.#grants();
-    const selections = await connectionSelections.listSelections({ ownerId });
-    return Promise.all(
-      grants.map(async (grant) => {
-        const selection = selectionOfGrant({ selections, grantId: grant.id });
-        return {
-          grantId: grant.id,
-          clientId: grant.clientId,
-          redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
-          role: roleOfGrant({ grant }),
-          createdAt: new Date(grant.createdAt * MILLISECONDS_PER_SECOND).toISOString(),
-          boxes: { state: connectionBoxStateOf({ selection }), boxes: boxesOfSelection({ selection }) },
-        };
-      }),
-    );
+  async connectionSourcesPage({ cursor }: { cursor: string | undefined }): Promise<ConnectionSourcesPage> {
+    const { connectionSelections, ownerId } = this.#context;
+    const { grants, cursor: nextCursor } = await this.#grantPage({ cursor });
+    return { grants, selections: await connectionSelections.listSelections({ ownerId }), cursor: nextCursor };
   }
 
   async lookupClient({ clientId }: { clientId: string }): ReturnType<OAuthProviderPort['lookupClient']> {
     return this.#context.oauth.lookupClient({ clientId });
   }
 
-  async listGrantPage({ cursor }: { cursor: string | undefined }): Promise<GrantIdPage> {
-    const { oauth, ownerId } = this.#context;
-    const { items, cursor: nextCursor } = await oauth.listUserGrants({ userId: ownerId, limit: CONNECTIONS_LIMIT, cursor });
-    return { grantIds: items.map((grant) => grant.id), cursor: nextCursor };
+  async listGrantPage({ cursor }: { cursor: string | undefined }): Promise<GrantPage<string>> {
+    const { grants, cursor: nextCursor } = await this.#grantPage({ cursor });
+    return { items: grants.map((grant) => grant.id), cursor: nextCursor };
   }
 
   async revokeGrant({ grantId }: { grantId: string }): Promise<void> {

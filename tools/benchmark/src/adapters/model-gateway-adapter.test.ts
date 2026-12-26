@@ -1,6 +1,6 @@
 import type { Environment } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BenchmarkModel, MODEL_GATEWAY_IDS, ReasoningEffort } from '../constants';
+import { ReasoningEffort } from '../constants';
 import { parseBatchOutput } from '../batch-output';
 import { buildSystemInstruction } from '../prompts/classification.prompt';
 import { ChatRole, type ChatMessage } from '../model-gateway-port';
@@ -48,7 +48,7 @@ function chatResponse({ content, cost = 0.0004 }: { content: string; cost?: numb
 function chatWith({ json }: { json: string }): ReturnType<ReturnType<typeof modelGatewayAdapterOf>['chat']> {
   const fetcher: typeof fetch = async () => new Response(json, { status: 200 });
   return modelGatewayAdapterOf({ fetcher, environment: TEST_ENVIRONMENT }).chat({
-    model: BenchmarkModel.GptNano,
+    model: 'gpt-nano',
     messages: messagesOf({ userMessage: 'u' }),
     reasoningEffort: null,
   });
@@ -63,32 +63,36 @@ describe('the OpenRouter adapter model list', () => {
     };
     const models = await modelGatewayAdapterOf({ fetcher, environment: TEST_ENVIRONMENT }).fetchListedModels();
     expect(headers).toBeUndefined();
-    expect(models.get(BenchmarkModel.GptNano)).toEqual({
+    expect(models.get('gpt-nano')).toEqual({
       id: 'openai/gpt-5.4-nano',
       price: { input: 0.0000002, output: 0.00000125 },
       supportsReasoning: true,
     });
   });
 
-  it('maps every benchmark model to the gateway id it is benchmarked with', () => {
-    expect(MODEL_GATEWAY_IDS).toEqual({
-      [BenchmarkModel.GptNano]: 'openai/gpt-5.4-nano',
-      [BenchmarkModel.GptMini]: 'openai/gpt-5.4-mini',
-      [BenchmarkModel.GptNanoCheaper]: 'openai/gpt-5-nano',
-      [BenchmarkModel.GptMiniCheaper]: 'openai/gpt-5-mini',
-      [BenchmarkModel.Haiku]: 'anthropic/claude-haiku-5.5',
-      [BenchmarkModel.GeminiFlashLite]: 'google/gemini-2.5-flash-lite',
-      [BenchmarkModel.GptLuna]: 'openai/gpt-6-luna',
-      [BenchmarkModel.GptLunaPrevious]: 'openai/gpt-5.6-luna',
-      [BenchmarkModel.VerifierRouter]: 'typesafe/jev-router',
-      [BenchmarkModel.DeepseekFlash]: 'deepseek/deepseek-v4.1-flash',
-      [BenchmarkModel.QwenFlash]: 'qwen/qwen3.8-flash',
-      [BenchmarkModel.QwenMoe]: 'qwen/qwen4-35b-a3b',
-      [BenchmarkModel.GlmFlash]: 'z-ai/glm-5.3-flash',
-      [BenchmarkModel.MinimaxFlash]: 'minimax/minimax-m3.1-flash',
-      [BenchmarkModel.TencentFlash]: 'tencent/hy4-flash',
-      [BenchmarkModel.XiaomiFlash]: 'xiaomi/mimo-v2.6-flash',
+  it('maps every benchmark model to the gateway id it is benchmarked with, both ways', () => {
+    const gateway = modelGatewayAdapterOf({ fetcher: fetch, environment: TEST_ENVIRONMENT });
+    const providerIds = Object.fromEntries(gateway.models().map(({ name }) => [name, gateway.providerIdOf(name)]));
+    expect(providerIds).toEqual({
+      ['gpt-nano']: 'openai/gpt-5.4-nano',
+      ['gpt-mini']: 'openai/gpt-5.4-mini',
+      ['gpt-nano-cheaper']: 'openai/gpt-5-nano',
+      ['gpt-mini-cheaper']: 'openai/gpt-5-mini',
+      ['haiku']: 'anthropic/claude-haiku-5.5',
+      ['gemini-flash-lite']: 'google/gemini-2.5-flash-lite',
+      ['gpt-luna']: 'openai/gpt-6-luna',
+      ['gpt-luna-previous']: 'openai/gpt-5.6-luna',
+      ['verifier-router']: 'typesafe/jev-router',
+      ['deepseek-flash']: 'deepseek/deepseek-v4.1-flash',
+      ['qwen-flash']: 'qwen/qwen3.8-flash',
+      ['qwen-moe']: 'qwen/qwen4-35b-a3b',
+      ['glm-flash']: 'z-ai/glm-5.3-flash',
+      ['minimax-flash']: 'minimax/minimax-m3.1-flash',
+      ['tencent-flash']: 'tencent/hy4-flash',
+      ['xiaomi-flash']: 'xiaomi/mimo-v2.6-flash',
     });
+    expect(gateway.modelOfProviderId('openai/gpt-5-nano')).toBe('gpt-nano-cheaper');
+    expect(gateway.modelOfProviderId('x/y')).toBeNull();
   });
 
   it('refuses to call the gateway when the key is missing or empty', async () => {
@@ -104,7 +108,7 @@ describe('the OpenRouter adapter model list', () => {
   it('marks price -1 as variable instead of a negative number', async () => {
     const fetcher: typeof fetch = async () => new Response(JSON.stringify(MODEL_LIST), { status: 200 });
     const models = await modelGatewayAdapterOf({ fetcher, environment: TEST_ENVIRONMENT }).fetchListedModels();
-    expect(models.get(BenchmarkModel.VerifierRouter)).toEqual({ id: 'typesafe/jev-router', price: null, supportsReasoning: false });
+    expect(models.get('verifier-router')).toEqual({ id: 'typesafe/jev-router', price: null, supportsReasoning: false });
   });
 
   it('fails when the list does not respond', async () => {
@@ -138,7 +142,7 @@ describe('the OpenRouter adapter chat with a simulated fetch', () => {
       return new Response(chatResponse({ content: `\`\`\`json\n${JSON.stringify([ITEM_OUTPUT])}\n\`\`\`` }), { status: 200 });
     };
     const response = await modelGatewayAdapterOf({ fetcher, environment: { valueOf: () => 'sk-or-teste' } }).chat({
-      model: BenchmarkModel.Haiku,
+      model: 'haiku',
       messages: messagesOf({ userMessage: 'usuario' }),
       reasoningEffort: null,
     });
@@ -170,7 +174,7 @@ describe('the OpenRouter adapter chat with a simulated fetch', () => {
       return new Response(chatResponse({ content: 'oi' }), { status: 200 });
     };
     await modelGatewayAdapterOf({ fetcher, environment: TEST_ENVIRONMENT }).chat({
-      model: BenchmarkModel.GptNano,
+      model: 'gpt-nano',
       messages: messagesOf({ userMessage: 'u' }),
       reasoningEffort: ReasoningEffort.Minimal,
     });
@@ -181,7 +185,7 @@ describe('the OpenRouter adapter chat with a simulated fetch', () => {
     const fetcher: typeof fetch = async () => new Response('{"error":"sem credito"}', { status: 402 });
     await expect(
       modelGatewayAdapterOf({ fetcher, environment: TEST_ENVIRONMENT }).chat({
-        model: BenchmarkModel.GptNano,
+        model: 'gpt-nano',
         messages: messagesOf({ userMessage: 'u' }),
         reasoningEffort: null,
       }),

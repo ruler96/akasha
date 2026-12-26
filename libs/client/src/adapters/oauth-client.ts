@@ -18,22 +18,8 @@ import {
   TOKEN_ROUTE,
 } from '../constants';
 import { jsonOf, timedInit } from './provider-fetch';
-import {
-  HTTP_BAD_REQUEST_STATUS_CODE,
-  HTTP_UNAUTHORIZED_STATUS_CODE,
-  TokenRequestFailedError,
-  TokenRequestRefusedError,
-  type Fetcher,
-  type IssuedTokens,
-  type OAuthClientPort,
-} from '@akasha/core';
+import { type TokenFailureClassifier, type Fetcher, type IssuedTokens, type OAuthClientPort } from '@akasha/core';
 import { z } from 'zod';
-
-function tokenFailureOf({ status }: { status: number }): Error {
-  const isRefusal = status === HTTP_BAD_REQUEST_STATUS_CODE || status === HTTP_UNAUTHORIZED_STATUS_CODE;
-  if (isRefusal) return new TokenRequestRefusedError({ status });
-  return new TokenRequestFailedError({ status });
-}
 
 const registrationSchema = z.object({ client_id: z.string() });
 const tokenSchema = z.object({ access_token: z.string(), refresh_token: z.string(), expires_in: z.number() });
@@ -119,10 +105,12 @@ async function requestTokens({
   origin,
   form,
   fetcher,
+  tokenFailureOf,
 }: {
   origin: string;
   form: Record<string, string>;
   fetcher: Fetcher;
+  tokenFailureOf: TokenFailureClassifier;
 }): Promise<IssuedTokens> {
   const response = await fetcher(
     `${origin}${TOKEN_ROUTE}`,
@@ -143,6 +131,7 @@ function exchangeAuthorizationCode({
   code,
   verifier,
   fetcher,
+  tokenFailureOf,
 }: {
   origin: string;
   clientId: string;
@@ -150,10 +139,12 @@ function exchangeAuthorizationCode({
   code: string;
   verifier: string;
   fetcher: Fetcher;
+  tokenFailureOf: TokenFailureClassifier;
 }): Promise<IssuedTokens> {
   return requestTokens({
     origin,
     fetcher,
+    tokenFailureOf,
     form: {
       [OAuthParameter.GrantType]: GrantType.AuthorizationCode,
       [OAuthParameter.Code]: code,
@@ -170,15 +161,18 @@ function refreshTokens({
   clientId,
   refreshToken,
   fetcher,
+  tokenFailureOf,
 }: {
   origin: string;
   clientId: string;
   refreshToken: string;
   fetcher: Fetcher;
+  tokenFailureOf: TokenFailureClassifier;
 }): Promise<IssuedTokens> {
   return requestTokens({
     origin,
     fetcher,
+    tokenFailureOf,
     form: {
       [OAuthParameter.GrantType]: GrantType.RefreshToken,
       [OAuthParameter.RefreshToken]: refreshToken,
@@ -187,6 +181,13 @@ function refreshTokens({
   });
 }
 
-export function oauthClientOf(): OAuthClientPort {
-  return { originOfAddress, resourceOf, authorizationAddress, registerClient, exchangeAuthorizationCode, refreshTokens };
+export function oauthClientOf({ tokenFailureOf }: { tokenFailureOf: TokenFailureClassifier }): OAuthClientPort {
+  return {
+    originOfAddress,
+    resourceOf,
+    authorizationAddress,
+    registerClient,
+    exchangeAuthorizationCode: (input) => exchangeAuthorizationCode({ ...input, tokenFailureOf }),
+    refreshTokens: (input) => refreshTokens({ ...input, tokenFailureOf }),
+  };
 }

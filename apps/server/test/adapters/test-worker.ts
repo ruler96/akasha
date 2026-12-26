@@ -5,5 +5,4 @@ export {
   runDurableObjectAlarm as runTestObjectAlarm,
   runInDurableObject as runInTestObject,
   SELF as testWorker,
-  waitOnExecutionContext as waitOnTestExecutionContext,
 } from 'cloudflare:test';

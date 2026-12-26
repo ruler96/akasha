@@ -1,12 +1,14 @@
 import { parseArgs } from 'node:util';
-import { MODEL_GATEWAY_IDS } from './constants';
-import { ARGUMENT_LIST_SEPARATOR, DEFAULT_BENCHMARK_RUNS, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD, BenchmarkModel } from './constants';
+import { ARGUMENT_LIST_SEPARATOR, DEFAULT_BENCHMARK_RUNS, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD } from './constants';
 import type { BenchmarkArguments } from './types/benchmark-arguments.types';
+import type { ModelGatewayPort } from './model-gateway-port';
 
-export function toModels({ value }: { value: string }): BenchmarkModel[] {
-  return value.split(ARGUMENT_LIST_SEPARATOR).map((id) => {
-    const found = Object.values(BenchmarkModel).find((model) => MODEL_GATEWAY_IDS[model] === id);
-    if (found === undefined) throw new Error(`Invalid model: ${id}`);
+type ModelOfProviderId = ModelGatewayPort['modelOfProviderId'];
+
+export function toModels({ value, modelOfProviderId }: { value: string; modelOfProviderId: ModelOfProviderId }): string[] {
+  return value.split(ARGUMENT_LIST_SEPARATOR).map((providerId) => {
+    const found = modelOfProviderId(providerId);
+    if (found === null) throw new Error(`Invalid model: ${providerId}`);
     return found;
   });
 }
@@ -27,11 +29,11 @@ export function toRuns({ value }: { value: string | undefined }): number {
   return runs;
 }
 
-export function readBenchmarkArguments(): BenchmarkArguments {
+export function readBenchmarkArguments({ modelOfProviderId }: { modelOfProviderId: ModelOfProviderId }): BenchmarkArguments {
   const { values } = parseArgs({ options: { runs: { type: 'string' }, models: { type: 'string' }, cap: { type: 'string' } } });
   return {
     runs: toRuns({ value: values.runs }),
     capUsd: toCap({ value: values.cap }),
-    only: values.models === undefined ? undefined : toModels({ value: values.models }),
+    only: values.models === undefined ? undefined : toModels({ value: values.models, modelOfProviderId }),
   };
 }

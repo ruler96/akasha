@@ -1,8 +1,8 @@
 import { oauthClientOf } from '@akasha/client';
-import { systemClock } from '@akasha/core';
+import { systemClock, tokenFailureOf } from '@akasha/core';
 import { dirname } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { brainConnectionOf } from '../../test/adapters/brain-connection';
+import { cliBrainPortsOf } from '../cli-wiring';
 import { createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../../test/fakes/fake-auth-server';
 import { createFakeKeychain } from '../../test/fakes/fake-keychain';
 import { openSession } from '../session';
@@ -474,7 +474,7 @@ describe('the session lock shared by two processes', () => {
     const sessions = await Promise.all(
       [1, 2].map(() =>
         openSession({
-          oauthClient: oauthClientOf(),
+          oauthClient: oauthClientOf({ tokenFailureOf }),
           clock: systemClock.now,
           lock,
           environment: fakeEnvironmentOf({ values: {} }),
@@ -496,7 +496,7 @@ describe('the session lock shared by two processes', () => {
     const opened = await Promise.all(
       [1, 2].map(() =>
         openSession({
-          oauthClient: oauthClientOf(),
+          oauthClient: oauthClientOf({ tokenFailureOf }),
           clock: systemClock.now,
           lock,
           environment: fakeEnvironmentOf({ values: {} }),
@@ -508,7 +508,7 @@ describe('the session lock shared by two processes', () => {
     );
     server.revokeAccessTokens();
     const texts = await Promise.all(
-      opened.map(({ session, fetcher }) => brainConnectionOf({ session, fetcher }).callToolText({ name: 'status', toolArguments: {} })),
+      opened.map(({ session, fetcher }) => cliBrainPortsOf({ session, fetcher }).brain.callToolText({ name: 'status', toolArguments: {} })),
     );
     expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
     expect(server.isGrantRevoked()).toBe(false);

@@ -1,6 +1,5 @@
-import { type AuditLog, type Clock, SEARCH_RATE_LIMIT, SEARCH_RATE_WINDOW_MS, Tool } from '@akasha/core';
+import { type AuditLog, type Clock, SEARCH_RATE_LIMIT, SEARCH_RATE_WINDOW_MS, Tool, instantBefore } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND } from './constants';
-import { instantBefore } from './time';
 
 export async function searchRetryAfterSeconds({
   clock,

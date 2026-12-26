@@ -1,8 +1,8 @@
-import type { Clock } from '@akasha/core';
+import { destroyOwnerPreparations, instantOf, type Clock } from '@akasha/core';
 import { type OwnerRecord } from './types/directory.types';
 import { OwnerDeletionRefusal } from './enums';
 import { type ServerStores } from './types/server-stores.types';
-import { instantOf } from './time';
+import { deleteOauthState, oauthKeysOf } from './oauth-state';
 import type { OwnerDeletionCounts, OwnerDeletionResult } from './types/owner-deletion.types';
 
 const NOTHING_LEFT = 0;
@@ -22,7 +22,7 @@ export async function countOwnerData({ stores, ownerId }: { stores: ServerStores
     deletion.brain.sourceCount({ ownerId }),
     deletion.brain.mediaSha256s({ ownerId }),
     stores.mediaBlobStoreOf({ ownerId }).count(),
-    deletion.oauthState.keysOf({ ownerId }),
+    oauthKeysOf({ oauthState: deletion.oauthState, ownerId }),
     deletion.rows.countOwnerDirectoryRows({ ownerId }),
   ]);
   return {
@@ -95,11 +95,11 @@ export async function deleteOwner({
     at: instantOf({ clock }),
   });
   const mediaSha256s = await deletion.brain.mediaSha256s({ ownerId });
-  await deletion.brain.destroyPreparations({ ownerId, sha256s: mediaSha256s });
+  await destroyOwnerPreparations({ ownerId, sha256s: mediaSha256s, destroyInstance: deletion.brain.destroyPreparation });
   await deletion.brain.erase({ ownerId });
   await stores.mediaBlobStoreOf({ ownerId }).deleteAll();
   await deletion.rows.deleteDirectoryRows({ ownerId });
-  await deletion.oauthState.deleteAll({ ownerId });
+  await deleteOauthState({ oauthState: deletion.oauthState, ownerId });
   await assertBrainErased({ stores, ownerId });
   await deleteSuspendedOwnerRow({ stores, ownerId });
   await deletion.rows.finishOwnerDeletionAudit({ auditId, at: instantOf({ clock }) });

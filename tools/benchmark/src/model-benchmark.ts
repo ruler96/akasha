@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { GoldItem } from '@akasha/core';
 import { BudgetExhaustedError, recordSpend, requireBalance } from './budget';
@@ -12,10 +11,8 @@ import {
   LATENCY_DECIMALS,
   NO_MEASUREMENT_TEXT,
   ModelOrigin,
-  ORIGIN_BY_MODEL,
   REPORT_DECIMALS,
   ReasoningEffort,
-  type BenchmarkModel,
 } from './constants';
 import { parseBatchOutput } from './batch-output';
 import { estimateBatchCost } from './model-cost';
@@ -32,6 +29,7 @@ import type { InputItem } from './types/input.types';
 
 import type { BenchmarkRow, ModelRun, BenchmarkResult } from './types/model-benchmark.types';
 import type { KeySummary, BatchRun, PartialMetric } from './types/model-benchmark.types';
+import type { FileSystem } from './file-system-port';
 
 type KeyMetrics = Pick<
   BenchmarkRow,
@@ -147,13 +145,13 @@ function averageKeyMetrics({ list }: { list: KeyMetrics[] }): KeyMetrics {
   };
 }
 
-export function consolidateModel({ model, name, runs }: { model: BenchmarkModel; name: string; runs: ModelRun[] }): BenchmarkRow {
+export function consolidateModel({ origin, name, runs }: { origin: ModelOrigin; name: string; runs: ModelRun[] }): BenchmarkRow {
   const metrics = averageKeyMetrics({ list: runs.map((run) => keyMetrics({ summary: run.summary })) });
   const totalCostUsd = runs.reduce((total, run) => total + run.costUsd, 0);
   const totalItems = runs.reduce((total, run) => total + run.summary.items, 0);
   return {
     name,
-    origin: ORIGIN_BY_MODEL[model],
+    origin,
     runs: runs.length,
     quality: qualityOf({ metrics }),
     ...metrics,
@@ -164,9 +162,9 @@ export function consolidateModel({ model, name, runs }: { model: BenchmarkModel;
   };
 }
 
-export function loadReference({ path, name }: { path: string; name: string }): BenchmarkRow | null {
-  if (!existsSync(path)) return null;
-  const report = referenceSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
+export function loadReference({ path, name, fileSystem }: { path: string; name: string; fileSystem: FileSystem }): BenchmarkRow | null {
+  if (!fileSystem.exists({ path })) return null;
+  const report = referenceSchema.parse(JSON.parse(fileSystem.readText({ path })));
   const metrics = keyMetrics({ summary: report.metrics });
   return {
     name,
@@ -220,7 +218,7 @@ async function runBatch({
   reasoningEffort,
   modelGateway,
 }: {
-  model: BenchmarkModel;
+  model: string;
   batch: GoldItem[];
   budget: Budget;
   estimate: ModelEstimate;
@@ -247,7 +245,7 @@ async function runOnce({
   ...parameters
 }: {
   golds: GoldItem[];
-  model: BenchmarkModel;
+  model: string;
   budget: Budget;
   estimate: ModelEstimate;
   reasoningEffort: ReasoningEffort | null;
@@ -320,7 +318,7 @@ export async function runBenchmark({
       if (exhausted) return { rows, notExecuted: [...notExecuted, estimate.name], exhausted };
       const modelRuns = await runModel({ ...parameters, estimate, runs });
       if (modelRuns.length === 0) return { rows, notExecuted: [estimate.name], exhausted: true };
-      const updatedRows = [...rows, consolidateModel({ model: estimate.model, name: estimate.name, runs: modelRuns })];
+      const updatedRows = [...rows, consolidateModel({ origin: estimate.origin, name: estimate.name, runs: modelRuns })];
       onModelCompleted(updatedRows);
       return { rows: updatedRows, notExecuted, exhausted: modelRuns.length < runs };
     },

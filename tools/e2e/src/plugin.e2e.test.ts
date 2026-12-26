@@ -1,10 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { access, constants, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, constants } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SymlinkPolicy } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DIRECTORY_PREFIX, MARKETPLACE_DIRECTORY, PLUGIN_DIRECTORY } from './constants';
 import { isClaudeAvailable, validate } from './plugin';
+
+const fileSystem = nodeFileSystemOf();
 
 const SKILLS_DIRECTORY = 'skills';
 const SKILL_FILE = 'SKILL.md';
@@ -20,15 +24,15 @@ type HookOutput = { hookSpecificOutput: { hookEventName: string; additionalConte
 let configurationDirectory: string;
 
 async function readJson<Shape>({ path }: { path: string }): Promise<Shape> {
-  return JSON.parse(await readFile(path, 'utf8')) as Shape;
+  return JSON.parse(await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })) as Shape;
 }
 
 beforeAll(async () => {
-  configurationDirectory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  configurationDirectory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
 });
 
 afterAll(async () => {
-  await rm(configurationDirectory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: configurationDirectory });
 });
 
 describe('the Claude Code plugin files', () => {
@@ -43,7 +47,11 @@ describe('the Claude Code plugin files', () => {
 
   it('gives every skill a frontmatter with its name and description', async () => {
     const names = ['akasha-recall', 'akasha-remember', 'akasha-review', 'akasha-handoff'];
-    const skills = await Promise.all(names.map((name) => readFile(join(PLUGIN_DIRECTORY, SKILLS_DIRECTORY, name, SKILL_FILE), 'utf8')));
+    const skills = await Promise.all(
+      names.map((name) =>
+        fileSystem.readText({ path: join(PLUGIN_DIRECTORY, SKILLS_DIRECTORY, name, SKILL_FILE), symlinkPolicy: SymlinkPolicy.Follow }),
+      ),
+    );
     expect(skills.map((skill) => FRONTMATTER_PATTERN.exec(skill)?.[1])).toEqual(names);
   });
 

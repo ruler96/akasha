@@ -1,3 +1,4 @@
+import { htmlTextPortOf } from '../src/index';
 import { testPortsOf } from './test-ports';
 import {
   AgentRole,
@@ -11,6 +12,7 @@ import {
   Tool,
   type ExtractionInput,
   type MediaTextExtractor,
+  mediaKeyOf,
 } from '@akasha/core';
 import { testEnvironment } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
@@ -20,7 +22,6 @@ import { callTool, obtainToken, toolContent, toolError } from './client';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { createOwner, type TestOwner } from './owners';
 import { armMediaAlarm, armSourceEmbedder } from './adapters/worker-entry';
-import { mediaKeyOf } from '../src/media-key';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ORIGINAL_DATE = '2026-03-04';
@@ -119,7 +120,7 @@ describe('media alarm', () => {
     const { extractor, calls } = recordingExtractor();
 
     armSourceEmbedder({ embedder: FAILING_EMBEDDER });
-    armMediaAlarm({ dependencies: { extractor, port: testPortsOf().unavailablePreparation } });
+    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: testPortsOf().unavailablePreparation } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);
@@ -131,7 +132,7 @@ describe('media alarm', () => {
     const sha256 = await storeImage({ owner });
     const { extractor, calls } = recordingExtractor();
 
-    armMediaAlarm({ dependencies: { extractor, port: testPortsOf().unavailablePreparation } });
+    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: testPortsOf().unavailablePreparation } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);

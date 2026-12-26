@@ -1,10 +1,11 @@
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type { ChildProcess } from 'node:child_process';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
 import { nodeFetcher, nodePauseOf } from '../src/adapters/node-adapters';
+import { nodeProcessSpawnerOf } from '../src/adapters/process-spawner-adapter';
 import { observabilityOf } from '../src/adapters/observability-adapter';
 import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
@@ -23,6 +24,7 @@ const SIDECAR_DIRECTORY = join(BUILD_DIRECTORY, 'sidecar');
 const CERTIFICATE_DIRECTORY = join(BUILD_DIRECTORY, 'certs');
 const RESULTS_PATH = join(BUILD_DIRECTORY, 'matrix-results.json');
 const SERVER_DIRECTORY = resolve(CLI_DIRECTORY, '..', '..', 'apps', 'server');
+const MEDIA_CONTAINER_DIRECTORY = resolve(CLI_DIRECTORY, '..', '..', 'apps', 'media-container');
 const REAL_DEV_PORT = 8790;
 const OBSERVABILITY_ORIGIN = `http://127.0.0.1:${REAL_DEV_PORT}`;
 const REAL_PROXY_PORT = 8787;
@@ -34,6 +36,11 @@ const FORWARDER_PATH = '/fwd/tcp-forwarder.mjs';
 const REAL_STARTUP_TIMEOUT_MILLISECONDS = 180_000;
 const REAL_PROXY_NAME_PREFIX = 'akasha-real-proxy';
 const REAL_PERSIST_PREFIX = 'real-persist-';
+const WRANGLER_CONFIG_PATH = join(SERVER_DIRECTORY, 'wrangler.toml');
+const REAL_CONFIG_NAME = 'wrangler.matrix.toml';
+const REAL_CONFIG_PATH = join(SERVER_DIRECTORY, REAL_CONFIG_NAME);
+const DEV_CONTAINERS_DISABLED = '[dev]\nenable_containers = false';
+const DEV_CONTAINERS_ENABLED = '[dev]\nenable_containers = true';
 const EMPTY_OUTPUT = '';
 
 const RUN_IDENTIFIER = `${process.pid}`;
@@ -175,12 +182,17 @@ const MATRIX: MatrixImage[] = [
   },
 ];
 
+const processSpawner = nodeProcessSpawnerOf();
+
 function run({ program, args, cwd = CLI_DIRECTORY }: { program: string; args: string[]; cwd?: string }): string {
-  return execFileSync(program, args, { cwd, encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES, stdio: ['ignore', 'pipe', 'pipe'] });
+  const result = processSpawner.runSync({ program, args, cwd, maxBufferBytes: MAX_OUTPUT_BYTES });
+  if (result.error !== undefined) throw result.error;
+  if (result.status !== 0) throw new Error(result.stderr);
+  return result.stdout;
 }
 
 function dockerStatus({ args }: { args: string[] }): { status: number; output: string } {
-  const result = spawnSync('docker', args, { encoding: 'utf8', maxBuffer: MAX_OUTPUT_BYTES });
+  const result = processSpawner.runSync({ program: 'docker', args, maxBufferBytes: MAX_OUTPUT_BYTES });
   return { status: result.status === null ? -1 : result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -386,9 +398,9 @@ function runClient({
   memoryArguments: string[];
   mountArguments: string[];
 }): GroupResult {
-  const client = spawnSync(
-    'docker',
-    [
+  const client = processSpawner.runSync({
+    program: 'docker',
+    args: [
       'run',
       '--rm',
       ...memoryArguments,
@@ -412,8 +424,9 @@ function runClient({
       '/opt/akasha-matrix/scenarios.mjs',
       group,
     ],
-    { encoding: 'utf8', timeout: CLIENT_TIMEOUT_MILLISECONDS, maxBuffer: MAX_OUTPUT_BYTES },
-  );
+    timeoutMilliseconds: CLIENT_TIMEOUT_MILLISECONDS,
+    maxBufferBytes: MAX_OUTPUT_BYTES,
+  });
   const checks = parseChecks({ output: client.stdout });
   const problem =
     checks.length === 0
@@ -434,6 +447,11 @@ function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; g
   });
 }
 
+function realConfigTextOf({ source }: { source: string }): string {
+  if (!source.includes(DEV_CONTAINERS_DISABLED)) throw new Error(`${WRANGLER_CONFIG_PATH} has no dev containers setting to enable`);
+  return source.replace(DEV_CONTAINERS_DISABLED, DEV_CONTAINERS_ENABLED);
+}
+
 function startRealServer(): RealServer {
   const persistDirectory = mkdtempSync(join(BUILD_DIRECTORY, REAL_PERSIST_PREFIX));
   run({
@@ -441,15 +459,19 @@ function startRealServer(): RealServer {
     args: ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DIRECTORY', '--local', '--persist-to', persistDirectory],
     cwd: SERVER_DIRECTORY,
   });
-  const child = spawn(
-    'pnpm',
-    [
+  run({ program: 'pnpm', args: ['run', 'build'], cwd: MEDIA_CONTAINER_DIRECTORY });
+  writeFileSync(REAL_CONFIG_PATH, realConfigTextOf({ source: readFileSync(WRANGLER_CONFIG_PATH, 'utf8') }));
+  const child = processSpawner.start({
+    program: 'pnpm',
+    args: [
       'exec',
       'wrangler',
       'dev',
       '--local',
       '--persist-to',
       persistDirectory,
+      '--config',
+      REAL_CONFIG_NAME,
       '--ip',
       '0.0.0.0',
       '--port',
@@ -457,8 +479,8 @@ function startRealServer(): RealServer {
       '--var',
       `PUBLIC_ORIGIN:${REAL_ORIGIN}`,
     ],
-    { cwd: SERVER_DIRECTORY, stdio: ['ignore', 'pipe', 'pipe'] },
-  );
+    cwd: SERVER_DIRECTORY,
+  });
   let output = EMPTY_OUTPUT;
   child.stdout.on('data', (chunk: Buffer) => {
     output += chunk.toString();
@@ -485,6 +507,7 @@ async function stopRealServer({ realServer }: { realServer: RealServer }): Promi
     writeFileSync(REAL_SERVER_LOG, `${realServer.output()}\n${dump}\n`);
   } finally {
     realServer.child.kill();
+    rmSync(REAL_CONFIG_PATH, { force: true });
   }
   await waitUntil({
     condition: () => realServer.child.exitCode !== null || realServer.child.signalCode !== null,
