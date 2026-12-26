@@ -1,9 +1,10 @@
 import { homedir } from 'node:os';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { HomeDirectoryMissingError } from '@akasha/core';
 import {
   nodeEnvironmentOf,
   nodeFetcher,
-  nodeHomeDirectoryOf,
+  nodeRequiredHomeDirectoryOf,
   nodeRepeatOf,
   nodeRetryAdapters,
   nodeTimerOf,
@@ -56,8 +57,20 @@ describe('node adapters', () => {
   });
 });
 
-describe('nodeHomeDirectoryOf', () => {
+vi.mock('node:os', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:os')>();
+  return { ...original, homedir: vi.fn(original.homedir) };
+});
+
+describe('nodeRequiredHomeDirectoryOf', () => {
   it('returns the home directory of the process', () => {
-    expect(nodeHomeDirectoryOf().path()).toBe(homedir());
+    expect(nodeRequiredHomeDirectoryOf()()).toBe(homedir());
+  });
+
+  it('throws the missing home directory error when the process has none', () => {
+    vi.mocked(homedir).mockImplementationOnce(() => {
+      throw new Error('uv_os_homedir ENOENT');
+    });
+    expect(() => nodeRequiredHomeDirectoryOf()()).toThrow(HomeDirectoryMissingError);
   });
 });

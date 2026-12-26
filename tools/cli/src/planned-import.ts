@@ -3,7 +3,7 @@ import type { NewLocalPreparer } from './types/command-dispatch.types';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
-import type { HomeDirectory } from '@akasha/core';
+import type { RequiredHomeDirectory } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
 import { openProcessSession } from './account-commands';
 import type { BoxDefinition } from './types/import-boxes.types';
@@ -55,7 +55,7 @@ export async function runPlannedImport({
   platform: string;
   keychain: Keychain;
   fileSystem: FileSystem;
-  homeDirectory: HomeDirectory;
+  homeDirectory: RequiredHomeDirectory;
   random: Random;
   connectBrain: BrainConnector;
   lock: SessionLock;

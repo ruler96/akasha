@@ -13,7 +13,7 @@ import { Command, FAILURE_EXIT_CODE, RETRY_FAILED_FLAG } from './constants';
 import {
   nodeEnvironmentOf,
   nodeFetcher,
-  nodeHomeDirectoryOf,
+  nodeRequiredHomeDirectoryOf,
   nodeRepeatOf,
   nodePauseOf,
   nodeRetryAdapters,
@@ -32,7 +32,7 @@ const connectBrain: BrainConnector = ({ session, fetcher }) =>
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
-const homeDirectory = nodeHomeDirectoryOf();
+const homeDirectory = nodeRequiredHomeDirectoryOf();
 const recordDigest = nodeRecordDigest();
 const temporaryParent = fileSystem.temporaryParent();
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
