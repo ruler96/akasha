@@ -168,7 +168,6 @@ export const RECOVERY_RECORD_NOT_UPDATED_MESSAGE = 'restore armed, record not up
 export const OAUTH_KEY_SEPARATOR = ':';
 export const OAUTH_GRANT_KEY_PREFIX = 'grant';
 export const OAUTH_TOKEN_KEY_PREFIX = 'token';
-export const OBJECT_DELETE_MAX_KEYS = 1000;
 export const EDGE_BACKLOG_MAX_LIMIT = 500;
 export const EDGE_BACKLOG_PAGE_SIZE = 200;
 export const EDGE_SOURCE_MISSING_ERROR = 'source not found';
