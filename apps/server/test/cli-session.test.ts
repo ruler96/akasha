@@ -1,10 +1,14 @@
 import { testWorker } from './adapters/test-worker';
 import { type Fetcher, oauthClientOf } from '@akasha/client';
-import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE } from '@akasha/core';
+import {
+  AgentRole,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  openAuthorizedSession,
+  type Keychain,
+  type SessionLock,
+  type StoredCredentials,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { createFakeKeychain } from '../../../tools/cli/test/fakes/fake-keychain';
-import { authorizedSession } from '../../../tools/cli/src/session';
-import type { SessionLock } from '@akasha/core';
 import { nextClientAddress, obtainToken, ORIGIN_ADDRESS, refreshToken } from './client';
 import { primaryOwner } from './owners';
 
@@ -18,18 +22,33 @@ const workerFetcher: Fetcher = (input, init) => {
   return testWorker.fetch(String(input), { ...init, headers });
 };
 
+function memoryKeychainOf({ stored }: { stored: StoredCredentials }): Keychain {
+  const items = new Map<string, StoredCredentials>([[HOST, stored]]);
+  return {
+    isAvailable: true,
+    read: async ({ host }) => {
+      const stored = items.get(host);
+      return stored === undefined ? null : stored;
+    },
+    write: async ({ host, credentials }) => {
+      items.set(host, credentials);
+    },
+    remove: async ({ host }) => {
+      items.delete(host);
+    },
+  };
+}
+
 describe('CLI session against the worker', () => {
   it('a refresh token that was already rotated is refused by the server', async () => {
     const { clientId, refresh_token: issuedRefreshToken } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
-    const keychain = createFakeKeychain();
     const credentials = { url: ORIGIN_ADDRESS, clientId, refreshToken: issuedRefreshToken };
-    keychain.items.set(HOST, credentials);
-    await authorizedSession({
+    const oauthClient = oauthClientOf();
+    await openAuthorizedSession({
       credentials,
-      keychain,
+      keychain: memoryKeychainOf({ stored: credentials }),
       lock: passThroughLock,
-      oauthClient: oauthClientOf(),
-      fetcher: workerFetcher,
+      transport: { refreshTokens: (input) => oauthClient.refreshTokens({ ...input, fetcher: workerFetcher }) },
       clock: () => 0,
     });
     const reuse = await refreshToken({ clientId, refreshToken: issuedRefreshToken });
