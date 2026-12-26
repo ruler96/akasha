@@ -140,7 +140,7 @@ describe('proposing relationships through remember', () => {
     ]);
     const stored = await withBrainPorts({
       owner: primaryOwner(),
-      work: ({ sourceInspection }) => sourceInspection.sourceDivergences({ sourceId: remembered.sourceId }),
+      work: ({ sources }) => sources.sourceDivergences({ sourceId: remembered.sourceId }),
     });
     expect(String(stored[0]?.divergences)).toContain(Divergence.UnresolvedEndpoint);
   });

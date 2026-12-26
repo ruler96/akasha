@@ -44,7 +44,6 @@ export * from './export-records';
 export * from './export-records-port';
 export * from './types/export-records.types';
 export * from './graph-enums';
-export { foldedNameSql } from './name-fold-sql';
 export * from './graph-read-model-port';
 export * from './types/graph-read-model.types';
 export * from './audit-log-port';

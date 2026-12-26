@@ -1,4 +1,3 @@
-import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -8,10 +7,12 @@ import {
   Domain,
   MediaType,
   Sensitivity,
+  SymlinkPolicy,
   Tool,
   type SearchOutcome,
   type SourcePage,
 } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { approveInBrowser, enrollPasskey, openBrowser, pageTextOf } from './browser';
 import type { SignedInBrowser } from './types/browser.types';
@@ -23,6 +24,8 @@ import { connect, refresh } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { migrateDatabase, AiMode, startServer } from './server';
 import type { RunningServer } from './types/server.types';
+
+const fileSystem = nodeFileSystemOf();
 
 const HINT_KEY = 'connection_setup_needed';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -80,7 +83,7 @@ async function remember({ box, title, text }: { box: typeof CAREER; title: strin
 }
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   keychainService = newKeychainService();
   migrateDatabase({ directory });
   server = await startServer({ directory, ai: AiMode.Local });
@@ -91,7 +94,7 @@ afterAll(async () => {
   deleteKeychainItems({ keychainService });
   await browser.browser.close();
   await server.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 describe('invite, passkey and OAuth for an MCP client', () => {
@@ -224,8 +227,10 @@ describe.runIf(process.platform === 'darwin')('the akasha command line', () => {
     const exportDirectory = join(directory, 'export');
     const exported = runCli({ args: ['export', '--out', exportDirectory], keychainService });
     expect(exported.status, exported.output).toBe(0);
-    await access(join(exportDirectory, 'manifest.json'));
-    const exportedLines = (await readFile(join(exportDirectory, 'records.jsonl'), 'utf8')).trim().split('\n');
+    expect(await fileSystem.existsOf({ path: join(exportDirectory, 'manifest.json') })).toBe(true);
+    const exportedLines = (await fileSystem.readText({ path: join(exportDirectory, 'records.jsonl'), symlinkPolicy: SymlinkPolicy.Follow }))
+      .trim()
+      .split('\n');
     expect(exportedLines.join('\n')).toContain('synthetic alpha contract');
     const longSource = exportedLines
       .map((line) => JSON.parse(line) as { record: string; id: string; text?: string })

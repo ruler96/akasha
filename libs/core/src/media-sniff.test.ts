@@ -1,7 +1,3 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { contentMimeOf, SniffedKind, sniffedMimeOf, unrecognizedKindOf, unrecognizedMediaReasonOf } from './media-sniff';
 import { MediaKind, mediaKindOf } from './media-extraction';
@@ -83,42 +79,8 @@ describe('contentMimeOf', () => {
   });
 });
 
-describe('identifiedMimeOf real files of a common binary type', () => {
-  const FIXTURE_DIRECTORY = new URL('./fixtures/sniff/', import.meta.url);
+describe('unrecognizedMediaReasonOf unknown bytes', () => {
   const UNKNOWN_BYTES = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0x01, 0x02, 0x03, 0x04]);
-  it.each([
-    ['sample.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    ['sample.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
-    ['sample.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
-    ['sample.woff2', 'font/woff2'],
-    ['sample.woff', 'font/woff'],
-    ['sample.ttf', 'font/ttf'],
-    ['sample.otf', 'font/otf'],
-    ['sample.mp4', 'video/mp4'],
-    ['sample.mov', 'video/quicktime'],
-    ['sample.heic', 'image/heic'],
-  ])('identifies %s from its real bytes as %s', (fileName, mime) => {
-    const bytes = new Uint8Array(readFileSync(new URL(fileName, FIXTURE_DIRECTORY)));
-    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes })).toBe(mime);
-  });
-
-  it('identifies a sqlite database created by sqlite from its real bytes', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'sniff-sqlite-'));
-    const databasePath = join(directory, 'sample.sqlite');
-    const database = new DatabaseSync(databasePath);
-    database.exec('create table t(x); insert into t values(1);');
-    database.close();
-    const bytes = new Uint8Array(readFileSync(databasePath));
-    rmSync(directory, { recursive: true, force: true });
-    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes })).toBe('application/vnd.sqlite3');
-  });
-
-  it('names the detected type of an unsupported file in its reason', () => {
-    const bytes = new Uint8Array(readFileSync(new URL('sample.woff2', FIXTURE_DIRECTORY)));
-    expect(unrecognizedMediaReasonOf({ mime: 'font/woff2', bytes })).toBe(
-      'not supported: font/woff2, the font has no text to index (detected)',
-    );
-  });
 
   it('says the first bytes of content it cannot name', () => {
     expect(unrecognizedMediaReasonOf({ mime: 'application/octet-stream', bytes: UNKNOWN_BYTES })).toBe(

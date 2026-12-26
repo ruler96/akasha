@@ -1,8 +1,212 @@
 [
   {
-    "file": "apps/server/src/adapters/object-stubs-adapter.ts",
-    "rule": "adapter-dependency",
+    "file": "apps/media-container/e2e/run-measurements.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "apps/media-container/e2e/tool-limits-checks.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 3
+  },
+  {
+    "file": "apps/media-container/e2e/tool-limits-probe.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "apps/server/e2e/media-fixtures.ts",
+    "rule": "tooling-infra",
+    "owner": "R",
+    "count": 2
+  },
+  {
+    "file": "apps/server/e2e/pdf-fixtures.ts",
+    "rule": "tooling-infra",
+    "owner": "R",
+    "count": 2
+  },
+  {
+    "file": "apps/server/e2e/scenarios.ts",
+    "rule": "tooling-infra",
+    "owner": "R",
+    "count": 3
+  },
+  {
+    "file": "apps/server/e2e/totality-fixtures.ts",
+    "rule": "tooling-infra",
+    "owner": "R",
+    "count": 2
+  },
+  {
+    "file": "apps/server/test/e2e-free-port.test.ts",
+    "rule": "tooling-infra",
     "owner": "T",
+    "count": 1
+  },
+  {
+    "file": "tools/architecture/src/regenerate-ratchet.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/architecture/src/rules.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/architecture/src/sql-inventory.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/architecture/test/agent-rule-names.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/architecture/test/architecture.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/docker/fake-akasha-server.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/docker/run-matrix.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/docker/scenario-checks.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/cli/docker/tcp-forwarder.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/media-throttled-upload.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/cli/src/watch-launchd.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/docs-check/src/harness-consistency.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/docs-check/src/repository-slug.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/e2e/src/cli.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/invite.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/media.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/model-stub.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/plugin.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/e2e/src/plugin.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/ports.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/server.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 2
+  },
+  {
+    "file": "tools/e2e/src/test-owner.e2e.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/test-owner.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/e2e/src/verifier-stub.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/commands.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/token-source.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/trace-proxy.test.ts",
+    "rule": "tooling-infra",
+    "owner": "N",
     "count": 1
   }
 ]

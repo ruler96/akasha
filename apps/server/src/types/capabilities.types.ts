@@ -21,18 +21,20 @@ export type Connection = {
   boxes: { state: ConnectionBoxState; boxes: string[] };
 };
 
-export type ConnectionSources = { grants: OAuthGrant[]; selections: GrantSelection[] };
-
 export type GrantConnection = Omit<Connection, 'clientName'>;
 
-export type GrantIdPage = { grantIds: string[]; cursor: string | undefined };
+export type ConnectionSources = { grants: OAuthGrant[]; selections: GrantSelection[] };
+
+export type ConnectionSourcesPage = ConnectionSources & { cursor: string | undefined };
+
+export type GrantPage<Item> = { items: Item[]; cursor: string | undefined };
 
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
 export type AccountCapabilityPort = {
-  connectionSources: () => Promise<ConnectionSources>;
+  connectionSourcesPage: ({ cursor }: { cursor: string | undefined }) => Promise<ConnectionSourcesPage>;
   lookupClient: OAuthProviderPort['lookupClient'];
-  listGrantPage: ({ cursor }: { cursor: string | undefined }) => Promise<GrantIdPage>;
+  listGrantPage: ({ cursor }: { cursor: string | undefined }) => Promise<GrantPage<string>>;
   revokeGrant: ({ grantId }: { grantId: string }) => Promise<void>;
   deleteSelection: ({ grantId }: { grantId: string }) => Promise<void>;
   setUserLocale: ({ locale, timeZone }: { locale: string; timeZone: string }) => Promise<void>;
