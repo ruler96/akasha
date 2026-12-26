@@ -1,16 +1,4 @@
-import {
-  detailOf,
-  protocolBodyOf,
-  Tool,
-  ToolRefusedError,
-  untrustedContentOf,
-  UNTRUSTED_NOTICE,
-  type BrainConnection,
-  type BrainSession,
-  type Fetcher,
-  type TransferTimeoutPolicy,
-} from '@akasha/core';
-import { z } from 'zod';
+import { Tool, type BrainConnection, type BrainSession, type Fetcher, type TransferTimeoutPolicy } from '@akasha/core';
 import {
   BATCH_REQUEST_TIMEOUT_MILLISECONDS,
   BEARER_SCHEME,
@@ -18,27 +6,21 @@ import {
   MCP_ACCEPT_HEADER,
   REQUEST_TIMEOUT_MILLISECONDS,
 } from '../constants';
-import { assertAnswered, bodyTextOf } from './answer-status';
+import type { AnswerPolicy } from '../types/answer-policy.types';
 import { mediaTransferOf } from './media-transfer-adapter';
 
 const BATCH_TOOLS: string[] = [Tool.ImportSources, Tool.RestoreRecords, Tool.ExportRecords, Tool.AttachMedia];
 
-const protocolResponseSchema = z.object({
-  result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })).min(1) }),
-});
-
-function answerTextOf({ text }: { text: string }): string {
-  return text.startsWith(UNTRUSTED_NOTICE) ? untrustedContentOf({ text }) : text;
-}
-
 async function callToolText({
   session,
   fetcher,
+  answerPolicy,
   name,
   toolArguments,
 }: {
   session: BrainSession;
   fetcher: Fetcher;
+  answerPolicy: AnswerPolicy;
   name: string;
   toolArguments: Record<string, unknown>;
 }): Promise<string> {
@@ -49,31 +31,26 @@ async function callToolText({
     timeoutMilliseconds,
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: toolArguments } }),
   });
-  await assertAnswered({ response });
-  const { result } = protocolResponseSchema.parse(
-    protocolBodyOf({ text: await bodyTextOf({ response }), contentType: response.headers.get('content-type') }),
-  );
-  const [first] = result.content;
-  if (first === undefined) throw new Error('Server answered without content');
-  if (result.isError === true) throw new ToolRefusedError(detailOf({ text: first.text }));
-  return first.text;
+  return answerPolicy.toolTextOf({ response });
 }
 
 export function brainConnectionOf({
   session,
   fetcher,
   transferTimeout,
+  answerPolicy,
 }: {
   session: BrainSession;
   fetcher: Fetcher;
   transferTimeout: TransferTimeoutPolicy;
+  answerPolicy: AnswerPolicy;
 }): BrainConnection {
   return {
-    callToolText: ({ name, toolArguments }) => callToolText({ session, fetcher, name, toolArguments }),
+    callToolText: ({ name, toolArguments }) => callToolText({ session, fetcher, answerPolicy, name, toolArguments }),
     callTool: async ({ name, toolArguments, parse }) => {
-      const text = await callToolText({ session, fetcher, name, toolArguments });
-      return parse(JSON.parse(answerTextOf({ text })));
+      const text = await callToolText({ session, fetcher, answerPolicy, name, toolArguments });
+      return parse(JSON.parse(answerPolicy.answerTextOf({ text })));
     },
-    media: mediaTransferOf({ session, fetcher, transferTimeout }),
+    media: mediaTransferOf({ session, fetcher, transferTimeout, answerPolicy }),
   };
 }

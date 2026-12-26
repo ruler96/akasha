@@ -8,5 +8,8 @@ export * from './adapters/request-signal';
 export * from './request-signal-port';
 export * from './provider-fetcher';
 export * from './adapters/provider-fetch';
+export * from './answer-status';
+export * from './answer-policy';
+export type { AnswerPolicy } from './types/answer-policy.types';
 export { exportPageSchema, exportRecordSchema, recordsOfKind } from '@akasha/core';
 export type { ExportedPage, ExportedRecord, ExportedRecordOf } from '@akasha/core';

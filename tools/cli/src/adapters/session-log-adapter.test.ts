@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { isMissingFile, requiredHomeDirectoryOf, systemClock } from '@akasha/core';
 import { join, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createFakeFileSystem } from '../../../../libs/core/test/fake-file-system';
@@ -32,7 +32,7 @@ const ATTEMPT = {
 describe('session log adapter', () => {
   it('appends one JSON line per attempt with its fields', async () => {
     const { fileSystem, path } = await logWorkspaceOf();
-    await createSessionLog({ fileSystem, path, pid: 42, command: 'verify', clock: systemClock.now }).append(ATTEMPT);
+    await createSessionLog({ isMissingFile, fileSystem, path, pid: 42, command: 'verify', clock: systemClock.now }).append(ATTEMPT);
     const [line] = (await readTextOf({ fileSystem, path })).trim().split('\n');
     expect(JSON.parse(line ?? '')).toMatchObject({ ...ATTEMPT, pid: 42, command: 'verify', lockState: 'held', keychainWrite: 'ok' });
   });
@@ -40,14 +40,14 @@ describe('session log adapter', () => {
   it('stamps each line with the time the injected clock reports', async () => {
     const { fileSystem, path } = await logWorkspaceOf();
     const at = Date.UTC(2026, 11, 22, 10);
-    await createSessionLog({ fileSystem, path, pid: 1, command: 'verify', clock: () => at }).append(ATTEMPT);
+    await createSessionLog({ isMissingFile, fileSystem, path, pid: 1, command: 'verify', clock: () => at }).append(ATTEMPT);
     const [line] = (await readTextOf({ fileSystem, path })).trim().split('\n');
     expect(JSON.parse(String(line))).toMatchObject({ at: new Date(at).toISOString() });
   });
 
   it('tails the last lines and answers nothing before the first attempt', async () => {
     const { fileSystem, path } = await logWorkspaceOf();
-    const log = createSessionLog({ fileSystem, path, pid: 1, command: 'whoami', clock: systemClock.now });
+    const log = createSessionLog({ isMissingFile, fileSystem, path, pid: 1, command: 'whoami', clock: systemClock.now });
     expect(await log.tail({ lines: TAIL_LINES })).toEqual([]);
     await log.append({ ...ATTEMPT, answer: 400 });
     await log.append({ ...ATTEMPT, answer: 200 });
@@ -59,6 +59,7 @@ describe('session log adapter', () => {
   it('rotates the log once it passes its byte cap, so the current file stays bounded', async () => {
     const { fileSystem, path } = await logWorkspaceOf();
     const log = createSessionLog({
+      isMissingFile,
       fileSystem,
       path,
       pid: 1,
@@ -76,6 +77,8 @@ describe('session log adapter', () => {
       fileSystem: createFakeFileSystem({ clock: systemClock.now }),
       clock: systemClock.now,
       homeDirectory: { path: () => null },
+      requiredHomeDirectoryOf,
+      isMissingFile,
     });
     await expect(log.tail({ lines: 1 })).rejects.toThrow('No home directory');
   });

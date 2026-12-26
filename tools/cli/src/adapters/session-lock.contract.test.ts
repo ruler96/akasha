@@ -1,4 +1,4 @@
-import { systemClock, type SessionLock } from '@akasha/core';
+import { isMissingFile, systemClock, type SessionLock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createLockWorkspace, createSerialLock } from '../../test/fakes/fake-session-lock';
 import { fakeRandom } from '../../test/fakes/fake-random';
@@ -21,7 +21,15 @@ function gateOf(): { wait: Promise<void>; open: () => void } {
 
 async function createFileLockOnWorkspace(): Promise<SessionLock> {
   const { fileSystem, path } = await createLockWorkspace();
-  return createFileLock({ pause: nodePauseOf(), repeat: nodeRepeatOf(), path, fileSystem, clock: systemClock.now, random: fakeRandom });
+  return createFileLock({
+    isMissingFile,
+    pause: nodePauseOf(),
+    repeat: nodeRepeatOf(),
+    path,
+    fileSystem,
+    clock: systemClock.now,
+    random: fakeRandom,
+  });
 }
 
 function describeLockContract({ name, createLock }: { name: string; createLock: () => Promise<SessionLock> }): void {

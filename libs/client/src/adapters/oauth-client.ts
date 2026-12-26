@@ -17,7 +17,8 @@ import {
   SECURE_PROTOCOL,
   TOKEN_ROUTE,
 } from '../constants';
-import { jsonOf, timedInit } from './provider-fetch';
+import type { AnswerPolicy } from '../types/answer-policy.types';
+import { timedInit } from './provider-fetch';
 import {
   HTTP_BAD_REQUEST_STATUS_CODE,
   HTTP_UNAUTHORIZED_STATUS_CODE,
@@ -62,11 +63,13 @@ async function registerClient({
   redirectUri,
   clientName,
   fetcher,
+  answerPolicy,
 }: {
   origin: string;
   redirectUri: string;
   clientName: string;
   fetcher: Fetcher;
+  answerPolicy: AnswerPolicy;
 }): Promise<string> {
   const response = await fetcher(
     `${origin}${REGISTER_ROUTE}`,
@@ -86,7 +89,7 @@ async function registerClient({
     }),
   );
   if (!response.ok) throw new Error(`Client registration refused with status ${response.status}`);
-  return registrationSchema.parse(await jsonOf({ response })).client_id;
+  return registrationSchema.parse(await answerPolicy.jsonOf({ response })).client_id;
 }
 
 function authorizationAddress({
@@ -119,10 +122,12 @@ async function requestTokens({
   origin,
   form,
   fetcher,
+  answerPolicy,
 }: {
   origin: string;
   form: Record<string, string>;
   fetcher: Fetcher;
+  answerPolicy: AnswerPolicy;
 }): Promise<IssuedTokens> {
   const response = await fetcher(
     `${origin}${TOKEN_ROUTE}`,
@@ -132,7 +137,7 @@ async function requestTokens({
     }),
   );
   if (!response.ok) throw tokenFailureOf({ status: response.status });
-  const tokens = tokenSchema.parse(await jsonOf({ response }));
+  const tokens = tokenSchema.parse(await answerPolicy.jsonOf({ response }));
   return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token, expiresInSeconds: tokens.expires_in };
 }
 
@@ -143,6 +148,7 @@ function exchangeAuthorizationCode({
   code,
   verifier,
   fetcher,
+  answerPolicy,
 }: {
   origin: string;
   clientId: string;
@@ -150,10 +156,12 @@ function exchangeAuthorizationCode({
   code: string;
   verifier: string;
   fetcher: Fetcher;
+  answerPolicy: AnswerPolicy;
 }): Promise<IssuedTokens> {
   return requestTokens({
     origin,
     fetcher,
+    answerPolicy,
     form: {
       [OAuthParameter.GrantType]: GrantType.AuthorizationCode,
       [OAuthParameter.Code]: code,
@@ -170,15 +178,18 @@ function refreshTokens({
   clientId,
   refreshToken,
   fetcher,
+  answerPolicy,
 }: {
   origin: string;
   clientId: string;
   refreshToken: string;
   fetcher: Fetcher;
+  answerPolicy: AnswerPolicy;
 }): Promise<IssuedTokens> {
   return requestTokens({
     origin,
     fetcher,
+    answerPolicy,
     form: {
       [OAuthParameter.GrantType]: GrantType.RefreshToken,
       [OAuthParameter.RefreshToken]: refreshToken,
@@ -187,6 +198,13 @@ function refreshTokens({
   });
 }
 
-export function oauthClientOf(): OAuthClientPort {
-  return { originOfAddress, resourceOf, authorizationAddress, registerClient, exchangeAuthorizationCode, refreshTokens };
+export function oauthClientOf({ answerPolicy }: { answerPolicy: AnswerPolicy }): OAuthClientPort {
+  return {
+    originOfAddress,
+    resourceOf,
+    authorizationAddress,
+    registerClient: (target) => registerClient({ ...target, answerPolicy }),
+    exchangeAuthorizationCode: (target) => exchangeAuthorizationCode({ ...target, answerPolicy }),
+    refreshTokens: (target) => refreshTokens({ ...target, answerPolicy }),
+  };
 }

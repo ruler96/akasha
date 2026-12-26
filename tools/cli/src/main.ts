@@ -1,7 +1,7 @@
 import { brainConnectionOf } from '@akasha/client/adapters';
 import { createProcessLock } from './adapters/session-lock-adapter';
 import { createProcessSessionLog } from './adapters/session-log-adapter';
-import { systemClock, type BrainConnector } from '@akasha/core';
+import { isMissingFile, requiredHomeDirectoryOf, systemClock, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
 import { localPreparerOf, runCommand } from '@akasha/media-preparer';
@@ -18,7 +18,7 @@ import {
   nodePauseOf,
   nodeRetryAdapters,
 } from './adapters/node-adapters';
-import { MEDIA_TRANSFER_TIMEOUT, oauthClientOf } from '@akasha/client';
+import { ANSWER_POLICY, MEDIA_TRANSFER_TIMEOUT, oauthClientOf } from '@akasha/client';
 import { cliProviderFetcherOf } from './provider-fetcher-composition';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { dispatchCommand } from './command-dispatch';
@@ -28,7 +28,7 @@ import { keychainServiceOfEnvironment } from './session';
 import { createKeychain } from './keychain';
 
 const connectBrain: BrainConnector = ({ session, fetcher }) =>
-  brainConnectionOf({ session, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT });
+  brainConnectionOf({ session, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT, answerPolicy: ANSWER_POLICY });
 const clock = systemClock.now;
 const random = systemRandom();
 const fileSystem = nodeFileSystemOf();
@@ -43,10 +43,19 @@ const keychain = createKeychain({
   service: keychainServiceOfEnvironment({ environment }),
 });
 
-const processLock = createProcessLock({ clock, random, fileSystem, homeDirectory, pause: nodePauseOf(), repeat: nodeRepeatOf() });
-const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory });
+const processLock = createProcessLock({
+  clock,
+  random,
+  fileSystem,
+  homeDirectory,
+  requiredHomeDirectoryOf,
+  isMissingFile,
+  pause: nodePauseOf(),
+  repeat: nodeRepeatOf(),
+});
+const processSessionLog = createProcessSessionLog({ clock, fileSystem, homeDirectory, requiredHomeDirectoryOf, isMissingFile });
 const newProviderFetcher = () => cliProviderFetcherOf({ ...nodeRetryAdapters(), timedFetcher: nodeFetcher() });
-const oauthClient = oauthClientOf();
+const oauthClient = oauthClientOf({ answerPolicy: ANSWER_POLICY });
 
 const dependencies: CommandDependencies = {
   clock,

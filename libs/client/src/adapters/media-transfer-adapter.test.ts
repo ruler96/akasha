@@ -14,6 +14,7 @@ import {
   MEDIA_TRANSFER_TIMEOUT,
   MILLISECONDS_PER_SECOND,
 } from '../constants';
+import { ANSWER_POLICY } from '../answer-policy';
 import { brainConnectionOf } from './brain-connection-adapter';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp/', token: 'session-token' };
@@ -37,7 +38,7 @@ function recordingFetcher({ answer }: { answer: () => Response }): { fetcher: Fe
 }
 
 function mediaOf({ fetcher }: { fetcher: Fetcher }) {
-  return brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT }).media;
+  return brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT, answerPolicy: ANSWER_POLICY }).media;
 }
 
 function headersOf({ request }: { request: SentRequest }): Headers {
@@ -74,6 +75,7 @@ describe('mediaTransferOf putSingle', () => {
       session: SESSION,
       fetcher,
       transferTimeout: { baseMilliseconds: 1000, floorBytesPerSecond: 10 },
+      answerPolicy: ANSWER_POLICY,
     }).media;
     await media.putSingle({ sha256: SHA256, mime: 'text/plain', bytes: new Uint8Array(50) });
     expect(sent[0]?.init?.timeoutMilliseconds).toBe(1000 + 5000);

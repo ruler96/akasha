@@ -16,8 +16,8 @@ import {
   MILLISECONDS_PER_SECOND,
   UPLOADS_SEGMENT,
 } from '../constants';
-import { assertAnswered } from './answer-status';
-import { jsonOf, timedInit } from './provider-fetch';
+import type { AnswerPolicy } from '../types/answer-policy.types';
+import { timedInit } from './provider-fetch';
 
 const partSchema = z.object({ partNumber: z.number().int(), etag: z.string() });
 const createdUploadSchema = z.object({ uploadId: z.string() });
@@ -39,19 +39,21 @@ function transferTimeoutOf({ bytes, policy }: { bytes: number; policy: TransferT
   return policy.baseMilliseconds + Math.floor((bytes * MILLISECONDS_PER_SECOND) / policy.floorBytesPerSecond);
 }
 
-async function answeredOrGone({ response }: { response: Response }): Promise<void> {
+async function answeredOrGone({ response, answerPolicy }: { response: Response; answerPolicy: AnswerPolicy }): Promise<void> {
   if (UPLOAD_GONE_STATUSES.includes(response.status)) throw new MediaUploadGoneError();
-  await assertAnswered({ response });
+  await answerPolicy.assertAnswered({ response });
 }
 
 export function mediaTransferOf({
   session,
   fetcher,
   transferTimeout,
+  answerPolicy,
 }: {
   session: BrainSession;
   fetcher: Fetcher;
   transferTimeout: TransferTimeoutPolicy;
+  answerPolicy: AnswerPolicy;
 }): MediaTransferPort {
   return {
     putSingle: async ({ sha256, mime, bytes }) => {
@@ -66,7 +68,7 @@ export function mediaTransferOf({
           timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length, policy: transferTimeout }),
         }),
       );
-      await assertAnswered({ response });
+      await answerPolicy.assertAnswered({ response });
     },
     startUpload: async ({ sha256, mime }) => {
       const response = await fetcher(
@@ -76,8 +78,8 @@ export function mediaTransferOf({
           timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
         }),
       );
-      await assertAnswered({ response });
-      return createdUploadSchema.parse(await jsonOf({ response })).uploadId;
+      await answerPolicy.assertAnswered({ response });
+      return createdUploadSchema.parse(await answerPolicy.jsonOf({ response })).uploadId;
     },
     putPart: async ({ sha256, uploadId, partNumber, bytes }) => {
       const response = await fetcher(
@@ -87,8 +89,8 @@ export function mediaTransferOf({
           timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length, policy: transferTimeout }),
         }),
       );
-      await answeredOrGone({ response });
-      return partSchema.parse(await jsonOf({ response }));
+      await answeredOrGone({ response, answerPolicy });
+      return partSchema.parse(await answerPolicy.jsonOf({ response }));
     },
     completeUpload: async ({ sha256, uploadId, parts }) => {
       const completion = JSON.stringify({ parts });
@@ -103,7 +105,7 @@ export function mediaTransferOf({
           timeoutMilliseconds: transferTimeoutOf({ bytes: new TextEncoder().encode(completion).byteLength, policy: transferTimeout }),
         }),
       );
-      await answeredOrGone({ response });
+      await answeredOrGone({ response, answerPolicy });
     },
     openMedia: async ({ sha256, size }) => {
       const response = await fetcher(
@@ -113,7 +115,7 @@ export function mediaTransferOf({
           timeoutMilliseconds: transferTimeoutOf({ bytes: size, policy: transferTimeout }),
         }),
       );
-      await assertAnswered({ response });
+      await answerPolicy.assertAnswered({ response });
       return response.body;
     },
   };

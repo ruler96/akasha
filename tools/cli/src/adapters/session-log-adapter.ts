@@ -1,10 +1,9 @@
 import { dirname, join } from 'node:path';
 import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from '../auth-constants';
+import type { HomeDirectoryResolver, MissingFileCheck } from '../types/session-lock.types';
 import {
   DIRECTORY_MODE,
   FILE_MODE,
-  isMissingFile,
-  requiredHomeDirectoryOf,
   SymlinkPolicy,
   WriteDisposition,
   type AttemptFacts,
@@ -27,6 +26,7 @@ export function createSessionLog({
   command,
   clock,
   fileSystem,
+  isMissingFile,
   maxBytes = SESSION_LOG_MAX_BYTES,
 }: {
   path: string;
@@ -34,6 +34,7 @@ export function createSessionLog({
   command: string;
   clock: () => number;
   fileSystem: FileSystem;
+  isMissingFile: MissingFileCheck;
   maxBytes?: number;
 }): SessionLog {
   return {
@@ -67,10 +68,14 @@ export function createProcessSessionLog({
   clock,
   fileSystem,
   homeDirectory,
+  requiredHomeDirectoryOf,
+  isMissingFile,
 }: {
   clock: () => number;
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
+  requiredHomeDirectoryOf: HomeDirectoryResolver;
+  isMissingFile: MissingFileCheck;
 }): SessionLog {
   const processSessionLogOf = (): SessionLog =>
     createSessionLog({
@@ -79,6 +84,7 @@ export function createProcessSessionLog({
       command: process.argv.slice(2, 3).join(''),
       clock,
       fileSystem,
+      isMissingFile,
     });
   return {
     append: async (facts) => processSessionLogOf().append(facts),

@@ -1,5 +1,5 @@
-import { oauthClientOf } from '@akasha/client';
-import { systemClock } from '@akasha/core';
+import { ANSWER_POLICY, oauthClientOf } from '@akasha/client';
+import { isMissingFile, requiredHomeDirectoryOf, systemClock } from '@akasha/core';
 import { dirname } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cliBrainPortsOf } from '../cli-wiring';
@@ -53,6 +53,7 @@ describe('session lock', () => {
   it('writes the holder token from the injected random source', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -66,6 +67,7 @@ describe('session lock', () => {
   it('holds the lock file while the work runs and removes it afterwards', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -81,6 +83,7 @@ describe('session lock', () => {
   it('removes the lock file when the work fails', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -95,6 +98,7 @@ describe('session lock', () => {
   it('makes a second runner wait until the first one is done', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const first = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -104,6 +108,7 @@ describe('session lock', () => {
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
     });
     const second = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -135,6 +140,7 @@ describe('session lock', () => {
   it('does not take over a lock whose owner is still working past the stale window', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const first = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -145,6 +151,7 @@ describe('session lock', () => {
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
     });
     const second = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -176,6 +183,7 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -191,6 +199,7 @@ describe('session lock', () => {
   it('tells the work it did not take over a free lock and how long it waited', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -207,6 +216,7 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -223,6 +233,7 @@ describe('session lock', () => {
     const { fileSystem, path } = await createLockWorkspace();
     await writeTextOf({ fileSystem, path: path, text: '' });
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -240,6 +251,7 @@ describe('session lock', () => {
   it('leaves the lock of the successor in place when the old holder finishes after a takeover', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const slow = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -249,6 +261,7 @@ describe('session lock', () => {
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
     });
     const successor = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -287,6 +300,7 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -315,6 +329,7 @@ describe('session lock', () => {
     let mostHolders = 0;
     const runners = Array.from({ length: CONCURRENT_RUNNERS }, () =>
       createFileLock({
+        isMissingFile,
         pause: nodePauseOf(),
         repeat: nodeRepeatOf(),
         fileSystem,
@@ -343,6 +358,7 @@ describe('session lock', () => {
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     await fileSystem.setModifiedTime({ path: `${path}.takeover`, at: longAgo });
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -364,6 +380,8 @@ describe('session lock', () => {
       clock: systemClock.now,
       random: fakeRandom,
       homeDirectory: { path: () => null },
+      requiredHomeDirectoryOf,
+      isMissingFile,
     });
     await expect(lock.run(async () => 'held')).rejects.toThrow('No home directory');
   });
@@ -374,6 +392,7 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await fileSystem.setModifiedTime({ path: path, at: longAgo });
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -392,6 +411,7 @@ describe('session lock', () => {
   it('fails the work when the heartbeat cannot renew the lock', async () => {
     const { fileSystem, path } = await createLockWorkspace();
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -412,6 +432,7 @@ describe('session lock', () => {
     const { fileSystem, path } = await createLockWorkspace();
     await writeTextOf({ fileSystem, path: path, text: 'dead-holder' });
     const lock = createFileLock({
+      isMissingFile,
       pause: nodePauseOf(),
       repeat: nodeRepeatOf(),
       fileSystem,
@@ -445,6 +466,8 @@ describe('environmentLockOf', () => {
       random: fakeRandom,
       fileSystem: createFakeFileSystem({ clock: systemClock.now }),
       homeDirectory: { path: () => null },
+      requiredHomeDirectoryOf,
+      isMissingFile,
     });
     await expect(environmentLockOf({ environment: TOKEN_ENVIRONMENT, processLock }).run(async () => 'written')).resolves.toBe('written');
     expect(vi.mocked(homedir)).not.toHaveBeenCalled();
@@ -458,7 +481,15 @@ describe('the session lock shared by two processes', () => {
 
   beforeEach(async () => {
     const { fileSystem, path } = await createLockWorkspace();
-    lock = createFileLock({ pause: nodePauseOf(), repeat: nodeRepeatOf(), path, fileSystem, clock: systemClock.now, random: fakeRandom });
+    lock = createFileLock({
+      isMissingFile,
+      pause: nodePauseOf(),
+      repeat: nodeRepeatOf(),
+      path,
+      fileSystem,
+      clock: systemClock.now,
+      random: fakeRandom,
+    });
   });
 
   function signedInKeychain() {
@@ -474,7 +505,7 @@ describe('the session lock shared by two processes', () => {
     const sessions = await Promise.all(
       [1, 2].map(() =>
         openSession({
-          oauthClient: oauthClientOf(),
+          oauthClient: oauthClientOf({ answerPolicy: ANSWER_POLICY }),
           clock: systemClock.now,
           lock,
           environment: fakeEnvironmentOf({ values: {} }),
@@ -496,7 +527,7 @@ describe('the session lock shared by two processes', () => {
     const opened = await Promise.all(
       [1, 2].map(() =>
         openSession({
-          oauthClient: oauthClientOf(),
+          oauthClient: oauthClientOf({ answerPolicy: ANSWER_POLICY }),
           clock: systemClock.now,
           lock,
           environment: fakeEnvironmentOf({ values: {} }),

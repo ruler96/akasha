@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Clock } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeSessionLog } from '../../test/fakes/fake-session-log';
-import { KeychainWriteOutcome, LockState, type AttemptFacts, type SessionLog } from '@akasha/core';
+import { isMissingFile, KeychainWriteOutcome, LockState, type AttemptFacts, type SessionLog } from '@akasha/core';
 import { createSessionLog } from './session-log-adapter';
 
 const FIXED_MILLISECONDS = 1000;
@@ -87,6 +87,7 @@ describeSessionLogContract({
   name: 'createSessionLog',
   createLog: (directory, clock) =>
     createSessionLog({
+      isMissingFile,
       fileSystem: nodeFileSystemOf(),
       path: join(directory, LOG_FILE_NAME),
       pid: FIXED_PID,
@@ -100,6 +101,7 @@ describe('session log on the real disk', () => {
     const directory = await mkdtemp(join(tmpdir(), 'session-log-mode-'));
     const path = join(directory, LOG_FILE_NAME);
     await createSessionLog({
+      isMissingFile,
       fileSystem: nodeFileSystemOf(),
       path,
       pid: FIXED_PID,
@@ -115,6 +117,7 @@ describe('fake session log against the real log', () => {
   it('tails the same lines as the real log for the same attempts', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'session-log-agreement-'));
     const realLog = createSessionLog({
+      isMissingFile,
       fileSystem: nodeFileSystemOf(),
       path: join(directory, LOG_FILE_NAME),
       pid: FIXED_PID,

@@ -3,8 +3,6 @@ import {
   FILE_MODE,
   type Pause,
   type Repeat,
-  isMissingFile,
-  requiredHomeDirectoryOf,
   SessionLockBusyError,
   SessionLockLostError,
   SymlinkPolicy,
@@ -24,7 +22,7 @@ import {
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from '../auth-constants';
 import { NEVER_ABORTED_SIGNAL } from '../constants';
-import type { LockOptions } from '../types/session-lock.types';
+import type { HomeDirectoryResolver, LockOptions, MissingFileCheck } from '../types/session-lock.types';
 
 const FILE_EXISTS_CODE = 'EEXIST';
 const TAKEOVER_SUFFIX = 'takeover';
@@ -38,11 +36,13 @@ async function staleHolderOf({
   staleMilliseconds,
   clock,
   fileSystem,
+  isMissingFile,
 }: {
   path: string;
   staleMilliseconds: number;
   clock: () => number;
   fileSystem: FileSystem;
+  isMissingFile: MissingFileCheck;
 }): Promise<string | null> {
   try {
     const holder = await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
@@ -70,13 +70,33 @@ async function tryCreate({ path, token, fileSystem }: { path: string; token: str
   }
 }
 
-async function touch({ path, at, fileSystem }: { path: string; at: Date; fileSystem: FileSystem }): Promise<void> {
+async function touch({
+  path,
+  at,
+  fileSystem,
+  isMissingFile,
+}: {
+  path: string;
+  at: Date;
+  fileSystem: FileSystem;
+  isMissingFile: MissingFileCheck;
+}): Promise<void> {
   await fileSystem.setModifiedTime({ path, at }).catch((error: unknown) => {
     if (!isMissingFile({ error })) throw error;
   });
 }
 
-async function release({ path, token, fileSystem }: { path: string; token: string; fileSystem: FileSystem }): Promise<void> {
+async function release({
+  path,
+  token,
+  fileSystem,
+  isMissingFile,
+}: {
+  path: string;
+  token: string;
+  fileSystem: FileSystem;
+  isMissingFile: MissingFileCheck;
+}): Promise<void> {
   try {
     if ((await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })) !== token) return;
     await fileSystem.remove({ path });
@@ -92,6 +112,7 @@ async function waitForGuard({
   retryMilliseconds,
   clock,
   fileSystem,
+  isMissingFile,
   pause,
 }: {
   guardPath: string;
@@ -100,25 +121,26 @@ async function waitForGuard({
   retryMilliseconds: number;
   clock: () => number;
   fileSystem: FileSystem;
+  isMissingFile: MissingFileCheck;
 }): Promise<void> {
-  const deadGuard = await staleHolderOf({ path: guardPath, staleMilliseconds, clock, fileSystem });
+  const deadGuard = await staleHolderOf({ path: guardPath, staleMilliseconds, clock, fileSystem, isMissingFile });
   if (deadGuard === null) return pause({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
   await fileSystem.remove({ path: guardPath });
 }
 
 async function takeOver({ options, staleHolder }: { options: LockOptions; staleHolder: string }): Promise<boolean> {
-  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock, random, fileSystem, pause } = options;
+  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock, random, fileSystem, isMissingFile, pause } = options;
   await beforeTakeOver();
   const guardPath = `${path}.${TAKEOVER_SUFFIX}`;
   const guardToken = random.uuid();
   const isGuarded = await tryCreate({ path: guardPath, token: guardToken, fileSystem });
   if (!isGuarded) {
-    await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds, clock, fileSystem, pause });
+    await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds, clock, fileSystem, isMissingFile, pause });
     return false;
   }
   let isRemoved = false;
   try {
-    const isStillStale = (await staleHolderOf({ path, staleMilliseconds, clock, fileSystem })) === staleHolder;
+    const isStillStale = (await staleHolderOf({ path, staleMilliseconds, clock, fileSystem, isMissingFile })) === staleHolder;
     if (isStillStale) {
       await fileSystem.remove({ path });
       isRemoved = true;
@@ -126,7 +148,7 @@ async function takeOver({ options, staleHolder }: { options: LockOptions; staleH
   } catch (error) {
     if (!isMissingFile({ error })) throw error;
   } finally {
-    await release({ path: guardPath, token: guardToken, fileSystem });
+    await release({ path: guardPath, token: guardToken, fileSystem, isMissingFile });
   }
   return isRemoved;
 }
@@ -140,11 +162,11 @@ async function acquire({
   startedAt: number;
   token: string;
 }): Promise<{ isTakenOver: boolean }> {
-  const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, clock, fileSystem, pause } = options;
+  const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, clock, fileSystem, isMissingFile, pause } = options;
   if (await tryCreate({ path, token, fileSystem })) return { isTakenOver: false };
   const isTimedOut = clock() - startedAt > timeoutMilliseconds;
   if (isTimedOut) throw new SessionLockBusyError();
-  const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock, fileSystem });
+  const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock, fileSystem, isMissingFile });
   if (staleHolder === null) {
     await pause({ milliseconds: retryMilliseconds, signal: NEVER_ABORTED_SIGNAL });
     return acquire({ options, startedAt, token });
@@ -157,11 +179,12 @@ async function acquire({
 export function createFileLock({
   path,
   fileSystem,
+  isMissingFile,
   staleMilliseconds = SESSION_LOCK_STALE_MILLISECONDS,
   retryMilliseconds = SESSION_LOCK_RETRY_MILLISECONDS,
   timeoutMilliseconds = SESSION_LOCK_TIMEOUT_MILLISECONDS,
   beforeTakeOver = async () => undefined,
-  touchFile = (target) => touch({ ...target, fileSystem }),
+  touchFile = (target) => touch({ ...target, fileSystem, isMissingFile }),
   clock,
   random,
   pause,
@@ -169,6 +192,7 @@ export function createFileLock({
 }: {
   path: string;
   fileSystem: FileSystem;
+  isMissingFile: MissingFileCheck;
   pause: Pause;
   repeat: Repeat;
   staleMilliseconds?: number;
@@ -182,6 +206,7 @@ export function createFileLock({
   const options = {
     path,
     fileSystem,
+    isMissingFile,
     pause,
     repeat,
     staleMilliseconds,
@@ -214,14 +239,10 @@ export function createFileLock({
         return result;
       } finally {
         heartbeat.cancel();
-        await release({ path, token, fileSystem });
+        await release({ path, token, fileSystem, isMissingFile });
       }
     },
   };
-}
-
-function processLockPathOf({ homeDirectory }: { homeDirectory: HomeDirectory }): string {
-  return join(requiredHomeDirectoryOf({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
 }
 
 export function createProcessLock({
@@ -229,6 +250,8 @@ export function createProcessLock({
   random,
   fileSystem,
   homeDirectory,
+  requiredHomeDirectoryOf,
+  isMissingFile,
   pause,
   repeat,
 }: {
@@ -236,12 +259,15 @@ export function createProcessLock({
   random: Random;
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
+  requiredHomeDirectoryOf: HomeDirectoryResolver;
+  isMissingFile: MissingFileCheck;
   pause: Pause;
   repeat: Repeat;
 }): SessionLock {
   return {
     async run(work) {
-      return createFileLock({ path: processLockPathOf({ homeDirectory }), fileSystem, clock, random, pause, repeat }).run(work);
+      const path = join(requiredHomeDirectoryOf({ homeDirectory }), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
+      return createFileLock({ path, fileSystem, isMissingFile, clock, random, pause, repeat }).run(work);
     },
   };
 }
