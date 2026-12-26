@@ -234,12 +234,6 @@
     "count": 22
   },
   {
-    "file": "apps/server/test/owner-tools.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
-  },
-  {
     "file": "apps/server/test/refresh-reuse.test.ts",
     "rule": "database-access",
     "owner": "T",
