@@ -10,7 +10,7 @@ import { contentOfCall } from './mcp-client';
 import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { AiMode, migrateDatabase, startServer } from './server';
-import type { RunningServer } from './types/server.types';
+import type { RunningServerHandle } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -26,7 +26,7 @@ type Neighbors = { entity: { name: string } | null; neighbors: Neighbor[] };
 type Brief = { pending: { proposedRelationships: number; automaticRelationships: number } };
 
 let directory: string;
-let server: RunningServer;
+let server: RunningServerHandle;
 let browser: SignedInBrowser;
 let owner: Connection;
 

@@ -11,7 +11,7 @@ import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState } from '../src/scenario-groups';
 import type { CheckResult } from '../src/types/scenario-groups.types';
-import type { Faults, GroupResult, GroupRun, MatrixImage, RealServer } from '../src/types/run-matrix.types';
+import type { Faults, GroupResult, GroupRun, MatrixImage, RealServerHandle } from '../src/types/run-matrix.types';
 import { DEFAULT_LOCALE } from '@akasha/core';
 
 const DOCKER_DIRECTORY = dirname(fileURLToPath(import.meta.url));
@@ -452,7 +452,7 @@ function realConfigTextOf({ source }: { source: string }): string {
   return source.replace(DEV_CONTAINERS_DISABLED, DEV_CONTAINERS_ENABLED);
 }
 
-function startRealServer(): RealServer {
+function startRealServer(): RealServerHandle {
   const persistDirectory = mkdtempSync(join(BUILD_DIRECTORY, REAL_PERSIST_PREFIX));
   run({
     program: 'pnpm',
@@ -491,7 +491,7 @@ function startRealServer(): RealServer {
   return { child, persistDirectory, output: () => output };
 }
 
-async function waitForRealServer({ realServer }: { realServer: RealServer }): Promise<void> {
+async function waitForRealServer({ realServer }: { realServer: RealServerHandle }): Promise<void> {
   const isReady = await waitUntil({
     condition: () => realServer.output().includes(REAL_DEV_READY_LINE),
     timeoutMilliseconds: REAL_STARTUP_TIMEOUT_MILLISECONDS,
@@ -499,7 +499,7 @@ async function waitForRealServer({ realServer }: { realServer: RealServer }): Pr
   if (!isReady) throw new Error(`wrangler dev did not start: ${realServer.output().slice(-1000)}`);
 }
 
-async function stopRealServer({ realServer }: { realServer: RealServer }): Promise<void> {
+async function stopRealServer({ realServer }: { realServer: RealServerHandle }): Promise<void> {
   try {
     const dump = await observabilityOf({ origin: OBSERVABILITY_ORIGIN, fetcher: nodeFetcher() })
       .dump()
@@ -525,7 +525,15 @@ function issueOwnerAccessToken({ persistDirectory }: { persistDirectory: string 
   return (JSON.parse(output) as { access_token: string }).access_token;
 }
 
-async function runRealGroup({ tag, image, realServer }: { tag: string; image: MatrixImage; realServer: RealServer }): Promise<GroupResult> {
+async function runRealGroup({
+  tag,
+  image,
+  realServer,
+}: {
+  tag: string;
+  image: MatrixImage;
+  realServer: RealServerHandle;
+}): Promise<GroupResult> {
   const proxyName = `${REAL_PROXY_NAME_PREFIX}-${RUN_IDENTIFIER}`;
   dockerStatus({ args: ['rm', '-f', proxyName] });
   try {
@@ -582,7 +590,7 @@ async function runRealGroup({ tag, image, realServer }: { tag: string; image: Ma
   }
 }
 
-async function runImage({ image, realServer }: { image: MatrixImage; realServer: RealServer }): Promise<GroupResult[]> {
+async function runImage({ image, realServer }: { image: MatrixImage; realServer: RealServerHandle }): Promise<GroupResult[]> {
   const built = buildImage({ image });
   if ('error' in built) {
     return [{ image: reportLabelOf({ image }), group: ScenarioGroup.Cli, checks: [], problem: `image build failed: ${built.error}` }];

@@ -10,7 +10,7 @@ import { contentOfCall } from './mcp-client';
 import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { migrateDatabase, AiMode, startServer } from './server';
-import type { RunningServer } from './types/server.types';
+import type { RunningServerHandle } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -22,7 +22,7 @@ type Remembered = { sourceId: string; divergences: string[] };
 type VerifyOutcome = { verified: number; unavailable: number };
 
 let directory: string;
-let server: RunningServer;
+let server: RunningServerHandle;
 let browser: SignedInBrowser;
 let owner: Connection;
 

@@ -20,7 +20,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect } from './oauth';
 import { AiMode, migrateDatabase, startServer } from './server';
-import type { RunningServer } from './types/server.types';
+import type { RunningServerHandle } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -36,7 +36,7 @@ type ExportPage = { records: unknown[]; nextCursor: string | null };
 type StatusOutcome = { vectorBackfill: { pendingSources: number } };
 
 let directory: string;
-let server: RunningServer;
+let server: RunningServerHandle;
 let sourceBrowser: SignedInBrowser;
 let restoredBrowser: SignedInBrowser;
 

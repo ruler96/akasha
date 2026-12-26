@@ -10,7 +10,7 @@ import { contentOfCall } from './mcp-client';
 import { ADD_DEVICE_REFUSAL, createTestOwner } from './test-owner';
 import { e2ePortsOf } from './e2e-ports';
 import { migrateDatabase, AiMode, startServer } from './server';
-import type { RunningServer } from './types/server.types';
+import type { RunningServerHandle } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -18,7 +18,7 @@ const TOKEN_FILE_NAME = 'owner-token';
 const PERMISSION_BITS = 0o777;
 
 let directory: string;
-let server: RunningServer;
+let server: RunningServerHandle;
 
 beforeAll(async () => {
   directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });

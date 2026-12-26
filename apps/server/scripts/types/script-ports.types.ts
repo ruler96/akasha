@@ -32,10 +32,20 @@ export type RehearsalFiles = {
   openReadOnlyBrain: ({ path }: { path: string }) => ReadOnlyBrain;
 };
 
-export type DevServer = { pid: number | undefined; stop: () => Promise<void> };
+export type DevServerHandle = { pid: number | undefined; stop: () => Promise<void> };
 
 export type DevServerLauncher = {
-  start: ({ command, args, directory, logPath }: { command: string; args: string[]; directory: string; logPath: string }) => DevServer;
+  start: ({
+    command,
+    args,
+    directory,
+    logPath,
+  }: {
+    command: string;
+    args: string[];
+    directory: string;
+    logPath: string;
+  }) => DevServerHandle;
 };
 
 export type ServerScriptPorts = {

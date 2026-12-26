@@ -13,7 +13,8 @@ import {
   type SearchRow,
   type SourceSummary,
 } from '../src';
-import type { SearchStore, SeedSource } from './types/search-store.types';
+import type { SearchStore } from './search-store-port';
+import type { SeedSource } from './types/search-store.types';
 import type { SeededBox, SeededSource, MemoryRow, MemoryChunk, MemoryFailure } from './types/memory-search-store.types';
 
 const MEMORY_INGESTED_AT = '2026-01-01T00:00:00.000Z';

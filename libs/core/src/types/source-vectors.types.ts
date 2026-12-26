@@ -21,8 +21,8 @@ export type SourceVectorCache = {
 export type BackfillOutcome =
   { status: BackfillStatus.Embedded; embeddedCount: number } | { status: BackfillStatus.Deferred; resumeAtMilliseconds: number };
 
-export type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
+export type ChunkToPersist = { source: UnembeddedSource; chunkIndex: number; text: string };
 
 export type ClockDeadline = { at: number; clock: Clock };
 
-export type EmbeddedChunk = { chunk: ChunkToStore; vector: number[] };
+export type EmbeddedChunk = { chunk: ChunkToPersist; vector: number[] };

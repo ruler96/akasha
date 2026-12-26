@@ -1,1 +1,1 @@
-export type RunningServer = { stop: () => Promise<void>; logPath: string };
+export type RunningServerHandle = { stop: () => Promise<void>; logPath: string };

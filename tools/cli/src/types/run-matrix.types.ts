@@ -28,4 +28,4 @@ export type MatrixImage = {
 
 export type GroupResult = { image: string; group: ScenarioGroup; checks: CheckResult[]; problem: string | null };
 
-export type RealServer = { child: ChildProcess; persistDirectory: string; output: () => string };
+export type RealServerHandle = { child: ChildProcess; persistDirectory: string; output: () => string };

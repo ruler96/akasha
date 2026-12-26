@@ -5,7 +5,7 @@ import { HTTP_SERVICE_UNAVAILABLE_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_COD
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { DIRECTORY_PREFIX, RATE_LIMIT_WINDOWS_SPANNED, SERVER_ORIGIN, SERVER_WRANGLER_CONFIG, TOKEN_LIMITER_NAME } from './constants';
 import { migrateDatabase, AiMode, startServer } from './server';
-import type { RunningServer } from './types/server.types';
+import type { RunningServerHandle } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -28,7 +28,7 @@ async function tokenRequestsPerWindow(): Promise<number> {
 const FLOOD_ATTEMPTS = RATE_LIMIT_WINDOWS_SPANNED * (await tokenRequestsPerWindow()) + 1;
 
 let directory: string;
-let server: RunningServer;
+let server: RunningServerHandle;
 
 async function diagnosisOf({ attempts, logPath }: { attempts: Attempt[]; logPath: string }): Promise<string> {
   const serverLog = await fileSystem.readText({ path: logPath, symlinkPolicy: SymlinkPolicy.Follow });

@@ -10,7 +10,7 @@ import { connect } from './oauth';
 import type { Connection } from './types/oauth.types';
 import { e2ePortsOf } from './e2e-ports';
 import { migrateDatabase, AiMode, startServer } from './server';
-import type { RunningServer } from './types/server.types';
+import type { RunningServerHandle } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -21,7 +21,7 @@ const PROTOCOL_HEADERS = { 'content-type': 'application/json', accept: 'applicat
 const LIST_TOOLS_BODY = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
 
 let directory: string;
-let server: RunningServer;
+let server: RunningServerHandle;
 let browser: SignedInBrowser;
 let owner: Connection;
 

@@ -1,2 +1,2 @@
 export type PortSource = { file: string; text: string };
-export type Port = { name: string; systemName: string; file: string };
+export type PortEntry = { name: string; systemName: string; file: string };

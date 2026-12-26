@@ -30,7 +30,7 @@ import type { Connection } from './types/oauth.types';
 import { ModelSchemaName, requestsNamedOf, startModelStub } from './model-stub';
 import type { ModelStub } from './types/model-stub.types';
 import { AiMode, migrateDatabase, startServer } from './server';
-import type { RunningServer } from './types/server.types';
+import type { RunningServerHandle } from './types/server.types';
 
 const fileSystem = nodeFileSystemOf();
 
@@ -173,7 +173,7 @@ type BacklogOutcome = {
 };
 
 let directory: string;
-let server: RunningServer;
+let server: RunningServerHandle;
 let stub: ModelStub;
 let browser: SignedInBrowser;
 let owner: Connection;

@@ -1,5 +1,4 @@
 import { type Pause } from '@akasha/core';
-import { MediaPreparationCore } from '../media-preparation-core';
 
 export type PreparationContainer = {
   readonly running: boolean;
@@ -11,5 +10,3 @@ export type PreparationContainer = {
 };
 
 export type MediaPreparationCoreInput = { container: () => PreparationContainer | undefined; pause: Pause };
-
-export type MediaPreparationContainerPort = Pick<MediaPreparationCore, 'destroyInstance' | 'fetch'>;
