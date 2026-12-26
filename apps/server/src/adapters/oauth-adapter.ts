@@ -17,7 +17,6 @@ import {
   RESOURCE_ROUTE,
   TOKEN_ROUTE,
 } from '../constants';
-import { oversizedRegistrationDescriptionOf } from '../registration';
 
 function oauthPortErrorOf({ error }: { error: unknown }): unknown {
   if (error instanceof AuthorizationError) {
@@ -53,7 +52,13 @@ function oauthProviderPortOf({ helpers }: { helpers: OAuthHelpers }): OAuthProvi
   };
 }
 
-export function oauthServerOf({ env, resource, origin, routes }: OAuthServerInput & { env: Cloudflare.Env }): OAuthServer {
+export function oauthServerOf({
+  env,
+  resource,
+  origin,
+  routes,
+  registrationRejectionOf,
+}: OAuthServerInput & { env: Cloudflare.Env }): OAuthServer {
   const options: OAuthProviderOptions<Cloudflare.Env> = {
     apiHandlers: {
       [RESOURCE_ROUTE]: {
@@ -84,7 +89,7 @@ export function oauthServerOf({ env, resource, origin, routes }: OAuthServerInpu
     tokenEndpoint: TOKEN_ROUTE,
     clientRegistrationEndpoint: REGISTER_ROUTE,
     clientRegistrationCallback: ({ clientMetadata }) => {
-      const description = oversizedRegistrationDescriptionOf({ clientMetadata });
+      const description = registrationRejectionOf({ clientMetadata });
       if (description === null) return undefined;
       return { description };
     },

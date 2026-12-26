@@ -1,3 +1,4 @@
+import { revokePasskeyOf } from '../src/account-revocation';
 import { testEnvironment } from './adapters/test-worker';
 import { PasskeyRevocation } from '../src/capabilities';
 import { serverPortsOf } from '../src/index';
@@ -301,14 +302,14 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       oauth: failingOauth,
       clock: systemClock,
     });
-    await expect(broken.revokePasskey({ credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
+    await expect(revokePasskeyOf({ account: broken, credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
     const working = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth,
       clock: systemClock,
     });
-    expect(await working.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await revokePasskeyOf({ account: working, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
   });
 
@@ -332,7 +333,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       clock: systemClock,
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await revokePasskeyOf({ account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(lateSessions).toHaveLength(1);
     const statuses = await Promise.all(
       lateSessions.map(async (late) => (await callProtocol({ token: late.access_token, method: 'tools/list', params: {} })).status),
@@ -353,7 +354,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       clock: systemClock,
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await revokePasskeyOf({ account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect((await callProtocol({ token: before.access_token, method: 'tools/list', params: {} })).status).toBe(401);
     const refreshed = await refreshToken({ clientId: before.clientId, refreshToken: before.refresh_token });
     const { access_token: refreshedAccess } = await refreshed.json<{ access_token: string }>();
@@ -371,7 +372,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       clock: systemClock,
     });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
+    expect(await revokePasskeyOf({ account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     const row = await testEnvironment.DIRECTORY.prepare('SELECT sessions_valid_after FROM owners WHERE id = ?')
       .bind(owner.ownerId)
       .first<{ sessions_valid_after: string | null }>();
@@ -389,7 +390,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       clock: systemClock,
     });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
+    expect(await revokePasskeyOf({ account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 });

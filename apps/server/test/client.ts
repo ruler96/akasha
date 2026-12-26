@@ -14,6 +14,7 @@ import {
 import type { PasskeyRequestOptions } from '@akasha/software-authenticator/types';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { oauthServerOf } from '../src/adapters/oauth-adapter';
+import { oversizedRegistrationDescriptionOf } from '../src/registration';
 import { type OAuthServer } from '../src/types/application.types';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from '@akasha/software-authenticator/types';
@@ -63,6 +64,7 @@ export function unusedOAuthServerOf({ resource }: { resource: string }): OAuthSe
     resource,
     origin: ORIGIN_ADDRESS,
     routes: { resource: unusedRoute, media: unusedRoute, defaultRoute: unusedRoute },
+    registrationRejectionOf: oversizedRegistrationDescriptionOf,
   });
 }
 
@@ -70,7 +72,7 @@ export function oauthPort(): OAuthProviderPort {
   return unusedOAuthServerOf({ resource: RESOURCE_ADDRESS }).oauth;
 }
 
-function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {
+export function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {
   return JSON.stringify({
     client_name: 'Test client',
     redirect_uris: [CALLBACK_ADDRESS],

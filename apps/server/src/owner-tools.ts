@@ -13,6 +13,8 @@ import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { PasskeyRevocation } from './capabilities';
 import { type AccountCapabilityPort } from './types/capabilities.types';
+import { listConnectionsOf } from './account-connections';
+import { revokeConnectionOf, revokePasskeyOf } from './account-revocation';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH, RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE } from './constants';
 import { type RoleContext } from './types/context.types';
@@ -107,7 +109,7 @@ export function registerOwnerTools({
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
-    async () => resultWithSource({ tool: Tool.ListConnections, content: await account.listConnections() }),
+    async () => resultWithSource({ tool: Tool.ListConnections, content: await listConnectionsOf({ account }) }),
   );
 
   server.registerTool(
@@ -118,7 +120,7 @@ export function registerOwnerTools({
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ grantId }) => {
-      const isRevoked = await account.revokeConnection({ grantId });
+      const isRevoked = await revokeConnectionOf({ account, grantId });
       if (!isRevoked) return errorResult({ message: CONNECTION_NOT_FOUND_MESSAGE });
       return simpleResult({ content: { grantId, revoked: true } });
     },
@@ -217,7 +219,7 @@ export function registerOwnerTools({
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ credentialIdPrefix }) => {
-      const outcome = await account.revokePasskey({ credentialIdPrefix });
+      const outcome = await revokePasskeyOf({ account, credentialIdPrefix });
       if (outcome !== PasskeyRevocation.Revoked) return errorResult({ message: PASSKEY_REVOCATION_MESSAGES[outcome] });
       return simpleResult({ content: { credentialIdPrefix, revoked: true } });
     },

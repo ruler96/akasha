@@ -1,4 +1,5 @@
 import { type Clock, type OAuthProviderPort, type Random, type TimingSafeComparer } from '@akasha/core';
+import { type RegistrationRejectionOf } from './registration.types';
 import { type ServerPorts } from './server-ports.types';
 
 export type OAuthRouteInput = { request: Request; oauth: OAuthProviderPort; props: unknown };
@@ -9,7 +10,7 @@ export type OAuthRoutes = {
   defaultRoute: (input: { request: Request; oauth: OAuthProviderPort }) => Promise<Response>;
 };
 
-export type OAuthServerInput = { resource: string; origin: string; routes: OAuthRoutes };
+export type OAuthServerInput = { resource: string; origin: string; routes: OAuthRoutes; registrationRejectionOf: RegistrationRejectionOf };
 
 export type OAuthServer = {
   oauth: OAuthProviderPort;
