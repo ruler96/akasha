@@ -9,6 +9,7 @@ import {
   Tool,
   assessIntake,
   boxSlugSchema,
+  boxScopeOf,
 } from '@akasha/core';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -210,7 +211,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
     },
     async ({ limit, beforeId }) => {
       const records = await handoffRepository.visibleHandoffs({
-        scope,
+        boxScope: boxScopeOf({ scope }),
         beforeId: beforeId === undefined ? HANDOFF_NO_CURSOR : beforeId,
         limit,
         since: handoffLiveSinceOf({ clock }),
@@ -244,7 +245,11 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ handoffId, model }) => {
-      const record = await handoffRepository.visibleHandoff({ scope, handoffId, since: handoffLiveSinceOf({ clock }) });
+      const record = await handoffRepository.visibleHandoff({
+        boxScope: boxScopeOf({ scope }),
+        handoffId,
+        since: handoffLiveSinceOf({ clock }),
+      });
       if (record === null) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
       const referencedIds = JSON.parse(record.sourceIds) as string[];
       const sources = await readableSourcesOf({ roleReadModel, scope, sourceIds: referencedIds });
@@ -309,7 +314,11 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ handoffId, attachmentId, offset }) => {
-      const record = await handoffRepository.visibleHandoff({ scope, handoffId, since: handoffLiveSinceOf({ clock }) });
+      const record = await handoffRepository.visibleHandoff({
+        boxScope: boxScopeOf({ scope }),
+        handoffId,
+        since: handoffLiveSinceOf({ clock }),
+      });
       if (record === null) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
       const attachment = await handoffAttachmentRepository.attachment({ handoffId, attachmentId });
       if (attachment === null) return errorResult({ message: HANDOFF_ATTACHMENT_NOT_FOUND_MESSAGE });
@@ -359,9 +368,13 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ handoffId, confirmUnread }) => {
-      const record = await handoffRepository.visibleHandoff({ scope, handoffId, since: handoffLiveSinceOf({ clock }) });
+      const record = await handoffRepository.visibleHandoff({
+        boxScope: boxScopeOf({ scope }),
+        handoffId,
+        since: handoffLiveSinceOf({ clock }),
+      });
       if (record === null) {
-        const alreadyClosed = await handoffRepository.closedHandoffVisible({ scope, handoffId });
+        const alreadyClosed = await handoffRepository.closedHandoffVisible({ boxScope: boxScopeOf({ scope }), handoffId });
         if (!alreadyClosed) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
         return simpleResult({
           content: { handoffId, closed: false, alreadyClosed: true, attachmentsDeleted: 0, bytesFreed: 0, unreadDeleted: 0 },
@@ -388,7 +401,7 @@ export function registerHandoffTools({ server, context }: { server: ToolServer; 
       const at = instantOf({ clock });
       await unitOfWork.commit({
         operations: [
-          handoffRepository.closeOperation({ scope, handoffId, at }),
+          handoffRepository.closeOperation({ boxScope: boxScopeOf({ scope }), handoffId, at }),
           handoffAttachmentRepository.deleteOperation({ handoffId }),
           auditLog.auditOperation({
             entry: {

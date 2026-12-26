@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TILES_MAX_BAND_COUNT } from './constants';
-import { MISSING_REQUEST_URL_MESSAGE } from './constants';
+import { TILES_MAX_BAND_COUNT } from '../constants';
+import { MISSING_REQUEST_URL_MESSAGE } from '../constants';
 import { isTilesRequest, routeUrlOf, startRequestGuardOf } from './media-rules';
 
 const isStartRequest = startRequestGuardOf({ firstPage: 1 });

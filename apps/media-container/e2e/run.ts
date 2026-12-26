@@ -26,16 +26,12 @@ import {
   STRESS_FLAG,
   NEVER_ABORTED_SIGNAL,
 } from './constants';
+import type { ManifestEntry, Rendition, StatusBody, Measurement } from './types/run.types';
 
 const httpFetch = httpFetchOf();
 const environment = environmentOf();
 const pause = pauseOf();
 const execute = promisify(execFile);
-
-type ManifestEntry = { file: string; mime: string; size: number; durationSeconds: number | null };
-type Rendition = { name: string; mime: string; size: number };
-type StatusBody = { status: PreparationStatus; reason: string | null; renditions: Rendition[] };
-type Measurement = { file: string; wallSeconds: number; peakMemoryMebibytes: number; renditions: Rendition[]; failures: string[] };
 
 type Expectation = (renditions: Rendition[]) => string[];
 

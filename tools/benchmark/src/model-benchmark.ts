@@ -26,31 +26,17 @@ import { PERSONA } from './persona';
 import { round } from './round';
 import { scorePredictions } from './scoring';
 import type { Budget } from './types/budget.types';
-import type { BatchResult, ClassificationResult } from './types/classification.types';
+import type { ClassificationResult } from './types/classification.types';
 import type { ModelEstimate } from './types/model-cost.types';
 import type { InputItem } from './types/input.types';
-import type { MicroMetrics, ScoringSummary } from './types/scoring.types';
+
 import type { BenchmarkRow, ModelRun, BenchmarkResult } from './types/model-benchmark.types';
+import type { KeySummary, BatchRun, PartialMetric } from './types/model-benchmark.types';
 
 type KeyMetrics = Pick<
   BenchmarkRow,
   'domainsF1' | 'sensitivityAccuracy' | 'dangerous' | 'peopleF1' | 'datesF1' | 'commitmentsRecall' | 'factsRecall' | 'injectionDetected'
 >;
-
-type PartialMetric = Pick<MicroMetrics, 'f1' | 'recall'>;
-
-type KeySummary = Pick<
-  ScoringSummary,
-  'sensitivityAccuracy' | 'dangerousSensitivity' | 'expectedInjectionDetected' | 'expectedInjectionTotal'
-> & {
-  domains: PartialMetric;
-  people: PartialMetric;
-  dates: PartialMetric;
-  commitments: PartialMetric;
-  facts: PartialMetric;
-};
-
-type BatchRun = BatchResult & { durationMs: number; costUsd: number };
 
 const TABLE_HEADER = [
   '#',
