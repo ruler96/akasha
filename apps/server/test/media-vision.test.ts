@@ -17,7 +17,7 @@ import {
   MEDIA_VISION_MODEL,
 } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
-import { extractorOf } from '../src/index';
+import { classifiedExtractorOf, extractorOf } from '../src/index';
 import { fakePause } from '@akasha/core/test-support';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 
@@ -243,11 +243,13 @@ describe('workers ai provider calls are bounded', () => {
 
   it('classifies a vision call abandoned at its budget as transient, so the job retries', async () => {
     vi.useFakeTimers();
-    const outcome = extractorOf({
-      ai: hangingAi(),
-      pause: fakePause,
-      ownerLanguage: TEST_OWNER_LANGUAGE,
-      visionPrompt: MEDIA_VISION_PROMPT,
+    const outcome = classifiedExtractorOf({
+      extractor: extractorOf({
+        ai: hangingAi(),
+        pause: fakePause,
+        ownerLanguage: TEST_OWNER_LANGUAGE,
+        visionPrompt: MEDIA_VISION_PROMPT,
+      }),
     }).extract(imageInput());
     const rejection = outcome.then(
       () => undefined,

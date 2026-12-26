@@ -1,12 +1,4 @@
-import {
-  HTTP_NOT_FOUND_STATUS_CODE,
-  HTTP_UNPROCESSABLE_STATUS_CODE,
-  MediaUploadGoneError,
-  type BrainSession,
-  type Fetcher,
-  type MediaTransferPort,
-  type TransferTimeoutPolicy,
-} from '@akasha/core';
+import { type BrainSession, type Fetcher, type MediaTransferPort, type TransferTimeoutPolicy } from '@akasha/core';
 import { z } from 'zod';
 import {
   BEARER_SCHEME,
@@ -21,7 +13,6 @@ import { jsonOf, timedInit } from './provider-fetch';
 
 const partSchema = z.object({ partNumber: z.number().int(), etag: z.string() });
 const createdUploadSchema = z.object({ uploadId: z.string() });
-const UPLOAD_GONE_STATUSES: number[] = [HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE];
 
 function mediaAddressOf({ session, sha256 }: { session: BrainSession; sha256: string }): string {
   return `${session.serverUrl.replace(/\/$/, '')}/${MEDIA_ROUTE_SEGMENT}/${sha256}`;
@@ -37,11 +28,6 @@ function authorizationOf({ session }: { session: BrainSession }): Record<string,
 
 function transferTimeoutOf({ bytes, policy }: { bytes: number; policy: TransferTimeoutPolicy }): number {
   return policy.baseMilliseconds + Math.floor((bytes * MILLISECONDS_PER_SECOND) / policy.floorBytesPerSecond);
-}
-
-async function answeredOrGone({ response }: { response: Response }): Promise<void> {
-  if (UPLOAD_GONE_STATUSES.includes(response.status)) throw new MediaUploadGoneError();
-  await assertAnswered({ response });
 }
 
 export function mediaTransferOf({
@@ -87,7 +73,7 @@ export function mediaTransferOf({
           timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length, policy: transferTimeout }),
         }),
       );
-      await answeredOrGone({ response });
+      await assertAnswered({ response });
       return partSchema.parse(await jsonOf({ response }));
     },
     completeUpload: async ({ sha256, uploadId, parts }) => {
@@ -103,7 +89,7 @@ export function mediaTransferOf({
           timeoutMilliseconds: transferTimeoutOf({ bytes: new TextEncoder().encode(completion).byteLength, policy: transferTimeout }),
         }),
       );
-      await answeredOrGone({ response });
+      await assertAnswered({ response });
     },
     openMedia: async ({ sha256, size }) => {
       const response = await fetcher(

@@ -3360,9 +3360,21 @@ describe('adapter dependency rule', () => {
 describe('adapter classification rule', () => {
   const ADAPTER = 'apps/server/src/adapters/embedder-adapter.ts';
 
-  it('flags an adapter that tests a message against a classification pattern', () => {
-    const text = "import { QUOTA_PATTERN } from '../constants';\nexport const isQuota = (message: string) => QUOTA_PATTERN.test(message);";
+  it('flags an adapter that tests the message of an error against a classification pattern', () => {
+    const text =
+      "import { QUOTA_PATTERN } from '../constants';\nexport function kindOf({ error }: { error: unknown }) { return QUOTA_PATTERN.test(String(error)); }";
     expect(adapterClassificationViolationsOf({ file: ADAPTER, text }).length).toBe(1);
+    const caught = 'export function a() { try { run(); } catch (error) { return QUOTA_PATTERN.test(String(error)); } }';
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text: caught }).length).toBe(1);
+  });
+
+  it('allows an adapter that parses text with a pattern', () => {
+    const text = [
+      'export const count = (output: string) => PAGE_COUNT_PATTERN.exec(output);',
+      'export const clean = (line: string) => line.replace(BRACKETED_PREFIX_PATTERN, "");',
+      'export const isDrive = (name: string) => WINDOWS_DRIVE_PATTERN.test(name);',
+    ].join('\n');
+    expect(adapterClassificationViolationsOf({ file: ADAPTER, text })).toEqual([]);
   });
 
   it('flags an adapter that raises a transient, quota or gone error', () => {

@@ -4,7 +4,7 @@ import {
   HTTP_SERVER_ERROR_STATUS_CODE,
   HTTP_UNAUTHORIZED_STATUS_CODE,
   HTTP_UNPROCESSABLE_STATUS_CODE,
-  MediaUploadGoneError,
+  ServerStatusError,
   type Fetcher,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -138,21 +138,21 @@ describe('mediaTransferOf multipart upload', () => {
   });
 
   it.each([HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE])(
-    'reports the upload gone when a part is answered %i',
+    'reports the raw status when a part is answered %i',
     async (status) => {
       const { fetcher } = recordingFetcher({ answer: () => new Response('gone', { status }) });
       await expect(
         mediaOf({ fetcher }).putPart({ sha256: SHA256, uploadId: UPLOAD_ID, partNumber: 1, bytes: new Uint8Array(1) }),
-      ).rejects.toBeInstanceOf(MediaUploadGoneError);
+      ).rejects.toMatchObject({ status, message: `Server answered ${status}: gone` });
     },
   );
 
   it.each([HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE])(
-    'reports the upload gone when the completion is answered %i',
+    'reports the raw status when the completion is answered %i',
     async (status) => {
       const { fetcher } = recordingFetcher({ answer: () => new Response('gone', { status }) });
       await expect(mediaOf({ fetcher }).completeUpload({ sha256: SHA256, uploadId: UPLOAD_ID, parts: [] })).rejects.toBeInstanceOf(
-        MediaUploadGoneError,
+        ServerStatusError,
       );
     },
   );

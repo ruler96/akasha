@@ -2791,6 +2791,7 @@ const ARCHITECTURE_DIRECTORY_PREFIX = 'tools/architecture/';
 const VENDOR_VOCABULARY_DETAIL = 'vendor vocabulary outside an adapters folder';
 const CONSTANTS_MODULE_PATTERN = /(^|\/)constants(\.ts)?$/;
 const CLASSIFICATION_PATTERN_NAME = /_PATTERN$/;
+const PATTERN_TEST_METHOD = 'test';
 const CLASSIFIED_ERROR_NAME = /^(Transient\w*|QuotaExhausted|\w*Gone)Error$/;
 const ADAPTER_CLASSIFICATION_DETAIL = 'adapter classifies a failure: return the raw status or message and let the caller classify it';
 const ADAPTER_DEPENDENCY_DETAIL = 'adapter imports a use case or service at runtime: import types and constants only';
@@ -2945,12 +2946,33 @@ function exportedConstantNamesOf({ statement }: { statement: ts.Statement }): st
   });
 }
 
+function isErrorHandlingScope({ node }: { node: ts.Node }): boolean {
+  if (ts.isCatchClause(node)) return true;
+  if (!ts.isFunctionLike(node)) return false;
+  return node.parameters.some(
+    (parameter) =>
+      parameter.type !== undefined &&
+      [parameter.type, ...descendantsOf({ node: parameter.type })].some((typeNode) => typeNode.kind === ts.SyntaxKind.UnknownKeyword),
+  );
+}
+
+function patternTestsOf({ scope }: { scope: ts.Node }): ts.CallExpression[] {
+  return descendantsOf({ node: scope }).filter(
+    (node): node is ts.CallExpression =>
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === PATTERN_TEST_METHOD &&
+      ts.isIdentifier(node.expression.expression) &&
+      CLASSIFICATION_PATTERN_NAME.test(node.expression.expression.text),
+  );
+}
+
 export function adapterClassificationViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (!ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
   const sourceFile = sourceOf({ file, text });
   const body = sourceFile.statements.filter((statement) => !ts.isImportDeclaration(statement));
   const nodes = body.flatMap((statement) => [statement, ...descendantsOf({ node: statement })]);
-  const patternUses = nodes.filter((node) => ts.isIdentifier(node) && CLASSIFICATION_PATTERN_NAME.test(node.text));
+  const patternUses = [...new Set(nodes.filter((node) => isErrorHandlingScope({ node })).flatMap((scope) => patternTestsOf({ scope })))];
   const classifiedErrors = nodes.filter(
     (node) => ts.isNewExpression(node) && ts.isIdentifier(node.expression) && CLASSIFIED_ERROR_NAME.test(node.expression.text),
   );

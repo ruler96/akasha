@@ -3,8 +3,6 @@ import {
   unrecognizedKindOf,
   MediaKind,
   PDF_MIME,
-  QuotaExhaustedError,
-  TransientExtractionError,
   UnsupportedMediaError,
   VisionTruncatedError,
   imageDimensionsOf,
@@ -15,7 +13,6 @@ import {
   type ExtractionInput,
   type MediaTextExtractor,
   type Pause,
-  DeadlineExceededError,
   normalizeChatText,
   withProviderBudget,
   type OwnerLanguagePort,
@@ -26,10 +23,8 @@ import {
   MEDIA_CONVERSION_FAILED_MESSAGE,
   MEDIA_MALFORMED_ANSWER_MESSAGE,
   MEDIA_PROVIDER_BUDGET_MILLISECONDS,
-  MEDIA_QUOTA_EXHAUSTED_PATTERN,
   MEDIA_DATA_URL_PREFIX,
   MEDIA_HTML_MIMES,
-  MEDIA_TRANSIENT_ERROR_PATTERN,
   MEDIA_UNRECOGNIZED_CONTENT_PREFIX,
   MEDIA_UNSUPPORTED_KIND_MESSAGE,
   MEDIA_VISION_MAX_COMPLETION_TOKENS,
@@ -54,14 +49,6 @@ function parsedAnswerOf<Schema extends z.ZodType>({ answer, schema }: { answer: 
   const parsed = schema.safeParse(answer);
   if (!parsed.success) throw new Error(MEDIA_MALFORMED_ANSWER_MESSAGE);
   return parsed.data;
-}
-
-function classifyAiError({ error }: { error: unknown }): Error {
-  const message = error instanceof Error ? error.message : String(error);
-  if (error instanceof DeadlineExceededError) return new TransientExtractionError(message);
-  if (MEDIA_QUOTA_EXHAUSTED_PATTERN.test(message)) return new QuotaExhaustedError(message);
-  if (MEDIA_TRANSIENT_ERROR_PATTERN.test(message)) return new TransientExtractionError(message);
-  return error instanceof Error ? error : new Error(message);
 }
 
 function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
@@ -110,8 +97,6 @@ export function extractorOf({
       work: aiOrThrow().toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }]),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
       pause,
-    }).catch((error: unknown) => {
-      throw classifyAiError({ error });
     });
     const result = parsedAnswerOf({ answer: converted, schema: MARKDOWN_SCHEMA })[0];
     if (result === undefined || result.data === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
@@ -142,8 +127,6 @@ export function extractorOf({
         }),
         budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
         pause,
-      }).catch((error: unknown) => {
-        throw classifyAiError({ error });
       }),
       schema: VISION_SCHEMA,
     });
@@ -166,8 +149,6 @@ export function extractorOf({
         }),
         budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
         pause,
-      }).catch((error: unknown) => {
-        throw classifyAiError({ error });
       }),
       schema: TRANSCRIPT_SCHEMA,
     });

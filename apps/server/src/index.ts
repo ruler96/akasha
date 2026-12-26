@@ -88,6 +88,7 @@ import { embeddingModelOf } from './adapters/embedder-adapter';
 import { embedderOf } from './source-embedder';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
+import { classifiedExtractorOf } from './media-extraction-failure';
 import { htmlTextPortOf } from './adapters/html-text-adapter';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
@@ -99,6 +100,7 @@ import {
 import type { OwnerStorageWriter } from './types/index.types';
 
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
+export { classifiedExtractorOf, extractionFailureOf } from './media-extraction-failure';
 export { htmlTextPortOf } from './adapters/html-text-adapter';
 export { embedderOf } from './source-embedder';
 export { embeddingModelOf } from './adapters/embedder-adapter';
@@ -220,11 +222,13 @@ export function brainDependenciesOf({
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: systemStopwatch(),
     mediaAlarm: {
-      extractor: extractorOf({
-        ai: env.AI,
-        pause: systemPause,
-        ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
-        visionPrompt: MEDIA_VISION_PROMPT,
+      extractor: classifiedExtractorOf({
+        extractor: extractorOf({
+          ai: env.AI,
+          pause: systemPause,
+          ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
+          visionPrompt: MEDIA_VISION_PROMPT,
+        }),
       }),
       htmlText: htmlTextPortOf(),
       port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),

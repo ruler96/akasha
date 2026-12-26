@@ -5,8 +5,11 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
   ExportRecordKind,
+  HTTP_SERVER_ERROR_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   MediaUploadGoneError,
+  ServerStatusError,
   SymlinkPolicy,
   systemClock,
   WriteDisposition,
@@ -153,12 +156,12 @@ function inMemoryMedia({ goneOn = null }: { goneOn?: GonePoint | null } = {}): {
       return UPLOAD_ID;
     },
     putPart: async ({ partNumber, bytes }) => {
-      if (goneOn === GonePoint.PutPart) throw new MediaUploadGoneError();
+      if (goneOn === GonePoint.PutPart) throw new ServerStatusError({ status: HTTP_NOT_FOUND_STATUS_CODE, message: 'gone' });
       parts.push({ partNumber, length: bytes.length });
       return { partNumber, etag: `etag-${partNumber}` };
     },
     completeUpload: async ({ parts: completed }) => {
-      if (goneOn === GonePoint.CompleteUpload) throw new MediaUploadGoneError();
+      if (goneOn === GonePoint.CompleteUpload) throw new ServerStatusError({ status: HTTP_NOT_FOUND_STATUS_CODE, message: 'gone' });
       completions.push(completed);
     },
     openMedia: async () => null,
@@ -244,6 +247,30 @@ describe('uploadMedia', () => {
       }),
     ).rejects.toBeInstanceOf(MediaUploadGoneError);
     expect(checkpoints.at(-1)).toBeNull();
+  });
+
+  it('keeps the checkpoint and the original error when the server answers a status that is not a gone upload', async () => {
+    const { media } = inMemoryMedia({ goneOn: null });
+    const failing: MediaTransferPort = {
+      ...media,
+      putPart: async () => {
+        throw new ServerStatusError({ status: HTTP_SERVER_ERROR_STATUS_CODE, message: 'boom' });
+      },
+    };
+    const checkpoints: (MultipartProgress | null)[] = [];
+    await expect(
+      uploadMedia({
+        media: failing,
+        file: await memoryFileOf({ length: FILE_BYTES }),
+        limits: LIMITS,
+        resume: { uploadId: UPLOAD_ID, parts: PARTS.slice(0, 1) },
+        checkpoint: async (progress) => {
+          checkpoints.push(progress);
+        },
+        fileSystem,
+      }),
+    ).rejects.toBeInstanceOf(ServerStatusError);
+    expect(checkpoints).not.toContain(null);
   });
 });
 

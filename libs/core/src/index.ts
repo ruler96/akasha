@@ -286,6 +286,7 @@ export * from './brain-connection-port';
 export * from './types/brain-connection.types';
 export * from './tool-refused-error';
 export * from './authentication-expired-error';
+export * from './server-status-error';
 export * from './types/fetcher.types';
 export * from './fetcher-port';
 export * from './types/retry-ports.types';
