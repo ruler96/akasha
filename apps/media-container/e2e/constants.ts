@@ -10,7 +10,6 @@ export const STATUS_TIMEOUT_MILLISECONDS = 30 * 60 * 1000;
 export const MEMORY_UNITS: Record<string, number> = { B: 1 / MEBIBYTE, KiB: 1 / 1024, MiB: 1, GiB: 1024 };
 export const MANIFEST_FILE_NAME = 'manifest.json';
 export const STRESS_CONTAINER_COUNT = 3;
-export const STRESS_FIXTURE = 'video-speech.mp4';
 export const FILTER_FLAG = '--only';
 export const STRESS_FLAG = '--stress';
 

@@ -1,6 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   EdgeConfidence,
   AgentRole,
@@ -14,6 +12,7 @@ import {
   Sensitivity,
   Tool,
 } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser } from './browser';
 import type { SignedInBrowser } from './types/browser.types';
@@ -26,6 +25,8 @@ import { ModelSchemaName, requestsNamedOf, startModelStub } from './model-stub';
 import type { ModelStub } from './types/model-stub.types';
 import { AiMode, migrateDatabase, startServer } from './server';
 import type { RunningServer } from './types/server.types';
+
+const fileSystem = nodeFileSystemOf();
 
 const FAKE_MODEL_KEY = 'e2e-openrouter-key';
 const POLL_TIMEOUT_MILLISECONDS = 120 * 1000;
@@ -111,7 +112,7 @@ function extractorCallsOf(): number {
 }
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   migrateDatabase({ directory });
   stub = await startModelStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
   server = await startServer({
@@ -130,7 +131,7 @@ afterAll(async () => {
   await browser?.browser.close();
   await server?.stop();
   await stub?.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 describe('ignoring a chunk kind hides its edges from every read, with no extractor call', () => {

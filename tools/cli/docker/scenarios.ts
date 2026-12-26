@@ -3,6 +3,8 @@ import { nodeEnvironmentOf, nodePauseOf, nodeRepeatOf } from '../src/adapters/no
 import { ScenarioGroup, ToolState } from '../src/scenario-groups';
 import type { CheckResult } from '../src/types/scenario-groups.types';
 import { requiredVariable, scenariosOf } from './scenario-checks';
+import { ffmpegFixtureEncoderOf } from '../src/adapters/ffmpeg-fixture-encoder-adapter';
+import { nodeProcessSpawnerOf } from '../src/adapters/process-spawner-adapter';
 import type { ScenarioContext } from '../src/types/scenario-checks.types';
 
 const environment = nodeEnvironmentOf();
@@ -15,6 +17,8 @@ const baseContext: Omit<ScenarioContext, 'scenarioName'> = {
   pause: nodePauseOf(),
   serverUrl: requiredVariable({ environment, name: 'AKASHA_MATRIX_SERVER' }),
   toolState,
+  fixtureEncoder: ffmpegFixtureEncoderOf(),
+  processSpawner: nodeProcessSpawnerOf(),
 };
 
 async function main(): Promise<void> {

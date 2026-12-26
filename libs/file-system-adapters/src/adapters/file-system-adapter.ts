@@ -19,7 +19,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
+import { DIGEST_CHUNK_BYTES, DigestAlgorithm, FileEntryKind, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 
 const DISPOSITION_FLAGS: Record<WriteDisposition, number> = {
   [WriteDisposition.Truncate]: constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC,
@@ -104,7 +104,7 @@ export function nodeFileSystemOf(): FileSystem {
     linesOf: ({ path, symlinkPolicy }) => linesOfFile({ path, symlinkPolicy }),
     digestOf: async ({ path, algorithm }) => {
       const hash = createHash(algorithm);
-      for await (const chunk of createReadStream(path)) hash.update(chunk);
+      for await (const chunk of createReadStream(path, { highWaterMark: DIGEST_CHUNK_BYTES })) hash.update(chunk);
       return hash.digest('hex');
     },
     remove: ({ path }) => rm(path, { force: true }),
