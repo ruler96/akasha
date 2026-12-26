@@ -1,9 +1,11 @@
-import { type ReadOnlyDatabase, type RehearsalFiles } from '../types/script-ports.types';
+import { type ReadOnlyBrain, type RehearsalFiles } from '../types/script-ports.types';
 import type { SqlDatabase, SqlStatement } from '@akasha/core';
+import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { sqlRehearsalRepository } from './rehearsal-repository-adapters';
 
 const READ_ONLY_MESSAGE = 'The rehearsal reads the local brain only';
 
@@ -13,13 +15,15 @@ export function rehearsalFilesOf(): RehearsalFiles {
     textOf: ({ path }) => readFileSync(path, 'utf8'),
     isDirectory: ({ path }) => statSync(path).isDirectory(),
     makeTemporaryDirectory: ({ parent, prefix }) => mkdtempSync(join(parent === null ? tmpdir() : parent, prefix)),
-    openReadOnlyDatabase: ({ path }) => readOnlyDatabaseOf({ database: new DatabaseSync(path, { readOnly: true }) }),
+    openReadOnlyBrain: ({ path }) => readOnlyBrainOf({ database: new DatabaseSync(path, { readOnly: true }) }),
   };
 }
 
-function readOnlyDatabaseOf({ database }: { database: DatabaseSync }): ReadOnlyDatabase {
+function readOnlyBrainOf({ database }: { database: DatabaseSync }): ReadOnlyBrain {
+  const sql = readOnlySqlDatabaseOf({ database });
   return {
-    sql: readOnlySqlDatabaseOf({ database }),
+    rehearsal: sqlRehearsalRepository({ database: sql }),
+    judgments: sqlChunkJudgmentRepository({ database: sql }),
     close: () => database.close(),
   };
 }

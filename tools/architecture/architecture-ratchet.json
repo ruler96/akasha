@@ -6,12 +6,6 @@
     "count": 1
   },
   {
-    "file": "apps/server/scripts/types/script-ports.types.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/adapters/account-capability.ts",
     "rule": "adapter-dependency",
     "owner": "T",

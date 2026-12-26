@@ -11,7 +11,6 @@ import {
   importBatchBytes,
   RehearsalMeasure,
 } from '@akasha/core';
-import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { issueOwnerTokens, refreshOwnerTokensInto } from './owner-tokens';
@@ -19,7 +18,7 @@ import { type OwnerTokens } from './types/owner-tokens.types';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFlagValue } from './flags';
-import { type ReadOnlyDatabase, type ServerScriptPorts } from './types/script-ports.types';
+import { type ReadOnlyBrain, type ServerScriptPorts } from './types/script-ports.types';
 import { applyMigrations, pauseSignal, runCommand, stopServerOf, waitUntilServing, LOCAL_SERVER_BINARY } from './server-harness';
 import {
   ExportInputFile,
@@ -325,13 +324,13 @@ function singleDatabaseNameOf({ ports, directory }: { ports: ServerScriptPorts; 
   return databaseFile;
 }
 
-function brainDatabaseOf({ ports, persistDirectory }: { ports: ServerScriptPorts; persistDirectory: string }): ReadOnlyDatabase {
+function brainOf({ ports, persistDirectory }: { ports: ServerScriptPorts; persistDirectory: string }): ReadOnlyBrain {
   const directory = join(persistDirectory, BRAIN_STORE_DIRECTORY);
-  return ports.files.openReadOnlyDatabase({ path: join(directory, singleDatabaseNameOf({ ports, directory })) });
+  return ports.files.openReadOnlyBrain({ path: join(directory, singleDatabaseNameOf({ ports, directory })) });
 }
 
-async function winningTalliesOf({ database }: { database: ReadOnlyDatabase }): Promise<ChunkJudgmentTally[]> {
-  return sqlChunkJudgmentRepository({ database: database.sql }).countWinningByKind();
+async function winningTalliesOf({ brain }: { brain: ReadOnlyBrain }): Promise<ChunkJudgmentTally[]> {
+  return brain.judgments.countWinningByKind();
 }
 
 async function ownerIgnoredChunkKindsOf({
@@ -346,7 +345,7 @@ async function ownerIgnoredChunkKindsOf({
     ports.files
       .namesIn({ directory })
       .filter((name) => BRAIN_FILE_PATTERN.test(name))
-      .map((name) => ownerRowsOf({ ports, database: ports.files.openReadOnlyDatabase({ path: join(directory, name) }) })),
+      .map((name) => ownerRowsOf({ brain: ports.files.openReadOnlyBrain({ path: join(directory, name) }) })),
   );
   const ownerRows = ownerRowLists.flat();
   const [ownerRow, ...otherRows] = ownerRows;
@@ -354,11 +353,11 @@ async function ownerIgnoredChunkKindsOf({
   return z.array(z.nativeEnum(ChunkKind)).parse(JSON.parse(ownerRow));
 }
 
-async function ownerRowsOf({ ports, database }: { ports: ServerScriptPorts; database: ReadOnlyDatabase }): Promise<string[]> {
+async function ownerRowsOf({ brain }: { brain: ReadOnlyBrain }): Promise<string[]> {
   try {
-    return await ports.rehearsalRepositoryOf(database).ownerIgnoredKindRows();
+    return await brain.rehearsal.ownerIgnoredKindRows();
   } finally {
-    database.close();
+    brain.close();
   }
 }
 
@@ -397,17 +396,16 @@ async function runMainPhase({
       await restoreRecords({ ports, origin, tokens, records });
       const counts = await exportCountsOf({ ports, origin, tokens });
       const ignoredKinds = await ownerIgnoredChunkKindsOf({ ports, persistDirectory });
-      const database = brainDatabaseOf({ ports, persistDirectory });
-      const rehearsal = ports.rehearsalRepositoryOf(database);
+      const brain = brainOf({ ports, persistDirectory });
       try {
         return {
           tokens,
           counts,
-          crossBoxBefore: await rehearsal.countOf({ measure: RehearsalMeasure.LegacyCrossBox }),
-          ignoredBefore: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
+          crossBoxBefore: await brain.rehearsal.countOf({ measure: RehearsalMeasure.LegacyCrossBox }),
+          ignoredBefore: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ brain }), ignoredKinds }),
         };
       } finally {
-        database.close();
+        brain.close();
       }
     },
   });
@@ -444,20 +442,19 @@ async function runTrunkPhase({
     work: async (origin) => {
       const counts = await exportCountsOf({ ports, origin, tokens });
       const ignoredKinds = await ownerIgnoredChunkKindsOf({ ports, persistDirectory });
-      const database = brainDatabaseOf({ ports, persistDirectory });
-      const rehearsal = ports.rehearsalRepositoryOf(database);
+      const brain = brainOf({ ports, persistDirectory });
       try {
         return {
           counts,
-          crossBoxAfter: await rehearsal.countOf({ measure: RehearsalMeasure.UnifiedCrossBox }),
-          ignoredAfter: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
-          ownedAcrossBoxesAfter: await rehearsal.countOf({ measure: RehearsalMeasure.OwnedAcrossBoxes }),
-          sharedEvidenceAfter: await rehearsal.countOf({ measure: RehearsalMeasure.SharedEvidenceAcrossBoxes }),
-          sameLabelAfter: await rehearsal.countOf({ measure: RehearsalMeasure.SameLabelAcrossBoxes }),
-          windowedWithoutVersion: await rehearsal.windowedOriginsWithoutVersion(),
+          crossBoxAfter: await brain.rehearsal.countOf({ measure: RehearsalMeasure.UnifiedCrossBox }),
+          ignoredAfter: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ brain }), ignoredKinds }),
+          ownedAcrossBoxesAfter: await brain.rehearsal.countOf({ measure: RehearsalMeasure.OwnedAcrossBoxes }),
+          sharedEvidenceAfter: await brain.rehearsal.countOf({ measure: RehearsalMeasure.SharedEvidenceAcrossBoxes }),
+          sameLabelAfter: await brain.rehearsal.countOf({ measure: RehearsalMeasure.SameLabelAcrossBoxes }),
+          windowedWithoutVersion: await brain.rehearsal.windowedOriginsWithoutVersion(),
         };
       } finally {
-        database.close();
+        brain.close();
       }
     },
   });

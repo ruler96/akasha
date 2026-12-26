@@ -4,7 +4,6 @@ import { scriptFailureMessageOf } from './server-harness';
 import { serverRecordDigest } from '../src/adapters/record-digest';
 import { devServerLauncherOf } from './adapters/dev-server-adapters';
 import { rehearsalFilesOf } from './adapters/rehearsal-files-adapters';
-import { sqlRehearsalRepository } from './adapters/rehearsal-repository-adapters';
 import { deadlineOf, fileRunnerOf, httpFetchOf, pauseOf, stopwatchOf } from './adapters/node-adapters';
 
 const freePortFinder = freePortFinderOf();
@@ -20,7 +19,6 @@ rehearseCutoverOf({
     freePort: () => freePortFinder.freePort(),
     devServers: devServerLauncherOf(),
     files: rehearsalFilesOf(),
-    rehearsalRepositoryOf: (database) => sqlRehearsalRepository({ database: database.sql }),
     digest: serverRecordDigest,
   },
 })

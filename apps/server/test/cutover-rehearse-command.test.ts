@@ -43,9 +43,8 @@ function portsOf({ isDirectory, textOf }: { isDirectory: boolean; textOf: (path:
       textOf: ({ path }) => textOf(path),
       isDirectory: () => isDirectory,
       makeTemporaryDirectory: () => STATE_DIRECTORY,
-      openReadOnlyDatabase: unexpectedCall,
+      openReadOnlyBrain: unexpectedCall,
     },
-    rehearsalRepositoryOf: unexpectedCall,
   };
   return { ports, runCalls };
 }
