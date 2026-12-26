@@ -116,7 +116,7 @@ export type MediaJobRepository = {
     nextAttemptAt: string;
     at: string;
   }): WriteOperation;
-  retryFailedOperation({ at }: { at: string }): WriteOperation;
+  retryFailedOperation({ at, resetAttempts }: { at: string; resetAttempts: number }): WriteOperation;
   failPendingOperation({ sha256, attempts, reason, at }: { sha256: string; attempts: number; reason: string; at: string }): WriteOperation;
   reschedulePendingOperation({
     sha256,
