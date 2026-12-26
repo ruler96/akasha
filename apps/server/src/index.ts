@@ -59,7 +59,7 @@ import { serveRequest } from './application';
 import { type ServerPorts } from './types/server-ports.types';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
 import { boundedBodyReaderOf } from './adapters/bounded-body-adapter';
-import { sourceVerifierCostsOf, systemSourceVerificationAttemptOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
+import { sourceVerifierCostsOf, systemSourceVerificationCallOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
 import { sourceVerifierOf } from './source-verifier';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
 import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter';
@@ -146,7 +146,7 @@ export function brainDependenciesOf({
   const ownerSettingsWriter = storedOwnerSettingsWriterOf({ storage });
   const sourceVerifier = withSpendCap({
     verifier: sourceVerifierOf({
-      attempt: systemSourceVerificationAttemptOf({
+      call: systemSourceVerificationCallOf({
         key: verifierKeyOf({ value: environment.verifierApiKey() }),
         urlOf: () => environment.verifierSystemUrl(),
         clock: systemClock,

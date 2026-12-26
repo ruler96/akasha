@@ -1,15 +1,27 @@
-import { VERIFIER_MAX_PAID_CALLS, VERIFIER_REFUSED_RETRY_MESSAGE, verifiedWithRetry, type Pause, type Verifier } from '@akasha/core';
-import type { SourceVerificationAttemptPort, SourceVerifierCostsPort } from './source-verifier-port';
+import {
+  VERIFIER_MAX_PAID_CALLS,
+  VERIFIER_REFUSED_RETRY_MESSAGE,
+  VERIFIER_UNAVAILABLE_MESSAGE,
+  verificationAttemptOf,
+  verifiedWithRetry,
+  type Pause,
+  type Verifier,
+} from '@akasha/core';
+import type { SourceVerificationCallPort, SourceVerifierCostsPort } from './source-verifier-port';
 
 export function sourceVerifierOf({
-  attempt,
+  call,
   pause,
   costs,
 }: {
-  attempt: SourceVerificationAttemptPort;
+  call: SourceVerificationCallPort;
   pause: Pause;
   costs: SourceVerifierCostsPort;
 }): Verifier {
+  const attempt = verificationAttemptOf({
+    call,
+    onUnavailable: ({ failure }) => console.error(VERIFIER_UNAVAILABLE_MESSAGE, failure.failureKind, failure.detail),
+  });
   return {
     ...costs,
     verify: ({ text, language }) =>

@@ -4,6 +4,7 @@ import type { Pause } from './pause-port';
 import { FailureDisposition, dispositionOf, ProviderConsumer, ProviderFailureKind } from './provider-failure';
 import { VERIFIER_RETRY_AFTER_MAX_MILLISECONDS, VERIFIER_RETRY_BASE_DELAY_MILLISECONDS } from './constants';
 import { withRefusalRetry } from './verifier-refusal-retry';
+import type { VerificationCallFault } from './types/verification-fault.types';
 
 export type VerificationDecision = { domains: Domain[]; sensitivity: Sensitivity; injection: boolean; commitment: boolean };
 
@@ -30,6 +31,25 @@ export type VerificationVerdict =
     };
 
 type RefusedVerdict = Extract<VerificationVerdict, { status: VerificationVerdictStatus.Refused }>;
+
+export enum VerificationCallStatus {
+  Decided = 'Decided',
+  Faulted = 'Faulted',
+}
+
+type VerificationCallOutcome =
+  | { status: VerificationCallStatus.Decided; decision: VerificationDecision }
+  | { status: VerificationCallStatus.Faulted; fault: VerificationCallFault };
+
+export type VerificationCallPort = ({
+  text,
+  language,
+  characterLimit,
+}: {
+  text: string;
+  language: VerificationLanguage;
+  characterLimit: number;
+}) => Promise<VerificationCallOutcome>;
 
 export type PaidCallBudget = { hasCallsLeft: () => boolean; spendCall: () => void };
 

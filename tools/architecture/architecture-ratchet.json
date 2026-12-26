@@ -78,12 +78,6 @@
     "count": 1
   },
   {
-    "file": "libs/jev-client/src/adapters/typesafe-verifier-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 2
-  },
-  {
     "file": "libs/jev-client/src/adapters/typesafe.ts",
     "rule": "adapter-core-import",
     "owner": "P",
