@@ -1,7 +1,7 @@
 import type { FileEntry } from './types/file-system.types';
 import type { SymlinkPolicy, WriteDisposition, DigestAlgorithm } from './file-system';
 
-type FileStatus = { size: number; modifiedMilliseconds: number };
+type FileStatus = { size: number; modifiedMilliseconds: number; mode: number };
 
 export type FileSystem = {
   readText: ({ path, symlinkPolicy }: { path: string; symlinkPolicy: SymlinkPolicy }) => Promise<string>;

@@ -1,13 +1,19 @@
 import {
   MediaBlobOutcomeKind,
+  MediaUploadOutcomeKind,
   type MediaBlobObject,
   type MediaBlobPutOutcome,
   type MediaBlobStorage,
-  type MediaUploadedPart,
+  type MediaStoragePartOutcome,
+  type MediaStorageStepOutcome,
   mediaKeyOf,
   ownerObjectsPrefixOf,
   stagingKeyOf,
 } from '@akasha/core';
+
+function messageOf({ error }: { error: unknown }): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 function objectOf({ object }: { object: R2ObjectBody }): MediaBlobObject {
   const contentType = object.httpMetadata?.contentType;
@@ -36,10 +42,7 @@ export function mediaBlobStorageOf({ env, ownerId }: { env: Cloudflare.Env; owne
       return bucket.put(mediaKeyOf({ ownerId, sha256 }), body, { sha256, httpMetadata: { contentType: mime } }).then(
         (object): MediaBlobPutOutcome =>
           object === null ? { kind: MediaBlobOutcomeKind.Failed, message: null } : { kind: MediaBlobOutcomeKind.Stored, size: object.size },
-        (error: unknown): MediaBlobPutOutcome => ({
-          kind: MediaBlobOutcomeKind.Failed,
-          message: error instanceof Error ? error.message : String(error),
-        }),
+        (error: unknown): MediaBlobPutOutcome => ({ kind: MediaBlobOutcomeKind.Failed, message: messageOf({ error }) }),
       );
     },
     async keysPage({ cursor }) {
@@ -58,15 +61,22 @@ export function mediaBlobStorageOf({ env, ownerId }: { env: Cloudflare.Env; owne
       return bucket
         .resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
         .uploadPart(partNumber, body)
-        .then((part): MediaUploadedPart | null => ({ partNumber: part.partNumber, etag: part.etag }))
-        .catch(() => null);
+        .then(
+          (part): MediaStoragePartOutcome => ({
+            kind: MediaUploadOutcomeKind.Done,
+            part: { partNumber: part.partNumber, etag: part.etag },
+          }),
+          (error: unknown): MediaStoragePartOutcome => ({ kind: MediaUploadOutcomeKind.Failed, message: messageOf({ error }) }),
+        );
     },
     completeUpload({ sha256, uploadId, parts }) {
       return bucket
         .resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
         .complete(parts)
-        .then(() => true)
-        .catch(() => false);
+        .then(
+          (): MediaStorageStepOutcome => ({ kind: MediaUploadOutcomeKind.Done }),
+          (error: unknown): MediaStorageStepOutcome => ({ kind: MediaUploadOutcomeKind.Failed, message: messageOf({ error }) }),
+        );
     },
     async openStaged({ sha256 }) {
       const object = await bucket.get(stagingKeyOf({ ownerId, sha256 }));
@@ -80,8 +90,10 @@ export function mediaBlobStorageOf({ env, ownerId }: { env: Cloudflare.Env; owne
       return bucket
         .resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
         .abort()
-        .then(() => true)
-        .catch(() => false);
+        .then(
+          (): MediaStorageStepOutcome => ({ kind: MediaUploadOutcomeKind.Done }),
+          (error: unknown): MediaStorageStepOutcome => ({ kind: MediaUploadOutcomeKind.Failed, message: messageOf({ error }) }),
+        );
     },
   };
 }
