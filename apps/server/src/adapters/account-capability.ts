@@ -21,7 +21,6 @@ import { type ConnectionSelectionStore } from '../types/connection-selection.typ
 import { type DirectoryStore } from '../types/directory.types';
 import { type AccountCapabilityPort, type GrantConnection, type GrantIdPage, type PasskeyListing } from '../types/capabilities.types';
 
-
 type AccountContext = {
   ownerId: string;
   directory: DirectoryStore;
