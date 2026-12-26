@@ -1,6 +1,7 @@
-export type FactObjectValidity = { object: string; validTo: string | null };
+import type { Domain, Sensitivity } from '@akasha/core';
+import type { MediaRow } from './brain-media-port';
 
-export type MediaRow = { sha256: string; mime: string; size: number };
+export type FactObjectValidity = { object: string; validTo: string | null };
 
 export type StoredSourceSummary = { type: string; title: string; occurredAt: string; url: string; model: string };
 
@@ -26,8 +27,22 @@ export type VerificationAnswer = { reference: string; answered: number };
 
 export type AuditAction = { actor: string; action: string; detail: string };
 
+type QueuedSourceSeed = {
+  sourceId: string;
+  contentHash: string;
+  ingestedAt: string;
+  boxSlug: string;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  injectionSuspected: boolean;
+  text: string;
+};
+
 export type SourceInspectionPort = {
   sourceCount(): Promise<number>;
+  sourceCountOfId({ sourceId }: { sourceId: string }): Promise<number>;
+  memoryCounts(): Promise<Record<string, number>>;
+  queueSource({ source }: { source: QueuedSourceSeed }): Promise<void>;
   sourceCountByTitle({ title }: { title: string }): Promise<{ total: number }[]>;
   sourceIdsById({ sourceId }: { sourceId: string }): Promise<{ id: string }[]>;
   factObjectValidity({ factId }: { factId: number }): Promise<FactObjectValidity[]>;

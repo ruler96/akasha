@@ -1,5 +1,4 @@
 import {
-  jsonInSql,
   Tool,
   type RecentVerification,
   type SqlDatabase,
@@ -9,6 +8,7 @@ import {
   type VerificationRepository,
   type BoxScope,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import {
   divergencesStatement,
   sourceVerificationRequestedStatement,

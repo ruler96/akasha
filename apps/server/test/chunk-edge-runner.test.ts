@@ -35,7 +35,7 @@ import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
 import { type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/types/chunk-edge-runner.types';
-import { sha256Hex } from '../src/sha256-hex';
+import { fakeRecordDigest } from './fake-record-digest';
 
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 
@@ -171,6 +171,7 @@ async function runWith({
   sources?: ChunkEdgeSourceReader;
 }): Promise<string | null> {
   return runChunkEdgeSlice({
+    digest: fakeRecordDigest,
     language: VerificationLanguage.Portuguese,
     judge: extractor,
     judgeIdentity: JUDGE_IDENTITY,
@@ -215,7 +216,9 @@ describe('chunk edge runner', () => {
     await withOwnerBrain(async (ports) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = memoryEdgeJobRepository();
-      await edgeJobs.enqueueAll({ jobs: [jobOf(), { ...jobOf(), contentSha256: await sha256Hex({ text: GROWN_TEXT }) }] });
+      await edgeJobs.enqueueAll({
+        jobs: [jobOf(), { ...jobOf(), contentSha256: await fakeRecordDigest.digestOf({ text: GROWN_TEXT }) }],
+      });
       await runWith({
         ports,
         edgeJobs,

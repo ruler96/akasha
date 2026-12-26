@@ -1,9 +1,7 @@
-import { type ConnectionBoxSelection } from '@akasha/core';
+import { type ConnectionBoxSelection, type GrantSelection } from '@akasha/core';
 import { SelectionOutcome } from '../connection-selection';
 
 export type ApprovalRecord = { id: string; grantId: string; ownerId: string; selection: ConnectionBoxSelection };
-
-export type GrantSelection = { grantId: string; selection: ConnectionBoxSelection };
 
 export type ApprovalInsert = {
   id: string;

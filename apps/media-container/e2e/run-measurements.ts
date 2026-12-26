@@ -25,7 +25,7 @@ import {
   STRESS_FLAG,
   NEVER_ABORTED_SIGNAL,
 } from './constants';
-import type { ManifestEntry, Rendition, StatusBody, Measurement } from './types/run.types';
+import type { ManifestEntry, ReportedRendition, StatusBody, Measurement } from './types/run.types';
 
 const clock = clockOf();
 
@@ -34,13 +34,13 @@ const environment = environmentOf();
 const pause = pauseOf();
 const execute = promisify(execFile);
 
-type Expectation = (renditions: Rendition[]) => string[];
+type Expectation = (renditions: ReportedRendition[]) => string[];
 
-function countOf({ renditions, mime }: { renditions: Rendition[]; mime: RenditionMime }): number {
+function countOf({ renditions, mime }: { renditions: ReportedRendition[]; mime: RenditionMime }): number {
   return renditions.filter((rendition) => rendition.mime === mime).length;
 }
 
-function requireSome({ renditions, mime, label }: { renditions: Rendition[]; mime: RenditionMime; label: string }): string[] {
+function requireSome({ renditions, mime, label }: { renditions: ReportedRendition[]; mime: RenditionMime; label: string }): string[] {
   return countOf({ renditions, mime }) > 0 ? [] : [`no ${label}`];
 }
 
