@@ -18,6 +18,7 @@
     "deploy:production": "pnpm --filter @akasha/media-container build && wrangler deploy --env production"
   },
   "dependencies": {
+    "@akasha/adapter-support": "workspace:*",
     "@akasha/core": "workspace:*",
     "@akasha/edge-extractor-openrouter": "workspace:*",
     "@akasha/jev-client": "workspace:*",

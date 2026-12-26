@@ -39,7 +39,7 @@
       "hosts": [],
       "bindings": ["container"],
       "adapterFiles": [
-        "apps/server/src/adapters/media-preparation-adapter.ts",
+        "apps/server/src/adapters/object-stubs-adapter.ts",
         "apps/server/src/adapters/durable-media-preparation-container.ts"
       ],
       "receives": "the original bytes of video, long audio, scanned PDFs, HEIC, TIFF and oversized images to prepare as renditions",
