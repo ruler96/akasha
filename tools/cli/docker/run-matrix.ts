@@ -11,33 +11,8 @@ import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState } from '../src/scenario-groups';
 import type { CheckResult } from '../src/types/scenario-groups.types';
+import type { Faults, GroupResult, GroupRun, MatrixImage, RealServer } from '../src/types/run-matrix.types';
 import { DEFAULT_LOCALE } from '@akasha/core';
-
-type Faults = {
-  rateLimitedCalls: number;
-  retryAfter: string;
-  delayMilliseconds: number;
-  failPartOnce: string;
-  expireAfterBatches: string;
-  nonJson: string;
-  dropImportBatch: string;
-  largeMediaBytes: string;
-  corruptMedia: string;
-};
-
-type GroupRun = { group: ScenarioGroup; faults: Faults; isMemoryConstrained?: boolean };
-
-type MatrixImage = {
-  label: string;
-  base: string;
-  platform: string | null;
-  prepare: string;
-  tools: string;
-  toolState: ToolState;
-  groups: GroupRun[];
-};
-
-type GroupResult = { image: string; group: ScenarioGroup; checks: CheckResult[]; problem: string | null };
 
 const DOCKER_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const CLI_DIRECTORY = resolve(DOCKER_DIRECTORY, '..');
@@ -62,7 +37,6 @@ const REAL_PROXY_NAME_PREFIX = 'akasha-real-proxy';
 const REAL_PERSIST_PREFIX = 'real-persist-';
 const EMPTY_OUTPUT = '';
 
-type RealServer = { child: ChildProcess; persistDirectory: string; output: () => string };
 const RUN_IDENTIFIER = `${process.pid}`;
 const NETWORK_NAME = `akasha-matrix-${RUN_IDENTIFIER}`;
 const SIDECAR_NAME = `akasha-fake-${RUN_IDENTIFIER}`;

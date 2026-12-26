@@ -1,3 +1,4 @@
+import { type RecordDigestPort } from '@akasha/core';
 import { type RoleContext } from './context.types';
 import { type MediaPreparationPort } from '../media-preparation-port';
 
@@ -23,4 +24,5 @@ export type PreparationEnvironment = {
   ownerId: string;
   readRange: ReadMediaRange;
   writeMedia: WriteMedia;
+  digest: RecordDigestPort;
 };

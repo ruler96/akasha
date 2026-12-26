@@ -1,9 +1,11 @@
-import { AgentRole, CandidateReason, Domain, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, CandidateReason, CommitmentStatus, Domain, EntityKind, FactStatus, Sensitivity, Tool } from '@akasha/core';
 import { STORAGE_ERROR_MESSAGE } from '../src/constants';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
+import type { BrainSeed } from './brain-seeding-port';
 import { defaultBoxIdOf } from './default-boxes';
+import type { EntityTestPort } from './entity-test-port';
 import { primaryOwner } from './owners';
 import { RENDEZVOUS_MARKER } from './adapters/verifier-fake';
 import { armSqlErrorCause } from './worker-entry';
@@ -18,8 +20,35 @@ const HIGH_ID = 201;
 const THIRD_ID = 202;
 const ENTITY_CREATED_AT = '2026-12-01T00:00:00.000Z';
 
-function queryDatabase(sql: string, parameters: (string | number)[] = []): Promise<Row[]> {
-  return queryBrain({ owner: primaryOwner(), sql, params: parameters });
+const EMPTY_SEED: BrainSeed = {
+  entityIds: [],
+  names: [],
+  aliases: [],
+  facts: [],
+  searchEntries: [],
+  commitments: [],
+  handoffs: [],
+  handoffPickups: [],
+};
+const WORK_BOX_ID = defaultBoxIdOf({ domain: Domain.Work, sensitivity: Sensitivity.Personal });
+const MERGE_FACT_ID = 1000;
+const MERGE_COMMITMENT_ID = 1000;
+const RAFAEL_WORK_SOURCE_ID = 'source-rafael-work';
+
+function entitiesOf<Result>({ work }: { work: (entities: EntityTestPort) => Promise<Result> }): Promise<Result> {
+  return withBrainPorts({ owner: primaryOwner(), work: ({ entities }) => work(entities) });
+}
+
+function nameCountOf({ name }: { name: string }): Promise<number> {
+  return entitiesOf({ work: (entities) => entities.nameCount({ name }) });
+}
+
+function entityCountOf({ entityIds }: { entityIds: number[] }): Promise<number> {
+  return entitiesOf({ work: (entities) => entities.entityCount({ entityIds }) });
+}
+
+function aliasCountOfOrigin({ sourceId }: { sourceId: string }): Promise<number> {
+  return entitiesOf({ work: (entities) => entities.aliasCountOfOrigin({ sourceId }) });
 }
 
 async function insertEntity({
@@ -35,34 +64,28 @@ async function insertEntity({
   sensitivity: Sensitivity;
   alias: string;
 }): Promise<void> {
-  await withBrain({
+  const boxId = defaultBoxIdOf({ domain, sensitivity });
+  await withBrainPorts({
     owner: primaryOwner(),
-    work: (database) =>
-      database.transaction([
-        {
-          sql: 'INSERT INTO entities_unified (id, created_at) VALUES (?, ?)',
-          params: [id, ENTITY_CREATED_AT],
-        },
-        ...[name, alias].map((entityName) => ({
-          sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          params: [
-            id,
-            entityName,
-            entityName.toLowerCase(),
-            'person',
-            'source-rafael-work',
-            ENTITY_CREATED_AT,
+    work: ({ seeding }) =>
+      seeding.seed({
+        seed: {
+          ...EMPTY_SEED,
+          entityIds: [{ id, createdAt: ENTITY_CREATED_AT }],
+          names: [name, alias].map((entityName) => ({
+            entityId: id,
+            name: entityName,
+            normalizedName: entityName.toLowerCase(),
+            kind: EntityKind.Person,
+            originSourceId: RAFAEL_WORK_SOURCE_ID,
+            createdAt: ENTITY_CREATED_AT,
             domain,
             sensitivity,
-            defaultBoxIdOf({ domain, sensitivity }),
-          ],
-        })),
-        {
-          sql: 'INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          params: [alias, alias, id, domain, sensitivity, defaultBoxIdOf({ domain, sensitivity }), 'source-rafael-work'],
+            boxId,
+          })),
+          aliases: [{ normalizedAlias: alias, alias, entityId: id, domain, sensitivity, boxId, originSourceId: RAFAEL_WORK_SOURCE_ID }],
         },
-      ]),
+      }),
   });
 }
 
@@ -129,33 +152,26 @@ describe('ambiguous mentions resolve deterministically', () => {
     it('an exact full name in a visible box attaches to the same person and proposes nothing', async () => {
       await intake({ token: await ownerToken(), box: WORK_BOX, person: 'Marta Dias' });
       await intake({ token: await mentorToken(), box: HOME_BOX, person: 'Marta Dias' });
-      expect(await queryDatabase("SELECT COUNT(DISTINCT entity_id) AS total FROM entity_names WHERE name = 'Marta Dias'")).toEqual([
-        { total: 1 },
+      expect(await entitiesOf({ work: (entities) => entities.distinctEntityCount({ name: 'Marta Dias' }) })).toBe(1);
+      expect(await entitiesOf({ work: (entities) => entities.boxSlugsOfName({ name: 'Marta Dias' }) })).toEqual([
+        HOME_BOX.slug,
+        WORK_BOX.slug,
       ]);
-      expect(
-        await queryDatabase(
-          "SELECT b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name = 'Marta Dias' ORDER BY b.slug",
-        ),
-      ).toEqual([{ slug: HOME_BOX.slug }, { slug: WORK_BOX.slug }]);
-      expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_merge_candidates')).toEqual([{ total: 0 }]);
+      expect(await entitiesOf({ work: (entities) => entities.mergeCandidateCount() })).toBe(0);
     });
 
     it('a single token in a visible box creates a new person and a single-token merge candidate', async () => {
       await intake({ token: await ownerToken(), box: WORK_BOX, person: 'Ziraldo' });
       await intake({ token: await mentorToken(), box: HOME_BOX, person: 'Ziraldo' });
-      expect(await queryDatabase("SELECT COUNT(DISTINCT entity_id) AS total FROM entity_names WHERE name = 'Ziraldo'")).toEqual([
-        { total: 2 },
-      ]);
-      expect(await queryDatabase('SELECT reason FROM entity_merge_candidates')).toEqual([{ reason: CandidateReason.SingleTokenName }]);
+      expect(await entitiesOf({ work: (entities) => entities.distinctEntityCount({ name: 'Ziraldo' }) })).toBe(2);
+      expect(await entitiesOf({ work: (entities) => entities.mergeCandidateReasons() })).toEqual([CandidateReason.SingleTokenName]);
     });
 
     it('a full name that only a hidden box holds creates a new person and reports no candidate', async () => {
       await intake({ token: await ownerToken(), box: SECRET_WORK_BOX, person: 'Lucia Vidal' });
       await intake({ token: await mentorToken(), box: HOME_BOX, person: 'Lucia Vidal' });
-      expect(await queryDatabase("SELECT COUNT(DISTINCT entity_id) AS total FROM entity_names WHERE name = 'Lucia Vidal'")).toEqual([
-        { total: 2 },
-      ]);
-      expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_merge_candidates')).toEqual([{ total: 0 }]);
+      expect(await entitiesOf({ work: (entities) => entities.distinctEntityCount({ name: 'Lucia Vidal' }) })).toBe(2);
+      expect(await entitiesOf({ work: (entities) => entities.mergeCandidateCount() })).toBe(0);
     });
   });
 
@@ -181,10 +197,10 @@ describe('ambiguous mentions resolve deterministically', () => {
     });
     expect(toolError(response)).toBeNull();
     const { sensitivity, sourceId } = toolContent(response) as { sensitivity: Sensitivity; sourceId: string };
-    const created = await queryDatabase("SELECT entity_id AS id, domain, sensitivity FROM entity_names WHERE name = 'Ana'");
+    const created = await entitiesOf({ work: (entities) => entities.namedEntities({ name: 'Ana' }) });
     expect(created).toEqual([{ id: expect.any(Number), domain: Domain.Ideas, sensitivity }]);
-    const facts = await queryDatabase("SELECT subject_entity_id AS subject FROM facts_unified WHERE predicate = 'suggests'");
-    expect(facts).toEqual([{ subject: created[0]?.id }]);
+    const facts = await entitiesOf({ work: (entities) => entities.factSubjectIds({ predicate: 'suggests' }) });
+    expect(facts).toEqual([created[0]?.id]);
     const searchAs = async ({ role, term }: { role: AgentRole; term: string }): Promise<Row[]> => {
       const { access_token: accessToken } = await obtainToken({ owner: primaryOwner(), role });
       return sourcesOf({ content: toolContent(await callTool({ token: accessToken, name: Tool.Search, args: { terms: [term] } })) });
@@ -202,19 +218,44 @@ describe('ambiguous mentions resolve deterministically', () => {
 
 describe('merge_entities', () => {
   async function seedMergeData(): Promise<void> {
-    await withBrain({
+    await withBrainPorts({
       owner: primaryOwner(),
-      work: (database) =>
-        database.transaction([
-          {
-            sql: "INSERT INTO facts_unified (subject_entity_id, predicate, object_text, valid_from, confidence, origin_model, status, source_id, domain, sensitivity, box_id) VALUES (?, 'likes', 'tea', '2026-01-01', 1, 'test', 'accepted', 'source-rafael-work', 'work', 'personal', (SELECT id FROM boxes WHERE slug = 'work-personal'))",
-            params: [LOW_ID],
+      work: ({ seeding }) =>
+        seeding.seed({
+          seed: {
+            ...EMPTY_SEED,
+            facts: [
+              {
+                id: MERGE_FACT_ID,
+                subjectEntityId: LOW_ID,
+                predicate: 'likes',
+                objectText: 'tea',
+                validFrom: '2026-01-01',
+                validTo: null,
+                supersededBy: null,
+                model: 'test',
+                status: FactStatus.Accepted,
+                sourceId: RAFAEL_WORK_SOURCE_ID,
+                domain: Domain.Work,
+                sensitivity: Sensitivity.Personal,
+                boxId: WORK_BOX_ID,
+              },
+            ],
+            commitments: [
+              {
+                id: MERGE_COMMITMENT_ID,
+                ownerEntityId: LOW_ID,
+                description: 'Call Ana',
+                dueDate: '2099-01-01',
+                status: CommitmentStatus.Open,
+                sourceId: RAFAEL_WORK_SOURCE_ID,
+                domain: Domain.Work,
+                sensitivity: Sensitivity.Personal,
+                boxId: WORK_BOX_ID,
+              },
+            ],
           },
-          {
-            sql: "INSERT INTO commitments_unified (owner_entity_id, description, due_date, status, source_id, domain, sensitivity, box_id) VALUES (?, 'Call Ana', '2099-01-01', 'open', 'source-rafael-work', 'work', 'personal', (SELECT id FROM boxes WHERE slug = 'work-personal'))",
-            params: [LOW_ID],
-          },
-        ]),
+        }),
     });
   }
 
@@ -230,14 +271,13 @@ describe('merge_entities', () => {
       await callTool({ token: await ownerToken(), name: Tool.MergeEntities, args: { fromEntityId: LOW_ID, intoEntityId: HIGH_ID } }),
     );
     expect(merged).toEqual({ fromEntityId: LOW_ID, intoEntityId: HIGH_ID, merged: true });
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities_unified WHERE id = ?', [LOW_ID])).toEqual([{ total: 0 }]);
-    expect(await queryDatabase('SELECT subject_entity_id AS entity FROM facts_unified WHERE predicate = ?', ['likes'])).toEqual([
-      { entity: HIGH_ID },
-    ]);
-    expect(await queryDatabase('SELECT owner_entity_id AS entity FROM commitments_unified WHERE description = ?', ['Call Ana'])).toEqual([
-      { entity: HIGH_ID },
-    ]);
-    const audit = await queryDatabase("SELECT actor, detail FROM audit WHERE action = 'merge_entities'");
+    expect(await entityCountOf({ entityIds: [LOW_ID] })).toBe(0);
+    expect(await entitiesOf({ work: (entities) => entities.factSubjectIds({ predicate: 'likes' }) })).toEqual([HIGH_ID]);
+    expect(await entitiesOf({ work: (entities) => entities.commitmentOwnerIds({ description: 'Call Ana' }) })).toEqual([HIGH_ID]);
+    const audit = await withBrainPorts({
+      owner: primaryOwner(),
+      work: ({ audits }) => audits.auditDetailsOfAction({ action: 'merge_entities' }),
+    });
     expect(audit).toEqual([{ actor: AgentRole.Owner, detail: 'entities merged' }]);
   });
 
@@ -250,7 +290,7 @@ describe('merge_entities', () => {
     expect(toolError(await callTool({ token, name: Tool.MergeEntities, args: { fromEntityId: LOW_ID, intoEntityId: 99999 } }))).toBe(
       'Entity not found',
     );
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities_unified WHERE id = ?', [LOW_ID])).toEqual([{ total: 1 }]);
+    expect(await entityCountOf({ entityIds: [LOW_ID] })).toBe(1);
   });
 
   it('refuses to merge entities of different boxes and changes nothing', async () => {
@@ -262,12 +302,8 @@ describe('merge_entities', () => {
       args: { fromEntityId: LOW_ID, intoEntityId: HIGH_ID },
     });
     expect(toolError(response)).toBe('Entities in different boxes cannot be merged');
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities_unified WHERE id IN (?, ?)', [LOW_ID, HIGH_ID])).toEqual([
-      { total: 2 },
-    ]);
-    expect(await queryDatabase('SELECT subject_entity_id AS entity FROM facts_unified WHERE predicate = ?', ['likes'])).toEqual([
-      { entity: LOW_ID },
-    ]);
+    expect(await entityCountOf({ entityIds: [LOW_ID, HIGH_ID] })).toBe(2);
+    expect(await entitiesOf({ work: (entities) => entities.factSubjectIds({ predicate: 'likes' }) })).toEqual([LOW_ID]);
   });
 
   it('is not offered to another role', async () => {
@@ -275,7 +311,7 @@ describe('merge_entities', () => {
     const token = (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token;
     const response = await callTool({ token, name: Tool.MergeEntities, args: { fromEntityId: LOW_ID, intoEntityId: HIGH_ID } });
     expect(JSON.stringify(response)).toContain('not found');
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities_unified WHERE id = ?', [LOW_ID])).toEqual([{ total: 1 }]);
+    expect(await entityCountOf({ entityIds: [LOW_ID] })).toBe(1);
   });
 });
 
@@ -310,11 +346,11 @@ describe('intake is one transaction with its entities', () => {
     const failures = responses.map((response) => toolError(response)).filter((message) => message !== null);
     expect(failures).toHaveLength(1);
     expect(failures[0]).toMatch(/^Storage error/);
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM sources WHERE title = ?', [BASIC_INTAKE.title])).toEqual([{ total: 1 }]);
-    const people = await queryDatabase("SELECT name FROM entity_names WHERE name IN ('Zeno Alpha', 'Yara Beta')");
+    expect(await entitiesOf({ work: (entities) => entities.sourceCountOfTitle({ title: BASIC_INTAKE.title }) })).toBe(1);
+    const people = await entitiesOf({ work: (entities) => entities.namesIn({ names: ['Zeno Alpha', 'Yara Beta'] }) });
     expect(people).toHaveLength(1);
-    const aliases = await queryDatabase("SELECT COUNT(*) AS total FROM entity_aliases_unified WHERE alias IN ('Zeno Alpha', 'Yara Beta')");
-    expect(aliases).toEqual([{ total: 1 }]);
+    const aliases = await entitiesOf({ work: (entities) => entities.aliasCountIn({ aliases: ['Zeno Alpha', 'Yara Beta'] }) });
+    expect(aliases).toBe(1);
   });
 
   it('two concurrent intakes of one new name in one box create one entity and one name row', async () => {
@@ -337,12 +373,8 @@ describe('intake is one transaction with its entities', () => {
       });
     const responses = await Promise.all([intakeOf('Lia Prado met the team'), intakeOf('Lia Prado sent the report')]);
     expect(responses.map((response) => toolError(response))).toEqual([null, null]);
-    expect(await queryDatabase("SELECT COUNT(*) AS total FROM entity_names WHERE name = 'Lia Prado'")).toEqual([{ total: 1 }]);
-    expect(
-      await queryDatabase(
-        "SELECT COUNT(*) AS total FROM entities_unified WHERE id IN (SELECT entity_id FROM entity_names WHERE name = 'Lia Prado')",
-      ),
-    ).toEqual([{ total: 1 }]);
+    expect(await nameCountOf({ name: 'Lia Prado' })).toBe(1);
+    expect(await entitiesOf({ work: (entities) => entities.entityCountOfName({ name: 'Lia Prado' }) })).toBe(1);
   });
 
   it('a storage failure through the real tool path shows only the generic message when the cause is hidden', async () => {
@@ -381,14 +413,10 @@ describe('forget erases the entities its intake created', () => {
   it('deletes the aliases and the entity nothing else references', async () => {
     const token = await ownerToken();
     const sourceId = await remember({ token, text: 'Maria Lopes moved to Recife', person: 'Maria Lopes' });
-    expect(await queryDatabase('SELECT origin_source_id AS origin FROM entity_names WHERE name = ?', ['Maria Lopes'])).toEqual([
-      { origin: sourceId },
-    ]);
+    expect(await entitiesOf({ work: (entities) => entities.originSourceIdsOfName({ name: 'Maria Lopes' }) })).toEqual([sourceId]);
     await callTool({ token, name: Tool.Forget, args: { sourceId } });
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_names WHERE name = ?', ['Maria Lopes'])).toEqual([{ total: 0 }]);
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_aliases_unified WHERE origin_source_id = ?', [sourceId])).toEqual([
-      { total: 0 },
-    ]);
+    expect(await nameCountOf({ name: 'Maria Lopes' })).toBe(0);
+    expect(await aliasCountOfOrigin({ sourceId })).toBe(0);
     const response = await callTool({ token, name: Tool.Person, args: { name: 'Maria Lopes' } });
     expect(toolError(response)).toBe('Entity not found');
   });
@@ -398,23 +426,13 @@ describe('forget erases the entities its intake created', () => {
     const first = await remember({ token, text: 'Maria Lopes moved to Recife', person: 'Maria Lopes' });
     const second = await remember({ token, text: 'Mari still lives in Recife', person: 'Maria Lopes' });
     await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_names WHERE name = ?', ['Maria Lopes'])).toEqual([{ total: 1 }]);
+    expect(await nameCountOf({ name: 'Maria Lopes' })).toBe(1);
     await callTool({ token, name: Tool.Forget, args: { sourceId: second } });
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_names WHERE name = ?', ['Maria Lopes'])).toEqual([{ total: 0 }]);
+    expect(await nameCountOf({ name: 'Maria Lopes' })).toBe(0);
   });
 
   async function addAlias({ alias, sourceId }: { alias: string; sourceId: string }): Promise<void> {
-    await withBrain({
-      owner: primaryOwner(),
-      work: (database) =>
-        database.transaction([
-          {
-            sql: `INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
-              SELECT ?, ?, entity_id, domain, sensitivity, box_id, ? FROM entity_names WHERE name = 'Maria Lopes'`,
-            params: [alias.toLowerCase(), alias, sourceId],
-          },
-        ]),
-    });
+    await entitiesOf({ work: (entities) => entities.addAliasOfNamedEntity({ name: 'Maria Lopes', alias, sourceId }) });
   }
 
   async function sharedEntity(): Promise<{ token: string; first: string; second: string }> {
@@ -433,26 +451,22 @@ describe('forget erases the entities its intake created', () => {
       args: { ...BASIC_INTAKE, text: 'Maria Lopes called from Olinda', ...HOME_SCOPE, classification: classification('Maria Lopes') },
     });
     expect(toolContent(again)).toMatchObject({ alreadyRegistered: false });
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_names WHERE name = ?', ['Maria Lopes'])).toEqual([{ total: 1 }]);
-    expect(
-      await queryDatabase("SELECT COUNT(*) AS total FROM facts_unified WHERE predicate = 'lives_in' AND source_id <> ?", [first]),
-    ).toEqual([{ total: 2 }]);
+    expect(await nameCountOf({ name: 'Maria Lopes' })).toBe(1);
+    expect(await entitiesOf({ work: (entities) => entities.factCountOutsideSource({ predicate: 'lives_in', sourceId: first }) })).toBe(2);
   });
 
   it('matches a surviving entity by its normalized canonical name', async () => {
     const { token, first } = await sharedEntity();
     await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
     await remember({ token, text: 'MARIA LOPES visited Olinda', person: 'MÁRIA LOPES' });
-    expect(await queryDatabase("SELECT COUNT(*) AS total FROM entity_names WHERE name LIKE 'M%RIA LOPES'")).toEqual([{ total: 1 }]);
+    expect(await entitiesOf({ work: (entities) => entities.namesLike({ pattern: 'M%RIA LOPES' }) })).toHaveLength(1);
   });
 
   it('deletes every alias of the forgotten source even when the entity is still referenced', async () => {
     const { token, first } = await sharedEntity();
     await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_aliases_unified WHERE origin_source_id = ?', [first])).toEqual([
-      { total: 0 },
-    ]);
-    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_names WHERE name = ?', ['Maria Lopes'])).toEqual([{ total: 1 }]);
+    expect(await aliasCountOfOrigin({ sourceId: first })).toBe(0);
+    expect(await nameCountOf({ name: 'Maria Lopes' })).toBe(1);
   });
 
   it('renames a still referenced entity to the oldest surviving alias of another source', async () => {
@@ -460,13 +474,13 @@ describe('forget erases the entities its intake created', () => {
     await addAlias({ alias: 'Maria Beta', sourceId: second });
     await addAlias({ alias: 'Maria Gama', sourceId: second });
     await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
-    expect(await queryDatabase("SELECT name FROM entity_names WHERE name LIKE 'Maria%'")).toEqual([{ name: 'Maria Beta' }]);
+    expect(await entitiesOf({ work: (entities) => entities.namesLike({ pattern: 'Maria%' }) })).toEqual(['Maria Beta']);
   });
 
   it('keeps the canonical name of a still referenced entity that has no surviving alias', async () => {
     const { token, first } = await sharedEntity();
     await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
-    expect(await queryDatabase("SELECT name FROM entity_names WHERE name LIKE 'Maria%'")).toEqual([{ name: 'Maria Lopes' }]);
+    expect(await entitiesOf({ work: (entities) => entities.namesLike({ pattern: 'Maria%' }) })).toEqual(['Maria Lopes']);
   });
 
   it('deletes an unreferenced entity together with the aliases other sources gave it', async () => {
@@ -474,7 +488,7 @@ describe('forget erases the entities its intake created', () => {
     const sourceId = await remember({ token, text: 'Maria Lopes moved to Recife', person: 'Maria Lopes' });
     await addAlias({ alias: 'Maria Beta', sourceId: 'source-rafael-work' });
     await callTool({ token, name: Tool.Forget, args: { sourceId } });
-    expect(await queryDatabase("SELECT COUNT(*) AS total FROM entity_names WHERE name LIKE 'Maria%'")).toEqual([{ total: 0 }]);
-    expect(await queryDatabase("SELECT COUNT(*) AS total FROM entity_aliases_unified WHERE alias LIKE 'Maria%'")).toEqual([{ total: 0 }]);
+    expect(await entitiesOf({ work: (entities) => entities.namesLike({ pattern: 'Maria%' }) })).toEqual([]);
+    expect(await entitiesOf({ work: (entities) => entities.aliasCountLike({ pattern: 'Maria%' }) })).toBe(0);
   });
 });

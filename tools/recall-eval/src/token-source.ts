@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import { MILLISECONDS_PER_SECOND } from '@akasha/client';
-import { oauthClientOf } from '@akasha/client';
 import { AuthenticationExpiredError, type Fetcher } from '@akasha/client';
-import { REFRESH_MARGIN_MILLISECONDS, type FileSystem } from '@akasha/core';
+import { REFRESH_MARGIN_MILLISECONDS, type FileSystem, type OAuthClientPort } from '@akasha/core';
 import { readJsonFile, prettyJsonOf, writePrivateFile } from './json-files';
 import type { TokenSource } from './types/token-source.types';
 
@@ -21,12 +20,14 @@ export function fileTokenSource({
   fileSystem,
   path,
   origin,
+  oauthClient,
   fetcher,
   clock,
 }: {
   fileSystem: FileSystem;
   path: string;
   origin: string;
+  oauthClient: OAuthClientPort;
   fetcher: Fetcher;
   clock: () => number;
 }): TokenSource {
@@ -36,7 +37,7 @@ export function fileTokenSource({
 
   async function rotate(): Promise<string> {
     const stored = await readJsonFile({ fileSystem, path, schema: sessionFileSchema });
-    const issued = await oauthClientOf().refreshTokens({ origin, clientId: stored.clientId, refreshToken: stored.refresh_token, fetcher });
+    const issued = await oauthClient.refreshTokens({ origin, clientId: stored.clientId, refreshToken: stored.refresh_token, fetcher });
     await writePrivateFile({
       fileSystem,
       path,

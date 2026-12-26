@@ -54,6 +54,7 @@ export enum Rule {
   TypeFile = 'type-file',
   LocalTypeFile = 'local-type-file',
   HttpStatusConstant = 'http-status-constant',
+  DuplicateTypeName = 'duplicate-type-name',
   AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
   Locale = 'locale',
@@ -283,6 +284,7 @@ const STORE_PACKAGE = '@akasha/store-sqlite';
 const STORE_IMPORT_PATTERN = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'@akasha\/store-sqlite';/g;
 const STATEMENT_NAME_PATTERN = /Statements?$/;
 const TYPE_KEYWORD_PATTERN = /^type\s+/;
+const TYPE_STATEMENT_PATTERN = /^import\s+type\s/;
 
 function packageDirOf({ file }: { file: string }): string {
   const [root, name] = file.split('/');
@@ -386,7 +388,8 @@ function isAllowedDeepImport({
 }): boolean {
   const subpath = workspaceSubpathOf({ specifier });
   if (subpath === TEST_SUPPORT_SUBPATH) return TEST_PATTERN.test(file);
-  return subpath === ADAPTERS_SUBPATH && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
+  const isAdaptersSubpath = subpath === ADAPTERS_SUBPATH || subpath.startsWith(`${ADAPTERS_SUBPATH}/`);
+  return isAdaptersSubpath && (ADAPTERS_IN_PATH_PATTERN.test(file) || compositionRoots.includes(file));
 }
 
 const SCRIPT_RUNNER_TARGET_PATTERN = /(?:tsx|esbuild|bun build)\s+(\S+\.ts)(?=\s|$)/g;
@@ -605,11 +608,15 @@ export function statementImportViolationsOf({ file, text }: { file: string; text
   return [...text.matchAll(STORE_IMPORT_PATTERN)].flatMap((match) => {
     const body = match[1];
     if (body === undefined) throw new Error('STORE_IMPORT_PATTERN must capture the import list');
+    const isTypeStatement = TYPE_STATEMENT_PATTERN.test(match[0]);
     return body
       .split(',')
-      .map((part) => part.trim().replace(TYPE_KEYWORD_PATTERN, ''))
-      .filter((name) => STATEMENT_NAME_PATTERN.test(name))
-      .map((name) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` }));
+      .map((part) => ({
+        name: part.trim().replace(TYPE_KEYWORD_PATTERN, ''),
+        isTypeName: isTypeStatement || TYPE_KEYWORD_PATTERN.test(part.trim()),
+      }))
+      .filter(({ name, isTypeName }) => STATEMENT_NAME_PATTERN.test(name) && !(isTypeName && ADAPTERS_FOLDER_PATTERN.test(file)))
+      .map(({ name }) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` }));
   });
 }
 
@@ -1302,12 +1309,14 @@ export function adapterFileViolationsOf({
   adapterDirectories = [],
   constantNames = [],
   siblingHelperNames = [],
+  packageEntries = [],
 }: {
   file: string;
   text: string;
   adapterDirectories?: string[];
   constantNames?: string[];
   siblingHelperNames?: string[];
+  packageEntries?: string[];
 }): Violation[] {
   if (file.startsWith(`${CORE_DIRECTORY}/`)) {
     return ADAPTER_FILE_PATTERN.test(file) ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_CORE_NAME_DETAIL }] : [];
@@ -1322,7 +1331,9 @@ export function adapterFileViolationsOf({
   const hasRuntimeExport = statements
     .filter((statement) => isExportedValueStatement({ statement }) && !isNamedIn({ statement, names: siblingHelperNames }))
     .some((statement) => !isConstantStatement({ statement, constantNames: knownConstantNames }));
-  const exportViolations: Violation[] = hasRuntimeExport ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }] : [];
+  const isPackageEntryReExport = packageEntries.includes(file) && isReExportOnly({ file, text });
+  const exportViolations: Violation[] =
+    hasRuntimeExport && !isPackageEntryReExport ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }] : [];
   return [...placementViolations, ...exportViolations];
 }
 
@@ -1830,8 +1841,10 @@ function isWiringClass({ declaration, sourceFile }: { declaration: ts.ClassDecla
 }
 
 const ADAPTER_IMPORT_PREFIX = '.';
+const PACKAGE_ADAPTERS_SUBPATH_PATTERN = /^@[^/]+\/[^/]+\/adapters(\/[^/]+)?$/;
 
 function isAdapterFolderPath({ file, specifier }: { file: string; specifier: string }): boolean {
+  if (PACKAGE_ADAPTERS_SUBPATH_PATTERN.test(specifier)) return true;
   return specifier.startsWith(ADAPTER_IMPORT_PREFIX) && ADAPTERS_IN_PATH_PATTERN.test(posix.join(posix.dirname(file), specifier));
 }
 
@@ -2268,6 +2281,35 @@ function isTypeOwnerFile({ file }: { file: string }): boolean {
   return file.endsWith(TYPES_FILE_SUFFIX) || file.endsWith(PORT_FILE_SUFFIX) || file.endsWith(DECLARATION_FILE_SUFFIX);
 }
 
+const DUPLICATE_TYPE_NAME_DETAIL = 'type name also exported from another file of the same package; keep one declaration and import it';
+
+function typeNameKeyOf({ file, name }: { file: string; name: string }): string {
+  return `${packageDirOf({ file })}:${name}`;
+}
+
+export function duplicatedTypeNameKeysOf({ sources }: { sources: { file: string; text: string }[] }): string[] {
+  const declarations = sources.flatMap(({ file, text }) =>
+    namesMatchedBy({ text, pattern: EXPORTED_TYPE_NAME_PATTERN }).map((name) => ({ file, key: typeNameKeyOf({ file, name }) })),
+  );
+  return declarations
+    .filter(({ file, key }) => declarations.some((other) => other.key === key && other.file !== file))
+    .map(({ key }) => key);
+}
+
+export function duplicateTypeNameViolationsOf({
+  file,
+  text,
+  duplicatedKeys,
+}: {
+  file: string;
+  text: string;
+  duplicatedKeys: string[];
+}): Violation[] {
+  return namesMatchedBy({ text, pattern: EXPORTED_TYPE_NAME_PATTERN })
+    .filter((name) => duplicatedKeys.includes(typeNameKeyOf({ file, name })))
+    .map(() => ({ file, rule: Rule.DuplicateTypeName, detail: DUPLICATE_TYPE_NAME_DETAIL }));
+}
+
 const RECORD_TYPE_NAME = 'Record';
 const LOCAL_TYPE_DETAIL = 'data type declared outside a types folder; move it to a types file';
 
@@ -2534,6 +2576,7 @@ export function checkRepository({ root }: { root: string }): Report {
     text: readFileSync(join(root, file), 'utf8'),
   }));
   const portNames = portNamesOf({ sources });
+  const duplicatedTypeKeys = duplicatedTypeNameKeysOf({ sources: sources.filter(({ file }) => SOURCE_PATTERN.test(file)) });
   const domainPortNames = domainPortNamesOf({ sources });
   const portTypeNames = sources.filter(({ file }) => file.startsWith('libs/')).flatMap(({ text }) => exportedTypeNamesOf({ text }));
   const systemNames = portSystemNamesOf({ sources });
@@ -2576,6 +2619,7 @@ export function checkRepository({ root }: { root: string }): Report {
           packageDirs,
           runtimeAllowed,
           portNames,
+          duplicatedTypeKeys,
           systemNames,
           adapterDirectories,
           domainPortNames,
@@ -2618,6 +2662,7 @@ function typeScriptViolationsOf({
   packageDirs,
   runtimeAllowed,
   portNames,
+  duplicatedTypeKeys,
   systemNames,
   adapterDirectories,
   domainPortNames,
@@ -2633,6 +2678,7 @@ function typeScriptViolationsOf({
   packageDirs: Record<string, string>;
   runtimeAllowed: string[];
   portNames: string[];
+  duplicatedTypeKeys: string[];
   systemNames: string[];
   adapterDirectories: string[];
   domainPortNames: string[];
@@ -2659,7 +2705,7 @@ function typeScriptViolationsOf({
     ...cloudflareImportViolationsOf({ file, text }),
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories, compositionRoots }),
     ...adapterImportDirectionViolationsOf({ file, text, compositionRoots }),
-    ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames, siblingHelperNames }),
+    ...adapterFileViolationsOf({ file, text, adapterDirectories, constantNames, siblingHelperNames, packageEntries }),
     ...adapterPortViolationsOf({ file, text, domainPortNames, adapterDirectories, siblingHelperNames }),
     ...adapterPlacementViolationsOf({ file }),
     ...vendorNameViolationsOf({ file, text, compositionRoots }),
@@ -2677,6 +2723,7 @@ function typeScriptViolationsOf({
     ...typeFileViolationsOf({ file, text }),
     ...localTypeFileViolationsOf({ file, text }),
     ...httpStatusConstantViolationsOf({ file, text }),
+    ...duplicateTypeNameViolationsOf({ file, text, duplicatedKeys: duplicatedTypeKeys }),
     ...localeViolationsOf({ file, text }),
     ...statementImportViolationsOf({ file, text }),
     ...userTextViolationsOf({ file, text }),
