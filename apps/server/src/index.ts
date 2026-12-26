@@ -44,7 +44,7 @@ import { serverEnvironmentOf } from './adapters/environment';
 import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
 import { mediaBlobStoreOf } from './adapters/media-blob-store';
 import { mcpRequestHandlerOf } from './adapters/mcp/handler';
-import { chunkEdgeModelsOf, clientEdgePromptFactoryOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
+import { chunkEdgeModelsOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 import { serverRecordDigest } from './adapters/record-digest';
 import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
@@ -83,12 +83,14 @@ import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapte
 import { withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
-import { extractorOf } from './adapters/extractor-adapter';
+import { mediaAiOf } from './adapters/extractor-adapter';
+import { extractorOf, providerBudgetOf } from './media-text-extractor';
 import { htmlTextPortOf } from './adapters/html-text-adapter';
-import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { MEDIA_VISION_PROMPT, clientEdgeExtractionPromptOf, handoffAttachmentKeyOf, preparationInstanceNameOf } from '@akasha/core';
 import { SQL_ERROR_CAUSE_ENABLED_VALUE } from './constants';
 
-export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
+export { plainTextExtractor, extractorOf, providerBudgetOf } from './media-text-extractor';
+export { mediaAiOf } from './adapters/extractor-adapter';
 export { htmlTextPortOf } from './adapters/html-text-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
 export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
@@ -96,7 +98,7 @@ export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
   const configuration = serverEnvironmentOf({ env }).configuration();
   return {
-    stores: serverStoresOf({ env }),
+    stores: serverStoresOf({ env, instanceNameOf: preparationInstanceNameOf }),
     grants: grantStoreOf({ namespace: env.OAUTH_KV }),
     limiters: {
       authorize: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }),
@@ -203,17 +205,17 @@ export function brainDependenciesOf({
     stopwatch: systemStopwatch(),
     mediaAlarm: {
       extractor: extractorOf({
-        ai: env.AI,
-        pause: systemPause,
+        ai: mediaAiOf({ ai: env.AI, budget: providerBudgetOf({ pause: systemPause }) }),
+        htmlText: htmlTextPortOf(),
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
         visionPrompt: MEDIA_VISION_PROMPT,
       }),
       htmlText: htmlTextPortOf(),
-      port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),
+      port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER, instanceNameOf: preparationInstanceNameOf }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeJobIdentity: edgeExtractionIdentityOf(),
-    clientEdgePromptOf: clientEdgePromptFactoryOf(),
+    clientEdgePromptOf: clientEdgeExtractionPromptOf,
     edgeDailySpendCapUsd: environment.edgeDailySpendCapUsd(),
     edgeTotalSpendCapUsd: environment.edgeTotalSpendCapUsd(),
     chunkEdgeModels: chunkEdgeModelsOf({ env }),
@@ -228,7 +230,8 @@ export function brainDependenciesOf({
     ownerIgnoredChunkKinds,
     storeOwnerIgnoredChunkKinds: ownerSettingsWriter.storeIgnoredChunkKinds,
     mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ env, ownerId }),
-    handoffAttachmentBlobStoreOf: ({ ownerId }) => handoffAttachmentBlobStoreOf({ env, ownerId }),
+    handoffAttachmentBlobStoreOf: ({ ownerId }) =>
+      handoffAttachmentBlobStoreOf({ env, keyOf: ({ handoffId, sha256 }) => handoffAttachmentKeyOf({ ownerId, handoffId, sha256 }) }),
     mcpRequestHandlerOf,
   };
 }
