@@ -3,6 +3,7 @@ import {
   REQUEST_TIMEOUT_MILLISECONDS,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
   providerFetcherOf,
+  RATE_LIMIT_BACKOFF,
   type Fetcher,
   oauthClientOf,
 } from '@akasha/client';
@@ -401,6 +402,7 @@ describe('session attempts log and lost responses', () => {
       origin: ORIGIN,
       keychain,
       fetcher: providerFetcherOf({
+        backoff: RATE_LIMIT_BACKOFF,
         clock: systemClock.now,
         jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
@@ -422,6 +424,7 @@ describe('session attempts log and lost responses', () => {
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: providerFetcherOf({
+        backoff: RATE_LIMIT_BACKOFF,
         clock: systemClock.now,
         jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
