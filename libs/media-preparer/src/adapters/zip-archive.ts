@@ -1,4 +1,5 @@
 import { crc32, inflateRawSync } from 'node:zlib';
+import { ArchiveSkipReason } from '../constants';
 import type { ArchiveLimits, ArchiveReading } from '../types/zip-archive.types';
 import type { CentralRecord } from '../types/zip-archive.types';
 
@@ -19,14 +20,6 @@ const PARENT_SEGMENT = '..';
 const SEPARATOR = '/';
 const BACKSLASH = '\\';
 const WINDOWS_DRIVE_PATTERN = /^[A-Za-z]:/u;
-
-export enum ArchiveSkipReason {
-  UnsafePath = 'unsafe_path',
-  Symlink = 'symlink',
-  UnsupportedMethod = 'unsupported_method',
-  CorruptEntry = 'corrupt_entry',
-  UnsupportedType = 'unsupported_type',
-}
 
 export class ArchiveRejectedError extends Error {}
 

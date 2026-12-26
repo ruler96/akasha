@@ -2,6 +2,7 @@ import type { Clock, OAuthProviderPort, RecordDigestPort } from '@akasha/core';
 import { instantBefore, instantOf } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
+import { refreshTokenIdsOf } from './grant-tokens';
 import { GrantStoreError, revokeGrantWithBoxes } from './grants';
 import { type GrantStore } from './types/grants.types';
 import { issuedTokenPartsOf } from './issued-token';
@@ -38,7 +39,7 @@ async function presentedTokenOf({ request, digest }: { request: Request; digest:
 }
 
 async function isIssuedToken({ grants, presented }: { grants: GrantStore; presented: PresentedToken }): Promise<boolean> {
-  const grant = await grants.refreshTokenIdsOf({ ownerId: presented.ownerId, grantId: presented.grantId });
+  const grant = await refreshTokenIdsOf({ grants, ownerId: presented.ownerId, grantId: presented.grantId });
   if (grant === null) return false;
   return grant.refreshTokenId === presented.tokenHash || grant.previousRefreshTokenId === presented.tokenHash;
 }

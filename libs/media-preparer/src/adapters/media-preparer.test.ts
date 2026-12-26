@@ -10,23 +10,25 @@ import { GIF_MAX_FRAMES } from '../constants';
 import type { CommandOutcome, CommandRunner } from '@akasha/core';
 import {
   IMAGE_STEPS,
-  LOCAL_PROTOCOL_FLAGS,
   PDF_BATCH_PAGES,
   PDF_FIRST_PAGE,
   PDF_PAGE_BREAK,
   PDF_RENDERED_PAGE_NUMBER_PATTERN,
-  PDF_RENDER_DPI,
   PDF_SCANNED_PAGE_NAME_PREFIX,
   PDF_TEXT_PART_NAME_PREFIX,
+} from '../constants';
+import {
+  LOCAL_PROTOCOL_FLAGS,
+  PDF_RENDER_DPI,
   SPEECH_CHUNK_SECONDS,
   STREAM_PROBE_ENTRY,
   VIDEO_DURATION_PROBE_ENTRY,
   VIDEO_STREAM_SELECTOR,
-} from '../constants';
+} from './media-toolbox-constants';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
 const MIDDLE_CHANNEL_MIN = 150;
 import { KEYFRAME_INTERVAL_SECONDS, KEYFRAME_MAX_COUNT, keyframeTimesOf } from '@akasha/core';
-import { createMediaPreparation, createMediaPreparer } from './media-preparer';
+import { createMediaPreparation, createMediaPreparer } from '../../test/adapters/preparation-fixtures';
 import type { MediaPreparer } from '../media-preparer-port';
 import { MediaTool, MissingToolError } from './media-tool';
 import { MediaToolFailedError } from '../media-preparer-port';

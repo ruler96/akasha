@@ -1,5 +1,3 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Tool } from '@akasha/core';
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
@@ -7,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeMcp, FAKE_CLIENT_IDENTIFIER, FAKE_ORIGIN } from './fake-mcp';
 import { createGateway } from './gateway';
 import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
+import { workspaceOf } from '../test/workspace';
 import { SOURCES } from './fixtures';
 import { fileTokenSource, staticTokenSource } from './token-source';
 import { recallOauthPortsOf } from './recall-wiring';
 
-const PERMISSION_MASK = 0o777;
 const PRIVATE_FILE_MODE = 0o600;
 const { oauthClient } = recallOauthPortsOf();
 
@@ -19,20 +17,21 @@ let workspace: string;
 let sessionPath: string;
 
 beforeEach(async () => {
-  workspace = await mkdtemp(join(tmpdir(), 'recall-eval-'));
+  workspace = await workspaceFiles.create();
   sessionPath = join(workspace, 'session.json');
-  await writeFile(
-    sessionPath,
-    JSON.stringify({ access_token: 'old', refresh_token: 'refresh-0', clientId: FAKE_CLIENT_IDENTIFIER, extra: 'kept' }),
-    { mode: 0o644 },
-  );
+  await workspaceFiles.write({
+    path: sessionPath,
+    text: JSON.stringify({ access_token: 'old', refresh_token: 'refresh-0', clientId: FAKE_CLIENT_IDENTIFIER, extra: 'kept' }),
+    mode: 0o644,
+  });
 });
 
 afterEach(async () => {
-  await rm(workspace, { recursive: true, force: true });
+  await workspaceFiles.remove({ path: workspace });
 });
 
 const fileSystem = nodeFileSystemOf();
+const workspaceFiles = workspaceOf({ fileSystem });
 
 describe('token sources', () => {
   it('rotates the refresh token into a private file and keeps the other fields', async () => {
@@ -46,9 +45,9 @@ describe('token sources', () => {
       clock: Date.now,
     });
     expect(await source.token()).toBe('access-1');
-    const stored = JSON.parse(await readFile(sessionPath, 'utf8'));
+    const stored = JSON.parse(await workspaceFiles.read({ path: sessionPath }));
     expect(stored).toEqual({ access_token: 'access-1', refresh_token: 'refresh-1', clientId: FAKE_CLIENT_IDENTIFIER, extra: 'kept' });
-    expect((await stat(sessionPath)).mode & PERMISSION_MASK).toBe(PRIVATE_FILE_MODE);
+    expect(await workspaceFiles.permissionsOf({ path: sessionPath })).toBe(PRIVATE_FILE_MODE);
   });
 
   it('refreshes once for concurrent callers and reuses a fresh token', async () => {
@@ -81,7 +80,7 @@ describe('token sources', () => {
     await source.token();
     now += 3600 * 1000;
     expect(await source.token()).toBe('access-2');
-    expect(JSON.parse(await readFile(sessionPath, 'utf8')).refresh_token).toBe('refresh-2');
+    expect(JSON.parse(await workspaceFiles.read({ path: sessionPath })).refresh_token).toBe('refresh-2');
   });
 
   it('retries a call once with a renewed token when the server answers 401', async () => {

@@ -1,6 +1,12 @@
 import type { ListenerLifetime, PortBinding } from '../loopback-listener';
 
-export type LoopbackRequest = { url: URL; headerOf: (name: string) => string | null; text: string };
+export type LoopbackRequest = {
+  method: string;
+  url: URL;
+  headerOf: (name: string) => string | null;
+  text: string;
+  bytes: Uint8Array;
+};
 
 export type LoopbackReply = { status: number; text: string };
 
