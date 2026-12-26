@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind, type CommandRunner } from '@akasha/core';
 import { invoke, MediaTool } from './media-tool';
-import { MediaToolFailedError } from '../media-preparer-port';
+import { MediaToolFailedError, MediaToolStoppedError } from '../media-preparer-port';
 
 const INPUT_PATH = '/work/Meeting notes final.mp4';
 const FAILED_STATUS = 1;
@@ -17,5 +17,21 @@ describe('the failure reason of a media tool', () => {
     await expect(attempt).rejects.toThrow(MediaToolFailedError);
     await expect(attempt).rejects.not.toThrow('notes');
     await expect(attempt).rejects.not.toThrow('final.mp4');
+  });
+});
+
+describe('a media tool stopped before it finished', () => {
+  it('throws the stopped error carrying the tool and the reason the core words', async () => {
+    const run: CommandRunner = async () => ({ kind: CommandOutcomeKind.TimedOut });
+    const error = await invoke({ run, tool: MediaTool.Ffprobe, label: 'original', args: [] }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MediaToolStoppedError);
+    expect(error).toMatchObject({ tool: MediaTool.Ffprobe, reason: 'timed out' });
+  });
+
+  it('words the stop by signal and by abort', () => {
+    const killed = new MediaToolStoppedError({ tool: 'x', label: 'l', outcome: { kind: CommandOutcomeKind.Killed, signal: 'SIGKILL' } });
+    const aborted = new MediaToolStoppedError({ tool: 'x', label: 'l', outcome: { kind: CommandOutcomeKind.Aborted } });
+    expect(killed.reason).toBe('was stopped by SIGKILL');
+    expect(aborted.reason).toBe('was aborted');
   });
 });

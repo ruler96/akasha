@@ -3,7 +3,7 @@ import { BATCH_REQUEST_TIMEOUT_MILLISECONDS, REQUEST_TIMEOUT_MILLISECONDS, type 
 import { cliOauthPortsOf } from './cli-wiring';
 import { timedProviderFetcherOf } from '../test/timed-provider-fetcher';
 import { SESSION_LOCK_STALE_MILLISECONDS, systemClock, Tool } from '@akasha/core';
-import { cliBrainPortsOf } from './cli-wiring';
+import { cliBrainPortsOf } from '../test/adapters/cli-brain-ports';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { oauthClient } = cliOauthPortsOf();

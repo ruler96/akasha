@@ -31,6 +31,6 @@ export type MediaPreparationActivity = StateRule<'mediaPreparationActivity'> & {
   steps: MediaPreparationStep[];
 };
 
-export type UngroundedClientJobPolicy = StateRule<'ungroundedClientJobPolicy'> & { rejectionReason: EdgeRejectionReason };
+export type UngroundedClientJobPolicy = StateRule<'ungroundedClientJobPolicy'> & { rejectionReason: EdgeRejectionReason; costUsd: number };
 
 export type VisibleOriginPolicy = StateRule<'visibleOrigin'> & { ignoredKinds: ChunkKind[]; hidesInjectionSignalled: boolean };

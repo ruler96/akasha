@@ -1,8 +1,9 @@
+import { SymlinkPolicy } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
 import { PreparationStatus } from '../src/constants';
 import { clockOf, environmentOf, httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { execFile } from 'node:child_process';
-import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import {
@@ -31,6 +32,7 @@ const clock = clockOf();
 const httpFetch = httpFetchOf();
 const environment = environmentOf();
 const pause = pauseOf();
+const fileSystem = nodeFileSystemOf();
 const execute = promisify(execFile);
 
 type Expectation = (renditions: ReportedRendition[]) => string[];
@@ -114,17 +116,19 @@ async function readMemoryMebibytes(name: string): Promise<number> {
 }
 
 async function upload({ url, path, mime, size }: { url: string; path: string; mime: string; size: number }): Promise<void> {
-  const handle = await open(path, 'r');
-  try {
-    const offsets = Array.from({ length: Math.ceil(size / PART_BYTES) }, (_, index) => index * PART_BYTES);
-    for (const offset of offsets) {
-      const buffer = Buffer.alloc(Math.min(PART_BYTES, size - offset));
-      await handle.read(buffer, 0, buffer.length, offset);
-      const response = await httpFetch(`${url}/input?offset=${offset}&mime=${encodeURIComponent(mime)}`, { method: 'PUT', body: buffer });
-      if (!response.ok) throw new Error(`upload failed at ${offset}: ${response.status}`);
-    }
-  } finally {
-    await handle.close();
+  const offsets = Array.from({ length: Math.ceil(size / PART_BYTES) }, (_, index) => index * PART_BYTES);
+  for (const offset of offsets) {
+    const part = await fileSystem.readRange({
+      path,
+      offset,
+      length: Math.min(PART_BYTES, size - offset),
+      symlinkPolicy: SymlinkPolicy.Follow,
+    });
+    const response = await httpFetch(`${url}/input?offset=${offset}&mime=${encodeURIComponent(mime)}`, {
+      method: 'PUT',
+      body: Buffer.from(part),
+    });
+    if (!response.ok) throw new Error(`upload failed at ${offset}: ${response.status}`);
   }
 }
 
@@ -192,7 +196,9 @@ function describeMeasurement({ file, wallSeconds, peakMemoryMebibytes, rendition
 export async function runMeasurements(): Promise<void> {
   const [directory, ...flags] = process.argv.slice(2);
   if (directory === undefined) throw new Error('usage: run.ts <fixture directory> [--only <file>] [--stress]');
-  const manifest = JSON.parse(await readFile(join(directory, MANIFEST_FILE_NAME), 'utf8')) as ManifestEntry[];
+  const manifest = JSON.parse(
+    await fileSystem.readText({ path: join(directory, MANIFEST_FILE_NAME), symlinkPolicy: SymlinkPolicy.Follow }),
+  ) as ManifestEntry[];
   await buildImage();
   const onlyIndex = flags.indexOf(FILTER_FLAG);
   const only = onlyIndex === -1 ? null : flags[onlyIndex + 1];

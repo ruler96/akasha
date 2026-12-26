@@ -1,12 +1,10 @@
-import { DeadlineExceededError, QuotaExhaustedError, TransientExtractionError, VisionTruncatedError } from '@akasha/core';
+import { VisionTruncatedError } from '@akasha/core';
 import {
   MEDIA_BASE64_CHUNK_BYTES,
   MEDIA_AI_NOT_CONFIGURED_MESSAGE,
   MEDIA_CONVERSION_FAILED_MESSAGE,
   MEDIA_MALFORMED_ANSWER_MESSAGE,
-  MEDIA_QUOTA_EXHAUSTED_PATTERN,
   MEDIA_DATA_URL_PREFIX,
-  MEDIA_TRANSIENT_ERROR_PATTERN,
   MEDIA_VISION_MAX_COMPLETION_TOKENS,
   MEDIA_VISION_THINKING_ENABLED,
   MEDIA_VISION_TRUNCATED_MESSAGE,
@@ -31,14 +29,6 @@ function parsedAnswerOf<Schema extends z.ZodType>({ answer, schema }: { answer: 
   return parsed.data;
 }
 
-function classifyAiError({ error }: { error: unknown }): Error {
-  const message = error instanceof Error ? error.message : String(error);
-  if (error instanceof DeadlineExceededError) return new TransientExtractionError(message);
-  if (MEDIA_QUOTA_EXHAUSTED_PATTERN.test(message)) return new QuotaExhaustedError(message);
-  if (MEDIA_TRANSIENT_ERROR_PATTERN.test(message)) return new TransientExtractionError(message);
-  return error instanceof Error ? error : new Error(message);
-}
-
 function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
   const view = new Uint8Array(bytes);
   const chunkCount = Math.ceil(view.length / MEDIA_BASE64_CHUNK_BYTES);
@@ -55,9 +45,7 @@ export function mediaAiOf({ ai, budget }: { ai: Ai | undefined; budget: Provider
   }
 
   function guarded<Value>({ work }: { work: Promise<Value> }): Promise<Value> {
-    return budget({ work }).catch((error: unknown) => {
-      throw classifyAiError({ error });
-    });
+    return budget({ work });
   }
 
   return {

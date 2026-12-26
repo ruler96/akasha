@@ -43,7 +43,7 @@ export type AccountCapabilityPort = {
   setIgnoredChunkKinds: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => Promise<void>;
   listPasskeys: () => Promise<PasskeyListing[]>;
   listPasskeyCredentialIds: () => Promise<string[]>;
-  deletePasskey: ({ credentialId, passkeyCount }: { credentialId: string; passkeyCount: number }) => Promise<boolean>;
+  deletePasskey: ({ credentialId, passkeyCount, at }: { credentialId: string; passkeyCount: number; at: string }) => Promise<boolean>;
 };
 
 export type ConnectionCapabilityPort = {

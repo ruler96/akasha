@@ -26,6 +26,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
       '@akasha/media-preparer':
         specifier: workspace:*
         version: link:../../libs/media-preparer
@@ -88,6 +91,9 @@ importers:
       '@akasha/client':
         specifier: workspace:*
         version: link:../../libs/client
+      '@akasha/file-system-adapters':
+        specifier: workspace:*
+        version: link:../../libs/file-system-adapters
       '@akasha/free-port':
         specifier: workspace:*
         version: link:../../libs/free-port

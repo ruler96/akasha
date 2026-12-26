@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { FILE_MODE, SymlinkPolicy, WriteDisposition } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import type { PdfManifestEntry, PageSpec } from './types/pdf-fixtures.types';
 
+const fileSystem = nodeFileSystemOf();
 const MEBIBYTE = 1024 * 1024;
 const TEXT_LAYER_FILE = 'text-layer.pdf';
 const MIXED_FILE = 'mixed.pdf';
@@ -30,6 +32,16 @@ const OBJECTS_PER_PAGE = 2;
 const TEXT_PAGE_COUNT = 2700;
 const PHOTO_NOISE_STRIDE = 97;
 const IMAGE_PLACEHOLDER = -1;
+
+async function writeBytesOf({ path, bytes }: { path: string; bytes: Buffer }): Promise<void> {
+  await fileSystem.writeBytes({
+    path,
+    bytes,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
+}
 
 function textContentOf({ pageNumber, lineText }: { pageNumber: number; lineText: string }): string {
   const lines = Array.from({ length: LINES_PER_PAGE }, (_, index) => {
@@ -193,7 +205,7 @@ function sha256Of({ bytes }: { bytes: Buffer }): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const [directoryArgument] = process.argv.slice(2);
   if (directoryArgument === undefined) throw new Error('usage: pdf-fixtures.ts <fixture directory>');
   const directory = resolve(directoryArgument);
@@ -201,30 +213,29 @@ function main(): void {
   const mixed = mixedPdf();
   const batched = batchedPdf();
   const scannedLong = scannedLongPdf();
-  writeFileSync(join(directory, TEXT_LAYER_FILE), textLayer);
-  writeFileSync(join(directory, MIXED_FILE), mixed);
-  writeFileSync(join(directory, BATCHED_FILE), batched);
-  writeFileSync(join(directory, SCANNED_LONG_FILE), scannedLong);
+  await writeBytesOf({ path: join(directory, TEXT_LAYER_FILE), bytes: textLayer });
+  await writeBytesOf({ path: join(directory, MIXED_FILE), bytes: mixed });
+  await writeBytesOf({ path: join(directory, BATCHED_FILE), bytes: batched });
+  await writeBytesOf({ path: join(directory, SCANNED_LONG_FILE), bytes: scannedLong });
   execFileSync('zip', ['-q', SCANNED_IN_ZIP_FILE, SCANNED_LONG_FILE], { cwd: directory });
-  writeFileSync(
-    join(directory, MANIFEST_FILE_NAME),
-    JSON.stringify(
+  const { size: zipSize } = await fileSystem.statOf({ path: join(directory, SCANNED_IN_ZIP_FILE) });
+  await fileSystem.writeText({
+    path: join(directory, MANIFEST_FILE_NAME),
+    text: JSON.stringify(
       [
         entryOf({ file: TEXT_LAYER_FILE, bytes: textLayer }),
         entryOf({ file: MIXED_FILE, bytes: mixed }),
         entryOf({ file: BATCHED_FILE, bytes: batched }),
         entryOf({ file: SCANNED_LONG_FILE, bytes: scannedLong }),
-        {
-          file: SCANNED_IN_ZIP_FILE,
-          mime: ZIP_MIME,
-          size: readFileSync(join(directory, SCANNED_IN_ZIP_FILE)).length,
-          durationSeconds: null,
-        },
+        { file: SCANNED_IN_ZIP_FILE, mime: ZIP_MIME, size: zipSize, durationSeconds: null },
       ],
       null,
       2,
     ),
-  );
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
   console.log(
     JSON.stringify({
       textLayer: { bytes: textLayer.length, sha256: sha256Of({ bytes: textLayer }) },
@@ -235,4 +246,4 @@ function main(): void {
   );
 }
 
-main();
+await main();

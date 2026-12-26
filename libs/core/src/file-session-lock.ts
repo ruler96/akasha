@@ -7,7 +7,6 @@ import {
   SESSION_LOCK_STALE_MILLISECONDS,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './constants';
-import { isMissingFile } from './file-errors';
 import { SymlinkPolicy, WriteDisposition } from './file-system';
 import type { FileSystem } from './file-system-port';
 import type { Pause } from './pause-port';
@@ -34,14 +33,10 @@ async function staleHolderOf({
   clock: () => number;
   fileSystem: FileSystem;
 }): Promise<string | null> {
-  try {
-    const holder = await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
-    const { modifiedMilliseconds } = await fileSystem.statOf({ path });
-    return clock() - modifiedMilliseconds > staleMilliseconds ? holder : null;
-  } catch (error) {
-    if (isMissingFile({ error })) return null;
-    throw error;
-  }
+  const holder = await fileSystem.readTextIfPresent({ path, symlinkPolicy: SymlinkPolicy.Follow });
+  const status = await fileSystem.statIfPresent({ path });
+  if (holder === null || status === null) return null;
+  return clock() - status.modifiedMilliseconds > staleMilliseconds ? holder : null;
 }
 
 async function tryCreate({ path, token, fileSystem }: { path: string; token: string; fileSystem: FileSystem }): Promise<boolean> {
@@ -61,19 +56,12 @@ async function tryCreate({ path, token, fileSystem }: { path: string; token: str
 }
 
 async function touch({ path, at, fileSystem }: { path: string; at: Date; fileSystem: FileSystem }): Promise<void> {
-  await fileSystem.setModifiedTime({ path, at }).catch((error: unknown) => {
-    if (!isMissingFile({ error })) throw error;
-  });
+  await fileSystem.setModifiedTimeIfPresent({ path, at });
 }
 
 async function release({ path, token, fileSystem }: { path: string; token: string; fileSystem: FileSystem }): Promise<void> {
-  try {
-    if ((await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow })) !== token) return;
-    await fileSystem.remove({ path });
-  } catch (error) {
-    if (isMissingFile({ error })) return;
-    throw error;
-  }
+  if ((await fileSystem.readTextIfPresent({ path, symlinkPolicy: SymlinkPolicy.Follow })) !== token) return;
+  await fileSystem.remove({ path });
 }
 
 async function waitForGuard({
@@ -113,8 +101,6 @@ async function takeOver({ options, staleHolder }: { options: FileSessionLockOpti
       await fileSystem.remove({ path });
       isRemoved = true;
     }
-  } catch (error) {
-    if (!isMissingFile({ error })) throw error;
   } finally {
     await release({ path: guardPath, token: guardToken, fileSystem });
   }

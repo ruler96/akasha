@@ -1,5 +1,6 @@
 import { testEnvironment } from './adapters/test-worker';
 import { PasskeyRevocation } from '../src/capabilities';
+import { type AccountCapabilityPort } from '../src/types/capabilities.types';
 import { type OwnerRecord } from '../src/types/directory.types';
 import { revokeConnectionOf, revokePasskeyOf } from '../src/owner-tools';
 import { serverPortsOf } from '../src/index';
@@ -309,16 +310,14 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const broken = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: failingOauth,
-      clock: systemClock,
     });
-    await expect(revokePasskeyOf({ account: broken, credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
+    await expect(revokePasskeyOf({ account: broken, credentialIdPrefix: prefix, clock: systemClock })).rejects.toThrow(REVOKE_FAILURE);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
     const working = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth,
-      clock: systemClock,
     });
-    expect(await revokePasskeyOf({ account: working, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await revokePasskeyOf({ account: working, credentialIdPrefix: prefix, clock: systemClock })).toBe(PasskeyRevocation.Revoked);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
   });
 
@@ -339,10 +338,9 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: racingOauth,
-      clock: systemClock,
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix, clock: systemClock })).toBe(PasskeyRevocation.Revoked);
     expect(lateSessions).toHaveLength(1);
     const statuses = await Promise.all(
       lateSessions.map(async (late) => (await callProtocol({ token: late.access_token, method: 'tools/list', params: {} })).status),
@@ -360,10 +358,9 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: laggingOauth,
-      clock: systemClock,
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix, clock: systemClock })).toBe(PasskeyRevocation.Revoked);
     expect((await callProtocol({ token: before.access_token, method: 'tools/list', params: {} })).status).toBe(401);
     const refreshed = await refreshToken({ clientId: before.clientId, refreshToken: before.refresh_token });
     const { access_token: refreshedAccess } = await refreshed.json<{ access_token: string }>();
@@ -378,10 +375,9 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: owner.ownerId,
       oauth: oauthPort(),
-      clock: systemClock,
     });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix, clock: systemClock })).toBe(PasskeyRevocation.LastPasskey);
     expect((await directoryOwnerOf({ ownerId: owner.ownerId })).sessionsValidAfter).toBeNull();
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
@@ -393,10 +389,9 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: owner.ownerId,
       oauth,
-      clock: systemClock,
     });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix, clock: systemClock })).toBe(PasskeyRevocation.LastPasskey);
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 });
@@ -507,14 +502,12 @@ describe('revoke_connection order of the provider revoke and the selection delet
     const refused = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: failingOauth,
-      clock: systemClock,
     });
     await expect(revokeConnectionOf({ account: refused, grantId: connection.grantId })).rejects.toThrow(REVOKE_FAILURE);
     expect(await stores.connectionSelections.findSelection({ grantId: connection.grantId })).not.toBeNull();
     const working = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth,
-      clock: systemClock,
     });
     expect(await revokeConnectionOf({ account: working, grantId: connection.grantId })).toBe(true);
     expect(await stores.connectionSelections.findSelection({ grantId: connection.grantId })).toBeNull();
@@ -541,7 +534,6 @@ describe('revoke_connection over the pages of the owner grants', () => {
     const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: owner.ownerId,
       oauth: paged,
-      clock: systemClock,
     });
     expect(await revokeConnectionOf({ account, grantId: lateGrant.id })).toBe(true);
     expect(revoked).toEqual([lateGrant.id]);
@@ -567,12 +559,29 @@ describe('revoke_passkey when the second revoke pass fails after the passkey is 
     const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: secondPassFailingOauth,
-      clock: systemClock,
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    await expect(revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
+    await expect(revokePasskeyOf({ account: account, credentialIdPrefix: prefix, clock: systemClock })).rejects.toThrow(REVOKE_FAILURE);
     expect(revokeCalls).toBe(2);
     expect(await directoryPasskeyCountOf({ ownerId: existing.ownerId })).toBe(1);
-    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix })).toBe(PasskeyRevocation.NotFound);
+    expect(await revokePasskeyOf({ account: account, credentialIdPrefix: prefix, clock: systemClock })).toBe(PasskeyRevocation.NotFound);
+  });
+});
+
+describe('revokePasskeyOf instant', () => {
+  it('hands the account the instant the clock reads when the passkey is deleted', async () => {
+    const deletions: { credentialId: string; passkeyCount: number; at: string }[] = [];
+    const account = {
+      listPasskeyCredentialIds: async () => ['credential-one', 'credential-two'],
+      listGrantPage: async () => ({ items: [], cursor: undefined }),
+      deletePasskey: async (input: { credentialId: string; passkeyCount: number; at: string }) => {
+        deletions.push(input);
+        return true;
+      },
+    } as unknown as AccountCapabilityPort;
+    const clock = { now: () => Date.UTC(2026, 11, 26, 7, 30) };
+    const outcome = await revokePasskeyOf({ account, credentialIdPrefix: 'credential-one', clock });
+    expect(outcome).toBe(PasskeyRevocation.Revoked);
+    expect(deletions).toEqual([{ credentialId: 'credential-one', passkeyCount: 2, at: '2026-12-26T07:30:00.000Z' }]);
   });
 });

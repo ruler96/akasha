@@ -3,7 +3,6 @@ import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from 
 import {
   DIRECTORY_MODE,
   FILE_MODE,
-  isMissingFile,
   requiredHomeDirectoryOf,
   SymlinkPolicy,
   WriteDisposition,
@@ -51,10 +50,8 @@ export function createSessionLog({
       await rotateWhenOver({ path, maxBytes, fileSystem });
     },
     async tail({ lines }) {
-      const text = await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow }).catch((error: unknown) => {
-        if (isMissingFile({ error })) return '';
-        throw error;
-      });
+      const text = await fileSystem.readTextIfPresent({ path, symlinkPolicy: SymlinkPolicy.Follow });
+      if (text === null) return [];
       return text
         .split(JSON_LINE_END)
         .filter((line) => line.length > 0)
