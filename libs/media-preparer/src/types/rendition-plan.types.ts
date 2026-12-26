@@ -1,6 +1,8 @@
-import type { PreparationKind } from '@akasha/core';
+import type { BandBounds } from '@akasha/core';
+import type { ImageStep } from './constants.types';
+import type { ArchiveEntry, ArchiveLimits, ArchiveReading } from './zip-archive.types';
 import type { ProbeKind, RenditionStepKind } from '../constants';
-import type { PreparationInput, PreparedMedia, PreparedRendition } from './media-preparer.types';
+import type { PreparationInput, PreparedRendition } from './media-preparer.types';
 
 export type RenditionStep =
   | { kind: RenditionStepKind.SpeechChunks }
@@ -43,26 +45,19 @@ export type MediaToolbox = {
   pageTexts: () => AsyncIterable<string>;
   writeTextPart: ({ index, text }: { index: number; text: string }) => Promise<PreparedRendition>;
   scannedPage: ({ pageNumber }: { pageNumber: number }) => PreparedRendition;
+  assertDeclared: () => Promise<void>;
+  toJpeg: ({ step }: { step: ImageStep }) => Promise<JpegFile>;
+  archive: ({ limits }: { limits: ArchiveLimits }) => Promise<ArchiveReading>;
+  writeArchiveEntry: ({ entry, index, mime }: { entry: ArchiveEntry; index: number; mime: string }) => Promise<PreparedRendition>;
+  imageSize: () => Promise<ImageSize>;
+  cropBand: ({ band, width, index }: { band: BandBounds; width: number; index: number }) => Promise<PreparedRendition>;
+  failureOf: ({ error }: { error: Error }) => Error;
 };
 
-export type MediaRenditions = ({
-  kind,
-  toolbox,
-  input,
-  ceilingBytes,
-}: {
-  kind: PreparationKind;
-  toolbox: MediaToolbox;
-  input: PreparationInput;
-  ceilingBytes: number;
-}) => Promise<PreparedMedia>;
+export type JpegFile = { path: string; size: number };
 
-export type OutputsReader = ({
-  directory,
-  prefix,
-  mime,
-}: {
-  directory: string;
-  prefix: string;
-  mime: string;
-}) => Promise<PreparedRendition[]>;
+export type ImageSize = { width: number; height: number };
+
+export type ToolboxInput = Omit<PreparationInput, 'extractText' | 'fromPage'>;
+
+export type MediaToolboxOf = ({ input }: { input: ToolboxInput }) => MediaToolbox;

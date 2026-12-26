@@ -24,15 +24,7 @@ import {
   PDF_BATCH_PAGES,
   PDF_FIRST_PAGE,
 } from './constants';
-import type {
-  GifPlan,
-  MediaProbe,
-  MediaRenditions,
-  MediaToolbox,
-  PdfPagesPlan,
-  RenditionStep,
-  ScannedPlan,
-} from './types/rendition-plan.types';
+import type { GifPlan, MediaProbe, MediaToolbox, PdfPagesPlan, RenditionStep, ScannedPlan } from './types/rendition-plan.types';
 import type { PreparationInput, PreparedMedia, PreparedRendition } from './types/media-preparer.types';
 
 export class RenditionRefusedError extends Error {
@@ -229,10 +221,20 @@ async function pdfTextMediaOf({
   return { renditions, note: null, pageBatch: { nextPage, pageTotal: scannedPageNumbers.length } };
 }
 
-export const mediaRenditionsOf: MediaRenditions = ({ kind, toolbox, input, ceilingBytes }) => {
+export function mediaRenditionsOf({
+  kind,
+  toolbox,
+  input,
+  ceilingBytes,
+}: {
+  kind: PreparationKind;
+  toolbox: MediaToolbox;
+  input: PreparationInput;
+  ceilingBytes: number;
+}): Promise<PreparedMedia> {
   if (kind === PreparationKind.Video) return videoMediaOf({ toolbox, input });
   if (kind === PreparationKind.Gif) return gifMediaOf({ toolbox, input });
   if (kind === PreparationKind.SpeechSource) return speechSourceMediaOf({ toolbox, input });
   if (!input.extractText) return pdfPagesMediaOf({ toolbox, input });
   return pdfTextMediaOf({ toolbox, input, ceilingBytes });
-};
+}

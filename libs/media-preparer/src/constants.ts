@@ -33,6 +33,7 @@ export const MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS = 300;
 export const NO_AUDIO_STREAM_REASON = 'no audio stream';
 export const NO_AUDIO_OR_VIDEO_STREAM_REASON = 'no audio or video stream';
 export const NO_PAGES_RENDERED_REASON = 'no pages rendered';
+export const NO_IMAGE_SIZE_FITS_REASON = 'no size fits the image limit';
 export const NO_PAGE_COUNT_REASON = 'no page count';
 export const PDF_PAGE_COUNT_PATTERN = /^Pages:\s+(\d+)$/mu;
 export const PDF_PAGE_NAME_PREFIX = 'page';
@@ -76,4 +77,13 @@ export enum RefusalKind {
   NoPagesRendered = 'no-pages-rendered',
   NoTextPagesRendered = 'no-text-pages-rendered',
   TextOverCeiling = 'text-over-ceiling',
+  NoImageSizeFits = 'no-image-size-fits',
+}
+
+export enum ArchiveSkipReason {
+  UnsafePath = 'unsafe_path',
+  Symlink = 'symlink',
+  UnsupportedMethod = 'unsupported_method',
+  CorruptEntry = 'corrupt_entry',
+  UnsupportedType = 'unsupported_type',
 }

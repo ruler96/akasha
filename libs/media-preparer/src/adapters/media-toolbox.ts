@@ -1,9 +1,22 @@
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readFile, unlink, writeFile } from 'node:fs/promises';
-import { MediaMime, type CommandRunner } from '@akasha/core';
+import { readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { extname } from 'node:path';
+import { MediaMime, type BandBounds, type CommandRunner } from '@akasha/core';
+import type { ImageConverter } from '../image-converters-port';
+import { scopedRunOf } from './command-runner';
+import { assertDeclaredMedia } from './media-signature';
+import { ArchiveRejectedError, readArchive } from './zip-archive';
 import {
+  ARCHIVE_ENTRY_NAME_PREFIX,
+  ARCHIVE_READER_TOOL,
+  ARCHIVE_REJECTED_REASON_PREFIX,
+  BAND_IDENTIFY_FORMAT,
+  BAND_NAME_DIGITS,
+  BAND_NAME_PREFIX,
+  IMAGE_SIZE_PATTERN,
+  JPEG_NAME,
   KEYFRAME_NAME_DIGITS,
   KEYFRAME_NAME_PREFIX,
   NO_PAGE_COUNT_REASON,
@@ -43,9 +56,20 @@ import {
 } from './media-toolbox-constants';
 import { MediaToolFailedError } from '../media-preparer-port';
 import { RenditionRefusedError } from '../rendition-plan';
-import type { GifFrameFile, MediaToolbox, ProbeAnswers, RenditionStep, RenderedPage, ToolCommand } from '../types/rendition-plan.types';
-import type { OutputsReader } from '../types/rendition-plan.types';
-import type { PreparationInput } from '../types/media-preparer.types';
+import type { ArchiveEntry } from '../types/zip-archive.types';
+import type {
+  GifFrameFile,
+  ImageSize,
+  JpegFile,
+  MediaToolbox,
+  MediaToolboxOf,
+  ProbeAnswers,
+  RenditionStep,
+  RenderedPage,
+  ToolboxInput,
+  ToolCommand,
+} from '../types/rendition-plan.types';
+import type { PreparedRendition } from '../types/media-preparer.types';
 import { invoke, MediaTool } from './media-tool';
 
 function keyframeNameOf({ index }: { index: number }): string {
@@ -242,7 +266,7 @@ function scannedPageOf({
   };
 }
 
-function commandOf({ step, input }: { step: RenditionStep; input: PreparationInput }): ToolCommand<MediaTool> {
+function commandOf({ step, input }: { step: RenditionStep; input: ToolboxInput }): ToolCommand<MediaTool> {
   const { inputPath, directory } = input;
   if (step.kind === RenditionStepKind.SpeechChunks) return speechChunksOf({ inputPath, directory });
   if (step.kind === RenditionStepKind.Keyframe) return keyframeOf({ inputPath, directory, seconds: step.seconds, index: step.index });
@@ -271,26 +295,51 @@ function renderedPageNumberOf({ path, label }: { path: string; label: string }):
   return Number(match[1]);
 }
 
-const REFUSAL_TOOLS: Record<RefusalKind, MediaTool> = {
+const IMAGE_FIT_TOOL = 'image conversion';
+
+const REFUSAL_TOOLS: Record<RefusalKind, string> = {
   [RefusalKind.NoAudioOrVideo]: MediaTool.Ffprobe,
   [RefusalKind.NoAudio]: MediaTool.Ffprobe,
   [RefusalKind.NoPagesRendered]: MediaTool.Pdftoppm,
   [RefusalKind.NoTextPagesRendered]: MediaTool.Pdftotext,
   [RefusalKind.TextOverCeiling]: MediaTool.Pdftotext,
+  [RefusalKind.NoImageSizeFits]: IMAGE_FIT_TOOL,
 };
 
-export function toolFailureOf({ error, label }: { error: RenditionRefusedError; label: string }): MediaToolFailedError {
+function toolFailureOf({ error, label }: { error: Error; label: string }): Error {
+  if (!(error instanceof RenditionRefusedError)) return error;
   return new MediaToolFailedError({ tool: REFUSAL_TOOLS[error.kind], label, reason: error.message });
 }
 
-export function toolboxOf({
+const NUMBER_PATTERN = /\d+/gu;
+const NUMBER_PADDING = 12;
+
+function naturalKeyOf({ name }: { name: string }): string {
+  return name.replace(NUMBER_PATTERN, (digits) => digits.padStart(NUMBER_PADDING, '0'));
+}
+
+function compareNames({ first, second }: { first: string; second: string }): number {
+  const firstKey = naturalKeyOf({ name: first });
+  const secondKey = naturalKeyOf({ name: second });
+  if (firstKey === secondKey) return 0;
+  return firstKey < secondKey ? -1 : 1;
+}
+
+async function outputsOf({ directory, prefix, mime }: { directory: string; prefix: string; mime: string }): Promise<PreparedRendition[]> {
+  const names = (await readdir(directory))
+    .filter((name) => name.startsWith(prefix))
+    .sort((first, second) => compareNames({ first, second }));
+  return names.map((name) => ({ path: join(directory, name), mime }));
+}
+
+function toolboxFor({
   run,
   input,
-  outputsOf,
+  imageConverter,
 }: {
   run: CommandRunner;
-  input: PreparationInput;
-  outputsOf: OutputsReader;
+  input: ToolboxInput;
+  imageConverter: ImageConverter;
 }): MediaToolbox {
   const { inputPath, directory, label } = input;
   const probeOutputOf = async (command: ToolCommand<MediaTool>): Promise<string> =>
@@ -351,5 +400,55 @@ export function toolboxOf({
       return { path, mime: MediaMime.Text };
     },
     scannedPage: ({ pageNumber }) => ({ path: `${scannedPageBaseOf({ directory, pageNumber })}.png`, mime: MediaMime.Png }),
+    assertDeclared: () => assertDeclaredMedia({ inputPath, mime: input.mime, label }),
+    toJpeg: async ({ step }): Promise<JpegFile> => {
+      const path = join(directory, JPEG_NAME);
+      await imageConverter.toJpeg({ inputPath, outputPath: path, signal: input.signal, ...step }).catch((error: unknown) => {
+        if (error instanceof MediaToolFailedError) throw new MediaToolFailedError({ tool: error.tool, label, reason: error.reason });
+        throw error;
+      });
+      return { path, size: (await stat(path)).size };
+    },
+    archive: async ({ limits }) => {
+      const bytes = await readFile(inputPath);
+      try {
+        return readArchive({ bytes, limits });
+      } catch (error: unknown) {
+        if (!(error instanceof ArchiveRejectedError)) throw error;
+        throw new MediaToolFailedError({ tool: ARCHIVE_READER_TOOL, label, reason: `${ARCHIVE_REJECTED_REASON_PREFIX} ${error.message}` });
+      }
+    },
+    writeArchiveEntry: async ({ entry, index, mime }: { entry: ArchiveEntry; index: number; mime: string }) => {
+      const path = join(directory, `${ARCHIVE_ENTRY_NAME_PREFIX}-${index}${extname(entry.name).toLowerCase()}`);
+      await writeFile(path, entry.bytes);
+      return { path, mime };
+    },
+    imageSize: async (): Promise<ImageSize> => {
+      const probe = await invoke({
+        run,
+        tool: MediaTool.Magick,
+        label,
+        args: ['identify', '-format', BAND_IDENTIFY_FORMAT, `${inputPath}[0]`],
+      });
+      const match = IMAGE_SIZE_PATTERN.exec(probe.output.trim());
+      if (match?.[1] === undefined || match[2] === undefined)
+        throw new MediaToolFailedError({ tool: MediaTool.Magick, label, reason: 'no image size' });
+      return { width: Number(match[1]), height: Number(match[2]) };
+    },
+    cropBand: async ({ band, width, index }: { band: BandBounds; width: number; index: number }) => {
+      const path = join(directory, `${BAND_NAME_PREFIX}${String(index + 1).padStart(BAND_NAME_DIGITS, '0')}.png`);
+      await invoke({
+        run,
+        tool: MediaTool.Magick,
+        label,
+        args: [`${inputPath}[0]`, '-crop', `${width}x${band.bottom - band.top}+0+${band.top}`, '+repage', path],
+      });
+      return { path, mime: MediaMime.Png };
+    },
+    failureOf: ({ error }) => toolFailureOf({ error, label }),
   };
+}
+
+export function toolboxFactoryOf({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaToolboxOf {
+  return ({ input }) => toolboxFor({ run: scopedRunOf({ run, signal: input.signal }), input, imageConverter });
 }
