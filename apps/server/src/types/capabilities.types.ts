@@ -42,6 +42,16 @@ export type AccountCapabilityPort = {
 
 export type ConnectionCapabilityPort = {
   selection: () => Promise<ConnectionBoxSelection | null>;
-  save: ({ selection }: { selection: ConnectionBoxSelection }) => Promise<void>;
-  requestApproval: ({ id, selection }: { id: string; selection: ConnectionBoxSelection }) => Promise<string>;
+  save: ({ selection, at }: { selection: ConnectionBoxSelection; at: string }) => Promise<void>;
+  requestApproval: ({
+    id,
+    selection,
+    at,
+    expiresAt,
+  }: {
+    id: string;
+    selection: ConnectionBoxSelection;
+    at: string;
+    expiresAt: string;
+  }) => Promise<string>;
 };
