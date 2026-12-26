@@ -29,6 +29,7 @@ libs/jev-client  @akasha/jev-client: the TypeSafe HTTP client for the Jev verifi
 libs/processors  @akasha/processors: the registry of external processors (name, hosts, adapter files, what each receives), read by the architecture and docs gates; core must not import it
 libs/client         @akasha/client: the shared HTTP and MCP client for the akasha command line and the recall evaluation: protocol calls, OAuth token refresh, rate-limit retry, request timeouts and the shared constants; uses an injected fetch and timers only in its adapter
 libs/core           @akasha/core: contract enums, policy, rules classifier, sensitivity floor, injection rules, text normalisation, the name-fold SQL generator, the verifier port; no I/O
+libs/adapter-support @akasha/adapter-support: the pure translation helpers that adapters share (provider reply detail text, JSON parsing); adapter role, imported only by adapter files
 libs/clock-adapters  @akasha/clock-adapters: the system clock (the clock port's system implementation, `systemClock`) that the server, the CLI and the e2e runs read
 libs/store-sqlite   @akasha/store-sqlite: the SQLite implementation of core's storage ports (spend ledger, intake duplicates, handoffs, the harness counts and the read audit so far; the rest of the SQL moves here by aggregate); only the server composes it
 plugins/claude-code  the Claude Code plugin: MCP connection, skills and a session-start hook, static files only

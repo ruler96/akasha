@@ -346,6 +346,32 @@ describe('deep import adapters only rule', () => {
 });
 
 describe('import direction rule', () => {
+  const SUPPORT_DIRS = { core: 'libs/core', client: 'libs/client', 'adapter-support': 'libs/adapter-support' };
+
+  it('lets an adapter file of a product library import an adapter package', () => {
+    const text = "import { detailOf } from '@akasha/adapter-support';";
+    expect(
+      importViolationsOf({
+        file: 'libs/client/src/adapters/planted.ts',
+        text,
+        packageDirs: SUPPORT_DIRS,
+        adapterDirectories: ['libs/adapter-support'],
+      }),
+    ).toEqual([]);
+  });
+
+  it('flags business code of a product library importing an adapter package', () => {
+    const text = "import { detailOf } from '@akasha/adapter-support';";
+    expect(
+      importViolationsOf({
+        file: 'libs/client/src/planted.ts',
+        text,
+        packageDirs: SUPPORT_DIRS,
+        adapterDirectories: ['libs/adapter-support'],
+      }).length,
+    ).toBe(1);
+  });
+
   it('flags libs/core importing another workspace package', () => {
     const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { x } from '@akasha/jev-client';" });
     expect(violations.length).toBe(1);
