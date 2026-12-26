@@ -231,6 +231,8 @@ export * from './timing-port';
 export * from './timing-safe-comparer-port';
 export * from './source-vectors';
 export * from './types/source-vectors.types';
+export * from './paged-collection';
+export * from './types/paged-collection.types';
 export * from './source-page';
 export * from './types/source-page.types';
 export * from './source-passages';

@@ -49,6 +49,7 @@ export enum Rule {
   McpSdkIsolation = 'mcp-sdk-isolation',
   VendorVocabulary = 'vendor-vocabulary',
   AdapterDependency = 'adapter-dependency',
+  AdapterCoreImport = 'adapter-core-import',
   Environment = 'environment',
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
@@ -2639,6 +2640,7 @@ export function checkRepository({ root }: { root: string }): Report {
       .flatMap(({ file, text }) => [
         ...vendorVocabularyViolationsOf({ file, text }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
+        ...adapterCoreImportViolationsOf({ file, text, constantNames }),
       ]),
     ...sources.flatMap(({ file, text }) => [
       ...hostViolationsOf({ file, text }),
@@ -2840,6 +2842,8 @@ const NON_WORD_PATTERN = /[^A-Za-z0-9]+/;
 const ARCHITECTURE_DIRECTORY_PREFIX = 'tools/architecture/';
 const VENDOR_VOCABULARY_DETAIL = 'vendor vocabulary outside an adapters folder';
 const CONSTANTS_MODULE_PATTERN = /(^|\/)constants(\.ts)?$/;
+const CORE_PACKAGE_SPECIFIER = '@akasha/core';
+const ADAPTER_CORE_IMPORT_DETAIL = 'adapter imports a function of the core at runtime: import types, constants and errors only';
 const ADAPTER_DEPENDENCY_DETAIL = 'adapter imports a use case or service at runtime: import types and constants only';
 
 function wordsOf({ text }: { text: string }): string[] {
@@ -2994,6 +2998,24 @@ function exportedConstantNamesOf({ statement }: { statement: ts.Statement }): st
       !ts.isFunctionExpression(declaration.initializer);
     return ts.isIdentifier(declaration.name) && isValue ? [declaration.name.text] : [];
   });
+}
+
+export function adapterCoreImportViolationsOf({
+  file,
+  text,
+  constantNames,
+}: {
+  file: string;
+  text: string;
+  constantNames: string[];
+}): Violation[] {
+  if (!ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
+  return sourceOf({ file, text })
+    .statements.filter(ts.isImportDeclaration)
+    .filter((declaration) => isRuntimeImport({ declaration }))
+    .filter((declaration) => moduleTextOf({ node: declaration.moduleSpecifier }).includes(CORE_PACKAGE_SPECIFIER))
+    .flatMap((declaration) => runtimeNamesOf({ declaration }).filter((name) => !constantNames.includes(name)))
+    .map((name) => ({ file, rule: Rule.AdapterCoreImport, detail: `${name}: ${ADAPTER_CORE_IMPORT_DETAIL}` }));
 }
 
 export function adapterDependencyViolationsOf({
