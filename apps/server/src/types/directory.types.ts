@@ -1,5 +1,5 @@
 import { type PasskeyTransport } from '../passkey-port';
-import { type ChunkKind, type RelationshipReview, type Sensitivity, type UserLocale } from '@akasha/core';
+import { type ChunkKind, type NewOwnerSettings, type RelationshipReview, type Sensitivity, type UserLocale } from '@akasha/core';
 
 export type OwnerRecord = {
   id: string;
@@ -60,6 +60,7 @@ export type DirectoryStore = {
     displayName,
     passkey,
     userLocale,
+    newOwnerSettings,
     at,
   }: {
     invite: InviteRecord;
@@ -67,6 +68,7 @@ export type DirectoryStore = {
     displayName: string;
     passkey: NewPasskey;
     userLocale: UserLocale;
+    newOwnerSettings: NewOwnerSettings;
     at: string;
   }) => Promise<boolean>;
   claimRefreshToken: ({

@@ -1,6 +1,6 @@
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
-import { LocaleSource, systemClock, userLocaleOf } from '@akasha/core';
+import { ChunkKind, LocaleSource, RelationshipReview, Sensitivity, newOwnerSettingsOf, systemClock, userLocaleOf } from '@akasha/core';
 import { type NewPasskey } from '../src/types/directory.types';
 import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
@@ -27,6 +27,7 @@ async function redeem({
     displayName: 'Maria',
     passkey: passkeyOf({ credentialId }),
     userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+    newOwnerSettings: newOwnerSettingsOf(),
     at: instantOf({ clock: systemClock }),
   });
 }
@@ -76,6 +77,7 @@ describe('passkey use time in the directory', () => {
       displayName: 'Maria',
       passkey: passkeyOf({ credentialId }),
       userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+      newOwnerSettings: newOwnerSettingsOf(),
       at: instantOf({ clock: systemClock }),
     });
     const lastUsedAt = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).recordPasskeyUse({
@@ -85,6 +87,20 @@ describe('passkey use time in the directory', () => {
       at: signedInAt,
     });
     expect(lastUsedAt).toBe(signedInAt);
+  });
+});
+
+describe('new owner settings in the directory', () => {
+  it('a redeemed invite stores the settings it is given', async () => {
+    const { tokenHash } = await seedOpenInvite({ ownerId: null });
+    const ownerId = crypto.randomUUID();
+    await redeem({ tokenHash, ownerId, credentialId: 'settings-credential' });
+    const owner = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).findOwner({ ownerId });
+    expect(owner).toMatchObject({
+      edgeCeiling: Sensitivity.Personal,
+      relationshipReview: RelationshipReview.OwnerReviews,
+      ignoredChunkKinds: [ChunkKind.Code, ChunkKind.Template, ChunkKind.TechnicalSpec],
+    });
   });
 });
 

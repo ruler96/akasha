@@ -1,14 +1,5 @@
 import type { PasskeyTransport } from '../passkey-port';
-import {
-  DEFAULT_IGNORED_CHUNK_KINDS,
-  DEFAULT_OWNER_EDGE_CEILING,
-  DEFAULT_RELATIONSHIP_REVIEW,
-  RelationshipReview,
-  LocaleSource,
-  type ChunkKind,
-  type Sensitivity,
-  type UserLocale,
-} from '@akasha/core';
+import { RelationshipReview, LocaleSource, type ChunkKind, type NewOwnerSettings, type Sensitivity, type UserLocale } from '@akasha/core';
 import {
   type DirectoryStore,
   type InviteRecord,
@@ -243,6 +234,7 @@ async function redeemInvite({
   displayName,
   passkey,
   userLocale,
+  newOwnerSettings,
   at,
 }: {
   directory: D1Database;
@@ -251,6 +243,7 @@ async function redeemInvite({
   displayName: string;
   passkey: NewPasskey;
   userLocale: UserLocale;
+  newOwnerSettings: NewOwnerSettings;
   at: string;
 }): Promise<boolean> {
   const { tokenHash } = invite;
@@ -264,9 +257,9 @@ async function redeemInvite({
       displayName,
       at,
       ...refreshLocaleBindings({ userLocale }),
-      DEFAULT_OWNER_EDGE_CEILING,
-      DEFAULT_RELATIONSHIP_REVIEW,
-      JSON.stringify(DEFAULT_IGNORED_CHUNK_KINDS),
+      newOwnerSettings.edgeCeiling,
+      newOwnerSettings.relationshipReview,
+      JSON.stringify(newOwnerSettings.ignoredChunkKinds),
       tokenHash,
       at,
     );
@@ -331,8 +324,8 @@ export function directoryStoreOf({ directory }: { directory: D1Database }): Dire
     recordPasskeyUse: ({ credentialId, previousCounter, counter, at }) =>
       recordPasskeyUse({ directory, credentialId, previousCounter, counter, at }),
     findOpenInvite: ({ tokenHash, at }) => findOpenInvite({ directory, tokenHash, at }),
-    redeemInvite: ({ invite, ownerId, displayName, passkey, userLocale, at }) =>
-      redeemInvite({ directory, invite, ownerId, displayName, passkey, userLocale, at }),
+    redeemInvite: ({ invite, ownerId, displayName, passkey, userLocale, newOwnerSettings, at }) =>
+      redeemInvite({ directory, invite, ownerId, displayName, passkey, userLocale, newOwnerSettings, at }),
     claimRefreshToken: ({ tokenHash, grantId, ownerId, at, spentBefore }) =>
       claimRefreshToken({ directory, tokenHash, grantId, ownerId, at, spentBefore }),
     releaseRefreshToken: ({ tokenHash }) => releaseRefreshToken({ directory, tokenHash }),
