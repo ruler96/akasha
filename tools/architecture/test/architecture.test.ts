@@ -15,6 +15,7 @@ import {
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
   infraRoleViolationsOf,
+  toolingInfraViolationsOf,
   durableObjectClassNamesOf,
   durableObjectNeutralityViolationsOf,
   adapterFileViolationsOf,
@@ -2534,6 +2535,49 @@ describe('adapter placement rule', () => {
 });
 
 const LEDGER_WRANGLER_FIXTURE = ['[[durable_objects.bindings]]', 'name = "LEDGER"', 'class_name = "LedgerShell"'].join('\n');
+
+describe('tooling infra rule', () => {
+  it('flags a runtime node process or socket import in a tool source outside an adapters folder', () => {
+    const violations = toolingInfraViolationsOf({
+      file: 'tools/cli/docker/planted.ts',
+      text: "import { spawn } from 'node:child_process';",
+    });
+    expect(violations).toEqual([
+      {
+        file: 'tools/cli/docker/planted.ts',
+        rule: 'tooling-infra',
+        detail: 'node:child_process: infrastructure outside an adapters folder',
+      },
+    ]);
+  });
+
+  it('flags an end-to-end harness that imports the file system or wrangler', () => {
+    const violations = toolingInfraViolationsOf({
+      file: 'apps/server/e2e/planted.ts',
+      text: "import { readFile } from 'node:fs/promises';\nimport { unstable_dev } from 'wrangler';",
+    });
+    expect(violations.map(({ detail }) => detail)).toEqual([
+      'node:fs/promises: infrastructure outside an adapters folder',
+      'wrangler: infrastructure outside an adapters folder',
+    ]);
+  });
+
+  it('allows a type-only import and an import inside an adapters folder', () => {
+    expect(
+      toolingInfraViolationsOf({ file: 'tools/cli/docker/planted.ts', text: "import type { ChildProcess } from 'node:child_process';" }),
+    ).toEqual([]);
+    expect(
+      toolingInfraViolationsOf({ file: 'tools/e2e/src/adapters/planted.ts', text: "import { spawn } from 'node:child_process';" }),
+    ).toEqual([]);
+  });
+
+  it('leaves app source to the infra role rule and ignores files outside tools and app tooling folders', () => {
+    expect(toolingInfraViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { spawn } from 'node:child_process';" })).toEqual(
+      [],
+    );
+    expect(toolingInfraViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { spawn } from 'node:child_process';" })).toEqual([]);
+  });
+});
 
 describe('infra role rule', () => {
   it('flags an infrastructure type in business code of an app', () => {
