@@ -159,13 +159,13 @@
     "file": "tools/docs-check/src/harness-consistency.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/docs-check/src/repository-slug.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/e2e/src/cli.ts",
