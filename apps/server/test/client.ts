@@ -13,7 +13,7 @@ import {
 } from '@akasha/core';
 import type { PasskeyRequestOptions } from '@akasha/software-authenticator/types';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
-import { oauthServerOf } from '../src/adapters/oauth-adapter';
+import { testPortsOf } from './test-ports';
 import { type OAuthServer } from '../src/types/application.types';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from '@akasha/software-authenticator/types';
@@ -58,8 +58,7 @@ function unusedRoute(): Promise<Response> {
 }
 
 export function unusedOAuthServerOf({ resource }: { resource: string }): OAuthServer {
-  return oauthServerOf({
-    env: testEnvironment,
+  return testPortsOf().server.oauthServerOf({
     resource,
     origin: ORIGIN_ADDRESS,
     routes: { resource: unusedRoute, media: unusedRoute, defaultRoute: unusedRoute },

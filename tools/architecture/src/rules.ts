@@ -1266,15 +1266,10 @@ export function adapterFolderImportViolationsOf({
   packageEntries?: string[];
 }): Violation[] {
   if (!isWorkspaceSource({ file })) return [];
-  if (compositionRoots.includes(file) || ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_HELPER_PATTERN.test(file)) return [];
+  if (compositionRoots.includes(file) || ADAPTERS_IN_PATH_PATTERN.test(file)) return [];
   if (packageEntries.includes(file) && isReExportOnly({ file, text })) return [];
   return moduleSpecifiersOf({ file, text })
-    .filter(
-      (specifier) =>
-        isAdapterFolderImport({ file, specifier }) &&
-        !isSameNameTestImport({ file, specifier }) &&
-        !isAllowedAdapterImport({ file, specifier }),
-    )
+    .filter((specifier) => isAdapterFolderImport({ file, specifier }))
     .map((specifier) => ({ file, rule: Rule.AdapterFolderImport, detail: `${specifier}: ${ADAPTER_FOLDER_IMPORT_DETAIL}` }));
 }
 
