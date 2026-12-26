@@ -52,7 +52,7 @@ import { readMediaOf, runExtractionSlice } from './media-extraction-runner';
 import { type MediaVerifier } from './types/media-extraction-runner.types';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
-import { isExtensionOriginOf } from './configuration';
+import { isExtensionOriginOf } from './extension-origin';
 import { registerToolsOf } from './tools-server';
 import type { BrainGrant, BrainRuntime } from './types/brain-core.types';
 

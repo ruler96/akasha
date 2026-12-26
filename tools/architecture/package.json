@@ -8,6 +8,9 @@
     "sql-inventory": "tsx src/print-sql-inventory.ts",
     "ratchet": "tsx src/regenerate-ratchet.ts"
   },
+  "dependencies": {
+    "@akasha/file-system-adapters": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "24.19.2",
     "smol-toml": "1.9.1",

@@ -2,7 +2,7 @@ import { testWorker } from './test-worker';
 import { AgentRole } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { describe, expect, it, vi } from 'vitest';
-import { ExtensionOrigin } from '../../src/configuration';
+import { ExtensionOrigin } from '../../src/extension-origin';
 import { RESOURCE_ROUTE } from '../../src/constants';
 import { HttpHeader, HttpStatus } from '../../src/enums';
 import { obtainToken, ORIGIN_ADDRESS, PROTOCOL_HEADERS, RESOURCE_ADDRESS } from '../client';
