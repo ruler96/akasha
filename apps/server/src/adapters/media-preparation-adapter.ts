@@ -16,6 +16,7 @@ import {
   type PreparationRequester,
   type PreparationStatus,
   type PreparedRenditionInfo,
+  type PreparationInstanceNameOf,
 } from '../media-preparation-port';
 import { preparationRequesterOf } from './object-stubs-adapter';
 
@@ -73,9 +74,15 @@ export function unavailablePreparationOf(): MediaPreparationPort {
   };
 }
 
-export function mediaPreparationPortOf({ namespace }: { namespace: PreparationNamespace | undefined }): MediaPreparationPort {
+export function mediaPreparationPortOf({
+  namespace,
+  instanceNameOf,
+}: {
+  namespace: PreparationNamespace | undefined;
+  instanceNameOf: PreparationInstanceNameOf;
+}): MediaPreparationPort {
   if (namespace === undefined) return unavailablePreparationOf();
-  return containerPreparationPort({ requester: preparationRequesterOf({ namespace }) });
+  return containerPreparationPort({ requester: preparationRequesterOf({ namespace, instanceNameOf }) });
 }
 
 export function containerPreparationPort({ requester }: { requester: PreparationRequester }): MediaPreparationPort {

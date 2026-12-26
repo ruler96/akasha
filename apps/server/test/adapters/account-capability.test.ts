@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AgentRole, systemClock, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
+import { AgentRole, preparationInstanceNameOf, systemClock, type OAuthGrant, type OAuthProviderPort } from '@akasha/core';
 import { connectionsWithClientNamesOf } from '../../src/grants';
 import { serverStoresOf } from '../../src/adapters/server-stores';
 import { oauthPort } from '../client';
@@ -14,7 +14,11 @@ const LATE_GRANT: OAuthGrant = {
 };
 
 function accountOf({ owner, oauth }: { owner: { ownerId: string }; oauth: OAuthProviderPort }) {
-  return serverStoresOf({ env: testEnvironment }).accountCapabilityOf({ ownerId: owner.ownerId, oauth, clock: systemClock });
+  return serverStoresOf({ env: testEnvironment, instanceNameOf: preparationInstanceNameOf }).accountCapabilityOf({
+    ownerId: owner.ownerId,
+    oauth,
+    clock: systemClock,
+  });
 }
 
 describe('the connection sources page of the account capability', () => {
