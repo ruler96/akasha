@@ -21,3 +21,13 @@ export type ExportRowsRequest = {
 };
 
 export type ExportTextPart = z.infer<typeof textPartSchema>;
+
+export type ExportCursor = { record: ExportRecordKind; position: number; marks: ExportMarks; textOffset: number };
+
+export type LongestText = { field: string; text: string };
+
+export type Taken = { records: ExportRecord[]; bytes: number; isCut: boolean; position: number; textOffset: number };
+
+type PendingRecord = { record: ExportRecord; field: string; length: number };
+
+export type JoinState = { whole: ExportRecord[]; pending: PendingRecord | null };
