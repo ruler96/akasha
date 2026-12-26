@@ -41,7 +41,8 @@ import {
 } from '../constants';
 import type { ImageConverter } from '../image-converters-port';
 import type { MediaRenditions } from '../types/rendition-plan.types';
-import { toolboxOf } from './media-toolbox';
+import { toolboxOf, toolFailureOf } from './media-toolbox';
+import { RenditionRefusedError } from '../rendition-plan';
 
 async function outputsOf({ directory, prefix, mime }: { directory: string; prefix: string; mime: string }): Promise<PreparedRendition[]> {
   const names = (await readdir(directory))
@@ -57,8 +58,7 @@ import type { ArchiveReading, ArchiveSkip } from '../types/zip-archive.types';
 import type { PreparationInput, PreparedMedia, PreparedRendition, TilingInput } from '../types/media-preparer.types';
 import type { ImageStep } from '../types/constants.types';
 import type { MediaPreparation, MediaPreparer, MediaTiler } from '../media-preparer-port';
-import { invoke } from './media-tool';
-import { MediaTool } from '../media-tool-names';
+import { invoke, MediaTool } from './media-tool';
 import { MediaToolFailedError } from '../media-preparer-port';
 import type { CroppedBands } from '../types/media-preparer.types';
 
@@ -208,7 +208,12 @@ export function createMediaPreparation({
     const scoped = scopedRunOf({ run, signal: input.signal });
     const kind = preparationKindOf({ mime: input.mime, size: input.size });
     if (RENDITION_KINDS.includes(kind))
-      return mediaRenditions({ kind, toolbox: toolboxOf({ run: scoped, input, outputsOf }), input, ceilingBytes: textCeilingBytes });
+      return mediaRenditions({ kind, toolbox: toolboxOf({ run: scoped, input, outputsOf }), input, ceilingBytes: textCeilingBytes }).catch(
+        (error: unknown) => {
+          if (error instanceof RenditionRefusedError) throw toolFailureOf({ error, label: input.label });
+          throw error;
+        },
+      );
     if (kind === PreparationKind.Archive) return archiveRenditions({ input });
     if (kind === PreparationKind.Image) return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };

@@ -2376,6 +2376,44 @@ function existsAdr({ adr }: { adr: string }): boolean {
   return readdirSync(ADR_DIRECTORY).some((name) => name.startsWith(`${adr}-`));
 }
 
+describe('media tool names outside the media adapter', () => {
+  it('flags a media tool name in a string of a media-preparer business file', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/planted.ts',
+      text: "export const tool = 'ffmpeg';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a media tool flag constant in a media-preparer business file', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/planted.ts',
+      text: "export const FFPROBE_FLAGS = ['-v'];",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a media tool name inside an adapters folder of media-preparer', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/adapters/planted.ts',
+      text: "export const tool = 'pdftoppm';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('allows a media tool name in a media-preparer test file', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'libs/media-preparer/src/planted.test.ts',
+      text: "const tool = 'pdftotext';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations).toEqual([]);
+  });
+});
+
 describe('vendor names in the core', () => {
   it('flags a registered processor name in an identifier of libs/core', () => {
     const violations = vendorNameViolationsOf({

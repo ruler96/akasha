@@ -1,9 +1,20 @@
 import { isMissingFile } from './file-errors';
 import { MediaToolFailedError } from '../media-preparer-port';
-import { MediaTool } from '../media-tool-names';
 import { CommandOutcomeKind, stoppedReasonOf } from '@akasha/core';
 import type { CommandResult, CommandRunner } from '@akasha/core';
 import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from '../constants';
+
+export enum MediaTool {
+  Ffmpeg = 'ffmpeg',
+  Ffprobe = 'ffprobe',
+  Pdfinfo = 'pdfinfo',
+  Pdftoppm = 'pdftoppm',
+  Pdftotext = 'pdftotext',
+  Sips = 'sips',
+  Magick = 'magick',
+  Convert = 'convert',
+  Identify = 'identify',
+}
 
 const FFMPEG_HINT =
   'install ffmpeg with `brew install ffmpeg` on macOS, `apt-get install ffmpeg` on Debian or Ubuntu, or `apk add ffmpeg` on Alpine';

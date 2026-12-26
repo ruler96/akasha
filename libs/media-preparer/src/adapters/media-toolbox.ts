@@ -4,30 +4,34 @@ import { createReadStream } from 'node:fs';
 import { readFile, unlink, writeFile } from 'node:fs/promises';
 import { MediaMime, type CommandRunner } from '@akasha/core';
 import {
-  CSV_VALUE_ONLY,
-  FFMPEG_FLAGS,
-  FFPROBE_FLAGS,
-  GIF_FRAME_COUNT_PROBE_ENTRY,
-  KEYFRAME_MAX_WIDTH,
   KEYFRAME_NAME_DIGITS,
   KEYFRAME_NAME_PREFIX,
-  KEYFRAME_QUALITY,
-  LOCAL_PROTOCOL_FLAGS,
   NO_PAGE_COUNT_REASON,
   PDF_PAGE_BREAK,
   PDF_PAGE_COUNT_PATTERN,
   PDF_RENDERED_PAGE_NUMBER_PATTERN,
   PDF_TEXT_PART_NAME_PREFIX,
   PDF_TEXT_READ_ENCODING,
+  ProbeKind,
+  RefusalKind,
   RenditionStepKind,
   SPEECH_NAME_PREFIX,
   NO_PAGES_RENDERED_REASON,
   PDF_PAGE_NAME_PREFIX,
-  PDF_RENDER_DPI,
   PDF_SCANNED_PAGE_NAME_PREFIX,
+  PDF_TEXT_FILE_NAME,
+} from '../constants';
+import {
+  CSV_VALUE_ONLY,
+  FFMPEG_FLAGS,
+  FFPROBE_FLAGS,
+  GIF_FRAME_COUNT_PROBE_ENTRY,
+  KEYFRAME_MAX_WIDTH,
+  KEYFRAME_QUALITY,
+  LOCAL_PROTOCOL_FLAGS,
+  PDF_RENDER_DPI,
   PDF_SINGLE_FILE_FLAG,
   PDF_TEXT_ENCODING,
-  PDF_TEXT_FILE_NAME,
   SPEECH_BITRATE,
   SPEECH_CHANNELS,
   SPEECH_CHUNK_NAME_PATTERN,
@@ -36,13 +40,13 @@ import {
   STREAM_PROBE_ENTRY,
   VIDEO_DURATION_PROBE_ENTRY,
   VIDEO_STREAM_SELECTOR,
-} from '../constants';
+} from './media-toolbox-constants';
 import { MediaToolFailedError } from '../media-preparer-port';
-import { MediaTool } from '../media-tool-names';
-import type { GifFrameFile, MediaToolbox, RenditionStep, RenderedPage, ToolCommand } from '../types/rendition-plan.types';
+import { RenditionRefusedError } from '../rendition-plan';
+import type { GifFrameFile, MediaToolbox, ProbeAnswers, RenditionStep, RenderedPage, ToolCommand } from '../types/rendition-plan.types';
 import type { OutputsReader } from '../types/rendition-plan.types';
 import type { PreparationInput } from '../types/media-preparer.types';
-import { invoke } from './media-tool';
+import { invoke, MediaTool } from './media-tool';
 
 function keyframeNameOf({ index }: { index: number }): string {
   return `${KEYFRAME_NAME_PREFIX}-${String(index + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`;
@@ -56,14 +60,14 @@ function scannedPageBaseOf({ directory, pageNumber }: { directory: string; pageN
   return join(directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-${pageNumber}`);
 }
 
-function streamProbeOf({ inputPath, selector }: { inputPath: string; selector: string }): ToolCommand {
+function streamProbeOf({ inputPath, selector }: { inputPath: string; selector: string }): ToolCommand<MediaTool> {
   return {
     tool: MediaTool.Ffprobe,
     args: [...FFPROBE_FLAGS, '-select_streams', selector, '-show_entries', STREAM_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, inputPath],
   };
 }
 
-function durationProbeOf({ inputPath }: { inputPath: string }): ToolCommand {
+function durationProbeOf({ inputPath }: { inputPath: string }): ToolCommand<MediaTool> {
   return {
     tool: MediaTool.Ffprobe,
     args: [
@@ -79,7 +83,7 @@ function durationProbeOf({ inputPath }: { inputPath: string }): ToolCommand {
   };
 }
 
-function gifFrameCountProbeOf({ inputPath }: { inputPath: string }): ToolCommand {
+function gifFrameCountProbeOf({ inputPath }: { inputPath: string }): ToolCommand<MediaTool> {
   return {
     tool: MediaTool.Ffprobe,
     args: [
@@ -96,7 +100,7 @@ function gifFrameCountProbeOf({ inputPath }: { inputPath: string }): ToolCommand
   };
 }
 
-function speechChunksOf({ inputPath, directory }: { inputPath: string; directory: string }): ToolCommand {
+function speechChunksOf({ inputPath, directory }: { inputPath: string; directory: string }): ToolCommand<MediaTool> {
   return {
     tool: MediaTool.Ffmpeg,
     args: [
@@ -134,7 +138,7 @@ function keyframeOf({
   directory: string;
   seconds: number;
   index: number;
-}): ToolCommand {
+}): ToolCommand<MediaTool> {
   return {
     tool: MediaTool.Ffmpeg,
     args: [
@@ -155,7 +159,15 @@ function keyframeOf({
   };
 }
 
-function gifFramesOf({ inputPath, directory, indices }: { inputPath: string; directory: string; indices: number[] }): ToolCommand {
+function gifFramesOf({
+  inputPath,
+  directory,
+  indices,
+}: {
+  inputPath: string;
+  directory: string;
+  indices: number[];
+}): ToolCommand<MediaTool> {
   const selection = indices.map((index) => `eq(n\\,${index})`).join('+');
   return {
     tool: MediaTool.Ffmpeg,
@@ -187,7 +199,7 @@ function pdfPagesOf({
   directory: string;
   firstPage: number;
   lastPage: number;
-}): ToolCommand {
+}): ToolCommand<MediaTool> {
   return {
     tool: MediaTool.Pdftoppm,
     args: [
@@ -204,7 +216,15 @@ function pdfPagesOf({
   };
 }
 
-function scannedPageOf({ inputPath, directory, pageNumber }: { inputPath: string; directory: string; pageNumber: number }): ToolCommand {
+function scannedPageOf({
+  inputPath,
+  directory,
+  pageNumber,
+}: {
+  inputPath: string;
+  directory: string;
+  pageNumber: number;
+}): ToolCommand<MediaTool> {
   return {
     tool: MediaTool.Pdftoppm,
     args: [
@@ -222,7 +242,7 @@ function scannedPageOf({ inputPath, directory, pageNumber }: { inputPath: string
   };
 }
 
-function commandOf({ step, input }: { step: RenditionStep; input: PreparationInput }): ToolCommand {
+function commandOf({ step, input }: { step: RenditionStep; input: PreparationInput }): ToolCommand<MediaTool> {
   const { inputPath, directory } = input;
   if (step.kind === RenditionStepKind.SpeechChunks) return speechChunksOf({ inputPath, directory });
   if (step.kind === RenditionStepKind.Keyframe) return keyframeOf({ inputPath, directory, seconds: step.seconds, index: step.index });
@@ -251,6 +271,18 @@ function renderedPageNumberOf({ path, label }: { path: string; label: string }):
   return Number(match[1]);
 }
 
+const REFUSAL_TOOLS: Record<RefusalKind, MediaTool> = {
+  [RefusalKind.NoAudioOrVideo]: MediaTool.Ffprobe,
+  [RefusalKind.NoAudio]: MediaTool.Ffprobe,
+  [RefusalKind.NoPagesRendered]: MediaTool.Pdftoppm,
+  [RefusalKind.NoTextPagesRendered]: MediaTool.Pdftotext,
+  [RefusalKind.TextOverCeiling]: MediaTool.Pdftotext,
+};
+
+export function toolFailureOf({ error, label }: { error: RenditionRefusedError; label: string }): MediaToolFailedError {
+  return new MediaToolFailedError({ tool: REFUSAL_TOOLS[error.kind], label, reason: error.message });
+}
+
 export function toolboxOf({
   run,
   input,
@@ -261,33 +293,35 @@ export function toolboxOf({
   outputsOf: OutputsReader;
 }): MediaToolbox {
   const { inputPath, directory, label } = input;
-  const probeOutputOf = async (command: ToolCommand): Promise<string> => (await invoke({ run, label, ...command })).output.trim();
+  const probeOutputOf = async (command: ToolCommand<MediaTool>): Promise<string> =>
+    (await invoke({ run, label, ...command })).output.trim();
+  const probeHandlers: { [Kind in ProbeKind]: () => Promise<ProbeAnswers[Kind]> } = {
+    [ProbeKind.Audio]: async () => (await probeOutputOf(streamProbeOf({ inputPath, selector: 'a' }))) !== '',
+    [ProbeKind.Video]: async () => (await probeOutputOf(streamProbeOf({ inputPath, selector: VIDEO_STREAM_SELECTOR }))) !== '',
+    [ProbeKind.DurationSeconds]: async () => {
+      const seconds = Number(await probeOutputOf(durationProbeOf({ inputPath })));
+      if (!Number.isFinite(seconds) || seconds <= 0)
+        throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label, reason: 'no duration' });
+      return seconds;
+    },
+    [ProbeKind.GifFrameCount]: async () => {
+      const frameCount = Number(await probeOutputOf(gifFrameCountProbeOf({ inputPath })));
+      if (!Number.isInteger(frameCount) || frameCount <= 0)
+        throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label, reason: 'no frames' });
+      return frameCount;
+    },
+    [ProbeKind.PdfPageCount]: async () => {
+      const info = await invoke({ run, label, tool: MediaTool.Pdfinfo, args: [inputPath] });
+      const match = PDF_PAGE_COUNT_PATTERN.exec(info.output);
+      if (match === null) throw new MediaToolFailedError({ tool: MediaTool.Pdfinfo, label, reason: NO_PAGE_COUNT_REASON });
+      return Number(match[1]);
+    },
+  };
   return {
     run: async (step: RenditionStep) => {
       await invoke({ run, label, ...commandOf({ step, input }) });
     },
-    probe: {
-      hasAudio: async () => (await probeOutputOf(streamProbeOf({ inputPath, selector: 'a' }))) !== '',
-      hasVideo: async () => (await probeOutputOf(streamProbeOf({ inputPath, selector: VIDEO_STREAM_SELECTOR }))) !== '',
-      durationSeconds: async () => {
-        const seconds = Number(await probeOutputOf(durationProbeOf({ inputPath })));
-        if (!Number.isFinite(seconds) || seconds <= 0)
-          throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label, reason: 'no duration' });
-        return seconds;
-      },
-      gifFrameCount: async () => {
-        const frameCount = Number(await probeOutputOf(gifFrameCountProbeOf({ inputPath })));
-        if (!Number.isInteger(frameCount) || frameCount <= 0)
-          throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label, reason: 'no frames' });
-        return frameCount;
-      },
-      pdfPageCount: async () => {
-        const info = await invoke({ run, label, tool: MediaTool.Pdfinfo, args: [inputPath] });
-        const match = PDF_PAGE_COUNT_PATTERN.exec(info.output);
-        if (match === null) throw new MediaToolFailedError({ tool: MediaTool.Pdfinfo, label, reason: NO_PAGE_COUNT_REASON });
-        return Number(match[1]);
-      },
-    },
+    probe: (request) => probeHandlers[request.kind](),
     speechChunks: () => outputsOf({ directory, prefix: SPEECH_NAME_PREFIX, mime: MediaMime.Mp3 }),
     keyframes: () => outputsOf({ directory, prefix: KEYFRAME_NAME_PREFIX, mime: MediaMime.Jpeg }),
     renderedPages: async (): Promise<RenderedPage[]> =>

@@ -1679,6 +1679,10 @@ const VENDOR_TOKENS: string[] = [
   'openrouter',
 ];
 
+const MEDIA_PREPARER_SOURCE_PREFIX = 'libs/media-preparer/src/';
+
+const MEDIA_TOOL_TOKENS: string[] = ['ffmpeg', 'ffprobe', 'pdfinfo', 'pdftoppm', 'pdftotext'];
+
 const PROVIDER_TOKENS: string[] = ['jev', 'typesafe', 'openrouter', 'qwen', 'whisper', 'workers ai', 'cloudflare ai'];
 
 const VENDOR_NAMES: string[] = [...Object.values(ExternalProcessor), ...VENDOR_TOKENS, ...PROVIDER_TOKENS].map((name) =>
@@ -1686,6 +1690,8 @@ const VENDOR_NAMES: string[] = [...Object.values(ExternalProcessor), ...VENDOR_T
 );
 
 const PROVIDER_NAMES: string[] = PROVIDER_TOKENS.map((name) => normalizedNameOf({ text: name }));
+
+const MEDIA_TOOL_NAMES: string[] = MEDIA_TOOL_TOKENS.map((name) => normalizedNameOf({ text: name }));
 
 const VENDOR_IDENTIFIER = 'container';
 const SERVER_DIRECTORY_PREFIX = 'apps/server/';
@@ -1699,9 +1705,15 @@ function isCoreFile({ file }: { file: string }): boolean {
   return file.startsWith(`${CORE_DIRECTORY}/`);
 }
 
+function namesOf({ file }: { file: string }): string[] {
+  if (isCoreFile({ file })) return VENDOR_NAMES;
+  if (file.startsWith(MEDIA_PREPARER_SOURCE_PREFIX)) return [...PROVIDER_NAMES, ...MEDIA_TOOL_NAMES];
+  return PROVIDER_NAMES;
+}
+
 function namesVendorOf({ file, text }: { file: string; text: string }): boolean {
   const normalized = normalizedNameOf({ text });
-  const names = isCoreFile({ file }) ? VENDOR_NAMES : PROVIDER_NAMES;
+  const names = namesOf({ file });
   return names.some((name) => normalized.includes(name));
 }
 
@@ -1728,7 +1740,10 @@ function isVendorExemptFile({ file, compositionRoots }: { file: string; composit
 }
 
 function isBusinessFile({ file }: { file: string }): boolean {
-  return file.startsWith(`${CORE_DIRECTORY}/src/`) || (file.startsWith(SERVER_DIRECTORY_PREFIX) && !TEST_PATTERN.test(file));
+  return (
+    file.startsWith(`${CORE_DIRECTORY}/src/`) ||
+    ((file.startsWith(SERVER_DIRECTORY_PREFIX) || file.startsWith(MEDIA_PREPARER_SOURCE_PREFIX)) && !TEST_PATTERN.test(file))
+  );
 }
 
 export function vendorNameViolationsOf({

@@ -1,6 +1,5 @@
 import type { PreparationKind } from '@akasha/core';
-import type { RenditionStepKind } from '../constants';
-import type { MediaTool } from '../media-tool-names';
+import type { ProbeKind, RenditionStepKind } from '../constants';
 import type { PreparationInput, PreparedMedia, PreparedRendition } from './media-preparer.types';
 
 export type RenditionStep =
@@ -11,13 +10,15 @@ export type RenditionStep =
   | { kind: RenditionStepKind.PdfText }
   | { kind: RenditionStepKind.ScannedPage; pageNumber: number };
 
-export type MediaProbe = {
-  hasAudio: () => Promise<boolean>;
-  hasVideo: () => Promise<boolean>;
-  durationSeconds: () => Promise<number>;
-  gifFrameCount: () => Promise<number>;
-  pdfPageCount: () => Promise<number>;
+export type ProbeAnswers = {
+  [ProbeKind.Audio]: boolean;
+  [ProbeKind.Video]: boolean;
+  [ProbeKind.DurationSeconds]: number;
+  [ProbeKind.GifFrameCount]: number;
+  [ProbeKind.PdfPageCount]: number;
 };
+
+export type MediaProbe = <Kind extends ProbeKind>({ kind }: { kind: Kind }) => Promise<ProbeAnswers[Kind]>;
 
 export type GifPlan = { steps: RenditionStep[]; frameCount: number; frameTotal: number };
 
@@ -25,7 +26,7 @@ export type PdfPagesPlan = { step: RenditionStep; firstPage: number; lastPage: n
 
 export type ScannedPlan = { steps: RenditionStep[]; nextPage: number | null };
 
-export type ToolCommand = { tool: MediaTool; args: string[] };
+export type ToolCommand<Tool extends string> = { tool: Tool; args: string[] };
 
 export type RenderedPage = PreparedRendition & { pageNumber: number };
 
