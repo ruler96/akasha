@@ -1,36 +1,36 @@
 import {
-  EdgeJobState,
-  EdgeRerunScope,
-  unsupportedReasonOf,
-  type PendingMediaJob,
-  OVERSIZED_TEXT_POINTER_PREFIX,
-  tooLargeReasonOf,
-  AttachmentOutcome,
-  MEDIA_NOTHING_SUPPORTED_REASON,
-  refusedMediaOf,
-  type RefusedMedia,
-  AuditedTable,
-  EdgeExtractionFailureReason,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
   ATTACH_MEDIA_MAX_SHA256S,
-  EXTERNAL_REFERENCE_MAX_LENGTH,
+  AttachmentOutcome,
+  AuditedTable,
+  boxScopeOf,
+  boxSlugSchema,
+  EdgeExtractionFailureReason,
+  EdgeJobState,
+  EdgeRerunScope,
+  instantOf,
   isPreparableMediaOf,
-  mediaJobStatusOf,
+  JOB_RESET_ATTEMPTS,
+  MEDIA_NOTHING_SUPPORTED_REASON,
+  MEDIA_RETRY_FAILED_MAX_JOBS,
   MediaJobStatus,
+  mediaJobStatusOf,
   mediaSha256Schema,
+  NOT_IMPORTED_LIST_LIMIT,
+  NotImportedReason,
+  OVERSIZED_TEXT_POINTER_PREFIX,
+  refusedMediaOf,
   RENDITION_MIMES,
   Tool,
+  tooLargeReasonOf,
   type AttentionMediaJob,
   type EdgeJobRepository,
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
-  JOB_RESET_ATTEMPTS,
-  MEDIA_RETRY_FAILED_MAX_JOBS,
-  boxSlugSchema,
-  NotImportedReason,
-  NOT_IMPORTED_LIST_LIMIT,
-  boxScopeOf,
+  type PendingMediaJob,
+  type RefusedMedia,
+  unsupportedReasonOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -57,15 +57,7 @@ import { enqueueEdgeBacklogOf } from './edge-backlog';
 import { rerunEdgeExtractionOf } from './edge-rerun';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
-import { instantOf } from './time';
-
-type AttachmentResult = {
-  externalReference: string;
-  outcome: AttachmentOutcome;
-  sourceId: string | null;
-  reason: string | null;
-  refusedMedia: RefusedMedia[];
-};
+import type { AttachmentResult } from './types/owner-media-tools.types';
 
 const notImportedItemSchema = z.object({
   box: boxSlugSchema,
