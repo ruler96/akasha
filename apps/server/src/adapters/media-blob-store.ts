@@ -1,59 +1,20 @@
 import {
   MediaBlobOutcomeKind,
-  type MediaBlobBody,
   type MediaBlobObject,
-  type MediaBlobStore,
-  type MediaBlobWriteOutcome,
-  type MediaBlobWriter,
+  type MediaBlobPutOutcome,
+  type MediaBlobStorage,
   type MediaUploadedPart,
   mediaKeyOf,
   ownerObjectsPrefixOf,
   stagingKeyOf,
 } from '@akasha/core';
-import { OBJECT_DELETE_MAX_KEYS } from '../constants';
-
-const R2_CHECKSUM_MISMATCH_TEXT = 'SHA-256 checksum you specified did not match';
-
-async function listStoredKeys({
-  bucket,
-  prefix,
-  cursor,
-  collected,
-}: {
-  bucket: R2Bucket;
-  prefix: string;
-  cursor?: string;
-  collected: string[];
-}): Promise<string[]> {
-  const page = await bucket.list({ prefix, cursor });
-  const keys = [...collected, ...page.objects.map((object) => object.key)];
-  if (!page.truncated) return keys;
-  return listStoredKeys({ bucket, prefix, cursor: page.cursor, collected: keys });
-}
-
-function storedKeysOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): Promise<string[]> {
-  return listStoredKeys({ bucket, prefix: ownerObjectsPrefixOf({ ownerId }), collected: [] });
-}
-
-async function deleteStoredObjects({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): Promise<number> {
-  const keys = await storedKeysOf({ bucket, ownerId });
-  const batches = Array.from({ length: Math.ceil(keys.length / OBJECT_DELETE_MAX_KEYS) }, (_, index) =>
-    keys.slice(index * OBJECT_DELETE_MAX_KEYS, (index + 1) * OBJECT_DELETE_MAX_KEYS),
-  );
-  await Promise.all(batches.map((batch) => bucket.delete(batch)));
-  return keys.length;
-}
-
-function isChecksumMismatch({ error }: { error: unknown }): boolean {
-  return error instanceof Error && error.message.includes(R2_CHECKSUM_MISMATCH_TEXT);
-}
 
 function objectOf({ object }: { object: R2ObjectBody }): MediaBlobObject {
   const contentType = object.httpMetadata?.contentType;
   return { body: object.body, size: object.size, mime: contentType === undefined ? null : contentType };
 }
 
-export function mediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): MediaBlobStore {
+export function mediaBlobStorageOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): MediaBlobStorage {
   const bucket = env.MEDIA;
   return {
     async open({ sha256 }) {
@@ -71,20 +32,22 @@ export function mediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; ownerI
       if (object === null) return null;
       return object.arrayBuffer();
     },
-    write({ sha256, mime, body }) {
+    put({ sha256, mime, body }) {
       return bucket.put(mediaKeyOf({ ownerId, sha256 }), body, { sha256, httpMetadata: { contentType: mime } }).then(
-        (object): MediaBlobWriteOutcome =>
-          object === null ? { kind: MediaBlobOutcomeKind.Failed } : { kind: MediaBlobOutcomeKind.Stored, size: object.size },
-        (error: unknown): MediaBlobWriteOutcome =>
-          isChecksumMismatch({ error }) ? { kind: MediaBlobOutcomeKind.Mismatch } : { kind: MediaBlobOutcomeKind.Failed },
+        (object): MediaBlobPutOutcome =>
+          object === null ? { kind: MediaBlobOutcomeKind.Failed, message: null } : { kind: MediaBlobOutcomeKind.Stored, size: object.size },
+        (error: unknown): MediaBlobPutOutcome => ({
+          kind: MediaBlobOutcomeKind.Failed,
+          message: error instanceof Error ? error.message : String(error),
+        }),
       );
     },
-    async count() {
-      const keys = await storedKeysOf({ bucket, ownerId });
-      return keys.length;
+    async keysPage({ cursor }) {
+      const page = await bucket.list({ prefix: ownerObjectsPrefixOf({ ownerId }), cursor: cursor === null ? undefined : cursor });
+      return { items: page.objects.map((object) => object.key), nextCursor: page.truncated ? page.cursor : null };
     },
-    deleteAll() {
-      return deleteStoredObjects({ bucket, ownerId });
+    async deleteKeys({ keys }) {
+      await bucket.delete(keys);
     },
     startUpload({ sha256, mime }) {
       return bucket

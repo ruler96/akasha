@@ -1,5 +1,6 @@
 import {
   EMBEDDING_SPEND_PROVIDER,
+  mediaBlobStoreOf,
   paidCallRecorderOf,
   systemClock,
   withEmbeddingSpendCap,
@@ -45,7 +46,7 @@ import {
 } from '@akasha/store-sqlite';
 import { serverEnvironmentOf } from './adapters/environment';
 import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
-import { mediaBlobStoreOf } from './adapters/media-blob-store';
+import { mediaBlobStorageOf } from './adapters/media-blob-store';
 import { mcpRequestHandlerOf } from './adapters/mcp/handler';
 import { chunkEdgeModelsOf, clientEdgePromptFactoryOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 import { serverRecordDigest } from './adapters/record-digest';
@@ -103,8 +104,9 @@ export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
   const configuration = serverEnvironmentOf({ env }).configuration();
+  const { mediaBlobStorageOf: storageOf, ...stores } = serverStoresOf({ env });
   return {
-    stores: serverStoresOf({ env }),
+    stores: { ...stores, mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ storage: storageOf({ ownerId }) }) },
     grants: grantStoreOf({ namespace: env.OAUTH_KV }),
     limiters: {
       authorize: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }),
@@ -234,7 +236,7 @@ export function brainDependenciesOf({
     storeOwnerRelationshipReview: ({ mode }) => storeOwnerRelationshipReview({ storage, mode }),
     ownerIgnoredChunkKinds,
     storeOwnerIgnoredChunkKinds: ({ ignoredKinds }) => storeOwnerIgnoredChunkKinds({ storage, ignoredKinds }),
-    mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ env, ownerId }),
+    mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ storage: mediaBlobStorageOf({ env, ownerId }) }),
     handoffAttachmentBlobStoreOf: ({ ownerId }) => handoffAttachmentBlobStoreOf({ env, ownerId }),
     mcpRequestHandlerOf,
   };

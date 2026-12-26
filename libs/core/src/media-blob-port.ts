@@ -1,3 +1,5 @@
+import type { CollectedPage } from './types/paged-collection.types';
+
 export enum MediaBlobOutcomeKind {
   Stored = 'stored',
   Mismatch = 'mismatch',
@@ -43,3 +45,13 @@ interface MediaUploadSession {
 }
 
 export type MediaBlobStore = MediaBlobReader & MediaBlobWriter & MediaBlobErasure & MediaUploadSession;
+
+export type MediaBlobPutOutcome =
+  { kind: MediaBlobOutcomeKind.Stored; size: number } | { kind: MediaBlobOutcomeKind.Failed; message: string | null };
+
+export type MediaBlobStorage = MediaBlobReader &
+  MediaUploadSession & {
+    put(input: { sha256: string; mime: string; body: MediaBlobBody }): Promise<MediaBlobPutOutcome>;
+    keysPage(input: { cursor: string | null }): Promise<CollectedPage<string>>;
+    deleteKeys(input: { keys: string[] }): Promise<void>;
+  };
