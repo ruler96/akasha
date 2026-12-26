@@ -1,3 +1,7 @@
+export type FactObjectValidity = { object: string; validTo: string | null };
+
+export type MediaRow = { sha256: string; mime: string; size: number };
+
 export type StoredSourceSummary = { type: string; title: string; occurredAt: string; url: string; model: string };
 
 export type StoredImportedSource = {
@@ -24,7 +28,14 @@ export type AuditAction = { actor: string; action: string; detail: string };
 
 export type SourceInspectionPort = {
   sourceCount(): Promise<number>;
-  sourceCountTitled({ title }: { title: string }): Promise<number>;
+  sourceCountByTitle({ title }: { title: string }): Promise<{ total: number }[]>;
+  sourceIdsById({ sourceId }: { sourceId: string }): Promise<{ id: string }[]>;
+  factObjectValidity({ factId }: { factId: number }): Promise<FactObjectValidity[]>;
+  factIdsByPredicate({ predicate }: { predicate: string }): Promise<{ id: number }[]>;
+  factStatusesById({ factId }: { factId: number }): Promise<{ status: string }[]>;
+  acceptFactsByPredicate({ predicate }: { predicate: string }): Promise<void>;
+  mediaRows(): Promise<MediaRow[]>;
+  mediaCounts(): Promise<{ total: number }[]>;
   sourceCountOfReference({ externalReference }: { externalReference: string }): Promise<number>;
   sourceCountWithReference(): Promise<number>;
   sourceIdsOfReference({ externalReference }: { externalReference: string }): Promise<{ id: string }[]>;

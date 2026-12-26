@@ -52,9 +52,7 @@ async function passkeyCountOf({ ownerId }: { ownerId: string }): Promise<number>
 }
 
 async function isInviteUsed({ tokenHash }: { tokenHash: string }): Promise<boolean> {
-  const row = await testPortsOf().directoryInspection.inviteUsedAt({ tokenHash });
-  if (row === null) throw new Error('Invite missing');
-  return row.usedAt !== null;
+  return (await testPortsOf().directoryInspection.inviteUsedAt({ tokenHash })) !== null;
 }
 
 describe('the invite clock', () => {

@@ -1,3 +1,5 @@
+import type { RelationshipReview } from '@akasha/core';
+
 export type PasskeyState = { counter: number; lastUsedAt: string | null };
 
 export type DirectoryInspectionPort = {
@@ -15,5 +17,7 @@ export type DirectoryInspectionPort = {
   passkeyCountOfOwner({ ownerId }: { ownerId: string }): Promise<number>;
   passkeyState({ ownerId }: { ownerId: string }): Promise<PasskeyState | null>;
   removePasskeysOfOwner({ ownerId }: { ownerId: string }): Promise<void>;
-  inviteUsedAt({ tokenHash }: { tokenHash: string }): Promise<{ usedAt: string | null } | null>;
+  inviteUsedAt({ tokenHash }: { tokenHash: string }): Promise<string | null>;
+  relationshipReviewOf({ ownerId }: { ownerId: string }): Promise<RelationshipReview>;
+  reinstateOwner({ ownerId }: { ownerId: string }): Promise<void>;
 };

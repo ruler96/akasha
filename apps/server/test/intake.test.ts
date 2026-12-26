@@ -152,8 +152,8 @@ describe('intake by the client AI', () => {
         sourceInspection.sourceSensitivities({ sourceIds: [placed.sourceId, kept.sourceId, lifted.sourceId] }),
     });
     expect(stored).toEqual([{ sensitivity: 'intimate' }, { sensitivity: 'intimate' }, { sensitivity: 'intimate' }]);
-    const refusedStore = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceCountTitled({ title: 'Test' }) });
-    expect(refusedStore).toBe(3);
+    const refusedStore = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceCountByTitle({ title: 'Test' }) });
+    expect(refusedStore).toEqual([{ total: 3 }]);
   });
 
   it('a floor above the role limit returns an error result without storing', async () => {
@@ -162,8 +162,8 @@ describe('intake by the client AI', () => {
       args: { text: 'Boleto da dose de escitalopram', domain: Domain.Money, sensitivity: Sensitivity.Personal },
     });
     expect(toolError(response)).toContain('no visible box fits');
-    const stored = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceCountTitled({ title: 'Test' }) });
-    expect(stored).toBe(0);
+    const stored = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceCountByTitle({ title: 'Test' }) });
+    expect(stored).toEqual([{ total: 0 }]);
   });
 
   it('a box outside the scope returns the same error result as a missing box', async () => {

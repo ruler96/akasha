@@ -3,6 +3,7 @@ import type { OwnerIgnoredChunkKinds, SqlDatabase, SqlParameter } from '@akasha/
 import {
   sqlAuditLog,
   sqlBoxRepository,
+  sqlChunkJudgmentRepository,
   sqlEdgeOriginRepository,
   sqlEmbeddingBackfill,
   sqlGraphReadModel,
@@ -25,6 +26,7 @@ import {
   sqlUnifiedEntityRepository,
   sqlGraphRepository,
   sqlMediaPreparationRepository,
+  sqlSpendLedger,
   sqlSplitRepository,
   sqlNotImportedRepository,
   sqlRestoreRepository,
@@ -36,18 +38,26 @@ import { storedOwnerIgnoredChunkKindsOf } from '../../src/adapters/owner-ignored
 import type { JudgmentPolicyMemory } from '../../src/types/chunk-edge-runner.types';
 import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
 import type { BrainInspectionPort } from '../brain-inspection-port';
+import type { BoxInspectionPort } from '../box-inspection-port';
 import type { BrainSeedingPort } from '../brain-seeding-port';
 import type { IntakeInspectionPort } from '../intake-inspection-port';
 import type { MediaInspectionPort } from '../media-inspection-port';
+import type { EdgeJobTestPort } from '../edge-job-test-port';
+import type { GraphInspectionPort } from '../graph-inspection-port';
+import type { SourceInspectionPort } from '../source-inspection-port';
+import type { SourceSeedingPort } from '../source-seeding-port';
 import type { PreviousShapePort } from '../previous-shape-port';
 import type { ReadAuditPort } from '../read-audit-port';
-import type { SourceInspectionPort } from '../source-inspection-port';
 import { sqlBrainInspectionOf } from './brain-inspection';
+import { sqlBoxInspectionOf } from './box-inspection';
 import { sqlBrainSeedingOf } from './brain-seeding';
 import { sqlIntakeInspectionOf } from './intake-inspection';
 import { sqlMediaInspectionOf } from './media-inspection';
 import { sqlReadAuditOf } from './read-audit';
 import { sqlSourceInspectionOf } from './source-inspection';
+import { sqlEdgeJobTestOf } from './edge-job-test';
+import { sqlGraphInspectionOf } from './graph-inspection';
+import { sqlSourceSeedingOf } from './source-seeding';
 import { storagePreviousShapeOf } from './previous-shape';
 import type { TestOwner } from '../owners';
 
@@ -60,6 +70,8 @@ export function brainOf({ owner }: { owner: TestOwner }) {
 function repositoriesOf({ database }: { database: SqlDatabase }) {
   return {
     boxRepository: sqlBoxRepository({ database }),
+    chunkJudgments: sqlChunkJudgmentRepository({ database }),
+    spendLedger: sqlSpendLedger({ database }),
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
@@ -115,6 +127,10 @@ export function withBrain<Result>({
       sourceInspection: sqlSourceInspectionOf({ database }),
       intakeInspection: sqlIntakeInspectionOf({ database }),
       mediaInspection: sqlMediaInspectionOf({ database }),
+      graphInspection: sqlGraphInspectionOf({ database }),
+      boxInspection: sqlBoxInspectionOf({ database }),
+      edgeJobTest: sqlEdgeJobTestOf({ database }),
+      sourceSeeding: sqlSourceSeedingOf({ database }),
       storedSettings: {
         ignoredKinds: storedOwnerIgnoredChunkKindsOf({ storage: state.storage }),
         judgmentPolicy: storedJudgmentPolicyMemoryOf({ storage: state.storage }),
@@ -133,6 +149,10 @@ export type BrainTestPorts = {
   sourceInspection: SourceInspectionPort;
   intakeInspection: IntakeInspectionPort;
   mediaInspection: MediaInspectionPort;
+  graphInspection: GraphInspectionPort;
+  boxInspection: BoxInspectionPort;
+  edgeJobTest: EdgeJobTestPort;
+  sourceSeeding: SourceSeedingPort;
   storedSettings: { ignoredKinds: OwnerIgnoredChunkKinds; judgmentPolicy: JudgmentPolicyMemory };
 };
 
