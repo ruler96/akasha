@@ -1,4 +1,5 @@
 import { type EmptyChoicesReply, type JsonResponseSchema } from '@akasha/core';
+import type { EdgeResponsePolicy } from '../../types/edge-response-policy.types';
 
 export type OpenRouterCompletion = { content: string; costUsd: number };
 
@@ -16,4 +17,5 @@ export type OpenRouterCallInput = {
   maxTokens: number;
   messages: OpenRouterMessage[];
   responseFormat: OpenRouterResponseFormat;
+  policy: EdgeResponsePolicy;
 };

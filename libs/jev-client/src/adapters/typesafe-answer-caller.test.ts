@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Domain, Sensitivity, VerificationDecodeStatus, VerificationLanguage, systemClock } from '@akasha/core';
 import { typeSafeAnswerCallerOf } from './typesafe-verifier-adapter';
 import { domainQuestionId } from './jev';
+import { verifierPolicy } from '../verifier-policy';
 import { JevQuestion } from './jev-questions';
 import { JevQuestionType } from './constants';
 
@@ -37,6 +38,7 @@ function caller({ fetcher, keyOf = () => 'key' }: { fetcher: typeof fetch; keyOf
     clock: systemClock,
     fetcher,
     recordPaidCall: async () => undefined,
+    policy: verifierPolicy,
   });
 }
 

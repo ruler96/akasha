@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { JEV_DOMAIN_QUESTION_PREFIX, JEV_MODEL } from './constants';
-import { Domain, Sensitivity, type VerificationDecision, type VerificationQuestionTexts, verificationDecisionOf } from '@akasha/core';
+import { Domain, Sensitivity, type VerificationDecision, type VerificationQuestionTexts } from '@akasha/core';
 import { JevQuestion } from './jev-questions';
 import { JevQuestionType } from './constants';
 import type { NoulQuestion, JevBody } from './types/jev.types';
+import type { VerifierPolicy } from '../types/verifier-policy.types';
 
 const noulSchema = z.object({ type: z.literal(JevQuestionType.Noul), noul: z.number().min(0).max(1) });
 
@@ -48,9 +49,9 @@ function domainProbabilitiesOf({ answers }: { answers: Record<string, unknown> }
   ) as Record<Domain, number>;
 }
 
-export function decideByJev({ answers }: { answers: Record<string, unknown> }): VerificationDecision {
+export function decideByJev({ answers, policy }: { answers: Record<string, unknown>; policy: VerifierPolicy }): VerificationDecision {
   const sensitivity = choiceSchema.parse(answers[JevQuestion.Sensitivity]);
-  return verificationDecisionOf({
+  return policy.verificationDecisionOf({
     domainProbabilities: domainProbabilitiesOf({ answers }),
     sensitivity: { choice: sensitivity.choice, probabilities: sensitivity.probabilities },
     injectionProbability: yesProbability({ answers, id: JevQuestion.Injection }),

@@ -102,42 +102,6 @@
     "count": 1
   },
   {
-    "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 2
-  },
-  {
-    "file": "libs/jev-client/src/adapters/jev-client.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 2
-  },
-  {
-    "file": "libs/jev-client/src/adapters/jev.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/jev-client/src/adapters/typesafe-verifier-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 2
-  },
-  {
-    "file": "libs/jev-client/src/adapters/typesafe.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 3
-  },
-  {
-    "file": "libs/jev-client/src/adapters/verification-cost.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 3
-  },
-  {
     "file": "libs/media-preparer/src/adapters/media-preparer.ts",
     "rule": "adapter-core-import",
     "owner": "P",

@@ -9,6 +9,7 @@ import {
   OPENROUTER_TEST_BASE_URL,
   OPENROUTER_TEST_COST_USD,
 } from '../../test/adapters/openrouter-test-responses';
+import { edgeResponsePolicy } from '../edge-response-policy';
 
 describe('OpenRouter chunk contracts', () => {
   const { fetcher } = fakeFetchOf({
@@ -19,7 +20,12 @@ describe('OpenRouter chunk contracts', () => {
     implementations: [
       {
         name: 'openRouterChunkEdgeExtractorOf',
-        extractor: openRouterChunkEdgeExtractorOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher }),
+        extractor: openRouterChunkEdgeExtractorOf({
+          apiKey: OPENROUTER_TEST_API_KEY,
+          baseUrl: OPENROUTER_TEST_BASE_URL,
+          fetcher,
+          policy: edgeResponsePolicy,
+        }),
       },
     ],
   });
@@ -27,7 +33,12 @@ describe('OpenRouter chunk contracts', () => {
     implementations: [
       {
         name: 'openRouterChunkKindJudgeOf',
-        judge: openRouterChunkKindJudgeOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher }),
+        judge: openRouterChunkKindJudgeOf({
+          apiKey: OPENROUTER_TEST_API_KEY,
+          baseUrl: OPENROUTER_TEST_BASE_URL,
+          fetcher,
+          policy: edgeResponsePolicy,
+        }),
       },
     ],
   });

@@ -3,11 +3,9 @@ import {
   CHUNK_EDGE_PROMPT_VERSION,
   CHUNK_KIND_JUDGE_PROMPT_VERSION,
   EdgeExtractionFailureReason,
-  acceptedEdgesOf,
   chunkEdgeResponseSchema,
   chunkKindResponseSchema,
   edgeResponseSchema,
-  firstFieldOf,
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   type ChunkEdgeExtraction,
   type ChunkEdgeExtractor,
@@ -42,6 +40,7 @@ import type {
   OpenRouterCallInput,
   OpenRouterResponseFormat,
 } from './types/openrouter-edge-extractor.types';
+import type { EdgeResponsePolicy } from '../types/edge-response-policy.types';
 
 const billingSchema = z.object({ usage: z.object({ cost: z.number() }) });
 
@@ -84,7 +83,15 @@ function invalidResponseOf({ costUsd, invalidPath }: { costUsd: number | null; i
   return { reason: EdgeExtractionFailureReason.InvalidResponse, costUsd, invalidPath };
 }
 
-function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: string }): ParseResult<T> {
+function parseWithSchemaOf<T>({
+  schema,
+  text,
+  policy,
+}: {
+  schema: z.ZodType<T>;
+  text: string;
+  policy: EdgeResponsePolicy;
+}): ParseResult<T> {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -93,13 +100,13 @@ function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: st
   }
   const parsed = schema.safeParse(json);
   if (parsed.success) return { value: parsed.data };
-  return { invalidPath: firstFieldOf({ error: parsed.error, fallback: ROOT_INVALID_PATH }) };
+  return { invalidPath: policy.firstFieldOf({ error: parsed.error, fallback: ROOT_INVALID_PATH }) };
 }
 
 async function openRouterCompletionOf(
   input: OpenRouterCallInput,
 ): Promise<OpenRouterCompletion | EdgeExtractionFailure | EmptyChoicesReply> {
-  const { apiKey, baseUrl, fetcher, model, maxTokens, messages, responseFormat } = input;
+  const { apiKey, baseUrl, fetcher, model, maxTokens, messages, responseFormat, policy } = input;
   let response: Response;
   try {
     response = await fetcher(`${baseUrl}${OPENROUTER_CHAT_COMPLETIONS_PATH}`, {
@@ -116,10 +123,10 @@ async function openRouterCompletionOf(
     return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unauthorized });
   if (!response.ok) return unpaidFailureOf({ reason: EdgeExtractionFailureReason.Unavailable });
   const text = await response.text();
-  const billing = parseWithSchemaOf({ schema: billingSchema, text });
+  const billing = parseWithSchemaOf({ schema: billingSchema, text, policy });
   if ('invalidPath' in billing) return invalidResponseOf({ costUsd: null, invalidPath: billing.invalidPath });
   const costUsd = billing.value.usage.cost;
-  const parsedCompletion = parseWithSchemaOf({ schema: completionSchema, text });
+  const parsedCompletion = parseWithSchemaOf({ schema: completionSchema, text, policy });
   if ('invalidPath' in parsedCompletion) return invalidResponseOf({ costUsd, invalidPath: parsedCompletion.invalidPath });
   const [choice] = parsedCompletion.value.choices;
   if (choice === undefined) return { emptyChoicesCostUsd: costUsd };
@@ -132,10 +139,12 @@ export function openRouterEdgeExtractorOf({
   apiKey,
   baseUrl,
   fetcher = fetch,
+  policy,
 }: {
   apiKey: string;
   baseUrl: string;
   fetcher?: typeof fetch;
+  policy: EdgeResponsePolicy;
 }): EdgeExtractor {
   return {
     extract: async ({ text, instructions, responseSchema }): Promise<EdgeExtraction | EdgeExtractionFailure | EmptyChoicesReply> => {
@@ -150,11 +159,12 @@ export function openRouterEdgeExtractorOf({
           { role: 'user', content: text },
         ],
         responseFormat: responseSchema,
+        policy,
       });
       if ('reason' in completion || 'emptyChoicesCostUsd' in completion) return completion;
-      const answer = parseWithSchemaOf({ schema: edgeResponseSchema, text: completion.content });
+      const answer = parseWithSchemaOf({ schema: edgeResponseSchema, text: completion.content, policy });
       if ('invalidPath' in answer) return invalidResponseOf({ costUsd: completion.costUsd, invalidPath: answer.invalidPath });
-      return { ...acceptedEdgesOf({ rawEdges: answer.value.edges }), costUsd: completion.costUsd };
+      return { ...policy.acceptedEdgesOf({ rawEdges: answer.value.edges }), costUsd: completion.costUsd };
     },
   };
 }
@@ -163,10 +173,12 @@ export function openRouterChunkEdgeExtractorOf({
   apiKey,
   baseUrl,
   fetcher = fetch,
+  policy,
 }: {
   apiKey: string;
   baseUrl: string;
   fetcher?: typeof fetch;
+  policy: EdgeResponsePolicy;
 }): ChunkEdgeExtractor {
   return {
     identity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
@@ -182,11 +194,12 @@ export function openRouterChunkEdgeExtractorOf({
           { role: 'user', content: text },
         ],
         responseFormat: responseSchema,
+        policy,
       });
       if ('reason' in completion || 'emptyChoicesCostUsd' in completion) return completion;
-      const answer = parseWithSchemaOf({ schema: chunkEdgeResponseSchema, text: completion.content });
+      const answer = parseWithSchemaOf({ schema: chunkEdgeResponseSchema, text: completion.content, policy });
       if ('invalidPath' in answer) return invalidResponseOf({ costUsd: completion.costUsd, invalidPath: answer.invalidPath });
-      return { kind: answer.value.kind, ...acceptedEdgesOf({ rawEdges: answer.value.edges }), costUsd: completion.costUsd };
+      return { kind: answer.value.kind, ...policy.acceptedEdgesOf({ rawEdges: answer.value.edges }), costUsd: completion.costUsd };
     },
   };
 }
@@ -195,10 +208,12 @@ export function openRouterChunkKindJudgeOf({
   apiKey,
   baseUrl,
   fetcher = fetch,
+  policy,
 }: {
   apiKey: string;
   baseUrl: string;
   fetcher?: typeof fetch;
+  policy: EdgeResponsePolicy;
 }): ChunkKindJudge {
   return {
     identity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_KIND_JUDGE_PROMPT_VERSION },
@@ -214,9 +229,10 @@ export function openRouterChunkKindJudgeOf({
           { role: 'user', content: text },
         ],
         responseFormat: responseSchema,
+        policy,
       });
       if ('reason' in completion || 'emptyChoicesCostUsd' in completion) return completion;
-      const answer = parseWithSchemaOf({ schema: chunkKindResponseSchema, text: completion.content });
+      const answer = parseWithSchemaOf({ schema: chunkKindResponseSchema, text: completion.content, policy });
       if ('invalidPath' in answer) return invalidResponseOf({ costUsd: completion.costUsd, invalidPath: answer.invalidPath });
       return { kind: answer.value.kind, costUsd: completion.costUsd };
     },

@@ -17,6 +17,7 @@ import {
   openRouterChunkKindJudgeOf,
   openRouterEdgeExtractorOf,
 } from '../../src/adapters/openrouter-edge-extractor-adapter';
+import { edgeResponsePolicy } from '../../src/edge-response-policy';
 
 const API_KEY = process.env.OPENROUTER_API_KEY;
 const LIVE_BASE_URL = 'https://openrouter.ai/api/v1';
@@ -29,7 +30,7 @@ describe.skipIf(API_KEY === undefined)('OpenRouter edge extractor live contract'
     if (API_KEY === undefined) throw new Error('OPENROUTER_API_KEY is required for the live contract');
     const outcome = await retryOnEmptyChoicesOf({
       attempt: () =>
-        openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).extract({
+        openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL, policy: edgeResponsePolicy }).extract({
           text: LIVE_TEXT,
           language: VerificationLanguage.Portuguese,
           instructions: edgePromptOf(),
@@ -48,7 +49,7 @@ describe.skipIf(API_KEY === undefined)('OpenRouter chunk edge extractor live con
     if (API_KEY === undefined) throw new Error('OPENROUTER_API_KEY is required for the live contract');
     const outcome = await retryOnEmptyChoicesOf({
       attempt: () =>
-        openRouterChunkEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).extract({
+        openRouterChunkEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL, policy: edgeResponsePolicy }).extract({
           text: LIVE_TEXT,
           language: VerificationLanguage.Portuguese,
           instructions: chunkEdgePromptOf(),
@@ -67,7 +68,7 @@ describe.skipIf(API_KEY === undefined)('OpenRouter chunk kind judge live contrac
     if (API_KEY === undefined) throw new Error('OPENROUTER_API_KEY is required for the live contract');
     const outcome = await retryOnEmptyChoicesOf({
       attempt: () =>
-        openRouterChunkKindJudgeOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).judge({
+        openRouterChunkKindJudgeOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL, policy: edgeResponsePolicy }).judge({
           text: LIVE_TEXT,
           instructions: chunkKindPromptOf(),
           responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA,
@@ -84,7 +85,7 @@ describe.skipIf(API_KEY === undefined)('OpenRouter chunk edge dates and confiden
     if (API_KEY === undefined) throw new Error('OPENROUTER_API_KEY is required for the live contract');
     const outcome = await retryOnEmptyChoicesOf({
       attempt: () =>
-        openRouterChunkEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).extract({
+        openRouterChunkEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL, policy: edgeResponsePolicy }).extract({
           text: LIVE_DATED_TEXT,
           language: VerificationLanguage.Portuguese,
           instructions: chunkEdgePromptOf(),

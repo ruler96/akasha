@@ -4,6 +4,7 @@ import { decideByJev, domainQuestionId } from '../../src/adapters/jev';
 import { failureKindOfError } from '../../src/adapters/jev-failure';
 import { verificationCostUsd } from '../../src/adapters/verification-cost';
 import { TypeSafeStatusError } from '../../src/adapters/typesafe';
+import { verifierPolicy } from '../../src/verifier-policy';
 
 describe('Jev adapter modules', () => {
   it('decides the domains above the threshold', () => {
@@ -15,7 +16,7 @@ describe('Jev adapter modules', () => {
       injection: { type: 'noul', noul: 0 },
       commitment: { type: 'noul', noul: 0 },
     };
-    expect(decideByJev({ answers }).domains).toContain(Domain.Health);
+    expect(decideByJev({ answers, policy: verifierPolicy }).domains).toContain(Domain.Health);
   });
 
   it('maps a rate limited TypeSafe answer to the rate limited failure kind', () => {
@@ -25,6 +26,6 @@ describe('Jev adapter modules', () => {
   });
 
   it('prices a verification from its texts', () => {
-    expect(verificationCostUsd({ textLengths: [1000] })).toBeGreaterThan(0);
+    expect(verificationCostUsd({ textLengths: [1000], policy: verifierPolicy })).toBeGreaterThan(0);
   });
 });

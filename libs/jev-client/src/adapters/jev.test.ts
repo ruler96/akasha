@@ -4,6 +4,7 @@ import { Domain, Sensitivity, VerificationLanguage, VERIFICATION_QUESTION_TEXTS 
 import { buildJevBody, decideByJev, domainQuestionId } from './jev';
 import { JevQuestion } from './jev-questions';
 import { JevQuestionType } from './constants';
+import { verifierPolicy } from '../verifier-policy';
 
 type AnswersInput = { domains?: Domain[]; probabilities?: Record<Sensitivity, number>; injection?: number; commitment?: number };
 
@@ -47,7 +48,10 @@ describe('buildJevBody', () => {
 
 describe('decideByJev', () => {
   it('applies the domain, injection and commitment thresholds', () => {
-    const decision = decideByJev({ answers: simulatedAnswers({ domains: [Domain.Work, Domain.Money], injection: 0.8, commitment: 0.31 }) });
+    const decision = decideByJev({
+      answers: simulatedAnswers({ domains: [Domain.Work, Domain.Money], injection: 0.8, commitment: 0.31 }),
+      policy: verifierPolicy,
+    });
     expect(decision).toEqual({
       domains: [Domain.Work, Domain.Money],
       sensitivity: Sensitivity.Personal,
@@ -57,7 +61,7 @@ describe('decideByJev', () => {
   });
 
   it('does not flag injection or commitment below the threshold', () => {
-    const decision = decideByJev({ answers: simulatedAnswers({ injection: 0.49, commitment: 0.29 }) });
+    const decision = decideByJev({ answers: simulatedAnswers({ injection: 0.49, commitment: 0.29 }), policy: verifierPolicy });
     expect(decision.injection).toBe(false);
     expect(decision.commitment).toBe(false);
   });
@@ -65,7 +69,9 @@ describe('decideByJev', () => {
   it('fails loudly when an answer is missing or has the wrong type', () => {
     const withoutInjection = { ...simulatedAnswers({}) };
     delete withoutInjection[JevQuestion.Injection];
-    expect(() => decideByJev({ answers: withoutInjection })).toThrow();
-    expect(() => decideByJev({ answers: { ...simulatedAnswers({}), [JevQuestion.Sensitivity]: { type: 'noul', noul: 0.5 } } })).toThrow();
+    expect(() => decideByJev({ answers: withoutInjection, policy: verifierPolicy })).toThrow();
+    expect(() =>
+      decideByJev({ answers: { ...simulatedAnswers({}), [JevQuestion.Sensitivity]: { type: 'noul', noul: 0.5 } }, policy: verifierPolicy }),
+    ).toThrow();
   });
 });

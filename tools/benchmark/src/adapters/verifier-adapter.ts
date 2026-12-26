@@ -1,6 +1,7 @@
 import type { Environment, VerificationAnswerCaller } from '@akasha/core';
 import { systemClock } from '@akasha/core';
 import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
+import { verifierPolicy } from '@akasha/jev-client';
 import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
 
 const VERIFIER_API_KEY_VARIABLE = 'TYPESAFE_API_KEY';
@@ -28,5 +29,6 @@ export function verifierAdapterOf({
     clock: systemClock,
     fetcher: fetch,
     recordPaidCall,
+    policy: verifierPolicy,
   });
 }

@@ -4,6 +4,7 @@ import { BenchmarkModel, CLASSIFICATION_TEMPERATURE, REASONING_PARAMETER } from 
 import type { AccountUsage, ListedModel, ModelGatewayPort, ModelGatewayResponse } from '../model-gateway-port';
 import type { ChunkEdgeExtractorPort, ChunkKindJudgePort } from '../chunk-kind-port';
 import type { Environment } from '@akasha/core';
+import { edgeResponsePolicy } from '@akasha/edge-extractor-openrouter';
 import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter/adapters';
 import type { ChatChoice } from '../types/model-gateway.types';
 
@@ -143,7 +144,12 @@ export function modelGatewayAdapterOf({ fetcher, environment }: { fetcher: typeo
 }
 
 export function chunkKindJudgeOf({ environment, fetcher }: { environment: Environment; fetcher: typeof fetch }): ChunkKindJudgePort {
-  return openRouterChunkKindJudgeOf({ apiKey: apiKeyOf({ environment }), baseUrl: OPENROUTER_BASE_URL, fetcher });
+  return openRouterChunkKindJudgeOf({
+    apiKey: apiKeyOf({ environment }),
+    baseUrl: OPENROUTER_BASE_URL,
+    fetcher,
+    policy: edgeResponsePolicy,
+  });
 }
 
 export function chunkEdgeExtractorOf({
@@ -153,5 +159,10 @@ export function chunkEdgeExtractorOf({
   environment: Environment;
   fetcher: typeof fetch;
 }): ChunkEdgeExtractorPort {
-  return openRouterChunkEdgeExtractorOf({ apiKey: apiKeyOf({ environment }), baseUrl: OPENROUTER_BASE_URL, fetcher });
+  return openRouterChunkEdgeExtractorOf({
+    apiKey: apiKeyOf({ environment }),
+    baseUrl: OPENROUTER_BASE_URL,
+    fetcher,
+    policy: edgeResponsePolicy,
+  });
 }

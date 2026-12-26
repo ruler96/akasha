@@ -10,6 +10,7 @@ import {
 import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from './constants';
 import { OpenRouterFinishReason } from './openrouter-enums';
 import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
+import { edgeResponsePolicy } from '../edge-response-policy';
 
 const API_KEY = 'fake-key-for-tests';
 const BASE_URL = 'https://openrouter.test/api/v1';
@@ -56,7 +57,7 @@ function fakeFetchOf({ respond }: { respond: () => Response }): { fetcher: typeo
 
 function extractorWith({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
-  return { extractor: openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl: BASE_URL, fetcher }), requests };
+  return { extractor: openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl: BASE_URL, fetcher, policy: edgeResponsePolicy }), requests };
 }
 
 function extractionOf({ respond }: { respond: () => Response }) {
@@ -74,7 +75,7 @@ describe('OpenRouter edge extractor', () => {
   it('posts to the base url it is given, whatever host it names', async () => {
     const { fetcher, requests } = fakeFetchOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
     const baseUrl = 'http://127.0.0.1:9999/api/v1';
-    await openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl, fetcher }).extract({
+    await openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl, fetcher, policy: edgeResponsePolicy }).extract({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
       ...EDGE_REQUEST,
@@ -135,6 +136,7 @@ describe('OpenRouter edge extractor', () => {
     const timeout = await openRouterEdgeExtractorOf({
       apiKey: API_KEY,
       baseUrl: BASE_URL,
+      policy: edgeResponsePolicy,
       fetcher: (async () => {
         throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
       }) as typeof fetch,
@@ -142,6 +144,7 @@ describe('OpenRouter edge extractor', () => {
     const network = await openRouterEdgeExtractorOf({
       apiKey: API_KEY,
       baseUrl: BASE_URL,
+      policy: edgeResponsePolicy,
       fetcher: (async () => {
         throw new TypeError('fetch failed');
       }) as typeof fetch,

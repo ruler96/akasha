@@ -1,6 +1,7 @@
 const TYPESAFE_SYSTEM_ONE_URL = 'https://api.typesafe.ai/v1/systemone';
 import { JEV_CALL_ESTIMATED_COST_USD, JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_RESPONSE_MAX_BYTES } from '../../src/adapters/constants';
 import { JevQuestion } from '../../src/adapters/jev-questions';
+import { verifierPolicy } from '../../src/verifier-policy';
 import { buildJevBody, domainQuestionId } from '../../src/adapters/jev';
 import { runJev, typeSafeTransportOf } from '../../src/adapters/jev-client';
 import { typeSafeVerificationAttemptOf } from '../../src/adapters/typesafe-verifier-adapter';
@@ -45,6 +46,7 @@ describe('runJev with an injected transport', () => {
       key: 'ts-test',
       transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
       recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe(TEST_URL);
@@ -59,7 +61,13 @@ describe('runJev with an injected transport', () => {
       receivers.push(this);
       return Promise.resolve(new Response(JEV_RESPONSE, { status: 200 }));
     } as typeof fetch;
-    await runJev({ body, key: 'k', transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher }, recordPaidCall: async () => undefined });
+    await runJev({
+      body,
+      key: 'k',
+      transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
+      recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
+    });
     expect(receivers).toEqual([undefined]);
   });
 
@@ -69,7 +77,13 @@ describe('runJev with an injected transport', () => {
       inits.push(init);
       return new Response(JEV_RESPONSE, { status: 200 });
     };
-    await runJev({ body, key: 'k', transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher }, recordPaidCall: async () => undefined });
+    await runJev({
+      body,
+      key: 'k',
+      transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
+      recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
+    });
     expect(inits[0]?.redirect).toBe('manual');
   });
 
@@ -79,7 +93,13 @@ describe('runJev with an injected transport', () => {
       signals.push(init?.signal);
       return new Response(JEV_RESPONSE, { status: 200 });
     };
-    await runJev({ body, key: 'k', transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher }, recordPaidCall: async () => undefined });
+    await runJev({
+      body,
+      key: 'k',
+      transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
+      recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
+    });
     expect(signals[0]).toBeInstanceOf(AbortSignal);
   });
 
@@ -90,6 +110,7 @@ describe('runJev with an injected transport', () => {
       key: 'k',
       transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
       recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
     });
     expect(response.inputTokens).toBe(1_000_000);
   });
@@ -101,6 +122,7 @@ describe('runJev with an injected transport', () => {
       key: 'k',
       transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
       recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(JevResponseOversizedError);
   });
@@ -112,6 +134,7 @@ describe('runJev with an injected transport', () => {
       key: 'k',
       transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
       recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(TypeSafeStatusError);
     expect((failure as TypeSafeStatusError).status).toBe(429);
@@ -126,6 +149,7 @@ describe('runJev with an injected transport', () => {
       key: 'k',
       transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
       recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
     }).catch((error: unknown) => error);
     expect((failure as TypeSafeStatusError).detail).toBe('x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH));
   });
@@ -138,6 +162,7 @@ describe('runJev with an injected transport', () => {
       key: 'k',
       transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
       recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
     }).catch((error: unknown) => error);
     const excerpt = `badrequest ${'x'.repeat(300)}`.slice(0, JEV_ERROR_EXCERPT_MAX_LENGTH);
     expect((failure as TypeSafeStatusError).detail).toBe(`text/html: ${excerpt}`);
@@ -150,6 +175,7 @@ describe('runJev with an injected transport', () => {
       key: 'k',
       transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
       recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
     }).catch((error: unknown) => error);
     expect((failure as TypeSafeStatusError).detail).toBe('invalid key');
   });
@@ -161,7 +187,13 @@ describe('runJev Retry-After', () => {
   it('reports the Retry-After seconds of a rate limited answer in milliseconds', async () => {
     const fetcher: typeof fetch = async () => new Response('slow down', { status: 429, headers: { 'retry-after': '2' } });
     await expect(
-      runJev({ body, key: 'k', transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher }, recordPaidCall: async () => undefined }),
+      runJev({
+        body,
+        key: 'k',
+        transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
+        recordPaidCall: async () => undefined,
+        policy: verifierPolicy,
+      }),
     ).rejects.toMatchObject({
       status: 429,
       retryAfterMilliseconds: 2_000,
@@ -172,7 +204,13 @@ describe('runJev Retry-After', () => {
     const retryAt = new Date(FIXED_NOW_MILLISECONDS + 5_000).toUTCString();
     const fetcher: typeof fetch = async () => new Response('slow down', { status: 429, headers: { 'retry-after': retryAt } });
     await expect(
-      runJev({ body, key: 'k', transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher }, recordPaidCall: async () => undefined }),
+      runJev({
+        body,
+        key: 'k',
+        transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
+        recordPaidCall: async () => undefined,
+        policy: verifierPolicy,
+      }),
     ).rejects.toMatchObject({
       status: 429,
       retryAfterMilliseconds: 5_000,
@@ -182,7 +220,13 @@ describe('runJev Retry-After', () => {
   it('reports no Retry-After when the answer does not advertise one', async () => {
     const fetcher: typeof fetch = async () => new Response('slow down', { status: 429 });
     await expect(
-      runJev({ body, key: 'k', transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher }, recordPaidCall: async () => undefined }),
+      runJev({
+        body,
+        key: 'k',
+        transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher },
+        recordPaidCall: async () => undefined,
+        policy: verifierPolicy,
+      }),
     ).rejects.toMatchObject({
       status: 429,
       retryAfterMilliseconds: null,
@@ -232,7 +276,14 @@ describe('the verifier refusal retry, through the single attempt and the caller'
     return {
       verify: ({ text, language }) =>
         verifiedWithRetry({
-          attempt: typeSafeVerificationAttemptOf({ key: 'k', urlOf: () => TEST_URL, clock: FIXED_CLOCK, fetcher, recordPaidCall }),
+          attempt: typeSafeVerificationAttemptOf({
+            key: 'k',
+            urlOf: () => TEST_URL,
+            clock: FIXED_CLOCK,
+            fetcher,
+            recordPaidCall,
+            policy: verifierPolicy,
+          }),
           text,
           language,
           pause: async () => undefined,
@@ -289,7 +340,7 @@ describe('the verifier refusal retry, through the single attempt and the caller'
       },
       onRefusal: () => undefined,
     }).verify({ text: 'text', language: VerificationLanguage.English });
-    expect(recorded).toEqual([JEV_CALL_ESTIMATED_COST_USD, jevCostUsd({ inputTokens: 100 })]);
+    expect(recorded).toEqual([JEV_CALL_ESTIMATED_COST_USD, jevCostUsd({ inputTokens: 100, policy: verifierPolicy })]);
   });
 
   it('does not retry a refusal when the paid call budget has no call left, and fails it as rejected', async () => {
@@ -354,6 +405,7 @@ describe('typeSafeVerificationAttemptOf', () => {
       clock: FIXED_CLOCK,
       fetcher: refusing,
       recordPaidCall: async () => undefined,
+      policy: verifierPolicy,
     });
     const verdict = await attempt({ text: 'a'.repeat(1_000), language: VerificationLanguage.English, characterLimit: 500 });
     expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Refused, message: 'TypeSafe responded 400' });

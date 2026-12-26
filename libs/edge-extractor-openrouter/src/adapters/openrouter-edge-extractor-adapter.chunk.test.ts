@@ -19,6 +19,7 @@ import {
   OPENROUTER_TEST_BASE_URL,
   OPENROUTER_TEST_COST_USD,
 } from '../../test/adapters/openrouter-test-responses';
+import { edgeResponsePolicy } from '../edge-response-policy';
 
 const TEXT = 'Helena é a esposa do dono.';
 const EDGE = {
@@ -37,7 +38,12 @@ const CHUNK_KIND_REQUEST = { instructions: chunkKindPromptOf(), responseSchema: 
 
 function extractionOf({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
-  const extractor = openRouterChunkEdgeExtractorOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
+  const extractor = openRouterChunkEdgeExtractorOf({
+    apiKey: OPENROUTER_TEST_API_KEY,
+    baseUrl: OPENROUTER_TEST_BASE_URL,
+    fetcher,
+    policy: edgeResponsePolicy,
+  });
   return { outcome: extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, ...CHUNK_EDGE_REQUEST }), requests };
 }
 
@@ -51,7 +57,12 @@ describe('OpenRouter chunk edge extractor', () => {
     const { fetcher, requests } = fakeFetchOf({
       respond: () => completionOf({ content: VALID_CONTENT, costUsd: OPENROUTER_TEST_COST_USD }),
     });
-    const extractor = openRouterChunkEdgeExtractorOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
+    const extractor = openRouterChunkEdgeExtractorOf({
+      apiKey: OPENROUTER_TEST_API_KEY,
+      baseUrl: OPENROUTER_TEST_BASE_URL,
+      fetcher,
+      policy: edgeResponsePolicy,
+    });
     await extractor.extract({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -168,7 +179,12 @@ describe('OpenRouter chunk edge extractor', () => {
 
 function judgmentOf({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
-  const judge = openRouterChunkKindJudgeOf({ apiKey: OPENROUTER_TEST_API_KEY, baseUrl: OPENROUTER_TEST_BASE_URL, fetcher });
+  const judge = openRouterChunkKindJudgeOf({
+    apiKey: OPENROUTER_TEST_API_KEY,
+    baseUrl: OPENROUTER_TEST_BASE_URL,
+    fetcher,
+    policy: edgeResponsePolicy,
+  });
   return { outcome: judge.judge({ text: TEXT, ...CHUNK_KIND_REQUEST }), requests };
 }
 
