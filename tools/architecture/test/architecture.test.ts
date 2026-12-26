@@ -52,6 +52,7 @@ import {
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
+  workerEntryLogicViolationsOf,
   productionTestImportViolationsOf,
   promptFileViolationsOf,
   typeFileViolationsOf,
@@ -2477,9 +2478,17 @@ describe('vendor names in the core', () => {
     ).toEqual([]);
   });
 
-  it('ignores other packages', () => {
+  it.each(['libs/client/src/planted.ts', 'libs/store-sqlite/src/planted.ts', 'apps/media-container/src/planted.ts'])(
+    'flags a vendor name in business code of %s',
+    (file) => {
+      const text = 'export const client = new TypeSafeClient();';
+      expect(vendorNameViolationsOf({ file, text, compositionRoots: TEST_COMPOSITION_ROOTS }).length).toBe(1);
+    },
+  );
+
+  it('ignores a package that is itself an integration with a vendor', () => {
     const text = 'export const client = new TypeSafeClient();';
-    expect(vendorNameViolationsOf({ file: 'libs/client/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'libs/jev-client/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
   });
 });
 
@@ -2501,6 +2510,29 @@ describe('adapter placement rule', () => {
 });
 
 const LEDGER_WRANGLER_FIXTURE = ['[[durable_objects.bindings]]', 'name = "LEDGER"', 'class_name = "LedgerShell"'].join('\n');
+
+describe('worker entry logic', () => {
+  const WORKER_ENTRY = 'apps/server/src/index.ts';
+
+  it.each([
+    ['a promise catch', 'export default { fetch: (request) => serve(request).catch((error) => failed(error)) };'],
+    ['a storage write', 'async function store({ storage }) { await storage.put(KEY, 1); }'],
+    ['a branch', 'export default { fetch: (request) => (request ? serve(request) : refuse()) };'],
+    ['a try block', 'async function run() { try { await serve(); } finally { done(); } }'],
+  ])('flags %s in the worker entry', (_name, text) => {
+    expect(workerEntryLogicViolationsOf({ file: WORKER_ENTRY, text, workerEntries: [WORKER_ENTRY] }).length).toBeGreaterThan(0);
+  });
+
+  it('allows wiring in the worker entry', () => {
+    const text = 'export default { fetch: (request, env) => serve({ request, ports: portsOf({ env }) }) };';
+    expect(workerEntryLogicViolationsOf({ file: WORKER_ENTRY, text, workerEntries: [WORKER_ENTRY] })).toEqual([]);
+  });
+
+  it('ignores a root that is not a worker entry', () => {
+    const text = 'async function run() { try { await serve(); } catch { fail(); } }';
+    expect(workerEntryLogicViolationsOf({ file: 'tools/cli/src/main.ts', text, workerEntries: [WORKER_ENTRY] })).toEqual([]);
+  });
+});
 
 describe('infra role rule', () => {
   it('flags an infrastructure type in business code of an app', () => {
@@ -2550,6 +2582,19 @@ describe('infra role rule', () => {
       }),
     ).toEqual([]);
   });
+
+  it.each(['ExecutionContext', 'RpcTarget', 'Container', 'D1Result', 'D1PreparedStatement', 'WorkerEntrypoint'])(
+    'flags the Cloudflare runtime type %s in business code of an app',
+    (name) => {
+      const violations = infraRoleViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: `export function run({ value }: { value: ${name} }): void {}`,
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+        durableObjectClassNames: [],
+      });
+      expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining(name)]);
+    },
+  );
 
   it('ignores libraries, whose adapter role is checked by the import direction rule', () => {
     expect(
@@ -2851,14 +2896,25 @@ describe('vendor names in the server business code', () => {
     expect(vendorNameViolationsOf({ file: 'apps/server/src/index.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual([]);
   });
 
-  it('allows vendor names in the configuration and the environment declaration', () => {
+  it('flags vendor names in a configuration file outside an adapters folder and allows them in the environment declaration', () => {
     const text = "JevSystemOneUrl = 'JEV_SYSTEM_ONE_URL', TYPESAFE_API_KEY?: string;";
-    expect(vendorNameViolationsOf({ file: 'apps/server/src/configuration.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
-      [],
-    );
+    expect(
+      vendorNameViolationsOf({ file: 'apps/server/src/configuration.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).map(
+        ({ detail }) => detail,
+      ),
+    ).toEqual(['JevSystemOneUrl', 'JEV_SYSTEM_ONE_URL', 'TYPESAFE_API_KEY']);
     expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/env.d.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS })).toEqual(
       [],
     );
+  });
+
+  it('flags a vendor name in a vitest configuration of an app', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'apps/server/vitest.config.ts',
+      text: "const model = 'qwen';",
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+    });
+    expect(violations.length).toBe(1);
   });
 });
 

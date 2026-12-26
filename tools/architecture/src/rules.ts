@@ -149,6 +149,12 @@ const INFRA_API_NAMES: string[] = [
   'Ai',
   'Fetcher',
   'Queue',
+  'ExecutionContext',
+  'RpcTarget',
+  'Container',
+  'D1Result',
+  'D1PreparedStatement',
+  'WorkerEntrypoint',
 ];
 const INFRA_MODULE_PREFIXES: string[] = ['node:'];
 const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
@@ -1682,8 +1688,7 @@ const VENDOR_NAMES: string[] = [...Object.values(ExternalProcessor), ...VENDOR_T
 const PROVIDER_NAMES: string[] = PROVIDER_TOKENS.map((name) => normalizedNameOf({ text: name }));
 
 const VENDOR_IDENTIFIER = 'container';
-const SERVER_DIRECTORY_PREFIX = 'apps/server/';
-const VENDOR_EXEMPT_FILE_NAMES = ['configuration.ts', 'vitest.config.ts'];
+const BUSINESS_PACKAGE_PATTERN = /^(apps\/[^/]+|libs\/(client|store-sqlite))\//;
 
 const VENDOR_HOSTS: string[] = REGISTERED_PROCESSOR_HOSTS.map((host) => host.toLowerCase());
 
@@ -1718,11 +1723,11 @@ function vendorTokenOf({ file, node }: { file: string; node: ts.Node }): string 
 }
 
 function isVendorExemptFile({ file, compositionRoots }: { file: string; compositionRoots: string[] }): boolean {
-  return SRC_ADAPTERS_FOLDER_PATTERN.test(file) || compositionRoots.includes(file) || VENDOR_EXEMPT_FILE_NAMES.includes(basename(file));
+  return SRC_ADAPTERS_FOLDER_PATTERN.test(file) || compositionRoots.includes(file);
 }
 
 function isBusinessFile({ file }: { file: string }): boolean {
-  return file.startsWith(`${CORE_DIRECTORY}/src/`) || (file.startsWith(SERVER_DIRECTORY_PREFIX) && !TEST_PATTERN.test(file));
+  return file.startsWith(`${CORE_DIRECTORY}/src/`) || (BUSINESS_PACKAGE_PATTERN.test(file) && !TEST_PATTERN.test(file));
 }
 
 export function vendorNameViolationsOf({
@@ -1963,6 +1968,32 @@ function isDomainExportStatement({
   if (ts.isFunctionDeclaration(statement)) return !isWiringFunction({ file, declaration: statement, sourceFile });
   if (ts.isVariableStatement(statement)) return !isWiringVariable({ file, statement, sourceFile });
   return ts.isEnumDeclaration(statement);
+}
+
+const ROOT_LOGIC_DETAIL = 'control flow or storage access in a composition root; roots hold only wiring';
+const ROOT_LOGIC_CALL_NAMES: string[] = ['catch', 'then', 'put', 'delete'];
+
+function isRootLogicNode({ node }: { node: ts.Node }): boolean {
+  if (ts.isTryStatement(node) || ts.isIfStatement(node) || ts.isSwitchStatement(node) || ts.isConditionalExpression(node)) return true;
+  if (ts.isForStatement(node) || ts.isForOfStatement(node) || ts.isForInStatement(node) || ts.isWhileStatement(node)) return true;
+  return (
+    ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ROOT_LOGIC_CALL_NAMES.includes(node.expression.name.text)
+  );
+}
+
+export function workerEntryLogicViolationsOf({
+  file,
+  text,
+  workerEntries,
+}: {
+  file: string;
+  text: string;
+  workerEntries: string[];
+}): Violation[] {
+  if (!workerEntries.includes(file)) return [];
+  return descendantsOf({ node: sourceOf({ file, text }) })
+    .filter((node) => isRootLogicNode({ node }))
+    .map(() => ({ file, rule: Rule.RootContent, detail: ROOT_LOGIC_DETAIL }));
 }
 
 export function rootContentViolationsOf({
@@ -2578,6 +2609,7 @@ export function checkRepository({ root }: { root: string }): Report {
     wranglerConfigs: sources.filter(({ file }) => isWranglerConfig({ file })),
     sourceFiles: sources.filter(({ file }) => SOURCE_PATTERN.test(file) && !TEST_PATTERN.test(file)),
   });
+  const workerEntries = sources.filter(({ file }) => isWranglerConfig({ file })).flatMap(wranglerEntriesOf);
   const packageEntries = manifests.flatMap(packageEntryFilesOf);
   const barrelOrigins = barrelOriginsOf({ sources, manifests });
   const durableObjectClassNames = durableObjectClassNamesOf({
@@ -2618,6 +2650,7 @@ export function checkRepository({ root }: { root: string }): Report {
           siblingHelpers,
           compositionRoots,
           durableObjectClassNames,
+          workerEntries,
           typesSpecifiers,
           packageEntries,
         }),
@@ -2661,6 +2694,7 @@ function typeScriptViolationsOf({
   siblingHelpers,
   compositionRoots,
   durableObjectClassNames,
+  workerEntries,
   typesSpecifiers,
   packageEntries,
 }: {
@@ -2677,6 +2711,7 @@ function typeScriptViolationsOf({
   siblingHelpers: Map<string, string[]>;
   durableObjectClassNames: string[];
   compositionRoots: string[];
+  workerEntries: string[];
   typesSpecifiers: string[];
   packageEntries: string[];
 }): Violation[] {
@@ -2710,6 +2745,7 @@ function typeScriptViolationsOf({
     ...environmentViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text, compositionRoots }),
+    ...workerEntryLogicViolationsOf({ file, text, workerEntries }),
     ...promptFileViolationsOf({ file, text }),
     ...typeFileViolationsOf({ file, text }),
     ...localTypeFileViolationsOf({ file, text }),

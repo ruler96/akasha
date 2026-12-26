@@ -130,6 +130,7 @@ export * from './new-owner-settings';
 export * from './types/new-owner-settings.types';
 export * from './owner-edge-ceiling';
 export * from './owner-edge-ceiling-port';
+export * from './owner-settings-writer-port';
 export * from './owner-relationship-review';
 export * from './owner-relationship-review-port';
 export * from './types/owner-relationship-review.types';
