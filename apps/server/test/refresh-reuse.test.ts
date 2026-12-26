@@ -5,7 +5,7 @@ import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE, HTTP_UNAUTHORIZED_STATUS_CODE,
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { HttpStatus } from '../src/enums';
-import { GrantStoreError, GrantStoreFailure } from '../src/grant-store-error';
+import { GrantStoreFailure } from '../src/grants';
 import { type GrantStore } from '../src/types/grants.types';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, oauthPort, obtainToken, ORIGIN_ADDRESS, refreshToken, type IssuedTokenResponse } from './client';
@@ -213,14 +213,16 @@ describe('what the guard records', () => {
 });
 
 describe('a grant the guard cannot read', () => {
+  const unreadableGrants: Record<GrantStoreFailure, GrantStore> = {
+    [GrantStoreFailure.Unavailable]: { storedGrantOf: () => Promise.reject(new Error('kv down')) },
+    [GrantStoreFailure.Malformed]: { storedGrantOf: () => Promise.resolve('a text') },
+  };
+
   it.each([GrantStoreFailure.Unavailable, GrantStoreFailure.Malformed])(
     'answers 503 on a replay when the grant store fails with %s, and revokes nothing',
     async (failure) => {
       const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
       const chain = await rotations({ issued, count: 1 });
-      const failingGrants: GrantStore = {
-        refreshTokenIdsOf: () => Promise.reject(new GrantStoreError({ failure })),
-      };
       const replay = await serveWithRefreshGuard({
         digest: fakeRecordDigest,
         clock: systemClock,
@@ -230,7 +232,7 @@ describe('a grant the guard cannot read', () => {
         }),
         stores: serverPortsOf({ env: testEnvironment }).stores,
         oauth: oauthPort(),
-        grants: failingGrants,
+        grants: unreadableGrants[failure],
         serve: () => Promise.resolve(new Response('ok')),
       });
       expect(replay.status).toBe(HttpStatus.ServiceUnavailable);

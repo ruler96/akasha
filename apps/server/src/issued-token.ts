@@ -1,7 +1,7 @@
-import { TOKEN_PART_SEPARATOR } from './constants';
 import { HttpHeader } from './enums';
 import type { IssuedTokenParts } from './types/issued-token.types';
 
+export const TOKEN_PART_SEPARATOR = ':';
 const TOKEN_PART_COUNT = 3;
 const BEARER_PREFIX = 'Bearer ';
 

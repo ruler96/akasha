@@ -6,6 +6,8 @@ import {
   VerificationLanguage,
   chunkEdgePromptOf,
   chunkKindPromptOf,
+  completionChunkEdgeExtractorOf,
+  completionChunkKindJudgeOf,
   retryOnEmptyChoicesOf,
 } from '@akasha/core';
 import { loadBudget, recordSpend, requireBalance } from './budget';
@@ -14,7 +16,7 @@ import { JSON_INDENT, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD } from './con
 import { environmentOf } from './adapters/env';
 import { nodeFileSystemOf } from './adapters/node-file-system-adapter';
 import { durationRecordingFetcherOf, nodeFetcher } from './adapters/node-adapters';
-import { chunkEdgeExtractorOf, chunkKindJudgeOf, MODEL_SPEND_FILE_NAME } from './adapters/model-gateway-adapter';
+import { edgeCompletionOf, MODEL_SPEND_FILE_NAME } from './adapters/model-gateway-adapter';
 import {
   CHUNK_KIND_ANSWER_KEY_PATH,
   CHUNK_KIND_CORPUS_PATH,
@@ -83,7 +85,7 @@ function budgetOf(): Budget {
 async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; budget: Budget }): Promise<ChunkPrediction[]> {
   const durations: number[] = [];
   const fetcher = durationRecordingFetcherOf({ fetcher: nodeFetcher(), durations });
-  const judge = chunkKindJudgeOf({ environment: environmentOf(), fetcher });
+  const judge = completionChunkKindJudgeOf({ completion: edgeCompletionOf({ environment: environmentOf(), fetcher }) });
   return corpus.reduce<Promise<ChunkPrediction[]>>(async (previous, row) => {
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_JUDGE_ESTIMATE_USD });
@@ -108,7 +110,7 @@ async function judgeCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; b
 async function extractCorpus({ corpus, budget }: { corpus: ChunkKindCorpusRow[]; budget: Budget }): Promise<ExtractorPrediction[]> {
   const durations: number[] = [];
   const fetcher = durationRecordingFetcherOf({ fetcher: nodeFetcher(), durations });
-  const extractor = chunkEdgeExtractorOf({ environment: environmentOf(), fetcher });
+  const extractor = completionChunkEdgeExtractorOf({ completion: edgeCompletionOf({ environment: environmentOf(), fetcher }) });
   return corpus.reduce<Promise<ExtractorPrediction[]>>(async (previous, row) => {
     const predictions = await previous;
     requireBalance({ budget, estimateUsd: CHUNK_EXTRACT_ESTIMATE_USD });

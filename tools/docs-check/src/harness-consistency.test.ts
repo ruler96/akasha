@@ -71,7 +71,7 @@ describe('harness consistency', () => {
     expect(generatedBlocksIn({ text: textOf({ path: AGENTS_DOCUMENT }) })).toContain(GeneratedBlock.Processors);
   });
 
-  it.each(Object.keys(EXTERNAL_PROCESSOR_DISCLOSURES))('the AGENTS.md vendor list names %s', (processor) => {
+  it.each(Object.values(EXTERNAL_PROCESSOR_DISCLOSURES).map(({ name }) => name))('the AGENTS.md vendor list names %s', (processor) => {
     expect(textOf({ path: AGENTS_DOCUMENT })).toContain(`**${processor}**`);
   });
 
