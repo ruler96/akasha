@@ -21,7 +21,7 @@ import {
 import { testPauseOf } from '../adapters/node-pause';
 import { NEVER_ABORTED_SIGNAL } from '../../src/constants';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
-import { cliBrainPortsOf } from '../../src/cli-wiring';
+import { cliBrainPortsOf } from '../adapters/cli-brain-ports';
 import { SERVER_URL, TOKEN } from './fake-server';
 import { answeredResponseOf, toolRequestOf, type ToolRequest } from './tool-envelope';
 

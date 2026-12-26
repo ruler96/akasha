@@ -49,6 +49,7 @@ import {
   Sensitivity,
   Tool,
   TransientExtractionError,
+  UnsupportedMediaError,
   type ExtractedText,
   type ExtractionInput,
   chunkText,
@@ -67,7 +68,7 @@ import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
-import { htmlTextPortOf } from '../src/index';
+import { extractionFailureOf, htmlTextPortOf, mediaAiOf, providerBudgetOf } from '../src/index';
 import { fakeAiExtractorOf } from './media-ai-extractor';
 import { MEDIA_QUEUED_REASON, MEDIA_TEXT_WINDOW_BYTES, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, PDF_MIME } from '@akasha/core';
@@ -1673,6 +1674,22 @@ describe('provider error classification', () => {
       .extract({ bytes: new ArrayBuffer(0), mime: PDF_MIME, kind: MediaKind.Document, name: 'a.pdf' })
       .catch((caught: unknown) => caught);
   }
+
+  it('leaves the provider failure raw in the adapter, for the business to classify', async () => {
+    const failure = Promise.reject(new Error('429 rate limit exceeded'));
+    failure.catch(() => undefined);
+    const ai = { toMarkdown: () => failure } as unknown as Ai;
+    const rejected = await mediaAiOf({ ai, budget: providerBudgetOf({ pause: fakePause }) })
+      .markdownOf({ name: 'a.pdf', mime: PDF_MIME, bytes: new ArrayBuffer(0) })
+      .catch((caught: unknown) => caught);
+    expect(rejected).not.toBeInstanceOf(TransientExtractionError);
+    expect(rejected).toHaveProperty('message', '429 rate limit exceeded');
+  });
+
+  it('keeps an unsupported media failure as it is instead of classifying its message', () => {
+    const unsupported = new UnsupportedMediaError('8005: image too small');
+    expect(extractionFailureOf({ error: unsupported })).toBe(unsupported);
+  });
 
   it('does not take a longer number that contains 8005 for the provider internal error', async () => {
     expect(await extractionErrorOf({ error: new Error('request 18005 failed') })).not.toBeInstanceOf(TransientExtractionError);

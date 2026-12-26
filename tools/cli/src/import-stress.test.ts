@@ -1,5 +1,5 @@
 import type { Fetcher } from '@akasha/client';
-import { cliBrainPortsOf } from './cli-wiring';
+import { cliBrainPortsOf } from '../test/adapters/cli-brain-ports';
 import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';

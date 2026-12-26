@@ -1,5 +1,4 @@
 import {
-  instantOf,
   type ChunkKind,
   type Clock,
   type OAuthGrant,
@@ -86,8 +85,8 @@ export class AccountCapability extends RpcTarget implements AccountCapabilityPor
     return passkeys.map((passkey) => passkey.credentialId);
   }
 
-  async deletePasskey({ credentialId, passkeyCount }: { credentialId: string; passkeyCount: number }): Promise<boolean> {
-    const { directory, ownerId, clock } = this.#context;
-    return directory.deletePasskey({ ownerId, credentialId, passkeyCount, at: instantOf({ clock }) });
+  async deletePasskey({ credentialId, passkeyCount, at }: { credentialId: string; passkeyCount: number; at: string }): Promise<boolean> {
+    const { directory, ownerId } = this.#context;
+    return directory.deletePasskey({ ownerId, credentialId, passkeyCount, at });
   }
 }

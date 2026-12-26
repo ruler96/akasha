@@ -1,10 +1,9 @@
 import { execFile } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
-import { MEDIA_MAX_BYTES } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
+import { FILE_MODE, MEDIA_MAX_BYTES, SymlinkPolicy, WriteDisposition } from '@akasha/core';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
 import { clockOf, httpFetchOf, pauseOf } from './adapters/node-adapters';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import {
@@ -42,6 +41,7 @@ const clock = clockOf();
 
 const httpFetch = httpFetchOf();
 const pause = pauseOf();
+const fileSystem = nodeFileSystemOf();
 const execute = promisify(execFile);
 const EXPECTED_MIME_PNG = 'image/png';
 const EXPECTED_MIME_JPEG = 'image/jpeg';
@@ -51,6 +51,16 @@ const PAGE_SIZE = '400x500';
 const PAGE_CONTENT_MARKER = Buffer.from('400 0 0 500 0 0 cm');
 const PROBE_LAST_LINE_INDEX = -1;
 const PROBE_CONTAINER_NAME_PREFIX = 'akasha-tool-limits';
+
+function writeFixture({ path, bytes }: { path: string; bytes: Uint8Array }): Promise<void> {
+  return fileSystem.writeBytes({
+    path,
+    bytes,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
+}
 
 async function generateFixtures(directory: string): Promise<void> {
   const video = join(directory, FixtureName.Video);
@@ -73,23 +83,23 @@ async function generateFixtures(directory: string): Promise<void> {
     'yuv420p',
     video,
   ]);
-  const original = await readFile(video);
+  const original = await fileSystem.readBytes({ path: video, symlinkPolicy: SymlinkPolicy.Follow });
   const corrupted = Buffer.from(original);
   const start = Math.floor(original.length * CORRUPT_VIDEO_TIMES_FRACTION);
   corrupted.fill(CORRUPT_FILL_BYTE, start, start + CORRUPT_VIDEO_BYTES);
-  await writeFile(join(directory, FixtureName.CorruptVideo), corrupted);
+  await writeFixture({ path: join(directory, FixtureName.CorruptVideo), bytes: corrupted });
   const pages = PAGE_COLORS.map((color, index) => ({ color, path: join(directory, `page-${index + 1}.png`) }));
   await Promise.all(pages.map(({ color, path }) => execute('magick', ['-size', PAGE_SIZE, `xc:${color}`, path])));
   const pdf = join(directory, FixtureName.Pdf);
   await execute('magick', [...pages.map(({ path }) => path), pdf]);
-  const document = await readFile(pdf);
+  const document = Buffer.from(await fileSystem.readBytes({ path: pdf, symlinkPolicy: SymlinkPolicy.Follow }));
   const first = document.indexOf(PAGE_CONTENT_MARKER);
   const second = document.indexOf(PAGE_CONTENT_MARKER, first + PAGE_CONTENT_MARKER.length);
   const streamStart = document.indexOf('stream', second) + 'stream'.length;
   const streamEnd = document.indexOf('endstream', streamStart);
   const broken = Buffer.from(document);
   broken.fill(CORRUPT_FILL_BYTE, streamStart, streamEnd);
-  await writeFile(join(directory, FixtureName.CorruptPdf), broken);
+  await writeFixture({ path: join(directory, FixtureName.CorruptPdf), bytes: broken });
 }
 
 async function buildImage(): Promise<void> {
@@ -221,7 +231,9 @@ async function waitForToolExit(): Promise<number> {
 }
 
 async function deletedPreparationStopsToolOf({ directory }: { directory: string }): Promise<number> {
-  const body = await readFile(join(directory, FixtureName.LongAudio));
+  const body = Buffer.from(
+    await fileSystem.readBytes({ path: join(directory, FixtureName.LongAudio), symlinkPolicy: SymlinkPolicy.Follow }),
+  );
   return withUploadContainer(async (url) => {
     const uploaded = await httpFetch(`${url}/input?offset=0&mime=${AUDIO_WAV_MIME}`, { method: 'PUT', body });
     if (!uploaded.ok) throw new Error(`upload answered ${uploaded.status}`);
@@ -264,7 +276,7 @@ async function stoppedPartResumeStatusOf(): Promise<number> {
 }
 
 export async function runToolLimits(): Promise<void> {
-  const directory = await mkdtemp(join(tmpdir(), 'akasha-tool-limits-'));
+  const directory = await fileSystem.makeTemporaryDirectory({ parent: fileSystem.temporaryParent(), prefix: 'akasha-tool-limits-' });
   await generateFixtures(directory);
   await execute('ffmpeg', [
     '-hide_banner',

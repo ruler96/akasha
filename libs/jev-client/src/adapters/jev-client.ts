@@ -2,7 +2,6 @@ import {
   AUTHORIZATION_HEADER,
   BEARER_PREFIX,
   BoundedBodyStatus,
-  HTTP_BAD_REQUEST_STATUS_CODE,
   type Clock,
   CONTENT_TYPE_HEADER,
   NO_CONTENT_TYPE_LABEL,
@@ -19,7 +18,7 @@ import type { JevBody } from './types/jev.types';
 import { verifierBodyOf } from './verification-cost';
 import { JEV_REQUEST_TIMEOUT_MILLISECONDS, JEV_RESPONSE_MAX_BYTES } from './constants';
 import { JEV_CALL_ESTIMATED_COST_USD } from './constants';
-import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, TypeSafeStatusError } from './typesafe';
+import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf } from './typesafe';
 import type { JevResponse } from './types/typesafe.types';
 import type { JevTransport } from './types/jev-client.types';
 
@@ -100,8 +99,4 @@ export async function decisionWithinLimit({
 }): Promise<VerificationDecision> {
   const { answers } = await runJev({ body: verifierBodyOf({ text, questionTexts, characterLimit }), key, transport, recordPaidCall });
   return decideByJev({ answers });
-}
-
-export function isJevRefusal(error: unknown): error is TypeSafeStatusError {
-  return error instanceof TypeSafeStatusError && error.status === HTTP_BAD_REQUEST_STATUS_CODE;
 }

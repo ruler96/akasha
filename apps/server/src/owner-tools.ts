@@ -7,6 +7,7 @@ import {
   RelationshipReview,
   Sensitivity,
   Tool,
+  type Clock,
   type Domain,
   instantOf,
 } from '@akasha/core';
@@ -80,9 +81,11 @@ export async function revokeConnectionOf({ account, grantId }: { account: Accoun
 export async function revokePasskeyOf({
   account,
   credentialIdPrefix,
+  clock,
 }: {
   account: AccountCapabilityPort;
   credentialIdPrefix: string;
+  clock: Clock;
 }): Promise<PasskeyRevocation> {
   const credentialIds = await account.listPasskeyCredentialIds();
   const matches = credentialIds.filter((credentialId) => credentialId.startsWith(credentialIdPrefix));
@@ -90,7 +93,7 @@ export async function revokePasskeyOf({
   if (match === undefined || matches.length > 1) return PasskeyRevocation.NotFound;
   if (credentialIds.length === SOLE_PASSKEY_COUNT) return PasskeyRevocation.LastPasskey;
   await revokeAllGrantsOf({ account, cursor: undefined });
-  const isDeleted = await account.deletePasskey({ credentialId: match, passkeyCount: credentialIds.length });
+  const isDeleted = await account.deletePasskey({ credentialId: match, passkeyCount: credentialIds.length, at: instantOf({ clock }) });
   if (!isDeleted) return PasskeyRevocation.LastPasskey;
   await revokeAllGrantsOf({ account, cursor: undefined });
   return PasskeyRevocation.Revoked;
@@ -258,7 +261,7 @@ export function registerOwnerTools({
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ credentialIdPrefix }) => {
-      const outcome = await revokePasskeyOf({ account, credentialIdPrefix });
+      const outcome = await revokePasskeyOf({ account, credentialIdPrefix, clock: context.clock });
       if (outcome !== PasskeyRevocation.Revoked) return errorResult({ message: PASSKEY_REVOCATION_MESSAGES[outcome] });
       return simpleResult({ content: { credentialIdPrefix, revoked: true } });
     },

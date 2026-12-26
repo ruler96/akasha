@@ -3,37 +3,25 @@
     "file": "apps/media-container/e2e/run-measurements.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/media-container/e2e/tool-limits-checks.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 3
-  },
-  {
-    "file": "apps/media-container/e2e/tool-limits-probe.ts",
-    "rule": "local-tool-vocabulary",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "apps/media-container/e2e/tool-limits-probe.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
+    "count": 2
   },
   {
     "file": "apps/server/e2e/media-fixtures.ts",
     "rule": "tooling-infra",
     "owner": "R",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/e2e/pdf-fixtures.ts",
     "rule": "tooling-infra",
     "owner": "R",
-    "count": 2
+    "count": 1
   },
   {
     "file": "apps/server/e2e/scenarios.ts",
@@ -45,37 +33,13 @@
     "file": "apps/server/e2e/totality-fixtures.ts",
     "rule": "tooling-infra",
     "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "apps/server/src/adapters/account-capability.ts",
-    "rule": "adapter-core-import",
-    "owner": "T",
     "count": 1
   },
   {
-    "file": "apps/server/src/adapters/extractor-adapter.ts",
-    "rule": "adapter-classification",
+    "file": "apps/server/src/index.ts",
+    "rule": "root-reexport",
     "owner": "T",
-    "count": 5
-  },
-  {
-    "file": "apps/server/src/adapters/html-text-adapter.ts",
-    "rule": "adapter-classification",
-    "owner": "T",
-    "count": 6
-  },
-  {
-    "file": "apps/server/src/adapters/media-blob-store.ts",
-    "rule": "adapter-core-import",
-    "owner": "T",
-    "count": 3
-  },
-  {
-    "file": "libs/client/src/adapters/brain-connection-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 1
+    "count": 4
   },
   {
     "file": "libs/jev-client/src/adapters/jev-client.ts",
@@ -90,12 +54,6 @@
     "count": 1
   },
   {
-    "file": "libs/jev-client/src/adapters/typesafe-verifier-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 2
-  },
-  {
     "file": "libs/jev-client/src/adapters/typesafe.ts",
     "rule": "adapter-core-import",
     "owner": "P",
@@ -108,56 +66,14 @@
     "count": 3
   },
   {
-    "file": "libs/media-preparer/src/adapters/image-converters.ts",
-    "rule": "adapter-classification",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-tool.ts",
-    "rule": "adapter-classification",
-    "owner": "P",
-    "count": 4
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-tool.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-toolbox-constants.ts",
-    "rule": "adapter-classification",
-    "owner": "P",
-    "count": 1
-  },
-  {
-    "file": "libs/media-preparer/src/adapters/media-toolbox.ts",
-    "rule": "adapter-classification",
-    "owner": "P",
-    "count": 6
-  },
-  {
     "file": "libs/media-preparer/src/adapters/media-toolbox.ts",
     "rule": "adapter-contract-import",
     "owner": "P",
     "count": 1
   },
   {
-    "file": "libs/media-preparer/src/adapters/zip-archive.ts",
-    "rule": "adapter-classification",
-    "owner": "P",
-    "count": 2
-  },
-  {
     "file": "tools/architecture/test/architecture.test.ts",
     "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/adapters/env.ts",
-    "rule": "adapter-classification",
     "owner": "N",
     "count": 1
   },
@@ -204,12 +120,6 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/process-lock.test.ts",
-    "rule": "adapter-barrel-import",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/watch-launchd.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
@@ -219,13 +129,13 @@
     "file": "tools/docs-check/src/harness-consistency.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/docs-check/src/repository-slug.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/e2e/src/cli.ts",
@@ -314,6 +224,12 @@
   {
     "file": "tools/e2e/src/verifier-stub.ts",
     "rule": "tooling-infra",
+    "owner": "N",
+    "count": 1
+  },
+  {
+    "file": "tools/recall-eval/src/adapters/mcp-answer-adapters.ts",
+    "rule": "adapter-core-import",
     "owner": "N",
     "count": 1
   }

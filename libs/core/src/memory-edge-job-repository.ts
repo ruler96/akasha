@@ -230,7 +230,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         .filter(
           (job) =>
             job.state === EdgeJobState.Done &&
-            job.costUsd === 0 &&
+            job.costUsd === policy.costUsd &&
             job.model === identity.model &&
             job.promptVersion === identity.promptVersion &&
             job.rejections.length > 0 &&

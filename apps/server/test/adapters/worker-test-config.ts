@@ -8,7 +8,7 @@ export async function workerTestPluginsOf() {
   return [
     cloudflareTest({
       wrangler: { configPath: './wrangler.test.toml' },
-      main: './test/worker-entry.ts',
+      main: './test/adapters/worker-entry.ts',
       remoteBindings: false,
       miniflare: {
         bindings: {

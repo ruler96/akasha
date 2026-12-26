@@ -8,7 +8,7 @@
         "e2e/pdf-fixtures.ts",
         "e2e/totality-fixtures.ts",
         "e2e/media-fixtures.ts",
-        "test/worker-entry.ts",
+        "test/adapters/worker-entry.ts",
         "test/adapters/*.live.test.ts"
       ],
       "project": ["src/**/*.ts", "test/**/*.ts", "e2e/**/*.ts", "scripts/**/*.ts"]

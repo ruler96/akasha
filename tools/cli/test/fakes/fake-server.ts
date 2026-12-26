@@ -16,7 +16,7 @@ import {
   UNTRUSTED_OPENING_TAG,
 } from '@akasha/core';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
-import { cliBrainPortsOf } from '../../src/cli-wiring';
+import { cliBrainPortsOf } from '../adapters/cli-brain-ports';
 import { toolRequestOf, type ToolRequest } from './tool-envelope';
 
 export const TOKEN = 'test-token';

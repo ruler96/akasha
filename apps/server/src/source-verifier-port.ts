@@ -1,5 +1,5 @@
-import type { VerificationAttempt, Verifier } from '@akasha/core';
+import type { VerificationCallPort, Verifier } from '@akasha/core';
 
-export type SourceVerificationAttemptPort = VerificationAttempt;
+export type SourceVerificationCallPort = VerificationCallPort;
 
 export type SourceVerifierCostsPort = Pick<Verifier, 'estimateCostUsd' | 'costOfUsage'>;

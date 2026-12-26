@@ -1,4 +1,4 @@
-import { ChunkKind, EDGE_MERGE_CANDIDATE_LABEL } from './constants';
+import { ChunkKind, EDGE_MERGE_CANDIDATE_LABEL, UNGROUNDED_CLIENT_JOB_COST_USD } from './constants';
 import { EdgeRejectionReason } from './edge-extractor-port';
 import { CommitmentStatus, EnrichmentStatus, FactStatus } from './graph-enums';
 import { MediaJobStatus } from './media-extraction';
@@ -64,7 +64,7 @@ export function mediaPreparationActivityOf(): MediaPreparationActivity {
 }
 
 export function ungroundedClientJobPolicyOf(): UngroundedClientJobPolicy {
-  return { rejectionReason: EdgeRejectionReason.Ungrounded } as UngroundedClientJobPolicy;
+  return { rejectionReason: EdgeRejectionReason.Ungrounded, costUsd: UNGROUNDED_CLIENT_JOB_COST_USD } as UngroundedClientJobPolicy;
 }
 
 export function visibleOriginPolicyOf({ ignoredChunkKinds }: { ignoredChunkKinds: ChunkKind[] }): VisibleOriginPolicy {

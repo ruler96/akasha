@@ -59,7 +59,7 @@ import { serveRequest } from './application';
 import { type ServerPorts } from './types/server-ports.types';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
 import { boundedBodyReaderOf } from './adapters/bounded-body-adapter';
-import { sourceVerifierCostsOf, systemSourceVerificationAttemptOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
+import { sourceVerifierCostsOf, systemSourceVerificationCallOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
 import { sourceVerifierOf } from './source-verifier';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
 import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter';
@@ -72,7 +72,6 @@ import { systemPause } from '@akasha/timing';
 import { ownerLanguageOf, verifierKeyOf } from '@akasha/core';
 
 import { DurableBrainStore } from './adapters/durable-brain-store';
-export { DurableBrainStore } from './adapters/durable-brain-store';
 import { BrainCore } from './brain-core';
 import { type BrainDependencies } from './types/brain-dependencies.types';
 import { createDurableDatabase } from './adapters/durable-sql-database';
@@ -87,6 +86,7 @@ import { embeddingModelOf } from './adapters/embedder-adapter';
 import { embedderOf } from './source-embedder';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { mediaAiOf } from './adapters/extractor-adapter';
+import { classifiedMediaAiOf } from './media-extraction-failure';
 import { extractorOf, providerBudgetOf } from './media-text-extractor';
 import { htmlTextPortOf } from './adapters/html-text-adapter';
 import { MEDIA_VISION_PROMPT, clientEdgeExtractionPromptOf, handoffAttachmentKeyOf, preparationInstanceNameOf } from '@akasha/core';
@@ -94,6 +94,7 @@ import { SQL_ERROR_CAUSE_ENABLED_VALUE } from './constants';
 
 export { plainTextExtractor, extractorOf, providerBudgetOf } from './media-text-extractor';
 export { mediaAiOf } from './adapters/extractor-adapter';
+export { classifiedMediaAiOf, extractionFailureOf } from './media-extraction-failure';
 export { htmlTextPortOf } from './adapters/html-text-adapter';
 export { embedderOf } from './source-embedder';
 export { embeddingModelOf } from './adapters/embedder-adapter';
@@ -101,9 +102,9 @@ export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
   const configuration = serverEnvironmentOf({ env }).configuration();
-  const { mediaBlobStorageOf: storageOf, ...stores } = serverStoresOf({ env, instanceNameOf: preparationInstanceNameOf });
+  const { mediaBlobStorage, ...stores } = serverStoresOf({ env, instanceNameOf: preparationInstanceNameOf });
   return {
-    stores: { ...stores, mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ storage: storageOf({ ownerId }) }) },
+    stores: { ...stores, mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ storage: mediaBlobStorage, ownerId }) },
     grants: grantStoreOf({ namespace: env.OAUTH_KV }),
     limiters: {
       authorize: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }),
@@ -144,7 +145,7 @@ export function brainDependenciesOf({
   const ownerSettingsWriter = storedOwnerSettingsWriterOf({ storage });
   const sourceVerifier = withSpendCap({
     verifier: sourceVerifierOf({
-      attempt: systemSourceVerificationAttemptOf({
+      call: systemSourceVerificationCallOf({
         key: verifierKeyOf({ value: environment.verifierApiKey() }),
         urlOf: () => environment.verifierSystemUrl(),
         clock: systemClock,
@@ -214,7 +215,7 @@ export function brainDependenciesOf({
     boundedBodyReader: boundedBodyReaderOf(),
     mediaAlarm: {
       extractor: extractorOf({
-        ai: mediaAiOf({ ai: env.AI, budget: providerBudgetOf({ pause: systemPause }) }),
+        ai: classifiedMediaAiOf({ ai: mediaAiOf({ ai: env.AI, budget: providerBudgetOf({ pause: systemPause }) }) }),
         htmlText: htmlTextPortOf(),
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
         visionPrompt: MEDIA_VISION_PROMPT,
@@ -244,7 +245,7 @@ export function brainDependenciesOf({
     storeOwnerRelationshipReview: ownerSettingsWriter.storeRelationshipReview,
     ownerIgnoredChunkKinds,
     storeOwnerIgnoredChunkKinds: ownerSettingsWriter.storeIgnoredChunkKinds,
-    mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ storage: mediaBlobStorageOf({ env, ownerId }) }),
+    mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ storage: mediaBlobStorageOf({ env }), ownerId }),
     handoffAttachmentBlobStoreOf: ({ ownerId }) =>
       handoffAttachmentBlobStoreOf({ env, keyOf: ({ handoffId, sha256 }) => handoffAttachmentKeyOf({ ownerId, handoffId, sha256 }) }),
     mcpRequestHandlerOf,

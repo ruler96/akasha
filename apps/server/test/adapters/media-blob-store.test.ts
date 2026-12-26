@@ -35,7 +35,7 @@ function uploadStep({ operation }: { operation: 'uploadPart' | 'completeUpload' 
 }
 
 function storeOf({ ownerId }: { ownerId: string }) {
-  return mediaBlobStoreOf({ storage: mediaBlobStorageOf({ env, ownerId }) });
+  return mediaBlobStoreOf({ storage: mediaBlobStorageOf({ env }), ownerId });
 }
 
 describe('r2MediaBlobStore', () => {

@@ -1,6 +1,6 @@
 import { isMissingFile } from './file-errors';
-import { MediaToolFailedError } from '../media-preparer-port';
-import { CommandOutcomeKind, stoppedReasonOf } from '@akasha/core';
+import { MediaToolFailedError, MediaToolStoppedError } from '../media-preparer-port';
+import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandResult, CommandRunner } from '@akasha/core';
 import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from '../constants';
 
@@ -90,7 +90,7 @@ export async function invoke({
     throw new MediaToolFailedError({ tool, label, reason: overflowReason });
   }
   if (result.kind !== CommandOutcomeKind.Completed) {
-    throw new MediaToolFailedError({ tool, label, reason: stoppedReasonOf({ outcome: result }) });
+    throw new MediaToolStoppedError({ tool, label, outcome: result });
   }
   if (result.status !== SUCCESS_STATUS) {
     throw new MediaToolFailedError({

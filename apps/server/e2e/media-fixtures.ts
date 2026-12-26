@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { DIRECTORY_MODE, FILE_MODE, SymlinkPolicy, WriteDisposition } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import type { ManifestEntry } from './types/media-fixtures.types';
 
+const WORK_DIRECTORY_PREFIX = 'media-fixtures-';
 const MANIFEST_FILE_NAME = 'manifest.json';
 const SPEECH_VOICE = 'Luciana';
 const SPEECH_FILE_FORMAT = 'WAVE';
@@ -28,6 +29,8 @@ const AUDIO_FILE = 'audio-40min.wav';
 const AUDIO_PARAGRAPH = 'A reunião começou com a leitura da pauta. Cada pessoa apresentou o seu tema e respondeu às perguntas do grupo. ';
 const AUDIO_PARAGRAPH_REPETITIONS = 316;
 
+const fileSystem = nodeFileSystemOf();
+
 enum FixtureMime {
   Mp4 = 'video/mp4',
   Png = 'image/png',
@@ -47,7 +50,7 @@ function durationSecondsOf({ path }: { path: string }): number {
   return Number(text.trim());
 }
 
-function entryOf({
+async function entryOf({
   directory,
   file,
   mime,
@@ -57,14 +60,21 @@ function entryOf({
   file: string;
   mime: FixtureMime;
   durationSeconds: number | null;
-}): ManifestEntry {
-  return { file, mime, size: statSync(join(directory, file)).size, durationSeconds };
+}): Promise<ManifestEntry> {
+  const { size } = await fileSystem.statOf({ path: join(directory, file) });
+  return { file, mime, size, durationSeconds };
 }
 
-function speechWavOf({ workDirectory, fileName, text }: { workDirectory: string; fileName: string; text: string }): string {
+async function speechWavOf({ workDirectory, fileName, text }: { workDirectory: string; fileName: string; text: string }): Promise<string> {
   const textPath = join(workDirectory, `${fileName}.txt`);
   const wavPath = join(workDirectory, `${fileName}.wav`);
-  writeFileSync(textPath, text);
+  await fileSystem.writeText({
+    path: textPath,
+    text,
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
   run({
     program: 'say',
     args: ['-v', SPEECH_VOICE, '-f', textPath, '-o', wavPath, `--file-format=${SPEECH_FILE_FORMAT}`, `--data-format=${SPEECH_DATA_FORMAT}`],
@@ -73,8 +83,8 @@ function speechWavOf({ workDirectory, fileName, text }: { workDirectory: string;
   return wavPath;
 }
 
-function videoSpeech({ directory, workDirectory }: { directory: string; workDirectory: string }): ManifestEntry {
-  const speech = speechWavOf({ workDirectory, fileName: 'video-speech', text: VIDEO_SPEECH_TEXT });
+async function videoSpeech({ directory, workDirectory }: { directory: string; workDirectory: string }): Promise<ManifestEntry> {
+  const speech = await speechWavOf({ workDirectory, fileName: 'video-speech', text: VIDEO_SPEECH_TEXT });
   run({
     program: 'ffmpeg',
     args: [
@@ -106,7 +116,7 @@ function videoSpeech({ directory, workDirectory }: { directory: string; workDire
   });
 }
 
-function screenSilent({ directory }: { directory: string }): ManifestEntry {
+async function screenSilent({ directory }: { directory: string }): Promise<ManifestEntry> {
   run({
     program: 'ffmpeg',
     args: [
@@ -134,7 +144,7 @@ function screenSilent({ directory }: { directory: string }): ManifestEntry {
   });
 }
 
-function scannedPdf({ directory, workDirectory }: { directory: string; workDirectory: string }): ManifestEntry {
+async function scannedPdf({ directory, workDirectory }: { directory: string; workDirectory: string }): Promise<ManifestEntry> {
   const pageNumbers = Array.from({ length: SCANNED_PAGE_COUNT }, (_, index) => index + 1);
   const pagePaths = pageNumbers.map((pageNumber) => {
     const pagePath = join(workDirectory, `page-${pageNumber}.png`);
@@ -163,14 +173,14 @@ function scannedPdf({ directory, workDirectory }: { directory: string; workDirec
   return entryOf({ directory, file: SCANNED_FILE, mime: FixtureMime.Pdf, durationSeconds: null });
 }
 
-function photo({ directory, workDirectory }: { directory: string; workDirectory: string }): ManifestEntry {
+async function photo({ directory, workDirectory }: { directory: string; workDirectory: string }): Promise<ManifestEntry> {
   const sourcePath = join(workDirectory, 'photo-source.png');
   run({ program: 'magick', args: ['-size', PHOTO_SIZE, 'plasma:blue-red', sourcePath], cwd: workDirectory });
   run({ program: 'sips', args: ['-s', 'format', 'heic', sourcePath, '--out', join(directory, PHOTO_FILE)], cwd: workDirectory });
   return entryOf({ directory, file: PHOTO_FILE, mime: FixtureMime.Heic, durationSeconds: null });
 }
 
-function noise({ directory }: { directory: string }): ManifestEntry {
+async function noise({ directory }: { directory: string }): Promise<ManifestEntry> {
   run({
     program: 'magick',
     args: ['-size', NOISE_SIZE, 'xc:', '+noise', 'Random', '-depth', '8', '-define', 'png:color-type=2', NOISE_FILE],
@@ -179,10 +189,16 @@ function noise({ directory }: { directory: string }): ManifestEntry {
   return entryOf({ directory, file: NOISE_FILE, mime: FixtureMime.Png, durationSeconds: null });
 }
 
-function longSpeech({ directory, workDirectory }: { directory: string; workDirectory: string }): ManifestEntry {
+async function longSpeech({ directory, workDirectory }: { directory: string; workDirectory: string }): Promise<ManifestEntry> {
   const text = Array.from({ length: AUDIO_PARAGRAPH_REPETITIONS }, () => AUDIO_PARAGRAPH).join('');
-  const speech = speechWavOf({ workDirectory, fileName: 'audio-40min', text });
-  copyFileSync(speech, join(directory, AUDIO_FILE));
+  const speech = await speechWavOf({ workDirectory, fileName: 'audio-40min', text });
+  await fileSystem.writeBytes({
+    path: join(directory, AUDIO_FILE),
+    bytes: await fileSystem.readBytes({ path: speech, symlinkPolicy: SymlinkPolicy.Follow }),
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
   return entryOf({
     directory,
     file: AUDIO_FILE,
@@ -191,30 +207,42 @@ function longSpeech({ directory, workDirectory }: { directory: string; workDirec
   });
 }
 
-function mergedManifest({ directory, generated }: { directory: string; generated: ManifestEntry[] }): ManifestEntry[] {
+async function mergedManifest({ directory, generated }: { directory: string; generated: ManifestEntry[] }): Promise<ManifestEntry[]> {
   const manifestPath = join(directory, MANIFEST_FILE_NAME);
-  const existing: ManifestEntry[] = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : [];
+  const manifestExists = await fileSystem.existsOf({ path: manifestPath });
+  const existing: ManifestEntry[] = manifestExists
+    ? JSON.parse(await fileSystem.readText({ path: manifestPath, symlinkPolicy: SymlinkPolicy.Follow }))
+    : [];
   const generatedNames = generated.map(({ file }) => file);
   return [...existing.filter(({ file }) => !generatedNames.includes(file)), ...generated];
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const [directoryArgument] = process.argv.slice(2);
   if (directoryArgument === undefined) throw new Error('usage: media-fixtures.ts <fixture directory>');
   const directory = resolve(directoryArgument);
-  mkdirSync(directory, { recursive: true });
-  const workDirectory = mkdtempSync(join(tmpdir(), 'media-fixtures-'));
+  await fileSystem.makeDirectory({ path: directory, mode: DIRECTORY_MODE });
+  const workDirectory = await fileSystem.makeTemporaryDirectory({
+    parent: fileSystem.temporaryParent(),
+    prefix: WORK_DIRECTORY_PREFIX,
+  });
   const generated = [
-    videoSpeech({ directory, workDirectory }),
-    screenSilent({ directory }),
-    scannedPdf({ directory, workDirectory }),
-    photo({ directory, workDirectory }),
-    noise({ directory }),
-    longSpeech({ directory, workDirectory }),
+    await videoSpeech({ directory, workDirectory }),
+    await screenSilent({ directory }),
+    await scannedPdf({ directory, workDirectory }),
+    await photo({ directory, workDirectory }),
+    await noise({ directory }),
+    await longSpeech({ directory, workDirectory }),
   ];
-  writeFileSync(join(directory, MANIFEST_FILE_NAME), JSON.stringify(mergedManifest({ directory, generated }), null, 2));
-  rmSync(workDirectory, { recursive: true, force: true });
+  await fileSystem.writeText({
+    path: join(directory, MANIFEST_FILE_NAME),
+    text: JSON.stringify(await mergedManifest({ directory, generated }), null, 2),
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Follow,
+  });
+  await fileSystem.removeTree({ path: workDirectory });
   console.log(JSON.stringify(generated.map(({ file, size, durationSeconds }) => ({ file, size, durationSeconds }))));
 }
 
-main();
+await main();

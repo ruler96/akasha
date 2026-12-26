@@ -1,5 +1,5 @@
 import { type MediaTextExtractor, type OwnerLanguagePort, type Pause } from '@akasha/core';
-import { extractorOf, htmlTextPortOf, mediaAiOf, providerBudgetOf } from '../src/index';
+import { classifiedMediaAiOf, extractorOf, htmlTextPortOf, mediaAiOf, providerBudgetOf } from '../src/index';
 
 export function fakeAiExtractorOf({
   ai,
@@ -13,7 +13,7 @@ export function fakeAiExtractorOf({
   visionPrompt: string;
 }): MediaTextExtractor {
   return extractorOf({
-    ai: mediaAiOf({ ai, budget: providerBudgetOf({ pause }) }),
+    ai: classifiedMediaAiOf({ ai: mediaAiOf({ ai, budget: providerBudgetOf({ pause }) }) }),
     htmlText: htmlTextPortOf(),
     ownerLanguage,
     visionPrompt,
