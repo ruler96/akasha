@@ -229,6 +229,43 @@ describe('multipart media upload', () => {
     expect((await create({ token, mime: 'not a media type' })).status).toBe(STATUS.badRequest);
   });
 
+  it.each([
+    { step: 'a part', method: 'PUT', path: '/upload-1/1', body: FIRST_PART },
+    { step: 'complete', method: 'POST', path: '/upload-1/complete', body: JSON.stringify({ parts: [{ partNumber: 1, etag: 'etag-1' }] }) },
+    { step: 'abort', method: 'DELETE', path: '/upload-1', body: undefined },
+  ])('answers 503, not 404, when the storage fails on $step', async ({ method, path, body }) => {
+    const token = await tokenOf({});
+    const failure = () => Promise.reject(new Error('We encountered an internal error. Please try again. (10001)'));
+    const resume = vi
+      .spyOn(testEnvironment.MEDIA, 'resumeMultipartUpload')
+      .mockReturnValue({ uploadId: 'upload-1', key: 'key', uploadPart: failure, complete: failure, abort: failure });
+    const response = await testWorker.fetch(route({ sha256: SHA256, path }), {
+      method,
+      headers: {
+        ...authorized({ token }),
+        ...(method === 'PUT' ? { 'content-length': String(FIRST_PART.length) } : {}),
+        ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
+      },
+      body,
+    });
+    resume.mockRestore();
+    expect(response.status).toBe(STATUS.unavailable);
+  });
+
+  it('answers 404 when the storage reports the upload does not exist', async () => {
+    const token = await tokenOf({});
+    const failure = () => Promise.reject(new Error('uploadPart: The specified multipart upload does not exist. (10024)'));
+    const resume = vi
+      .spyOn(testEnvironment.MEDIA, 'resumeMultipartUpload')
+      .mockReturnValue({ uploadId: 'upload-1', key: 'key', uploadPart: failure, complete: failure, abort: failure });
+    const response = await testWorker.fetch(route({ sha256: SHA256, path: '/upload-1' }), {
+      method: 'DELETE',
+      headers: authorized({ token }),
+    });
+    resume.mockRestore();
+    expect(response.status).toBe(STATUS.notFound);
+  });
+
   it('keeps an upload to its owner and ends it on abort', async () => {
     const token = await tokenOf({});
     const uploadId = await createdUploadId({ token });

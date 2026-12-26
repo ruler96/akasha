@@ -1,3 +1,4 @@
+import { HTTP_BAD_REQUEST_STATUS_CODE, HTTP_UNAUTHORIZED_STATUS_CODE } from './constants';
 import type { Fetcher } from './fetcher-port';
 
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
@@ -18,6 +19,14 @@ export class TokenRequestFailedError extends Error {
     super(`Token request failed with status ${status}`);
   }
 }
+
+export function tokenFailureOf({ status }: { status: number }): Error {
+  const isRefusal = status === HTTP_BAD_REQUEST_STATUS_CODE || status === HTTP_UNAUTHORIZED_STATUS_CODE;
+  if (isRefusal) return new TokenRequestRefusedError({ status });
+  return new TokenRequestFailedError({ status });
+}
+
+export type TokenFailureClassifier = typeof tokenFailureOf;
 
 export type OAuthClientPort = {
   originOfAddress({ address }: { address: string }): string;

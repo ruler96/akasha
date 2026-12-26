@@ -65,9 +65,8 @@ import { storedOwnerIgnoredChunkKindsOf } from './adapters/owner-ignored-chunk-k
 import { storedOwnerTimeZoneOf } from './adapters/owner-time-zone-adapter';
 import { storedOwnerSettingsWriterOf } from './adapters/owner-settings-writer-adapter';
 import { storedOwnerRelationshipReviewOf } from './adapters/owner-relationship-review-adapter';
-import { systemPause } from './adapters/pause-adapter';
-import { verifierKeyOf } from './verifier-key';
-import { ownerLanguageOf } from '@akasha/core';
+import { systemPause } from '@akasha/timing';
+import { ownerLanguageOf, verifierKeyOf } from '@akasha/core';
 
 import { DurableBrainStore } from './adapters/durable-brain-store';
 export { DurableBrainStore } from './adapters/durable-brain-store';
