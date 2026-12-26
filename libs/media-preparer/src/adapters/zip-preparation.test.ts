@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX } from '../constants';
-import { renditionPlanner } from '../rendition-planner';
+import { mediaRenditionsOf } from '../rendition-plan';
 import { createMediaPreparation } from './media-preparer';
 import { sipsImageConverter } from './image-converters';
 import { zipOf, STORED } from './zip-fixture';
@@ -41,7 +41,7 @@ describe('archive preparation', () => {
       }),
     });
     const preparation = createMediaPreparation({
-      planner: renditionPlanner,
+      mediaRenditions: mediaRenditionsOf,
       textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: unusedRunner,
       imageConverter: sipsImageConverter({ run: unusedRunner }),
@@ -67,7 +67,7 @@ describe('archive preparation', () => {
       }),
     });
     const preparation = createMediaPreparation({
-      planner: renditionPlanner,
+      mediaRenditions: mediaRenditionsOf,
       textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: unusedRunner,
       imageConverter: sipsImageConverter({ run: unusedRunner }),
@@ -80,7 +80,7 @@ describe('archive preparation', () => {
   it('fails a zip that is not an archive, naming the reason', async () => {
     const input = await zipInputOf({ bytes: Buffer.concat([ZIP_HEADER, Buffer.from('not a zip at all')]) });
     const preparation = createMediaPreparation({
-      planner: renditionPlanner,
+      mediaRenditions: mediaRenditionsOf,
       textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: unusedRunner,
       imageConverter: sipsImageConverter({ run: unusedRunner }),

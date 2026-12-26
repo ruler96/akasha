@@ -6,7 +6,7 @@ import {
   magickImageConverter,
   MediaTool,
   PDF_FIRST_PAGE,
-  renditionPlanner,
+  mediaRenditionsOf,
 } from '@akasha/media-preparer';
 import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -26,7 +26,7 @@ runToolLimitsProbe({
   clock: systemClock,
   probeRunner,
   prepare: createMediaPreparer({
-    planner: renditionPlanner,
+    mediaRenditions: mediaRenditionsOf,
     run: preparationRunner,
     imageConverter: magickImageConverter({ run: preparationRunner }),
     textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,

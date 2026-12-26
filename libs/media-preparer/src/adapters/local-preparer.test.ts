@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PDF_FIRST_PAGE } from '../constants';
 import { type CommandRunner } from '@akasha/core';
-import { renditionPlanner } from '../rendition-planner';
+import { mediaRenditionsOf } from '../rendition-plan';
 import { localPreparerOf } from './local-preparer';
 import type { PreparationInput } from '../types/media-preparer.types';
 
@@ -46,14 +46,22 @@ function missingRunnerRecording({ programs }: { programs: string[] }): CommandRu
 describe('the local preparer', () => {
   it('converts heic with sips on macOS', async () => {
     const programs: string[] = [];
-    const preparer = await localPreparerOf({ planner: renditionPlanner, run: missingRunnerRecording({ programs }), prefersSips: true });
+    const preparer = await localPreparerOf({
+      mediaRenditions: mediaRenditionsOf,
+      run: missingRunnerRecording({ programs }),
+      prefersSips: true,
+    });
     await expect(preparer(await heicInputOf())).rejects.toThrow('sips is not installed');
     expect(programs).toContain('sips');
   });
 
   it('converts heic with ImageMagick off macOS, where sips does not exist', async () => {
     const programs: string[] = [];
-    const preparer = await localPreparerOf({ planner: renditionPlanner, run: missingRunnerRecording({ programs }), prefersSips: false });
+    const preparer = await localPreparerOf({
+      mediaRenditions: mediaRenditionsOf,
+      run: missingRunnerRecording({ programs }),
+      prefersSips: false,
+    });
     await expect(preparer(await heicInputOf())).rejects.toThrow('magick is not installed');
     expect(programs).toEqual(['magick', 'convert', 'magick']);
   });

@@ -5,7 +5,7 @@ import { programAliasRunnerOf, imageMagickProgramOf } from './imagemagick-progra
 import { createMediaPreparer } from './media-preparer';
 import type { MediaPreparer } from '../media-preparer-port';
 import { MediaTool } from '../media-tool-names';
-import type { RenditionPlanner } from '../types/rendition-planner.types';
+import type { MediaRenditions } from '../types/rendition-plan.types';
 import { type CommandRunner } from '@akasha/core';
 
 function imageConverterOf({ run, prefersSips }: { run: CommandRunner; prefersSips: boolean }): ImageConverter {
@@ -16,16 +16,16 @@ function imageConverterOf({ run, prefersSips }: { run: CommandRunner; prefersSip
 export async function localPreparerOf({
   run,
   prefersSips,
-  planner,
+  mediaRenditions,
 }: {
   run: CommandRunner;
   prefersSips: boolean;
-  planner: RenditionPlanner;
+  mediaRenditions: MediaRenditions;
 }): Promise<MediaPreparer> {
   const magickProgram = await imageMagickProgramOf({ run });
   const aliasedRun = programAliasRunnerOf({ run, from: MediaTool.Magick, to: magickProgram });
   return createMediaPreparer({
-    planner,
+    mediaRenditions,
     run: aliasedRun,
     imageConverter: imageConverterOf({ run: aliasedRun, prefersSips }),
     textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,

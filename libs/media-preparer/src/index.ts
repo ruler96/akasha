@@ -10,5 +10,5 @@ export * from './media-preparer-port';
 export * from './types/media-preparer.types';
 export * from './adapters/media-tool';
 export * from './media-tool-names';
-export * from './rendition-planner';
-export * from './types/rendition-planner.types';
+export * from './types/rendition-plan.types';
+export * from './rendition-plan';
