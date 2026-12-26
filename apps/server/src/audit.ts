@@ -1,5 +1,5 @@
+import { instantOf } from '@akasha/core';
 import type { AuditLog, Clock, GrantScope, Tool } from '@akasha/core';
-import { instantOf } from './time';
 
 export async function recordRead({
   auditLog,

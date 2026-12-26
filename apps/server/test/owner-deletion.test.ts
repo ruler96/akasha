@@ -1,11 +1,10 @@
-import { destroyOwnerPreparations, systemClock } from '@akasha/core';
+import { destroyOwnerPreparations, systemClock, mediaKeyOf, ownerObjectsPrefixOf } from '@akasha/core';
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
 import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '../src/enums';
 import { serverPortsOf } from '../src/index';
 import { type ServerStores } from '../src/types/server-stores.types';
-import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import { deleteOauthState } from '../src/oauth-state';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
 import { withBrainPorts } from './adapters/brain';

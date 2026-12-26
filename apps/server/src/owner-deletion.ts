@@ -1,9 +1,8 @@
-import { destroyOwnerPreparations, type Clock } from '@akasha/core';
+import { destroyOwnerPreparations, instantOf, type Clock } from '@akasha/core';
 import { type OwnerRecord } from './types/directory.types';
 import { OwnerDeletionRefusal } from './enums';
 import { type ServerStores } from './types/server-stores.types';
 import { deleteOauthState, oauthKeysOf } from './oauth-state';
-import { instantOf } from './time';
 import type { OwnerDeletionCounts, OwnerDeletionResult } from './types/owner-deletion.types';
 
 const NOTHING_LEFT = 0;
