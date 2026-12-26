@@ -51,22 +51,18 @@ import {
   type WriteOperation,
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError } from './media-preparation-port';
 import { mediaTilerOf } from './media-tiler';
-import { runPreparation, type PreparationEnvironment, type WriteMedia } from './media-preparation-runner';
+import { runPreparation } from './media-preparation-runner';
+import { type PreparationEnvironment, type WriteMedia } from './types/media-preparation-runner.types';
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
 import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
 import { sha256Hex } from './sha256-hex';
-
-type MediaRange = { offset: number; length: number };
-
-export type ReadMedia = ({ sha256, range }: { sha256: string; range: MediaRange | null }) => Promise<ArrayBuffer | null>;
-
-export type MediaVerifier = ({ text }: { text: string }) => Promise<VerificationDecision | null>;
+import type { ReadMedia, MediaVerifier, MediaRunnerRepositories } from './types/media-extraction-runner.types';
 
 export function readMediaOf({ blobs }: { blobs: MediaBlobReader }): ReadMedia {
   return async ({ sha256, range }) => {
@@ -77,19 +73,6 @@ export function readMediaOf({ blobs }: { blobs: MediaBlobReader }): ReadMedia {
     }
   };
 }
-
-type MediaRunnerRepositories = Pick<
-  RoleContext,
-  | 'auditLog'
-  | 'edgeJobs'
-  | 'edgeJobIdentity'
-  | 'intakeRepository'
-  | 'mediaJobRepository'
-  | 'mediaPreparationRepository'
-  | 'splitRepository'
-  | 'unitOfWork'
-  | 'verificationRepository'
->;
 
 async function extractedTextOperationsOf({
   repositories,

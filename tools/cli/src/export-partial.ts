@@ -1,7 +1,7 @@
 import { exportPageSchema, type ExportedPage } from '@akasha/client';
 import { basename, dirname, join } from 'node:path';
 import { PARTIAL_EXPORT_SUFFIX, PARTIAL_REPAIR_SUFFIX } from './constants';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey, FILE_MODE } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';

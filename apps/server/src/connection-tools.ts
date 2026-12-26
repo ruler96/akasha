@@ -6,15 +6,16 @@ import {
   Tool,
   type BoxRecord,
   type ConnectionBoxSelection,
+  boxScopeOf,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { boxView } from './box-tools';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { CONNECTION_BOXES_MAX_COUNT } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { isDiscoverableBox, isSelectedOwner, SelectionOutcome } from './connection-selection';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 
@@ -34,10 +35,10 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
   return box !== null;
 }
 
-type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'database' | 'scope'>;
+type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'scope'>;
 
 export function registerConnectionTools({ server, context }: { server: ToolServer; context: ConnectionToolsContext }): void {
-  const { database, scope, connection, boxRepository } = context;
+  const { scope, connection, boxRepository } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -50,7 +51,7 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
     },
     async () => {
       const selection = await connection.selection();
-      const reachableBoxes = await boxRepository.visibleBoxes({ scope: { role, allowedBoxes: null } });
+      const reachableBoxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope: { role, allowedBoxes: null } }) });
       const choices = isSelectedOwner({ role, selection })
         ? reachableBoxes.filter((box) => isDiscoverableBox({ box, selection }))
         : reachableBoxes;
@@ -93,7 +94,7 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
       const isSelectedWithoutBoxes = mode === ConnectionBoxMode.Selected && slugs.length === 0;
       if (isSelectedWithoutBoxes) return errorResult({ message: BOXES_REQUIRED_MESSAGE });
       const reachable = await Promise.all(
-        slugs.map((slug) => boxRepository.visibleBoxBySlug({ scope: { role, allowedBoxes: [slug] }, slug })),
+        slugs.map((slug) => boxRepository.visibleBoxBySlug({ boxScope: boxScopeOf({ scope: { role, allowedBoxes: [slug] } }), slug })),
       );
       const foundBoxes = reachable.filter(isBox);
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };

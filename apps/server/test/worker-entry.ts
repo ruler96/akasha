@@ -1,7 +1,7 @@
 import type { Embedder, Verifier } from '@akasha/core';
 import { BrainCore } from '../src/brain-core';
 import { DurableBrainStore } from '../src/index';
-import type { MediaAlarmDependencies } from '../src/brain-dependencies';
+import { type MediaAlarmDependencies } from '../src/types/brain-dependencies.types';
 import { brainDependenciesOf } from '../src/index';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 
@@ -34,11 +34,9 @@ export class BrainStore extends DurableBrainStore {
     const exposeSqlErrorCause = () => armedExposeSqlErrorCause;
     const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause });
     super(state, env, {
-      exposeSqlErrorCause,
-      brainOf: ({ runtime, database }) =>
+      brainOf: ({ runtime }) =>
         new BrainCore({
           runtime,
-          database,
           dependencies: {
             ...production,
             get mediaAlarm() {

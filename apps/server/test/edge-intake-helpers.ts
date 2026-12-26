@@ -19,53 +19,22 @@ import {
   systemClock,
   Tool,
   VerificationLanguage,
-  type SqlDatabase,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { ConnectionCapability } from '../src/adapters/connection-capability';
-import type { RoleContext } from '../src/context';
+import { type RoleContext } from '../src/types/context.types';
 import { chooseBox, ingestSource } from '../src/source-intake';
-import {
-  sqlExportRepository,
-  sqlImportRepository,
-  sqlIntakeDuplicates,
-  sqlMediaPreparationRepository,
-  sqlSplitRepository,
-  sqlNotImportedRepository,
-  sqlRestoreRepository,
-  sqlMediaJobRepository,
-  sqlIntakeRepository,
-  sqlCrossBoxCountRepository,
-  sqlEdgeJobRepository,
-  sqlEdgeSourceCatalog,
-  sqlEntityRepository,
-  sqlUnifiedEntityRepository,
-  sqlEdgeOriginRepository,
-  sqlGraphRepository,
-  sqlSourceMoveRepository,
-  sqlVerificationRepository,
-  sqlAuditLog,
-  sqlBoxRepository,
-  sqlEmbeddingBackfill,
-  sqlGraphReadModel,
-  sqlHandoffRepository,
-  sqlHandoffAttachmentRepository,
-  sqlHarnessReadModel,
-  sqlLexicalIndex,
-  sqlRoleReadModel,
-  sqlUnitOfWork,
-  sqlVectorIndex,
-} from '@akasha/store-sqlite';
+import type { TestRepositories } from './adapters/brain';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { TEST_USER_LOCALE } from './owners';
 
 const INTAKE_MODEL = 'test-model';
 
-function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
+function roleContextOf({ repositories }: { repositories: TestRepositories }): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'edge-trigger-test-client',
-    database,
+    ...repositories,
     sourceVerifier: {
       verify: () => Promise.reject(new Error('not verified in this test')),
       estimateCostUsd: () => 0,
@@ -81,38 +50,9 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
       dimension: 1,
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
-    boxRepository: sqlBoxRepository({ database }),
-    intakeDuplicates: sqlIntakeDuplicates({ database }),
-    handoffRepository: sqlHandoffRepository({ database }),
-    handoffAttachmentRepository: sqlHandoffAttachmentRepository({ database }),
     handoffAttachmentBlobs: unusedHandoffAttachmentBlobs,
-    notImportedRepository: sqlNotImportedRepository({ database }),
-    importRepository: sqlImportRepository({ database }),
-    verificationRepository: sqlVerificationRepository({ database }),
-    sourceMoveRepository: sqlSourceMoveRepository({ database }),
-    mediaJobRepository: sqlMediaJobRepository({ database }),
-    intakeRepository: sqlIntakeRepository({ database }),
-    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
-    splitRepository: sqlSplitRepository({ database }),
-    edgeJobs: sqlEdgeJobRepository({ database }),
-    crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
     edgeJobIdentity: edgeExtractionIdentityOf(),
-    edgeSources: sqlEdgeSourceCatalog({ database }),
-    entityRepository: sqlEntityRepository({ database }),
-    unifiedEntityRepository: sqlUnifiedEntityRepository({ database }),
-    graphRepository: sqlGraphRepository(),
-    edgeOriginRepository: sqlEdgeOriginRepository(),
-    exportRepository: sqlExportRepository({ database }),
-    restoreRepository: sqlRestoreRepository({ database }),
-    harnessReadModel: sqlHarnessReadModel({ database }),
-    graphReadModel: sqlGraphReadModel({ database }),
-    auditLog: sqlAuditLog({ database }),
-    unitOfWork: sqlUnitOfWork({ database }),
-    roleReadModel: sqlRoleReadModel({ database }),
     vectorCache: createSourceVectorCache(),
-    lexicalIndex: sqlLexicalIndex({ database }),
-    vectorIndex: sqlVectorIndex({ database }),
-    embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: FAKE_STOPWATCH,
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: {
@@ -145,8 +85,8 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
   };
 }
 
-export async function rememberIn({ database, slug, text }: { database: SqlDatabase; slug: string; text: string }) {
-  const context = roleContextOf({ database });
+export async function rememberIn({ repositories, slug, text }: { repositories: TestRepositories; slug: string; text: string }) {
+  const context = roleContextOf({ repositories });
   const choice = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
   if (choice.box === null) throw new Error(choice.message);
   return ingestSource({

@@ -2,11 +2,12 @@ import {
   AuthenticationExpiredError,
   BoundedBodyStatus,
   detailOf,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
   protocolBodyOf,
   readBoundedText,
   type ProtocolAnswerReader,
 } from '@akasha/core';
-import { HTTP_UNAUTHORIZED, PROVIDER_OVERSIZED_MESSAGE, PROVIDER_RESPONSE_MAX_BYTES } from '@akasha/client';
+import { PROVIDER_OVERSIZED_MESSAGE, PROVIDER_RESPONSE_MAX_BYTES } from '@akasha/client';
 
 async function textOf({ response }: { response: Response }): Promise<string> {
   if (response.body === null) return '';
@@ -17,7 +18,7 @@ async function textOf({ response }: { response: Response }): Promise<string> {
 
 export function mcpAnswerReaderOf(): ProtocolAnswerReader {
   return async ({ response }) => {
-    if (response.status === HTTP_UNAUTHORIZED) throw new AuthenticationExpiredError();
+    if (response.status === HTTP_UNAUTHORIZED_STATUS_CODE) throw new AuthenticationExpiredError();
     const text = await textOf({ response });
     if (!response.ok) {
       const detail = detailOf({ text });

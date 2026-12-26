@@ -10,12 +10,13 @@ import {
   type BoxRecord,
   type ChainSource,
   newEdgeReviewOf,
+  boxScopeOf,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { reapplyHeldJobs } from './media-extraction-runner';
 import { identifierSchema } from './schemas';
@@ -57,7 +58,6 @@ type OwnerMoveToolsContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'intakeRepository'
@@ -73,12 +73,12 @@ type OwnerMoveToolsContext = Pick<
 >;
 
 export function registerOwnerMoveTools({ server, context }: { server: ToolServer; context: OwnerMoveToolsContext }): void {
-  const { database, scope, boxRepository } = context;
+  const { scope, boxRepository } = context;
   const { role } = scope;
 
   async function locate({ requested, isReference }: { requested: string; isReference: boolean }): Promise<Located[]> {
     return context.sourceMoveRepository.movableSources({
-      scope,
+      boxScope: boxScopeOf({ scope }),
       sourceId: isReference ? null : requested,
       externalReference: isReference ? requested : null,
     });
@@ -127,7 +127,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ sourceIds, externalReferences, toBox }) => {
-      const boxes = await boxRepository.visibleBoxes({ scope });
+      const boxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
       const target = boxes.find((box) => box.slug === toBox);
       if (target === undefined) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       if (target.archivedAt !== null) return errorResult({ message: ARCHIVED_TARGET_MESSAGE });

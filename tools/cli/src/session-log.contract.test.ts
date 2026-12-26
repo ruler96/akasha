@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import type { Clock } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeSessionLog } from '../test/fakes/fake-session-log';
-import { KeychainWriteOutcome, LockState, createSessionLog, type AttemptFacts, type SessionLog } from './session-log';
+import { KeychainWriteOutcome, LockState, type AttemptFacts, type SessionLog } from '@akasha/core';
+import { createSessionLog } from './adapters/session-log-adapter';
 
 const FIXED_MILLISECONDS = 1000;
 const FIXED_PID = 42;

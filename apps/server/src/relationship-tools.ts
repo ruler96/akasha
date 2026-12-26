@@ -1,11 +1,11 @@
 import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity, boxScopeOf } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { DEFAULT_PATH_DEPTH, MAX_PATH_DEPTH, MAX_RESULTS_LIMIT, NAME_MAX_LENGTH } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { ENTITY_NOT_FOUND_MESSAGE, resolveReadEntity } from './entities';
 import { errorResult, resultWithSource } from './envelope';
 import { relationshipView } from './relationships';
@@ -30,7 +30,6 @@ type RelationshipToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
-  | 'database'
   | 'unifiedEntityRepository'
   | 'graphReadModel'
   | 'ownerIgnoredChunkKinds'
@@ -39,7 +38,7 @@ type RelationshipToolsContext = Pick<
 >;
 
 export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RelationshipToolsContext }): void {
-  const { database, scope, graphReadModel, boxRepository, ownerIgnoredChunkKinds } = context;
+  const { scope, graphReadModel, boxRepository, ownerIgnoredChunkKinds } = context;
 
   async function locatedEntity({
     boxSlug,
@@ -64,7 +63,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
     boxSlug: string;
     name: string;
   }): Promise<{ boxId: number; entity: ResolvedEntity | null } | null> {
-    const box = await boxRepository.visibleBoxBySlug({ scope, slug: boxSlug });
+    const box = await boxRepository.visibleBoxBySlug({ boxScope: boxScopeOf({ scope }), slug: boxSlug });
     if (box === null) return null;
     return {
       boxId: box.id,

@@ -1,43 +1,24 @@
 import { DurableObject } from 'cloudflare:workers';
-import type {
-  AgentRole,
-  Clock,
-  Random,
-  SqlDatabase,
-  VerificationLanguage,
-  ChunkKind,
-  RelationshipReview,
-  Sensitivity,
-  UserLocale,
-} from '@akasha/core';
+import type { AgentRole, Clock, Random, VerificationLanguage, ChunkKind, RelationshipReview, Sensitivity, UserLocale } from '@akasha/core';
 import { applyBrainSchema, BRAIN_MIGRATIONS } from '@akasha/store-sqlite';
-import type { AccountCapabilityPort, ConnectionCapabilityPort } from '../capabilities';
-import type { BrainCore, BrainGrant, BrainPort, BrainRuntime } from '../brain-core';
-import type { MediaAlarmDependencies } from '../brain-dependencies';
-import type { MediaVerifier } from '../media-extraction-runner';
-import { createDurableDatabase } from './durable-sql-database';
+import { type AccountCapabilityPort, type ConnectionCapabilityPort } from '../types/capabilities.types';
+import type { BrainCore } from '../brain-core';
+import { type BrainGrant, type BrainPort, type BrainRuntime } from '../types/brain-core.types';
+import { type MediaAlarmDependencies } from '../types/brain-dependencies.types';
+import { type MediaVerifier } from '../types/media-extraction-runner.types';
 
 export class DurableBrainStore extends DurableObject<Cloudflare.Env> implements BrainPort {
   private readonly brain: BrainCore;
 
-  constructor(
-    state: DurableObjectState,
-    env: Cloudflare.Env,
-    {
-      exposeSqlErrorCause,
-      brainOf,
-    }: { exposeSqlErrorCause: () => boolean; brainOf: (input: { runtime: BrainRuntime; database: SqlDatabase }) => BrainCore },
-  ) {
+  constructor(state: DurableObjectState, env: Cloudflare.Env, { brainOf }: { brainOf: (input: { runtime: BrainRuntime }) => BrainCore }) {
     super(state, env);
     const applySchema = async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS });
-    const database = createDurableDatabase({ storage: state.storage, exposeCause: exposeSqlErrorCause });
     this.brain = brainOf({
       runtime: {
         storage: state.storage,
         abort: (reason) => this.ctx.abort(reason),
         applySchema,
       },
-      database,
     });
     state.blockConcurrencyWhile(applySchema);
   }

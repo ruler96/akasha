@@ -1,11 +1,9 @@
 import { scopedRunOf } from './command-runner';
 import { type CommandRunner } from '@akasha/core';
 import { PIXEL_WIDTH_PATTERN } from '../constants';
-import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
-
-export interface ImageConverter {
-  toJpeg(input: { inputPath: string; outputPath: string; maxWidth: number; quality: number; signal?: AbortSignal }): Promise<void>;
-}
+import { invoke, MediaTool } from './media-tool';
+import { MediaToolFailedError } from '../media-preparer-port';
+import type { ImageConverter } from '../image-converters-port';
 
 async function pixelWidthOf({ run, inputPath }: { run: CommandRunner; inputPath: string }): Promise<number> {
   const probe = await invoke({ run, tool: MediaTool.Sips, label: inputPath, args: ['-g', 'pixelWidth', inputPath] });

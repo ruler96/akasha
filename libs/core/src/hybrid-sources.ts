@@ -1,22 +1,19 @@
-import type { BoxScope } from './boxes';
+import type { HybridSearchOutcome } from './types/hybrid-sources.types';
+import type { BoxScope } from './types/boxes.types';
 import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_FAILURE_LOG, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
 import { withProviderBudget } from './deadline';
 import { reciprocalRankFusion } from './hybrid-search';
-import type { Clock } from './clock';
-import type { Pause } from './pause';
-import { searchSources, type SearchOutcome } from './search-sources';
-import type { Embedder } from './embedder';
-import { vectorSourceIds, type SourceVectorCache } from './source-vectors';
+import type { Clock } from './clock-port';
+import type { Pause } from './pause-port';
+import { searchSources } from './search-sources';
+import type { Embedder } from './embedder-port';
+import { vectorSourceIds } from './source-vectors';
+import type { SourceVectorCache } from './types/source-vectors.types';
 import { VectorLegStatus, type SearchKind } from './graph-enums';
 import type { LexicalIndex, SearchSource } from './lexical-index-port';
 import type { VectorIndex } from './vector-index-port';
-import type { Stopwatch } from './stopwatch';
-
-type SearchTimings = { lexicalMilliseconds: number; embeddingMilliseconds: number; vectorMilliseconds: number };
-
-export type HybridSearchOutcome = SearchOutcome & { vectorLeg: VectorLegStatus; timings: SearchTimings };
-
-type VectorLegOutcome = { status: VectorLegStatus; sourceIds: string[] };
+import type { Stopwatch } from './stopwatch-port';
+import type { VectorLegOutcome } from './types/hybrid-sources.types';
 
 export function vectorQueryOf({ question, terms }: { question: string | undefined; terms: string[] }): string {
   if (question === undefined) return terms.join(' ');

@@ -1,3 +1,4 @@
+import type { PassageSelection } from './types/source-passages.types';
 import {
   SEARCH_PREFIX_MIN_LENGTH,
   SOURCE_MATCH_MAP_MAX_ENTRIES,
@@ -7,18 +8,11 @@ import {
   TERMS_MAX_COUNT,
 } from './constants';
 import { contentTerms, escapeRegex, foldText, wholeWordRegex } from './text';
+import type { Match, Window } from './types/source-passages.types';
 
 const LINE_BREAK = '\n';
 const WORD_START_BOUNDARY = '(?<![\\p{L}\\p{N}])';
 const textEncoder = new TextEncoder();
-
-export type SourcePassage = { offset: number; text: string };
-
-export type PassageSelection = { matchCount: number; passages: SourcePassage[]; passagesLeftOut: number; otherMatchOffsets: number[] };
-
-type Match = { offset: number; length: number; term: string };
-
-type Window = { start: number; end: number; terms: Set<string> };
 
 export function readingTerms({ query }: { query: string | string[] }): string[] {
   const terms = [...new Set(contentTerms({ text: [query].flat().join(' ') }))];

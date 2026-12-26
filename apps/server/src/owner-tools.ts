@@ -9,12 +9,13 @@ import {
   Tool,
   type Domain,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
-import { PasskeyRevocation, type AccountCapabilityPort } from './capabilities';
+import { PasskeyRevocation } from './capabilities';
+import { type AccountCapabilityPort } from './types/capabilities.types';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH, RELATIONSHIP_BACKFILL_INCOMPLETE_MESSAGE } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { instantOf } from './time';
 import { acceptProposedRelationships } from './relationship-review';
@@ -37,7 +38,6 @@ type OwnerToolsContext = Pick<
   RoleContext,
   | 'auditLog'
   | 'clock'
-  | 'database'
   | 'entityRepository'
   | 'graphRepository'
   | 'edgeOriginRepository'
@@ -58,7 +58,7 @@ export function registerOwnerTools({
   context: OwnerToolsContext;
   account: AccountCapabilityPort;
 }): void {
-  const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
+  const { scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(

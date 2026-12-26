@@ -73,5 +73,3 @@ export const importItemSchema = z.object({
     .default([])
     .transform((hashes) => [...new Set(hashes)]),
 });
-
-export type ImportItem = z.infer<typeof importItemSchema>;

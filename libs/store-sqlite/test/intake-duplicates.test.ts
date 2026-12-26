@@ -1,4 +1,4 @@
-import { AgentRole, Domain, MediaType, NotImportedReason, Sensitivity, type GrantScope } from '@akasha/core';
+import { AgentRole, Domain, MediaType, NotImportedReason, Sensitivity, type GrantScope, boxScopeOf } from '@akasha/core';
 import { intakeStatements } from '../src/graph-statements';
 import { describe, expect, it } from 'vitest';
 import { sqlIntakeDuplicates } from '../src';
@@ -123,7 +123,7 @@ async function seededDatabase(): Promise<NodeSqliteDatabase> {
 describe('sqlIntakeDuplicates', () => {
   it('reports the duplicates visible to the owner scope, with each box', async () => {
     const intake = sqlIntakeDuplicates({ database: await seededDatabase() });
-    const report = await intake.report({ scope: scopeOf({ allowedBoxes: null }), limit: 10 });
+    const report = await intake.report({ boxScope: boxScopeOf({ scope: scopeOf({ allowedBoxes: null }) }), limit: 10 });
     expect(report.contentHashes.count).toBe(2);
     expect(report.externalReferences.count).toBe(1);
     expect(report.notImported.count).toBe(1);
@@ -133,7 +133,7 @@ describe('sqlIntakeDuplicates', () => {
 
   it('shows no group that includes a box outside the scope, and counts exclude it', async () => {
     const intake = sqlIntakeDuplicates({ database: await seededDatabase() });
-    const report = await intake.report({ scope: scopeOf({ allowedBoxes: [OPEN_BOX] }), limit: 10 });
+    const report = await intake.report({ boxScope: boxScopeOf({ scope: scopeOf({ allowedBoxes: [OPEN_BOX] }) }), limit: 10 });
     expect(report.contentHashes.count).toBe(0);
     expect(report.externalReferences.count).toBe(0);
     expect(report.notImported.count).toBe(0);
@@ -143,7 +143,7 @@ describe('sqlIntakeDuplicates', () => {
 
   it('bounds each section with the limit and keeps the full count', async () => {
     const intake = sqlIntakeDuplicates({ database: await seededDatabase() });
-    const report = await intake.report({ scope: scopeOf({ allowedBoxes: null }), limit: 1 });
+    const report = await intake.report({ boxScope: boxScopeOf({ scope: scopeOf({ allowedBoxes: null }) }), limit: 1 });
     expect(report.contentHashes.groups).toHaveLength(1);
     expect(report.contentHashes.count).toBe(2);
   });

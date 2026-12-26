@@ -12,8 +12,9 @@ import {
   type Clock,
   type UnverifiedSource,
   type VerificationRepository,
+  boxScopeOf,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
@@ -23,10 +24,11 @@ import {
   VERIFICATION_BATCH_OVER_WINDOW_MESSAGE,
   VERIFICATION_RUNNING_MESSAGE,
 } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { instantBefore, instantOf } from './time';
+import type { SourceVerdict } from './types/owner-verification-tools.types';
 
 const verifyInputSchema = z.object({
   maxSources: z.number().int().min(1).max(VERIFY_SOURCES_MAX_COUNT),
@@ -38,7 +40,6 @@ const verifyInputSchema = z.object({
 });
 
 type VerifyInput = z.infer<typeof verifyInputSchema>;
-type SourceVerdict = { isVerified: boolean; isInjection: boolean };
 
 const SOURCE_VERIFIED_DETAIL = 'verified after storage';
 
@@ -128,7 +129,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
           });
     if (retryAfterSeconds !== null) return errorResult({ message: verificationRateLimitMessage({ retryAfterSeconds }) });
     const sources = await context.verificationRepository.unverifiedSources({
-      scope,
+      boxScope: boxScopeOf({ scope }),
       boxSlug: boxSlug === undefined ? null : boxSlug,
       sourceIds: sourceIds === undefined ? [] : sourceIds,
       afterSourceId: cursor === undefined ? null : cursor,

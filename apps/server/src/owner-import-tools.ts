@@ -15,12 +15,13 @@ import {
   type ProposedBySource,
   importItemSchema,
   type ImportItem,
+  boxScopeOf,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { sha256Hex } from './sha256-hex';
@@ -72,7 +73,6 @@ type OwnerImportToolsContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
@@ -94,7 +94,7 @@ type OwnerImportToolsContext = Pick<
 >;
 
 export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: OwnerImportToolsContext }): void {
-  const { database, scope } = context;
+  const { scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {
     const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: item.box });
@@ -202,7 +202,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
         sourceIds: sourceIds === undefined ? [] : sourceIds,
         externalReferencePrefix: externalReferencePrefix === undefined ? null : externalReferencePrefix,
       };
-      const touched = (await context.importRepository.proposedBySource({ scope, selection })).filter(
+      const touched = (await context.importRepository.proposedBySource({ boxScope: boxScopeOf({ scope }), selection })).filter(
         (source) => source.facts + source.relationships > 0,
       );
       const totals = {
@@ -213,7 +213,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
       if (dryRun === true) return simpleResult({ content: { ...totals, accepted: false } });
       const at = instantOf({ clock: context.clock });
       await context.importRepository.acceptProposed({
-        scope,
+        boxScope: boxScopeOf({ scope }),
         selection,
         audits: touched.map((source) => ({
           role: scope.role,

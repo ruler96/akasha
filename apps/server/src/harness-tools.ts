@@ -14,13 +14,13 @@ import {
   DEFAULT_LOCALE,
   Tool,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { withinBudget } from './budget';
 import { HANDOFF_NO_CURSOR, TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { resultWithSource } from './envelope';
 import { enrichmentBriefLineOf } from './enrichment-hints';
 import {
@@ -53,7 +53,7 @@ async function handoffAttachmentBytesOf({
     unitOfWork: context.unitOfWork,
     since,
   });
-  return context.handoffAttachmentRepository.openBytes({ scope: context.scope, since });
+  return context.handoffAttachmentRepository.openBytes({ boxScope: boxScopeOf({ scope: context.scope }), since });
 }
 
 async function vectorBackfillOf({ context }: { context: Pick<RoleContext, 'embeddingBackfill' | 'embeddingSpend' | 'ownerTimeZone'> }) {
@@ -73,7 +73,6 @@ type HarnessToolsContext = Pick<
   | 'clientId'
   | 'clock'
   | 'connection'
-  | 'database'
   | 'embeddingBackfill'
   | 'embeddingSpend'
   | 'handoffAttachmentBlobs'
@@ -94,7 +93,6 @@ type HarnessToolsContext = Pick<
 
 export function registerHarnessTools({ server, context }: { server: ToolServer; context: HarnessToolsContext }): void {
   const {
-    database,
     scope,
     connection,
     handoffRepository,
@@ -117,7 +115,7 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
     async () => {
       const today = todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone });
       const commitmentRows = await roleReadModel.openCommitments({
-        scope,
+        boxScope: boxScopeOf({ scope }),
         entityId: undefined,
         from: subtractDays({ iso: today, days: OVERDUE_WINDOW_DAYS }),
         until: addDays({ iso: today, days: BRIEF_COMMITMENT_WINDOW_DAYS }),
@@ -125,21 +123,26 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
       });
       const factRows = await harnessReadModel.recentFacts({ boxScope: boxScopeOf({ scope }), limit: BRIEF_FACT_LIMIT });
       const boxRows = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
-      const visibleBoxes = await boxRepository.visibleBoxes({ scope });
+      const visibleBoxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
       const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
       const proposed = await harnessReadModel.proposedCounts({
         boxScope: boxScopeOf({ scope }),
         ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
       });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
-      const openHandoffCount = await handoffRepository.openHandoffCount({ scope, since: handoffSince });
-      const newestRow = (await handoffRepository.visibleHandoffs({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1, since: handoffSince })).at(
-        0,
-      );
+      const openHandoffCount = await handoffRepository.openHandoffCount({ boxScope: boxScopeOf({ scope }), since: handoffSince });
+      const newestRow = (
+        await handoffRepository.visibleHandoffs({
+          boxScope: boxScopeOf({ scope }),
+          beforeId: HANDOFF_NO_CURSOR,
+          limit: 1,
+          since: handoffSince,
+        })
+      ).at(0);
       const notImportedSince = notImportedLiveSinceOf({ clock: context.clock });
-      const notImportedTotal = await notImportedRepository.notImportedCount({ scope, since: notImportedSince });
+      const notImportedTotal = await notImportedRepository.notImportedCount({ boxScope: boxScopeOf({ scope }), since: notImportedSince });
       const newestNotImportedRow = (
-        await notImportedRepository.notImportedPage({ scope, since: notImportedSince, limit: 1, offset: 0 })
+        await notImportedRepository.notImportedPage({ boxScope: boxScopeOf({ scope }), since: notImportedSince, limit: 1, offset: 0 })
       ).at(0);
       const newestNotImported =
         newestNotImportedRow === undefined ? null : { box: newestNotImportedRow.box, reason: newestNotImportedRow.reason };
@@ -163,10 +166,12 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
       const sourceRows = (
         await Promise.all(
           visibleBoxes.map(async (box) =>
-            (await roleReadModel.recentSources({ scope, boxId: box.id, limit: BRIEF_SOURCES_PER_BOX })).map((row) => ({
-              box: box.slug,
-              ...row,
-            })),
+            (await roleReadModel.recentSources({ boxScope: boxScopeOf({ scope }), boxId: box.id, limit: BRIEF_SOURCES_PER_BOX })).map(
+              (row) => ({
+                box: box.slug,
+                ...row,
+              }),
+            ),
           ),
         )
       ).flat();
