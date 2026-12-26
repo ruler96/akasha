@@ -1,7 +1,9 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { describe, expect, it } from 'vitest';
-import { INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
+import { INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
 import { INVITE_TOKEN_PATTERN, generateInviteToken, hashInviteToken } from '../src/invite-token';
-import { createInviteLinkOf, inviteLink, inviteStatement, parseInviteArguments, publicOriginOf } from '../scripts/invite-command';
+import type { InviteRecord } from '@akasha/core';
+import { createInviteLinkOf, inviteLink, parseInviteArguments, publicOriginOf } from '../scripts/invite-command';
 import { testRandom } from './system-random';
 
 const OWNER_ID = '0b9c4a8e-7f3d-4c52-9a1e-6d2f8b3c5e71';
@@ -26,7 +28,9 @@ describe('invite token', () => {
   });
 
   it('is stored as the SHA-256 hex digest of the token', async () => {
-    expect(await hashInviteToken({ token: 'abc' })).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    expect(await hashInviteToken({ digest: fakeRecordDigest, token: 'abc' })).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
   });
 });
 
@@ -56,33 +60,52 @@ describe('invite command arguments', () => {
   });
 });
 
-describe('invite statement', () => {
-  it('inserts the hash with a seven-day expiry and escapes quotes in the label', () => {
-    const statement = inviteStatement({ tokenHash: 'abc123', label: "O'Brien", ownerId: null, createdAt: CREATED_AT });
-    const expiresAt = new Date(CREATED_AT.getTime() + INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString();
-    expect(statement).toBe(
-      `INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES ('abc123', 'O''Brien', NULL, '2026-12-16T12:00:00.000Z', '${expiresAt}')`,
-    );
-    expect(expiresAt).toBe('2026-12-23T12:00:00.000Z');
+async function recordsOf({ args }: { args: string[] }): Promise<{ records: InviteRecord[]; link: string }> {
+  const records: InviteRecord[] = [];
+  const link = await createInviteLinkOf({
+    args,
+    configuration: { readText: () => CONFIGURATION },
+    inviteRepositoryOf: () => ({ insertInvite: async ({ invite }) => void records.push(invite) }),
+    random: testRandom,
+    clock: { now: () => CREATED_AT.getTime() },
+    digest: fakeRecordDigest,
+  });
+  return { records, link };
+}
+
+describe('invite record', () => {
+  it('stores the hash with a seven-day expiry and keeps the label as given', async () => {
+    const { records } = await recordsOf({ args: ['--label', "O'Brien"] });
+    expect(records).toEqual([
+      expect.objectContaining({
+        label: "O'Brien",
+        ownerId: null,
+        createdAt: CREATED_AT.toISOString(),
+        expiresAt: '2026-12-23T12:00:00.000Z',
+      }),
+    ]);
+    expect(new Date(CREATED_AT.getTime() + INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString()).toBe('2026-12-23T12:00:00.000Z');
   });
 
-  it('expires a re-enroll invite after fifteen minutes and a normal one after seven days', () => {
-    const reEnroll = inviteStatement({ tokenHash: 'abc123', label: 'Mom', ownerId: OWNER_ID, createdAt: CREATED_AT });
-    const normal = inviteStatement({ tokenHash: 'abc123', label: 'Mom', ownerId: null, createdAt: CREATED_AT });
+  it('expires a re-enroll invite after fifteen minutes and a normal one after seven days', async () => {
+    const { records: reEnroll } = await recordsOf({ args: ['--label', 'Mom', '--owner', OWNER_ID] });
+    const { records: normal } = await recordsOf({ args: ['--label', 'Mom'] });
     expect(OWNER_INVITE_TTL_SECONDS).toBe(15 * 60);
-    expect(reEnroll.endsWith(`'2026-12-16T12:15:00.000Z')`)).toBe(true);
-    expect(normal.endsWith(`'2026-12-23T12:00:00.000Z')`)).toBe(true);
+    expect(reEnroll).toEqual([expect.objectContaining({ expiresAt: '2026-12-16T12:15:00.000Z' })]);
+    expect(normal).toEqual([expect.objectContaining({ expiresAt: '2026-12-23T12:00:00.000Z' })]);
   });
 
-  it('carries the owner id of a re-enroll invite', () => {
-    const statement = inviteStatement({ tokenHash: 'abc123', label: 'Mom', ownerId: OWNER_ID, createdAt: CREATED_AT });
-    expect(statement).toContain(`'${OWNER_ID}'`);
+  it('carries the owner id of a re-enroll invite', async () => {
+    const { records } = await recordsOf({ args: ['--label', 'Mom', '--owner', OWNER_ID] });
+    expect(records).toEqual([expect.objectContaining({ ownerId: OWNER_ID })]);
   });
 
-  it('never contains the token, only what the caller passes as the hash', async () => {
-    const token = generateInviteToken({ random: testRandom });
-    const statement = inviteStatement({ tokenHash: await hashInviteToken({ token }), label: 'Mom', ownerId: null, createdAt: CREATED_AT });
-    expect(statement).not.toContain(token);
+  it('never stores the token, only its hash', async () => {
+    const { records, link } = await recordsOf({ args: ['--label', 'Mom'] });
+    const token = link.slice(link.indexOf(INVITE_ROUTE_PREFIX) + INVITE_ROUTE_PREFIX.length);
+    expect(INVITE_TOKEN_PATTERN.test(token)).toBe(true);
+    expect(records).toEqual([expect.objectContaining({ tokenHash: await hashInviteToken({ digest: fakeRecordDigest, token }) })]);
+    expect(JSON.stringify(records)).not.toContain(token);
   });
 });
 
@@ -96,22 +119,22 @@ describe('invite link', () => {
 });
 
 describe('invite creation', () => {
-  it('records the invite in the database and returns its link', async () => {
-    const statements: { statement: string; isRemote: boolean; persistTo: string | null }[] = [];
+  it('records the invite through the chosen target and returns its link', async () => {
+    const targets: { isRemote: boolean; persistTo: string | null }[] = [];
+    const records: InviteRecord[] = [];
     const link = await createInviteLinkOf({
       args: ['--label', 'Maria', '--owner', OWNER_ID],
       configuration: { readText: () => CONFIGURATION },
-      database: {
-        execute: (input) => {
-          statements.push(input);
-        },
+      inviteRepositoryOf: (target) => {
+        targets.push(target);
+        return { insertInvite: async ({ invite }) => void records.push(invite) };
       },
       random: testRandom,
       clock: { now: () => CREATED_AT.getTime() },
+      digest: fakeRecordDigest,
     });
     expect(link.startsWith('http://localhost:8787')).toBe(true);
-    expect(statements).toEqual([
-      expect.objectContaining({ isRemote: false, persistTo: null, statement: expect.stringContaining('INSERT INTO invites') }),
-    ]);
+    expect(targets).toEqual([{ isRemote: false, persistTo: null }]);
+    expect(records).toEqual([expect.objectContaining({ label: 'Maria', ownerId: OWNER_ID })]);
   });
 });

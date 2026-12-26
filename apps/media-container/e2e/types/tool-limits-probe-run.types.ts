@@ -14,12 +14,12 @@ type PreparationInput = {
   fromPage: number;
 };
 
-type Rendition = { mime: string };
+type ReportedRendition = { mime: string };
 
 export type ToolLimitsProbePorts = {
   clock: Clock;
   probeRunner: ProbeRunner;
-  prepare: (input: PreparationInput) => Promise<Rendition[]>;
+  prepare: (input: PreparationInput) => Promise<ReportedRendition[]>;
   invokeSyntheticFfmpeg: () => Promise<unknown>;
   createDirectory: () => Promise<string>;
   fileSizeOf: (path: string) => Promise<number>;

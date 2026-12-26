@@ -1,8 +1,8 @@
-import { AgentRole, Domain, ExportRecordKind, joinExportTextParts, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Domain, ExportRecordKind, FactStatus, joinExportTextParts, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { HttpStatus } from '../src/enums';
 import { MCP_BODY_MAX_BYTES, UNTRUSTED_NOTICE } from '../src/constants';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, readProtocolBody, toolContent, toolError, toolText } from './client';
 import { exportEverything, exportPageOf, type ExportedPage, type ExportedRecord } from './export-everything';
 import { primaryOwner } from './owners';
@@ -77,7 +77,10 @@ describe('export_records', () => {
 
   it('carries the full text, hash, box and sensitivity of a source and facts of every status', async () => {
     const token = await ownerToken();
-    await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts_unified SET status = 'rejected' WHERE id = 3", params: [] });
+    await withBrainPorts({
+      owner: primaryOwner(),
+      work: ({ intakeInspection }) => intakeInspection.setFactStatus({ factId: 3, status: FactStatus.Rejected }),
+    });
     const records = await exportEverything({ token });
     const source = records.find((record) => record.id === SOURCES.carlaLegal.id);
     expect(source).toMatchObject({
@@ -136,12 +139,8 @@ describe('export_records', () => {
   it('audits each page with the count and no content', async () => {
     const token = await ownerToken();
     await exportPageOf({ token, limit: SMALL_PAGE });
-    const rows = await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT tool, count FROM read_audit ORDER BY id DESC LIMIT 1',
-      params: [],
-    });
-    expect(rows).toEqual([{ tool: Tool.ExportRecords, count: SMALL_PAGE }]);
+    const last = await withBrainPorts({ owner: primaryOwner(), work: ({ audit }) => audit.lastReadAudit() });
+    expect(last).toEqual({ tool: Tool.ExportRecords, count: SMALL_PAGE });
   });
 });
 
