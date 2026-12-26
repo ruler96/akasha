@@ -79,7 +79,7 @@ describe('export_records', () => {
     const token = await ownerToken();
     await withBrainPorts({
       owner: primaryOwner(),
-      work: ({ intakeInspection }) => intakeInspection.setFactStatus({ factId: 3, status: FactStatus.Rejected }),
+      work: ({ facts }) => facts.setFactStatus({ factId: 3, status: FactStatus.Rejected }),
     });
     const records = await exportEverything({ token });
     const source = records.find((record) => record.id === SOURCES.carlaLegal.id);

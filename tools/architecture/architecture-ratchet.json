@@ -54,18 +54,6 @@
     "count": 6
   },
   {
-    "file": "apps/server/src/adapters/object-stubs-adapter.ts",
-    "rule": "adapter-dependency",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/constants.ts",
-    "rule": "vendor-vocabulary",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/test/e2e-free-port.test.ts",
     "rule": "tooling-infra",
     "owner": "T",
@@ -138,42 +126,6 @@
     "count": 1
   },
   {
-    "file": "tools/benchmark/src/budget.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/file-spend-ledger.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/fixtures.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/model-benchmark.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/rules-baseline.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/benchmark/src/verifier-spend-recorder.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/docker/fake-akasha-server.ts",
     "rule": "tooling-infra",
     "owner": "N",
@@ -204,58 +156,10 @@
     "count": 1
   },
   {
-    "file": "tools/cli/src/watch-cycle-all.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/watch-cycle.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/watch-install.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/cli/src/watch-launchd.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
     "count": 2
-  },
-  {
-    "file": "tools/cli/src/watch-scan.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/cli/src/watch-store.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/docs-check/src/client-guides.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/docs-check/src/docs-facts.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/docs-check/src/feature-index.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
   },
   {
     "file": "tools/docs-check/src/harness-consistency.test.ts",
@@ -264,109 +168,13 @@
     "count": 2
   },
   {
-    "file": "tools/docs-check/src/ports.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/docs-check/src/regenerate-documents.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/docs-check/src/repository-slug.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
     "count": 2
   },
   {
-    "file": "tools/e2e/src/backfill.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/cli-session.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/e2e/src/cli.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/cutover.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/degraded.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/edge-backlog-limit.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/edge-backlog.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/edge-ceiling.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/edge-chunk-visibility.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/edge-client-extraction.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/edge-extraction.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/embedding-cap.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/flows.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/forget-judged-source.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/handoff.e2e.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
     "count": 1
@@ -381,22 +189,10 @@
     "file": "tools/e2e/src/media.e2e.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
-    "count": 2
+    "count": 1
   },
   {
     "file": "tools/e2e/src/model-stub.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/owner-day-cap.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/owner-day.e2e.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
     "count": 1
@@ -420,30 +216,6 @@
     "count": 1
   },
   {
-    "file": "tools/e2e/src/rate-limit.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/refresh-reuse.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/relationship-auto-accept.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/e2e/src/restore-vectors.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/e2e/src/server.ts",
     "rule": "tooling-infra",
     "owner": "N",
@@ -462,31 +234,13 @@
     "count": 1
   },
   {
-    "file": "tools/e2e/src/trusted-redirect.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/e2e/src/verifier-stub.ts",
     "rule": "tooling-infra",
     "owner": "N",
     "count": 1
   },
   {
-    "file": "tools/e2e/src/verifier.e2e.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
     "file": "tools/recall-eval/src/commands.test.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 1
-  },
-  {
-    "file": "tools/recall-eval/src/gold.test.ts",
     "rule": "tooling-infra",
     "owner": "N",
     "count": 1

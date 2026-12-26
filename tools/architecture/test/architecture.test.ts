@@ -1353,6 +1353,13 @@ describe('no SQL in the core rule', () => {
     expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'pragma table_info(boxes)';" }).length).toBe(1);
   });
 
+  it('flags a SQL function fragment built in a template, which has no statement keyword', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const folded = `replace(${column}, 'a', 'b')`;" })).toEqual([
+      { file: CORE_FILE, rule: 'no-sql-in-core', detail: 'replace(' },
+    ]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: 'const folded = `trim(lower(${column}))`;' }).length).toBe(1);
+  });
+
   it('does not flag prose that happens to start with a verb', () => {
     expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'select a box';" })).toEqual([]);
     expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'delete the source';" })).toEqual([]);
@@ -3295,65 +3302,63 @@ describe('handoff attachment isolation', () => {
 });
 
 describe('vendor vocabulary rule', () => {
-  const adapterDirectories = ['libs/store-sqlite'];
-
   it('flags the MCP SDK imported outside an adapters folder', () => {
     const text = "import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';";
-    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/planted.ts', text, adapterDirectories }).length).toBeGreaterThan(0);
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBeGreaterThan(0);
   });
 
   it('flags a vendor name in an exported identifier or type outside an adapters folder', () => {
     const text = 'export function durableObjectStubOf(): number { return 1; }\nexport type R2Bucket = string;';
-    expect(vendorVocabularyViolationsOf({ file: 'libs/core/src/planted.ts', text, adapterDirectories }).length).toBe(2);
+    expect(vendorVocabularyViolationsOf({ file: 'libs/core/src/planted.ts', text }).length).toBe(2);
   });
 
   it('flags a vendor name in an imported binding and in a file name', () => {
-    expect(
-      vendorVocabularyViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { workersAi } from './x';", adapterDirectories })
-        .length,
-    ).toBe(1);
-    expect(
-      vendorVocabularyViolationsOf({ file: 'apps/server/src/cloudflare-stores.ts', text: 'export const x = 1;', adapterDirectories })
-        .length,
-    ).toBe(1);
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { workersAi } from './x';" }).length).toBe(1);
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/cloudflare-stores.ts', text: 'export const x = 1;' }).length).toBe(1);
   });
 
   it('flags a vendor name in the string value of an exported constant in a constants module', () => {
     const text = "export const SPEND_FILE_NAME = 'spend-openrouter.json';";
-    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/constants.ts', text, adapterDirectories }).length).toBe(1);
-    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/paths.ts', text, adapterDirectories })).toEqual([]);
+    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/constants.ts', text }).length).toBe(1);
+    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/paths.ts', text })).toEqual([]);
   });
 
   it('does not flag a name that only contains vocabulary letters', () => {
     const text = 'export const kvalue = 1;\nexport const jevons = 2;\nexport const d10 = 3;';
-    expect(vendorVocabularyViolationsOf({ file: 'libs/core/src/planted.ts', text, adapterDirectories })).toEqual([]);
+    expect(vendorVocabularyViolationsOf({ file: 'libs/core/src/planted.ts', text })).toEqual([]);
   });
 
-  it('allows vendor names inside adapters folders, accepted adapter packages and the gate', () => {
+  it('allows vendor names inside adapters folders and the gate', () => {
     const text = "import { McpServer } from '@modelcontextprotocol/sdk';\nexport class DurableObjectStub {}";
-    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/adapters/mcp/server.ts', text, adapterDirectories })).toEqual([]);
-    expect(vendorVocabularyViolationsOf({ file: 'libs/store-sqlite/src/cloudflare.ts', text, adapterDirectories })).toEqual([]);
-    expect(vendorVocabularyViolationsOf({ file: 'tools/architecture/src/rules.ts', text, adapterDirectories })).toEqual([]);
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/adapters/mcp/server.ts', text })).toEqual([]);
+    expect(vendorVocabularyViolationsOf({ file: 'libs/jev-client/src/adapters/jev.ts', text })).toEqual([]);
+    expect(vendorVocabularyViolationsOf({ file: 'tools/architecture/src/rules.ts', text })).toEqual([]);
+  });
+
+  it('flags vendor names in an adapter package outside its adapters folder, and not the package name', () => {
+    const text = "export const JEV_MODEL = 'jev-latest';\nexport class DurableObjectStub {}";
+    expect(vendorVocabularyViolationsOf({ file: 'libs/jev-client/src/constants.ts', text }).length).toBe(3);
+    expect(vendorVocabularyViolationsOf({ file: 'libs/store-sqlite/src/cloudflare.ts', text }).length).toBeGreaterThan(0);
+    expect(vendorVocabularyViolationsOf({ file: 'libs/jev-client/src/index.ts', text: "export * from './adapters/constants';" })).toEqual(
+      [],
+    );
   });
 
   it('flags a service vendor name in business code and in test roots', () => {
     const text = "import { McpServer } from '@modelcontextprotocol/sdk';";
-    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/planted.ts', text, adapterDirectories }).length).toBeGreaterThan(0);
-    expect(vendorVocabularyViolationsOf({ file: 'apps/server/test/planted.ts', text, adapterDirectories }).length).toBeGreaterThan(0);
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBeGreaterThan(0);
+    expect(vendorVocabularyViolationsOf({ file: 'apps/server/test/planted.ts', text }).length).toBeGreaterThan(0);
   });
 
   it('flags a local tool name in business code, and allows it in test roots', () => {
     const text = "export const ffmpegPath = 'ffmpeg';";
-    expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/src/planted.ts', text, adapterDirectories }).length).toBeGreaterThan(
-      0,
-    );
-    expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/test/planted.test.ts', text, adapterDirectories })).toEqual([]);
+    expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/src/planted.ts', text }).length).toBeGreaterThan(0);
+    expect(vendorVocabularyViolationsOf({ file: 'libs/media-preparer/test/planted.test.ts', text })).toEqual([]);
   });
 
   it('flags a vendor name in a business file or folder name', () => {
     expect(
-      vendorVocabularyViolationsOf({ file: 'apps/server/src/workers-ai-planted.ts', text: 'export const x = 1;', adapterDirectories })
-        .length,
+      vendorVocabularyViolationsOf({ file: 'apps/server/src/workers-ai-planted.ts', text: 'export const x = 1;' }).length,
     ).toBeGreaterThan(0);
   });
 });
@@ -3806,6 +3811,12 @@ describe('database access rule', () => {
     compositionRoots?: string[];
     adapterDirectories?: string[];
   }) => databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots });
+
+  it('flags an SQL function fragment built in a template outside an adapter', () => {
+    expect(violationsOf({ text: 'const folded = `lower(${column})`;' })).toEqual([
+      { file: FILE, rule: 'database-access', detail: 'lower(' },
+    ]);
+  });
 
   it('flags an SQL statement literal outside an adapter', () => {
     expect(violationsOf({ text: "const sql = 'SELECT id FROM boxes';" })).toEqual([
