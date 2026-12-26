@@ -270,28 +270,10 @@
     "count": 4
   },
   {
-    "file": "apps/server/test/challenge-store.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 4
-  },
-  {
     "file": "apps/server/test/chunk-edge-runner.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 4
-  },
-  {
-    "file": "apps/server/test/connection-approval-clock.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
-    "file": "apps/server/test/connection-boxes.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 8
   },
   {
     "file": "apps/server/test/cutover-rehearse-report.test.ts",
@@ -366,12 +348,6 @@
     "count": 41
   },
   {
-    "file": "apps/server/test/export-records.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
     "file": "apps/server/test/handoff-attachments.test.ts",
     "rule": "database-access",
     "owner": "T",
@@ -384,34 +360,16 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/import-sources.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 12
-  },
-  {
     "file": "apps/server/test/intake-duplicates.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 5
   },
   {
-    "file": "apps/server/test/intake.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 20
-  },
-  {
     "file": "apps/server/test/invite-command.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 2
-  },
-  {
-    "file": "apps/server/test/invites.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 10
   },
   {
     "file": "apps/server/test/isolation.test.ts",
@@ -430,12 +388,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 1
-  },
-  {
-    "file": "apps/server/test/media-extraction.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 50
   },
   {
     "file": "apps/server/test/media-multipart.test.ts",
@@ -474,12 +426,6 @@
     "count": 3
   },
   {
-    "file": "apps/server/test/operator-route.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 2
-  },
-  {
     "file": "apps/server/test/owner-deletion.test.ts",
     "rule": "database-access",
     "owner": "T",
@@ -490,12 +436,6 @@
     "rule": "database-access",
     "owner": "T",
     "count": 15
-  },
-  {
-    "file": "apps/server/test/passkey-authorization.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 4
   },
   {
     "file": "apps/server/test/refresh-reuse.test.ts",
@@ -534,22 +474,10 @@
     "count": 1
   },
   {
-    "file": "apps/server/test/source-tools.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 6
-  },
-  {
     "file": "apps/server/test/unified-entity-ensure.test.ts",
     "rule": "database-access",
     "owner": "T",
     "count": 11
-  },
-  {
-    "file": "apps/server/test/verify-sources.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 13
   },
   {
     "file": "apps/server/test/write-tools.test.ts",

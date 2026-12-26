@@ -34,9 +34,17 @@ import {
 import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
 import type { BrainInspectionPort } from '../brain-inspection-port';
 import type { BrainSeedingPort } from '../brain-seeding-port';
+import type { IntakeInspectionPort } from '../intake-inspection-port';
+import type { MediaInspectionPort } from '../media-inspection-port';
 import type { PreviousShapePort } from '../previous-shape-port';
+import type { ReadAuditPort } from '../read-audit-port';
+import type { SourceInspectionPort } from '../source-inspection-port';
 import { sqlBrainInspectionOf } from './brain-inspection';
 import { sqlBrainSeedingOf } from './brain-seeding';
+import { sqlIntakeInspectionOf } from './intake-inspection';
+import { sqlMediaInspectionOf } from './media-inspection';
+import { sqlReadAuditOf } from './read-audit';
+import { sqlSourceInspectionOf } from './source-inspection';
 import { storagePreviousShapeOf } from './previous-shape';
 import type { TestOwner } from '../owners';
 
@@ -100,6 +108,10 @@ export function withBrain<Result>({
       seeding: sqlBrainSeedingOf({ database }),
       inspection: sqlBrainInspectionOf({ database }),
       previousShape: storagePreviousShapeOf({ storage: state.storage }),
+      readAudit: sqlReadAuditOf({ database }),
+      sourceInspection: sqlSourceInspectionOf({ database }),
+      intakeInspection: sqlIntakeInspectionOf({ database }),
+      mediaInspection: sqlMediaInspectionOf({ database }),
     };
     return work(database, state.storage, repositories, ports);
   });
@@ -110,6 +122,10 @@ export type BrainTestPorts = {
   seeding: BrainSeedingPort;
   inspection: BrainInspectionPort;
   previousShape: PreviousShapePort;
+  readAudit: ReadAuditPort;
+  sourceInspection: SourceInspectionPort;
+  intakeInspection: IntakeInspectionPort;
+  mediaInspection: MediaInspectionPort;
 };
 
 export function withBrainPorts<Result>({
