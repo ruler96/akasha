@@ -37,9 +37,9 @@ describe('intake enqueues edge jobs for eligible sources only', () => {
     const owner = await createOwner();
     await withBrain({
       owner,
-      work: async (database) => {
+      work: async (database, _storage, repositories) => {
         const outcome = await rememberIn({
-          database,
+          repositories,
           slug: defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal }),
           text: ELIGIBLE_TEXT,
         });
@@ -61,9 +61,9 @@ describe('intake enqueues edge jobs for eligible sources only', () => {
     const owner = await createOwner();
     await withBrain({
       owner,
-      work: async (database) => {
+      work: async (database, _storage, repositories) => {
         await rememberIn({
-          database,
+          repositories,
           slug: defaultBoxSlug({ domain: Domain.Health, sensitivity: Sensitivity.Intimate }),
           text: ELIGIBLE_TEXT,
         });

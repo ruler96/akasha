@@ -36,7 +36,6 @@ describe('a failed verification leaves the source unverified on intake', () => {
       owner: primaryOwner(),
       work: async (database, _storage, repositories) => {
         const context = intakeRoleContextOf({
-          database,
           repositories,
           random: { uuid: () => SOURCE_ID, fraction: () => 0, bytes: ({ length }) => new Uint8Array(length) },
           sourceVerifier: verifierReturning({ verdict: FAILED_VERDICT }),

@@ -28,16 +28,8 @@ import {
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import {
-  sqlCrossBoxCountRepository,
-  sqlEdgeJobRepository,
-  sqlEdgeSourceCatalog,
-  sqlMediaJobRepository,
-  sqlMediaPreparationRepository,
-  sqlNotImportedRepository,
-  sqlUnitOfWork,
-} from '@akasha/store-sqlite';
-import { queryBrain, withBrain } from './adapters/brain';
+import { sqlUnitOfWork } from '@akasha/store-sqlite';
+import { queryBrain, withBrain, type TestRepositories } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { preparationInstanceNameOf } from '../src/brain-routing';
@@ -1094,7 +1086,7 @@ describe('attach_media with renditionOf', () => {
 });
 
 describe('extraction_status preparesMedia', () => {
-  function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
+  function handlerOf({ preparesMedia, repositories }: { preparesMedia: boolean; repositories: TestRepositories }) {
     const handlers = new Map<
       string,
       (args: {
@@ -1109,13 +1101,12 @@ describe('extraction_status preparesMedia', () => {
     registerOwnerMediaTools({
       server,
       context: {
-        database,
-        notImportedRepository: sqlNotImportedRepository({ database }),
-        mediaJobRepository: sqlMediaJobRepository({ database }),
-        mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
-        edgeJobs: sqlEdgeJobRepository({ database }),
-        crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
-        edgeSources: sqlEdgeSourceCatalog({ database }),
+        notImportedRepository: repositories.notImportedRepository,
+        mediaJobRepository: repositories.mediaJobRepository,
+        mediaPreparationRepository: repositories.mediaPreparationRepository,
+        edgeJobs: repositories.edgeJobs,
+        crossBoxCountRepository: repositories.crossBoxCountRepository,
+        edgeSources: repositories.edgeSources,
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
@@ -1133,10 +1124,10 @@ describe('extraction_status preparesMedia', () => {
     const owner = await createOwner();
     const text = await withBrain({
       owner,
-      work: async (database) =>
+      work: async (_database, _storage, repositories) =>
         String(
           (
-            await handlerOf({ preparesMedia, database })({
+            await handlerOf({ preparesMedia, repositories })({
               offset: 0,
               awaitingOffset: 0,
               pendingOffset: 0,

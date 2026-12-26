@@ -72,7 +72,6 @@ type OwnerImportToolsContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
@@ -94,7 +93,7 @@ type OwnerImportToolsContext = Pick<
 >;
 
 export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: OwnerImportToolsContext }): void {
-  const { database, scope } = context;
+  const { scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {
     const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: item.box });

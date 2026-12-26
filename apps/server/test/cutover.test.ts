@@ -20,7 +20,7 @@ import { exportEverything, type ExportedRecord } from './export-everything';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
-import { revertSchemaToPreviousShape } from './previous-shape';
+import type { PreviousShapePort } from './previous-shape-port';
 import { serverRecordDigest } from '../src/sha256-hex';
 import v1ExportFixture from './fixtures/v1-export-marta.json';
 import { z } from 'zod';
@@ -34,8 +34,8 @@ const LEGAL_MARKER = 'CLAUSE_SECRET_TERMS';
 const PAULO_RELATIONSHIP_MARKER = '"other":"Paulo Reis"';
 const SEARCH_LIMIT = 50;
 
-function seedPreviousShape({ storage }: { storage: DurableObjectStorage }): void {
-  revertSchemaToPreviousShape({ storage });
+function seedPreviousShape({ storage, previousShape }: { storage: DurableObjectStorage; previousShape: PreviousShapePort }): void {
+  previousShape.revert();
   const sources = [
     { id: 'old-work', domain: WORK.domain, sensitivity: WORK.sensitivity, text: 'Marta Dias leads the roadmap review with Paulo Reis' },
     {
@@ -163,8 +163,8 @@ describe('cutover: a brain in the previous shape reads per box after migration',
   it('a connection for box B sees nothing from box A, and A sees nothing from B', async () => {
     await withBrain({
       owner: primaryOwner(),
-      work: async (_database, storage) => {
-        seedPreviousShape({ storage });
+      work: async (_database, storage, _repositories, { previousShape }) => {
+        seedPreviousShape({ storage, previousShape });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
       },
     });
@@ -199,8 +199,8 @@ describe('cutover: export v2 and restore give the same reads per box', () => {
   it('a remembered fact and the migrated data read the same after export, wipe and restore', async () => {
     await withBrain({
       owner: primaryOwner(),
-      work: async (_database, storage) => {
-        seedPreviousShape({ storage });
+      work: async (_database, storage, _repositories, { previousShape }) => {
+        seedPreviousShape({ storage, previousShape });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
       },
     });
@@ -251,8 +251,8 @@ describe('cutover: a headerless v1 export of the old brain restores to the same 
   it('restores with no format and reads the same per box', async () => {
     await withBrain({
       owner: primaryOwner(),
-      work: async (_database, storage) => {
-        seedPreviousShape({ storage });
+      work: async (_database, storage, _repositories, { previousShape }) => {
+        seedPreviousShape({ storage, previousShape });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
       },
     });

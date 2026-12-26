@@ -23,11 +23,9 @@ export class BrainStore extends DurableBrainStore {
     const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
     const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause });
     super(state, env, {
-      exposeSqlErrorCause,
-      brainOf: ({ runtime, database }) =>
+      brainOf: ({ runtime }) =>
         new BrainCore({
           runtime,
-          database,
           dependencies: {
             ...production,
             mediaAlarm: { extractor: markerTextExtractorOf(), port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }) },

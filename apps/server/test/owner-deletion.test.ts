@@ -7,7 +7,7 @@ import { serverPortsOf } from '../src/index';
 import { type ServerStores } from '../src/types/server-stores.types';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
-import { queryBrain, withBrain } from './adapters/brain';
+import { queryBrain, withBrain, withBrainPorts } from './adapters/brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
 import { seedBrain } from './seed';
 
@@ -32,7 +32,7 @@ const SEEN_AT = '2026-12-18T10:00:00.000Z';
 
 async function stockOwner({ owner }: { owner: TestOwner }): Promise<void> {
   const grantId = `${GRANT_ID}-${owner.ownerId}`;
-  await withBrain({ owner, work: (database) => seedBrain({ database }) });
+  await withBrainPorts({ owner, work: seedBrain });
   await testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId)).registerMedia({
     sha256: SHA256,
     mime: TEST_MIME,

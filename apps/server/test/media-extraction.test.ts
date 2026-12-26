@@ -62,7 +62,7 @@ import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork, sqlVerificat
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { queryBrain, withBrain } from './adapters/brain';
+import { queryBrain, withBrain, withBrainPorts } from './adapters/brain';
 import { callTool, listTools, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
@@ -1003,7 +1003,7 @@ describe('held extracted text in an open box', () => {
     owner: TestOwner;
     sourceId: string;
   }): Promise<{ stored: string[]; expected: string[] }> {
-    await withBrain({ owner, work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
+    await withBrainPorts({ owner, work: (ports) => embedEverySource({ ...ports, embedder: HASHING_EMBEDDER }) });
     const stored = await queryBrain({
       owner,
       sql: 'SELECT vector FROM source_chunks WHERE source_id = ? ORDER BY chunk_index',

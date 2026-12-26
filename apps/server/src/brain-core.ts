@@ -17,7 +17,6 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
   type SourceVectorCache,
-  type SqlDatabase,
   type ChunkKind,
   type Sensitivity,
   type UserLocale,
@@ -85,12 +84,10 @@ export class BrainCore {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
   private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
   private readonly runtime: BrainRuntime;
-  private readonly database: SqlDatabase;
   private readonly dependencies: BrainDependencies;
 
-  constructor({ runtime, database, dependencies }: { runtime: BrainRuntime; database: SqlDatabase; dependencies: BrainDependencies }) {
+  constructor({ runtime, dependencies }: { runtime: BrainRuntime; dependencies: BrainDependencies }) {
     this.runtime = runtime;
-    this.database = database;
     this.dependencies = dependencies;
   }
 
@@ -343,7 +340,6 @@ export class BrainCore {
             clientEdgePromptOf: this.dependencies.clientEdgePromptOf,
             storeOwnerIgnoredChunkKinds: this.dependencies.storeOwnerIgnoredChunkKinds,
             clientId: grant.clientId,
-            database: this.database,
             boxRepository: this.dependencies.boxRepository,
             intakeRepository: this.dependencies.intakeRepository,
             edgeJobs: this.dependencies.edgeJobRepository,
