@@ -162,12 +162,6 @@
     "count": 2
   },
   {
-    "file": "apps/server/test/owner-tools.test.ts",
-    "rule": "database-access",
-    "owner": "T",
-    "count": 3
-  },
-  {
     "file": "libs/core/src/index.ts",
     "rule": "database-access",
     "owner": "R",
