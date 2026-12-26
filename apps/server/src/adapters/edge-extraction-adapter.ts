@@ -1,8 +1,8 @@
 import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
-import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter/adapters';
-import { CHUNK_EDGE_PROMPT_VERSION, clientEdgeExtractionPromptOf, type ChunkJudgmentIdentity } from '@akasha/core';
+import { openRouterEdgeCompletionOf } from '@akasha/edge-extractor-openrouter/adapters';
+import { CHUNK_EDGE_PROMPT_VERSION, clientEdgeExtractionPromptOf, type ChunkJudgmentIdentity, type EdgeCompletionPort } from '@akasha/core';
 import { type ClientEdgePromptOf } from '../types/edge-client-claim.types';
-import { type OptionalChunkEdgeModels } from '../types/brain-dependencies.types';
+import { EDGE_MODEL_GATEWAY_KEY_MISSING_MESSAGE } from '../constants';
 import { serverEnvironmentOf } from './environment';
 
 export function edgeExtractionIdentityOf(): ChunkJudgmentIdentity {
@@ -13,12 +13,9 @@ export function clientEdgePromptFactoryOf(): ClientEdgePromptOf {
   return clientEdgeExtractionPromptOf;
 }
 
-export function chunkEdgeModelsOf({ env }: { env: Cloudflare.Env }): OptionalChunkEdgeModels {
+export function edgeCompletionOf({ env }: { env: Cloudflare.Env }): EdgeCompletionPort {
   const apiKey = env.OPENROUTER_API_KEY;
-  if (apiKey === undefined) return null;
+  if (apiKey === undefined) throw new Error(EDGE_MODEL_GATEWAY_KEY_MISSING_MESSAGE);
   const baseUrl = serverEnvironmentOf({ env }).configuration().modelGatewayBaseUrl;
-  return {
-    extractor: openRouterChunkEdgeExtractorOf({ apiKey, baseUrl }),
-    judge: openRouterChunkKindJudgeOf({ apiKey, baseUrl }),
-  };
+  return openRouterEdgeCompletionOf({ apiKey, baseUrl });
 }
