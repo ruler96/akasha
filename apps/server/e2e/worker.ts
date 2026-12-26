@@ -7,8 +7,9 @@ import {
   type Verifier,
 } from '@akasha/core';
 import index, { brainDependenciesOf, htmlTextPortOf, sqlErrorCauseExposedOf } from '../src/index';
-import { mediaPreparationPortOf } from '../src/adapters/media-preparation-adapter';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
+import { preparationRequesterOf } from '../src/adapters/object-stubs-adapter';
+import { mediaPreparationPortOf } from '../src/media-preparation-requests';
 import { DurableBrainStore } from '../src/adapters/durable-brain-store';
 import { BrainCore } from '../src/brain-core';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
@@ -41,7 +42,10 @@ export class BrainStore extends DurableBrainStore {
             mediaAlarm: {
               extractor: markerTextExtractorOf(),
               htmlText: htmlTextPortOf(),
-              port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER, instanceNameOf: preparationInstanceNameOf }),
+              port: mediaPreparationPortOf({
+                isBound: env.MEDIA_PREPARER !== undefined,
+                requesterOf: () => preparationRequesterOf({ namespace: env.MEDIA_PREPARER, instanceNameOf: preparationInstanceNameOf }),
+              }),
             },
             sourceEmbedder: HASHING_EMBEDDER,
             sourceVerifier: cleanVerifier,

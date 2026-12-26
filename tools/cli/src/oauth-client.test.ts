@@ -1,4 +1,4 @@
-import { CLI_CLIENT_NAME } from './auth-constants';
+import { CLI_CLIENT_NAME } from './constants';
 import {
   MALFORMED_ADDRESS_MESSAGE,
   REQUEST_TIMEOUT_MILLISECONDS,

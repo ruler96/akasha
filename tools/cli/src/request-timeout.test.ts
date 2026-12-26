@@ -1,4 +1,4 @@
-import { CLI_CLIENT_NAME } from './auth-constants';
+import { CLI_CLIENT_NAME } from './constants';
 import { BATCH_REQUEST_TIMEOUT_MILLISECONDS, REQUEST_TIMEOUT_MILLISECONDS, type Fetcher, type TimeoutSignal } from '@akasha/client';
 import { cliOauthPortsOf } from './cli-wiring';
 import { timedProviderFetcherOf } from '../test/timed-provider-fetcher';
