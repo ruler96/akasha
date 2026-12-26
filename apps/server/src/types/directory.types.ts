@@ -79,13 +79,12 @@ export type DirectoryStore = {
     at: string;
   }) => Promise<string | null>;
   findOpenInvite: ({ tokenHash, at }: { tokenHash: string; at: string }) => Promise<InviteRecord | null>;
-  redeemInvite: ({
+  createOwnerFromInvite: ({
     invite,
     ownerId,
     displayName,
     passkey,
     userLocale,
-    overwritableSources,
     newOwnerSettings,
     at,
   }: {
@@ -94,8 +93,22 @@ export type DirectoryStore = {
     displayName: string;
     passkey: NewPasskey;
     userLocale: UserLocale;
-    overwritableSources: LocaleSource[];
     newOwnerSettings: NewOwnerSettings;
+    at: string;
+  }) => Promise<boolean>;
+  addPasskeyFromInvite: ({
+    invite,
+    ownerId,
+    passkey,
+    userLocale,
+    overwritableSources,
+    at,
+  }: {
+    invite: InviteRecord;
+    ownerId: string;
+    passkey: NewPasskey;
+    userLocale: UserLocale;
+    overwritableSources: LocaleSource[];
     at: string;
   }) => Promise<boolean>;
   claimRefreshToken: ({

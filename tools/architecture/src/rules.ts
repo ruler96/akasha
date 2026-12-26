@@ -51,6 +51,7 @@ export enum Rule {
   VendorVocabulary = 'vendor-vocabulary',
   LocalToolVocabulary = 'local-tool-vocabulary',
   AdapterDependency = 'adapter-dependency',
+  AdapterClassification = 'adapter-classification',
   AdapterContractImport = 'adapter-contract-import',
   AdapterCoreImport = 'adapter-core-import',
   Environment = 'environment',
@@ -2169,6 +2170,9 @@ const SYSTEM_CONTENT_DETAIL = 'system message content is not from a prompt file'
 const ADAPTER_CONTENT_DETAIL = 'adapter message content must be a port parameter, not a literal or a prompt';
 const PROMPT_IMPORT_DETAIL = 'prompt file imports outside constants, core and types';
 const PROMPT_EXPORT_DETAIL = 'prompt file exports a value that is not text';
+const REGISTRATION_METHOD_NAMES = ['registerTool', 'registerPrompt', 'registerResource'];
+const DESCRIPTION_PROPERTY = 'description';
+const DESCRIPTION_DETAIL = 'tool, prompt or resource description is a literal outside src/prompts';
 
 function isPromptImportModule({ specifier }: { specifier: string }): boolean {
   return PROMPT_IMPORT_MODULE_PATTERN.test(specifier) || specifier.endsWith(PROMPT_MODULE_SUFFIX);
@@ -2519,6 +2523,34 @@ function isHttpStatusValueOf({ declaration }: { declaration: ts.VariableDeclarat
   return HTTP_STATUS_NAME_PATTERN.test(name.text) && value >= RESPONSE_CODE_RANGE_MINIMUM && value <= RESPONSE_CODE_RANGE_MAXIMUM;
 }
 
+function isLiteralText({ node }: { node: ts.Node }): boolean {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) return true;
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.PlusToken) return false;
+  return isLiteralText({ node: node.left }) || isLiteralText({ node: node.right });
+}
+
+function isRegistrationCall({ node }: { node: ts.Node }): boolean {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    REGISTRATION_METHOD_NAMES.includes(node.expression.name.text)
+  );
+}
+
+function literalDescriptionViolationsOf({ file, nodes }: { file: string; nodes: ts.Node[] }): Violation[] {
+  return nodes
+    .filter((node): node is ts.CallExpression => isRegistrationCall({ node }))
+    .flatMap((call) => call.arguments.filter(ts.isObjectLiteralExpression))
+    .flatMap((options) => options.properties)
+    .filter(
+      (property) =>
+        ts.isPropertyAssignment(property) &&
+        property.name.getText() === DESCRIPTION_PROPERTY &&
+        isLiteralText({ node: property.initializer }),
+    )
+    .map(() => ({ file, rule: Rule.PromptFile, detail: DESCRIPTION_DETAIL }));
+}
+
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file)) return [];
   const source = sourceOf({ file, text });
@@ -2537,6 +2569,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
             isConcatenatedXmlTag({ node }),
         )
         .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_XML_DETAIL }));
+  const descriptionViolations = literalDescriptionViolationsOf({ file, nodes });
   const messages = nodes.filter((node): node is ts.ObjectLiteralExpression => ts.isObjectLiteralExpression(node));
   const systemViolations = ADAPTERS_IN_PATH_PATTERN.test(file)
     ? adapterContentViolationsOf({ file, messages, parameterNames: parameterNamesOf({ source }) })
@@ -2547,7 +2580,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
           return content === null || !isPromptContent({ content, promptNames });
         })
         .map(() => ({ file, rule: Rule.PromptFile, detail: SYSTEM_CONTENT_DETAIL }));
-  if (!isPromptFile({ file })) return [...locationViolations, ...xmlViolations, ...systemViolations];
+  if (!isPromptFile({ file })) return [...locationViolations, ...xmlViolations, ...systemViolations, ...descriptionViolations];
   const importViolations = source.statements
     .filter(ts.isImportDeclaration)
     .filter((declaration) => !isPromptImportValid({ declaration }))
@@ -2753,6 +2786,7 @@ export async function checkRepository({ root, fileSystem }: { root: string; file
         ...vendorVocabularyViolationsOf({ file, text }),
         ...localToolVocabularyViolationsOf({ file, text }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
+        ...adapterClassificationViolationsOf({ file, text }),
         ...adapterContractImportViolationsOf({ file, text, constantNames }),
         ...adapterCoreImportViolationsOf({ file, text, constantNames }),
       ]),
@@ -2958,6 +2992,9 @@ const NON_WORD_PATTERN = /[^A-Za-z0-9]+/;
 const ARCHITECTURE_DIRECTORY_PREFIX = 'tools/architecture/';
 const VENDOR_VOCABULARY_DETAIL = 'vendor vocabulary outside an adapters folder';
 const CONSTANTS_MODULE_PATTERN = /(^|\/)constants(\.ts)?$/;
+const CLASSIFICATION_PATTERN_NAME = /_PATTERN$/;
+const CLASSIFIED_ERROR_NAME = /^(Transient\w*|QuotaExhausted|\w*Gone)Error$/;
+const ADAPTER_CLASSIFICATION_DETAIL = 'adapter classifies a failure: return the raw status or message and let the caller classify it';
 const CONTRACT_MODULE_PATTERN = /(^|\/)(constants|enums)(\.ts)?$|-port(\.ts)?$/;
 const ADAPTER_CONTRACT_IMPORT_DETAIL =
   'adapter imports an enum, constant or error from a module that is not a port, constants or enums module';
@@ -3127,6 +3164,22 @@ function exportedConstantNamesOf({ statement }: { statement: ts.Statement }): st
       !ts.isFunctionExpression(declaration.initializer);
     return ts.isIdentifier(declaration.name) && isValue ? [declaration.name.text] : [];
   });
+}
+
+export function adapterClassificationViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
+  const sourceFile = sourceOf({ file, text });
+  const body = sourceFile.statements.filter((statement) => !ts.isImportDeclaration(statement));
+  const nodes = body.flatMap((statement) => [statement, ...descendantsOf({ node: statement })]);
+  const patternUses = nodes.filter((node) => ts.isIdentifier(node) && CLASSIFICATION_PATTERN_NAME.test(node.text));
+  const classifiedErrors = nodes.filter(
+    (node) => ts.isNewExpression(node) && ts.isIdentifier(node.expression) && CLASSIFIED_ERROR_NAME.test(node.expression.text),
+  );
+  return [...patternUses, ...classifiedErrors].map(() => ({
+    file,
+    rule: Rule.AdapterClassification,
+    detail: ADAPTER_CLASSIFICATION_DETAIL,
+  }));
 }
 
 export function adapterCoreImportViolationsOf({
