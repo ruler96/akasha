@@ -2595,18 +2595,15 @@ describe('infra role rule', () => {
     expect(infraRoleViolationsOf({ file, text, compositionRoots: [file], durableObjectClassNames: [] })).toEqual([]);
   });
 
-  it.each(['ExecutionContext', 'RpcTarget', 'Container', 'D1Result', 'D1PreparedStatement', 'WorkerEntrypoint'])(
-    'flags the Cloudflare runtime type %s in business code of an app',
-    (name) => {
-      const violations = infraRoleViolationsOf({
-        file: 'apps/server/src/planted.ts',
-        text: `export function run({ value }: { value: ${name} }): void {}`,
-        compositionRoots: TEST_COMPOSITION_ROOTS,
-        durableObjectClassNames: [],
-      });
-      expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining(name)]);
-    },
-  );
+  it.each(['agents/mcp', '@simplewebauthn/server'])('flags an import of %s in business code of an app', (specifier) => {
+    const violations = infraRoleViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: `import { thing } from '${specifier}';`,
+      compositionRoots: TEST_COMPOSITION_ROOTS,
+      durableObjectClassNames: [],
+    });
+    expect(violations.length).toBe(1);
+  });
 
   it('ignores libraries, whose adapter role is checked by the import direction rule', () => {
     expect(

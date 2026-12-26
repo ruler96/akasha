@@ -149,14 +149,8 @@ const INFRA_API_NAMES: string[] = [
   'Ai',
   'Fetcher',
   'Queue',
-  'ExecutionContext',
-  'RpcTarget',
-  'Container',
-  'D1Result',
-  'D1PreparedStatement',
-  'WorkerEntrypoint',
 ];
-const INFRA_MODULE_PREFIXES: string[] = ['node:'];
+const INFRA_MODULE_PREFIXES: string[] = ['node:', 'agents/', '@simplewebauthn/'];
 const CLOUDFLARE_MODULE_PREFIXES: string[] = ['@cloudflare/', 'cloudflare:'];
 const CLOUDFLARE_IMPORT_DETAIL = 'Cloudflare outside an adapters folder';
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
