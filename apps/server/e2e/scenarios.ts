@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
@@ -204,11 +204,8 @@ async function waitForServer({ ports }: { ports: ScenarioPorts }): Promise<void>
 }
 
 function startServer({ ports, stateDirectory }: { ports: ScenarioPorts; stateDirectory: string }): ChildProcess {
-  return spawn(
-    'pnpm',
-    [
-      'exec',
-      'wrangler',
+  return ports.wranglerDev.start({
+    args: [
       'dev',
       '--config',
       join(E2E_DIRECTORY, 'wrangler.toml'),
@@ -221,8 +218,7 @@ function startServer({ ports, stateDirectory }: { ports: ScenarioPorts; stateDir
       '--var',
       `PUBLIC_ORIGIN:${ports.origin}`,
     ],
-    { cwd: SERVER_DIRECTORY, stdio: ['ignore', 'inherit', 'inherit'] },
-  );
+  });
 }
 
 async function issueToken({

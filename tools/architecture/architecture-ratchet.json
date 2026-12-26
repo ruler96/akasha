@@ -33,7 +33,7 @@
     "file": "apps/server/e2e/scenarios.ts",
     "rule": "tooling-infra",
     "owner": "R",
-    "count": 3
+    "count": 2
   },
   {
     "file": "apps/server/e2e/totality-fixtures.ts",
@@ -370,12 +370,6 @@
     "rule": "tooling-infra",
     "owner": "N",
     "count": 1
-  },
-  {
-    "file": "tools/e2e/src/server.ts",
-    "rule": "tooling-infra",
-    "owner": "N",
-    "count": 2
   },
   {
     "file": "tools/e2e/src/test-owner.e2e.test.ts",
