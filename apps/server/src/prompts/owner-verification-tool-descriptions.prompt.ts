@@ -1,0 +1,2 @@
+export const VERIFY_SOURCES_DESCRIPTION =
+  'Sends the stored text of sources whose verification was requested at intake and is not done yet to the verifier, in every box, restricted included, and records its divergences. Sources stored before requests were recorded have no record and are touched only with includeUnrecorded. At most maxSources per call, in id order; call again with the returned nextCursor until it is null. With dryRun it only counts and estimates the cost. Owner only.';

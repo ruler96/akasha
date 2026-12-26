@@ -72,9 +72,12 @@ describe('harness consistency', () => {
     expect(generatedBlocksIn({ text: await textOf({ path: AGENTS_DOCUMENT }) })).toContain(GeneratedBlock.Processors);
   });
 
-  it.each(Object.keys(EXTERNAL_PROCESSOR_DISCLOSURES))('the AGENTS.md vendor list names %s', async (processor) => {
-    expect(await textOf({ path: AGENTS_DOCUMENT })).toContain(`**${processor}**`);
-  });
+  it.each(Object.values(EXTERNAL_PROCESSOR_DISCLOSURES).map(({ name }) => name))(
+    'the AGENTS.md vendor list names %s',
+    async (processor) => {
+      expect(await textOf({ path: AGENTS_DOCUMENT })).toContain(`**${processor}**`);
+    },
+  );
 
   it.each([CLAUDE_SETTINGS, CODEX_HOOKS])('%s runs the architecture hook after every edit and shell command', async (path) => {
     const entries = (await hookEntriesOf({ path, event: 'PostToolUse' })).filter(({ command }) => command.includes(ARCHITECTURE_HOOK));

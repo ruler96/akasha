@@ -9,7 +9,7 @@ import {
 } from '@akasha/core';
 import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from './constants';
 import { OpenRouterFinishReason } from './openrouter-enums';
-import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
+import { edgeExtractorOver } from '../../test/adapters/openrouter-test-responses';
 
 const API_KEY = 'fake-key-for-tests';
 const BASE_URL = 'https://openrouter.test/api/v1';
@@ -56,7 +56,7 @@ function fakeFetchOf({ respond }: { respond: () => Response }): { fetcher: typeo
 
 function extractorWith({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
-  return { extractor: openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl: BASE_URL, fetcher }), requests };
+  return { extractor: edgeExtractorOver({ apiKey: API_KEY, baseUrl: BASE_URL, fetcher }), requests };
 }
 
 function extractionOf({ respond }: { respond: () => Response }) {
@@ -74,7 +74,7 @@ describe('OpenRouter edge extractor', () => {
   it('posts to the base url it is given, whatever host it names', async () => {
     const { fetcher, requests } = fakeFetchOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
     const baseUrl = 'http://127.0.0.1:9999/api/v1';
-    await openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl, fetcher }).extract({
+    await edgeExtractorOver({ apiKey: API_KEY, baseUrl, fetcher }).extract({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
       ...EDGE_REQUEST,
@@ -132,14 +132,14 @@ describe('OpenRouter edge extractor', () => {
   });
 
   it('reports a timeout as Timeout and a network failure as Unavailable, without the key in the outcome', async () => {
-    const timeout = await openRouterEdgeExtractorOf({
+    const timeout = await edgeExtractorOver({
       apiKey: API_KEY,
       baseUrl: BASE_URL,
       fetcher: (async () => {
         throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
       }) as typeof fetch,
     }).extract({ text: TEXT, language: VerificationLanguage.Portuguese, ...EDGE_REQUEST });
-    const network = await openRouterEdgeExtractorOf({
+    const network = await edgeExtractorOver({
       apiKey: API_KEY,
       baseUrl: BASE_URL,
       fetcher: (async () => {
