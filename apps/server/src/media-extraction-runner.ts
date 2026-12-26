@@ -51,6 +51,7 @@ import {
   type WriteOperation,
   VERIFIER_UNAVAILABLE_MESSAGE,
   type RecordDigestPort,
+  instantOf,
 } from '@akasha/core';
 import { type HtmlTextPort } from './html-text-port';
 import { type RoleContext } from './types/context.types';
@@ -61,7 +62,6 @@ import { mediaTilerOf } from './media-tiler';
 import { runPreparation } from './media-preparation-runner';
 import { type PreparationEnvironment, type WriteMedia } from './types/media-preparation-runner.types';
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
-import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
 import type { ReadMedia, MediaVerifier, MediaRunnerRepositories } from './types/media-extraction-runner.types';
 
