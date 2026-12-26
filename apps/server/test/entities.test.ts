@@ -8,7 +8,7 @@ import { defaultBoxIdOf } from './default-boxes';
 import type { EntityTestPort } from './entity-test-port';
 import { primaryOwner } from './owners';
 import { RENDEZVOUS_MARKER } from './adapters/verifier-fake';
-import { armSqlErrorCause } from './worker-entry';
+import { armSqlErrorCause } from './adapters/worker-entry';
 
 type Row = Record<string, unknown>;
 type Registration = { sourceId: string; alreadyRegistered: boolean };

@@ -36,6 +36,12 @@
     "count": 1
   },
   {
+    "file": "apps/server/src/index.ts",
+    "rule": "root-reexport",
+    "owner": "T",
+    "count": 4
+  },
+  {
     "file": "libs/jev-client/src/adapters/jev-client.ts",
     "rule": "adapter-core-import",
     "owner": "P",

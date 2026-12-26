@@ -72,7 +72,6 @@ import { systemPause } from '@akasha/timing';
 import { ownerLanguageOf, verifierKeyOf } from '@akasha/core';
 
 import { DurableBrainStore } from './adapters/durable-brain-store';
-export { DurableBrainStore } from './adapters/durable-brain-store';
 import { BrainCore } from './brain-core';
 import { type BrainDependencies } from './types/brain-dependencies.types';
 import { createDurableDatabase } from './adapters/durable-sql-database';

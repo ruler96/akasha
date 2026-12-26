@@ -60,6 +60,7 @@ import {
   adapterPolicyViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
+  rootReexportViolationsOf,
   workerEntryLogicViolationsOf,
   productionTestImportViolationsOf,
   promptFileViolationsOf,
@@ -1152,6 +1153,49 @@ describe('processor import rule', () => {
     expect(
       processorImportViolationsOf({ file: 'apps/server/test/random.test.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
     ).toBe(1);
+  });
+});
+
+describe('root-reexport', () => {
+  const ROOT = 'apps/server/src/index.ts';
+  const COMPOSITION_ROOTS = [ROOT];
+  const DURABLE_OBJECT_CLASS_NAMES = ['BrainStore'];
+
+  function violationsOf({ text, compositionRoots = COMPOSITION_ROOTS }: { text: string; compositionRoots?: string[] }): Violation[] {
+    return rootReexportViolationsOf({ file: ROOT, text, compositionRoots, durableObjectClassNames: DURABLE_OBJECT_CLASS_NAMES });
+  }
+
+  it('flags a named re-export of an adapter from a production root', () => {
+    const violations = violationsOf({ text: "export { extractorOf } from './adapters/extractor-adapter';" });
+    expect(violations).toEqual([expect.objectContaining({ file: ROOT, rule: Rule.RootReexport })]);
+  });
+
+  it('flags a star re-export of an adapter from a production root', () => {
+    expect(violationsOf({ text: "export * from './adapters/extractor-adapter';" })).toHaveLength(1);
+  });
+
+  it('flags only the names the platform does not require when one statement mixes them', () => {
+    const text = "export { BrainStore, extractorOf } from './adapters/durable-brain-store';";
+    expect(violationsOf({ text })).toHaveLength(1);
+  });
+
+  it('allows the class a wrangler binding declares to be re-exported from the entry', () => {
+    expect(violationsOf({ text: "export { BrainStore } from './adapters/durable-brain-store';" })).toEqual([]);
+  });
+
+  it('does not judge a file that is not a composition root', () => {
+    expect(violationsOf({ text: "export { extractorOf } from './adapters/extractor-adapter';", compositionRoots: [] })).toEqual([]);
+  });
+
+  it('does not flag a re-export of a module outside an adapters folder', () => {
+    expect(violationsOf({ text: "export { instantOf } from './time';" })).toEqual([]);
+  });
+
+  it('reads the allowed classes from the wrangler configuration, not from a list of names', () => {
+    const wranglerConfigs = [
+      { file: 'apps/server/wrangler.toml', text: '[[durable_objects.bindings]]\nname = "BRAIN"\nclass_name = "BrainStore"\n' },
+    ];
+    expect(durableObjectClassNamesOf({ wranglerConfigs })).toEqual(['BrainStore']);
   });
 });
 

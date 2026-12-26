@@ -64,6 +64,7 @@ export enum Rule {
   DuplicateTypeName = 'duplicate-type-name',
   AdapterPromptContent = 'adapter-prompt-content',
   RootContent = 'root-content',
+  RootReexport = 'root-reexport',
   Locale = 'locale',
   StatementImport = 'statement-import',
   UserText = 'user-text',
@@ -2162,6 +2163,38 @@ export function rootContentViolationsOf({
     .map(() => ({ file, rule: Rule.RootContent, detail: ROOT_CONTENT_DETAIL }));
 }
 
+const ROOT_REEXPORT_DETAIL =
+  'a composition root re-exports an adapter; only the classes a wrangler binding declares may be exported from the entry';
+
+export function rootReexportViolationsOf({
+  file,
+  text,
+  compositionRoots,
+  durableObjectClassNames,
+}: {
+  file: string;
+  text: string;
+  compositionRoots: string[];
+  durableObjectClassNames: string[];
+}): Violation[] {
+  if (!compositionRoots.includes(file)) return [];
+  return sourceOf({ file, text })
+    .statements.filter(ts.isExportDeclaration)
+    .filter(
+      (declaration) =>
+        declaration.moduleSpecifier !== undefined &&
+        ts.isStringLiteral(declaration.moduleSpecifier) &&
+        isAdapterFolderPath({ file, specifier: declaration.moduleSpecifier.text }),
+    )
+    .flatMap((declaration) => {
+      const clause = declaration.exportClause;
+      if (clause === undefined || !ts.isNamedExports(clause)) return [{ file, rule: Rule.RootReexport, detail: ROOT_REEXPORT_DETAIL }];
+      return clause.elements
+        .filter((element) => !durableObjectClassNames.includes(element.name.text))
+        .map(() => ({ file, rule: Rule.RootReexport, detail: ROOT_REEXPORT_DETAIL }));
+    });
+}
+
 const PROMPT_FILE_SUFFIX = '.prompt.ts';
 const PROMPTS_FOLDER_PATTERN = /(^|\/)src\/prompts\//;
 const PROMPT_LOCATION_DETAIL = 'prompt files live only in src/prompts';
@@ -2924,6 +2957,7 @@ function typeScriptViolationsOf({
     ...environmentViolationsOf({ file, text, adapterDirectories, compositionRoots }),
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text, compositionRoots }),
+    ...rootReexportViolationsOf({ file, text, compositionRoots, durableObjectClassNames }),
     ...workerEntryLogicViolationsOf({ file, text, workerEntries }),
     ...promptFileViolationsOf({ file, text }),
     ...typeFileViolationsOf({ file, text }),
