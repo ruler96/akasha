@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@akasha/core": "workspace:*",
+    "@akasha/file-system-adapters": "workspace:*",
     "@akasha/free-port": "workspace:*",
     "playwright-core": "1.66.0",
     "smol-toml": "1.9.1"
