@@ -1,4 +1,11 @@
-import { Tool, type RecentVerification, type UnverifiedSource, type VerificationRepository, type BoxScope } from '@akasha/core';
+import {
+  Tool,
+  type RecentVerification,
+  type UnverifiedSource,
+  type VerificationRepository,
+  type BoxScope,
+  type SourceEligibility,
+} from '@akasha/core';
 import { jsonInSql } from './json-in-sql';
 import {
   divergencesStatement,
@@ -7,6 +14,7 @@ import {
   verifiedSourceStatements,
 } from './verification-statements';
 import { rowScopeClauseSql } from './box-scope-sql';
+import { sourceEligibilitySql } from './enrichment-eligibility-sql';
 import type { SqlDatabase } from './sql-database-port';
 import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
@@ -17,6 +25,7 @@ export function unverifiedSourcesStatement({
   sourceIds,
   afterSourceId,
   includeUnrecorded,
+  sourceEligibility,
   limit,
 }: {
   boxScope: BoxScope;
@@ -24,6 +33,7 @@ export function unverifiedSourcesStatement({
   sourceIds: string[];
   afterSourceId: string | null;
   includeUnrecorded: boolean;
+  sourceEligibility: SourceEligibility;
   limit: number;
 }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
@@ -40,7 +50,7 @@ export function unverifiedSourcesStatement({
         s.divergences AS divergences, s.injection_suspected AS injectionSuspected
       FROM sources s JOIN boxes b ON b.id = s.box_id JOIN enrichment_queue q ON q.source_id = s.id
         LEFT JOIN source_verification v ON v.source_id = s.id
-      WHERE s.superseded_by IS NULL AND ${pending}${filter.sql}${extra}
+      WHERE ${pending}${sourceEligibilitySql({ rule: sourceEligibility, prefix: 's.' })}${filter.sql}${extra}
       ORDER BY s.id LIMIT ?`,
     params,
   };

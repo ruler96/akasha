@@ -1,5 +1,6 @@
 import {
   EdgeRerunScope,
+  ungroundedClientJobPolicyOf,
   type ChunkJudgmentIdentity,
   type ChunkJudgmentRepository,
   type EdgeJobRepository,
@@ -83,7 +84,7 @@ async function rerunUngroundedClientOf({
   at: string;
   limit: number;
 }): Promise<{ queued: number; chunksCleared: number }> {
-  const candidates = await edgeJobs.ungroundedClientCandidates({ identity, limit });
+  const candidates = await edgeJobs.ungroundedClientCandidates({ identity, policy: ungroundedClientJobPolicyOf(), limit });
   const judgmentKeys = (
     await Promise.all(
       candidates.map(({ sourceId }) => chunkJudgments.unoriginedFullKeys({ sourceId, promptVersion: identity.promptVersion })),

@@ -7,10 +7,10 @@ export function sqlHarnessReadModel({ database }: { database: SqlDatabase }): Ha
   return {
     recentFacts: ({ boxScope, limit }) => database.all<RecentFact>(roleRecentFactsStatement({ boxScope, limit })),
     boxCounts: ({ boxScope }) => database.all<BoxCount>(boxCountsStatement({ boxScope })),
-    pendingEnrichmentCount: async ({ boxScope }) => {
+    pendingEnrichmentCount: async ({ boxScope, eligibility }) => {
       const row = await firstRowOf<{ count: number }>({
         database,
-        statement: rolePendingCountStatement({ boxScope }),
+        statement: rolePendingCountStatement({ boxScope, eligibility }),
         message: HARNESS_COUNT_MISSING_MESSAGE,
       });
       return row.count;

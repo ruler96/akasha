@@ -112,6 +112,7 @@ function insertEdge({ state, edge }: { state: MemoryGraphState; edge: NewEdgeReq
     fromEntityId,
     toEntityId,
     relation: edge.relationship.relation,
+    label: edge.relationship.label,
     validFrom: edge.relationship.validFrom,
     status,
     reviewOrigin,
@@ -294,11 +295,11 @@ export function memoryGraphRepository({ state }: { state: MemoryGraphState }): G
             });
         },
       }),
-    acceptAutomaticallyOperation: ({ limit }) =>
+    acceptAutomaticallyOperation: ({ limit, rule }) =>
       operationOf({
         change: () => {
           state.edges
-            .filter((edge) => edge.status === FactStatus.Proposed)
+            .filter((edge) => edge.status === rule.status && edge.label !== rule.excludedLabel)
             .slice(0, limit)
             .forEach((edge) => {
               edge.status = FactStatus.Accepted;

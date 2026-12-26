@@ -4,7 +4,6 @@ import {
   CommitmentStatus,
   DATABASE_FALSE,
   DATABASE_TRUE,
-  EDGE_MERGE_CANDIDATE_LABEL,
   EnrichmentStatus,
   EntityKind,
   EntityRole,
@@ -17,6 +16,7 @@ import {
   SearchKind,
   STORAGE_PREFIX,
   type Domain,
+  type EdgeAutoAcceptRule,
   type MergeCandidateMatch,
   type EntityReference,
   type EntityRequest,
@@ -41,10 +41,10 @@ export function reviewEdgeStatement({ edgeId, status }: { edgeId: number; status
   return { sql: 'UPDATE edges_unified SET status = ?, review_origin = ? WHERE id = ?', params: [status, ReviewOrigin.Owner, edgeId] };
 }
 
-export function acceptAutomaticallyStatement({ limit }: { limit: number }): SqlStatement {
+export function acceptAutomaticallyStatement({ limit, rule }: { limit: number; rule: EdgeAutoAcceptRule }): SqlStatement {
   return {
     sql: `UPDATE edges_unified SET status = ?, review_origin = ? WHERE id IN (SELECT id FROM edges_unified WHERE status = ? AND label IS NOT ? ORDER BY id LIMIT ?)`,
-    params: [FactStatus.Accepted, ReviewOrigin.Automatic, FactStatus.Proposed, EDGE_MERGE_CANDIDATE_LABEL, limit],
+    params: [FactStatus.Accepted, ReviewOrigin.Automatic, rule.status, rule.excludedLabel, limit],
   };
 }
 

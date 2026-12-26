@@ -1,5 +1,5 @@
+import { EdgeJobState, type ChunkJudgmentIdentity, type EdgeRejection, type UngroundedClientJobPolicy } from '@akasha/core';
 import type { SqlStatement } from './types/sql-database.types';
-import { EdgeJobState, EdgeRejectionReason, type ChunkJudgmentIdentity, type EdgeRejection } from '@akasha/core';
 
 export function rerunCandidatesStatement({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }): SqlStatement {
   return {
@@ -211,7 +211,15 @@ export function releaseEdgeJobLeaseStatement({ id, at }: { id: number; at: strin
   };
 }
 
-export function ungroundedClientJobsStatement({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }): SqlStatement {
+export function ungroundedClientJobsStatement({
+  identity,
+  policy,
+  limit,
+}: {
+  identity: ChunkJudgmentIdentity;
+  policy: UngroundedClientJobPolicy;
+  limit: number;
+}): SqlStatement {
   return {
     sql: `SELECT j.id AS id, j.source_id AS sourceId, j.content_sha256 AS contentSha256 FROM edge_jobs j
       WHERE j.state = ? AND j.cost_usd = 0 AND j.model = ? AND j.prompt_version = ?
@@ -219,14 +227,7 @@ export function ungroundedClientJobsStatement({ identity, limit }: { identity: C
         AND NOT EXISTS (SELECT 1 FROM edge_job_rejections r WHERE r.edge_job_id = j.id AND r.reason <> ?)
         AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.source_id = j.source_id AND o.prompt_version = j.prompt_version)
       ORDER BY j.id LIMIT ?`,
-    params: [
-      EdgeJobState.Done,
-      identity.model,
-      identity.promptVersion,
-      EdgeRejectionReason.Ungrounded,
-      EdgeRejectionReason.Ungrounded,
-      limit,
-    ],
+    params: [EdgeJobState.Done, identity.model, identity.promptVersion, policy.rejectionReason, policy.rejectionReason, limit],
   };
 }
 

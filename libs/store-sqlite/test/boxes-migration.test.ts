@@ -1,6 +1,15 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { AgentRole, boxScopeOf, Domain, domainsAllowedFor, sensitivitiesAllowedFor, Sensitivity, TermMatch } from '@akasha/core';
+import {
+  AgentRole,
+  boxScopeOf,
+  Domain,
+  domainsAllowedFor,
+  sensitivitiesAllowedFor,
+  Sensitivity,
+  TermMatch,
+  timelineFactStatusesOf,
+} from '@akasha/core';
 import { BOXES_SCHEMA_SQL } from '../src/boxes-schema';
 import { GRAPH_SCHEMA_SQL } from '../src/graph-schema';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
@@ -154,6 +163,7 @@ describe('migrating a database in the previous shape to boxes', () => {
     const chain = rows({ database, sql: 'SELECT id, superseded_by AS supersededBy, valid_to AS validTo FROM facts ORDER BY id' });
     expect(chain.filter((fact) => fact.supersededBy !== null)).toHaveLength(3);
     const timeline = roleTimelineStatement({
+      factStatuses: timelineFactStatusesOf(),
       boxScope: boxScopeOf({ scope: { role: AgentRole.Owner, allowedBoxes: null } }),
       entityId: 1,
       limit: LIMIT,
