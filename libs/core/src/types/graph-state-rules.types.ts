@@ -1,3 +1,4 @@
+import type { EdgeRejectionReason } from '../edge-extractor-port';
 import type { CommitmentStatus, EnrichmentStatus, FactStatus } from '../graph-enums';
 import type { MediaJobStatus } from '../media-extraction';
 import type { MediaPreparationStatus } from '../media-preparation';
@@ -28,3 +29,5 @@ export type MediaPreparationActivity = StateRule<'mediaPreparationActivity'> & {
   jobStatus: MediaJobStatus;
   steps: MediaPreparationStep[];
 };
+
+export type UngroundedClientJobPolicy = StateRule<'ungroundedClientJobPolicy'> & { rejectionReason: EdgeRejectionReason };
