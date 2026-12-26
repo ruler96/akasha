@@ -2,7 +2,8 @@ import { MEDIA_VISION_PROMPT, MediaKind } from '@akasha/core';
 import { fakePause } from '@akasha/core/test-support';
 import { describe, expect, it } from 'vitest';
 import { TEST_OWNER_LANGUAGE } from '../owners';
-import { extractorOf, MEDIA_VISION_MODEL } from '../../src/adapters/extractor-adapter';
+import { MEDIA_VISION_MODEL } from '../../src/adapters/extractor-adapter';
+import { fakeAiExtractorOf } from '../media-ai-extractor';
 import { SOURCE_EMBEDDING_MODEL } from '../../src/adapters/embedder-adapter';
 
 describe('the Workers AI model identifiers', () => {
@@ -23,7 +24,7 @@ describe('the Workers AI model identifiers', () => {
       },
     } as unknown as Ai;
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
-    await extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract({
+    await fakeAiExtractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }).extract({
       bytes: jpeg.buffer,
       mime: 'image/jpeg',
       kind: MediaKind.Image,

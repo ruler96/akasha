@@ -54,34 +54,10 @@
     "count": 1
   },
   {
-    "file": "apps/server/src/adapters/edge-extraction-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
-    "file": "apps/server/src/adapters/extractor-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "T",
-    "count": 6
-  },
-  {
-    "file": "apps/server/src/adapters/handoff-attachment-blobs.ts",
-    "rule": "adapter-core-import",
-    "owner": "T",
-    "count": 1
-  },
-  {
     "file": "apps/server/src/adapters/media-blob-store.ts",
     "rule": "adapter-core-import",
     "owner": "T",
     "count": 3
-  },
-  {
-    "file": "apps/server/src/adapters/object-stubs-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "T",
-    "count": 1
   },
   {
     "file": "apps/server/test/e2e-free-port.test.ts",
