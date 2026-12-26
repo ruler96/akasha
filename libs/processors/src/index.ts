@@ -1,2 +1,2 @@
 export * from './external-processors';
-export * from './verifier-url';
+export * from './types/external-processors.types';

@@ -1,10 +1,22 @@
 import { createHash } from 'node:crypto';
 import { testEnvironment, testWorker } from './adapters/test-worker';
-import { AgentRole, MEDIA_MULTIPART_MAX_PARTS, MEDIA_PART_MAX_BYTES, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_FORBIDDEN_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_OK_STATUS_CODE,
+  HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE,
+  HTTP_SERVICE_UNAVAILABLE_STATUS_CODE,
+  HTTP_UNPROCESSABLE_STATUS_CODE,
+  MEDIA_MULTIPART_MAX_PARTS,
+  MEDIA_PART_MAX_BYTES,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
 import { mediaKeyOf, stagingKeyOf } from '../src/media-key';
-import { queryBrain } from './brain';
+import { queryBrain } from './adapters/brain';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 
@@ -13,7 +25,15 @@ type Part = { partNumber: number; etag: string };
 const MINIMUM_PART_BYTES = 5 * 1024 * 1024;
 const TAIL_BYTES = 1234;
 const VIDEO = 'video/mp4';
-const STATUS = { ok: 200, badRequest: 400, forbidden: 403, notFound: 404, tooLarge: 413, mismatch: 422, unavailable: 503 };
+const STATUS = {
+  ok: HTTP_OK_STATUS_CODE,
+  badRequest: HTTP_BAD_REQUEST_STATUS_CODE,
+  forbidden: HTTP_FORBIDDEN_STATUS_CODE,
+  notFound: HTTP_NOT_FOUND_STATUS_CODE,
+  tooLarge: HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE,
+  mismatch: HTTP_UNPROCESSABLE_STATUS_CODE,
+  unavailable: HTTP_SERVICE_UNAVAILABLE_STATUS_CODE,
+};
 
 function bytesOf({ length, seed }: { length: number; seed: number }): Uint8Array<ArrayBuffer> {
   return new Uint8Array(length).map((_, index) => (index * 31 + seed) % 251);

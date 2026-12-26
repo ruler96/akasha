@@ -1,3 +1,6 @@
+import { unavailablePreparationOf } from './adapters/unavailable-preparation';
+import { MEDIA_VISION_PROMPT } from '@akasha/core';
+import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
   constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
@@ -22,7 +25,6 @@ import {
   type MediaTextExtractor,
   type WriteOperation,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -35,11 +37,11 @@ import {
   sqlNotImportedRepository,
   sqlUnitOfWork,
 } from '@akasha/store-sqlite';
-import { queryBrain, withBrain } from './brain';
+import { queryBrain, withBrain } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { preparationInstanceNameOf } from '../src/brain-routing';
-import type { RoleContext } from '../src/context';
+import { type RoleContext } from '../src/types/context.types';
 import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_OWNER_ID_KEY,
@@ -66,7 +68,7 @@ import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { extractorOf } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
-import { systemPause } from '../src/adapters/pause-adapter';
+import { fakePause } from '@akasha/core/test-support';
 import { testRandom } from './system-random';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
@@ -153,6 +155,7 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
       state.isStarted = false;
     },
     port: {
+      isAvailable: true,
       async upload({ instance, offset, bytes }) {
         container.instances.push(instance);
         const failure = container.uploadFailures.shift();
@@ -202,6 +205,7 @@ function containersOfEachOriginal({ renditions }: { renditions: Rendition[] }) {
   const started = new Set<string>();
   const finished = new Set<string>();
   const port: MediaPreparationPort = {
+    isAvailable: true,
     async upload({ offset, bytes }) {
       return { receivedBytes: offset + bytes.byteLength };
     },
@@ -256,7 +260,7 @@ function runSlice({
   extractor = textExtractor(),
 }: {
   owner: TestOwner;
-  port: MediaPreparationPort | null;
+  port: MediaPreparationPort;
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
   return runInTestObject(brainOf({ owner }), (instance) =>
@@ -884,7 +888,7 @@ describe('server media preparation', () => {
     const videoSource = await importLinked({ owner, token, externalReference: 'video', media: [video] });
     const heicSource = await importLinked({ owner, token, externalReference: 'heic', media: [heic] });
     const largeSource = await importLinked({ owner, token, externalReference: 'large', media: ['a'.repeat(64)] });
-    await runSlice({ owner, port: null });
+    await runSlice({ owner, port: unavailablePreparationOf() });
     expect(await jobOf({ owner, sourceId: videoSource, sha256: video })).toMatchObject({
       status: MediaJobStatus.Unsupported,
       lastError: MEDIA_PREPARATION_UNAVAILABLE_REASON,
@@ -894,6 +898,16 @@ describe('server media preparation', () => {
       status: MediaJobStatus.TooLarge,
       lastError: MEDIA_PREPARATION_UNAVAILABLE_REASON,
     });
+  });
+
+  it('finishes a scanned PDF without text and never queues it when the server cannot prepare', async () => {
+    const { owner, token } = await setupOwner();
+    const scanBytes = new TextEncoder().encode('scanned pdf without preparer');
+    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: scanBytes });
+    const sourceId = await importLinked({ owner, token, externalReference: 'scan-no-preparer', media: [scan] });
+    await runSlice({ owner, port: unavailablePreparationOf(), extractor: noTextExtractor() });
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).toMatchObject({ status: MediaJobStatus.Failed });
+    expect(await preparationOf({ owner, sha256: shaOf({ bytes: scanBytes }) })).toBeUndefined();
   });
 
   it('sends oversized audio and images and HEIC to the container when the server can prepare', async () => {
@@ -949,7 +963,16 @@ describe('media preparation batches', () => {
         };
         await runPreparation({
           repositories: { ...repositories, unitOfWork: recordingUnitOfWork },
-          environment: null,
+          environment: {
+            port: unavailablePreparationOf(),
+            ownerId: owner.ownerId,
+            readRange: async () => {
+              throw new Error('a done preparation reads no range');
+            },
+            writeMedia: async () => {
+              throw new Error('a done preparation writes no media');
+            },
+          },
           original: { sourceId, sha256, mime: 'application/pdf', size: bytes.byteLength, attempts: 0 },
           deadline: Number.MAX_SAFE_INTEGER,
           clock: systemClock,
@@ -991,7 +1014,7 @@ describe('attach_media with renditionOf', () => {
     const { owner, token } = await setupOwner();
     const original = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned') });
     const sourceId = await importLinked({ owner, token, externalReference: 'failed-scan', media: [original] });
-    await runSlice({ owner, port: null, extractor: noTextExtractor() });
+    await runSlice({ owner, port: unavailablePreparationOf(), extractor: noTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: original })).toMatchObject({ status: MediaJobStatus.Failed });
     const page = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('page one') });
     await attach({ token, attachment: { externalReference: 'failed-scan', sha256s: [page], renditionOf: original } });
@@ -1082,19 +1105,7 @@ describe('extraction_status preparesMedia', () => {
         notImportedOffset: number;
       }) => Promise<{ content: { text: string }[] }>
     >();
-    const server = {
-      registerTool: (
-        name: string,
-        _config: unknown,
-        handler: (args: {
-          offset: number;
-          awaitingOffset: number;
-          pendingOffset: number;
-          unsupportedOffset: number;
-          notImportedOffset: number;
-        }) => Promise<{ content: { text: string }[] }>,
-      ) => handlers.set(name, handler),
-    } as unknown as McpServer;
+    const server = recordingToolServerOf({ handlers });
     registerOwnerMediaTools({
       server,
       context: {
@@ -1156,7 +1167,7 @@ describe('html text extraction', () => {
 
   it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {
     const ai = { toMarkdown: async () => Promise.reject(new Error('toMarkdown must not be called')) } as unknown as Ai;
-    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
     const bytes = new TextEncoder().encode('<p>Ola</p><script>x</script>').buffer as ArrayBuffer;
     const results = await Promise.all(
       ['text/html', 'application/xhtml+xml'].map((mime) => extractor.extract({ bytes, mime, kind: MediaKind.Document, name: 'page' })),
@@ -1208,15 +1219,21 @@ describe('pdf markdown extraction', () => {
   it('reports no text for a scanned PDF whose markdown holds only its metadata and page headings', async () => {
     const extractor = extractorOf({
       ai: pdfAiReturning({ data: SCANNED_MARKDOWN }),
-      pause: systemPause,
+      pause: fakePause,
       ownerLanguage: TEST_OWNER_LANGUAGE,
+      visionPrompt: MEDIA_VISION_PROMPT,
     });
     expect(await extractor.extract(pdfInput())).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 
   it('keeps the page body of a PDF with a text layer and drops its metadata and page headings', async () => {
     const data = SCANNED_MARKDOWN.replace('### Page 1\n', '### Page 1\n\nPrimeira pagina com texto.\n');
-    const extractor = extractorOf({ ai: pdfAiReturning({ data }), pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({
+      ai: pdfAiReturning({ data }),
+      pause: fakePause,
+      ownerLanguage: TEST_OWNER_LANGUAGE,
+      visionPrompt: MEDIA_VISION_PROMPT,
+    });
     const extracted = await extractor.extract(pdfInput());
     expect(extracted.outcome).toBe(ExtractionOutcome.Text);
     expect(extracted.outcome === ExtractionOutcome.Text && extracted.text.trim()).toBe('Primeira pagina com texto.');

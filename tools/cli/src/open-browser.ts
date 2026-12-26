@@ -1,4 +1,4 @@
-import { CommandOutcomeKind, type CommandRunner } from '@akasha/media-preparer';
+import { CommandOutcomeKind, type CommandRunner } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
 

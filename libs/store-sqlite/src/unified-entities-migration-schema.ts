@@ -18,19 +18,7 @@ import {
   ValidFromOrigin,
 } from '@akasha/core';
 import { foldedNameSql } from '@akasha/core';
-
-export type LegacyTableNames = {
-  entities: string;
-  entityAliases: string;
-  evidence: string;
-  facts: string;
-  commitments: string;
-  edges: string;
-  edgeOrigins: string;
-  identityLinks: string;
-  sources: string;
-  entityAliasId: string;
-};
+import type { LegacyTableNames } from './types/unified-entities-migration-schema.types';
 
 export const LIVE_LEGACY_TABLE_NAMES: LegacyTableNames = {
   entities: 'entities',

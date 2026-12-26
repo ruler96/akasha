@@ -1,9 +1,8 @@
-import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
-import { NotImportedReason } from '@akasha/core';
-import { FILE_MODE } from '@akasha/client';
+import { FILE_MODE, NotImportedReason, SymlinkPolicy, WriteDisposition, type FileSystem } from '@akasha/core';
 import { z } from 'zod';
 import { LEGACY_SEEN_MODIFIED_AT, LEGACY_SEEN_SIZE, STATE_INDENT } from './constants';
-import { isMissingFile } from './file-errors';
+import { isMissingFile } from '@akasha/core';
+import type { WatchStore } from './types/watch-store.types';
 
 const TEMPORARY_SUFFIX = '.tmp';
 
@@ -19,28 +18,41 @@ const notImportedItemSchema = z.object({
 });
 const seenFileSchema = z.object({ sha256: z.string(), size: z.number().int().min(0), modifiedAt: z.number() });
 const legacySeenFileSchema = z.string().transform((sha256) => ({ sha256, size: LEGACY_SEEN_SIZE, modifiedAt: LEGACY_SEEN_MODIFIED_AT }));
-const watchStoreSchema = z.object({
+export const watchStoreSchema = z.object({
   folders: z.array(watchFolderSchema),
   seen: z.record(z.string(), z.record(z.string(), z.union([seenFileSchema, legacySeenFileSchema]))),
   pending: z.array(notImportedItemSchema),
 });
 
-export type WatchStore = z.infer<typeof watchStoreSchema>;
-
 export const EMPTY_WATCH_STORE: WatchStore = { folders: [], seen: {}, pending: [] };
 
-export async function loadWatchStore({ path }: { path: string }): Promise<WatchStore> {
+export async function loadWatchStore({ fileSystem, path }: { fileSystem: FileSystem; path: string }): Promise<WatchStore> {
   try {
-    return watchStoreSchema.parse(JSON.parse(await readFile(path, 'utf8')));
+    const text = await fileSystem.readText({ path, symlinkPolicy: SymlinkPolicy.Follow });
+    return watchStoreSchema.parse(JSON.parse(text));
   } catch (error) {
     if (isMissingFile({ error })) return EMPTY_WATCH_STORE;
     throw error;
   }
 }
 
-export async function saveWatchStore({ path, store }: { path: string; store: WatchStore }): Promise<void> {
+export async function saveWatchStore({
+  fileSystem,
+  path,
+  store,
+}: {
+  fileSystem: FileSystem;
+  path: string;
+  store: WatchStore;
+}): Promise<void> {
   const temporary = `${path}${TEMPORARY_SUFFIX}`;
-  await writeFile(temporary, JSON.stringify(store, null, STATE_INDENT), { mode: FILE_MODE });
-  await chmod(temporary, FILE_MODE);
-  await rename(temporary, path);
+  await fileSystem.writeText({
+    path: temporary,
+    text: JSON.stringify(store, null, STATE_INDENT),
+    mode: FILE_MODE,
+    disposition: WriteDisposition.Truncate,
+    symlinkPolicy: SymlinkPolicy.Refuse,
+  });
+  await fileSystem.setMode({ path: temporary, mode: FILE_MODE });
+  await fileSystem.rename({ from: temporary, to: path });
 }

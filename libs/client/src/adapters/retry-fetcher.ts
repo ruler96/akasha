@@ -1,6 +1,4 @@
 import {
-  HTTP_SERVER_ERROR,
-  HTTP_TOO_MANY_REQUESTS,
   HttpMethod,
   RATE_LIMIT_BASE_DELAY_MILLISECONDS,
   RATE_LIMIT_MAX_DELAY_MILLISECONDS,
@@ -8,15 +6,14 @@ import {
   SERVER_ERROR_MAX_RETRIES,
 } from '../constants';
 import {
+  HTTP_SERVER_ERROR_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   RETRY_AFTER_HEADER,
   retryAfterMillisecondsOf,
   type Fetcher,
-  type Pause,
-  type RetryAdapters,
   type TimedRequestInit,
 } from '@akasha/core';
-
-type RetryOptions = RetryAdapters & { fetcher: Fetcher };
+import type { RetryOptions } from '../types/retry-fetcher.types';
 
 function delayOf({
   response,
@@ -36,9 +33,9 @@ function delayOf({
 }
 
 function isRetriable({ response, init, retries }: { response: Response; init: TimedRequestInit | undefined; retries: number }): boolean {
-  if (response.status === HTTP_TOO_MANY_REQUESTS) return retries < RATE_LIMIT_MAX_RETRIES;
+  if (response.status === HTTP_TOO_MANY_REQUESTS_STATUS_CODE) return retries < RATE_LIMIT_MAX_RETRIES;
   const isIdempotentWrite = init !== undefined && init.method === HttpMethod.Put;
-  return isIdempotentWrite && response.status >= HTTP_SERVER_ERROR && retries < SERVER_ERROR_MAX_RETRIES;
+  return isIdempotentWrite && response.status >= HTTP_SERVER_ERROR_STATUS_CODE && retries < SERVER_ERROR_MAX_RETRIES;
 }
 
 export function withRateLimitRetry({ fetcher, pause, jitter, clock }: RetryOptions): Fetcher {

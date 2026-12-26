@@ -7,11 +7,12 @@ import { DIRECTORY_PREFIX, INVITE_OPTIONS_STEP, PASSKEY_HOLDER_NAME, TOKEN_FILE_
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { ADD_DEVICE_REFUSAL, createTestOwner } from './test-owner';
-import { migrateDatabase, AiMode, startServer, directoryRowsOf, type RunningServer } from './server';
+import { e2ePortsOf } from './e2e-ports';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const TOKEN_FILE_NAME = 'owner-token';
 const PERMISSION_BITS = 0o777;
-const OWNER_ID_SQL = 'SELECT id FROM owners ORDER BY id';
 
 let directory: string;
 let server: RunningServer;
@@ -28,7 +29,7 @@ afterAll(async () => {
 });
 
 function ownerIdsOf(): string[] {
-  return directoryRowsOf<{ id: string }>({ directory, sql: OWNER_ID_SQL }).map((row) => row.id);
+  return e2ePortsOf({ directory }).directoryInspection.storedOwnerIds();
 }
 
 describe('a test owner created from an invite with a virtual passkey', () => {

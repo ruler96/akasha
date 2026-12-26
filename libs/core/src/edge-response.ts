@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { ChunkKind, JUDGED_CHUNK_KINDS } from './chunk-kind';
+import { ChunkKind } from './chunk-kind';
+import { JUDGED_CHUNK_KINDS } from './constants';
 import { EdgeConfidence } from './graph-enums';
 import { RelationKind } from './contract';
 import { EdgeRejectionReason, type EdgeRejection } from './edge-extractor-port';
-import type { ProposedEdge } from './edge-extraction';
+import type { ProposedEdge } from './types/edge-extraction.types';
 
 export const EDGE_VALID_FROM_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 

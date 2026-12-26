@@ -1,30 +1,6 @@
 import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
+import type { ImageStep } from './types/constants.types';
 
-export enum MediaMime {
-  Mp3 = 'audio/mpeg',
-  Png = 'image/png',
-  Gif = 'image/gif',
-  Jpeg = 'image/jpeg',
-  Pdf = 'application/pdf',
-  Heic = 'image/heic',
-  Heif = 'image/heif',
-  Tiff = 'image/tiff',
-  Webp = 'image/webp',
-  Wav = 'audio/wav',
-  Mp4Audio = 'audio/mp4',
-  Text = 'text/plain',
-  Zip = 'application/zip',
-  Ogg = 'audio/ogg',
-  Aac = 'audio/aac',
-  Opus = 'audio/opus',
-  Quicktime = 'video/quicktime',
-  Mp4Video = 'video/mp4',
-}
-
-export type ImageStep = { maxWidth: number; quality: number };
-
-export const CONVERTIBLE_IMAGE_MIMES: string[] = [MediaMime.Heic, MediaMime.Heif, MediaMime.Tiff];
-export const IMAGE_MIME_PREFIX = 'image/';
 export const IMAGE_STEPS: ImageStep[] = [
   { maxWidth: 6000, quality: 90 },
   { maxWidth: 4096, quality: 85 },
@@ -44,7 +20,6 @@ export const SPEECH_BITRATE = '32k';
 export const SPEECH_CHANNELS = 1;
 export const SPEECH_CHUNK_NAME_PATTERN = 'speech-%03d.mp3';
 export const VIDEO_MIME_PREFIX = 'video/';
-export const AUDIO_MIME_PREFIX = 'audio/';
 export const PDF_RENDER_DPI = 150;
 export const PDF_TEXT_FILE_NAME = 'text.txt';
 export const PDF_TEXT_ENCODING = 'UTF-8';
@@ -57,25 +32,6 @@ export const ARCHIVE_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
 export const ARCHIVE_READER_TOOL = 'zip';
 export const ARCHIVE_REJECTED_REASON_PREFIX = 'the archive was rejected:';
 export const ARCHIVE_ENTRY_NAME_PREFIX = 'archive-entry';
-export const ARCHIVE_MEDIA_MIMES: Partial<Record<string, string>> = {
-  '.txt': MediaMime.Text,
-  '.jpg': MediaMime.Jpeg,
-  '.jpeg': MediaMime.Jpeg,
-  '.png': MediaMime.Png,
-  '.webp': MediaMime.Webp,
-  '.heic': MediaMime.Heic,
-  '.heif': MediaMime.Heif,
-  '.tif': MediaMime.Tiff,
-  '.tiff': MediaMime.Tiff,
-  '.pdf': MediaMime.Pdf,
-  '.mp3': MediaMime.Mp3,
-  '.wav': MediaMime.Wav,
-  '.m4a': MediaMime.Mp4Audio,
-  '.opus': MediaMime.Opus,
-  '.ogg': MediaMime.Ogg,
-  '.mp4': MediaMime.Mp4Video,
-  '.mov': MediaMime.Quicktime,
-};
 export const ARCHIVE_NOT_INDEXED_NOTE_PREFIX = 'archive entries not indexed:';
 export const PDF_BATCH_PAGES = 100;
 export const PDF_RENDERED_PAGE_NUMBER_PATTERN = /-(\d+)\.png$/u;

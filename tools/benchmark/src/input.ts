@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
-import type { GoldItem, MediaType } from '@akasha/core';
+import type { GoldItem } from '@akasha/core';
 import { GOLD_PATH } from './paths';
-
-export type InputItem = { id: string; mediaType: MediaType; text: string };
+import type { InputItem } from './types/input.types';
 
 export function loadGold(): GoldItem[] {
   return JSON.parse(readFileSync(GOLD_PATH, 'utf8')) as GoldItem[];

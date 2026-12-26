@@ -1,7 +1,7 @@
-import type { AuditEntry, AuditLog, RecentRead } from './audit-log';
-import { memoryWriteOperationOf } from './unit-of-work';
+import type { MemoryAuditLog } from './types/memory-audit-log.types';
 
-export type MemoryAuditLog = AuditLog & { entries: AuditEntry[] };
+import type { AuditEntry, RecentRead } from './types/audit-log.types';
+import { memoryWriteOperationOf } from './unit-of-work';
 
 type MemoryRead = RecentRead & { tool: string; clientId: string };
 

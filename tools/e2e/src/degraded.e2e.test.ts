@@ -3,11 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentRole } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
-import { connect, type Connection } from './oauth';
-import { directoryRowsOf, migrateDatabase, AiMode, startServer, type RunningServer } from './server';
+import { connect } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { e2ePortsOf } from './e2e-ports';
+import { migrateDatabase, AiMode, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const MCP_ROUTE = '/mcp';
 const OWNERS_TABLE = 'owners';
@@ -47,11 +51,11 @@ afterAll(async () => {
 describe('directory outage on an authenticated MCP request', () => {
   it('answers 503 while the owner directory cannot be read, and serves again once it can', async () => {
     expect((await listToolsWith({ token: owner.accessToken })).status).toBe(200);
-    directoryRowsOf<unknown>({ directory, sql: `ALTER TABLE ${OWNERS_TABLE} RENAME TO ${OUTAGE_TABLE}` });
+    e2ePortsOf({ directory }).directoryInspection.renameTable({ from: OWNERS_TABLE, to: OUTAGE_TABLE });
     try {
       expect((await listToolsWith({ token: owner.accessToken })).status).toBe(503);
     } finally {
-      directoryRowsOf<unknown>({ directory, sql: `ALTER TABLE ${OUTAGE_TABLE} RENAME TO ${OWNERS_TABLE}` });
+      e2ePortsOf({ directory }).directoryInspection.renameTable({ from: OUTAGE_TABLE, to: OWNERS_TABLE });
     }
     expect((await listToolsWith({ token: owner.accessToken })).status).toBe(200);
   });

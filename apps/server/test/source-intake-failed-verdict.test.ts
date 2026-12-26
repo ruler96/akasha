@@ -12,7 +12,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { mediaVerifierOf } from '../src/media-verifier';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { intakeRoleContextOf, INTAKE_MODEL } from './intake-role-context';
 import { primaryOwner } from './owners';
 
@@ -27,7 +27,7 @@ const FAILED_VERDICT: VerificationVerdict = {
 };
 
 function verifierReturning({ verdict }: { verdict: VerificationVerdict }): Verifier {
-  return { verify: async () => verdict, estimateCostUsd: () => 0 };
+  return { verify: async () => verdict, estimateCostUsd: () => 0, costOfUsage: () => 0 };
 }
 
 describe('a failed verification leaves the source unverified on intake', () => {

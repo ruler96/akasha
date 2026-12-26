@@ -1,22 +1,11 @@
-import type { GrantScope } from './boxes';
+import type { SourcePart, SourceDetails, SourcePage, SourcePassages, SourceReadingEntry } from './types/source-page.types';
+import type { GrantScope } from './types/boxes.types';
+import { boxScopeOf } from './boxes';
 import { DATABASE_TRUE, READ_SOURCES_BUDGET_BYTES, SOURCE_PASSAGES_BUDGET_BYTES } from './constants';
-import type { RoleReadModel } from './role-read-model';
-import type { ReadableSourceRow, SourceMediaRow } from './role-queries';
-import type { SplitRepository } from './split-repository';
-import { selectPassages, type PassageSelection } from './source-passages';
-
-type SourcePart = {
-  originalSourceId: string;
-  index: number;
-  count: number;
-  previousSourceId: string | null;
-  nextSourceId: string | null;
-};
-
-type SourceDetails = Omit<ReadableSourceRow, 'text' | 'injectionSuspected' | 'partOfSourceId' | 'partIndex'> & {
-  injectionSuspected: boolean;
-  part: SourcePart | null;
-};
+import type { RoleReadModel } from './role-read-model-port';
+import type { ReadableSourceRow, SourceMediaRow } from './types/role-queries.types';
+import type { SplitRepository } from './split-repository-port';
+import { selectPassages } from './source-passages';
 
 type ReadableSource = { source: SourceDetails; media: SourceMediaRow[]; fullText: string };
 
@@ -35,24 +24,6 @@ async function partOf({ splitRepository, row }: { splitRepository: SplitReposito
   };
 }
 
-export type SourcePage = SourceDetails & {
-  media: SourceMediaRow[];
-  text: string;
-  offset: number;
-  length: number;
-  nextOffset: number | null;
-};
-
-export type SourcePassages = SourceDetails & { media: SourceMediaRow[]; terms: string[]; length: number } & PassageSelection;
-
-export type SourceReading = Pick<
-  SourcePassages,
-  'sourceId' | 'title' | 'box' | 'originalDate' | 'ingestedAt' | 'supersededBy' | 'length' | 'injectionSuspected'
-> &
-  PassageSelection;
-
-export type SourceReadingEntry = { sourceId: string; reading: SourceReading | null };
-
 async function readableSource({
   splitRepository,
   roleReadModel,
@@ -64,7 +35,7 @@ async function readableSource({
   scope: GrantScope;
   sourceId: string;
 }): Promise<ReadableSource | null> {
-  const row = await roleReadModel.readableSource({ scope, sourceId });
+  const row = await roleReadModel.readableSource({ boxScope: boxScopeOf({ scope }), sourceId });
   if (row === null) return null;
   const media = await roleReadModel.sourceMedia({ sourceId });
   const { text: storedText, injectionSuspected, partOfSourceId, partIndex, ...source } = row;

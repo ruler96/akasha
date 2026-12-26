@@ -1,5 +1,5 @@
 import { createTestExecutionContext, testEnvironment, testWorker, waitOnTestExecutionContext } from './adapters/test-worker';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE, HTTP_FORBIDDEN_STATUS_CODE, HTTP_UNAUTHORIZED_STATUS_CODE } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -32,9 +32,6 @@ import { testRandom } from './system-random';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
 const MINUTE_MS = 60 * 1000;
-const STATUS_BAD_REQUEST = 400;
-const STATUS_UNAUTHORIZED = 401;
-const STATUS_FORBIDDEN = 403;
 
 describe('owner authorization', () => {
   afterEach(() => {
@@ -79,10 +76,10 @@ describe('owner authorization', () => {
       headers: browserHeaders({ origin: ORIGIN_ADDRESS }),
       body: JSON.stringify({ role: 'invented_role' }),
     });
-    expect(options.status).toBe(STATUS_BAD_REQUEST);
+    expect(options.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
     const valid = await requestSignInOptions({ url, role: AgentRole.Mentor });
     const response = await submitSignIn({ url, owner: primaryOwner(), role: 'invented_role', options: valid, flaws: {} });
-    expect(response.status).toBe(STATUS_FORBIDDEN);
+    expect(response.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
     expect(await response.text()).not.toContain('redirectTo');
   });
 
@@ -93,7 +90,7 @@ describe('owner authorization', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + 15 * MINUTE_MS + MINUTE_MS);
     const after = await callProtocol({ token: token.access_token, method: 'tools/list', params: {} });
-    expect(after.status).toBe(STATUS_UNAUTHORIZED);
+    expect(after.status).toBe(HTTP_UNAUTHORIZED_STATUS_CODE);
     expect(await after.text()).toContain('Access token expired');
   });
 
@@ -110,7 +107,7 @@ describe('owner authorization', () => {
       executionContext,
     );
     await waitOnTestExecutionContext(executionContext);
-    expect(response.status).toBe(STATUS_UNAUTHORIZED);
+    expect(response.status).toBe(HTTP_UNAUTHORIZED_STATUS_CODE);
     expect(await response.text()).toContain('not bound to the configured resource');
   });
 
@@ -123,7 +120,7 @@ describe('owner authorization', () => {
     const secondRefresh = await refreshToken({ clientId: initial.clientId, refreshToken: rotated.refresh_token });
     expect(secondRefresh.status).toBe(200);
     const old = await refreshToken({ clientId: initial.clientId, refreshToken: initial.refresh_token });
-    expect(old.status).toBe(STATUS_BAD_REQUEST);
+    expect(old.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
     expect(await old.text()).toContain('Refresh token already used');
   });
 
@@ -173,7 +170,7 @@ describe('owner authorization', () => {
     const code = await authorizationCode({ owner: primaryOwner(), clientId, challenge, role: AgentRole.Mentor });
     const wrong = await generateVerifierPair();
     const exchange = await exchangeCode({ clientId, code, verifier: wrong.verifier, resource: RESOURCE_ADDRESS });
-    expect(exchange.status).toBe(STATUS_BAD_REQUEST);
+    expect(exchange.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
   });
 
   it('an authorization code exchanges only once', async () => {
@@ -183,7 +180,7 @@ describe('owner authorization', () => {
     const first = await exchangeCode({ clientId, code, verifier, resource: RESOURCE_ADDRESS });
     expect(first.status).toBe(200);
     const second = await exchangeCode({ clientId, code, verifier, resource: RESOURCE_ADDRESS });
-    expect(second.status).toBe(STATUS_BAD_REQUEST);
+    expect(second.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
   });
 
   it('the MCP without a token answers 401 with the resource metadata', async () => {
@@ -192,7 +189,7 @@ describe('owner authorization', () => {
       headers: { 'content-type': 'application/json', host: 'localhost:8787' },
       body: '{}',
     });
-    expect(response.status).toBe(STATUS_UNAUTHORIZED);
+    expect(response.status).toBe(HTTP_UNAUTHORIZED_STATUS_CODE);
     expect(response.headers.get('www-authenticate')).toContain('resource_metadata');
   });
 

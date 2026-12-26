@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AgentRole, EXPORT_ORDER, ExportRecordKind } from '../src/index';
-import {
-  exportPage,
-  joinExportTextParts,
-  type ExportCounts,
-  type ExportMarks,
-  type ExportPage,
-  type ExportRecord,
-  type ExportRepository,
-  type ExportRow,
-} from '../src/export-records';
+import { exportPage, joinExportTextParts } from '../src/export-records';
+import type { ExportRepository } from '../src/export-records-port';
+import type { ExportCounts, ExportMarks, ExportPage, ExportRecord, ExportRow } from '../src/types/export-records.types';
 
 const OWNER_SCOPE = { role: AgentRole.Owner, allowedBoxes: null };
 const SOURCE_UNIT = 'Cláusula "primeira"\n💬 ';
