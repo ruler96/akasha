@@ -4,7 +4,6 @@ import {
   type HandoffRecord,
   type HandoffRepository,
   type HandoffListRecord,
-  boxScopeOf,
   type HandoffPickupRecord,
   type SqlDatabase,
 } from '@akasha/core';
@@ -30,24 +29,24 @@ export function sqlHandoffRepository({ database }: { database: SqlDatabase }): H
       if (inserted === null) throw new Error(HANDOFF_INSERT_MISSING_MESSAGE);
       return inserted.id;
     },
-    visibleHandoffs: ({ scope, beforeId, limit, since }) =>
-      database.all<HandoffListRecord>(visibleHandoffsStatement({ boxScope: boxScopeOf({ scope }), beforeId, limit, since })),
-    visibleHandoff: ({ scope, handoffId, since }) =>
-      database.first<HandoffRecord>(visibleHandoffStatement({ boxScope: boxScopeOf({ scope }), handoffId, since })),
-    openHandoffCount: async ({ scope, since }) => {
-      const row = await database.first<{ open: number }>(handoffSummaryStatement({ boxScope: boxScopeOf({ scope }), since }));
+    visibleHandoffs: ({ boxScope, beforeId, limit, since }) =>
+      database.all<HandoffListRecord>(visibleHandoffsStatement({ boxScope, beforeId, limit, since })),
+    visibleHandoff: ({ boxScope, handoffId, since }) =>
+      database.first<HandoffRecord>(visibleHandoffStatement({ boxScope, handoffId, since })),
+    openHandoffCount: async ({ boxScope, since }) => {
+      const row = await database.first<{ open: number }>(handoffSummaryStatement({ boxScope, since }));
       if (row === null) throw new Error(HANDOFF_COUNT_MISSING_MESSAGE);
       return row.open;
     },
     recordPickupOperation: ({ handoffId, model, at, keep }) =>
       sqlWriteOperation({ statements: recordPickupStatements({ handoffId, model, at, keep }) }),
     pickups: ({ handoffId }) => database.all<HandoffPickupRecord>(handoffPickupsStatement({ handoffId })),
-    closedHandoffVisible: async ({ scope, handoffId }) =>
-      (await database.first<{ id: number }>(closedHandoffVisibleStatement({ boxScope: boxScopeOf({ scope }), handoffId }))) !== null,
+    closedHandoffVisible: async ({ boxScope, handoffId }) =>
+      (await database.first<{ id: number }>(closedHandoffVisibleStatement({ boxScope, handoffId }))) !== null,
     discardHandoff: async ({ handoffId }) => {
       await database.run(discardHandoffStatement({ handoffId }));
     },
-    closeOperation: ({ scope, handoffId, at }) =>
-      sqlWriteOperation({ statements: [closeHandoffStatement({ boxScope: boxScopeOf({ scope }), handoffId, at })] }),
+    closeOperation: ({ boxScope, handoffId, at }) =>
+      sqlWriteOperation({ statements: [closeHandoffStatement({ boxScope, handoffId, at })] }),
   };
 }
