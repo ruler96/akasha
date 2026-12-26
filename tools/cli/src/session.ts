@@ -110,7 +110,7 @@ async function withFailuresOf<Result>(work: Promise<Result>): Promise<Result> {
   });
 }
 
-export async function authorizedSession({
+async function authorizedSession({
   credentials,
   keychain,
   lock,

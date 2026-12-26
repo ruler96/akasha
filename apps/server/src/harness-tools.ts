@@ -15,6 +15,7 @@ import {
   openCommitmentStatusesOf,
   enrichmentEligibilityOf,
   sourceEligibilityOf,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -133,7 +134,7 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
       });
       const proposed = await harnessReadModel.proposedCounts({
         boxScope: boxScopeOf({ scope }),
-        ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current() }),
       });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
       const openHandoffCount = await handoffRepository.openHandoffCount({ boxScope: boxScopeOf({ scope }), since: handoffSince });

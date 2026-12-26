@@ -1,19 +1,5 @@
 [
   {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "import",
-    "detail": "../../../tools/cli/test/fakes/fake-keychain",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/cli-session.test.ts",
-    "rule": "import",
-    "detail": "../../../tools/cli/src/session",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "libs/store-sqlite/src/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
