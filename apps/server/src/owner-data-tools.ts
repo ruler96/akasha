@@ -13,7 +13,6 @@ type OwnerDataToolsContext = Pick<
   RoleContext,
   | 'auditLog'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'entityRepository'
   | 'graphRepository'
@@ -25,18 +24,7 @@ type OwnerDataToolsContext = Pick<
 >;
 
 export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: OwnerDataToolsContext }): void {
-  const {
-    database,
-    scope,
-    vectorCache,
-    roleReadModel,
-    auditLog,
-    edgeJobs,
-    entityRepository,
-    graphRepository,
-    splitRepository,
-    unitOfWork,
-  } = context;
+  const { scope, vectorCache, roleReadModel, auditLog, edgeJobs, entityRepository, graphRepository, splitRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(

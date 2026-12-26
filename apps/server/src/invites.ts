@@ -1,4 +1,14 @@
-import { outputTextOf, OutputTextKey, RE_ENROLL_USER_NAME, userLocaleOf, type Clock, type Random, instantOf } from '@akasha/core';
+import {
+  newOwnerSettingsOf,
+  OVERWRITABLE_LOCALE_SOURCES,
+  outputTextOf,
+  OutputTextKey,
+  RE_ENROLL_USER_NAME,
+  userLocaleOf,
+  instantOf,
+  type Clock,
+  type Random,
+} from '@akasha/core';
 import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
@@ -150,6 +160,8 @@ async function respondWithVerification({ request, ports, stores, invite, clock, 
       displayName: record.displayName,
       passkey,
       userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
+      newOwnerSettings: newOwnerSettingsOf(),
       at: instantOf({ clock }),
     })
     .catch(() => false);

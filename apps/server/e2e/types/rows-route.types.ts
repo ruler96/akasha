@@ -1,5 +1,5 @@
-import { type SqlParameter } from '@akasha/core';
+type RowsParameter = string | number | null;
 
-export type RowsRequest = { ownerId: string; sql: string; params: SqlParameter[] };
+export type RowsRequest = { ownerId: string; sql: string; params: RowsParameter[] };
 
-export type RowsBrain = { rows: (input: { sql: string; params: SqlParameter[] }) => Promise<Record<string, unknown>[]> };
+export type RowsBrain = { rows: (input: { sql: string; params: RowsParameter[] }) => Promise<Record<string, unknown>[]> };

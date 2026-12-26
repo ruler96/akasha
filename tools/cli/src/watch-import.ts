@@ -1,4 +1,5 @@
 import type { Fetcher, OAuthClientPort } from '@akasha/core';
+import type { NewLocalPreparer } from './types/command-dispatch.types';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort, FILE_MODE } from '@akasha/core';
@@ -33,6 +34,7 @@ export async function importWatchedFilesOf({
   lock,
   attempts,
   newProviderFetcher,
+  newLocalPreparer,
   oauthClient,
   random,
 }: {
@@ -53,6 +55,7 @@ export async function importWatchedFilesOf({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
   random: Random;
 }) {
@@ -87,6 +90,7 @@ export async function importWatchedFilesOf({
     lock,
     attempts,
     newProviderFetcher,
+    newLocalPreparer,
     oauthClient,
     random,
   });

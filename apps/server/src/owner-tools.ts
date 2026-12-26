@@ -38,7 +38,6 @@ type OwnerToolsContext = Pick<
   RoleContext,
   | 'auditLog'
   | 'clock'
-  | 'database'
   | 'entityRepository'
   | 'graphRepository'
   | 'edgeOriginRepository'
@@ -59,7 +58,7 @@ export function registerOwnerTools({
   context: OwnerToolsContext;
   account: AccountCapabilityPort;
 }): void {
-  const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
+  const { scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(

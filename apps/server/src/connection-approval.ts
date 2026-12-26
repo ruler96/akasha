@@ -25,6 +25,7 @@ import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { type ServerPorts } from './types/server-ports.types';
 import { type ServerStores } from './types/server-stores.types';
+import type { ApprovalContext } from './types/connection-approval.types';
 
 enum ApprovalStep {
   Options = 'options',
@@ -40,15 +41,6 @@ const FORBIDDEN_TEXT = 'Forbidden';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const VERIFY_BODY_SCHEMA = z.object({ response: authenticationResponseSchema });
-
-type ApprovalContext = {
-  request: Request;
-  ports: ServerPorts;
-  oauth: OAuthProviderPort;
-  approval: ApprovalRecord;
-  clock: Clock;
-  random: Random;
-};
 
 function invalidApprovalJson(): Response {
   return jsonResponse({ body: INVALID_APPROVAL_BODY, status: HttpStatus.NotFound });

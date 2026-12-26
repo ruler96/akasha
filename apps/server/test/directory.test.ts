@@ -1,9 +1,19 @@
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
-import { LocaleSource, systemClock, userLocaleOf, instantOf } from '@akasha/core';
+import {
+  ChunkKind,
+  LocaleSource,
+  RelationshipReview,
+  Sensitivity,
+  newOwnerSettingsOf,
+  OVERWRITABLE_LOCALE_SOURCES,
+  systemClock,
+  userLocaleOf,
+  instantOf,
+} from '@akasha/core';
 import { type NewPasskey } from '../src/types/directory.types';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
-import { directoryStoreOf } from './adapters/directory-store';
+import { testPortsOf } from './test-ports';
 
 const ALREADY_EXPIRED_SECONDS = -60;
 
@@ -20,12 +30,14 @@ async function redeem({
   ownerId: string;
   credentialId: string;
 }): Promise<boolean> {
-  return directoryStoreOf({ directory: testEnvironment.DIRECTORY }).redeemInvite({
+  return testPortsOf().directoryStore.redeemInvite({
     invite: { tokenHash, label: 'Test invite', ownerId: null },
     ownerId,
     displayName: 'Maria',
     passkey: passkeyOf({ credentialId }),
     userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+    overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
+    newOwnerSettings: newOwnerSettingsOf(),
     at: instantOf({ clock: systemClock }),
   });
 }
@@ -69,15 +81,17 @@ describe('passkey use time in the directory', () => {
     const ownerId = crypto.randomUUID();
     const credentialId = 'clock-credential';
     const signedInAt = '2030-01-02T03:04:05.000Z';
-    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).redeemInvite({
+    await testPortsOf().directoryStore.redeemInvite({
       invite: { tokenHash, label: 'Test invite', ownerId: null },
       ownerId,
       displayName: 'Maria',
       passkey: passkeyOf({ credentialId }),
       userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
+      newOwnerSettings: newOwnerSettingsOf(),
       at: instantOf({ clock: systemClock }),
     });
-    const lastUsedAt = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).recordPasskeyUse({
+    const lastUsedAt = await testPortsOf().directoryStore.recordPasskeyUse({
       credentialId,
       previousCounter: 0,
       counter: 1,
@@ -87,12 +101,26 @@ describe('passkey use time in the directory', () => {
   });
 });
 
+describe('new owner settings in the directory', () => {
+  it('a redeemed invite stores the settings it is given', async () => {
+    const { tokenHash } = await seedOpenInvite({ ownerId: null });
+    const ownerId = crypto.randomUUID();
+    await redeem({ tokenHash, ownerId, credentialId: 'settings-credential' });
+    const owner = await testPortsOf().directoryStore.findOwner({ ownerId });
+    expect(owner).toMatchObject({
+      edgeCeiling: Sensitivity.Personal,
+      relationshipReview: RelationshipReview.OwnerReviews,
+      ignoredChunkKinds: [ChunkKind.Code, ChunkKind.Template, ChunkKind.TechnicalSpec],
+    });
+  });
+});
+
 describe('user locale in the directory', () => {
   it('a new owner keeps the browser locale captured at invite acceptance', async () => {
     const { tokenHash } = await seedOpenInvite({ ownerId: null });
     const ownerId = crypto.randomUUID();
     await redeem({ tokenHash, ownerId, credentialId: 'locale-capture-credential' });
-    const owner = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).findOwner({ ownerId });
+    const owner = await testPortsOf().directoryStore.findOwner({ ownerId });
     expect(owner?.userLocale).toEqual({
       locale: 'pt-BR',
       timeZone: 'America/Sao_Paulo',
@@ -105,11 +133,12 @@ describe('user locale in the directory', () => {
     const { tokenHash } = await seedOpenInvite({ ownerId: null });
     const ownerId = crypto.randomUUID();
     await redeem({ tokenHash, ownerId, credentialId: 'refresh-credential' });
-    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).refreshUserLocale({
+    await testPortsOf().directoryStore.refreshUserLocale({
       ownerId,
       userLocale: userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
     });
-    const owner = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).findOwner({ ownerId });
+    const owner = await testPortsOf().directoryStore.findOwner({ ownerId });
     expect(owner?.userLocale.locale).toBe('en-GB');
     expect(owner?.userLocale.timeZone).toBe('Europe/London');
   });
@@ -118,17 +147,39 @@ describe('user locale in the directory', () => {
     const { tokenHash } = await seedOpenInvite({ ownerId: null });
     const ownerId = crypto.randomUUID();
     await redeem({ tokenHash, ownerId, credentialId: 'owner-set-credential' });
-    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).setOwnerLocale({ ownerId, locale: 'en-US', timeZone: 'UTC' });
-    await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).refreshUserLocale({
+    await testPortsOf().directoryStore.setOwnerLocale({ ownerId, locale: 'en-US', timeZone: 'UTC' });
+    await testPortsOf().directoryStore.refreshUserLocale({
       ownerId,
       userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
     });
-    const owner = await directoryStoreOf({ directory: testEnvironment.DIRECTORY }).findOwner({ ownerId });
+    const owner = await testPortsOf().directoryStore.findOwner({ ownerId });
     expect(owner?.userLocale).toEqual({
       locale: 'en-US',
       timeZone: 'UTC',
       localeSource: LocaleSource.OwnerSet,
       timeZoneSource: LocaleSource.OwnerSet,
     });
+  });
+});
+
+describe('locale policy in the directory', () => {
+  it('a refresh overwrites only the sources the caller allows', async () => {
+    const { tokenHash } = await seedOpenInvite({ ownerId: null });
+    const ownerId = crypto.randomUUID();
+    await redeem({ tokenHash, ownerId, credentialId: 'policy-credential' });
+    const store = testPortsOf().directoryStore;
+    await store.refreshUserLocale({
+      ownerId,
+      userLocale: userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' }),
+      overwritableSources: [LocaleSource.Fallback],
+    });
+    expect((await store.findOwner({ ownerId }))?.userLocale.locale).toBe('pt-BR');
+    await store.refreshUserLocale({
+      ownerId,
+      userLocale: userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' }),
+      overwritableSources: [LocaleSource.Browser],
+    });
+    expect((await store.findOwner({ ownerId }))?.userLocale.locale).toBe('en-GB');
   });
 });

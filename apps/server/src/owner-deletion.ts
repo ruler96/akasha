@@ -65,6 +65,14 @@ async function assertBrainErased({ stores, ownerId }: { stores: ServerStores; ow
   if (sources !== NOTHING_LEFT) throw new Error(BRAIN_NOT_ERASED_MESSAGE);
 }
 
+// NB ADR 0023: the owner row goes last and only while the owner is suspended, so an interrupted deletion can always be resumed.
+async function deleteSuspendedOwnerRow({ stores, ownerId }: { stores: ServerStores; ownerId: string }): Promise<void> {
+  const owner = await stores.directory.findOwner({ ownerId });
+  if (owner === null || owner.suspendedAt === null) throw new Error(OWNER_ROW_NOT_DELETED_MESSAGE);
+  const isOwnerRowDeleted = await stores.ownerDeletion().rows.deleteOwnerRow({ ownerId, suspendedAt: owner.suspendedAt });
+  if (!isOwnerRowDeleted) throw new Error(OWNER_ROW_NOT_DELETED_MESSAGE);
+}
+
 // NB ADR 0023: the steps run in the order the ADR gives, and each one is safe to repeat, so an interrupted deletion is resumed by running it again.
 export async function deleteOwner({
   stores,
@@ -92,8 +100,7 @@ export async function deleteOwner({
   await deletion.rows.deleteDirectoryRows({ ownerId });
   await deletion.oauthState.deleteAll({ ownerId });
   await assertBrainErased({ stores, ownerId });
-  const isOwnerRowDeleted = await deletion.rows.deleteOwnerRow({ ownerId });
-  if (!isOwnerRowDeleted) throw new Error(OWNER_ROW_NOT_DELETED_MESSAGE);
+  await deleteSuspendedOwnerRow({ stores, ownerId });
   await deletion.rows.finishOwnerDeletionAudit({ auditId, at: instantOf({ clock }) });
   return planned;
 }

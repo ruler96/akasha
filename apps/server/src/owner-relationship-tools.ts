@@ -14,11 +14,11 @@ const ONLY_PROPOSED_MESSAGE = 'Only proposed or automatically accepted relations
 
 type OwnerRelationshipToolsContext = Pick<
   RoleContext,
-  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphReadModel' | 'graphRepository' | 'scope' | 'unitOfWork'
+  'auditLog' | 'clock' | 'entityRepository' | 'graphReadModel' | 'graphRepository' | 'scope' | 'unitOfWork'
 >;
 
 export function registerOwnerRelationshipTools({ server, context }: { server: ToolServer; context: OwnerRelationshipToolsContext }): void {
-  const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
+  const { scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(

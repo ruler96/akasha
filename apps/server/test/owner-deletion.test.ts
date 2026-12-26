@@ -6,7 +6,7 @@ import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '..
 import { serverPortsOf } from '../src/index';
 import { type ServerStores } from '../src/types/server-stores.types';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
-import { queryBrain, withBrain } from './adapters/brain';
+import { queryBrain, withBrain, withBrainPorts } from './adapters/brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
 import { seedBrain } from './seed';
 
@@ -31,7 +31,7 @@ const SEEN_AT = '2026-12-18T10:00:00.000Z';
 
 async function stockOwner({ owner }: { owner: TestOwner }): Promise<void> {
   const grantId = `${GRANT_ID}-${owner.ownerId}`;
-  await withBrain({ owner, work: (database) => seedBrain({ database }) });
+  await withBrainPorts({ owner, work: seedBrain });
   await testEnvironment.BRAIN.get(testEnvironment.BRAIN.idFromName(owner.ownerId)).registerMedia({
     sha256: SHA256,
     mime: TEST_MIME,
@@ -452,15 +452,17 @@ describe('owner deletion stores', () => {
     expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [owner.ownerId] })).toBe(1);
   });
 
-  it('deletes the owner row only while the owner is suspended', async () => {
+  it('deletes the owner row only when the suspension instant it is given is the stored one', async () => {
     const owner = await createOwner();
-    expect(await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().rows.deleteOwnerRow({ ownerId: owner.ownerId })).toBe(
-      false,
-    );
     await suspendOwner({ owner });
-    await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().rows.deleteDirectoryRows({ ownerId: owner.ownerId });
-    expect(await serverPortsOf({ env: testEnvironment }).stores.ownerDeletion().rows.deleteOwnerRow({ ownerId: owner.ownerId })).toBe(true);
+    const { rows } = serverPortsOf({ env: testEnvironment }).stores.ownerDeletion();
+    const suspended = await stores.directory.findOwner({ ownerId: owner.ownerId });
+    if (suspended === null || suspended.suspendedAt === null) throw new Error('Owner was not suspended');
+    expect(await rows.deleteOwnerRow({ ownerId: owner.ownerId, suspendedAt: '1999-01-01T00:00:00.000Z' })).toBe(false);
+    await rows.deleteDirectoryRows({ ownerId: owner.ownerId });
+    expect(await rows.deleteOwnerRow({ ownerId: owner.ownerId, suspendedAt: suspended.suspendedAt })).toBe(true);
   });
+
   it('erases the media of the owner through the stores it is given, not through the bindings of the env', async () => {
     const owner = await suspendedStockOwner();
     const erasedOwnerIds: string[] = [];

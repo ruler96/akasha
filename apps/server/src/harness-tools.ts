@@ -74,7 +74,6 @@ type HarnessToolsContext = Pick<
   | 'clientId'
   | 'clock'
   | 'connection'
-  | 'database'
   | 'embeddingBackfill'
   | 'embeddingSpend'
   | 'handoffAttachmentBlobs'
@@ -95,7 +94,6 @@ type HarnessToolsContext = Pick<
 
 export function registerHarnessTools({ server, context }: { server: ToolServer; context: HarnessToolsContext }): void {
   const {
-    database,
     scope,
     connection,
     handoffRepository,

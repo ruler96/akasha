@@ -1,6 +1,7 @@
 import {
   AgentRole,
   OAuthPortError,
+  OVERWRITABLE_LOCALE_SOURCES,
   outputTextOf,
   OutputTextKey,
   roleDescription,
@@ -219,6 +220,7 @@ async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: 
   await ports.stores.directory.refreshUserLocale({
     ownerId: passkey.ownerId,
     userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+    overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
   });
   const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId, signedInAt };
   const { redirectTo } = await oauth.completeAuthorization({
