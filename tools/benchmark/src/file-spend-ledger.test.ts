@@ -1,5 +1,3 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -25,7 +23,7 @@ const SECOND_COST_USD = 0.5;
 const CAP_USD = 1.5;
 
 function temporaryPath(): string {
-  return join(mkdtempSync(join(tmpdir(), 'spend-ledger-')), 'spend.json');
+  return join(fileSystem.makeTemporaryDirectory({ prefix: 'spend-ledger-' }), 'spend.json');
 }
 
 describe('fileSpendLedgerOf', () => {
@@ -48,7 +46,7 @@ describe('fileSpendLedgerOf', () => {
     expect(
       await ledger.spentOn({ provider: PROVIDER, day: localDayOf({ milliseconds: SECOND_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }) }),
     ).toBeCloseTo(FIRST_COST_USD + SECOND_COST_USD, 10);
-    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ spentUsd: FIRST_COST_USD + SECOND_COST_USD, calls: 2 });
+    expect(JSON.parse(fileSystem.readText({ path }))).toEqual({ spentUsd: FIRST_COST_USD + SECOND_COST_USD, calls: 2 });
   });
 
   it('refuses on a later day once the cumulative total reaches the cap', async () => {
@@ -88,7 +86,7 @@ describe('fileSpendLedgerOf', () => {
 
   it('fails loudly on a corrupted spend file', async () => {
     const path = temporaryPath();
-    writeFileSync(path, '{"spentUsd":"x"}');
+    fileSystem.writeText({ path, text: '{"spentUsd":"x"}' });
     await expect(
       fileSpendLedgerOf({ fileSystem, path }).spentOn({
         provider: PROVIDER,
