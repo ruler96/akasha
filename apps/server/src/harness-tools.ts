@@ -13,6 +13,7 @@ import {
   subtractDays,
   DEFAULT_LOCALE,
   Tool,
+  openCommitmentStatusesOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -121,6 +122,7 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
         entityId: undefined,
         from: subtractDays({ iso: today, days: OVERDUE_WINDOW_DAYS }),
         until: addDays({ iso: today, days: BRIEF_COMMITMENT_WINDOW_DAYS }),
+        commitmentStatuses: openCommitmentStatusesOf(),
         limit: BRIEF_COMMITMENT_LIMIT,
       });
       const factRows = await harnessReadModel.recentFacts({ boxScope: boxScopeOf({ scope }), limit: BRIEF_FACT_LIMIT });

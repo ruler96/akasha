@@ -33,6 +33,7 @@ import {
   ChunkKind,
   type Embedder,
   type SqlDatabase,
+  activeEdgeStatusesOf,
 } from '@akasha/core';
 import { withBrain } from './adapters/brain';
 import { createOwner } from './owners';
@@ -781,6 +782,7 @@ describe('relationships accepted automatically', () => {
             limit: 10,
             boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
             ignoredChunkKinds: [],
+            activeEdgeStatuses: activeEdgeStatusesOf(),
           });
         expect(await readNeighbors()).toEqual([]);
 
@@ -994,6 +996,7 @@ describe('relationships accepted automatically', () => {
           asOf: '2026-12-31',
           targetEntityId: marcos.entityId,
           boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
+          activeEdgeStatuses: activeEdgeStatusesOf(),
           ignoredChunkKinds: [],
         });
         expect(path).not.toBeNull();

@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, boxScopeOf, domainsAllowedFor, sensitivitiesAllowedFor, TermMatch, type GrantScope } from '@akasha/core';
+import {
+  AgentRole,
+  boxScopeOf,
+  domainsAllowedFor,
+  sensitivitiesAllowedFor,
+  TermMatch,
+  type GrantScope,
+  timelineFactStatusesOf,
+} from '@akasha/core';
 import { entityByAliasStatement, roleTimelineStatement } from '../src/role-statements';
 import { visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
 import { CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, OLD_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
@@ -125,6 +133,7 @@ describe('entity per box and isolation inside one owner', () => {
   it('a restricted box fact is absent from the timeline of a connection that does not name the box', async () => {
     const asLegal = await database.all<Row>(
       roleTimelineStatement({
+        factStatuses: timelineFactStatusesOf(),
         boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }),
         entityId: clientEntityId,
         limit: LIMIT,
@@ -132,6 +141,7 @@ describe('entity per box and isolation inside one owner', () => {
     );
     const asNamed = await database.all<Row>(
       roleTimelineStatement({
+        factStatuses: timelineFactStatusesOf(),
         boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] }) }),
         entityId: clientEntityId,
         limit: LIMIT,
@@ -139,6 +149,7 @@ describe('entity per box and isolation inside one owner', () => {
     );
     const asOwner = await database.all<Row>(
       roleTimelineStatement({
+        factStatuses: timelineFactStatusesOf(),
         boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
         entityId: clientEntityId,
         limit: LIMIT,

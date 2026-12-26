@@ -9,22 +9,45 @@ import type {
   RoleQueuedSource,
 } from './types/role-read-model.types';
 import type { BoxScope } from './types/boxes.types';
+import type { CurrentFactRule, OpenCommitmentStatuses, TimelineFactStatuses } from './types/graph-state-rules.types';
 import type { ReadableSourceRow, SourceMediaRow } from './types/role-queries.types';
 
 export type RoleReadModel = {
-  timeline({ boxScope, entityId, limit }: { boxScope: BoxScope; entityId: number; limit: number }): Promise<RoleFact[]>;
-  currentFacts({ boxScope, entityId, limit }: { boxScope: BoxScope; entityId: number; limit: number }): Promise<RoleFact[]>;
+  timeline({
+    boxScope,
+    entityId,
+    factStatuses,
+    limit,
+  }: {
+    boxScope: BoxScope;
+    entityId: number;
+    factStatuses: TimelineFactStatuses;
+    limit: number;
+  }): Promise<RoleFact[]>;
+  currentFacts({
+    boxScope,
+    entityId,
+    rule,
+    limit,
+  }: {
+    boxScope: BoxScope;
+    entityId: number;
+    rule: CurrentFactRule;
+    limit: number;
+  }): Promise<RoleFact[]>;
   openCommitments({
     boxScope,
     entityId,
     from,
     until,
+    commitmentStatuses,
     limit,
   }: {
     boxScope: BoxScope;
     entityId: number | undefined;
     from: string;
     until: string;
+    commitmentStatuses: OpenCommitmentStatuses;
     limit: number;
   }): Promise<RoleCommitment[]>;
   source({ boxScope, sourceId }: { boxScope: BoxScope; sourceId: string }): Promise<RoleSource | null>;
