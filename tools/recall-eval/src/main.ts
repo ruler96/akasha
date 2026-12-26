@@ -1,6 +1,6 @@
 import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
-import { withRateLimitRetry } from '@akasha/client';
+import { oauthClientOf, withRateLimitRetry } from '@akasha/client';
 import { mcpAnswerReaderOf } from './adapters/mcp-answer-adapters';
 import { nodeEnvironmentOf, nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
 import { errorMessageOf, runCommand } from './commands';
@@ -16,6 +16,7 @@ runCommand({
     fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     clock: nodeRetryAdapters().clock,
     readAnswer: mcpAnswerReaderOf(),
+    oauthClient: oauthClientOf(),
   },
 })
   .then((output) => {

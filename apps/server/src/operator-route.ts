@@ -1,10 +1,9 @@
-import type { Clock, TimingSafeComparer } from '@akasha/core';
+import type { Clock, RecordDigestPort, TimingSafeComparer } from '@akasha/core';
 import { z } from 'zod';
 import { bearerTokenOf } from './issued-token';
 import { HttpMethod, HttpStatus, OwnerDeletionMode, OwnerDeletionRefusal } from './enums';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
-import { sha256Hex } from './sha256-hex';
 import { deleteOwner, planOwnerDeletion } from './owner-deletion';
 import { type ServerPorts } from './types/server-ports.types';
 
@@ -27,14 +26,16 @@ export async function isAuthorized({
   request,
   expected,
   timingSafeComparer,
+  digest,
 }: {
   request: Request;
   expected: string;
   timingSafeComparer: TimingSafeComparer;
+  digest: RecordDigestPort;
 }): Promise<boolean> {
   const presented = bearerTokenOf({ request });
   if (presented === null) return false;
-  const [presentedDigest, expectedDigest] = await Promise.all([sha256Hex({ text: presented }), sha256Hex({ text: expected })]);
+  const [presentedDigest, expectedDigest] = await Promise.all([digest.digestOf({ text: presented }), digest.digestOf({ text: expected })]);
   return timingSafeComparer.equal({ left: presentedDigest, right: expectedDigest });
 }
 
@@ -44,16 +45,18 @@ export async function handleOwnerDeletionOperator({
   ports,
   clock,
   timingSafeComparer,
+  digest,
 }: {
   request: Request;
   ports: ServerPorts;
   clock: Clock;
   timingSafeComparer: TimingSafeComparer;
+  digest: RecordDigestPort;
 }): Promise<Response> {
   const expected = ports.operatorToken;
   const isTokenUnconfigured = expected === null || expected === '';
   if (isTokenUnconfigured) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
-  if (!(await isAuthorized({ request, expected, timingSafeComparer })))
+  if (!(await isAuthorized({ request, expected, timingSafeComparer, digest })))
     return textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const body = await readJsonBody({ request, schema: OPERATOR_BODY_SCHEMA });

@@ -11,12 +11,10 @@ import {
   RelationKind,
   Sensitivity,
   Tool,
-  type SqlDatabase,
-  type SqlParameter,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, toolContent, toolError } from './client';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { createOwner, type TestOwner } from './owners';
 import { EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES } from '@akasha/core';
 
@@ -85,22 +83,19 @@ function submitArgs({ job, leaseId = job.leaseId, edges = [SPOUSE_EDGE] }: { job
 }
 
 async function jobRows({ owner, jobId }: { owner: TestOwner; jobId: number }) {
-  return withBrain({
-    owner,
-    work: (database: SqlDatabase) =>
-      database.all<{ state: string; leaseId: string | null; costUsd: number }>({
-        sql: 'SELECT state, lease_id AS leaseId, cost_usd AS costUsd FROM edge_jobs WHERE id = ?',
-        params: [jobId],
-      }),
-  });
+  return withBrainPorts({ owner, work: ({ edgeJobTest }) => edgeJobTest.jobRows({ jobId }) });
 }
 
-async function rowsOf<Row>({ owner, sql, params = [] }: { owner: TestOwner; sql: string; params?: SqlParameter[] }): Promise<Row[]> {
-  return withBrain({ owner, work: (database: SqlDatabase) => database.all<Row>({ sql, params }) });
+async function edgeTotalOf({ owner }: { owner: TestOwner }): Promise<number> {
+  return withBrainPorts({ owner, work: ({ graphInspection }) => graphInspection.edgeTotal() });
 }
 
-async function countOf({ owner, sql, params = [] }: { owner: TestOwner; sql: string; params?: SqlParameter[] }): Promise<number> {
-  return (await rowsOf<{ count: number }>({ owner, sql, params })).reduce((total, row) => total + row.count, 0);
+async function rejectionTotalOf({ owner }: { owner: TestOwner }): Promise<number> {
+  return withBrainPorts({ owner, work: ({ edgeJobTest }) => edgeJobTest.rejectionTotal() });
+}
+
+async function judgmentTotalOf({ owner }: { owner: TestOwner }): Promise<number> {
+  return withBrainPorts({ owner, work: ({ edgeJobTest }) => edgeJobTest.judgmentTotal() });
 }
 
 const MULTI_WINDOW_SENTENCE_COUNT = 1_100;
@@ -134,21 +129,19 @@ describe('client edge extraction tools', () => {
     expect(await readWindowOf({ token, job, index: 0 })).toEqual({ index: 0, text: ELIGIBLE_TEXT });
     expect(job).toEqual(expect.objectContaining({ leaseId: expect.any(String), instructions: expect.stringContaining('<role>') }));
     expect(await jobRows({ owner, jobId: job.jobId })).toEqual([{ state: EdgeJobState.Running, leaseId: job.leaseId, costUsd: 0 }]);
-    expect(await withBrain({ owner, work: (_database, _storage, repositories) => repositories.edgeJobs.dueJobs({ limit: 10 }) })).toEqual(
-      [],
-    );
+    expect(await withBrainPorts({ owner, work: ({ repositories }) => repositories.edgeJobs.dueJobs({ limit: 10 }) })).toEqual([]);
   });
 
   it('saves a grounded submission as Done with cost 0 and the edges visible', async () => {
     const { owner, token } = await ownerWithPendingNote({ text: ELIGIBLE_TEXT });
     const job = await claimOne({ token });
-    const before = await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edges_unified' });
+    const before = await edgeTotalOf({ owner });
     const response = await callTool({ token, name: Tool.EdgeJobsSubmit, args: submitArgs({ job }) });
     expect(toolError(response)).toBeNull();
     expect(await jobRows({ owner, jobId: job.jobId })).toEqual([{ state: EdgeJobState.Done, leaseId: null, costUsd: 0 }]);
-    expect(await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edges_unified' })).toBeGreaterThan(before);
+    expect(await edgeTotalOf({ owner })).toBeGreaterThan(before);
     expect(
-      await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edge_chunk_judgments WHERE prompt_version = ?', params: ['v3'] }),
+      await withBrainPorts({ owner, work: ({ edgeJobTest }) => edgeJobTest.judgmentTotalByPromptVersion({ promptVersion: 'v3' }) }),
     ).toBeGreaterThan(0);
   });
 
@@ -156,10 +149,10 @@ describe('client edge extraction tools', () => {
     const { owner, token } = await ownerWithPendingNote({ text: ELIGIBLE_TEXT });
     const job = await claimOne({ token });
     await callTool({ token, name: Tool.EdgeJobsSubmit, args: submitArgs({ job }) });
-    const edgesAfterFirst = await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edges_unified' });
+    const edgesAfterFirst = await edgeTotalOf({ owner });
     const second = toolError(await callTool({ token, name: Tool.EdgeJobsSubmit, args: submitArgs({ job }) }));
     expect(second).toContain('not leased');
-    expect(await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edges_unified' })).toBe(edgesAfterFirst);
+    expect(await edgeTotalOf({ owner })).toBe(edgesAfterFirst);
   });
 
   it('refuses a submission with a lease that is not the job lease and keeps the job leased', async () => {
@@ -173,10 +166,9 @@ describe('client edge extraction tools', () => {
   it('refuses a submission after the lease expired and puts the job back in the queue', async () => {
     const { owner, token } = await ownerWithPendingNote({ text: ELIGIBLE_TEXT });
     const job = await claimOne({ token });
-    await withBrain({
+    await withBrainPorts({
       owner,
-      work: (database: SqlDatabase) =>
-        database.run({ sql: 'UPDATE edge_jobs SET updated_at = ? WHERE id = ?', params: [PAST_INSTANT, job.jobId] }),
+      work: ({ edgeJobTest }) => edgeJobTest.expireLease({ jobId: job.jobId, updatedAt: PAST_INSTANT }),
     });
     const refusal = toolError(await callTool({ token, name: Tool.EdgeJobsSubmit, args: submitArgs({ job }) }));
     expect(refusal).toContain('expired');
@@ -188,10 +180,9 @@ describe('client edge extraction tools', () => {
     const job = await claimOne({ token });
     await callTool({ token, name: Tool.EdgeJobsSubmit, args: submitArgs({ job, edges: [UNGROUNDED_EDGE] }) });
     expect(
-      await countOf({
+      await withBrainPorts({
         owner,
-        sql: 'SELECT count FROM edge_job_rejections WHERE edge_job_id = ? AND reason = ?',
-        params: [job.jobId, EdgeRejectionReason.Ungrounded],
+        work: ({ edgeJobTest }) => edgeJobTest.rejectionCount({ jobId: job.jobId, reason: EdgeRejectionReason.Ungrounded }),
       }),
     ).toBe(1);
     expect(await jobRows({ owner, jobId: job.jobId })).toEqual([{ state: EdgeJobState.Done, leaseId: null, costUsd: 0 }]);
@@ -208,7 +199,7 @@ describe('client edge extraction tools', () => {
       }),
     );
     expect(refusal).toContain('does not exist in the source');
-    expect(await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edge_chunk_judgments' })).toBe(0);
+    expect(await judgmentTotalOf({ owner })).toBe(0);
     expect(await jobRows({ owner, jobId: job.jobId })).toEqual([{ state: EdgeJobState.Running, leaseId: job.leaseId, costUsd: 0 }]);
   });
 
@@ -252,12 +243,12 @@ describe('client edge extraction tools', () => {
     const { owner, token } = await ownerWithPendingNote({ text: ELIGIBLE_TEXT });
     const job = await claimOne({ token });
     const edges = Array.from({ length: EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES + 1 }, () => UNGROUNDED_EDGE);
-    const edgesBefore = await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edges_unified' });
+    const edgesBefore = await edgeTotalOf({ owner });
     const refusal = toolError(await callTool({ token, name: Tool.EdgeJobsSubmit, args: submitArgs({ job, edges }) }));
     expect(refusal).toContain('ungrounded');
     expect(await jobRows({ owner, jobId: job.jobId })).toEqual([{ state: EdgeJobState.Pending, leaseId: null, costUsd: 0 }]);
-    expect(await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edges_unified' })).toBe(edgesBefore);
-    expect(await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edge_job_rejections' })).toBe(0);
+    expect(await edgeTotalOf({ owner })).toBe(edgesBefore);
+    expect(await rejectionTotalOf({ owner })).toBe(0);
   });
 
   it('requeues a finished client job whose edges were all ungrounded, through the ungrounded client rerun', async () => {
@@ -271,10 +262,8 @@ describe('client edge extraction tools', () => {
       args: { scope: EdgeRerunScope.UngroundedClient, limit: 10 },
     });
     expect(toolContent(rerun)).toEqual(expect.objectContaining({ queued: 1 }));
-    expect(await rowsOf<{ state: EdgeJobState }>({ owner, sql: 'SELECT state FROM edge_jobs', params: [] })).toEqual([
-      { state: EdgeJobState.Pending },
-    ]);
-    expect(await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edge_job_rejections' })).toBe(0);
+    expect(await withBrainPorts({ owner, work: ({ edgeJobTest }) => edgeJobTest.jobStates() })).toEqual([{ state: EdgeJobState.Pending }]);
+    expect(await rejectionTotalOf({ owner })).toBe(0);
   });
 
   it('returns a window with accents, cedilla, emoji and quotes exactly as stored, and grounds evidence copied with accents', async () => {
@@ -286,6 +275,6 @@ describe('client edge extraction tools', () => {
     const edges = [{ ...SPOUSE_EDGE, evidence: 'Helena é sócia da Brisa Tecnologia, São Paulo "2024" 😀' }];
     const submitted = toolContent(await callTool({ token, name: Tool.EdgeJobsSubmit, args: submitArgs({ job, edges }) }));
     expect(submitted).toEqual(expect.objectContaining({ savedEdgeCount: 1, rejections: [] }));
-    expect(await countOf({ owner, sql: 'SELECT COUNT(*) AS count FROM edges_unified' })).toBe(1);
+    expect(await edgeTotalOf({ owner })).toBe(1);
   });
 });
