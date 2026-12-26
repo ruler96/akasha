@@ -12,9 +12,11 @@ import {
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
-import { boxesOfSelection, selectionOfGrant, type ConnectionSelectionStore } from '../connection-selection';
-import type { DirectoryStore } from '../directory';
-import { type AccountCapabilityPort, type Connection, type PasskeyListing, PasskeyRevocation } from '../capabilities';
+import { boxesOfSelection, selectionOfGrant } from '../connection-selection';
+import { type ConnectionSelectionStore } from '../types/connection-selection.types';
+import { type DirectoryStore } from '../types/directory.types';
+import { PasskeyRevocation } from '../capabilities';
+import { type AccountCapabilityPort, type Connection, type PasskeyListing } from '../types/capabilities.types';
 
 import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from '../grants';
 import { instantOf } from '../time';

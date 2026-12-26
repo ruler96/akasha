@@ -29,8 +29,9 @@ import {
   boxSlugSchema,
   NotImportedReason,
   NOT_IMPORTED_LIST_LIMIT,
+  boxScopeOf,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import {
@@ -46,7 +47,7 @@ import {
   MEDIA_SOURCE_AMBIGUOUS_REASON,
   MEDIA_SOURCE_NOT_FOUND_REASON,
 } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { notImportedLiveSinceOf } from './not-imported';
 import { chooseBox } from './source-intake';
@@ -394,12 +395,15 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       const unsupportedTotal = await mediaJobRepository.unsupportedMediaJobCount();
       const notImportedSince = notImportedLiveSinceOf({ clock: context.clock });
       const notImported = await context.notImportedRepository.notImportedPage({
-        scope,
+        boxScope: boxScopeOf({ scope }),
         since: notImportedSince,
         limit: NOT_IMPORTED_LIST_LIMIT,
         offset: notImportedOffset,
       });
-      const notImportedTotal = await context.notImportedRepository.notImportedCount({ scope, since: notImportedSince });
+      const notImportedTotal = await context.notImportedRepository.notImportedCount({
+        boxScope: boxScopeOf({ scope }),
+        since: notImportedSince,
+      });
       const crossBoxCounts = await context.crossBoxCountRepository.counts();
       const edgeExtraction = await edgeExtractionStatusOf({
         edgeJobs: context.edgeJobs,

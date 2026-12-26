@@ -1,7 +1,7 @@
 import { testEnvironment } from './adapters/test-worker';
 import { PasskeyRevocation } from '../src/capabilities';
-import { serverStoresOf } from '../src/adapters/server-stores';
-import { AgentRole, FactStatus, Tool, systemClock, type OAuthProviderPort } from '@akasha/core';
+import { serverPortsOf } from '../src/index';
+import { AgentRole, FactStatus, HTTP_UNAUTHORIZED_STATUS_CODE, Tool, systemClock, type OAuthProviderPort } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
 import {
@@ -48,7 +48,6 @@ const OWNER_ONLY_TOOLS = [
   Tool.ReviewRelationship,
   Tool.LinkIdentity,
 ];
-const STATUS_UNAUTHORIZED = 401;
 const REVOKE_FAILURE = 'revoke failed';
 const UNKNOWN_GRANT = 'grant-that-does-not-exist';
 
@@ -176,7 +175,9 @@ describe('list_connections and revoke_connection', () => {
       await callTool({ token: owner.accessToken, name: Tool.RevokeConnection, args: { grantId: target.grantId } }),
     );
     expect(revoked).toEqual({ grantId: target.grantId, revoked: true });
-    expect((await callProtocol({ token: mentor.access_token, method: 'tools/list', params: {} })).status).toBe(STATUS_UNAUTHORIZED);
+    expect((await callProtocol({ token: mentor.access_token, method: 'tools/list', params: {} })).status).toBe(
+      HTTP_UNAUTHORIZED_STATUS_CODE,
+    );
     expect((await refreshToken({ clientId: mentor.clientId, refreshToken: mentor.refresh_token })).status).toBe(400);
     const remaining = await connectionsOf({ token: owner.accessToken });
     expect(remaining.map((connection) => connection.grantId)).not.toContain(target.grantId);
@@ -251,7 +252,9 @@ describe('list_passkeys and revoke_passkey', () => {
     );
     expect(revoked).toEqual({ credentialIdPrefix: addedPrefix, revoked: true });
     for (const issued of [session, mentor]) {
-      expect((await callProtocol({ token: issued.access_token, method: 'tools/list', params: {} })).status).toBe(STATUS_UNAUTHORIZED);
+      expect((await callProtocol({ token: issued.access_token, method: 'tools/list', params: {} })).status).toBe(
+        HTTP_UNAUTHORIZED_STATUS_CODE,
+      );
       expect((await refreshToken({ clientId: issued.clientId, refreshToken: issued.refresh_token })).status).toBe(400);
     }
     expect((await callProtocol({ token: bystander.access_token, method: 'tools/list', params: {} })).status).toBe(200);
@@ -312,14 +315,18 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const oauth = oauthPort();
     const failingOauth: OAuthProviderPort = { ...oauth, revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)) };
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    const broken = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const broken = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: failingOauth,
       clock: systemClock,
     });
     await expect(broken.revokePasskey({ credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
-    const working = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({ ownerId: existing.ownerId, oauth, clock: systemClock });
+    const working = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
+      ownerId: existing.ownerId,
+      oauth,
+      clock: systemClock,
+    });
     expect(await working.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
   });
@@ -338,7 +345,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
         return result;
       },
     };
-    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: racingOauth,
       clock: systemClock,
@@ -359,7 +366,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const before = await obtainToken({ owner: added, role: AgentRole.Owner });
     const oauth = oauthPort();
     const laggingOauth: OAuthProviderPort = { ...oauth, listUserGrants: async () => ({ items: [], cursor: undefined }) };
-    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: existing.ownerId,
       oauth: laggingOauth,
       clock: systemClock,
@@ -377,7 +384,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
   it('leaves sessions alone when the last passkey is refused', async () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Mentor });
-    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
       ownerId: owner.ownerId,
       oauth: oauthPort(),
       clock: systemClock,
@@ -395,7 +402,11 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Owner });
     const oauth = oauthPort();
-    const account = serverStoresOf({ env: testEnvironment }).accountCapabilityOf({ ownerId: owner.ownerId, oauth, clock: systemClock });
+    const account = serverPortsOf({ env: testEnvironment }).stores.accountCapabilityOf({
+      ownerId: owner.ownerId,
+      oauth,
+      clock: systemClock,
+    });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);

@@ -7,6 +7,7 @@ import { BrainCore } from '../src/brain-core';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { markerTextExtractorOf } from './adapters/marker-text-extractor';
 import { routedResponseOf } from './rows-route';
+import type { E2eEnv } from './types/worker.types';
 
 export * from '../src/index';
 
@@ -47,13 +48,13 @@ export class BrainStore extends DurableBrainStore {
 }
 
 export default {
-  fetch(request: Request, env: Cloudflare.Env, context: ExecutionContext): Promise<Response> {
+  fetch(request: Request, env: E2eEnv, context: ExecutionContext): Promise<Response> {
     return routedResponseOf({
       request,
       env,
       context,
       fallback: ({ request, env, context }) => index.fetch(request, env, context),
-      brainOf: ({ env, ownerId }) => env.BRAIN.get(env.BRAIN.idFromName(ownerId)) as unknown as BrainStore,
+      brainOf: ({ env, ownerId }) => env.BRAIN.get(env.BRAIN.idFromName(ownerId)),
     });
   },
-} satisfies ExportedHandler<Cloudflare.Env>;
+} satisfies ExportedHandler<E2eEnv>;

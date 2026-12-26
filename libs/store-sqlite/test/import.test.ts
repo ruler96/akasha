@@ -13,6 +13,7 @@ import {
   replayOf,
   segmentsOf,
   type ExportRecord,
+  boxScopeOf,
 } from '@akasha/core';
 import { registeredMediaStatement, registerMediaStatement, supersedeSourceStatements } from '../src/import-statements';
 import { insertFactStatements, intakeStatements } from '../src/graph-statements';
@@ -120,12 +121,12 @@ describe('bulk acceptance', () => {
   it('counts and accepts by prefix, by ids, or both, never beyond the selection', async () => {
     const byPrefix = { sourceIds: [], externalReferencePrefix: 'notion:' };
     expect(
-      (await database.all<{ sourceId: string }>(proposedBySourceStatement({ scope: OWNER, selection: byPrefix }))).map(
-        (row) => row.sourceId,
-      ),
+      (
+        await database.all<{ sourceId: string }>(proposedBySourceStatement({ boxScope: boxScopeOf({ scope: OWNER }), selection: byPrefix }))
+      ).map((row) => row.sourceId),
     ).toEqual(['a']);
     const both = { sourceIds: ['c'], externalReferencePrefix: 'drive:' };
-    await database.transaction(acceptProposedStatements({ scope: OWNER, selection: both }));
+    await database.transaction(acceptProposedStatements({ boxScope: boxScopeOf({ scope: OWNER }), selection: both }));
     expect(await database.all({ sql: 'SELECT source_id AS sourceId, status FROM facts_unified ORDER BY id', params: [] })).toEqual([
       { sourceId: 'a', status: 'proposed' },
       { sourceId: 'b', status: 'accepted' },
@@ -135,10 +136,10 @@ describe('bulk acceptance', () => {
 
   it('matches the prefix literally and sees only what the scope sees', async () => {
     const wildcard = { sourceIds: [], externalReferencePrefix: '%' };
-    expect(await database.all(proposedBySourceStatement({ scope: OWNER, selection: wildcard }))).toEqual([]);
+    expect(await database.all(proposedBySourceStatement({ boxScope: boxScopeOf({ scope: OWNER }), selection: wildcard }))).toEqual([]);
     const everything = { sourceIds: ['a', 'b', 'c'], externalReferencePrefix: null };
-    expect(await database.all(proposedBySourceStatement({ scope: OUTSIDER, selection: everything }))).toEqual([]);
-    await database.transaction(acceptProposedStatements({ scope: OUTSIDER, selection: everything }));
+    expect(await database.all(proposedBySourceStatement({ boxScope: boxScopeOf({ scope: OUTSIDER }), selection: everything }))).toEqual([]);
+    await database.transaction(acceptProposedStatements({ boxScope: boxScopeOf({ scope: OUTSIDER }), selection: everything }));
     expect(await database.all({ sql: "SELECT COUNT(*) AS total FROM facts_unified WHERE status = 'proposed'", params: [] })).toEqual([
       { total: 3 },
     ]);

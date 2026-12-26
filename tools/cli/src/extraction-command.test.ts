@@ -2,7 +2,8 @@ import { DEFAULT_LOCALE, MEDIA_ATTENTION_LIST_LIMIT, MEDIA_PENDING_LIST_LIMIT, M
 import { describe, expect, it } from 'vitest';
 import { extractionReportLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { createFakeImportServer, type FakeExtractionItem } from '../test/fakes/fake-import-server';
-import { SILENT_PROGRESS, type ProgressState } from './progress';
+import { SILENT_PROGRESS } from './progress';
+import type { ProgressState } from './types/progress.types';
 
 const FAILED_SHA = 'a'.repeat(64);
 const LARGE_SHA = 'b'.repeat(64);

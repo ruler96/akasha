@@ -5,7 +5,7 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import { RELYING_PARTY_NAME } from '../constants';
-import type { NewPasskey, PasskeyRecord } from '../directory';
+import { type NewPasskey, type PasskeyRecord } from '../types/directory.types';
 import type { PasskeyLibrary, PasskeyOptions, RegistrationResponse, AuthenticationResponse } from '../passkey-port';
 
 const USER_VERIFICATION = 'required';

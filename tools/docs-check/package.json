@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@akasha/core": "workspace:*",
+    "@akasha/file-system-adapters": "workspace:*",
     "@akasha/processors": "workspace:*"
   },
   "devDependencies": {

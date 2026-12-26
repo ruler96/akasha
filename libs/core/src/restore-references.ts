@@ -1,8 +1,8 @@
+import type { RestoreReference } from './types/restore-references.types';
 import { ExportRecordKind } from './export-records';
 import { MovedTable } from './graph-enums';
-import { LegacyExportRecordKind, type AnyRestoreRecord } from './restore-records';
-
-export type RestoreReference = { kind: ExportRecordKind; oldId: number };
+import { LegacyExportRecordKind } from './restore-records';
+import type { AnyRestoreRecord } from './types/restore-records.types';
 
 export const MOVED_ROW_KIND: Record<MovedTable, ExportRecordKind> = {
   [MovedTable.Entities]: ExportRecordKind.Entity,
