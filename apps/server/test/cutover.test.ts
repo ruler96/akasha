@@ -15,7 +15,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from '@akasha/store-sqlite';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrain, withBrainPorts } from './adapters/brain';
 import { exportEverything, type ExportedRecord } from './export-everything';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError } from './client';
@@ -34,107 +34,56 @@ const LEGAL_MARKER = 'CLAUSE_SECRET_TERMS';
 const PAULO_RELATIONSHIP_MARKER = '"other":"Paulo Reis"';
 const SEARCH_LIMIT = 50;
 
-function seedPreviousShape({ storage, previousShape }: { storage: DurableObjectStorage; previousShape: PreviousShapePort }): void {
+function seedPreviousShape({ previousShape }: { previousShape: PreviousShapePort }): void {
   previousShape.revert();
-  const sources = [
-    { id: 'old-work', domain: WORK.domain, sensitivity: WORK.sensitivity, text: 'Marta Dias leads the roadmap review with Paulo Reis' },
-    {
-      id: 'old-legal',
-      domain: LEGAL.domain,
-      sensitivity: LEGAL.sensitivity,
-      text: 'Marta Dias signs CLAUSE_SECRET_TERMS with Carla Mendes',
+  previousShape.seedLegacyRows({
+    rows: {
+      sources: [
+        { id: 'old-work', domain: WORK.domain, sensitivity: WORK.sensitivity },
+        { id: 'old-legal', domain: LEGAL.domain, sensitivity: LEGAL.sensitivity },
+      ],
+      entities: [
+        { id: 1, name: 'Marta Dias', domain: WORK.domain, sensitivity: WORK.sensitivity, sourceId: 'old-work' },
+        { id: 2, name: 'Paulo Reis', domain: WORK.domain, sensitivity: WORK.sensitivity, sourceId: 'old-work' },
+        { id: 3, name: 'Marta Dias', domain: LEGAL.domain, sensitivity: LEGAL.sensitivity, sourceId: 'old-legal' },
+        { id: 4, name: 'Carla Mendes', domain: LEGAL.domain, sensitivity: LEGAL.sensitivity, sourceId: 'old-legal' },
+      ],
+      facts: [
+        {
+          id: 1,
+          subjectId: 1,
+          object: 'leads the roadmap review',
+          indexText: factIndexText({ subjectName: 'Marta Dias', predicate: 'role', object: 'leads the roadmap review' }),
+          sourceId: 'old-work',
+          domain: WORK.domain,
+          sensitivity: WORK.sensitivity,
+        },
+        {
+          id: 2,
+          subjectId: 3,
+          object: 'signs CLAUSE_SECRET_TERMS',
+          indexText: factIndexText({ subjectName: 'Marta Dias', predicate: 'role', object: 'signs CLAUSE_SECRET_TERMS' }),
+          sourceId: 'old-legal',
+          domain: LEGAL.domain,
+          sensitivity: LEGAL.sensitivity,
+        },
+      ],
+      edges: [
+        { id: 1, fromEntityId: 1, toEntityId: 2, relation: RelationKind.WorksWith, domain: WORK.domain, sensitivity: WORK.sensitivity },
+        { id: 2, fromEntityId: 3, toEntityId: 4, relation: RelationKind.WorksWith, domain: LEGAL.domain, sensitivity: LEGAL.sensitivity },
+      ],
+      commitments: [
+        {
+          ownerEntityId: 3,
+          description: 'CLAUSE_SECRET_DEADLINE',
+          dueDate: '2099-01-01',
+          sourceId: 'old-legal',
+          domain: LEGAL.domain,
+          sensitivity: LEGAL.sensitivity,
+        },
+      ],
     },
-  ];
-  sources.forEach(({ id, domain, sensitivity, text }) => {
-    storage.sql.exec(
-      `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences)
-      VALUES (?, 'note', ?, ?, '2026-12-01', ?, ?, 0, ?, NULL, NULL, 'test', '[]')`,
-      id,
-      `hash-${id}`,
-      `raw/${id}`,
-      domain,
-      sensitivity,
-      id,
-    );
   });
-  const entities = [
-    { id: 1, name: 'Marta Dias', domain: WORK.domain, sensitivity: WORK.sensitivity, source: 'old-work' },
-    { id: 2, name: 'Paulo Reis', domain: WORK.domain, sensitivity: WORK.sensitivity, source: 'old-work' },
-    { id: 3, name: 'Marta Dias', domain: LEGAL.domain, sensitivity: LEGAL.sensitivity, source: 'old-legal' },
-    { id: 4, name: 'Carla Mendes', domain: LEGAL.domain, sensitivity: LEGAL.sensitivity, source: 'old-legal' },
-  ];
-  entities.forEach(({ id, name, domain, sensitivity, source }) => {
-    storage.sql.exec(
-      'INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?, ?)',
-      id,
-      name,
-      'person',
-      domain,
-      sensitivity,
-      source,
-    );
-  });
-  const facts = [
-    {
-      id: 1,
-      subjectId: 1,
-      subjectName: 'Marta Dias',
-      object: 'leads the roadmap review',
-      source: 'old-work',
-      domain: WORK.domain,
-      sensitivity: WORK.sensitivity,
-    },
-    {
-      id: 2,
-      subjectId: 3,
-      subjectName: 'Marta Dias',
-      object: 'signs CLAUSE_SECRET_TERMS',
-      source: 'old-legal',
-      domain: LEGAL.domain,
-      sensitivity: LEGAL.sensitivity,
-    },
-  ];
-  facts.forEach(({ id, subjectId, subjectName, object, source, domain, sensitivity }) => {
-    storage.sql.exec(
-      `INSERT INTO facts (id, subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, superseded_by, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity)
-      VALUES (?, ?, 'role', ?, NULL, '2026-01-01', NULL, NULL, 0.9, 'test', 'accepted', ?, NULL, ?, ?)`,
-      id,
-      subjectId,
-      object,
-      source,
-      domain,
-      sensitivity,
-    );
-    storage.sql.exec(
-      'INSERT INTO search_index (text, kind, reference, source_id, domain, sensitivity) VALUES (?, ?, ?, ?, ?, ?)',
-      factIndexText({ subjectName, predicate: 'role', object }),
-      'fact',
-      id,
-      source,
-      domain,
-      sensitivity,
-    );
-  });
-  storage.sql.exec(
-    `INSERT INTO edges (id, from_entity_id, to_entity_id, relation, weight, first_seen, last_seen, domain, sensitivity)
-    VALUES (1, 1, 2, ?, 1, '2026-01-01', '2026-01-01', ?, ?)`,
-    RelationKind.WorksWith,
-    WORK.domain,
-    WORK.sensitivity,
-  );
-  storage.sql.exec(
-    `INSERT INTO edges (id, from_entity_id, to_entity_id, relation, weight, first_seen, last_seen, domain, sensitivity)
-    VALUES (2, 3, 4, ?, 1, '2026-01-01', '2026-01-01', ?, ?)`,
-    RelationKind.WorksWith,
-    LEGAL.domain,
-    LEGAL.sensitivity,
-  );
-  storage.sql.exec(
-    `INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity)
-    VALUES (3, 'CLAUSE_SECRET_DEADLINE', '2099-01-01', 'open', 'old-legal', NULL, ?, ?)`,
-    LEGAL.domain,
-    LEGAL.sensitivity,
-  );
 }
 
 async function readsOf({ owner, allowedBoxes }: { owner: TestOwner; allowedBoxes: string[] }): Promise<string> {
@@ -164,7 +113,7 @@ describe('cutover: a brain in the previous shape reads per box after migration',
     await withBrain({
       owner: primaryOwner(),
       work: async (_database, storage, _repositories, { previousShape }) => {
-        seedPreviousShape({ storage, previousShape });
+        seedPreviousShape({ previousShape });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
       },
     });
@@ -200,7 +149,7 @@ describe('cutover: export v2 and restore give the same reads per box', () => {
     await withBrain({
       owner: primaryOwner(),
       work: async (_database, storage, _repositories, { previousShape }) => {
-        seedPreviousShape({ storage, previousShape });
+        seedPreviousShape({ previousShape });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
       },
     });
@@ -252,7 +201,7 @@ describe('cutover: a headerless v1 export of the old brain restores to the same 
     await withBrain({
       owner: primaryOwner(),
       work: async (_database, storage, _repositories, { previousShape }) => {
-        seedPreviousShape({ storage, previousShape });
+        seedPreviousShape({ previousShape });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
       },
     });
@@ -319,12 +268,11 @@ describe('cutover: a format 1 export restores a record above one request in part
         expect(toolError(response)).toBeNull();
       }, Promise.resolve());
 
-      const stored = await queryBrain({
+      const stored = await withBrainPorts({
         owner: restored,
-        sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?',
-        params: [LARGE_LEGACY_SOURCE_ID],
+        work: ({ sources }) => sources.enrichmentTextOf({ sourceId: LARGE_LEGACY_SOURCE_ID }),
       });
-      expect(stored).toEqual([{ text: LARGE_LEGACY_TEXT }]);
+      expect(stored).toBe(LARGE_LEGACY_TEXT);
     },
     STRESS_TIMEOUT_MILLISECONDS,
   );

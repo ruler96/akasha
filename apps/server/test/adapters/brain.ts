@@ -41,6 +41,24 @@ import type { PreviousShapePort } from '../previous-shape-port';
 import { sqlBrainInspectionOf } from './brain-inspection';
 import { sqlBrainSeedingOf } from './brain-seeding';
 import { storagePreviousShapeOf } from './previous-shape';
+import type { BrainAuditPort } from '../brain-audit-port';
+import type { RestoreInspectionPort } from '../restore-inspection-port';
+import type { RestoreSeedingPort } from '../restore-seeding-port';
+import type { BrainMovePort } from '../brain-move-port';
+import type { BrainFactPort } from '../brain-fact-port';
+import type { BrainEdgePort } from '../brain-edge-port';
+import type { BrainMediaPort } from '../brain-media-port';
+import type { BrainSourcePort } from '../brain-source-port';
+import type { BrainTablePort } from '../brain-table-port';
+import { sqlBrainAuditOf } from './brain-audit';
+import { sqlRestoreInspectionOf } from './restore-inspection';
+import { sqlRestoreSeedingOf } from './restore-seeding';
+import { sqlBrainMoveOf } from './brain-move';
+import { sqlBrainFactOf } from './brain-fact';
+import { sqlBrainEdgeOf } from './brain-edge';
+import { sqlBrainMediaOf } from './brain-media';
+import { sqlBrainSourceOf } from './brain-source';
+import { sqlBrainTableOf } from './brain-table';
 import type { TestOwner } from '../owners';
 
 type Row = Record<string, unknown>;
@@ -103,6 +121,15 @@ export function withBrain<Result>({
       seeding: sqlBrainSeedingOf({ database }),
       inspection: sqlBrainInspectionOf({ database }),
       previousShape: storagePreviousShapeOf({ storage: state.storage }),
+      tables: sqlBrainTableOf({ database }),
+      sources: sqlBrainSourceOf({ database }),
+      media: sqlBrainMediaOf({ database }),
+      edges: sqlBrainEdgeOf({ database }),
+      audit: sqlBrainAuditOf({ database }),
+      facts: sqlBrainFactOf({ database }),
+      moves: sqlBrainMoveOf({ database }),
+      restoreSeeding: sqlRestoreSeedingOf({ database }),
+      restoreInspection: sqlRestoreInspectionOf({ database }),
       storedSettings: {
         ignoredKinds: storedOwnerIgnoredChunkKindsOf({ storage: state.storage }),
         judgmentPolicy: storedJudgmentPolicyMemoryOf({ storage: state.storage }),
@@ -117,6 +144,15 @@ export type BrainTestPorts = {
   seeding: BrainSeedingPort;
   inspection: BrainInspectionPort;
   previousShape: PreviousShapePort;
+  tables: BrainTablePort;
+  sources: BrainSourcePort;
+  media: BrainMediaPort;
+  edges: BrainEdgePort;
+  audit: BrainAuditPort;
+  facts: BrainFactPort;
+  moves: BrainMovePort;
+  restoreSeeding: RestoreSeedingPort;
+  restoreInspection: RestoreInspectionPort;
   storedSettings: { ignoredKinds: OwnerIgnoredChunkKinds; judgmentPolicy: JudgmentPolicyMemory };
 };
 

@@ -19,7 +19,8 @@ import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
 import { sha256Hex } from '../src/sha256-hex';
 import { FAKE_MODEL, FAKE_PROMPT_VERSION } from './chunk-judgment-fakes';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrain, withBrainPorts } from './adapters/brain';
+import { BrainTable } from './enums';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
 import { testRandom } from './system-random';
@@ -46,13 +47,12 @@ async function call({ token, name, args }: { token: string; name: string; args: 
 }
 
 async function edgeIdOf({ relation }: { relation: string }): Promise<number> {
-  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified WHERE relation = ?', params: [relation] });
-  return Number(rows[0]?.id);
+  const edgeIds = await withBrainPorts({ owner: primaryOwner(), work: ({ edges }) => edges.edgeIdsByRelation({ relation }) });
+  return Number(edgeIds[0]);
 }
 
 async function edgeCount(): Promise<number> {
-  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS count FROM edges_unified', params: [] });
-  return Number(rows[0]?.count);
+  return withBrainPorts({ owner: primaryOwner(), work: ({ tables }) => tables.countRows({ table: BrainTable.EdgesUnified }) });
 }
 
 async function rememberRelationships({ token }: { token: string }): Promise<void> {
@@ -91,30 +91,21 @@ async function rememberRelationships({ token }: { token: string }): Promise<void
 
 async function seedAcceptedRelationships({ token }: { token: string }): Promise<void> {
   await rememberRelationships({ token });
-  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified ORDER BY id', params: [] });
-  for (const row of rows) {
-    await call({ token, name: Tool.ReviewRelationship, args: { edgeId: Number(row.id), verdict: FactStatus.Accepted } });
+  const edgeIds = await withBrainPorts({ owner: primaryOwner(), work: ({ edges }) => edges.edgeIds() });
+  for (const edgeId of edgeIds) {
+    await call({ token, name: Tool.ReviewRelationship, args: { edgeId, verdict: FactStatus.Accepted } });
   }
 }
 
 async function recordOrigins({ origins }: { origins: Origin[] }): Promise<void> {
   await withBrain({
     owner: primaryOwner(),
-    work: async (database) => {
+    work: async (database, _storage, _repositories, { edges }) => {
       const judgments = sqlChunkJudgmentRepository({ database });
       const originRepository = sqlEdgeOriginRepository();
       const operations = await Promise.all(
         origins.map(async (origin) => {
-          const edge = await database.first<{
-            sourceId: string;
-            fromEntityId: number;
-            toEntityId: number;
-            relation: RelationKind;
-            validFrom: string;
-          }>({
-            sql: 'SELECT source_id AS sourceId, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, valid_from AS validFrom FROM edges_unified WHERE id = ?',
-            params: [origin.edgeId],
-          });
+          const edge = await edges.edgeOf({ edgeId: origin.edgeId });
           if (edge === null) throw new Error(`Edge not found: ${origin.edgeId}`);
           await sqlUnitOfWork({ database }).commit({
             operations: [
@@ -245,12 +236,8 @@ describe('hiding edges of ignored chunk kinds', () => {
   it('gives every edge at least one origin, so no edge escapes the filter', async () => {
     const token = await ownerToken();
     await seedAcceptedRelationships({ token });
-    const orphans = await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT COUNT(*) AS count FROM edges_unified e WHERE NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.edge_id = e.id)',
-      params: [],
-    });
-    expect(Number(orphans[0]?.count)).toBe(0);
+    const orphans = await withBrainPorts({ owner: primaryOwner(), work: ({ edges }) => edges.edgesWithoutOrigin() });
+    expect(orphans).toBe(0);
   });
 
   it('hides an ignored edge from the person profile and shows it again when un-ignored', async () => {
