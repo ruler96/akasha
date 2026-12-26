@@ -24,9 +24,13 @@ function brainStorageOf({ storage }: { storage: DurableObjectStorage }): BrainSt
 export class DurableBrainStore extends DurableObject<Cloudflare.Env> implements BrainPort {
   private readonly brain: BrainCore;
 
-  constructor(state: DurableObjectState, env: Cloudflare.Env, { brainOf }: { brainOf: (input: { runtime: BrainRuntime }) => BrainCore }) {
+  constructor(
+    state: DurableObjectState,
+    env: Cloudflare.Env,
+    { brainOf, clock }: { brainOf: (input: { runtime: BrainRuntime }) => BrainCore; clock: Clock },
+  ) {
     super(state, env);
-    const applySchema = async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS });
+    const applySchema = async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS, clock });
     this.brain = brainOf({
       runtime: {
         storage: brainStorageOf({ storage: state.storage }),

@@ -1,11 +1,11 @@
 import { parseArgs } from 'node:util';
-import { ARGUMENT_LIST_SEPARATOR, DEFAULT_BENCHMARK_RUNS, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD, BenchmarkModel } from './constants';
+import { ARGUMENT_LIST_SEPARATOR, DEFAULT_BENCHMARK_RUNS, MODEL_SAFETY_MARGIN_USD, MODEL_SPEND_CAP_USD } from './constants';
 import type { BenchmarkArguments } from './types/benchmark-arguments.types';
 import type { ModelGatewayPort } from './model-gateway-port';
 
 type ModelOfProviderId = ModelGatewayPort['modelOfProviderId'];
 
-export function toModels({ value, modelOfProviderId }: { value: string; modelOfProviderId: ModelOfProviderId }): BenchmarkModel[] {
+export function toModels({ value, modelOfProviderId }: { value: string; modelOfProviderId: ModelOfProviderId }): string[] {
   return value.split(ARGUMENT_LIST_SEPARATOR).map((providerId) => {
     const found = modelOfProviderId(providerId);
     if (found === null) throw new Error(`Invalid model: ${providerId}`);

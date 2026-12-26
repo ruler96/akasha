@@ -1,4 +1,4 @@
-import { LOOPBACK_HOST, type BackoffPolicy, type TransferTimeoutPolicy } from '@akasha/core';
+import { LOOPBACK_HOST, mediaTransferPolicyOf, type BackoffPolicy, type TransferTimeoutPolicy } from '@akasha/core';
 export enum EnvironmentVariable {
   Url = 'AKASHA_URL',
   Token = 'AKASHA_TOKEN',
@@ -19,6 +19,8 @@ export const MEDIA_TRANSFER_TIMEOUT: TransferTimeoutPolicy = {
   baseMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
   floorBytesPerSecond: MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND,
 };
+
+export const MEDIA_TRANSFER_POLICY = mediaTransferPolicyOf({ transferTimeout: MEDIA_TRANSFER_TIMEOUT });
 
 export const SERVER_ERROR_MAX_RETRIES = 3;
 
