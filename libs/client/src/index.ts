@@ -6,7 +6,6 @@ export * from './adapters/oauth-client';
 export * from './retry-fetcher';
 export * from './adapters/request-signal';
 export * from './request-signal-port';
-export * from './provider-fetcher';
 export * from './adapters/provider-fetch';
 export { exportPageSchema, exportRecordSchema, recordsOfKind } from '@akasha/core';
 export type { ExportedPage, ExportedRecord, ExportedRecordOf } from '@akasha/core';

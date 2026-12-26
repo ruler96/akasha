@@ -51,6 +51,7 @@ export enum Rule {
   VendorVocabulary = 'vendor-vocabulary',
   LocalToolVocabulary = 'local-tool-vocabulary',
   AdapterDependency = 'adapter-dependency',
+  AdapterPackageBody = 'adapter-package-body',
   AdapterClassification = 'adapter-classification',
   AdapterContractImport = 'adapter-contract-import',
   AdapterCoreImport = 'adapter-core-import',
@@ -978,10 +979,14 @@ const DATABASE_STATEMENT_PATTERN =
   /^\s*(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET\s|DELETE\s+FROM\s|CREATE\s|ALTER\s|WITH\s)|\bIN\s*\(\s*SELECT\s/;
 const ADAPTER_SUBFOLDER_PATTERN = /(^|\/)adapters\//;
 
+function isInLibsAdapterPackage({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
+  return adapterDirectories.some((directory) => directory.startsWith(LIBS_PREFIX) && file.startsWith(`${directory}/`));
+}
+
 function isDatabaseAccessExempt({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
   if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX)) return true;
   if (ADAPTER_SUBFOLDER_PATTERN.test(file)) return true;
-  return adapterDirectories.some((directory) => directory.startsWith(LIBS_PREFIX) && file.startsWith(`${directory}/`));
+  return isInLibsAdapterPackage({ file, adapterDirectories });
 }
 
 function isInTypePosition({ node }: { node: ts.Node }): boolean {
@@ -2791,6 +2796,7 @@ export async function checkRepository({ root, fileSystem }: { root: string; file
         ...vendorVocabularyViolationsOf({ file, text }),
         ...localToolVocabularyViolationsOf({ file, text }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
+        ...adapterPackageBodyViolationsOf({ file, text, constantNames, adapterDirectories }),
         ...adapterClassificationViolationsOf({ file, text }),
         ...adapterContractImportViolationsOf({ file, text, constantNames }),
         ...adapterCoreImportViolationsOf({ file, text, constantNames }),
@@ -3227,6 +3233,17 @@ export function adapterCoreImportViolationsOf({
     .map((name) => ({ file, rule: Rule.AdapterCoreImport, detail: `${name}: ${ADAPTER_CORE_IMPORT_DETAIL}` }));
 }
 
+function disallowedAdapterSpecifiersOf({ file, text, constantNames }: { file: string; text: string; constantNames: string[] }): string[] {
+  return sourceOf({ file, text })
+    .statements.filter(ts.isImportDeclaration)
+    .filter((declaration) => isRuntimeImport({ declaration }))
+    .flatMap((declaration) =>
+      moduleTextOf({ node: declaration.moduleSpecifier }).filter(
+        (specifier) => !isAllowedAdapterDependency({ file, specifier, names: runtimeNamesOf({ declaration }), constantNames }),
+      ),
+    );
+}
+
 export function adapterContractImportViolationsOf({
   file,
   text,
@@ -3257,15 +3274,49 @@ export function adapterDependencyViolationsOf({
   constantNames: string[];
 }): Violation[] {
   if (!ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
-  return sourceOf({ file, text })
-    .statements.filter(ts.isImportDeclaration)
-    .filter((declaration) => isRuntimeImport({ declaration }))
-    .flatMap((declaration) =>
-      moduleTextOf({ node: declaration.moduleSpecifier }).filter(
-        (specifier) => !isAllowedAdapterDependency({ file, specifier, names: runtimeNamesOf({ declaration }), constantNames }),
-      ),
-    )
-    .map((specifier) => ({ file, rule: Rule.AdapterDependency, detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}` }));
+  return disallowedAdapterSpecifiersOf({ file, text, constantNames }).map((specifier) => ({
+    file,
+    rule: Rule.AdapterDependency,
+    detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}`,
+  }));
+}
+
+export function adapterPackageBodyViolationsOf({
+  file,
+  text,
+  constantNames,
+  adapterDirectories,
+}: {
+  file: string;
+  text: string;
+  constantNames: string[];
+  adapterDirectories: string[];
+}): Violation[] {
+  if (!isInLibsAdapterPackage({ file, adapterDirectories })) return [];
+  if (ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
+  return disallowedAdapterSpecifiersOf({ file, text, constantNames })
+    .filter((specifier) => !isSamePackageImport({ file, specifier, adapterDirectories }))
+    .map((specifier) => ({
+      file,
+      rule: Rule.AdapterPackageBody,
+      detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}`,
+    }));
+}
+
+function isSamePackageImport({
+  file,
+  specifier,
+  adapterDirectories,
+}: {
+  file: string;
+  specifier: string;
+  adapterDirectories: string[];
+}): boolean {
+  if (!specifier.startsWith('.')) return false;
+  const resolvedPath = posix.join(posix.dirname(file), specifier);
+  return adapterDirectories.some(
+    (directory) => directory.startsWith(LIBS_PREFIX) && file.startsWith(`${directory}/`) && resolvedPath.startsWith(`${directory}/`),
+  );
 }
 
 function compareText({ left, right }: { left: string; right: string }): number {

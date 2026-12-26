@@ -15,6 +15,7 @@ import {
   adapterContractImportViolationsOf,
   adapterCoreImportViolationsOf,
   adapterDependencyViolationsOf,
+  adapterPackageBodyViolationsOf,
   constantNamesOf,
   adapterPackageImportViolationsOf,
   cloudflareImportViolationsOf,
@@ -1428,6 +1429,35 @@ describe('no SQL in the core rule', () => {
   it('is limited to non-test core source', () => {
     expect(noSqlInCoreViolationsOf({ file: 'libs/core/src/planted.test.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
     expect(noSqlInCoreViolationsOf({ file: 'libs/store-sqlite/src/planted.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+  });
+});
+
+describe('a libs adapter package holds the adapter body rules in every source file', () => {
+  const ADAPTER_PACKAGES = ['libs/store-sqlite', 'apps/server'];
+  const bodyOf = ({ file, text }: { file: string; text: string }) =>
+    adapterPackageBodyViolationsOf({ file, text, constantNames: [], adapterDirectories: ADAPTER_PACKAGES });
+  const SAME_PACKAGE_IMPORT = "import { boxScopeConditionSql } from './box-scope-sql';";
+  const OTHER_PACKAGE_IMPORT = "import { retryOf } from '../../client/src/retry-fetcher';";
+
+  it('does not count an import between files of the same adapter package', () => {
+    expect(bodyOf({ file: 'libs/store-sqlite/src/planted.ts', text: SAME_PACKAGE_IMPORT })).toEqual([]);
+  });
+
+  it('flags a runtime import of code from another package outside src/adapters', () => {
+    expect(bodyOf({ file: 'libs/store-sqlite/src/planted.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([
+      expect.objectContaining({ file: 'libs/store-sqlite/src/planted.ts', rule: 'adapter-package-body' }),
+    ]);
+  });
+
+  it('allows type-only imports and constants, as in an adapter', () => {
+    expect(bodyOf({ file: 'libs/store-sqlite/src/planted.ts', text: "import type { Clock } from '../../client/src/ports';" })).toEqual([]);
+  });
+
+  it('is limited to libs adapter packages, non-test source outside the adapters folder', () => {
+    expect(bodyOf({ file: 'libs/core/src/planted.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([]);
+    expect(bodyOf({ file: 'apps/server/src/planted.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([]);
+    expect(bodyOf({ file: 'libs/store-sqlite/test/planted.test.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([]);
+    expect(bodyOf({ file: 'libs/store-sqlite/src/adapters/planted.ts', text: OTHER_PACKAGE_IMPORT })).toEqual([]);
   });
 });
 
