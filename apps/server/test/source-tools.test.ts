@@ -12,7 +12,7 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_NOT_FOUND_MESSAGE } from '../src/constants';
-import { queryBrain, withBrain } from './adapters/brain';
+import { queryBrain, withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, sourcesOf, toolContent, toolError, toolText, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { createOwner, primaryOwner } from './owners';
@@ -64,7 +64,7 @@ async function seedBoxes(): Promise<{ careerId: string; clientId: string }> {
     careerId: await remember({ token, slug: CAREER.slug, text: CAREER_TEXT }),
     clientId: await remember({ token, slug: CLIENT.slug, text: CLIENT_TEXT }),
   };
-  await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
+  await withBrainPorts({ owner: primaryOwner(), work: (ports) => embedEverySource({ ...ports, embedder: HASHING_EMBEDDER }) });
   return seeded;
 }
 
@@ -151,7 +151,7 @@ describe('read_source', () => {
 
   it('never reads the source of another owner by its id', async () => {
     const rival = await createOwner();
-    await withBrain({ owner: rival, work: (database) => seedBrain({ database }) });
+    await withBrainPorts({ owner: rival, work: seedBrain });
     const rivalToken = (await obtainToken({ owner: rival, role: AgentRole.Owner })).access_token;
     const rivalSourceId = (await seedBoxesFor({ token: rivalToken })).careerId;
     const response = await readAs({ role: AgentRole.Owner, sourceId: rivalSourceId });

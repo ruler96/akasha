@@ -1,8 +1,7 @@
 import { AgentRole, type GrantScope } from '@akasha/core';
-import { sqlUnifiedEntityRepository } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { resolveEntity } from '../src/entities';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { createOwner } from './owners';
 import { seedBrain } from './seed';
 
@@ -14,11 +13,11 @@ const UNKNOWN_NAME = 'Ninguem da Silva';
 describe('resolveEntity reads through the entity repository', () => {
   it('resolves a seeded entity by its alias and misses an unknown name', async () => {
     const owner = await createOwner();
-    const found = await withBrain({
+    const found = await withBrainPorts({
       owner,
-      work: async (database) => {
-        await seedBrain({ database });
-        const unifiedEntities = sqlUnifiedEntityRepository({ database });
+      work: async (ports) => {
+        await seedBrain(ports);
+        const unifiedEntities = ports.repositories.unifiedEntityRepository;
         return {
           alias: await resolveEntity({ unifiedEntities, grant: OWNER_SCOPE, name: SEEDED_ALIAS, scope: null }),
           unknown: await resolveEntity({ unifiedEntities, grant: OWNER_SCOPE, name: UNKNOWN_NAME, scope: null }),

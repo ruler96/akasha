@@ -12,22 +12,13 @@ import {
   SECURITY_UPDATE_FLAG,
   SecurityCommand,
 } from './auth-constants';
-import { completedOf } from '@akasha/media-preparer';
-import type { CommandRunner } from '@akasha/core';
+import { completedOf } from '@akasha/core';
+import type { CommandRunner, Keychain, StoredCredentials } from '@akasha/core';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
 
 const HEXADECIMAL_ENCODING = 'hex';
 const SUCCESS_STATUS = 0;
-
-export type StoredCredentials = { url: string; clientId: string; refreshToken: string };
-
-export type Keychain = {
-  isAvailable: boolean;
-  read: (target: { host: string }) => Promise<StoredCredentials | null>;
-  write: (target: { host: string; credentials: StoredCredentials }) => Promise<void>;
-  remove: (target: { host: string }) => Promise<void>;
-};
 
 const credentialsSchema = z.object({ url: z.string(), clientId: z.string(), refreshToken: z.string() });
 

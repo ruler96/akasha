@@ -1,4 +1,5 @@
 import { EnvironmentVariable, recordsOfKind, type Fetcher, type ExportedRecord } from '@akasha/client';
+import { cliOauthPortsOf } from './cli-wiring';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
@@ -20,14 +21,18 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Command, EXPORT_PAGE_LIMIT, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
 import { parseCommandLine, runExport } from './export-command';
-import type { Manifest } from './export-directory';
+
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from '../test/fakes/fake-server';
-import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
+import { ProgressUnit, SILENT_PROGRESS } from './progress';
 import { sessionFromEnvironment } from './session';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { createFakeBrainConnection } from '@akasha/core/test-support';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
+import type { Manifest } from './types/export-directory.types';
+import type { ProgressState } from './types/progress.types';
+
+const { oauthClient } = cliOauthPortsOf();
 
 type WriteTextRequest = Parameters<FileSystem['writeText']>[0];
 type ModeRequest = Parameters<FileSystem['setMode']>[0];
@@ -605,13 +610,19 @@ describe('command line and session', () => {
 
   it('takes the server address and token from the environment and refuses a missing one', () => {
     const environment = fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL, [EnvironmentVariable.Token]: TOKEN } });
-    expect(sessionFromEnvironment({ environment })).toEqual(SESSION);
-    expect(() => sessionFromEnvironment({ environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL } }) })).toThrow(
-      'AKASHA_TOKEN is not set',
-    );
-    expect(() => sessionFromEnvironment({ environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Token]: TOKEN } }) })).toThrow(
-      'AKASHA_URL is not set',
-    );
+    expect(sessionFromEnvironment({ environment, oauthClient })).toEqual(SESSION);
+    expect(() =>
+      sessionFromEnvironment({
+        environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Url]: SERVER_URL } }),
+        oauthClient,
+      }),
+    ).toThrow('AKASHA_TOKEN is not set');
+    expect(() =>
+      sessionFromEnvironment({
+        environment: fakeEnvironmentOf({ values: { [EnvironmentVariable.Token]: TOKEN } }),
+        oauthClient,
+      }),
+    ).toThrow('AKASHA_URL is not set');
   });
 });
 

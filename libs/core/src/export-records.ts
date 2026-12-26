@@ -1,6 +1,9 @@
+import type { ExportRepository } from './export-records-port';
+import type { ExportRecord, ExportCounts, ExportPage, ExportRow, ExportTextPart } from './types/export-records.types';
 import { z } from 'zod';
 import { AgentRole } from './contract';
-import type { GrantScope } from './boxes';
+import type { GrantScope } from './types/boxes.types';
+import type { ExportCursor, LongestText, Taken, JoinState } from './types/export-records.types';
 
 export enum ExportFormatKind {
   Format = 'format',
@@ -31,26 +34,6 @@ export enum ExportRecordKind {
   EntityMergeMove = 'entity_merge_move',
 }
 
-export type ExportRecord = { record: ExportRecordKind } & Record<string, unknown>;
-export type ExportCounts = Record<ExportRecordKind, number>;
-export type ExportPage = { records: ExportRecord[]; nextCursor: string | null; counts: ExportCounts | null };
-export type ExportRow = Record<string, unknown> & { position: number };
-export type ExportMarks = Record<ExportRecordKind, number>;
-type ExportCursor = { record: ExportRecordKind; position: number; marks: ExportMarks; textOffset: number };
-export type ExportRowsRequest = {
-  scope: GrantScope;
-  record: ExportRecordKind;
-  afterPosition: number;
-  throughPosition: number;
-  limit: number;
-};
-
-export type ExportRepository = {
-  marks({ scope }: { scope: GrantScope }): Promise<ExportMarks>;
-  counts({ scope, marks }: { scope: GrantScope; marks: ExportMarks }): Promise<ExportCounts>;
-  rows(request: ExportRowsRequest): Promise<ExportRow[]>;
-};
-
 export const EXPORT_ORDER = Object.values(ExportRecordKind);
 const FIRST_EXPORT_RECORD = ExportRecordKind.Box;
 const EXPORT_ROW_BATCH_SIZE = 50;
@@ -74,7 +57,7 @@ const legacyExportCursorWithoutTextPartSchema = exportCursorFieldsSchema.transfo
   textOffset: 0,
 }));
 export const textPartSchema = z.object({ field: z.string(), offset: exportMarkSchema, length: exportMarkSchema });
-export type ExportTextPart = z.infer<typeof textPartSchema>;
+
 const textEncoder = new TextEncoder();
 
 function assertOwner({ scope }: { scope: GrantScope }): void {
@@ -101,8 +84,6 @@ function recordOf({ record, row }: { record: ExportRecordKind; row: ExportRow })
 function wireBytesOf({ record }: { record: ExportRecord }): number {
   return textEncoder.encode(JSON.stringify(JSON.stringify(record))).length;
 }
-
-type LongestText = { field: string; text: string };
 
 function longestTextOf({ row }: { row: ExportRow }): LongestText | null {
   const texts = Object.entries(row)
@@ -133,7 +114,7 @@ function textPartRecordOf({
   return { ...whole, [field]: text, textPart: { field, offset, length: totalLength } };
 }
 
-export function largestFittingEnd({ low, high, fits }: { low: number; high: number; fits: (end: number) => boolean }): number {
+function largestFittingEnd({ low, high, fits }: { low: number; high: number; fits: (end: number) => boolean }): number {
   if (low >= high) return low;
   const middle = Math.ceil((low + high) / 2);
   if (fits(middle)) return largestFittingEnd({ low: middle, high, fits });
@@ -167,8 +148,6 @@ function fittingEndOf({
   const splitsSurrogatePair = end > offset && end < text.length && isHighSurrogate({ code: text.charCodeAt(end - 1) });
   return splitsSurrogatePair ? end - 1 : end;
 }
-
-type Taken = { records: ExportRecord[]; bytes: number; isCut: boolean; position: number; textOffset: number };
 
 function takeRowsOf({
   record,
@@ -341,9 +320,6 @@ function withoutTextPart({ record }: { record: ExportRecord }): ExportRecord {
   const { textPart, ...fields } = record;
   return fields;
 }
-
-type PendingRecord = { record: ExportRecord; field: string; length: number };
-type JoinState = { whole: ExportRecord[]; pending: PendingRecord | null };
 
 function withPart({
   state,

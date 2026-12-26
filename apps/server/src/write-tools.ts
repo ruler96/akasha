@@ -8,13 +8,14 @@ import {
   Sensitivity,
   targetOfEntity,
   Tool,
+  boxScopeOf,
 } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { MAX_RESULTS_LIMIT, MODEL_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH, URL_MAX_LENGTH } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { resolveEntity } from './entities';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { proposedRelationshipOf } from './intake';
@@ -31,7 +32,6 @@ type WriteToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
@@ -53,7 +53,7 @@ type WriteToolsContext = Pick<
 >;
 
 export function registerWriteTools({ server, context }: { server: ToolServer; context: WriteToolsContext }): void {
-  const { database, scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
+  const { scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -110,7 +110,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const records = await roleReadModel.pending({ scope, limit });
+      const records = await roleReadModel.pending({ boxScope: boxScopeOf({ scope }), limit });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,
@@ -136,7 +136,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ itemId, classification, model }) => {
-      const item = await roleReadModel.queueItem({ scope, sourceId: itemId });
+      const item = await roleReadModel.queueItem({ boxScope: boxScopeOf({ scope }), sourceId: itemId });
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
       const entities = await Promise.all(
         classification.facts.map((fact) =>

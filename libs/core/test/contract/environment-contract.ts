@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { Environment } from '../../src/environment';
+import type { Environment } from '../../src/environment-port';
 
 const PRESENT_NAME = 'AKASHA_CONTRACT_PRESENT';
 const ABSENT_NAME = 'AKASHA_CONTRACT_ABSENT';

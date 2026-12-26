@@ -1,3 +1,4 @@
+import type { ReplayItem, Replay } from './types/import-items.types';
 import { z } from 'zod';
 import {
   EXPORT_REFERENCE_PREFIX,
@@ -9,15 +10,18 @@ import {
   RESTORE_TEXT_PART_TOO_LARGE_MESSAGE,
 } from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
-import { ExportRecordKind, isHighSurrogate, largestFittingEnd, type ExportRecord, type ExportTextPart } from './export-records';
+import { ExportRecordKind, isHighSurrogate } from './export-records';
+import type { ExportRecord, ExportTextPart } from './types/export-records.types';
 import { CommitmentStatus, FactStatus } from './graph-enums';
-import { recordSha256Of, type RecordDigestPort } from './record-digest';
-import type { AnyRestoreRecord } from './restore-records';
+import { recordSha256Of } from './record-digest';
+import type { RecordDigestPort } from './record-digest-port';
+import type { AnyRestoreRecord } from './types/restore-records.types';
 import { restoreOrdered } from './restore-references';
+import type { LongestText } from './types/export-records.types';
 
 const nullableText = z.string().nullable();
 
-const boxRecordSchema = z.looseObject({
+export const boxRecordSchema = z.looseObject({
   id: z.number(),
   slug: z.string(),
   name: z.string(),
@@ -78,7 +82,7 @@ const commitmentRecordSchema = z.looseObject({
   status: z.enum(CommitmentStatus),
   sourceId: z.string(),
 });
-const sourceMediaRecordSchema = z.looseObject({ sourceId: z.string(), sha256: z.string(), mime: z.string(), size: z.number() });
+export const sourceMediaRecordSchema = z.looseObject({ sourceId: z.string(), sha256: z.string(), mime: z.string(), size: z.number() });
 
 export enum ImportOutcome {
   Created = 'created',
@@ -89,46 +93,6 @@ export enum ImportOutcome {
 }
 
 export const IMPORT_DUPLICATE_REASON = 'Same content is already registered in this box';
-
-type ReplayItem = {
-  externalReference: string;
-  originalDate: string;
-  box: string;
-  title: string;
-  text: string;
-  model: string;
-  sourceType: MediaType;
-  url?: string;
-  verify?: boolean;
-  people: { canonical: string; mention: string }[];
-  facts: {
-    subject: string;
-    predicate: string;
-    object: string;
-    validFrom: string;
-    validTo?: string;
-    confidence: number;
-    status: FactStatus;
-  }[];
-  dates: { iso: string; what: string }[];
-  commitments: { who: string; what: string; due: string; status: CommitmentStatus }[];
-  relationships: {
-    from: string;
-    relation: RelationKind;
-    to: string;
-    label?: string;
-    validFrom: string;
-    validTo?: string;
-    confidence: number;
-    evidence: string;
-    status: FactStatus;
-  }[];
-  media: string[];
-};
-
-export type ReplayBox = z.infer<typeof boxRecordSchema>;
-type ReplayMedia = z.infer<typeof sourceMediaRecordSchema>;
-export type Replay = { boxes: ReplayBox[]; items: ReplayItem[]; media: ReplayMedia[] };
 
 function recordsOf<Schema extends z.ZodType>({
   records,
@@ -282,8 +246,6 @@ export async function restoreBatchesOf<Item extends AnyRestoreRecord>({
   );
   return batchesOf({ items: partsOfRecords.flat(), maxItems: maxRecords });
 }
-
-type LongestText = { field: string; text: string };
 
 function longestTextOf<Item extends AnyRestoreRecord>({ record }: { record: Item }): LongestText | null {
   const texts = Object.entries(record).flatMap(([field, value]) =>

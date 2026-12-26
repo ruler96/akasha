@@ -1,6 +1,7 @@
 import { describe } from 'vitest';
 import { runGraphRepositoryContract, type GraphInspector, type GraphSeed } from './contract/graph-repository-contract';
-import { emptyMemoryGraphState, memoryGraphRepository, type MemoryGraphState } from '../src/memory-graph-repository';
+import { emptyMemoryGraphState, memoryGraphRepository } from '../src/memory-graph-repository';
+import type { MemoryGraphState } from '../src/types/memory-graph-repository.types';
 import { memoryUnitOfWork } from '../src/unit-of-work';
 import { EnrichmentStatus, MergeOrigin, ReviewOrigin } from '../src/graph-enums';
 

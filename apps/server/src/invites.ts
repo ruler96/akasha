@@ -1,9 +1,18 @@
-import { outputTextOf, OutputTextKey, RE_ENROLL_USER_NAME, userLocaleOf, type Clock, type Random } from '@akasha/core';
+import {
+  newOwnerSettingsOf,
+  OVERWRITABLE_LOCALE_SOURCES,
+  outputTextOf,
+  OutputTextKey,
+  RE_ENROLL_USER_NAME,
+  userLocaleOf,
+  type Clock,
+  type Random,
+} from '@akasha/core';
 import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RESOURCE_ROUTE } from './constants';
-import { type InviteRecord } from './directory';
+import { type InviteRecord } from './types/directory.types';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
 import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
@@ -12,8 +21,8 @@ import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
-import type { ServerPorts } from './server-ports';
-import type { ServerStores } from './server-stores';
+import { type ServerPorts } from './types/server-ports.types';
+import { type ServerStores } from './types/server-stores.types';
 
 enum InviteStep {
   Options = 'options',
@@ -151,6 +160,8 @@ async function respondWithVerification({ request, ports, stores, invite, clock, 
       displayName: record.displayName,
       passkey,
       userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
+      newOwnerSettings: newOwnerSettingsOf(),
       at: instantOf({ clock }),
     })
     .catch(() => false);

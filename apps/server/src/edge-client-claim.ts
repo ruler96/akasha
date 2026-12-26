@@ -13,23 +13,11 @@ import {
   type SubmissionWindow,
   type VerificationLanguage,
 } from '@akasha/core';
-import { isJobTextCurrentOf, type ChunkEdgeSourceReader } from './chunk-edge-runner';
+import { isJobTextCurrentOf } from './chunk-edge-runner';
+import { type ChunkEdgeSourceReader } from './types/chunk-edge-runner.types';
 import { EDGE_SOURCE_MISSING_ERROR } from './constants';
 import { sha256Hex } from './sha256-hex';
-
-export type ClaimedEdgeWindow = { index: number; text: string };
-
-export type ClaimedEdgeJob = {
-  jobId: number;
-  leaseId: string;
-  sourceId: string;
-  language: VerificationLanguage;
-  ignoredKinds: ChunkKind[];
-  windowCount: number;
-  instructions: string;
-};
-
-export type ClientEdgePromptOf = ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => string;
+import type { ClaimedEdgeJob, ClientEdgePromptOf } from './types/edge-client-claim.types';
 
 export async function submissionWindowsOf({ text }: { text: string }): Promise<SubmissionWindow[]> {
   const windows = textWindowsOf({ text: redactedTextOf({ text }) });

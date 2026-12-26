@@ -17,19 +17,20 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
   type SourceVectorCache,
-  type SqlDatabase,
   type ChunkKind,
   type Sensitivity,
   type UserLocale,
   ownerLanguageOf,
   type VerificationLanguage,
   type RelationshipReview,
+  boxScopeOf,
 } from '@akasha/core';
-import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
-import type { VerificationFlight } from './context';
-import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
+import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './types/capabilities.types';
+import { type VerificationFlight } from './types/context.types';
+import { type BrainDependencies, type MediaAlarmDependencies } from './types/brain-dependencies.types';
 import { edgeWriterOf } from './edge-entity-writer';
-import { runChunkEdgeSlice, type EdgeWriter } from './chunk-edge-runner';
+import { runChunkEdgeSlice } from './chunk-edge-runner';
+import { type EdgeWriter } from './types/chunk-edge-runner.types';
 import { edgeSourceReaderOf } from './edge-source-reader';
 import { sha256Hex } from './sha256-hex';
 import {
@@ -47,30 +48,14 @@ import {
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { mediaVerifierOf } from './media-verifier';
-import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
+import { readMediaOf, runExtractionSlice } from './media-extraction-runner';
+import { type MediaVerifier } from './types/media-extraction-runner.types';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
 import { registerToolsOf } from './tools-server';
 import { instantOf } from './time';
-
-export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
-
-type BrainStorage = {
-  getCurrentBookmark(): Promise<string>;
-  onNextSessionRestoreBookmark(bookmark: string): Promise<unknown>;
-  deleteAlarm(): Promise<void>;
-  deleteAll(): Promise<void>;
-  get<Value>(key: string): Promise<Value | undefined>;
-  put<Value>(key: string, value: Value): Promise<void>;
-  setAlarm(scheduledTimeMilliseconds: number): Promise<void>;
-};
-
-export type BrainRuntime = {
-  storage: BrainStorage;
-  abort(reason: string): void;
-  applySchema(): Promise<void>;
-};
+import type { BrainGrant, BrainRuntime } from './types/brain-core.types';
 
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
   return wakes.reduce<string | null>((earliest, wake) => {
@@ -96,39 +81,19 @@ function nextAlarmWakeOf({
   return earliestWakeOf({ wakes: [extractionWake, retryWake] });
 }
 
-export type BrainPort = Pick<
-  BrainCore,
-  | 'reachableSlugs'
-  | 'bookmark'
-  | 'armRestore'
-  | 'restart'
-  | 'deleteAll'
-  | 'countSources'
-  | 'mediaSha256s'
-  | 'registerMedia'
-  | 'scheduleMediaExtraction'
-  | 'runMediaExtractionSlice'
-  | 'runEdgeExtractionSlice'
-  | 'scheduleSourceVectors'
-  | 'alarm'
-  | 'serveMcp'
->;
-
 export class BrainCore {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
   private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
   private readonly runtime: BrainRuntime;
-  private readonly database: SqlDatabase;
   private readonly dependencies: BrainDependencies;
 
-  constructor({ runtime, database, dependencies }: { runtime: BrainRuntime; database: SqlDatabase; dependencies: BrainDependencies }) {
+  constructor({ runtime, dependencies }: { runtime: BrainRuntime; dependencies: BrainDependencies }) {
     this.runtime = runtime;
-    this.database = database;
     this.dependencies = dependencies;
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
-    const boxes = await this.dependencies.boxRepository.visibleBoxes({ scope: { role, allowedBoxes: slugs } });
+    const boxes = await this.dependencies.boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope: { role, allowedBoxes: slugs } }) });
     return boxes.map((box) => box.slug);
   }
 
@@ -376,7 +341,6 @@ export class BrainCore {
             clientEdgePromptOf: this.dependencies.clientEdgePromptOf,
             storeOwnerIgnoredChunkKinds: this.dependencies.storeOwnerIgnoredChunkKinds,
             clientId: grant.clientId,
-            database: this.database,
             boxRepository: this.dependencies.boxRepository,
             intakeRepository: this.dependencies.intakeRepository,
             edgeJobs: this.dependencies.edgeJobRepository,

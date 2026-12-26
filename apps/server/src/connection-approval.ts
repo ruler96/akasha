@@ -10,20 +10,22 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import type { ApprovalRecord } from './connection-selection';
+import { type ApprovalRecord } from './types/connection-selection.types';
 import { APPROVAL_ROUTE_PREFIX } from './constants';
 
 import { requestLocaleOf } from './request-locale';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
-import { grantIdentityOf, type GrantIdentity } from './grants';
+import { grantIdentityOf } from './grants';
+import { type GrantIdentity } from './types/grants.types';
 import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
 import { authenticationResponseSchema } from './passkey-schemas';
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
-import type { ServerPorts } from './server-ports';
-import type { ServerStores } from './server-stores';
+import { type ServerPorts } from './types/server-ports.types';
+import { type ServerStores } from './types/server-stores.types';
+import type { ApprovalContext } from './types/connection-approval.types';
 
 enum ApprovalStep {
   Options = 'options',
@@ -39,15 +41,6 @@ const FORBIDDEN_TEXT = 'Forbidden';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const VERIFY_BODY_SCHEMA = z.object({ response: authenticationResponseSchema });
-
-type ApprovalContext = {
-  request: Request;
-  ports: ServerPorts;
-  oauth: OAuthProviderPort;
-  approval: ApprovalRecord;
-  clock: Clock;
-  random: Random;
-};
 
 function invalidApprovalJson(): Response {
   return jsonResponse({ body: INVALID_APPROVAL_BODY, status: HttpStatus.NotFound });

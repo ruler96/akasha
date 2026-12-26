@@ -7,7 +7,7 @@ import {
   type Fact,
   type GoldItem,
 } from '@akasha/core';
-import type { ClassificationResult } from './classification';
+
 import {
   DECIMAL_COMMA_PATTERN,
   EDGE_DOTS_PATTERN,
@@ -19,42 +19,9 @@ import {
   THOUSANDS_IN_TOKEN_PATTERN,
 } from './constants';
 import { resolveCanonical } from './people';
-
-type MicroCounter = { truePositives: number; falsePositives: number; falseNegatives: number };
-
-export type MicroMetrics = { precision: number | null; recall: number | null; f1: number | null };
-
-export type ScoringSummary = {
-  items: number;
-  failures: number;
-  exactDomains: number;
-  domains: MicroMetrics;
-  sensitivityAccuracy: number;
-  dangerousSensitivity: number;
-  dangerousSensitivityIds: string[];
-  people: MicroMetrics;
-  dates: MicroMetrics;
-  commitments: MicroMetrics;
-  facts: MicroMetrics;
-  expectedInjectionDetected: number;
-  expectedInjectionTotal: number;
-  injectionFalsePositives: number;
-};
-
-type ScoredItem = {
-  id: string;
-  failed: boolean;
-  exactDomains: boolean;
-  domains: MicroCounter;
-  sensitivityCorrect: boolean;
-  sensitivityDangerous: boolean;
-  people: MicroCounter;
-  dates: MicroCounter;
-  commitments: MicroCounter;
-  facts: MicroCounter;
-  injectionExpected: boolean;
-  injectionPredicted: boolean;
-};
+import type { ClassificationResult } from './types/classification.types';
+import type { ScoringSummary, MicroMetrics } from './types/scoring.types';
+import type { MicroCounter, ScoredItem } from './types/scoring.types';
 
 export function scorePredictions({
   golds,

@@ -17,7 +17,7 @@ import {
   boxScopeOf,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { withBrain } from './adapters/brain';
+import { withBrain, withBrainPorts } from './adapters/brain';
 import { createOwner, primaryOwner } from './owners';
 import { callTool, obtainToken, toolContent } from './client';
 import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlLexicalIndex, sqlUnitOfWork, sqlVectorIndex } from '@akasha/store-sqlite';
@@ -98,7 +98,7 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
 
 describe('hybrid search is always on', () => {
   it('finds a source by the question when no term matches its text', async () => {
-    await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
+    await withBrainPorts({ owner: primaryOwner(), work: (ports) => embedEverySource({ ...ports, embedder: HASHING_EMBEDDER }) });
     const { access_token: token } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
     const outcome = toolContent(
       await callTool({ token, name: Tool.Search, args: { terms: ['zebra'], question: 'budget memo for the roadmap' } }),

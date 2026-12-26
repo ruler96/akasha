@@ -1,10 +1,26 @@
 import { createHash } from 'node:crypto';
 import { testEnvironment, testWorker } from './adapters/test-worker';
-import { AgentRole, ExportRecordKind, MEDIA_MAX_BYTES, MediaType, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  ExportRecordKind,
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_FORBIDDEN_STATUS_CODE,
+  HTTP_LENGTH_REQUIRED_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_OK_STATUS_CODE,
+  HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE,
+  HTTP_SERVICE_UNAVAILABLE_STATUS_CODE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  HTTP_UNPROCESSABLE_STATUS_CODE,
+  MEDIA_MAX_BYTES,
+  MediaType,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE } from '../src/constants';
 import { mediaKeyOf } from '../src/media-key';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
+import { BrainTable } from './enums';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 
@@ -13,15 +29,15 @@ type Exported = { records: ({ record: ExportRecordKind } & Record<string, unknow
 const BYTES = new TextEncoder().encode('fake image bytes of a whiteboard');
 const PNG = 'image/png';
 const STATUS = {
-  ok: 200,
-  badRequest: 400,
-  unauthorized: 401,
-  forbidden: 403,
-  notFound: 404,
-  lengthRequired: 411,
-  tooLarge: 413,
-  mismatch: 422,
-  unavailable: 503,
+  ok: HTTP_OK_STATUS_CODE,
+  badRequest: HTTP_BAD_REQUEST_STATUS_CODE,
+  unauthorized: HTTP_UNAUTHORIZED_STATUS_CODE,
+  forbidden: HTTP_FORBIDDEN_STATUS_CODE,
+  notFound: HTTP_NOT_FOUND_STATUS_CODE,
+  lengthRequired: HTTP_LENGTH_REQUIRED_STATUS_CODE,
+  tooLarge: HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE,
+  mismatch: HTTP_UNPROCESSABLE_STATUS_CODE,
+  unavailable: HTTP_SERVICE_UNAVAILABLE_STATUS_CODE,
 };
 
 function shaOf({ bytes }: { bytes: Uint8Array }): string {
@@ -71,7 +87,7 @@ describe('media in R2', () => {
     expect(stored.status).toBe(STATUS.ok);
     expect(await stored.json()).toEqual({ sha256, size: BYTES.length });
     expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256 }))).not.toBeNull();
-    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT sha256, mime, size FROM media', params: [] })).toEqual([
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ media }) => media.mediaRows() })).toEqual([
       { sha256, mime: PNG, size: BYTES.length },
     ]);
     const served = await get({ token, sha256 });
@@ -90,7 +106,7 @@ describe('media in R2', () => {
     const refused = await put({ token, sha256: wrong, bytes: BYTES });
     expect(refused.status).toBe(STATUS.mismatch);
     expect(await testEnvironment.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: wrong }))).toBeNull();
-    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM media', params: [] })).toEqual([{ total: 0 }]);
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ tables }) => tables.countRows({ table: BrainTable.Media }) })).toBe(0);
     expect((await get({ token, sha256: wrong })).status).toBe(STATUS.notFound);
   });
 
@@ -193,7 +209,7 @@ describe('media in R2', () => {
     });
     expect(toolError(response)).toBeNull();
     expect((toolContent(response) as { counts: { created: number } }).counts.created).toBe(1);
-    const [link] = await queryBrain({ owner, sql: 'SELECT source_id AS sourceId, sha256 FROM source_media', params: [] });
+    const [link] = await withBrainPorts({ owner, work: ({ media }) => media.sourceMediaRows() });
     expect(link).toMatchObject({ sha256 });
     const exported = toolContent(await callTool({ token, name: Tool.ExportRecords, args: { limit: 200 } })) as Exported;
     expect(exported.records.filter((record) => record.record === ExportRecordKind.SourceMedia)).toEqual([
@@ -228,6 +244,8 @@ describe('media in R2', () => {
     });
     expect(toolError(response)).toBeNull();
     expect((toolContent(response) as { counts: { created: number } }).counts.created).toBe(1);
-    expect(await queryBrain({ owner, sql: 'SELECT sha256 FROM source_media', params: [] })).toEqual([{ sha256 }]);
+    expect((await withBrainPorts({ owner, work: ({ media }) => media.sourceMediaRows() })).map((row) => ({ sha256: row.sha256 }))).toEqual([
+      { sha256 },
+    ]);
   });
 });

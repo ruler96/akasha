@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LOCALE } from '@akasha/core';
-import { importReportLines, type ImportReport } from './import-command';
+import { importReportLines } from './import-command';
 import { moveReportLines } from './move-command';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
+import type { ImportReport } from './types/import-command.types';
 
 const LOCAL_PATH = '/Users/someone/Documents/Family/divorce-letter.pdf';
 const SHORT_NAME = 'divorce-letter.pdf';

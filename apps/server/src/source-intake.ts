@@ -18,26 +18,20 @@ import {
   type Sensitivity,
   type Tool,
   type WriteOperation,
+  boxScopeOf,
 } from '@akasha/core';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
-import type { RoleContext } from './context';
-import { classificationOperations, type ClassificationOutcome, type ReviewedClassification } from './intake';
+import { type RoleContext } from './types/context.types';
+import { classificationOperations } from './intake';
+import { type ClassificationOutcome, type ReviewedClassification } from './types/intake.types';
 import { instantOf } from './time';
+import type { Provenance, IntakeOutcome, BoxChoice, IngestSourceContext } from './types/source-intake.types';
 
 export enum IntakeStatus {
   Rejected = 'rejected',
   Duplicate = 'duplicate',
   Created = 'created',
 }
-
-export type Provenance = { originalDate: string; externalReference: string; supersedes: string | null; media: string[] };
-
-export type IntakeOutcome =
-  | { status: IntakeStatus.Rejected; message: string; suggestedBox: string | null }
-  | { status: IntakeStatus.Duplicate; sourceId: string }
-  | { status: IntakeStatus.Created; sourceId: string; sensitivity: Sensitivity; injectionSuspected: boolean; divergences: string[] };
-
-export type BoxChoice = { box: BoxRecord; message: null } | { box: null; message: string };
 
 const ARCHIVED_BOX_MESSAGE = 'Box is archived';
 const NO_CLASSIFICATION: ClassificationOutcome = { operations: [], divergences: [] };
@@ -80,32 +74,6 @@ function fittingBoxMessage({ box, sensitivity, fitting }: { box: BoxRecord; sens
   return `${reason}; use box ${fitting.slug}`;
 }
 
-// NB ADR 0010: remember and import_sources share this one intake; Jev reads the text of any box, restricted included, when the caller asks.
-type IngestSourceContext = Pick<
-  RoleContext,
-  | 'auditLog'
-  | 'boxRepository'
-  | 'clock'
-  | 'database'
-  | 'edgeJobs'
-  | 'edgeJobIdentity'
-  | 'entityRepository'
-  | 'unifiedEntityRepository'
-  | 'graphRepository'
-  | 'edgeOriginRepository'
-  | 'intakeRepository'
-  | 'ownerEdgeCeiling'
-  | 'ownerLanguage'
-  | 'sourceVerifier'
-  | 'mediaJobRepository'
-  | 'random'
-  | 'scheduleMediaExtraction'
-  | 'scheduleSourceVectors'
-  | 'scope'
-  | 'unitOfWork'
-  | 'verificationRepository'
->;
-
 export async function ingestSource({
   context,
   tool,
@@ -136,7 +104,6 @@ export async function ingestSource({
   shouldVerify: boolean;
 }): Promise<IntakeOutcome> {
   const {
-    database,
     scope,
     boxRepository,
     auditLog,
@@ -154,7 +121,7 @@ export async function ingestSource({
   const isOpenBox = box.restricted === DATABASE_FALSE;
   const isRejectedByFloor = isRaisedAboveBox && isOpenBox;
   if (isRejectedByFloor) {
-    const boxes = await boxRepository.visibleBoxes({ scope });
+    const boxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
     const fitting = fittingBoxOf({ domain, sensitivity: assessment.sensitivity, boxes });
     return {
       status: IntakeStatus.Rejected,
