@@ -8,10 +8,9 @@ import {
   type SourceEligibility,
   type OpenCommitmentStatuses,
   type TimelineFactStatuses,
-  type SqlParameter,
   EntityRole,
-  type SqlStatement,
 } from '@akasha/core';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import { rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
 import { placeholders } from './graph-queries';
 import { sourceEligibilitySql } from './enrichment-eligibility-sql';

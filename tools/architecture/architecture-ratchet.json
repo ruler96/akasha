@@ -88,29 +88,5 @@
     "rule": "adapter-barrel-import",
     "owner": "T",
     "count": 1
-  },
-  {
-    "file": "libs/core/src/index.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 3
-  },
-  {
-    "file": "libs/core/src/sql-database.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 7
-  },
-  {
-    "file": "libs/core/src/sql-database.ts",
-    "rule": "type-file",
-    "owner": "R",
-    "count": 2
-  },
-  {
-    "file": "libs/core/src/types/sql-database.types.ts",
-    "rule": "database-access",
-    "owner": "R",
-    "count": 1
   }
 ]

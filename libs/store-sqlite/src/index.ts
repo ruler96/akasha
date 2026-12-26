@@ -36,3 +36,5 @@ export { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from './brain-sc
 export { CROSS_BOX_ORIGIN_NORMALIZATION_SQL } from './cross-box-origin-schema';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export { SERVER_SCHEMA_SQL } from './server-schema';
+export type { SqlDatabase } from './sql-database-port';
+export type { SqlParameter, SqlStatement } from './types/sql-database.types';

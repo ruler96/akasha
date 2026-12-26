@@ -1,12 +1,6 @@
-import {
-  HARNESS_COUNT_MISSING_MESSAGE,
-  type BoxCount,
-  type HarnessReadModel,
-  type ProposedCounts,
-  type RecentFact,
-  type SqlDatabase,
-} from '@akasha/core';
+import { HARNESS_COUNT_MISSING_MESSAGE, type BoxCount, type HarnessReadModel, type ProposedCounts, type RecentFact } from '@akasha/core';
 import { firstRowOf } from './first-row';
+import type { SqlDatabase } from './sql-database-port';
 import { boxCountsStatement, rolePendingCountStatement, roleProposedCountStatement, roleRecentFactsStatement } from './harness-statements';
 
 export function sqlHarnessReadModel({ database }: { database: SqlDatabase }): HarnessReadModel {
