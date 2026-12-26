@@ -1,11 +1,11 @@
 import { boxSlugSchema, AuditedTable, BOX_EXISTS_MESSAGE, Domain, Sensitivity, Tool, instantOf } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { BOX_DESCRIPTION_MAX_LENGTH, BOX_NAME_MAX_LENGTH } from './constants';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { boxView } from './box-tools';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 
 const BOX_CREATED_DETAIL = 'box created';

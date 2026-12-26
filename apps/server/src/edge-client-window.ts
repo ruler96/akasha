@@ -1,11 +1,9 @@
 import { SubmissionRefusal, SubmissionStatus, type Clock, type EdgeJobRepository, type OwnerEdgeCeiling, instantOf } from '@akasha/core';
 import { activeLeaseOf, leasedSourceOf, type EdgeClientRefusal } from './edge-client-lease';
-import { submissionWindowsOf, type ClaimedEdgeWindow } from './edge-client-claim';
-import type { ChunkEdgeSourceReader } from './chunk-edge-runner';
-
-export type EdgeClientWindowOutcome =
-  | { status: SubmissionStatus.Refused; refusal: EdgeClientRefusal | SubmissionRefusal }
-  | { status: SubmissionStatus.Accepted; window: ClaimedEdgeWindow };
+import { submissionWindowsOf } from './edge-client-claim';
+import { type ClaimedEdgeWindow } from './types/edge-client-claim.types';
+import { type ChunkEdgeSourceReader } from './types/chunk-edge-runner.types';
+import type { EdgeClientWindowOutcome } from './types/edge-client-window.types';
 
 export async function edgeJobWindowOf({
   jobId,

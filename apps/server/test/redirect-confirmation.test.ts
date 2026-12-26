@@ -1,4 +1,4 @@
-import { AgentRole } from '@akasha/core';
+import { AgentRole, HTTP_BAD_REQUEST_STATUS_CODE, HTTP_FORBIDDEN_STATUS_CODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { isTrustedRedirectUri } from '../src/redirect-confirmation';
 import {
@@ -14,8 +14,6 @@ import {
 } from './client';
 import { primaryOwner } from './owners';
 
-const STATUS_FORBIDDEN = 403;
-const STATUS_BAD_REQUEST = 400;
 const STRANGER_HOST = 'stranger.example';
 const STRANGER_REDIRECT = `https://${STRANGER_HOST}/callback`;
 const CLAUDE_CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -84,7 +82,7 @@ describe('a host alone is not trust', () => {
       expect(page).toContain('name="confirmedHost"');
       expect(page).toMatch(/<button type="submit" disabled>/);
       const refused = await postSignInOptions({ url, role: AgentRole.Mentor });
-      expect(refused.status).toBe(STATUS_FORBIDDEN);
+      expect(refused.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
       const confirmed = await signIn({ url, owner: primaryOwner(), role: AgentRole.Mentor, confirmedHost: new URL(redirectUri).hostname });
       expect(confirmed.status).toBe(200);
     },
@@ -94,7 +92,7 @@ describe('a host alone is not trust', () => {
 describe('user info in a redirect URI', () => {
   it('cannot even be registered, so it never reaches the trusted list', async () => {
     const registration = await postRegistration({ overrides: { redirect_uris: [CLAUDE_CALLBACK_WITH_USER_INFO] } });
-    expect(registration.status).toBe(STATUS_BAD_REQUEST);
+    expect(registration.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
   });
 });
 
@@ -112,8 +110,8 @@ describe('consent for a redirect URI that is not trusted', () => {
     const url = await strangerUrl();
     const missing = await postSignInOptions({ url, role: AgentRole.Mentor });
     const wrong = await postSignInOptions({ url, role: AgentRole.Mentor, confirmedHost: 'claude.ai' });
-    expect(missing.status).toBe(STATUS_FORBIDDEN);
-    expect(wrong.status).toBe(STATUS_FORBIDDEN);
+    expect(missing.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
+    expect(wrong.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
   });
 
   it('refuses the submission unless the typed host matches, even with a challenge issued for another request', async () => {
@@ -121,10 +119,10 @@ describe('consent for a redirect URI that is not trusted', () => {
     const owner = primaryOwner();
     const options = await requestSignInOptions({ url, role: AgentRole.Mentor, confirmedHost: STRANGER_HOST });
     const missing = await submitSignIn({ url, owner, role: AgentRole.Mentor, options, flaws: {} });
-    expect(missing.status).toBe(STATUS_FORBIDDEN);
+    expect(missing.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
     const again = await requestSignInOptions({ url, role: AgentRole.Mentor, confirmedHost: STRANGER_HOST });
     const wrong = await submitSignIn({ url, owner, role: AgentRole.Mentor, confirmedHost: 'claude.ai', options: again, flaws: {} });
-    expect(wrong.status).toBe(STATUS_FORBIDDEN);
+    expect(wrong.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
   });
 
   it('binds the typed host into the challenge', async () => {
@@ -132,7 +130,7 @@ describe('consent for a redirect URI that is not trusted', () => {
     const owner = primaryOwner();
     const options = await requestSignInOptions({ url, role: AgentRole.Mentor, confirmedHost: STRANGER_HOST });
     const padded = await submitSignIn({ url, owner, role: AgentRole.Mentor, confirmedHost: ` ${STRANGER_HOST}`, options, flaws: {} });
-    expect(padded.status).toBe(STATUS_FORBIDDEN);
+    expect(padded.status).toBe(HTTP_FORBIDDEN_STATUS_CODE);
   });
 
   it('signs in when the typed host matches', async () => {

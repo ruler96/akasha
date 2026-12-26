@@ -20,17 +20,8 @@ import {
 } from '@akasha/core';
 import { unjudgedEdgeOperationsOf } from './edge-origin-operations';
 import { attachEntityNameOperation, ensureEntities, nameDecisionOf, targetOfName, visibleNamesOf } from './entities';
-import type { IntakeClassification } from './schemas';
-
-export type ClassificationOutcome = { operations: WriteOperation[]; divergences: Divergence[] };
-
-type Relationship = NonNullable<IntakeClassification['relationships']>[number] & { status?: FactStatus };
-
-export type ReviewedClassification = Omit<IntakeClassification, 'facts' | 'commitments' | 'relationships'> & {
-  facts: (IntakeClassification['facts'][number] & { validTo?: string; status?: FactStatus })[];
-  commitments: (IntakeClassification['commitments'][number] & { status?: CommitmentStatus })[];
-  relationships?: Relationship[];
-};
+import { type IntakeClassification } from './types/schemas.types';
+import type { ClassificationOutcome, Relationship, ReviewedClassification, EndpointOutcome } from './types/intake.types';
 
 export function proposedRelationshipOf({ relationship }: { relationship: Relationship }): ProposedRelationship {
   return {
@@ -42,8 +33,6 @@ export function proposedRelationshipOf({ relationship }: { relationship: Relatio
     evidence: relationship.evidence,
   };
 }
-
-type EndpointOutcome = { target: EntityTarget; operations: WriteOperation[] };
 
 async function endpointOf({
   unifiedEntities,

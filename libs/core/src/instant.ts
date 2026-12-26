@@ -1,4 +1,4 @@
-import type { Clock } from './clock';
+import type { Clock } from './clock-port';
 
 export function instantOf({ clock }: { clock: Clock }): string {
   return new Date(clock.now()).toISOString();

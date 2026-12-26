@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { Command } from './constants';
 import { CommandFailure } from './command-failure';
 import { OutputTextKey } from '@akasha/core';
+import type { WatchArguments } from './types/watch-command.types';
 
 export enum WatchAction {
   Add = 'add',
@@ -10,12 +11,6 @@ export enum WatchAction {
   Status = 'status',
   Install = 'install',
 }
-
-export type WatchArguments =
-  | { action: WatchAction.Add; folder: string; box: string }
-  | { action: WatchAction.Run; once: boolean }
-  | { action: WatchAction.Status }
-  | { action: WatchAction.Install };
 
 export function parseWatchCommandLine({ argv }: { argv: string[] }): WatchArguments {
   const [command, action, ...rest] = argv;

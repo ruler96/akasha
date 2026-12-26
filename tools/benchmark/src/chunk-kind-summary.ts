@@ -8,36 +8,14 @@ import {
   precisionRecallOf,
   regexBaselineVerdictOf,
   sampleStageOutcomeOf,
-  type InjectionAlarm,
-  type ConfusionMatrix,
-  type KindScore,
 } from './chunk-kind-metrics';
+
+import type { ChunkPrediction, ChunkKindCorpusRow, SampleStageSummary, ChunkKindSummary } from './types/chunk-kind-summary.types';
 
 const NO_CHUNKS = 0;
 const NO_COST = 0;
 const MEDIAN_QUANTILE = 0.5;
 const P90_QUANTILE = 0.9;
-
-export type ChunkKindCorpusRow = { id: string; sourceId: string; windowIndex: number; text: string; kind: ChunkKind };
-
-export type ChunkPrediction = { id: string; kind: ChunkKind | null; costUsd: number; latencyMs: number; failureReason: string | null };
-
-type SampleStageSummary = { sources: number; skippedByJudge: number; lostByJudge: number; skippedByKey: number; lostByKey: number };
-
-export type ChunkKindSummary = {
-  chunkCount: number;
-  failureCount: number;
-  accuracy: number;
-  kindScores: KindScore[];
-  confusion: ConfusionMatrix;
-  totalCostUsd: number;
-  costPerChunkUsd: number;
-  latencyMedianMs: number;
-  latencyP90Ms: number;
-  baselineCounts: Record<BaselineOutcome, number>;
-  injection: InjectionAlarm;
-  sampleStage: SampleStageSummary;
-};
 
 function quantileOf({ values, quantile }: { values: number[]; quantile: number }): number {
   if (values.length === NO_CHUNKS) return NO_COST;

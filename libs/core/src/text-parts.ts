@@ -1,3 +1,4 @@
+import type { TextPart, TextPartsTake } from './types/text-parts.types';
 import {
   CONTROL_CHARACTERS_PATTERN,
   HIGH_SURROGATE_PATTERN,
@@ -14,10 +15,6 @@ import {
   UTF8_TWO_BYTE_LEAD,
   UNICODE_REPLACEMENT_CHARACTER,
 } from './constants';
-
-export type TextPart = { part: string; rest: string };
-
-export type TextPartsTake = { parts: string[]; restLength: number };
 
 export function sliceTextOf({ text, length }: { text: string; length: number }): string {
   const head = text.slice(0, length);

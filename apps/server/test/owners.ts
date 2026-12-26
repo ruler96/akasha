@@ -10,7 +10,7 @@ import {
   instantOf,
 } from '@akasha/core';
 import { testEnvironment } from './adapters/test-worker';
-import { SoftwareAuthenticator } from './adapters/software-authenticator';
+import { SoftwareAuthenticator } from '@akasha/software-authenticator';
 
 export type TestOwner = { ownerId: string; authenticator: SoftwareAuthenticator };
 

@@ -16,9 +16,9 @@ import {
   TEXT_MAX_LENGTH,
   WriteDisposition,
   type FileSystem,
+  MediaMime,
 } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MediaMime } from '@akasha/media-preparer';
 import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
 import { runExport } from './export-command';
 import {
@@ -38,17 +38,16 @@ import {
   prepareImport,
   runImport,
   statePathOf,
-  type ImportReport,
   importReportLines,
-  type VerifyCostEstimator,
 } from './import-command';
 import { DEFAULT_MEDIA_LIMITS } from './media-client';
 import { FloorPolicy } from './import-floor';
-import type { BoxDefinition } from './import-boxes';
+import type { BoxDefinition } from './types/import-boxes.types';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { SILENT_PROGRESS } from './progress';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
 import { SHA256_RECORD_DIGEST } from '../test/fakes/sha256-record-digest';
+import type { ImportReport, VerifyCostEstimator } from './types/import-command.types';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const FILE_PERMISSIONS = 0o600;
@@ -158,8 +157,6 @@ async function executeImport({
   const plan = await planImport({ estimateCostUsd: fakeEstimateCostUsd, preparation, statePath, dryRun: false, maxVerifyUsd, fileSystem });
   return runImport({
     lock: PASS_THROUGH_LOCK,
-    session: SESSION,
-    fetcher: server.fetcher,
     brain: server.brain,
     preparation,
     plan,
@@ -398,8 +395,6 @@ describe('akasha import --plan', () => {
     const run = async (): Promise<ImportReport> =>
       runImport({
         lock: PASS_THROUGH_LOCK,
-        session: SESSION,
-        fetcher: server.fetcher,
         brain: server.brain,
         preparation,
         plan: await planImport({
@@ -461,8 +456,6 @@ describe('akasha import --from-export', () => {
     const directory = join(workspace, 'brain');
     const media = withMedia ? { [MEDIA_SHA]: MEDIA_BYTES.toString() } : {};
     await runExport({
-      session: SESSION,
-      fetcher: createFakeServer({ records: REPLAYABLE_RECORDS, media }).fetcher,
       brain: createFakeServer({ records: REPLAYABLE_RECORDS, media }).brain,
       directory,
       force: false,
@@ -485,8 +478,6 @@ describe('akasha import --from-export', () => {
     const altered = createFakeServer({ records: REPLAYABLE_RECORDS, media: { [MEDIA_SHA]: 'someone else' } });
     await expect(
       runExport({
-        session: SESSION,
-        fetcher: altered.fetcher,
         brain: altered.brain,
         directory: join(workspace, 'brain'),
         force: false,

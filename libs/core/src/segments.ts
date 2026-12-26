@@ -1,6 +1,5 @@
+import type { Excerpt } from './types/segments.types';
 const IGNORED_LINE_PATTERN = /^WEBVTT$|-->/;
-
-export type Excerpt = { quote: string; spanStart: number; spanEnd: number };
 
 export function queuedTextOf({ excerpts }: { excerpts: Excerpt[] }): string {
   return excerpts.map(({ quote }) => quote).join('\n');

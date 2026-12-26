@@ -65,13 +65,12 @@ import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
 import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
-import { brainRouterOf, preparationRequesterOf } from './adapters/object-stubs-adapter';
-import { containerPreparationPort } from './adapters/media-preparation-adapter';
+import { brainRouterOf } from './adapters/object-stubs-adapter';
+import { mediaPreparationPortOf } from './adapters/media-preparation-adapter';
 import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';
-import type { ServerPorts } from './server-ports';
+import { type ServerPorts } from './types/server-ports.types';
 import { systemStopwatch } from './adapters/stopwatch-adapter';
-import type { MediaPreparationPort } from './media-preparation-port';
 import { systemSourceVerifierOf, verifierSpendProviderOf } from './adapters/source-verifier-adapter';
 import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
 import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter';
@@ -86,14 +85,15 @@ import { DirectoryUnavailableError } from './directory';
 import { DurableBrainStore } from './adapters/durable-brain-store';
 export { DurableBrainStore } from './adapters/durable-brain-store';
 import { BrainCore } from './brain-core';
-import type { BrainDependencies } from './brain-dependencies';
+import { type BrainDependencies } from './types/brain-dependencies.types';
 import { createDurableDatabase } from './adapters/durable-sql-database';
 import { HttpStatus } from './enums';
 import { DurableMediaPreparationContainer } from './adapters/durable-media-preparation-container';
-import { MediaPreparationCore, type MediaPreparationCoreInput } from './media-preparation-core';
+import { MediaPreparationCore } from './media-preparation-core';
+import { type MediaPreparationCoreInput } from './types/media-preparation-core.types';
 import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
-import { textResponse, withHardenedHeaders } from './responses';
+import { unavailableResponseOf, withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
@@ -108,14 +108,6 @@ import {
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { embedderOf } from './adapters/embedder-adapter';
 export { edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
-
-const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
-
-export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPreparationPort | null {
-  const namespace = env.MEDIA_PREPARER;
-  if (namespace === undefined) return null;
-  return containerPreparationPort({ requester: preparationRequesterOf({ namespace }) });
-}
 
 export function serverPortsOf({ env }: { env: Cloudflare.Env }): ServerPorts {
   const configuration = serverEnvironmentOf({ env }).configuration();
@@ -227,7 +219,7 @@ export function brainDependenciesOf({
         ownerLanguage: storedOwnerLanguageOf({ storage, languageOf: ownerLanguageOf }),
         visionPrompt: MEDIA_VISION_PROMPT,
       }),
-      port: preparationPortOf({ env }),
+      port: mediaPreparationPortOf({ namespace: env.MEDIA_PREPARER }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeJobIdentity: edgeExtractionIdentityOf(),
@@ -278,13 +270,7 @@ export default {
       random: systemRandom(),
       timingSafeComparer: systemTimingSafeComparer(),
       oauthServerOf: (input) => oauthServerOf({ env, ...input }),
-    }).catch((error: unknown) => {
-      if (error instanceof DirectoryUnavailableError)
-        return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
-      if (error instanceof RateLimiterUnavailableError)
-        return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
-      throw error;
-    });
+    }).catch((error: unknown) => unavailableResponseOf({ error }));
     return withHardenedHeaders({ response });
   },
 };

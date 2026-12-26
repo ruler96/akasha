@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEMORY_PROTOCOL } from './memory-protocol.prompt';
+import { MEMORY_PROTOCOL } from './prompts/memory-protocol.prompt';
 import { OutputFallbackReason, OutputTextKey, outputTemplateOf, outputTextOf } from './output-text';
 
 const ENGLISH_LOCALE = 'en-US';

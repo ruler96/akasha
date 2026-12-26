@@ -10,25 +10,11 @@ import {
   HANDOFF_LIFETIME_DAYS,
   MILLISECONDS_PER_DAY,
   type Clock,
+  boxScopeOf,
   instantBefore,
 } from '@akasha/core';
 import { HANDOFF_AGE_UNIT } from './constants';
-
-export type HandoffView = {
-  id: number;
-  title: string;
-  goal: string;
-  currentState: string;
-  decisions: string[];
-  nextSteps: string[];
-  openQuestions: string[];
-  model: string;
-  targetHint: string | null;
-  boxSlug: string;
-  sensitivity: string;
-  injectionSuspected: boolean;
-  createdAt: string;
-};
+import type { HandoffView, HandoffSummaryView, HandoffBriefItem } from './types/handoffs.types';
 
 export function handoffTextOf({
   goal,
@@ -68,18 +54,6 @@ export function handoffViewOf({ record }: { record: HandoffRecord }): HandoffVie
   };
 }
 
-export type HandoffSummaryView = {
-  id: number;
-  title: string;
-  boxSlug: string;
-  model: string;
-  targetHint: string | null;
-  sensitivity: string;
-  injectionSuspected: boolean;
-  createdAt: string;
-  pickupCount: number;
-};
-
 export function handoffSummaryOf({ record }: { record: HandoffListRecord }): HandoffSummaryView {
   return {
     id: record.id,
@@ -103,7 +77,7 @@ export async function readableSourcesOf({
   scope: GrantScope;
   sourceIds: string[];
 }): Promise<ReadableSourceRow[]> {
-  const rows = await Promise.all(sourceIds.map((sourceId) => roleReadModel.readableSource({ scope, sourceId })));
+  const rows = await Promise.all(sourceIds.map((sourceId) => roleReadModel.readableSource({ boxScope: boxScopeOf({ scope }), sourceId })));
   return rows.filter((row): row is ReadableSourceRow => row !== null);
 }
 
@@ -112,8 +86,6 @@ export function handoffBriefLineOf({ newest, now }: { newest: HandoffBriefItem |
   const hoursAgo = Math.floor((Date.parse(now) - Date.parse(newest.createdAt)) / MILLISECONDS_PER_HOUR);
   return `open handoff from ${newest.model} ${hoursAgo} ${HANDOFF_AGE_UNIT}: ${newest.title}`;
 }
-
-export type HandoffBriefItem = { title: string; model: string; createdAt: string };
 
 export function handoffLiveSinceOf({ clock }: { clock: Clock }): string {
   return instantBefore({ clock, milliseconds: HANDOFF_LIFETIME_DAYS * MILLISECONDS_PER_DAY });

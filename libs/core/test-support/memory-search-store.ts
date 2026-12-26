@@ -13,7 +13,7 @@ import {
   type SearchRow,
   type SourceSummary,
 } from '../src';
-import type { SearchStore, SeedBox, SeedSource } from './search-store';
+import type { SearchStore, SeedBox, SeedSource } from './types/search-store.types';
 
 type MemoryBox = SeedBox & { id: number };
 

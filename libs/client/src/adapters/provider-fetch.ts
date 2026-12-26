@@ -1,8 +1,5 @@
 import {
   PROVIDER_FAILURE_LIMIT,
-  PROVIDER_RESPONSE_MAX_BYTES,
-  NOT_JSON_MESSAGE,
-  PROVIDER_OVERSIZED_MESSAGE,
   PROVIDER_TIMEOUT_MESSAGE,
   PROVIDER_UNAVAILABLE_MESSAGE,
   PROVIDER_UNREACHABLE_MESSAGE,
@@ -10,7 +7,8 @@ import {
 } from '../constants';
 import type { Fetcher, RetryAdapters, TimedRequestInit } from '@akasha/core';
 import { withRateLimitRetry } from './retry-fetcher';
-import { BoundedBodyStatus, readBoundedText } from '@akasha/core';
+import { parseJson } from '@akasha/core';
+import { bodyTextOf } from './answer-status';
 
 class ProviderTimeoutError extends Error {
   constructor({ cause }: { cause: unknown }) {
@@ -56,27 +54,6 @@ export function providerFetcherOf({ fetcher, ...adapters }: { fetcher: Fetcher }
 
 export function timedInit({ init, timeoutMilliseconds }: { init: RequestInit; timeoutMilliseconds: number }): TimedRequestInit {
   return { ...init, timeoutMilliseconds };
-}
-
-export function parseJson({ text }: { text: string }): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(NOT_JSON_MESSAGE);
-  }
-}
-
-export async function bodyTextOf({
-  response,
-  maxBytes = PROVIDER_RESPONSE_MAX_BYTES,
-}: {
-  response: Response;
-  maxBytes?: number;
-}): Promise<string> {
-  if (response.body === null) return '';
-  const body = await readBoundedText({ stream: response.body, maxBytes });
-  if (body.status === BoundedBodyStatus.Oversized) throw new Error(PROVIDER_OVERSIZED_MESSAGE);
-  return body.text;
 }
 
 export async function jsonOf({ response, maxBytes }: { response: Response; maxBytes?: number }): Promise<unknown> {

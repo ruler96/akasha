@@ -6,22 +6,14 @@ import { join } from 'node:path';
 import type { MediaPreparation, MediaTiler, PreparationInput } from '@akasha/media-preparer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from '../constants';
-import type { MediaServer } from '../media-server';
+import type { MediaServer } from '../media-server-port';
 import { mediaServerOf } from './media-service';
 
 const LOOPBACK_HOST = '127.0.0.1';
-
-async function freePort(): Promise<number> {
-  const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, LOOPBACK_HOST, resolve));
-  const { port } = probe.address() as AddressInfo;
-  await new Promise<void>((resolve, reject) => probe.close((error) => (error ? reject(error) : resolve())));
-  return port;
-}
+const EPHEMERAL_PORT = 0;
 
 async function startedOf({ mediaServer }: { mediaServer: MediaServer }): Promise<string> {
-  const port = await freePort();
-  await mediaServer.listen({ port });
+  const port = await mediaServer.listen({ port: EPHEMERAL_PORT });
   return `http://${LOOPBACK_HOST}:${port}`;
 }
 const ORIGINAL = 'original-bytes';
@@ -133,6 +125,22 @@ describe('media service', () => {
 
   it('is idle before any input', async () => {
     expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] });
+  });
+
+  it('listens on an ephemeral port and returns the port it bound', async () => {
+    const ephemeral = mediaServerOf({ preparer, tiler, workDirectory });
+    const port = await ephemeral.listen({ port: EPHEMERAL_PORT });
+    await ephemeral.close();
+    expect(port).toBeGreaterThan(0);
+  });
+
+  it('rejects listen when the port is already taken', async () => {
+    const occupier = createServer();
+    await new Promise<void>((resolve) => occupier.listen(0, resolve));
+    const taken = (occupier.address() as AddressInfo).port;
+    const clash = mediaServerOf({ preparer, tiler, workDirectory });
+    await expect(clash.listen({ port: taken })).rejects.toThrow();
+    await new Promise<void>((resolve, reject) => occupier.close((error) => (error ? reject(error) : resolve())));
   });
 
   it('appends parts in order and reports the received bytes', async () => {

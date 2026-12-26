@@ -1,6 +1,7 @@
-import type { FileRunner } from '../script-ports';
+import { type FileRunner } from '../types/script-ports.types';
 import { systemRandom } from '../../src/adapters/random-adapter';
-import type { Deadline, Environment, Pause, Random, Stopwatch } from '@akasha/core';
+import { systemPasskeyAuthenticator } from '@akasha/software-authenticator';
+import type { Deadline, Environment, Pause, PasskeyAuthenticatorFactory, Random, Stopwatch } from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -50,4 +51,8 @@ export function fileRunnerOf(): FileRunner {
 
 export function systemRandomOf(): Random {
   return systemRandom();
+}
+
+export function passkeyAuthenticatorFactoryOf(): PasskeyAuthenticatorFactory {
+  return { create: systemPasskeyAuthenticator };
 }

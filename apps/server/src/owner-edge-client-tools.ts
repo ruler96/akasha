@@ -1,9 +1,9 @@
 import { SubmissionStatus, Tool, judgedKindSchema, instantOf } from '@akasha/core';
-import type { ToolServer } from './tool-registrar';
+import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { EDGE_CLIENT_CLAIM_MAX_LIMIT } from './constants';
-import type { RoleContext } from './context';
+import { type RoleContext } from './types/context.types';
 import { claimEdgeJobsOf } from './edge-client-claim';
 import { edgeJobWindowOf } from './edge-client-window';
 import { submitEdgeJobOf } from './edge-client-submit';

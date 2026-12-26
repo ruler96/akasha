@@ -1,7 +1,7 @@
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
 import { LocaleSource, systemClock, userLocaleOf, instantOf } from '@akasha/core';
-import { type NewPasskey } from '../src/directory';
+import { type NewPasskey } from '../src/types/directory.types';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 import { directoryStoreOf } from './adapters/directory-store';
 

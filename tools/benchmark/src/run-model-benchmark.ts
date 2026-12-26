@@ -5,12 +5,13 @@ import { COST_DECIMALS, HAIKU_REFERENCE_NAME, JSON_INDENT, MODEL_SAFETY_MARGIN_U
 import { readBenchmarkArguments } from './benchmark-arguments';
 import { loadGold } from './input';
 import { estimateAllModels } from './model-cost';
-import { formatRanking, loadReference, QUALITY_NOTE, roundRow, runBenchmark, type BenchmarkRow } from './model-benchmark';
+import { formatRanking, loadReference, QUALITY_NOTE, roundRow, runBenchmark } from './model-benchmark';
 import { environmentOf } from './adapters/env';
 import type { AccountUsage } from './model-gateway-port';
 import { nodeFetcher } from './adapters/node-adapters';
 import { modelGatewayAdapterOf } from './adapters/model-gateway-adapter';
 import { HAIKU_REFERENCE_PATH, MODEL_BENCHMARK_PATH, MODEL_SPEND_PATH, RULES_REFERENCE_PATH } from './paths';
+import type { BenchmarkRow } from './types/model-benchmark.types';
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
 

@@ -1,11 +1,20 @@
-import { AgentRole, DEFAULT_TIME_ZONE, PORTUGUESE_LOCALE, type Clock, type RecordDigestPort, type Random } from '@akasha/core';
+import {
+  AgentRole,
+  DEFAULT_TIME_ZONE,
+  PORTUGUESE_LOCALE,
+  type Clock,
+  type PasskeyAuthenticator,
+  type PasskeyAuthenticatorFactory,
+  type RecordDigestPort,
+  type Random,
+} from '@akasha/core';
 import type { Fetcher } from '@akasha/client';
 import { base64UrlOf } from '../src/base64-url';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
-import { SoftwareAuthenticator } from '../test/adapters/software-authenticator';
 import { readFlagValue } from './flags';
 import { assertLocalOrigin, existingOwnerIdOf, ownerStatements, passkeyStatementOf } from './local-origin';
-import type { ServerDatabase } from './script-ports';
+import { type ServerDatabase } from './types/script-ports.types';
+import type { LocalTokenPorts, IssuedToken, VerifierPair, SignInOptions } from './types/token-local-command.types';
 
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
@@ -23,28 +32,6 @@ const VERIFIER_BYTES = 32;
 const ORIGIN_FLAG = '--origin';
 const PERSIST_TO_FLAG = '--persist-to';
 const OWNER_ID_FLAG = '--owner-id';
-
-export type LocalTokenPorts = {
-  httpFetch: Fetcher;
-  database: ServerDatabase;
-  random: Random;
-  digest: RecordDigestPort;
-  clock: Clock;
-};
-
-export type IssuedToken = {
-  role: AgentRole;
-  ownerId: string;
-  clientId: string;
-  resource: string;
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-};
-
-type VerifierPair = { verifier: string; challenge: string };
-
-type SignInOptions = { challenge: string };
 
 function readRole({ args }: { args: string[] }): AgentRole {
   const role = Object.values(AgentRole).find((value) => value === args[0]);
@@ -87,7 +74,7 @@ function createLocalOwner({
   isNewOwner,
 }: {
   ports: LocalTokenPorts;
-  authenticator: SoftwareAuthenticator;
+  authenticator: PasskeyAuthenticator;
   ownerId: string;
   persistTo: string | null;
   isNewOwner: boolean;
@@ -131,7 +118,7 @@ async function requestAuthorizationCode({
   clientId: string;
   challenge: string;
   role: AgentRole;
-  authenticator: SoftwareAuthenticator;
+  authenticator: PasskeyAuthenticator;
 }): Promise<string> {
   const parameters = new URLSearchParams({
     response_type: 'code',
@@ -154,7 +141,6 @@ async function requestAuthorizationCode({
     challenge: options.challenge,
     relyingPartyId: new URL(origin).hostname,
     origin,
-    flaws: {},
   });
   const response = await ports.httpFetch(`${origin}${AUTHORIZE_ROUTE}?${parameters.toString()}`, {
     method: 'POST',
@@ -181,7 +167,7 @@ async function issueToken({
   existingOwnerId: string | null;
 }): Promise<IssuedToken> {
   const ownerId = existingOwnerId === null ? ports.random.uuid() : existingOwnerId;
-  const authenticator = await SoftwareAuthenticator.create({ ownerId });
+  const authenticator = await ports.authenticators.create({ ownerId });
   createLocalOwner({ ports, authenticator, ownerId, persistTo, isNewOwner: existingOwnerId === null });
   const resource = `${origin}${RESOURCE_ROUTE}`;
   const clientId = await registerClient({ ports, origin });

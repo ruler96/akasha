@@ -1,10 +1,4 @@
-export type WriteOperation = object;
-
-export type UnitOfWork = {
-  commit: ({ operations }: { operations: WriteOperation[] }) => Promise<void>;
-};
-
-export type MemoryWriteOperation = { apply: () => void; revert: () => void };
+import type { WriteOperation, UnitOfWork, MemoryWriteOperation } from './types/unit-of-work.types';
 
 const FOREIGN_OPERATION_MESSAGE = 'The memory unit of work only commits operations it planned';
 

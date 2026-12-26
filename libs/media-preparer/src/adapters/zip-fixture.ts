@@ -1,4 +1,5 @@
 import { crc32, deflateRawSync } from 'node:zlib';
+import type { ZipEntryInput } from '../types/zip-fixture.types';
 
 export const STORED = 0;
 const DEFLATE = 8;
@@ -6,14 +7,6 @@ const LOCAL_HEADER_SIGNATURE = 0x04034b50;
 const CENTRAL_HEADER_SIGNATURE = 0x02014b50;
 const END_SIGNATURE = 0x06054b50;
 const VERSION = 20;
-
-export type ZipEntryInput = {
-  name: string;
-  data: Buffer;
-  method?: number;
-  externalAttributes?: number;
-  declaredSize?: number;
-};
 
 export function zipOf({ entries }: { entries: ZipEntryInput[] }): Buffer {
   const built = entries.reduce<{ parts: Buffer[]; centrals: Buffer[]; offset: number }>(

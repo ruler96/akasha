@@ -10,7 +10,6 @@ import {
   LEGACY_EXPORT_FORMAT_VERSION,
   type LegacyRestoreRecord,
   MILLISECONDS_PER_DAY,
-  MovedTable,
   PREDICATE_SEPARATOR_CHARACTER,
   RESTORE_SESSION_LIFETIME_DAYS,
   MOVED_ROW_KIND,
@@ -31,8 +30,7 @@ import {
 } from '@akasha/core';
 import { registerMediaStatement, sourceMediaStatements } from './import-statements';
 import { legacyCommitStatements } from './legacy-restore-statements';
-
-type Total = { total: number };
+import type { Total } from './types/restore-repository.types';
 
 const MISSING_TOTAL_MESSAGE = 'Restore count missing';
 

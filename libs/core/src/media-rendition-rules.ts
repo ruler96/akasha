@@ -1,6 +1,5 @@
+import type { BandBounds } from './types/media-rendition-rules.types';
 import { KEYFRAME_END_MARGIN_SECONDS, KEYFRAME_INTERVAL_SECONDS, KEYFRAME_MAX_COUNT, MEDIA_VISION_TILE_OVERLAP_RATIO } from './constants';
-
-export type BandBounds = { top: number; bottom: number };
 
 export function keyframeTimesOf({ durationSeconds }: { durationSeconds: number }): number[] {
   const wantedCount = Math.ceil(durationSeconds / KEYFRAME_INTERVAL_SECONDS);

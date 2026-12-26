@@ -1,12 +1,12 @@
-import { instantBefore, instantOf } from '@akasha/core';
-import type { Clock, OAuthProviderPort } from '@akasha/core';
+import { instantBefore, instantOf, type Clock, type OAuthProviderPort } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
-import { GrantStoreError, revokeGrantWithBoxes, type GrantStore } from './grants';
+import { GrantStoreError, revokeGrantWithBoxes } from './grants';
+import { type GrantStore } from './types/grants.types';
 import { issuedTokenPartsOf } from './issued-token';
 import { jsonResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
-import type { ServerStores } from './server-stores';
+import { type ServerStores } from './types/server-stores.types';
 
 const REFRESH_GRANT_TYPE = 'refresh_token';
 const GRANT_TYPE_FIELD = 'grant_type';
