@@ -24,3 +24,5 @@ export type ExtractedTextPlan = {
   flag: DivergenceWrite | null;
   audit: AuditEntry | null;
 };
+
+export type ExtractedAssessment = { isRaised: boolean; floor: Sensitivity; injectionSuspected: boolean };
