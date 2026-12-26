@@ -1,4 +1,4 @@
-import { unavailablePreparationOf } from './adapters/unavailable-preparation';
+import { testPortsOf } from './test-ports';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   backoffMillisecondsOf,
@@ -246,7 +246,7 @@ async function unsupportedLegacyImport({
 function runSlice({
   owner,
   extractor,
-  port = unavailablePreparationOf(),
+  port = testPortsOf().unavailablePreparation,
   verify = cleanVerifier,
   random = testRandom,
 }: {
@@ -754,7 +754,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(calls).toHaveLength(1);
@@ -789,7 +789,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor,
         verify: unavailableVerify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(calls).toHaveLength(1);
@@ -812,7 +812,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify: rejectingVerify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -836,7 +836,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(calls).toEqual([]);
@@ -856,7 +856,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -1308,7 +1308,7 @@ describe('held extracted text in an open box', () => {
           calls.push(text);
           return HEALTH_DECISION;
         },
-        port: unavailablePreparationOf(),
+        port: testPortsOf().unavailablePreparation,
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held });

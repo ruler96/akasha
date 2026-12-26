@@ -6,6 +6,7 @@ import {
   POLICY_BY_ROLE,
   SCOPES_CURRENT_URI,
   type BoxRecord,
+  boxScopeOf,
 } from '@akasha/core';
 import { type RoleContext } from './types/context.types';
 import { JSON_MIME_TYPE, MARKDOWN_MIME_TYPE } from './harness-constants';
@@ -32,7 +33,7 @@ export function registerResources({ server, context }: { server: ResourceServer;
     },
     async () => {
       const selection = await connection.selection();
-      const boxes = await boxRepository.visibleBoxes({ scope });
+      const boxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
       const content = {
         role: scope.role,
         domains: domainsAllowedFor({ role: scope.role }),

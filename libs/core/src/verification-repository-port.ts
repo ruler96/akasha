@@ -1,17 +1,17 @@
 import type { UnverifiedSource, RecentVerification } from './types/verification-repository.types';
-import type { GrantScope } from './types/boxes.types';
+import type { BoxScope } from './types/boxes.types';
 import type { WriteOperation } from './types/unit-of-work.types';
 
 export type VerificationRepository = {
   unverifiedSources({
-    scope,
+    boxScope,
     boxSlug,
     sourceIds,
     afterSourceId,
     includeUnrecorded,
     limit,
   }: {
-    scope: GrantScope;
+    boxScope: BoxScope;
     boxSlug: string | null;
     sourceIds: string[];
     afterSourceId: string | null;
