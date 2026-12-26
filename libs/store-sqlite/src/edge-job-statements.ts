@@ -232,12 +232,20 @@ export function ungroundedClientJobsStatement({
 }): SqlStatement {
   return {
     sql: `SELECT j.id AS id, j.source_id AS sourceId, j.content_sha256 AS contentSha256 FROM edge_jobs j
-      WHERE j.state = ? AND j.cost_usd = 0 AND j.model = ? AND j.prompt_version = ?
+      WHERE j.state = ? AND j.cost_usd = ? AND j.model = ? AND j.prompt_version = ?
         AND EXISTS (SELECT 1 FROM edge_job_rejections r WHERE r.edge_job_id = j.id AND r.reason = ?)
         AND NOT EXISTS (SELECT 1 FROM edge_job_rejections r WHERE r.edge_job_id = j.id AND r.reason <> ?)
         AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.source_id = j.source_id AND o.prompt_version = j.prompt_version)
       ORDER BY j.id LIMIT ?`,
-    params: [EdgeJobState.Done, identity.model, identity.promptVersion, policy.rejectionReason, policy.rejectionReason, limit],
+    params: [
+      EdgeJobState.Done,
+      policy.costUsd,
+      identity.model,
+      identity.promptVersion,
+      policy.rejectionReason,
+      policy.rejectionReason,
+      limit,
+    ],
   };
 }
 

@@ -20,6 +20,7 @@ const FIRST_SOURCE = 'source-first';
 const SECOND_SOURCE = 'source-second';
 const NO_JOB_MESSAGE = 'Expected a due edge job';
 const CONTENT = 'a'.repeat(64);
+const PAID_JOB_COST_USD = 0.5;
 const GROWN_CONTENT = 'b'.repeat(64);
 const LEASE_ID = 'lease-contract';
 
@@ -303,5 +304,37 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     });
     expect(await repository.ungroundedClientCandidates({ identity, policy: ungroundedClientJobPolicyOf(), limit: 10 })).toEqual([]);
     expect((await repository.dueJobs({ limit: 10 })).map((job) => job.sourceId)).toEqual([FIRST_SOURCE]);
+  });
+
+  it('matches the finished ungrounded jobs on the cost of the policy', async () => {
+    const { repository, unitOfWork } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
+    const leased = await repository.leaseDue({ limit: 2, leaseId: LEASE_ID, at: AT });
+    const paidJob = leased.find((job) => job.sourceId === FIRST_SOURCE);
+    const freeJob = leased.find((job) => job.sourceId === SECOND_SOURCE);
+    if (paidJob === undefined || freeJob === undefined) throw new Error(NO_JOB_MESSAGE);
+    await unitOfWork.commit({
+      operations: [
+        repository.rejectionOperation({ edgeJobId: paidJob.id, rejection: { reason: EdgeRejectionReason.Ungrounded, count: 6 } }),
+        repository.rejectionOperation({ edgeJobId: freeJob.id, rejection: { reason: EdgeRejectionReason.Ungrounded, count: 6 } }),
+        repository.finishOperation({
+          id: paidJob.id,
+          state: EdgeJobState.Done,
+          attempts: 0,
+          lastError: null,
+          costUsd: PAID_JOB_COST_USD,
+          at: LATER,
+        }),
+        repository.finishOperation({ id: freeJob.id, state: EdgeJobState.Done, attempts: 0, lastError: null, costUsd: 0, at: LATER }),
+      ],
+    });
+    const identity = { model: MODEL, promptVersion: PROMPT_VERSION };
+    const policy = ungroundedClientJobPolicyOf();
+    expect(await repository.ungroundedClientCandidates({ identity, policy, limit: 10 })).toEqual([
+      { id: freeJob.id, sourceId: SECOND_SOURCE, contentSha256: CONTENT },
+    ]);
+    expect(await repository.ungroundedClientCandidates({ identity, policy: { ...policy, costUsd: PAID_JOB_COST_USD }, limit: 10 })).toEqual(
+      [{ id: paidJob.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT }],
+    );
   });
 }
