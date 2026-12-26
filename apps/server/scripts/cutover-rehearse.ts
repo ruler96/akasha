@@ -1,6 +1,7 @@
 import { freePortFinderOf } from '@akasha/free-port';
 import { FAILING_EXIT_CODE, REHEARSAL_FAILED_MESSAGE, rehearseCutoverOf } from './cutover-rehearse-command';
 import { scriptFailureMessageOf } from './server-harness';
+import { serverRecordDigest } from '../src/adapters/record-digest';
 import { devServerLauncherOf } from './adapters/dev-server-adapters';
 import { rehearsalFilesOf } from './adapters/rehearsal-files-adapters';
 import { sqlRehearsalRepository } from './adapters/rehearsal-repository-adapters';
@@ -20,6 +21,7 @@ rehearseCutoverOf({
     devServers: devServerLauncherOf(),
     files: rehearsalFilesOf(),
     rehearsalRepositoryOf: (database) => sqlRehearsalRepository({ database: database.sql }),
+    digest: serverRecordDigest,
   },
 })
   .then((exitCode) => {

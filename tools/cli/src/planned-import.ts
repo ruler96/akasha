@@ -1,10 +1,10 @@
 import type { Fetcher, OAuthClientPort } from '@akasha/core';
+import type { NewLocalPreparer } from './types/command-dispatch.types';
 import type { SessionLog } from '@akasha/core';
 import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
 import type { Keychain } from '@akasha/core';
-import { localPreparerOf, runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
 import type { BoxDefinition } from './types/import-boxes.types';
 import { FloorPolicy } from './import-floor';
@@ -38,6 +38,7 @@ export async function runPlannedImport({
   lock,
   attempts,
   newProviderFetcher,
+  newLocalPreparer,
   oauthClient,
   temporaryParent,
 }: {
@@ -60,6 +61,7 @@ export async function runPlannedImport({
   lock: SessionLock;
   attempts: SessionLog;
   newProviderFetcher: () => Fetcher;
+  newLocalPreparer: NewLocalPreparer;
   oauthClient: OAuthClientPort;
   temporaryParent: string;
 }): Promise<ImportReport> {
@@ -77,7 +79,7 @@ export async function runPlannedImport({
     oauthClient,
     locale,
   });
-  const localPreparer = await localPreparerOf({ run: runCommand, prefersSips: platform === Platform.Macos });
+  const localPreparer = await newLocalPreparer({ prefersSips: platform === Platform.Macos });
   const preparer = await preparerOf({ brain, prepareLocally, localPreparer });
   return runImport({
     brain,

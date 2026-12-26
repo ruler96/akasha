@@ -11,7 +11,7 @@ import {
 } from '@akasha/core';
 import { estimateCostUsd } from './adapters/source-verifier-estimate';
 import { describe, expect, it } from 'vitest';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrainPorts, type BrainTestPorts } from './adapters/brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
@@ -27,7 +27,6 @@ type Verified = {
   estimatedUsd: number;
   nextCursor: string | null;
 };
-type Row = Record<string, unknown>;
 
 const WORK_BOX = 'work-personal';
 const VAULT = { slug: 'work-vault', name: 'Work vault', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: true };
@@ -64,19 +63,16 @@ async function verify({ token, args }: { token: string; args: Record<string, unk
   return toolContent(response) as Verified;
 }
 
-function rowsOf({ sql }: { sql: string }): Promise<Row[]> {
-  return queryBrain({ owner: primaryOwner(), sql, params: [] });
+function inspect<Result>({ work }: { work: (ports: BrainTestPorts) => Promise<Result> }): Promise<Result> {
+  return withBrainPorts({ owner: primaryOwner(), work });
 }
 
-async function storedCount(): Promise<number> {
-  const [row] = await rowsOf({ sql: 'SELECT COUNT(*) AS count FROM sources' });
-  return Number(row?.count);
+function storedCount(): Promise<number> {
+  return inspect({ work: ({ sourceInspection }) => sourceInspection.sourceCount() });
 }
 
 async function verifiedReferences(): Promise<string[]> {
-  const rows = await rowsOf({
-    sql: 'SELECT s.external_reference AS reference FROM source_verification v JOIN sources s ON s.id = v.source_id WHERE s.external_reference IS NOT NULL ORDER BY s.external_reference',
-  });
+  const rows = await inspect({ work: ({ sourceInspection }) => sourceInspection.verifiedReferencesByReference() });
   return rows.map((row) => String(row.reference));
 }
 
@@ -102,8 +98,8 @@ describe('verify_sources', () => {
     const result = await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT, dryRun: true, includeUnrecorded: true } });
     expect(result).toMatchObject({ dryRun: true, sources: await storedCount(), verified: 0, nextCursor: null });
     expect(result.estimatedUsd).toBeGreaterThan(0);
-    expect(await rowsOf({ sql: 'SELECT source_id FROM source_verification' })).toEqual([]);
-    expect(await rowsOf({ sql: "SELECT id FROM sources WHERE divergences <> '[]'" })).toEqual([]);
+    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.requestedVerificationIds() })).toEqual([]);
+    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.divergentSourceIds() })).toEqual([]);
   });
 
   it('verifies stored sources of every box, restricted included, and is idempotent', async () => {
@@ -118,15 +114,15 @@ describe('verify_sources', () => {
       nextCursor: null,
     });
     expect(await verifiedReferences()).toEqual(['a', 'b', 'c']);
-    expect(await rowsOf({ sql: 'SELECT DISTINCT divergences FROM sources WHERE external_reference IS NOT NULL' })).toEqual([
+    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.distinctReferencedDivergences() })).toEqual([
       { divergences: JSON.stringify([Divergence.DomainMismatch]) },
     ]);
     expect(await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT, includeUnrecorded: true } })).toMatchObject({
       sources: 0,
       verified: 0,
     });
-    const audited = await rowsOf({ sql: `SELECT COUNT(*) AS count FROM audit WHERE action = '${Tool.VerifySources}'` });
-    expect(audited).toEqual([{ count: total }]);
+    const audited = await inspect({ work: ({ sourceInspection }) => sourceInspection.auditCountOfAction({ action: Tool.VerifySources }) });
+    expect(audited).toBe(total);
   });
 
   it('stays inside the box slug', async () => {
@@ -141,7 +137,7 @@ describe('verify_sources', () => {
   it('stays inside the source ids', async () => {
     const token = await ownerToken();
     await seedUnverified({ token });
-    const [first] = await rowsOf({ sql: "SELECT id FROM sources WHERE external_reference = 'a'" });
+    const [first] = await inspect({ work: ({ sourceInspection }) => sourceInspection.sourceIdsOfReference({ externalReference: 'a' }) });
     expect(
       await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT, sourceIds: [String(first?.id)], includeUnrecorded: true } }),
     ).toMatchObject({
@@ -167,13 +163,9 @@ describe('verify_sources', () => {
     await seedUnverified({ token });
     const total = await storedCount();
     expect(await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT } })).toMatchObject({ sources: 0, verified: 0 });
-    await withBrain({
-      owner: primaryOwner(),
-      work: (database) =>
-        database.run({
-          sql: "INSERT INTO source_verification (source_id, requested_at) SELECT id, '2026-12-17T00:00:00.000Z' FROM sources WHERE external_reference = 'b'",
-          params: [],
-        }),
+    await inspect({
+      work: ({ sourceInspection }) =>
+        sourceInspection.requestVerificationOfReference({ externalReference: 'b', requestedAt: '2026-12-17T00:00:00.000Z' }),
     });
     expect(await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT } })).toMatchObject({ sources: 1, verified: 1 });
     expect(await verifiedReferences()).toEqual(['b']);
@@ -191,27 +183,21 @@ describe('verify_sources', () => {
       { ...itemOf({ reference: 'declined', box: WORK_BOX }), verify: false },
     ];
     expect(toolError(await callTool({ token, name: Tool.ImportSources, args: { items } }))).toBeNull();
-    expect(
-      await rowsOf({
-        sql: 'SELECT s.external_reference AS reference, v.verified_at IS NOT NULL AS answered FROM source_verification v JOIN sources s ON s.id = v.source_id',
-      }),
-    ).toEqual([{ reference: 'asked', answered: 1 }]);
+    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.verificationAnswers() })).toEqual([
+      { reference: 'asked', answered: 1 },
+    ]);
     expect(await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT } })).toMatchObject({ sources: 0 });
   });
 
   it('drops the verifier unavailable flag when a later verification succeeds', async () => {
     const token = await ownerToken();
     await seedUnverified({ token });
-    await withBrain({
-      owner: primaryOwner(),
-      work: (database) =>
-        database.run({
-          sql: 'UPDATE sources SET divergences = ? WHERE external_reference = ?',
-          params: [JSON.stringify([Divergence.VerifierUnavailable]), 'a'],
-        }),
+    await inspect({
+      work: ({ sourceInspection }) =>
+        sourceInspection.setDivergences({ externalReference: 'a', divergences: JSON.stringify([Divergence.VerifierUnavailable]) }),
     });
     await verify({ token, args: { maxSources: VERIFY_SOURCES_MAX_COUNT, includeUnrecorded: true } });
-    expect(await rowsOf({ sql: "SELECT divergences FROM sources WHERE external_reference = 'a'" })).toEqual([
+    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.divergencesOfReference({ externalReference: 'a' }) })).toEqual([
       { divergences: JSON.stringify([Divergence.DomainMismatch]) },
     ]);
   });
@@ -280,10 +266,8 @@ describe('verify_sources', () => {
     await verify({ token, args });
     await verify({ token, args });
     const fiftySecondsAgo = new Date(Date.now() - FIFTY_SECONDS_MILLISECONDS).toISOString();
-    await queryBrain({
-      owner: primaryOwner(),
-      sql: 'UPDATE audit SET happened_at = ? WHERE action = ?',
-      params: [fiftySecondsAgo, Tool.VerifySources],
+    await inspect({
+      work: ({ sourceInspection }) => sourceInspection.backdateAuditOfAction({ action: Tool.VerifySources, happenedAt: fiftySecondsAgo }),
     });
     const refused = toolError(await callTool({ token, name: Tool.VerifySources, args }));
     expect(refused).toMatch(/try again in (9|10) seconds/);
@@ -307,9 +291,7 @@ describe('verify_sources', () => {
       },
     });
     expect(toolError(response)).toBeNull();
-    expect(await rowsOf({ sql: 'SELECT COUNT(*) AS answered FROM source_verification WHERE verified_at IS NOT NULL' })).toEqual([
-      { answered: 1 },
-    ]);
+    expect(await inspect({ work: ({ sourceInspection }) => sourceInspection.answeredVerificationCount() })).toBe(1);
   });
 
   it('refuses a missing box and a bound above the maximum', async () => {

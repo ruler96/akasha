@@ -1,14 +1,5 @@
 import type { PasskeyTransport } from '../passkey-port';
-import {
-  DEFAULT_IGNORED_CHUNK_KINDS,
-  DEFAULT_OWNER_EDGE_CEILING,
-  DEFAULT_RELATIONSHIP_REVIEW,
-  RelationshipReview,
-  LocaleSource,
-  type ChunkKind,
-  type Sensitivity,
-  type UserLocale,
-} from '@akasha/core';
+import { RelationshipReview, LocaleSource, type ChunkKind, type NewOwnerSettings, type Sensitivity, type UserLocale } from '@akasha/core';
 import {
   type DirectoryStore,
   type InviteRecord,
@@ -43,27 +34,42 @@ async function findOwner({ directory, ownerId }: { directory: D1Database; ownerI
   };
 }
 
-const REFRESH_LOCALE_ASSIGNMENTS = `locale = CASE WHEN locale_source = '${LocaleSource.OwnerSet}' THEN locale ELSE ? END,
-  locale_source = CASE WHEN locale_source = '${LocaleSource.OwnerSet}' THEN locale_source ELSE ? END,
-  time_zone = CASE WHEN time_zone_source = '${LocaleSource.OwnerSet}' THEN time_zone ELSE ? END,
-  time_zone_source = CASE WHEN time_zone_source = '${LocaleSource.OwnerSet}' THEN time_zone_source ELSE ? END`;
+const OVERWRITABLE_LOCALE_SOURCE = 'locale_source IN (SELECT value FROM json_each(?))';
+const OVERWRITABLE_TIME_ZONE_SOURCE = 'time_zone_source IN (SELECT value FROM json_each(?))';
+const REFRESH_LOCALE_ASSIGNMENTS = `locale = CASE WHEN ${OVERWRITABLE_LOCALE_SOURCE} THEN ? ELSE locale END,
+  locale_source = CASE WHEN ${OVERWRITABLE_LOCALE_SOURCE} THEN ? ELSE locale_source END,
+  time_zone = CASE WHEN ${OVERWRITABLE_TIME_ZONE_SOURCE} THEN ? ELSE time_zone END,
+  time_zone_source = CASE WHEN ${OVERWRITABLE_TIME_ZONE_SOURCE} THEN ? ELSE time_zone_source END`;
 
-function refreshLocaleBindings({ userLocale }: { userLocale: UserLocale }): string[] {
+function userLocaleBindings({ userLocale }: { userLocale: UserLocale }): string[] {
   return [userLocale.locale, userLocale.localeSource, userLocale.timeZone, userLocale.timeZoneSource];
+}
+
+function refreshLocaleBindings({
+  userLocale,
+  overwritableSources,
+}: {
+  userLocale: UserLocale;
+  overwritableSources: LocaleSource[];
+}): string[] {
+  const sources = JSON.stringify(overwritableSources);
+  return [sources, userLocale.locale, sources, userLocale.localeSource, sources, userLocale.timeZone, sources, userLocale.timeZoneSource];
 }
 
 async function refreshUserLocale({
   directory,
   ownerId,
   userLocale,
+  overwritableSources,
 }: {
   directory: D1Database;
   ownerId: string;
   userLocale: UserLocale;
+  overwritableSources: LocaleSource[];
 }): Promise<void> {
   await directory
     .prepare(`UPDATE owners SET ${REFRESH_LOCALE_ASSIGNMENTS} WHERE id = ?`)
-    .bind(...refreshLocaleBindings({ userLocale }), ownerId)
+    .bind(...refreshLocaleBindings({ userLocale, overwritableSources }), ownerId)
     .run();
 }
 
@@ -151,17 +157,19 @@ async function deletePasskey({
   directory,
   ownerId,
   credentialId,
+  passkeyCount,
   at,
 }: {
   directory: D1Database;
   ownerId: string;
   credentialId: string;
+  passkeyCount: number;
   at: string;
 }): Promise<boolean> {
   const results = await directory.batch([
     directory
-      .prepare('DELETE FROM passkeys WHERE credential_id = ? AND owner_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE owner_id = ?) > 1')
-      .bind(credentialId, ownerId, ownerId),
+      .prepare('DELETE FROM passkeys WHERE credential_id = ? AND owner_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE owner_id = ?) = ?')
+      .bind(credentialId, ownerId, ownerId, passkeyCount),
     directory
       .prepare('UPDATE owners SET sessions_valid_after = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM passkeys WHERE credential_id = ?)')
       .bind(at, ownerId, credentialId),
@@ -217,6 +225,8 @@ async function redeemInvite({
   displayName,
   passkey,
   userLocale,
+  overwritableSources,
+  newOwnerSettings,
   at,
 }: {
   directory: D1Database;
@@ -225,6 +235,8 @@ async function redeemInvite({
   displayName: string;
   passkey: NewPasskey;
   userLocale: UserLocale;
+  overwritableSources: LocaleSource[];
+  newOwnerSettings: NewOwnerSettings;
   at: string;
 }): Promise<boolean> {
   const { tokenHash } = invite;
@@ -237,10 +249,10 @@ async function redeemInvite({
       ownerId,
       displayName,
       at,
-      ...refreshLocaleBindings({ userLocale }),
-      DEFAULT_OWNER_EDGE_CEILING,
-      DEFAULT_RELATIONSHIP_REVIEW,
-      JSON.stringify(DEFAULT_IGNORED_CHUNK_KINDS),
+      ...userLocaleBindings({ userLocale }),
+      newOwnerSettings.edgeCeiling,
+      newOwnerSettings.relationshipReview,
+      JSON.stringify(newOwnerSettings.ignoredChunkKinds),
       tokenHash,
       at,
     );
@@ -252,7 +264,7 @@ async function redeemInvite({
     .bind(passkey.credentialId, ownerId, passkey.publicKey, passkey.counter, JSON.stringify(passkey.transports), at, tokenHash, at);
   const refreshLocale = directory
     .prepare(`UPDATE owners SET ${REFRESH_LOCALE_ASSIGNMENTS} WHERE id = ? AND ${OPEN_INVITE_CONDITION}`)
-    .bind(...refreshLocaleBindings({ userLocale }), ownerId, tokenHash, at);
+    .bind(...refreshLocaleBindings({ userLocale, overwritableSources }), ownerId, tokenHash, at);
   const consumeInvite = directory
     .prepare('UPDATE invites SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
     .bind(at, tokenHash, at);
@@ -294,19 +306,20 @@ async function releaseRefreshToken({ directory, tokenHash }: { directory: D1Data
 export function directoryStoreOf({ directory }: { directory: D1Database }): DirectoryStore {
   return {
     findOwner: ({ ownerId }) => findOwner({ directory, ownerId }),
-    refreshUserLocale: ({ ownerId, userLocale }) => refreshUserLocale({ directory, ownerId, userLocale }),
+    refreshUserLocale: ({ ownerId, userLocale, overwritableSources }) =>
+      refreshUserLocale({ directory, ownerId, userLocale, overwritableSources }),
     setOwnerLocale: ({ ownerId, locale, timeZone }) => setOwnerLocale({ directory, ownerId, locale, timeZone }),
     setOwnerEdgeCeiling: ({ ownerId, ceiling }) => setOwnerEdgeCeiling({ directory, ownerId, ceiling }),
     setOwnerRelationshipReview: ({ ownerId, mode }) => setOwnerRelationshipReview({ directory, ownerId, mode }),
     setOwnerIgnoredChunkKinds: ({ ownerId, ignoredKinds }) => setOwnerIgnoredChunkKinds({ directory, ownerId, ignoredKinds }),
     findPasskey: ({ credentialId }) => findPasskey({ directory, credentialId }),
     listPasskeys: ({ ownerId }) => listPasskeys({ directory, ownerId }),
-    deletePasskey: ({ ownerId, credentialId, at }) => deletePasskey({ directory, ownerId, credentialId, at }),
+    deletePasskey: ({ ownerId, credentialId, passkeyCount, at }) => deletePasskey({ directory, ownerId, credentialId, passkeyCount, at }),
     recordPasskeyUse: ({ credentialId, previousCounter, counter, at }) =>
       recordPasskeyUse({ directory, credentialId, previousCounter, counter, at }),
     findOpenInvite: ({ tokenHash, at }) => findOpenInvite({ directory, tokenHash, at }),
-    redeemInvite: ({ invite, ownerId, displayName, passkey, userLocale, at }) =>
-      redeemInvite({ directory, invite, ownerId, displayName, passkey, userLocale, at }),
+    redeemInvite: ({ invite, ownerId, displayName, passkey, userLocale, overwritableSources, newOwnerSettings, at }) =>
+      redeemInvite({ directory, invite, ownerId, displayName, passkey, userLocale, overwritableSources, newOwnerSettings, at }),
     claimRefreshToken: ({ tokenHash, grantId, ownerId, at, spentBefore }) =>
       claimRefreshToken({ directory, tokenHash, grantId, ownerId, at, spentBefore }),
     releaseRefreshToken: ({ tokenHash }) => releaseRefreshToken({ directory, tokenHash }),

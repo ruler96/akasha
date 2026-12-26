@@ -3,7 +3,6 @@ import {
   MEDIA_PENDING_LIST_LIMIT,
   MEDIA_SHA256_LENGTH,
   MEDIA_UNSUPPORTED_LIST_LIMIT,
-  jsonInSql,
   MediaJobStatus,
   type AttentionMediaJob,
   type AwaitingAttachment,
@@ -20,6 +19,7 @@ import {
   type SqlStatement,
   type UnsupportedMediaJob,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import {
   finishMediaJobStatement,
   holdMediaJobStatement,
