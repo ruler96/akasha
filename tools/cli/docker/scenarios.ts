@@ -1,5 +1,5 @@
 import { systemClock } from '@akasha/core';
-import { nodeEnvironmentOf, nodeRepeatOf } from '../src/adapters/node-adapters';
+import { nodeEnvironmentOf, nodePauseOf, nodeRepeatOf } from '../src/adapters/node-adapters';
 import { ScenarioGroup, ToolState } from '../src/scenario-groups';
 import type { CheckResult } from '../src/types/scenario-groups.types';
 import { requiredVariable, scenariosOf } from './scenario-checks';
@@ -14,6 +14,7 @@ const baseContext: Omit<ScenarioContext, 'scenarioName'> = {
   clock: systemClock,
   environment,
   repeat: nodeRepeatOf(),
+  pause: nodePauseOf(),
   serverUrl: requiredVariable({ environment, name: 'AKASHA_MATRIX_SERVER' }),
   toolState,
   fixtureEncoder: ffmpegFixtureEncoderOf(),

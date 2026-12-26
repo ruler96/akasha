@@ -204,7 +204,7 @@ async function waitForServer({ ports }: { ports: ScenarioPorts }): Promise<void>
 }
 
 function startServer({ ports, stateDirectory }: { ports: ScenarioPorts; stateDirectory: string }): ChildProcess {
-  return ports.wranglerDev.start({
+  return ports.devServer.start({
     args: [
       'dev',
       '--config',

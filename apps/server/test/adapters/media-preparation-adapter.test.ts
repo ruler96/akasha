@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { MEDIA_PREPARATION_CLEANUP_FAILED_MESSAGE } from '../../src/constants';
 import { containerPreparationPort } from '../../src/adapters/media-preparation-adapter';
 import { TransientPreparationError } from '../../src/media-preparation-port';
 import { MediaKind } from '@akasha/core';
@@ -63,6 +64,7 @@ describe('the media tiler', () => {
       start: async () => undefined,
       status: async () => null,
     };
+    const record = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const bands = await mediaTilerOf({ port, ownerId: INSTANCE.ownerId })({
       bytes: new Uint8Array(1).buffer,
       mime: 'image/png',
@@ -70,5 +72,7 @@ describe('the media tiler', () => {
       name: INSTANCE.sha256,
     });
     expect(bands).toEqual([{ bytes, mime: RENDITION.mime }]);
+    expect(record).toHaveBeenCalledWith(MEDIA_PREPARATION_CLEANUP_FAILED_MESSAGE, INSTANCE.sha256, 'container gone');
+    record.mockRestore();
   });
 });

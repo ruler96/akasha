@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
@@ -24,6 +24,7 @@ const SIDECAR_DIRECTORY = join(BUILD_DIRECTORY, 'sidecar');
 const CERTIFICATE_DIRECTORY = join(BUILD_DIRECTORY, 'certs');
 const RESULTS_PATH = join(BUILD_DIRECTORY, 'matrix-results.json');
 const SERVER_DIRECTORY = resolve(CLI_DIRECTORY, '..', '..', 'apps', 'server');
+const MEDIA_CONTAINER_DIRECTORY = resolve(CLI_DIRECTORY, '..', '..', 'apps', 'media-container');
 const REAL_DEV_PORT = 8790;
 const OBSERVABILITY_ORIGIN = `http://127.0.0.1:${REAL_DEV_PORT}`;
 const REAL_PROXY_PORT = 8787;
@@ -35,6 +36,11 @@ const FORWARDER_PATH = '/fwd/tcp-forwarder.mjs';
 const REAL_STARTUP_TIMEOUT_MILLISECONDS = 180_000;
 const REAL_PROXY_NAME_PREFIX = 'akasha-real-proxy';
 const REAL_PERSIST_PREFIX = 'real-persist-';
+const WRANGLER_CONFIG_PATH = join(SERVER_DIRECTORY, 'wrangler.toml');
+const REAL_CONFIG_NAME = 'wrangler.matrix.toml';
+const REAL_CONFIG_PATH = join(SERVER_DIRECTORY, REAL_CONFIG_NAME);
+const DEV_CONTAINERS_DISABLED = '[dev]\nenable_containers = false';
+const DEV_CONTAINERS_ENABLED = '[dev]\nenable_containers = true';
 const EMPTY_OUTPUT = '';
 
 const RUN_IDENTIFIER = `${process.pid}`;
@@ -441,6 +447,11 @@ function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; g
   });
 }
 
+function realConfigTextOf({ source }: { source: string }): string {
+  if (!source.includes(DEV_CONTAINERS_DISABLED)) throw new Error(`${WRANGLER_CONFIG_PATH} has no dev containers setting to enable`);
+  return source.replace(DEV_CONTAINERS_DISABLED, DEV_CONTAINERS_ENABLED);
+}
+
 function startRealServer(): RealServer {
   const persistDirectory = mkdtempSync(join(BUILD_DIRECTORY, REAL_PERSIST_PREFIX));
   run({
@@ -448,6 +459,8 @@ function startRealServer(): RealServer {
     args: ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DIRECTORY', '--local', '--persist-to', persistDirectory],
     cwd: SERVER_DIRECTORY,
   });
+  run({ program: 'pnpm', args: ['run', 'build'], cwd: MEDIA_CONTAINER_DIRECTORY });
+  writeFileSync(REAL_CONFIG_PATH, realConfigTextOf({ source: readFileSync(WRANGLER_CONFIG_PATH, 'utf8') }));
   const child = processSpawner.start({
     program: 'pnpm',
     args: [
@@ -457,6 +470,8 @@ function startRealServer(): RealServer {
       '--local',
       '--persist-to',
       persistDirectory,
+      '--config',
+      REAL_CONFIG_NAME,
       '--ip',
       '0.0.0.0',
       '--port',
@@ -492,6 +507,7 @@ async function stopRealServer({ realServer }: { realServer: RealServer }): Promi
     writeFileSync(REAL_SERVER_LOG, `${realServer.output()}\n${dump}\n`);
   } finally {
     realServer.child.kill();
+    rmSync(REAL_CONFIG_PATH, { force: true });
   }
   await waitUntil({
     condition: () => realServer.child.exitCode !== null || realServer.child.signalCode !== null,

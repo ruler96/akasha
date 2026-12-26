@@ -34,7 +34,7 @@ export function wranglerEnvironment({ directory }: { directory: string }): NodeJ
 }
 
 function runWrangler({ args, directory }: { args: string[]; directory: string }): void {
-  e2ePortsOf({ directory }).wranglerServer.runCommand({
+  e2ePortsOf({ directory }).serverProcess.runCommand({
     args: [...args, '--persist-to', directory],
     env: wranglerEnvironment({ directory }),
   });
@@ -80,7 +80,7 @@ export async function startServer({
 }): Promise<RunningServer> {
   if (await isAnswering()) throw new Error(`Port ${SERVER_PORT} already has a server; stop it or free the port`);
   const logPath = join(directory, SERVER_LOG_FILE);
-  const child = e2ePortsOf({ directory }).wranglerServer.startDevelopment({
+  const child = e2ePortsOf({ directory }).serverProcess.startDevelopment({
     args: [
       'dev',
       ...localFlagOf({ ai }),

@@ -11,14 +11,7 @@ import { nodeFetcher } from './adapters/node-adapters';
 import { modelGatewayAdapterOf, MODEL_BENCHMARK_FILE_NAME } from './adapters/model-gateway-adapter';
 import { loadBudget } from './budget';
 import { verifierSpendRecorderOf } from './verifier-spend-recorder';
-import {
-  COST_DECIMALS,
-  JSON_INDENT,
-  RULES_REFERENCE_NAME,
-  VERIFIER_SAFETY_MARGIN_USD,
-  VERIFIER_SPEND_CAP_USD,
-  VERIFIER_COMPARISON_MODELS,
-} from './constants';
+import { COST_DECIMALS, JSON_INDENT, RULES_REFERENCE_NAME, VERIFIER_SAFETY_MARGIN_USD, VERIFIER_SPEND_CAP_USD } from './constants';
 import { loadGold } from './input';
 import { formatVerifierComparison, loadModelGatewayRows, runVerifierBenchmark } from './verifier-benchmark';
 import { formatRanking, loadReference, QUALITY_NOTE, roundRow } from './model-benchmark';
@@ -55,7 +48,10 @@ async function main(): Promise<void> {
     rules,
     ...loadModelGatewayRows({
       path: MODEL_BENCHMARK_PATH,
-      names: VERIFIER_COMPARISON_MODELS.map((model) => modelGateway.providerIdOf(model)),
+      names: modelGateway
+        .models()
+        .filter(({ verifierComparison }) => verifierComparison)
+        .map(({ name }) => modelGateway.providerIdOf(name)),
       fileSystem,
     }),
     ...verifierRows,

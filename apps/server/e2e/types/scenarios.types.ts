@@ -11,10 +11,10 @@ export type ScenarioPorts = {
   port: number;
   inspectorPort: number;
   mediaInspection: EndToEndMediaInspectionPort;
-  wranglerDev: WranglerDevPort;
+  devServer: DevServerPort;
 };
 
-export type WranglerDevPort = { start({ args }: { args: string[] }): ChildProcess };
+export type DevServerPort = { start({ args }: { args: string[] }): ChildProcess };
 
 export type Fixture = {
   sourceType: MediaType;

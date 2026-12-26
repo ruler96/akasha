@@ -1,11 +1,11 @@
 import type { DirectoryInspectionPort } from './directory-inspection-port';
 import { wranglerDirectoryInspectionOf } from './adapters/wrangler-directory-inspection';
-import { wranglerServerOf } from './adapters/wrangler-server-adapter';
-import type { WranglerServerPort } from './wrangler-server-port';
+import { serverProcessOf } from './adapters/server-process-adapter';
+import type { ServerProcessPort } from './server-process-port';
 
 export function e2ePortsOf({ directory }: { directory: string }): {
   directoryInspection: DirectoryInspectionPort;
-  wranglerServer: WranglerServerPort;
+  serverProcess: ServerProcessPort;
 } {
-  return { directoryInspection: wranglerDirectoryInspectionOf({ directory }), wranglerServer: wranglerServerOf() };
+  return { directoryInspection: wranglerDirectoryInspectionOf({ directory }), serverProcess: serverProcessOf() };
 }

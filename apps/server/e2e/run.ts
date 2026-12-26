@@ -1,7 +1,7 @@
 import { systemClock } from '@akasha/core';
 import { freePortFinderOf } from '@akasha/free-port';
 import { rowsMediaInspectionOf } from './adapters/rows-media-inspection';
-import { wranglerDevOf } from './adapters/wrangler-dev-adapter';
+import { devServerOf } from './adapters/dev-server-adapter';
 import { httpFetchOf, pauseOf } from './adapters/node-adapters';
 import { main } from './scenarios';
 import { resolve } from 'node:path';
@@ -17,7 +17,7 @@ const ports = {
   port,
   inspectorPort,
   mediaInspection: rowsMediaInspectionOf({ fetcher, origin }),
-  wranglerDev: wranglerDevOf({ directory: resolve(import.meta.dirname, '..') }),
+  devServer: devServerOf({ directory: resolve(import.meta.dirname, '..') }),
 };
 
 main({ ports }).catch((error: unknown) => {

@@ -28,8 +28,15 @@ import type { CheckResult } from '../src/types/scenario-groups.types';
 import { PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import type { Outcome, Scenario, ScenarioContext } from '../src/types/scenario-checks.types';
-import { MEDIA_DIRECTORY } from '../src/constants';
-import { DEFAULT_LOCALE, OutputTextKey, PORTUGUESE_LOCALE, outputTextOf } from '@akasha/core';
+import { MEDIA_DIRECTORY, NEVER_ABORTED_SIGNAL } from '../src/constants';
+import {
+  DEFAULT_LOCALE,
+  HTTP_UNAUTHORIZED_STATUS_CODE,
+  OutputTextKey,
+  outputTemplateOf,
+  PORTUGUESE_LOCALE,
+  outputTextOf,
+} from '@akasha/core';
 
 const WORK_ROOT = '/work';
 const COMMAND_TIMEOUT_MILLISECONDS = 120_000;
@@ -1204,7 +1211,18 @@ const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
 const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
-const REAL_TOKEN_REJECTED = 'token was rejected';
+const REAL_TIFF_BASE64 =
+  'SUkqABAAAAD//////////w8AAAEDAAEAAAACAAAAAQEDAAEAAAACAAAAAgEDAAEAAAAQAAAAAwEDAAEAAAABAAAABgEDAAEAAAABAAAACgEDAAEAAAABAAAAEQEEAAEAAAAIAAAAEgEDAAEAAAABAAAAFQEDAAEAAAABAAAAFgEDAAEAAAACAAAAFwEEAAEAAAAIAAAAHAEDAAEAAAABAAAAKQEDAAIAAAAAAAEAPgEFAAIAAAD6AAAAPwEFAAYAAADKAAAAAAAAAIXrUQAAAIAAw/WoAAAAAALNzEwAAAAAAc3MTAAAAIAAzcxMAAAAAAKPwvUAAAAAEDcaoAAAAAACK4cKAAAAIAA=';
+const REAL_TIFF_MIME = 'image/tiff';
+const REAL_RENDER_ATTEMPTS = 60;
+const REAL_RENDER_POLL_MILLISECONDS = 2_000;
+const REAL_RENDERED_COUNT_PATTERN = new RegExp(`\\b${MediaJobStatus.Rendered} (\\d+)`, 'g');
+const REAL_RENDERED_JOBS_ADDED = 1;
+const REAL_TOKEN_REJECTED = outputTemplateOf({
+  key: OutputTextKey.TokenRejected,
+  locale: PORTUGUESE_LOCALE,
+  values: { status: HTTP_UNAUTHORIZED_STATUS_CODE },
+}).text;
 const REAL_LOCALE = PORTUGUESE_LOCALE;
 const PLACEHOLDER_SEPARATOR = /\{(\w+)\}/;
 const REGEX_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/g;
@@ -1247,6 +1265,29 @@ function printedPatternOf({ key, values = {} }: { key: OutputTextKey; values?: P
     })
     .join('');
   return new RegExp(source);
+}
+
+function renderedCountOf({ stdout }: { stdout: string }): number {
+  return [...stdout.matchAll(REAL_RENDERED_COUNT_PATTERN)].map((match) => Number(match[1])).reduce((total, count) => total + count, 0);
+}
+
+async function renderedTiffOf({
+  context,
+  environment,
+  renderedBefore,
+  attemptsLeft,
+}: {
+  context: ScenarioContext;
+  environment: NodeJS.ProcessEnv;
+  renderedBefore: number;
+  attemptsLeft: number;
+}): Promise<{ rendered: boolean; lastSeen: string }> {
+  const outcome = akasha({ context, args: ['extraction'], environment });
+  const lastSeen = tailOf({ text: outcome.stdout });
+  if (renderedCountOf({ stdout: outcome.stdout }) === renderedBefore + REAL_RENDERED_JOBS_ADDED) return { rendered: true, lastSeen };
+  if (attemptsLeft === 0) return { rendered: false, lastSeen };
+  await context.pause({ milliseconds: REAL_RENDER_POLL_MILLISECONDS, signal: NEVER_ABORTED_SIGNAL });
+  return renderedTiffOf({ context, environment, renderedBefore, attemptsLeft: attemptsLeft - 1 });
 }
 
 function realScenarios(): Scenario[] {
@@ -1403,6 +1444,37 @@ function realScenarios(): Scenario[] {
           outcome.status === 0 &&
           printedPatternOf({ key: OutputTextKey.ImportAttachments, values: { attached: 1, attachable: 1 } }).test(outcome.stdout);
         return verdict({ condition: isPassing, detail: `TIFF with tools state ${context.toolState}`, outcome });
+      },
+    },
+    {
+      name: 'real-tiff-job-reaches-rendered',
+      group,
+      run: async (context) => {
+        const directory = workDirectory('real-tiff-render');
+        writeFileSync(join(directory, 'photo.tiff'), Buffer.from(REAL_TIFF_BASE64, 'base64'));
+        const planPath = writePlan({
+          directory,
+          lines: [
+            realLine({ reference: 'photo:render', body: { text: 'render', mediaPaths: [{ path: 'photo.tiff', mime: REAL_TIFF_MIME }] } }),
+          ],
+        });
+        const renderedBefore = renderedCountOf({
+          stdout: akasha({ context, args: ['extraction'], environment: owner({ context }) }).stdout,
+        });
+        const imported = akasha({ context, args: ['import', '--plan', planPath], environment: owner({ context }) });
+        const { rendered, lastSeen } = await renderedTiffOf({
+          context,
+          environment: owner({ context }),
+          renderedBefore,
+          attemptsLeft: REAL_RENDER_ATTEMPTS,
+        });
+        return verdict({
+          condition: imported.status === 0 && rendered,
+          detail: rendered
+            ? 'the TIFF job reached rendered through the media container'
+            : `the TIFF job never reached rendered; last seen: ${lastSeen}`,
+          outcome: imported,
+        });
       },
     },
     {

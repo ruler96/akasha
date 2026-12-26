@@ -5,6 +5,7 @@ node_modules/
 !.env.example
 .dev.vars
 *.sqlite
+!libs/file-system-adapters/test/fixtures/**/*.sqlite
 *.db
 coverage/
 .DS_Store
@@ -16,5 +17,6 @@ coverage/
 .playwright-mcp/
 dist/
 tools/cli/docker/.build/
+apps/server/wrangler.matrix.toml
 tools/benchmark/results/chunk-kind-predictions.json
 tools/benchmark/results/chunk-kind-extractor-predictions.json

@@ -107,3 +107,8 @@ export enum EdgeExtractorState {
   Configured = 'configured',
   NotConfigured = 'not_configured',
 }
+
+export enum PreparationCleanupKind {
+  Cleaned = 'cleaned',
+  Failed = 'failed',
+}

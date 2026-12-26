@@ -1,12 +1,13 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { Domain, MediaType, RecallKind, Sensitivity, type GoldFact, type GoldItem, type RecallQuestion } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { FIXTURES_PATH, GOLD_PATH, QUESTIONS_PATH } from './paths';
 import { PERSONA } from './persona';
+import { benchmarkFileSystemPortsOf } from './benchmark-wiring';
 
 const FILES_PATH = join(FIXTURES_PATH, 'files');
+const { fileSystem } = benchmarkFileSystemPortsOf();
 const TEXTUAL_MEDIA_TYPES: MediaType[] = [
   MediaType.MeetTranscript,
   MediaType.Note,
@@ -55,7 +56,7 @@ const questionSchema: z.ZodType<RecallQuestion> = z.object({
 });
 
 function readJson<Value>(schema: z.ZodType<Value>, path: string): Value {
-  return schema.parse(JSON.parse(readFileSync(path, 'utf-8')));
+  return schema.parse(JSON.parse(fileSystem.readText({ path })));
 }
 
 const items = readJson(z.array(itemSchema), GOLD_PATH);
@@ -71,11 +72,11 @@ describe('gold.json', () => {
 
   it('has one item per corpus file and no file without an item', () => {
     const goldFiles = items.map((item) => basename(item.file)).sort();
-    expect(goldFiles).toEqual(readdirSync(FILES_PATH).sort());
+    expect(goldFiles).toEqual(fileSystem.listNames({ path: FILES_PATH }).sort());
   });
 
   it('every referenced file exists', () => {
-    const missing = items.filter((item) => !existsSync(join(FIXTURES_PATH, item.file))).map((item) => item.file);
+    const missing = items.filter((item) => !fileSystem.exists({ path: join(FIXTURES_PATH, item.file) })).map((item) => item.file);
     expect(missing).toEqual([]);
   });
 
@@ -87,7 +88,7 @@ describe('gold.json', () => {
   it('in textual formats, groundTruthText is identical to the file', () => {
     const divergent = items
       .filter((item) => TEXTUAL_MEDIA_TYPES.includes(item.mediaType))
-      .filter((item) => readFileSync(join(FIXTURES_PATH, item.file), 'utf-8') !== item.groundTruthText)
+      .filter((item) => fileSystem.readText({ path: join(FIXTURES_PATH, item.file) }) !== item.groundTruthText)
       .map((item) => item.id);
     expect(divergent).toEqual([]);
   });
