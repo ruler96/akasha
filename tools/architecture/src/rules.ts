@@ -49,6 +49,7 @@ export enum Rule {
   HandoffAttachmentIsolation = 'handoff-attachment-isolation',
   McpSdkIsolation = 'mcp-sdk-isolation',
   VendorVocabulary = 'vendor-vocabulary',
+  LocalToolVocabulary = 'local-tool-vocabulary',
   AdapterDependency = 'adapter-dependency',
   AdapterContractImport = 'adapter-contract-import',
   AdapterCoreImport = 'adapter-core-import',
@@ -65,6 +66,7 @@ export enum Rule {
   StatementImport = 'statement-import',
   UserText = 'user-text',
   NoSqlInCore = 'no-sql-in-core',
+  AdapterPolicy = 'adapter-policy',
   DatabaseAccess = 'database-access',
   TestSupport = 'test-support',
   ProductionTestImport = 'production-test-import',
@@ -130,6 +132,7 @@ const SOURCE_ROOTS = ['apps', 'libs', 'tools'];
 const SOURCE_PATTERN = /\.ts$/;
 const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const TEST_ROOT_PATTERN = /\.test\.ts$|\/test\/|^tools\/e2e\/|^apps\/[^/]+\/e2e\/|^tools\/cli\/docker\//;
+const TEST_FILE_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const ADAPTER_FILE_SUFFIXES = ['-adapter', '-adapters'];
 const ADAPTER_FILE_PATTERN = new RegExp(`(?:${ADAPTER_FILE_SUFFIXES.join('|')})\\.ts$`);
@@ -1328,6 +1331,29 @@ export function adapterPlacementViolationsOf({ file }: { file: string }): Violat
 
 function isAdapterCandidate({ file }: { file: string }): boolean {
   return (ADAPTER_FILE_PATTERN.test(file) || (ADAPTERS_FOLDER_PATTERN.test(file) && !TEST_PATTERN.test(file))) && !TEST_PATTERN.test(file);
+}
+
+const ADAPTER_POLICY_WHILE_DETAIL = 'while';
+const ADAPTER_POLICY_DO_DETAIL = 'do';
+const ADAPTER_POLICY_FOR_DETAIL = 'for';
+
+function adapterPolicyDetailsOf({ node }: { node: ts.Node }): string[] {
+  if (ts.isWhileStatement(node)) return [ADAPTER_POLICY_WHILE_DETAIL];
+  if (ts.isDoStatement(node)) return [ADAPTER_POLICY_DO_DETAIL];
+  if (ts.isForStatement(node) || ts.isForInStatement(node)) return [ADAPTER_POLICY_FOR_DETAIL];
+  if (ts.isForOfStatement(node) && node.awaitModifier === undefined) return [ADAPTER_POLICY_FOR_DETAIL];
+  return [];
+}
+
+export function adapterPolicyViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isAdapterCandidate({ file })) return [];
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    details.push(...adapterPolicyDetailsOf({ node }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.AdapterPolicy, detail }));
 }
 
 export function adapterFileViolationsOf({
@@ -2677,6 +2703,7 @@ export async function checkRepository({ root, fileSystem }: { root: string; file
       .filter(({ file }) => SOURCE_PATTERN.test(file))
       .flatMap(({ file, text }) => [
         ...vendorVocabularyViolationsOf({ file, text }),
+        ...localToolVocabularyViolationsOf({ file, text }),
         ...adapterDependencyViolationsOf({ file, text, constantNames }),
         ...adapterContractImportViolationsOf({ file, text, constantNames }),
         ...adapterCoreImportViolationsOf({ file, text, constantNames }),
@@ -2778,6 +2805,7 @@ function typeScriptViolationsOf({
     ...systemDefaultViolationsOf({ file, text, systemNames, adapterDirectories, compositionRoots }),
     ...sqlNowViolationsOf({ file, text }),
     ...databaseAccessViolationsOf({ file, text, adapterDirectories, compositionRoots }),
+    ...adapterPolicyViolationsOf({ file, text }),
     ...noSqlInCoreViolationsOf({ file, text }),
     ...networkViolationsOf({ file, text, adapterDirectories }),
     ...processorImportViolationsOf({ file, text, adapterDirectories, compositionRoots }),
@@ -2975,6 +3003,16 @@ export function vendorVocabularyViolationsOf({ file, text }: { file: string; tex
   return names
     .filter((name) => isVendorVocabularyName({ name, terms }) && !isListedVendorSymbol({ file, name }))
     .map((name) => ({ file, rule: Rule.VendorVocabulary, detail: `${name}: ${VENDOR_VOCABULARY_DETAIL}` }));
+}
+
+const LOCAL_TOOL_VOCABULARY_DETAIL = 'local tool vocabulary outside an adapters folder or a test file';
+
+export function localToolVocabularyViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!TEST_ROOT_PATTERN.test(file) || TEST_FILE_PATTERN.test(file) || isVendorVocabularyExemptFile({ file })) return [];
+  const names = [...pathNamesOf({ file }), ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement }))];
+  return names
+    .filter((name) => isVendorVocabularyName({ name, terms: LOCAL_TOOL_TERMS }))
+    .map((name) => ({ file, rule: Rule.LocalToolVocabulary, detail: `${name}: ${LOCAL_TOOL_VOCABULARY_DETAIL}` }));
 }
 
 function pathNamesOf({ file }: { file: string }): string[] {

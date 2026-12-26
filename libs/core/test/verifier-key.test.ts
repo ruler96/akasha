@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { verifierKeyOf } from '../src/verifier-key';
+import { verifierKeyOf } from '../src';
 
 describe('verifierKeyOf', () => {
   it('returns the key when one is set', () => {

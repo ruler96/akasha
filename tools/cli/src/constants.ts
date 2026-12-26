@@ -95,7 +95,7 @@ export const MOVE_PHASE = OutputTextKey.ProgressPhaseMovingSources;
 export const MEDIA_DOWNLOAD_PHASE = OutputTextKey.ProgressPhaseDownloadingMedia;
 export const EXPORT_WRITE_PHASE = OutputTextKey.ProgressPhaseWritingExport;
 
-export const NEVER_ABORTED_SIGNAL = new AbortController().signal;
+export { NEVER_ABORTED_SIGNAL } from '@akasha/core';
 
 export enum Platform {
   Macos = 'darwin',
@@ -119,13 +119,9 @@ export enum ClaudeCommand {
 export const DEFAULT_URL = 'https://akasha.dhyegocalota.com.br';
 export const CALLBACK_PATH = '/callback';
 export const LOGIN_TIMEOUT_MILLISECONDS = 5 * 60 * 1000;
-export const SESSION_LOCK_STALE_MILLISECONDS = 30 * 1000;
-export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 180 * 1000;
 export const SESSION_LOG_FILE = 'session.log';
 export const SESSION_LOG_MAX_BYTES = 256 * 1024;
 export const SESSION_LOG_TAIL_LINES = 20;
-export const SESSION_LOCK_RETRY_MILLISECONDS = 50;
-export const SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW = 3;
 export const SESSION_LOCK_DIRECTORY = ['.config', 'akasha'];
 export const SESSION_LOCK_FILE = 'session.lock';
 export const KEYCHAIN_SERVICE = 'akasha';
