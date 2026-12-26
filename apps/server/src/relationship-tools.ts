@@ -19,6 +19,12 @@ import { ENTITY_NOT_FOUND_MESSAGE, resolveReadEntity } from './entities';
 import { errorResult, resultWithSource } from './envelope';
 import { relationshipView } from './relationships';
 import { todayIsoDate } from './time';
+import {
+  NEIGHBORS_DESCRIPTION,
+  PATH_DESCRIPTION,
+  RELATIONSHIP_TIMELINE_DESCRIPTION,
+  IDENTITY_OF_DESCRIPTION,
+} from './prompts/relationship-tool-descriptions.prompt';
 
 const PATH_RESULT_LIMIT = 1;
 const TRAIL_SEPARATOR = ',';
@@ -83,8 +89,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
   server.registerTool(
     Tool.Neighbors,
     {
-      description:
-        'Lists the accepted relationships of an entity, current or as of a date: relation, direction, the other entity and validity. Without a box it reads every box the connection can see.',
+      description: NEIGHBORS_DESCRIPTION,
       inputSchema: z.object({
         box: boxSlugSchema.optional(),
         entity: nameSchema,
@@ -126,8 +131,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
   server.registerTool(
     Tool.Path,
     {
-      description:
-        'Finds the shortest chain of accepted, current relationships between two entities of one box. The walk never leaves the box.',
+      description: PATH_DESCRIPTION,
       inputSchema: z.object({
         box: boxSlugSchema,
         from: nameSchema,
@@ -204,8 +208,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
   server.registerTool(
     Tool.RelationshipTimeline,
     {
-      description:
-        'Lists every relationship between two entities, accepted and proposed, with its dates. Without a box it reads every box the connection can see.',
+      description: RELATIONSHIP_TIMELINE_DESCRIPTION,
       inputSchema: z.object({ box: boxSlugSchema.optional(), entity: nameSchema, other: nameSchema, limit: limitSchema }),
       annotations: READ_ANNOTATIONS,
     },
@@ -240,8 +243,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
   server.registerTool(
     Tool.IdentityOf,
     {
-      description:
-        'Lists the entities in other boxes that the owner confirmed are the same real person, only those whose box this connection also sees.',
+      description: IDENTITY_OF_DESCRIPTION,
       inputSchema: z.object({ box: boxSlugSchema, entity: nameSchema }),
       annotations: READ_ANNOTATIONS,
     },

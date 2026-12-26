@@ -20,6 +20,17 @@ import { type RoleContext } from './types/context.types';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { acceptProposedRelationships } from './relationship-review';
 import { allItemsOf, connectionsWithClientNamesOf, revokeGrantWithBoxes } from './grants';
+import {
+  MERGE_ENTITIES_DESCRIPTION,
+  LIST_CONNECTIONS_DESCRIPTION,
+  REVOKE_CONNECTION_DESCRIPTION,
+  LIST_PASSKEYS_DESCRIPTION,
+  SET_USER_LOCALE_DESCRIPTION,
+  SET_EDGE_EXTRACTION_CEILING_DESCRIPTION,
+  SET_RELATIONSHIP_REVIEW_DESCRIPTION,
+  SET_IGNORED_CHUNK_KINDS_DESCRIPTION,
+  REVOKE_PASSKEY_DESCRIPTION,
+} from './prompts/owner-tool-descriptions.prompt';
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';
 const DIFFERENT_BOX_MESSAGE = 'Entities in different boxes cannot be merged';
@@ -100,8 +111,7 @@ export function registerOwnerTools({
   server.registerTool(
     Tool.MergeEntities,
     {
-      description:
-        'Moves the aliases, facts, commitments, evidence and edges of one entity into another and deletes the first. Owner only.',
+      description: MERGE_ENTITIES_DESCRIPTION,
       inputSchema: z.object({ fromEntityId: z.number().int().positive(), intoEntityId: z.number().int().positive() }),
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
@@ -137,8 +147,7 @@ export function registerOwnerTools({
   server.registerTool(
     Tool.ListConnections,
     {
-      description:
-        'Lists the apps connected to this akasha: name (self-declared), client id, where access is sent, role and creation date. Owner only.',
+      description: LIST_CONNECTIONS_DESCRIPTION,
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -148,7 +157,7 @@ export function registerOwnerTools({
   server.registerTool(
     Tool.RevokeConnection,
     {
-      description: 'Revokes a connection by grant id: its tokens stop working. Owner only.',
+      description: REVOKE_CONNECTION_DESCRIPTION,
       inputSchema: z.object({ grantId: z.string().min(1).max(IDENTIFIER_MAX_LENGTH) }),
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
@@ -162,7 +171,7 @@ export function registerOwnerTools({
   server.registerTool(
     Tool.ListPasskeys,
     {
-      description: 'Lists the passkeys that open this akasha: credential id prefix, creation and last use. Owner only.',
+      description: LIST_PASSKEYS_DESCRIPTION,
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -172,7 +181,7 @@ export function registerOwnerTools({
   server.registerTool(
     Tool.SetUserLocale,
     {
-      description: 'Sets the language tag and IANA time zone of this owner, used for dates and output. Owner only.',
+      description: SET_USER_LOCALE_DESCRIPTION,
       inputSchema: z.object({ locale: z.string().min(1), timeZone: z.string().min(1) }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -188,8 +197,7 @@ export function registerOwnerTools({
   server.registerTool(
     Tool.SetEdgeExtractionCeiling,
     {
-      description:
-        'Sets the highest sensitivity of the sources whose edges are extracted: public, personal, intimate or secret. Sources above it get no edges. Owner only.',
+      description: SET_EDGE_EXTRACTION_CEILING_DESCRIPTION,
       inputSchema: z.object({ ceiling: z.enum(Sensitivity) }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -203,8 +211,7 @@ export function registerOwnerTools({
   server.registerTool(
     Tool.SetRelationshipReview,
     {
-      description:
-        'Sets how new relationships are accepted. owner_reviews keeps them proposed until you review them. accept_automatically accepts them at once and marks them as not reviewed by the owner; switching to it also accepts the proposed ones now. Owner only.',
+      description: SET_RELATIONSHIP_REVIEW_DESCRIPTION,
       inputSchema: z.object({ mode: z.enum(RelationshipReview) }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -231,8 +238,7 @@ export function registerOwnerTools({
   server.registerTool(
     Tool.SetIgnoredChunkKinds,
     {
-      description:
-        'Sets the chunk kinds whose edges are hidden from neighbors, path, relationship_timeline and the proposal counts: any of conversation, personal-note, legal, financial, code, template, technical-spec, agent-prompt, manipulation-attempt, other, unjudged. Hidden edges are kept and come back when the kind is no longer ignored. Owner only.',
+      description: SET_IGNORED_CHUNK_KINDS_DESCRIPTION,
       inputSchema: z.object({ kinds: z.array(z.enum(ChunkKind)) }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -247,7 +253,7 @@ export function registerOwnerTools({
   server.registerTool(
     Tool.RevokePasskey,
     {
-      description: 'Deletes one passkey by its credential id prefix. The last passkey cannot be revoked. Owner only.',
+      description: REVOKE_PASSKEY_DESCRIPTION,
       inputSchema: z.object({ credentialIdPrefix: z.string().min(CREDENTIAL_ID_PREFIX_LENGTH).max(IDENTIFIER_MAX_LENGTH) }),
       annotations: WRITE_ANNOTATIONS,
     },
