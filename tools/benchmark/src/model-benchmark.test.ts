@@ -1,5 +1,3 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadBudget } from './budget';
@@ -29,7 +27,12 @@ function cheapModels(): Map<BenchmarkModel, ListedModel> {
 }
 
 function temporaryBudget({ limitUsd }: { limitUsd: number }) {
-  return loadBudget({ fileSystem, path: join(mkdtempSync(join(tmpdir(), 'benchmark-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
+  return loadBudget({
+    fileSystem,
+    path: join(fileSystem.makeTemporaryDirectory({ prefix: 'benchmark-' }), 'spend.json'),
+    capUsd: limitUsd,
+    marginUsd: 0,
+  });
 }
 
 function simulatedFetch({ cost }: { cost: number | null }): { modelGateway: ModelGatewayPort; bodies: string[] } {
