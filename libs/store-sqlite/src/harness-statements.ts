@@ -1,13 +1,6 @@
-import {
-  ChunkKind,
-  FactStatus,
-  HIDDEN_OWNER_NAME,
-  ReviewOrigin,
-  type BoxScope,
-  type EnrichmentEligibility,
-  type SqlStatement,
-} from '@akasha/core';
+import { ChunkKind, FactStatus, HIDDEN_OWNER_NAME, ReviewOrigin, type BoxScope, type EnrichmentEligibility } from '@akasha/core';
 import { boxScopeConditionSql, boxVisibilitySql, rowScopeClauseSql } from './box-scope-sql';
+import type { SqlStatement } from './types/sql-database.types';
 import { edgeVisibilitySql } from './edge-visibility-sql';
 import { sourceEligibilitySql } from './enrichment-eligibility-sql';
 

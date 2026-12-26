@@ -1,7 +1,8 @@
-import { type EntityCandidate, type EntityRepository, type EntityScopeRecord, type SqlDatabase } from '@akasha/core';
+import { type EntityCandidate, type EntityRepository, type EntityScopeRecord } from '@akasha/core';
 import { createEntityStatements } from './graph-statements';
 import { ownerMergeStatements } from './entity-merge-statements';
 import { entitiesInScopeStatement, entityByAliasStatement, ownerEntityStatement } from './role-statements';
+import type { SqlDatabase } from './sql-database-port';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlEntityRepository({ database }: { database: SqlDatabase }): EntityRepository {

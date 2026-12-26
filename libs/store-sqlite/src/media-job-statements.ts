@@ -1,4 +1,5 @@
-import { type LinkableMedia, MEDIA_RETRY_FAILED_MAX_JOBS, MediaJobStatus, mediaJobStatusOf, type SqlStatement } from '@akasha/core';
+import type { SqlStatement } from './types/sql-database.types';
+import { type LinkableMedia, MEDIA_RETRY_FAILED_MAX_JOBS, MediaJobStatus, mediaJobStatusOf } from '@akasha/core';
 
 export function linkMediaStatements({ sourceId, media, at }: { sourceId: string; media: LinkableMedia[]; at: string }): SqlStatement[] {
   return media.flatMap(({ sha256, mime, size }): SqlStatement[] => [

@@ -1,5 +1,3 @@
-import type { SqlStatement } from '@akasha/core';
-
 const RECORD_REFERENCES: [string, string][] = [
   ['facts_unified', 'subject_entity_id'],
   ['facts_unified', 'object_entity_id'],
@@ -57,3 +55,4 @@ export function sourceReferencedSql({ entityColumn, sourceId }: { entityColumn: 
   );
   return { sql: `(${conditions.join(' OR ')})`, params: SOURCE_REFERENCES.map(() => sourceId) };
 }
+import type { SqlStatement } from './types/sql-database.types';

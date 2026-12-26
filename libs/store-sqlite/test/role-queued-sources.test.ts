@@ -9,10 +9,10 @@ import {
   Sensitivity,
   unverifiedSourceEligibilityOf,
   type SourceEligibility,
-  type SqlDatabase,
 } from '@akasha/core';
 import { boxIdBySlug, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
+import type { SqlDatabase } from '../src/sql-database-port';
 import { roleQueuedSourcesStatement, roleRecentSourcesStatement, rolePendingStatement } from '../src/role-statements';
 import { rolePendingCountStatement } from '../src/harness-statements';
 import { unverifiedSourcesStatement } from '../src/verification-repository';
