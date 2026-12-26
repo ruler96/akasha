@@ -13,7 +13,6 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { RESOURCE_ROUTE } from '../src/constants';
-import { serverRecordDigest } from '../src/sha256-hex';
 import { readFlagValue } from './flags';
 import { exportRecordsOf } from './cutover-rehearse-command';
 import { retryAfterMillisecondsOf, sendWithRefreshOf, UnauthorizedRequestError } from './cutover-rehearse-input';
@@ -361,7 +360,7 @@ export async function restoreBisectOf({ args, ports }: { args: string[]; ports: 
   if (exportPath === null || selectedBatchFlag === null) throw new Error(USAGE_MESSAGE);
   const refFlag = readFlagValue({ args, flag: ScriptFlag.Ref });
   const reference = refFlag === null ? DEFAULT_REFERENCE : refFlag;
-  const batches = await restoreBatchesOf({ records: await exportRecordsOf({ ports, exportPath }), digest: serverRecordDigest });
+  const batches = await restoreBatchesOf({ records: await exportRecordsOf({ ports, exportPath }), digest: ports.digest });
   const batch = batches[Number(selectedBatchFlag) - 1];
   if (batch === undefined) throw new Error(NO_SUCH_BATCH_MESSAGE);
   const boxes = batch.filter((record) => record.record === ExportRecordKind.Box);

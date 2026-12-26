@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { ORIGIN_ADDRESS } from './client';
 import { primaryOwner } from './owners';
+import { testPortsOf } from './test-ports';
 
 const CLOCKED_AT_MILLISECONDS = Date.UTC(2026, 0, 1);
-const GRANT_ID = 'clocked-approval-grant';
 const APPROVAL_ID = 'clocked-approval-id';
+const GRANT_ID = 'clocked-approval-grant';
 const RESTRICTED_BOX: BoxRecord = {
   id: 1,
   slug: 'restricted-box',
@@ -29,9 +30,7 @@ describe('a connection approval expires a fixed time after the injected clock re
       clock: { now: () => CLOCKED_AT_MILLISECONDS },
     });
     await capability.requestApproval({ id: APPROVAL_ID, selection: { mode: ConnectionBoxMode.Selected, boxes: [RESTRICTED_BOX.slug] } });
-    const row = await testEnvironment.DIRECTORY.prepare('SELECT expires_at AS expiresAt FROM box_approvals WHERE grant_id = ?')
-      .bind(GRANT_ID)
-      .first<{ expiresAt: string }>();
-    expect(row?.expiresAt).toBe(new Date(CLOCKED_AT_MILLISECONDS + APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString());
+    const expiresAt = await testPortsOf().directoryInspection.approvalExpiry({ grantId: GRANT_ID });
+    expect(expiresAt).toBe(new Date(CLOCKED_AT_MILLISECONDS + APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString());
   });
 });
