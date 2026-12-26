@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { JSON_REFERENCE_KINDS, MovedTable, type SqlDatabase } from '@akasha/core';
+import { JSON_REFERENCE_KINDS, MovedTable } from '@akasha/core';
+import type { SqlDatabase } from '../src/sql-database-port';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const TABLE_OF: Record<MovedTable, string> = {

@@ -203,28 +203,13 @@ describe('OpenRouter edge extractor failures', () => {
     expect(nullReason).not.toHaveProperty('reason');
   });
 
-  it('retries once when the reply has no choices, and keeps the edges of the retry', async () => {
-    let calls = 0;
-    const { extractor, requests } = extractorWith({
-      respond: () => {
-        calls += 1;
-        if (calls === 1) return new Response(JSON.stringify({ choices: [], usage: { cost: COST_USD } }), { status: 200 });
-        return completionOf({ content: VALID_CONTENT, costUsd: COST_USD });
-      },
-    });
-    const result = await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, ...EDGE_REQUEST });
-    expect(requests).toHaveLength(2);
-    expect(result).toMatchObject({ costUsd: 2 * COST_USD });
-    expect(result).not.toHaveProperty('reason');
-  });
-
-  it('fails with the choices path after the retry also has no choices, charging both calls', async () => {
+  it('reports a reply with no choices as an empty reply with its cost, without retrying', async () => {
     const { extractor, requests } = extractorWith({
       respond: () => new Response(JSON.stringify({ choices: [], usage: { cost: COST_USD } }), { status: 200 }),
     });
     const result = await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese, ...EDGE_REQUEST });
-    expect(requests).toHaveLength(2);
-    expect(result).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse, costUsd: 2 * COST_USD, invalidPath: 'choices' });
+    expect(requests).toHaveLength(1);
+    expect(result).toEqual({ emptyChoicesCostUsd: COST_USD });
   });
 
   it('reports an unreadable envelope with unknown cost instead of zero', async () => {

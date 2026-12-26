@@ -1,5 +1,4 @@
 import {
-  boxScopeOf,
   HIDDEN_OWNER_NAME,
   type ReadableSourceRow,
   type RoleFact,
@@ -11,7 +10,6 @@ import {
   type RoleRecentSource,
   type RoleSource,
   type SourceMediaRow,
-  type SqlDatabase,
 } from '@akasha/core';
 import {
   readableSourceStatement,
@@ -26,6 +24,7 @@ import {
   roleTimelineStatement,
   sourceMediaStatement,
 } from './role-statements';
+import type { SqlDatabase } from './sql-database-port';
 import type { RoleCommitmentRow } from './types/role-read-model.types';
 
 function ownerNameOf({ name }: { name: string | null }): string {
@@ -35,27 +34,25 @@ function ownerNameOf({ name }: { name: string | null }): string {
 
 export function sqlRoleReadModel({ database }: { database: SqlDatabase }): RoleReadModel {
   return {
-    timeline: ({ scope, entityId, limit }) =>
-      database.all<RoleFact>(roleTimelineStatement({ boxScope: boxScopeOf({ scope }), entityId, limit })),
-    currentFacts: ({ scope, entityId, limit }) =>
-      database.all<RoleFact>(roleCurrentFactsStatement({ boxScope: boxScopeOf({ scope }), entityId, limit })),
-    openCommitments: async ({ scope, entityId, from, until, limit }) => {
+    timeline: ({ boxScope, entityId, factStatuses, limit }) =>
+      database.all<RoleFact>(roleTimelineStatement({ boxScope, entityId, factStatuses, limit })),
+    currentFacts: ({ boxScope, entityId, rule, limit }) =>
+      database.all<RoleFact>(roleCurrentFactsStatement({ boxScope, entityId, rule, limit })),
+    openCommitments: async ({ boxScope, entityId, from, until, commitmentStatuses, limit }) => {
       const rows = await database.all<RoleCommitmentRow>(
-        roleOpenCommitmentsStatement({ boxScope: boxScopeOf({ scope }), entityId, from, until, limit }),
+        roleOpenCommitmentsStatement({ boxScope, entityId, from, until, commitmentStatuses, limit }),
       );
       return rows.map((row) => ({ ...row, owner: ownerNameOf({ name: row.owner }) }));
     },
-    source: ({ scope, sourceId }) => database.first<RoleSource>(roleSourceStatement({ boxScope: boxScopeOf({ scope }), sourceId })),
-    fact: ({ scope, factId }) => database.first<RoleFactDetail>(roleFactStatement({ boxScope: boxScopeOf({ scope }), factId })),
-    pending: ({ scope, limit }) => database.all<RolePendingItem>(rolePendingStatement({ boxScope: boxScopeOf({ scope }), limit })),
-    queueItem: ({ scope, sourceId }) =>
-      database.first<RoleQueueItem>(roleQueueItemStatement({ boxScope: boxScopeOf({ scope }), sourceId })),
-    queuedSources: ({ scope, sourceIds, limit }) =>
-      database.all<RoleQueuedSource>(roleQueuedSourcesStatement({ boxScope: boxScopeOf({ scope }), sourceIds, limit })),
-    recentSources: ({ scope, boxId, limit }) =>
-      database.all<RoleRecentSource>(roleRecentSourcesStatement({ boxScope: boxScopeOf({ scope }), boxId, limit })),
-    readableSource: ({ scope, sourceId }) =>
-      database.first<ReadableSourceRow>(readableSourceStatement({ boxScope: boxScopeOf({ scope }), sourceId })),
+    source: ({ boxScope, sourceId }) => database.first<RoleSource>(roleSourceStatement({ boxScope, sourceId })),
+    fact: ({ boxScope, factId }) => database.first<RoleFactDetail>(roleFactStatement({ boxScope, factId })),
+    pending: ({ boxScope, eligibility, limit }) => database.all<RolePendingItem>(rolePendingStatement({ boxScope, eligibility, limit })),
+    queueItem: ({ boxScope, sourceId }) => database.first<RoleQueueItem>(roleQueueItemStatement({ boxScope, sourceId })),
+    queuedSources: ({ boxScope, sourceIds, eligibility, limit }) =>
+      database.all<RoleQueuedSource>(roleQueuedSourcesStatement({ boxScope, sourceIds, eligibility, limit })),
+    recentSources: ({ boxScope, boxId, sourceEligibility, limit }) =>
+      database.all<RoleRecentSource>(roleRecentSourcesStatement({ boxScope, boxId, sourceEligibility, limit })),
+    readableSource: ({ boxScope, sourceId }) => database.first<ReadableSourceRow>(readableSourceStatement({ boxScope, sourceId })),
     sourceMedia: ({ sourceId }) => database.all<SourceMediaRow>(sourceMediaStatement({ sourceId })),
   };
 }

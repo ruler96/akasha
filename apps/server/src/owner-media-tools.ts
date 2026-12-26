@@ -25,10 +25,12 @@ import {
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
+  JOB_RESET_ATTEMPTS,
   MEDIA_RETRY_FAILED_MAX_JOBS,
   boxSlugSchema,
   NotImportedReason,
   NOT_IMPORTED_LIST_LIMIT,
+  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -236,7 +238,7 @@ type OwnerMediaToolsContext = Pick<
   | 'boxRepository'
   | 'clock'
   | 'crossBoxCountRepository'
-  | 'database'
+  | 'digest'
   | 'edgeJobs'
   | 'edgeTotalSpendCapUsd'
   | 'edgeJobIdentity'
@@ -263,7 +265,7 @@ async function hasPendingEdgeJobsOf({ edgeJobs }: { edgeJobs: EdgeJobRepository 
 }
 
 export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: OwnerMediaToolsContext }): void {
-  const { database, scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
+  const { scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
 
   server.registerTool(
     Tool.RecordNotImported,
@@ -394,12 +396,15 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       const unsupportedTotal = await mediaJobRepository.unsupportedMediaJobCount();
       const notImportedSince = notImportedLiveSinceOf({ clock: context.clock });
       const notImported = await context.notImportedRepository.notImportedPage({
-        scope,
+        boxScope: boxScopeOf({ scope }),
         since: notImportedSince,
         limit: NOT_IMPORTED_LIST_LIMIT,
         offset: notImportedOffset,
       });
-      const notImportedTotal = await context.notImportedRepository.notImportedCount({ scope, since: notImportedSince });
+      const notImportedTotal = await context.notImportedRepository.notImportedCount({
+        boxScope: boxScopeOf({ scope }),
+        since: notImportedSince,
+      });
       const crossBoxCounts = await context.crossBoxCountRepository.counts();
       const edgeExtraction = await edgeExtractionStatusOf({
         edgeJobs: context.edgeJobs,
@@ -455,12 +460,16 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       });
       await unitOfWork.commit({
         operations: [
-          mediaPreparationRepository.retryFailedOperation({ at }),
-          mediaJobRepository.retryFailedOperation({ at }),
+          mediaPreparationRepository.retryFailedOperation({ at, resetAttempts: JOB_RESET_ATTEMPTS }),
+          mediaJobRepository.retryFailedOperation({ at, resetAttempts: JOB_RESET_ATTEMPTS }),
           ...requeued.map(({ sourceId, sha256 }) => mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, at })),
         ],
       });
-      await context.edgeJobs.requeueFailed({ at, skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse });
+      await context.edgeJobs.requeueFailed({
+        at,
+        skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse,
+        resetAttempts: JOB_RESET_ATTEMPTS,
+      });
       const retried = failedCount + requeued.length + failedEdgeCount;
       if (retried > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried } });
@@ -485,6 +494,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         ceiling: await context.ownerEdgeCeiling.current(),
         chunkJudgments: context.chunkJudgments,
         ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        digest: context.digest,
       });
       if (await hasPendingEdgeJobsOf({ edgeJobs: context.edgeJobs })) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });

@@ -1,11 +1,6 @@
 import { HTTP_OK_STATUS_CODE, KeychainWriteOutcome, LockState, systemClock } from '@akasha/core';
-import {
-  REQUEST_TIMEOUT_MILLISECONDS,
-  TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
-  providerFetcherOf,
-  type Fetcher,
-  oauthClientOf,
-} from '@akasha/client';
+import { REQUEST_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, type Fetcher } from '@akasha/client';
+import { cliFetcherPortsOf, cliOauthPortsOf } from './cli-wiring';
 import { brainConnectionOf } from '../test/adapters/brain-connection';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from '../test/fakes/fake-auth-server';
@@ -26,6 +21,8 @@ import {
 import type { SessionLock } from '@akasha/core';
 import { fakeRandom } from '../test/fakes/fake-random';
 import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
+
+const { oauthClient } = cliOauthPortsOf();
 
 const HOST = 'akasha.example';
 const NO_PAUSE = async (): Promise<void> => undefined;
@@ -49,7 +46,7 @@ describe('session', () => {
     const keychain = createFakeKeychain();
     const environment = fakeEnvironmentOf({ values: { AKASHA_URL: `${ORIGIN}/mcp`, AKASHA_TOKEN: 'ci-token' } });
     const { session } = await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment,
@@ -64,29 +61,29 @@ describe('session', () => {
 
   it('never derives a session for a plain http address, so the token is not sent in clear', () => {
     const environment = fakeEnvironmentOf({ values: { AKASHA_URL: 'http://akasha.example/mcp', AKASHA_TOKEN: 'ci-token' } });
-    expect(() => originOfEnvironment({ environment, oauthClient: oauthClientOf() })).toThrow('https');
-    expect(() => sessionFromEnvironment({ environment, oauthClient: oauthClientOf() })).toThrow('https');
+    expect(() => originOfEnvironment({ environment, oauthClient })).toThrow('https');
+    expect(() => sessionFromEnvironment({ environment, oauthClient })).toThrow('https');
   });
 
   it.each([ORIGIN, `${ORIGIN}/mcp`, `${ORIGIN}/mcp/`])('derives the MCP address from AKASHA_URL given as %s', async (address) => {
     const environment = fakeEnvironmentOf({ values: { AKASHA_URL: address, AKASHA_TOKEN: 'ci-token' } });
     const { session } = await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment,
-      origin: originOfEnvironment({ environment, oauthClient: oauthClientOf() }),
+      origin: originOfEnvironment({ environment, oauthClient }),
       keychain: createFakeKeychain(),
       fetcher: createFakeAuthServer().fetcher,
     });
     expect(session.serverUrl).toBe(`${ORIGIN}/mcp`);
-    expect(originOfEnvironment({ environment, oauthClient: oauthClientOf() })).toBe(ORIGIN);
+    expect(originOfEnvironment({ environment, oauthClient })).toBe(ORIGIN);
   });
 
   it('tells the person to sign in when the keychain has no item', async () => {
     await expect(
       openSession({
-        oauthClient: oauthClientOf(),
+        oauthClient,
         clock: systemClock.now,
         lock,
         environment: fakeEnvironmentOf({ values: {} }),
@@ -102,7 +99,7 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
     const { session } = await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
@@ -121,7 +118,7 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     let now = 0;
     const { session, fetcher } = await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
@@ -141,7 +138,7 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const { session, fetcher } = await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
@@ -160,7 +157,7 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const { session, fetcher } = await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
@@ -180,7 +177,7 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
     await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
@@ -199,7 +196,7 @@ describe('session', () => {
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
     await expect(
       openSession({
-        oauthClient: oauthClientOf(),
+        oauthClient,
         clock: systemClock.now,
         lock,
         environment: fakeEnvironmentOf({ values: {} }),
@@ -217,7 +214,7 @@ describe('session', () => {
     const busy: Fetcher = async (input, init) =>
       String(input).endsWith('/token') ? new Response('busy', { status: 503 }) : server.fetcher(input, init);
     const failure = openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
@@ -234,7 +231,7 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
     await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
@@ -245,7 +242,7 @@ describe('session', () => {
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
     await expect(
       openSession({
-        oauthClient: oauthClientOf(),
+        oauthClient,
         clock: systemClock.now,
         lock,
         environment: fakeEnvironmentOf({ values: {} }),
@@ -260,7 +257,7 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const { session, fetcher } = await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
@@ -288,7 +285,7 @@ describe('session', () => {
       const sessions = await Promise.all(
         [1, 2].map(() =>
           openSession({
-            oauthClient: oauthClientOf(),
+            oauthClient,
             clock: systemClock.now,
             lock,
             environment: fakeEnvironmentOf({ values: {} }),
@@ -310,7 +307,7 @@ describe('session', () => {
       const opened = await Promise.all(
         [1, 2].map(() =>
           openSession({
-            oauthClient: oauthClientOf(),
+            oauthClient,
             clock: systemClock.now,
             lock,
             environment: fakeEnvironmentOf({ values: {} }),
@@ -357,7 +354,7 @@ describe('session attempts log and lost responses', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const attempts = createFakeSessionLog({ clock: systemClock, pid: process.pid, command: 'login' });
     await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
@@ -377,7 +374,7 @@ describe('session attempts log and lost responses', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
     await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
@@ -394,18 +391,19 @@ describe('session attempts log and lost responses', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
     await openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain,
-      fetcher: providerFetcherOf({
+      fetcher: cliFetcherPortsOf({
         clock: systemClock.now,
         jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
         pause: NO_PAUSE,
-      }),
+        timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
+      }).fetcher,
     });
     expect(server.requests.filter(({ path }) => path === '/token').map(({ form }) => form.refresh_token)).toEqual([INITIAL_REFRESH_TOKEN]);
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
@@ -415,18 +413,19 @@ describe('session attempts log and lost responses', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const lost = openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
       origin: ORIGIN,
       keychain: signedInKeychain(),
-      fetcher: providerFetcherOf({
+      fetcher: cliFetcherPortsOf({
         clock: systemClock.now,
         jitter: () => 0,
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
         pause: NO_PAUSE,
-      }),
+        timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
+      }).fetcher,
     });
     await expect(lost).rejects.toThrow('lost response');
   });
@@ -436,7 +435,7 @@ describe('session attempts log and lost responses', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
     const lost = openSession({
-      oauthClient: oauthClientOf(),
+      oauthClient,
       clock: systemClock.now,
       lock,
       environment: fakeEnvironmentOf({ values: {} }),
