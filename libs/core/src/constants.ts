@@ -30,6 +30,7 @@ export const DATABASE_FALSE = 0;
 export const PREDICATE_SEPARATOR = /_/g;
 export const VERIFIER_CHARACTER_LIMIT = 90_000;
 export const VERIFIER_MAX_PAID_CALLS = 3;
+export const VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR = 20_000;
 export const MILLISECONDS_PER_SECOND = 1_000;
 export const ISO_DAY_LENGTH = 10;
 export const SPEND_CAP_REACHED_MESSAGE = 'The daily spend cap is reached';

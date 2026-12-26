@@ -283,5 +283,7 @@ export * from './types/fetcher.types';
 export * from './fetcher-port';
 export * from './types/retry-ports.types';
 export * from './verifier-messages';
+export * from './verifier-cost';
+export * from './verifier-refusal-retry';
 export * from './export-record-schemas';
 export * from './types/export-record-schemas.types';
