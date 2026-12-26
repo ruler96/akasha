@@ -11,7 +11,7 @@ import {
   HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES,
 } from '../src/constants';
 import { callTool, obtainToken, toolContent, toolError } from './client';
-import { queryBrain, withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { exportEverything } from './export-everything';
 import { primaryOwner, type TestOwner } from './owners';
 
@@ -143,53 +143,23 @@ async function closeOf({ handoffId, confirmUnread }: { handoffId: number; confir
   });
 }
 
-async function memoryCountsOf(owner: TestOwner): Promise<Record<string, number>> {
-  const tables = ['sources', 'source_chunks', 'evidence_unified', 'entities_unified', 'edges_unified'];
-  const entries = await Promise.all(
-    tables.map(
-      async (table) =>
-        [table, totalOf({ rows: await queryBrain({ owner, sql: `SELECT COUNT(*) AS total FROM ${table}`, params: [] }) })] as const,
-    ),
-  );
-  return Object.fromEntries(entries);
-}
-
-function totalOf({ rows }: { rows: Awaited<ReturnType<typeof queryBrain>> }): number {
-  const [row] = rows;
-  if (row === undefined) throw new Error('The count returned no row');
-  const total = Number(row.total);
-  if (Number.isNaN(total)) throw new Error('The count is not a number');
-  return total;
+function memoryCountsOf(owner: TestOwner): Promise<Record<string, number>> {
+  return withBrainPorts({ owner, work: ({ sources }) => sources.memoryCounts() });
 }
 
 const LAPSED_TITLE = 'Lapsed attachment handoff';
 
-async function readCountOf({ handoffId }: { handoffId: number }): Promise<number> {
-  return totalOf({
-    rows: await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT COUNT(*) AS total FROM handoff_attachment_reads r JOIN handoff_attachments a ON a.id = r.attachment_id WHERE a.handoff_id = ?',
-      params: [handoffId],
-    }),
-  });
+function readCountOf({ handoffId }: { handoffId: number }): Promise<number> {
+  return withBrainPorts({ owner: primaryOwner(), work: ({ handoffAttachments }) => handoffAttachments.readCount({ handoffId }) });
 }
 
-async function attachmentRowCountOf({ handoffId }: { handoffId: number }): Promise<number> {
-  return totalOf({
-    rows: await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT COUNT(*) AS total FROM handoff_attachments WHERE handoff_id = ?',
-      params: [handoffId],
-    }),
-  });
+function attachmentRowCountOf({ handoffId }: { handoffId: number }): Promise<number> {
+  return withBrainPorts({ owner: primaryOwner(), work: ({ handoffAttachments }) => handoffAttachments.attachmentRowCount({ handoffId }) });
 }
 
 async function backdateHandoff({ handoffId, milliseconds }: { handoffId: number; milliseconds: number }): Promise<void> {
   const createdAt = new Date(Date.now() - milliseconds).toISOString();
-  await withBrain({
-    owner: primaryOwner(),
-    work: (database) => database.run({ sql: 'UPDATE handoffs SET created_at = ? WHERE id = ?', params: [createdAt, handoffId] }),
-  });
+  await withBrainPorts({ owner: primaryOwner(), work: ({ inspection }) => inspection.backdateHandoff({ handoffId, createdAt }) });
 }
 
 describe('handoff attachments', () => {
@@ -390,12 +360,11 @@ describe('handoff attachments', () => {
     });
     await resumeOf({ handoffId, token });
     await closeOf({ handoffId, confirmUnread: true });
-    const kept = await queryBrain({
+    const kept = await withBrainPorts({
       owner: primaryOwner(),
-      sql: 'SELECT COUNT(*) AS total FROM sources WHERE id = ?',
-      params: [remembered.sourceId],
+      work: ({ sources }) => sources.sourceCountOfId({ sourceId: remembered.sourceId }),
     });
-    expect(kept[0]).toEqual({ total: 1 });
+    expect(kept).toBe(1);
   });
 
   it('a forgotten referenced source does not break resume, and the attachments still come back', async () => {

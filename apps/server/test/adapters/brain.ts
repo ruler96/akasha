@@ -38,6 +38,26 @@ import type { PreviousShapePort } from '../previous-shape-port';
 import { sqlBrainInspectionOf } from './brain-inspection';
 import { sqlBrainSeedingOf } from './brain-seeding';
 import { storagePreviousShapeOf } from './previous-shape';
+import type { AlarmTestPort } from '../alarm-test-port';
+import { storageAlarmTestOf } from './alarm-test';
+import type { AuditTestPort } from '../audit-test-port';
+import { sqlAuditTestOf } from './audit-test';
+import type { CrossBoxEdgePort } from '../cross-box-edge-port';
+import { sqlCrossBoxEdgeOf } from './cross-box-edge';
+import type { EdgeJobTestPort } from '../edge-job-test-port';
+import { sqlEdgeJobTestOf } from './edge-job-test';
+import type { EntityTestPort } from '../entity-test-port';
+import { sqlEntityTestOf } from './entity-test';
+import type { HandoffAttachmentInspectionPort } from '../handoff-attachment-inspection-port';
+import { sqlHandoffAttachmentInspectionOf } from './handoff-attachment-inspection';
+import type { MediaJobInspectionPort } from '../media-job-inspection-port';
+import { sqlMediaJobInspectionOf } from './media-job-inspection';
+import type { NotImportedTestPort } from '../not-imported-test-port';
+import { sqlNotImportedTestOf } from './not-imported-test';
+import type { ProposalTestPort } from '../proposal-test-port';
+import { sqlProposalTestOf } from './proposal-test';
+import type { SourceInspectionPort } from '../source-inspection-port';
+import { sqlSourceInspectionOf } from './source-inspection';
 import type { TestOwner } from '../owners';
 
 type Row = Record<string, unknown>;
@@ -100,6 +120,16 @@ export function withBrain<Result>({
       seeding: sqlBrainSeedingOf({ database }),
       inspection: sqlBrainInspectionOf({ database }),
       previousShape: storagePreviousShapeOf({ storage: state.storage }),
+      alarm: storageAlarmTestOf({ storage: state.storage }),
+      audits: sqlAuditTestOf({ database }),
+      crossBoxEdges: sqlCrossBoxEdgeOf({ database }),
+      edgeJobs: sqlEdgeJobTestOf({ database }),
+      entities: sqlEntityTestOf({ database }),
+      handoffAttachments: sqlHandoffAttachmentInspectionOf({ database }),
+      mediaJobs: sqlMediaJobInspectionOf({ database }),
+      notImported: sqlNotImportedTestOf({ database }),
+      proposals: sqlProposalTestOf({ database }),
+      sources: sqlSourceInspectionOf({ database }),
     };
     return work(database, state.storage, repositories, ports);
   });
@@ -110,6 +140,16 @@ export type BrainTestPorts = {
   seeding: BrainSeedingPort;
   inspection: BrainInspectionPort;
   previousShape: PreviousShapePort;
+  alarm: AlarmTestPort;
+  audits: AuditTestPort;
+  crossBoxEdges: CrossBoxEdgePort;
+  edgeJobs: EdgeJobTestPort;
+  entities: EntityTestPort;
+  handoffAttachments: HandoffAttachmentInspectionPort;
+  mediaJobs: MediaJobInspectionPort;
+  notImported: NotImportedTestPort;
+  proposals: ProposalTestPort;
+  sources: SourceInspectionPort;
 };
 
 export function withBrainPorts<Result>({
