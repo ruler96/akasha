@@ -1679,8 +1679,6 @@ const VENDOR_TOKENS: string[] = [
   'openrouter',
 ];
 
-const MEDIA_PREPARER_SOURCE_PREFIX = 'libs/media-preparer/src/';
-
 const MEDIA_TOOL_TOKENS: string[] = ['ffmpeg', 'ffprobe', 'pdfinfo', 'pdftoppm', 'pdftotext'];
 
 const PROVIDER_TOKENS: string[] = ['jev', 'typesafe', 'openrouter', 'qwen', 'whisper', 'workers ai', 'cloudflare ai'];
@@ -1707,7 +1705,6 @@ function isCoreFile({ file }: { file: string }): boolean {
 
 function namesOf({ file }: { file: string }): string[] {
   if (isCoreFile({ file })) return VENDOR_NAMES;
-  if (file.startsWith(MEDIA_PREPARER_SOURCE_PREFIX)) return [...PROVIDER_NAMES, ...MEDIA_TOOL_NAMES];
   return PROVIDER_NAMES;
 }
 
@@ -1740,10 +1737,18 @@ function isVendorExemptFile({ file, compositionRoots }: { file: string; composit
 }
 
 function isBusinessFile({ file }: { file: string }): boolean {
-  return (
-    file.startsWith(`${CORE_DIRECTORY}/src/`) ||
-    ((file.startsWith(SERVER_DIRECTORY_PREFIX) || file.startsWith(MEDIA_PREPARER_SOURCE_PREFIX)) && !TEST_PATTERN.test(file))
-  );
+  return file.startsWith(`${CORE_DIRECTORY}/src/`) || (file.startsWith(SERVER_DIRECTORY_PREFIX) && !TEST_PATTERN.test(file));
+}
+
+function isMediaToolScope({ file }: { file: string }): boolean {
+  return !SRC_ADAPTERS_FOLDER_PATTERN.test(file) && !TEST_ROOT_PATTERN.test(file) && !file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX);
+}
+
+function mediaToolTokenOf({ node }: { node: ts.Node }): string | null {
+  const isNamed = ts.isIdentifier(node) || ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+  if (!isNamed) return null;
+  const normalized = normalizedNameOf({ text: node.text });
+  return MEDIA_TOOL_NAMES.some((name) => normalized.includes(name)) ? node.text : null;
 }
 
 export function vendorNameViolationsOf({
@@ -1755,12 +1760,12 @@ export function vendorNameViolationsOf({
   text: string;
   compositionRoots: string[];
 }): Violation[] {
-  if (!isBusinessFile({ file }) || isVendorExemptFile({ file, compositionRoots })) return [];
-  return descendantsOf({ node: sourceOf({ file, text }) })
-    .flatMap((node) => {
-      const token = vendorTokenOf({ file, node });
-      return token === null ? [] : [token];
-    })
+  if (isVendorExemptFile({ file, compositionRoots })) return [];
+  const nodes = descendantsOf({ node: sourceOf({ file, text }) });
+  const businessTokens = isBusinessFile({ file }) ? nodes.map((node) => vendorTokenOf({ file, node })) : [];
+  const mediaToolTokens = isMediaToolScope({ file }) ? nodes.map((node) => mediaToolTokenOf({ node })) : [];
+  return [...businessTokens, ...mediaToolTokens]
+    .flatMap((token) => (token === null ? [] : [token]))
     .map((detail) => ({ file, rule: Rule.VendorName, detail }));
 }
 

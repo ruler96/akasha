@@ -2377,6 +2377,33 @@ function existsAdr({ adr }: { adr: string }): boolean {
 }
 
 describe('media tool names outside the media adapter', () => {
+  it('flags a media tool name in a tool or app source outside any adapters folder', () => {
+    expect(
+      vendorNameViolationsOf({
+        file: 'tools/cli/src/planted.ts',
+        text: "export const tool = 'ffmpeg';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+    expect(
+      vendorNameViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "export const tool = 'pdfinfo';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }).length,
+    ).toBe(1);
+  });
+
+  it('allows a media tool name in an e2e fixture builder', () => {
+    expect(
+      vendorNameViolationsOf({
+        file: 'apps/server/e2e/planted.ts',
+        text: "export const tool = 'ffmpeg';",
+        compositionRoots: TEST_COMPOSITION_ROOTS,
+      }),
+    ).toEqual([]);
+  });
+
   it('flags a media tool name in a string of a media-preparer business file', () => {
     const violations = vendorNameViolationsOf({
       file: 'libs/media-preparer/src/planted.ts',
