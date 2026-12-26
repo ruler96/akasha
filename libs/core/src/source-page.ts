@@ -1,12 +1,11 @@
-import type { SourcePart, SourceDetails, SourcePage, SourcePassages, SourceReadingEntry } from './types/source-page.types';
+import type { SourcePart, SourcePage, SourcePassages, SourceReadingEntry } from './types/source-page.types';
 import type { GrantScope } from './types/boxes.types';
 import { DATABASE_TRUE, READ_SOURCES_BUDGET_BYTES, SOURCE_PASSAGES_BUDGET_BYTES } from './constants';
 import type { RoleReadModel } from './role-read-model-port';
-import type { ReadableSourceRow, SourceMediaRow } from './types/role-queries.types';
+import type { ReadableSourceRow } from './types/role-queries.types';
 import type { SplitRepository } from './split-repository-port';
 import { selectPassages } from './source-passages';
-
-type ReadableSource = { source: SourceDetails; media: SourceMediaRow[]; fullText: string };
+import type { ReadableSource } from './types/source-page.types';
 
 async function partOf({ splitRepository, row }: { splitRepository: SplitRepository; row: ReadableSourceRow }): Promise<SourcePart | null> {
   const { partOfSourceId, partIndex } = row;

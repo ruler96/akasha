@@ -6,8 +6,7 @@ import { isRowInScope } from './memory-box-visibility';
 import type { HandoffListRecord, HandoffRecord } from './types/handoff-repository.types';
 import { memoryWriteOperationOf } from './unit-of-work';
 import type { WriteOperation } from './types/unit-of-work.types';
-
-type HandoffState = { handoffs: MemoryHandoff[]; lastHandoffId: number };
+import type { HandoffState } from './types/memory-handoff-repository.types';
 
 function isOpenAndVisible({
   scope,
