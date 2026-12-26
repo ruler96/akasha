@@ -84,12 +84,6 @@
     "count": 1
   },
   {
-    "file": "libs/edge-extractor-openrouter/src/adapters/openrouter-edge-extractor-adapter.ts",
-    "rule": "adapter-core-import",
-    "owner": "P",
-    "count": 2
-  },
-  {
     "file": "libs/jev-client/src/adapters/jev-client.ts",
     "rule": "adapter-core-import",
     "owner": "P",

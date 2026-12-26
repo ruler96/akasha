@@ -206,3 +206,4 @@ export const HANDOFF_NOT_FOUND_MESSAGE = 'Handoff not found';
 export const EDGE_JUDGMENT_POLICY_KEY = 'edgeJudgmentPolicyKey';
 
 export const SERVICE_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
+export const EDGE_MODEL_GATEWAY_KEY_MISSING_MESSAGE = 'Edge model gateway key is not configured';

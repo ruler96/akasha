@@ -268,6 +268,8 @@ export * from './client-edge-submission';
 export * from './types/client-edge-submission.types';
 export * from './edge-extractor-port';
 export * from './edge-empty-choices-retry';
+export * from './edge-completion-port';
+export * from './edge-completion';
 export * from './edge-resolution';
 export * from './types/edge-resolution.types';
 export * from './edge-retry';

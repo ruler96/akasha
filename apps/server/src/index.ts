@@ -45,7 +45,8 @@ import { serverEnvironmentOf } from './adapters/environment';
 import { handoffAttachmentBlobStoreOf } from './adapters/handoff-attachment-blobs';
 import { mediaBlobStorageOf } from './adapters/media-blob-store';
 import { mcpRequestHandlerOf } from './adapters/mcp/handler';
-import { chunkEdgeModelsOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
+import { edgeCompletionOf, edgeExtractionIdentityOf } from './adapters/edge-extraction-adapter';
+import { chunkEdgeModelsOver } from './chunk-edge-models';
 import { serverRecordDigest } from './adapters/record-digest';
 import { serverStoresOf } from './adapters/server-stores';
 import { grantStoreOf } from './adapters/grant-store';
@@ -219,7 +220,10 @@ export function brainDependenciesOf({
     clientEdgePromptOf: clientEdgeExtractionPromptOf,
     edgeDailySpendCapUsd: environment.edgeDailySpendCapUsd(),
     edgeTotalSpendCapUsd: environment.edgeTotalSpendCapUsd(),
-    chunkEdgeModels: chunkEdgeModelsOf({ env }),
+    chunkEdgeModels: chunkEdgeModelsOver({
+      isConfigured: env.OPENROUTER_API_KEY !== undefined,
+      completionOf: () => edgeCompletionOf({ env }),
+    }),
     chunkJudgmentRepository: sqlChunkJudgmentRepository({ database }),
     judgmentPolicyMemory: storedJudgmentPolicyMemoryOf({ storage }),
     spendLedger: ledger,
