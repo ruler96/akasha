@@ -1,6 +1,6 @@
 import { fakeRecordDigest } from './fake-record-digest';
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { edgeExtractionIdentityOf } from '../src/index';
+import { testPortsOf } from './test-ports';
 import {
   ownerLanguageOf,
   constantOwnerEdgeCeilingOf,
@@ -28,6 +28,8 @@ import { chooseBox, ingestSource } from '../src/source-intake';
 import type { TestRepositories } from './adapters/brain';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { TEST_USER_LOCALE } from './owners';
+
+const { edgeExtractionIdentityOf } = testPortsOf().extraction;
 
 const INTAKE_MODEL = 'test-model';
 

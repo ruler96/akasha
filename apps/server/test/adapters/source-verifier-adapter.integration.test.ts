@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { AgentRole, decisionOf, Divergence, Domain, VerificationLanguage, Sensitivity, Tool, verifierDivergences } from '@akasha/core';
 import { systemClock } from '@akasha/clock-adapters';
-import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
+import { VERIFIER_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from '../client';
 import { queryBrain } from './brain';
@@ -19,7 +19,7 @@ describe('Jev verifier through the worker', () => {
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
       clock: systemClock,
       fetcher: fetch,
-      urlOf: () => VERIFIER_SYSTEM_ONE_URL,
+      urlOf: () => VERIFIER_URL,
       pause: async () => undefined,
     }).verify({
       text: 'Ask for the painting quote.',

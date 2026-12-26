@@ -62,6 +62,8 @@ import { describeRecordDigestContract, fakePause } from '@akasha/core/test-suppo
 import { testRandom } from './system-random';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
+const { extractorOf } = testPortsOf().extraction;
+
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ONE_MEGABYTE = 1024 * 1024;
 const LARGE_VIDEO_BYTES = MEDIA_PREPARATION_PART_BYTES + ONE_MEGABYTE;

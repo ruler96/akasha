@@ -80,6 +80,8 @@ import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { fakeRecordDigest } from './fake-record-digest';
 import { testRandom } from './system-random';
 
+const { extractorOf } = testPortsOf().extraction;
+
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
 const ORIGINAL_DATE = '2026-03-04';

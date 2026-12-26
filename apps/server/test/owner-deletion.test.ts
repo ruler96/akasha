@@ -1,8 +1,8 @@
-import { destroyOwnerPreparations, mediaKeyOf, ownerObjectsPrefixOf } from '@akasha/core';
+import { MEDIA_BLOB_DELETE_MAX_KEYS, destroyOwnerPreparations, mediaKeyOf, ownerObjectsPrefixOf } from '@akasha/core';
 import { systemClock } from '@akasha/clock-adapters';
 import { testEnvironment } from './adapters/test-worker';
 import { describe, expect, it } from 'vitest';
-import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
+import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX } from '../src/constants';
 import { BrainRecoveryKind, BrainRecoveryStatus, OwnerDeletionRefusal } from '../src/enums';
 import { serverPortsOf } from '../src/index';
 import { type ServerStores } from '../src/types/server-stores.types';
@@ -29,7 +29,7 @@ const FAR_FUTURE = '2099-01-01T00:00:00.000Z';
 const ALARM_DELAY_MILLISECONDS = 60000;
 const INTERRUPTION_MESSAGE = 'Connection interrupted during the deletion';
 const PAGE_SIZE = 2;
-const PAGED_OBJECT_COUNT = OBJECT_DELETE_MAX_KEYS + 1;
+const PAGED_OBJECT_COUNT = MEDIA_BLOB_DELETE_MAX_KEYS + 1;
 const SEEN_AT = '2026-12-18T10:00:00.000Z';
 
 async function stockOwner({ owner }: { owner: TestOwner }): Promise<void> {
@@ -282,7 +282,7 @@ describe('owner deletion stores', () => {
       .stores.mediaBlobStoreOf({ ownerId: 'owner-paged' })
       .deleteAll();
     expect(deleted).toBe(PAGED_OBJECT_COUNT);
-    expect(deletedBatches.map((batch) => batch.length)).toEqual([OBJECT_DELETE_MAX_KEYS, 1]);
+    expect(deletedBatches.map((batch) => batch.length)).toEqual([MEDIA_BLOB_DELETE_MAX_KEYS, 1]);
     expect(deletedBatches.flat()).toEqual(keys);
   });
 

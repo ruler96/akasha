@@ -2,9 +2,8 @@ import { z } from 'zod';
 import { AUTHORIZATION_HEADER, BEARER_PREFIX } from '@akasha/core';
 import { CLASSIFICATION_TEMPERATURE, ModelOrigin, REASONING_PARAMETER } from '../constants';
 import type { AccountUsage, ListedModel, ModelDescriptor, ModelGatewayPort, ModelGatewayResponse } from '../model-gateway-port';
-import type { ChunkEdgeExtractorPort, ChunkKindJudgePort } from '../chunk-kind-port';
-import type { Environment } from '@akasha/core';
-import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter/adapters';
+import type { EdgeCompletionPort, Environment } from '@akasha/core';
+import { openRouterEdgeCompletionOf } from '@akasha/edge-extractor-openrouter/adapters';
 import type { ChatChoice } from '../types/model-gateway.types';
 
 const MODEL_GATEWAY_API_KEY_VARIABLE = 'OPENROUTER_API_KEY';
@@ -148,16 +147,6 @@ export function modelGatewayAdapterOf({ fetcher, environment }: { fetcher: typeo
   };
 }
 
-export function chunkKindJudgeOf({ environment, fetcher }: { environment: Environment; fetcher: typeof fetch }): ChunkKindJudgePort {
-  return openRouterChunkKindJudgeOf({ apiKey: apiKeyOf({ environment }), baseUrl: OPENROUTER_BASE_URL, fetcher });
-}
-
-export function chunkEdgeExtractorOf({
-  environment,
-  fetcher,
-}: {
-  environment: Environment;
-  fetcher: typeof fetch;
-}): ChunkEdgeExtractorPort {
-  return openRouterChunkEdgeExtractorOf({ apiKey: apiKeyOf({ environment }), baseUrl: OPENROUTER_BASE_URL, fetcher });
+export function edgeCompletionOf({ environment, fetcher }: { environment: Environment; fetcher: typeof fetch }): EdgeCompletionPort {
+  return openRouterEdgeCompletionOf({ apiKey: apiKeyOf({ environment }), baseUrl: OPENROUTER_BASE_URL, fetcher });
 }

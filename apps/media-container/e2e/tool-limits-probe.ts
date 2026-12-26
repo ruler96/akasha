@@ -1,6 +1,6 @@
 import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import { systemClock } from '@akasha/clock-adapters';
-import { commandRunnerOf, createMediaPreparer, invoke, MediaTool, PDF_FIRST_PAGE } from '@akasha/media-preparer';
+import { commandRunnerOf, invoke, MediaTool, PDF_FIRST_PAGE, mediaPreparerOf, toolboxFactoryOf } from '@akasha/media-preparer';
 import { magickImageConverter } from '@akasha/media-preparer/adapters';
 import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -19,9 +19,8 @@ const preparationRunner = commandRunnerOf({ timeoutMilliseconds: PREPARATION_TIM
 runToolLimitsProbe({
   clock: systemClock,
   probeRunner,
-  prepare: createMediaPreparer({
-    run: preparationRunner,
-    imageConverter: magickImageConverter({ run: preparationRunner }),
+  prepare: mediaPreparerOf({
+    toolboxOf: toolboxFactoryOf({ run: preparationRunner, imageConverter: magickImageConverter({ run: preparationRunner }) }),
     textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
   }),
   invokeSyntheticFfmpeg: () => invoke({ run: preparationRunner, tool: MediaTool.Ffmpeg, label: 'synthetic', args: RAW_VIDEO_ARGS }),
