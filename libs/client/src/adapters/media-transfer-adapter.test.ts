@@ -9,7 +9,12 @@ import {
   type Fetcher,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_POLICY } from '../constants';
+import {
+  MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+  MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND,
+  MEDIA_TRANSFER_POLICY,
+  MILLISECONDS_PER_SECOND,
+} from '../constants';
 import { brainConnectionOf } from './brain-connection-adapter';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp/', token: 'session-token' };
@@ -17,6 +22,7 @@ const SHA256 = 'a'.repeat(64);
 const UPLOAD_ID = 'upload 1';
 const ONE_MEGABYTE_BYTES = 1000 * 1000;
 const ONE_MEGABYTE_TRANSFER_MILLISECONDS = 8000;
+const COMPLETION_PART_COUNT = 5000;
 const MEDIA_ADDRESS = `https://akasha.example/mcp/media/${SHA256}`;
 const BEARER_AUTHORIZATION = 'Bearer session-token';
 
@@ -125,6 +131,12 @@ describe('mediaTransferOf multipart upload', () => {
     expect(headersOf({ request: sent[0]! }).get('authorization')).toBe(BEARER_AUTHORIZATION);
   });
 
+  it('scales the timeout of a part with its bytes, at the transfer floor', async () => {
+    const { fetcher, sent } = recordingFetcher({ answer: () => Response.json({ partNumber: 2, etag: 'etag-2' }) });
+    await mediaOf({ fetcher }).putPart({ sha256: SHA256, uploadId: UPLOAD_ID, partNumber: 2, bytes: new Uint8Array(ONE_MEGABYTE_BYTES) });
+    expect(sent[0]?.init?.timeoutMilliseconds).toBe(MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS);
+  });
+
   it('completes the upload with the parts as a JSON body', async () => {
     const { fetcher, sent } = recordingFetcher({ answer: () => new Response(null, { status: 200 }) });
     const parts = [
@@ -136,6 +148,16 @@ describe('mediaTransferOf multipart upload', () => {
     expect(sent[0]?.init?.method).toBe('POST');
     expect(headersOf({ request: sent[0]! }).get('content-type')).toBe('application/json');
     expect(JSON.parse(String(sent[0]?.init?.body))).toEqual({ parts });
+  });
+
+  it('scales the timeout of the completion with the size of its parts list', async () => {
+    const { fetcher, sent } = recordingFetcher({ answer: () => new Response(null, { status: 200 }) });
+    const parts = Array.from({ length: COMPLETION_PART_COUNT }, (_, index) => ({ partNumber: index + 1, etag: `etag-${index + 1}` }));
+    await mediaOf({ fetcher }).completeUpload({ sha256: SHA256, uploadId: UPLOAD_ID, parts });
+    const completionBytes = new TextEncoder().encode(JSON.stringify({ parts })).byteLength;
+    expect(sent[0]?.init?.timeoutMilliseconds).toBe(
+      MEDIA_REQUEST_TIMEOUT_MILLISECONDS + Math.floor((completionBytes * MILLISECONDS_PER_SECOND) / MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND),
+    );
   });
 
   it.each([HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE])(

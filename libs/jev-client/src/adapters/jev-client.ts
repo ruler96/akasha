@@ -15,13 +15,13 @@ import {
   type PaidCallRecorder,
 } from '@akasha/core';
 import { decideByJev } from './jev';
-import type { JevBody } from '../types/jev.types';
+import type { JevBody } from './types/jev.types';
 import { verifierBodyOf } from './verification-cost';
-import { JEV_REQUEST_TIMEOUT_MILLISECONDS, JEV_RESPONSE_MAX_BYTES } from '../constants';
-import { JEV_CALL_ESTIMATED_COST_USD } from '../constants';
+import { JEV_REQUEST_TIMEOUT_MILLISECONDS, JEV_RESPONSE_MAX_BYTES } from './constants';
+import { JEV_CALL_ESTIMATED_COST_USD } from './constants';
 import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, TypeSafeStatusError } from './typesafe';
-import type { JevResponse } from '../types/typesafe.types';
-import type { JevTransport } from '../types/jev-client.types';
+import type { JevResponse } from './types/typesafe.types';
+import type { JevTransport } from './types/jev-client.types';
 
 export function typeSafeTransportOf({ clock, fetcher, url }: { clock: Clock; fetcher: typeof fetch; url: string }): JevTransport {
   return { clock, url, fetcher };

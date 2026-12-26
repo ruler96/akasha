@@ -1,7 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   AgentRole,
   ConnectionBoxMode,
@@ -13,6 +11,7 @@ import {
   restoreBatchesOf,
   restoreRecordSchema,
 } from '@akasha/core';
+import { nodeFileSystemOf } from '@akasha/file-system-adapters';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser } from './browser';
 import type { SignedInBrowser } from './types/browser.types';
@@ -22,6 +21,8 @@ import { contentOfCall } from './mcp-client';
 import { connect } from './oauth';
 import { AiMode, migrateDatabase, startServer } from './server';
 import type { RunningServer } from './types/server.types';
+
+const fileSystem = nodeFileSystemOf();
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const MEMO_TEXT = 'Restore memo\nPending: send the restored vector check to Marta';
@@ -69,7 +70,7 @@ async function restoreInto({ token, exported }: { token: string; exported: unkno
 }
 
 beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  directory = await fileSystem.makeTemporaryDirectory({ parent: tmpdir(), prefix: DIRECTORY_PREFIX });
   migrateDatabase({ directory });
   server = await startServer({ directory, ai: AiMode.Remote });
   sourceBrowser = await openBrowser();
@@ -81,7 +82,7 @@ afterAll(async () => {
   await sourceBrowser?.browser.close();
   await restoredBrowser?.browser.close();
   await server?.stop();
-  await rm(directory, { recursive: true, force: true });
+  await fileSystem.removeTree({ path: directory });
 });
 
 describe.skipIf(!CLOUDFLARE_CREDENTIALS_PRESENT)('restore on the real worker embeds the restored sources', () => {

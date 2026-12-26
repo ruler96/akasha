@@ -56,7 +56,7 @@ function ownerExistsOf({ ownerId }: { ownerId: string }): Promise<boolean> {
 }
 
 function sourceCountOf({ owner }: { owner: TestOwner }): Promise<number> {
-  return withBrainPorts({ owner, work: ({ sourceInspection }) => sourceInspection.sourceCount() });
+  return withBrainPorts({ owner, work: ({ sources }) => sources.sourceCount() });
 }
 
 async function mediaObjectKeysOf({ ownerId }: { ownerId: string }): Promise<string[]> {

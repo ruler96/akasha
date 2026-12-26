@@ -10,7 +10,7 @@ import {
   chunkEdgePromptOf,
   chunkKindPromptOf,
 } from '@akasha/core';
-import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from '../constants';
+import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from './constants';
 import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from './openrouter-edge-extractor-adapter';
 import {
   completionOf,
@@ -18,7 +18,7 @@ import {
   OPENROUTER_TEST_API_KEY,
   OPENROUTER_TEST_BASE_URL,
   OPENROUTER_TEST_COST_USD,
-} from '../../test/openrouter-test-responses';
+} from '../../test/adapters/openrouter-test-responses';
 
 const TEXT = 'Helena é a esposa do dono.';
 const EDGE = {
