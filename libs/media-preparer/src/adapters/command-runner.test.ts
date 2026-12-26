@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { commandRunnerOf } from './command-runner';
 import { CommandOutcomeKind } from '@akasha/core';
 import type { CommandOutcome } from '@akasha/core';
-import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_OUTPUT_MAX_BYTES } from '../constants';
+import { COMMAND_ERROR_OUTPUT_MAX_BYTES } from '../constants';
+import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 
 const SHORT_TIMEOUT_MILLISECONDS = 100;
 const COMPLETION_TIMEOUT_MILLISECONDS = 10_000;
 const RUNS_FOREVER = 'setInterval(() => {}, 1000)';
 const IGNORES_TERMINATION = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)";
 const NOISY_OUTPUT_BYTES = 200_000;
-const OVERSIZED_OUTPUT_BYTES = COMMAND_OUTPUT_MAX_BYTES + 1;
+const OVERSIZED_OUTPUT_BYTES = MEDIA_PDF_TEXT_CEILING_BYTES + 1;
 const SIGKILL_DEADLINE_MILLISECONDS = 3_000;
 const HOLDS_OUTPUT_AFTER_PARENT_STOPS = 'sleep 5 & sleep 5';
 const REFUSED_INPUT_BYTES = 8 * 1024 * 1024;
