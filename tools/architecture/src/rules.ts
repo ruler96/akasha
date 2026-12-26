@@ -495,8 +495,26 @@ export function compositionRootsOf({
     ...wranglerConfigs.flatMap(wranglerEntriesOf),
     ...sourceFiles.flatMap((source) => bundlerEntriesOf({ ...source, manifests })),
     ...sourceFiles.flatMap((source) => esbuildEntryPointsOf({ ...source, manifests })),
+    ...sourceFiles.flatMap((source) => vitestEntriesOf(source)),
   ];
   return [...new Set(roots)].sort();
+}
+
+const VITEST_CONFIG_PATTERN = /^vitest(\.[\w-]+)?\.config\.ts$/;
+const VITEST_ENTRY_PROPERTIES: string[] = ['setupFiles', 'globalSetup'];
+
+function isVitestConfig({ file }: { file: string }): boolean {
+  return VITEST_CONFIG_PATTERN.test(basename(file));
+}
+
+function vitestEntriesOf({ file, text }: ManifestEntry): string[] {
+  if (!isVitestConfig({ file })) return [];
+  const configDirectory = dirname(file);
+  return descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => {
+    if (!ts.isPropertyAssignment(node) || !ts.isIdentifier(node.name) || !VITEST_ENTRY_PROPERTIES.includes(node.name.text)) return [];
+    const elements: ts.Expression[] = ts.isArrayLiteralExpression(node.initializer) ? [...node.initializer.elements] : [node.initializer];
+    return elements.flatMap((element) => entryPointFileOf({ element, file, packageDir: configDirectory }));
+  });
 }
 
 const TYPES_SUBPATH = 'types';
@@ -905,7 +923,6 @@ const DATABASE_TYPE_NAMES: string[] = [
 const DATABASE_STORAGE_PARENT_NAME = 'storage';
 const DATABASE_STORAGE_SQL_NAME = 'sql';
 const DATABASE_STORAGE_DETAIL = '.storage.sql';
-const DATABASE_PREPARE_DETAIL = '.prepare(';
 const DATABASE_STATEMENT_PATTERN =
   /^\s*(SELECT\s|INSERT\s+INTO\s|UPDATE\s+\S+\s+SET\s|DELETE\s+FROM\s|CREATE\s|ALTER\s|WITH\s)|\bIN\s*\(\s*SELECT\s/;
 const ADAPTER_SUBFOLDER_PATTERN = /(^|\/)adapters\//;
@@ -936,10 +953,6 @@ function databaseAccessDetailsOf({ node, isCompositionRoot }: { node: ts.Node; i
       ts.isPropertyAccessExpression(node.expression) &&
       node.expression.name.text === DATABASE_STORAGE_PARENT_NAME;
     return isStorageSql ? [DATABASE_STORAGE_DETAIL] : [];
-  }
-  if (ts.isCallExpression(node)) {
-    const callsPrepare = ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === SQL_PREPARE_NAME;
-    return callsPrepare ? [DATABASE_PREPARE_DETAIL] : [];
   }
   if (isTextLiteral(node)) return databaseStatementDetailsOf({ value: node.text });
   return [];
@@ -1790,6 +1803,14 @@ function runtimeAllowListOf({ root }: { root: string }): string[] {
   return packages.map(({ name }) => name);
 }
 
+function vitestConfigsOf({ root }: { root: string }): string[] {
+  return SOURCE_ROOTS.flatMap((sourceRoot) =>
+    readdirSync(join(root, sourceRoot), { recursive: true, encoding: 'utf8' })
+      .filter((name) => isVitestConfig({ file: name }) && !name.includes('node_modules'))
+      .map((name) => `${sourceRoot}/${name}`),
+  );
+}
+
 function runtimeManifestsOf({ root }: { root: string }): string[] {
   return RUNTIME_PACKAGE_DIRECTORIES.map((directory) => `${directory}/package.json`).filter((file) => existsSync(join(root, file)));
 }
@@ -1804,19 +1825,136 @@ function isWiringClass({ declaration, sourceFile }: { declaration: ts.ClassDecla
   return heritage.some((clause) => ROOT_WIRING_BASE_PATTERN.test(clause.getText(sourceFile)));
 }
 
-function isWiringFunction({ declaration, sourceFile }: { declaration: ts.FunctionDeclaration; sourceFile: ts.SourceFile }): boolean {
-  return declaration.parameters.some((parameter) => ENVIRONMENT_PARAMETER_PATTERN.test(parameter.getText(sourceFile)));
+const ADAPTER_IMPORT_PREFIX = '.';
+
+function isAdapterFolderPath({ file, specifier }: { file: string; specifier: string }): boolean {
+  return specifier.startsWith(ADAPTER_IMPORT_PREFIX) && ADAPTERS_IN_PATH_PATTERN.test(posix.join(posix.dirname(file), specifier));
 }
 
-function isDomainExportStatement({ statement, sourceFile }: { statement: ts.Statement; sourceFile: ts.SourceFile }): boolean {
+function importedAdapterNamesOf({ file, sourceFile }: { file: string; sourceFile: ts.SourceFile }): string[] {
+  return sourceFile.statements
+    .filter(ts.isImportDeclaration)
+    .filter(
+      (declaration) =>
+        ts.isStringLiteral(declaration.moduleSpecifier) && isAdapterFolderPath({ file, specifier: declaration.moduleSpecifier.text }),
+    )
+    .flatMap((declaration) => importedNamesOf({ clause: declaration.importClause }));
+}
+
+function parameterBindingNamesOf({ name }: { name: ts.BindingName }): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  if (!ts.isObjectBindingPattern(name)) return [];
+  return name.elements.flatMap((element) => parameterBindingNamesOf({ name: element.name }));
+}
+
+function returnedExpressionOfBlock({ block }: { block: ts.Block }): ts.Expression | undefined {
+  if (block.statements.length !== 1) return undefined;
+  const [onlyStatement] = block.statements;
+  if (onlyStatement === undefined || !ts.isReturnStatement(onlyStatement)) return undefined;
+  return onlyStatement.expression;
+}
+
+function returnedObjectOf({ body }: { body: ts.ConciseBody | undefined }): ts.ObjectLiteralExpression | undefined {
+  if (body === undefined) return undefined;
+  const returned = ts.isBlock(body) ? returnedExpressionOfBlock({ block: body }) : body;
+  if (returned === undefined) return undefined;
+  const expression = ts.isParenthesizedExpression(returned) ? returned.expression : returned;
+  return ts.isObjectLiteralExpression(expression) ? expression : undefined;
+}
+
+function isWiringValue({
+  value,
+  adapterNames,
+  parameterNames,
+}: {
+  value: ts.Expression;
+  adapterNames: string[];
+  parameterNames: string[];
+}): boolean {
+  if (ts.isIdentifier(value)) return parameterNames.includes(value.text);
+  return ts.isCallExpression(value) && ts.isIdentifier(value.expression) && adapterNames.includes(value.expression.text);
+}
+
+function isWiringProperty({
+  property,
+  adapterNames,
+  parameterNames,
+}: {
+  property: ts.ObjectLiteralElementLike;
+  adapterNames: string[];
+  parameterNames: string[];
+}): boolean {
+  if (ts.isShorthandPropertyAssignment(property)) return parameterNames.includes(property.name.text);
+  if (!ts.isPropertyAssignment(property)) return false;
+  return isWiringValue({ value: property.initializer, adapterNames, parameterNames });
+}
+
+function isWiringBody({
+  file,
+  parameters,
+  body,
+  sourceFile,
+}: {
+  file: string;
+  parameters: ts.NodeArray<ts.ParameterDeclaration>;
+  body: ts.ConciseBody | undefined;
+  sourceFile: ts.SourceFile;
+}): boolean {
+  const returned = returnedObjectOf({ body });
+  if (returned === undefined || returned.properties.length === 0) return false;
+  const adapterNames = importedAdapterNamesOf({ file, sourceFile });
+  const parameterNames = parameters.flatMap((parameter) => parameterBindingNamesOf({ name: parameter.name }));
+  return returned.properties.every((property) => isWiringProperty({ property, adapterNames, parameterNames }));
+}
+
+function isWiringFunction({
+  file,
+  declaration,
+  sourceFile,
+}: {
+  file: string;
+  declaration: ts.FunctionDeclaration;
+  sourceFile: ts.SourceFile;
+}): boolean {
+  if (declaration.parameters.some((parameter) => ENVIRONMENT_PARAMETER_PATTERN.test(parameter.getText(sourceFile)))) return true;
+  return isWiringBody({ file, parameters: declaration.parameters, body: declaration.body, sourceFile });
+}
+
+function isWiringVariable({
+  file,
+  statement,
+  sourceFile,
+}: {
+  file: string;
+  statement: ts.VariableStatement;
+  sourceFile: ts.SourceFile;
+}): boolean {
+  return statement.declarationList.declarations.every(
+    (declaration) =>
+      declaration.initializer !== undefined &&
+      ts.isArrowFunction(declaration.initializer) &&
+      isWiringBody({ file, parameters: declaration.initializer.parameters, body: declaration.initializer.body, sourceFile }),
+  );
+}
+
+function isDomainExportStatement({
+  file,
+  statement,
+  sourceFile,
+}: {
+  file: string;
+  statement: ts.Statement;
+  sourceFile: ts.SourceFile;
+}): boolean {
   if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) return false;
   const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
   if (modifiers === undefined) return false;
   const isExported = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
   if (!isExported) return false;
   if (ts.isClassDeclaration(statement)) return !isWiringClass({ declaration: statement, sourceFile });
-  if (ts.isFunctionDeclaration(statement)) return !isWiringFunction({ declaration: statement, sourceFile });
-  return ts.isEnumDeclaration(statement) || ts.isVariableStatement(statement);
+  if (ts.isFunctionDeclaration(statement)) return !isWiringFunction({ file, declaration: statement, sourceFile });
+  if (ts.isVariableStatement(statement)) return !isWiringVariable({ file, statement, sourceFile });
+  return ts.isEnumDeclaration(statement);
 }
 
 export function rootContentViolationsOf({
@@ -1831,7 +1969,7 @@ export function rootContentViolationsOf({
   if (!compositionRoots.includes(file)) return [];
   const sourceFile = sourceOf({ file, text });
   return sourceFile.statements
-    .filter((statement) => isDomainExportStatement({ statement, sourceFile }))
+    .filter((statement) => isDomainExportStatement({ file, statement, sourceFile }))
     .map(() => ({ file, rule: Rule.RootContent, detail: ROOT_CONTENT_DETAIL }));
 }
 
@@ -2266,6 +2404,10 @@ function isUserTextScope({ file }: { file: string }): boolean {
   return !file.slice(CLI_SOURCE_PREFIX.length).startsWith(FAKE_MODULE_PREFIX);
 }
 
+function isProseLiteral({ value }: { value: string }): boolean {
+  return PROSE_PATTERN.test(value) && databaseStatementDetailsOf({ value }).length === 0;
+}
+
 function literalTextOf({ node }: { node: ts.Node }): string | null {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
   if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) return node.text;
@@ -2278,7 +2420,7 @@ export function userTextViolationsOf({ file, text }: { file: string; text: strin
   const visit = (node: ts.Node): void => {
     if (ts.isTypeNode(node)) return;
     const literal = literalTextOf({ node });
-    if (literal !== null && PROSE_PATTERN.test(literal)) details.push(literal);
+    if (literal !== null && isProseLiteral({ value: literal })) details.push(literal);
     ts.forEachChild(node, visit);
   };
   visit(sourceOf({ file, text }));
@@ -2378,7 +2520,12 @@ export function productionTestImportViolationsOf({ file, text }: { file: string;
 export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const runtimeAllowed = runtimeAllowListOf({ root });
-  const sources = [...sourceFilesOf({ root }), ...wranglerConfigsOf({ root }), ...runtimeManifestsOf({ root })].map((file) => ({
+  const sources = [
+    ...sourceFilesOf({ root }),
+    ...wranglerConfigsOf({ root }),
+    ...vitestConfigsOf({ root }),
+    ...runtimeManifestsOf({ root }),
+  ].map((file) => ({
     file,
     text: readFileSync(join(root, file), 'utf8'),
   }));

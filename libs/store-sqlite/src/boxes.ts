@@ -1,13 +1,12 @@
 import {
-  boxScopeOf,
   DATABASE_FALSE,
   DATABASE_TRUE,
   type BoxRecord,
   type BoxRepository,
-  type GrantScope,
   type NewBox,
   type SqlDatabase,
   type SqlStatement,
+  type BoxScope,
 } from '@akasha/core';
 import { boxVisibilitySql } from './box-scope-sql';
 import { auditStatement } from './audit-statements';
@@ -15,13 +14,13 @@ import { auditStatement } from './audit-statements';
 const BOX_COLUMNS = `b.id AS id, b.slug AS slug, b.name AS name, b.description AS description, b.domain AS domain,
   b.sensitivity AS sensitivity, b.restricted AS restricted, b.archived_at AS archivedAt`;
 
-export function visibleBoxesStatement({ scope }: { scope: GrantScope }): SqlStatement {
-  const visibility = boxVisibilitySql({ boxScope: boxScopeOf({ scope }), alias: 'b.' });
+export function visibleBoxesStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+  const visibility = boxVisibilitySql({ boxScope, alias: 'b.' });
   return { sql: `SELECT ${BOX_COLUMNS} FROM boxes b WHERE ${visibility.sql} ORDER BY b.id`, params: visibility.params };
 }
 
-export function visibleBoxBySlugStatement({ scope, slug }: { scope: GrantScope; slug: string }): SqlStatement {
-  const visibility = boxVisibilitySql({ boxScope: boxScopeOf({ scope }), alias: 'b.' });
+export function visibleBoxBySlugStatement({ boxScope, slug }: { boxScope: BoxScope; slug: string }): SqlStatement {
+  const visibility = boxVisibilitySql({ boxScope, alias: 'b.' });
   return { sql: `SELECT ${BOX_COLUMNS} FROM boxes b WHERE b.slug = ? AND ${visibility.sql}`, params: [slug, ...visibility.params] };
 }
 
@@ -46,8 +45,8 @@ export function archiveBoxStatement({ boxId, at }: { boxId: number; at: string }
 
 export function sqlBoxRepository({ database }: { database: SqlDatabase }): BoxRepository {
   return {
-    visibleBoxes: ({ scope }) => database.all<BoxRecord>(visibleBoxesStatement({ scope })),
-    visibleBoxBySlug: ({ scope, slug }) => database.first<BoxRecord>(visibleBoxBySlugStatement({ scope, slug })),
+    visibleBoxes: ({ boxScope }) => database.all<BoxRecord>(visibleBoxesStatement({ boxScope })),
+    visibleBoxBySlug: ({ boxScope, slug }) => database.first<BoxRecord>(visibleBoxBySlugStatement({ boxScope, slug })),
     createBox: (box) => database.run(createBoxStatement(box)),
     renameBox: ({ boxId, name, audit }) => database.transaction([renameBoxStatement({ boxId, name }), auditStatement(audit)]),
     setBoxRestriction: ({ boxId, restricted, audit }) =>

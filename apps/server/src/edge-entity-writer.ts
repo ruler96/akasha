@@ -35,6 +35,7 @@ import {
   EntityKind,
   type UnifiedEntityNames,
   type EntityRequest,
+  boxScopeOf,
 } from '@akasha/core';
 import { type EdgeWriter, type EdgeChunk } from './types/chunk-edge-runner.types';
 import { chunkEdgeOperationsOf } from './edge-origin-operations';
@@ -143,7 +144,7 @@ async function resolveEndpoint({
       mergeCandidates: [],
     };
   }
-  const visible = await entities.visibleEntities({ grant: OWNER_GRANT });
+  const visible = await entities.visibleEntities({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) });
   const nearby = visible.filter((candidate) => candidate.boxId === placement.boxId && sharesTokenWith({ name, candidate }));
   const scores = await similarityScoresOf({ name, candidates: nearby, embedder });
   const decision = resolveEntityDecisionOf({
