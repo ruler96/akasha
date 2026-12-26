@@ -110,6 +110,7 @@ export * from './types/loopback-listener.types';
 export * from './loopback-listener-port';
 export * from './types/loopback-listener.types';
 export * from './command-runner';
+export * from './command-outcome';
 export * from './types/command-runner.types';
 export * from './command-runner-port';
 export * from './home-directory-port';
