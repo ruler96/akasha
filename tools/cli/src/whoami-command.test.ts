@@ -1,28 +1,12 @@
-import { LocaleSource, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
+import { LocaleSource, PORTUGUESE_LOCALE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from '../test/fakes/fake-auth-server';
-import { createFakeKeychain } from '../test/fakes/fake-keychain';
-import { createTemporaryLock } from '../test/fakes/fake-session-lock';
-import { openSession } from './session';
-import { fetchWhoami, parseWhoamiCommandLine, whoamiLines, whoamiOf } from './whoami-command';
-import { fakeRandom } from '../test/fakes/fake-random';
-import { fakeEnvironmentOf } from '../test/fakes/fake-environment';
+import { createFakeStatusBrain } from '../test/fakes/fake-auth-server';
+import { parseWhoamiCommandLine, whoamiLines } from './whoami-command';
+import { fetchWhoami, whoamiOf } from '@akasha/core';
 
 describe('whoami', () => {
-  it('calls the status tool through the session and summarises role, scope and counts', async () => {
-    const server = createFakeAuthServer();
-    server.seedRefreshToken({ refreshToken: 'refresh-0' });
-    const keychain = createFakeKeychain();
-    keychain.items.set('akasha.example', { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: 'refresh-0' });
-    const { session, fetcher } = await openSession({
-      clock: systemClock.now,
-      environment: fakeEnvironmentOf({ values: {} }),
-      origin: ORIGIN,
-      keychain,
-      lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
-      fetcher: server.fetcher,
-    });
-    expect(whoamiLines({ whoami: await fetchWhoami({ session, fetcher }) })).toEqual([
+  it('calls the status tool through the brain and summarises role, scope and counts', async () => {
+    expect(whoamiLines({ whoami: await fetchWhoami({ brain: createFakeStatusBrain() }) })).toEqual([
       'akasha 0.1.0',
       'role: owner (everything)',
       '1 boxes visible, 2 waiting for enrichment',

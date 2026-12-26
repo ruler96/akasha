@@ -1,3 +1,4 @@
+import type { ExportFormat } from './types/restore-records.types';
 import { z } from 'zod';
 import { DATABASE_FALSE, DATABASE_TRUE, EXPORT_FORMAT_VERSION, SHA256_HEX_LENGTH } from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
@@ -300,7 +301,7 @@ export const exportFormatSchema = z.strictObject({
   record: z.literal(ExportFormatKind.Format),
   version: z.number().int(),
 });
-export type ExportFormat = z.infer<typeof exportFormatSchema>;
+
 export const CURRENT_EXPORT_FORMAT: ExportFormat = { record: ExportFormatKind.Format, version: EXPORT_FORMAT_VERSION };
 
 export const restoreRecordSchema = z.discriminatedUnion('record', [
@@ -366,13 +367,9 @@ export const restoreLegacyRecordSchema = z.discriminatedUnion('record', [
   restoreHandoffPickupSchema,
 ]);
 
-export type RestoreRecord = z.infer<typeof restoreRecordSchema>;
 export const restoreTextPartSchema = z.looseObject({
   record: z.enum(ExportRecordKind),
   id: z.union([z.string().min(1), identifier]),
   textPart: textPartSchema,
   recordSha256: z.string().length(SHA256_HEX_LENGTH),
 });
-export type RestoreTextPart = z.infer<typeof restoreTextPartSchema>;
-export type LegacyRestoreRecord = z.infer<typeof restoreLegacyRecordSchema>;
-export type AnyRestoreRecord = RestoreRecord | LegacyRestoreRecord;

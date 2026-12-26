@@ -1,36 +1,19 @@
-import { VERIFIER_STRATEGY_NAME } from './adapters/constants';
+import { VERIFIER_STRATEGY_NAME } from './constants';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { type GoldItem, type VerificationDecision, type VerificationLanguage } from '@akasha/core';
-import { requireBalance, recordSpend, type Budget } from './budget';
-import type { ClassificationResult } from './classification';
-import { COST_DECIMALS, ITEMS_PER_THOUSAND, VERIFIER_COMPARISON_MODELS, ModelOrigin, REPORT_DECIMALS } from './constants';
+import { VerificationDecodeStatus, type GoldItem, type VerificationAnswerCaller, type VerificationLanguage } from '@akasha/core';
+import { requireBalance, recordSpend } from './budget';
+
+import { COST_DECIMALS, ITEMS_PER_THOUSAND, ModelOrigin, REPORT_DECIMALS } from './constants';
 import { classifyHybrid } from './hybrid';
 import { toInputItem } from './input';
-import { keyMetrics, median, qualityOf, type BenchmarkRow } from './model-benchmark';
+import { keyMetrics, median, qualityOf } from './model-benchmark';
 import { scorePredictions } from './scoring';
+import type { Budget } from './types/budget.types';
 
-type VerifierItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
-
-export type VerifierRun = { row: BenchmarkRow; items: VerifierItem[] };
-
-type VerifierAnswers = Record<string, unknown>;
-
-type VerifierResponse = { answers: VerifierAnswers; costUsd: number; durationMs: number };
-
-export type VerifierPort = {
-  callVerifier: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<VerifierResponse>;
-  estimateUsd: ({ text, language }: { text: string; language: VerificationLanguage }) => number;
-  decide: ({ answers }: { answers: VerifierAnswers }) => VerificationDecision;
-};
-
-type ExecutedItem = {
-  id: string;
-  prediction: ClassificationResult | null;
-  answers: Record<string, unknown>;
-  durationMs: number;
-  costUsd: number;
-};
+import type { BenchmarkRow } from './types/model-benchmark.types';
+import type { VerifierRun } from './types/verifier-benchmark.types';
+import type { ExecutedItem } from './types/verifier-benchmark.types';
 
 const TABLE_HEADER = ['strategy', 'domains F1', 'sensitivity', 'dangerous', 'injection', 'US$/1k items'];
 
@@ -49,19 +32,16 @@ async function runItem({
   gold: GoldItem;
   language: VerificationLanguage;
   budget: Budget;
-  verifier: VerifierPort;
+  verifier: VerificationAnswerCaller;
 }): Promise<ExecutedItem> {
   const item = toInputItem({ item: gold });
-  requireBalance({ budget, estimateUsd: verifier.estimateUsd({ text: item.text, language }) });
-  const response = await verifier.callVerifier({ text: item.text, language });
+  requireBalance({ budget, estimateUsd: verifier.estimateCostUsd({ text: item.text, language }) });
+  const response = await verifier.call({ text: item.text, language });
   recordSpend({ budget, costUsd: response.costUsd });
   const base = { id: item.id, answers: response.answers, durationMs: response.durationMs, costUsd: response.costUsd };
-  try {
-    return { ...base, prediction: classifyHybrid({ item, decision: verifier.decide({ answers: response.answers }) }) };
-  } catch (error) {
-    if (error instanceof z.ZodError) return { ...base, prediction: null };
-    throw error;
-  }
+  const outcome = verifier.decode({ answers: response.answers });
+  if (outcome.status === VerificationDecodeStatus.Undecodable) return { ...base, prediction: null };
+  return { ...base, prediction: classifyHybrid({ item, decision: outcome.decision }) };
 }
 
 export async function runVerifierBenchmark({
@@ -72,7 +52,7 @@ export async function runVerifierBenchmark({
   golds: GoldItem[];
   language: VerificationLanguage;
   budget: Budget;
-  verifier: VerifierPort;
+  verifier: VerificationAnswerCaller;
 }): Promise<VerifierRun> {
   const executedItems = await golds.reduce<Promise<ExecutedItem[]>>(
     async (accumulated, gold) => [...(await accumulated), await runItem({ gold, language, ...parameters })],

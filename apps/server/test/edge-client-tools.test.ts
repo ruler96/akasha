@@ -16,7 +16,7 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, toolContent, toolError } from './client';
-import { withBrain } from './brain';
+import { withBrain } from './adapters/brain';
 import { createOwner, type TestOwner } from './owners';
 import { EDGE_CLIENT_ALL_UNGROUNDED_MINIMUM_EDGES } from '@akasha/core';
 

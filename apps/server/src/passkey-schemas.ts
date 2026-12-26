@@ -1,9 +1,9 @@
-import type { AuthenticatorTransport } from '@simplewebauthn/server';
 import { z } from 'zod';
+import type { PasskeyTransport } from './passkey-port';
 
-const KNOWN_TRANSPORTS: string[] = ['ble', 'hybrid', 'internal', 'nfc', 'usb'] satisfies AuthenticatorTransport[];
+const KNOWN_TRANSPORTS: string[] = ['ble', 'hybrid', 'internal', 'nfc', 'usb'] satisfies PasskeyTransport[];
 
-function isKnownTransport(transport: string): transport is AuthenticatorTransport {
+function isKnownTransport(transport: string): transport is PasskeyTransport {
   return KNOWN_TRANSPORTS.includes(transport);
 }
 

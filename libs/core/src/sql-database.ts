@@ -1,4 +1,4 @@
-export type SqlParameter = string | number | null;
+import type { SqlParameter } from './types/sql-database.types';
 
 export type SqlStatement = { sql: string; params: SqlParameter[] };
 

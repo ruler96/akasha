@@ -1,15 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { noSqlInCoreViolationsOf, type Violation } from './rules';
+import { noSqlInCoreViolationsOf } from './rules';
+import type { Violation } from './types/rules.types';
 
 const CORE_SOURCE = 'libs/core/src';
-export const UNASSIGNED = 'unassigned';
+const UNASSIGNED = 'unassigned';
 const TEST_SUFFIX = '.test.ts';
 const SCHEMA_PATTERN = /^schema-migrations\.ts$|-schema\.ts$/;
 const SCHEMA_STORAGE_PR = 9;
 const STORAGE_PR_FILES: { pr: number; files: string[] }[] = [
   { pr: 2, files: ['boxes.ts'] },
-  { pr: 3, files: ['not-imported-statements.ts', 'source-page.ts', 'verification-statements.ts'] },
+  { pr: 3, files: ['not-imported-statements.ts', 'source-page.ts'] },
   { pr: 4, files: ['graph-writes.ts'] },
   { pr: 5, files: ['move-statements.ts', 'restore-statements.ts', 'export-records.ts'] },
   { pr: 6, files: ['media-job-statements.ts', 'media-preparation-statements.ts', 'media-text-statements.ts'] },
@@ -17,7 +18,11 @@ const STORAGE_PR_FILES: { pr: number; files: string[] }[] = [
   { pr: 8, files: ['role-queries.ts'] },
   { pr: 10, files: ['sql-database.ts'] },
 ];
-export const STORAGE_PR_NUMBERS: number[] = [...STORAGE_PR_FILES.map(({ pr }) => pr), SCHEMA_STORAGE_PR].sort((a, b) => a - b);
+const STORAGE_PR_NUMBERS: number[] = [...STORAGE_PR_FILES.map(({ pr }) => pr), SCHEMA_STORAGE_PR].sort((a, b) => a - b);
+const SQL_INVENTORY_LABELS: string[] = [...STORAGE_PR_NUMBERS.map((pr) => `PR ${pr}`), UNASSIGNED];
+const TABLE_HEADER = 'storage PR     sites';
+const LABEL_WIDTH = 12;
+const COUNT_WIDTH = 6;
 
 export function storagePrLabelOf({ file }: { file: string }): string {
   const name = basename(file);
@@ -35,11 +40,18 @@ export function coreSqlViolationsOf({ root }: { root: string }): Violation[] {
     });
 }
 
-export function sitesPerStoragePrOf({ violations }: { violations: Violation[] }): Map<string, number> {
-  return violations.reduce((counts, violation) => {
-    const label = storagePrLabelOf({ file: violation.file });
-    const current = counts.get(label);
-    counts.set(label, current === undefined ? 1 : current + 1);
-    return counts;
-  }, new Map<string, number>());
+function sitesPerStoragePrOf({ violations }: { violations: Violation[] }): Record<string, number> {
+  return Object.fromEntries(
+    SQL_INVENTORY_LABELS.map((label) => [
+      label,
+      violations.filter((violation) => storagePrLabelOf({ file: violation.file }) === label).length,
+    ]),
+  );
+}
+
+export function sqlInventoryTableOf({ violations }: { violations: Violation[] }): string {
+  const counts = sitesPerStoragePrOf({ violations });
+  const rows = SQL_INVENTORY_LABELS.map((label) => `${label.padEnd(LABEL_WIDTH)}${String(counts[label]).padStart(COUNT_WIDTH)}`);
+  const total = `${'total'.padEnd(LABEL_WIDTH)}${String(violations.length).padStart(COUNT_WIDTH)}`;
+  return [TABLE_HEADER, ...rows, total].join('\n');
 }

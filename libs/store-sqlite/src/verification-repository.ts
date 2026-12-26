@@ -1,10 +1,6 @@
 import {
-  divergencesStatement,
   jsonInSql,
-  sourceVerificationRequestedStatement,
-  sourceVerifiedStatement,
   Tool,
-  verifiedSourceStatements,
   type GrantScope,
   type RecentVerification,
   type SqlDatabase,
@@ -13,6 +9,12 @@ import {
   type UnverifiedSource,
   type VerificationRepository,
 } from '@akasha/core';
+import {
+  divergencesStatement,
+  sourceVerificationRequestedStatement,
+  sourceVerifiedStatement,
+  verifiedSourceStatements,
+} from './verification-statements';
 import { scopeClause } from './graph-queries';
 import { sqlWriteOperation } from './unit-of-work';
 

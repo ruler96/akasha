@@ -1,21 +1,22 @@
-import { changedFilesOf, removedPathsOf, seenFileOf, type SeenFile, type WatchedFile } from './watch-changes';
-import type { NotImportedItem } from './watch-not-imported';
+import type { FileSystem } from '@akasha/core';
+import { changedFilesOf, removedPathsOf, seenFileOf } from './watch-changes';
+import type { SeenFile, WatchedFile } from './types/watch-changes.types';
+import type { NotImportedItem } from './types/watch-not-imported.types';
 import { scanFolderOf } from './watch-scan';
-
-export type WatchFolder = { folder: string; box: string };
-
-export type WatchCycleResult = { seen: Record<string, SeenFile>; removed: string[]; notImported: NotImportedItem[] };
+import type { WatchFolder, WatchCycleResult } from './types/watch-cycle.types';
 
 export async function runWatchCycleOf({
+  fileSystem,
   watch,
   seen,
   importFiles,
 }: {
+  fileSystem: FileSystem;
   watch: WatchFolder;
   seen: Record<string, SeenFile>;
   importFiles: (args: { box: string; files: WatchedFile[] }) => Promise<NotImportedItem[]>;
 }): Promise<WatchCycleResult> {
-  const current = await scanFolderOf({ folder: watch.folder, seen });
+  const current = await scanFolderOf({ fileSystem, folder: watch.folder, seen });
   const changed = changedFilesOf({ seen, current });
   const notImported = changed.length > 0 ? await importFiles({ box: watch.box, files: changed }) : [];
   return {

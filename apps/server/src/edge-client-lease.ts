@@ -6,7 +6,8 @@ import {
   type LeasedEdgeJob,
   type OwnerEdgeCeiling,
 } from '@akasha/core';
-import { isJobTextCurrentOf, type ChunkEdgeSource, type ChunkEdgeSourceReader } from './chunk-edge-runner';
+import { isJobTextCurrentOf } from './chunk-edge-runner';
+import { type ChunkEdgeSource, type ChunkEdgeSourceReader } from './types/chunk-edge-runner.types';
 
 export enum EdgeClientRefusal {
   NotLeased = 'The edge job is not leased: it is done, missing or was never claimed',

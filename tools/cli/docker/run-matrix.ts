@@ -7,7 +7,8 @@ import { build } from 'esbuild';
 import { nodeFetcher, nodePauseOf } from '../src/adapters/node-adapters';
 import { NEVER_ABORTED_SIGNAL } from '../src/constants';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
-import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
+import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState } from '../src/scenario-groups';
+import type { CheckResult } from '../src/types/scenario-groups.types';
 import { DEFAULT_LOCALE } from '@akasha/core';
 
 type Faults = {

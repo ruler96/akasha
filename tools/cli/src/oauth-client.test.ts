@@ -1,28 +1,23 @@
 import { CLI_CLIENT_NAME } from './auth-constants';
 import {
   MALFORMED_ADDRESS_MESSAGE,
-  NOT_JSON_MESSAGE,
   REQUEST_TIMEOUT_MILLISECONDS,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
-  originOfAddress,
-  refreshTokens,
-  registerClient,
-  TokenRequestFailedError,
+  oauthClientOf,
   type TimedRequestInit,
 } from '@akasha/client';
+import { HTTP_SERVER_ERROR_STATUS_CODE, TokenRequestFailedError, NOT_JSON_MESSAGE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-
-const HTTP_SERVER_ERROR_STATUS = 500;
 
 describe('refreshTokens', () => {
   it('bounds the token request with its own timeout, not a signal shared across retries', async () => {
     const sentInits: (TimedRequestInit | undefined)[] = [];
     const fetcher = async (_input: string | URL | Request, init?: TimedRequestInit): Promise<Response> => {
       sentInits.push(init);
-      return new Response('', { status: HTTP_SERVER_ERROR_STATUS });
+      return new Response('', { status: HTTP_SERVER_ERROR_STATUS_CODE });
     };
     await expect(
-      refreshTokens({ origin: 'https://akasha.example', clientId: 'client', refreshToken: 'refresh-0', fetcher }),
+      oauthClientOf().refreshTokens({ origin: 'https://akasha.example', clientId: 'client', refreshToken: 'refresh-0', fetcher }),
     ).rejects.toThrow(TokenRequestFailedError);
     expect(sentInits).toEqual([expect.objectContaining({ timeoutMilliseconds: TOKEN_REQUEST_TIMEOUT_MILLISECONDS })]);
   });
@@ -30,7 +25,7 @@ describe('refreshTokens', () => {
 
 describe('originOfAddress', () => {
   it('names a malformed address instead of the raw URL error', () => {
-    expect(() => originOfAddress({ address: 'not a url' })).toThrow(MALFORMED_ADDRESS_MESSAGE);
+    expect(() => oauthClientOf().originOfAddress({ address: 'not a url' })).toThrow(MALFORMED_ADDRESS_MESSAGE);
   });
 });
 
@@ -38,7 +33,7 @@ describe('token and registration responses', () => {
   it('refuses a token response that is not JSON with one message', async () => {
     const fetcher = async (): Promise<Response> => new Response('<html>', { status: 200 });
     await expect(
-      refreshTokens({ origin: 'https://akasha.example', clientId: 'client', refreshToken: 'refresh-0', fetcher }),
+      oauthClientOf().refreshTokens({ origin: 'https://akasha.example', clientId: 'client', refreshToken: 'refresh-0', fetcher }),
     ).rejects.toThrow(NOT_JSON_MESSAGE);
   });
 
@@ -48,7 +43,7 @@ describe('token and registration responses', () => {
       sentInits.push(init);
       return Response.json({ client_id: 'client' });
     };
-    await registerClient({
+    await oauthClientOf().registerClient({
       origin: 'https://akasha.example',
       redirectUri: 'http://127.0.0.1/callback',
       clientName: CLI_CLIENT_NAME,

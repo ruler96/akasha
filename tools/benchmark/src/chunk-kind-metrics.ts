@@ -8,6 +8,7 @@ import {
 } from '@akasha/core';
 import { SAMPLE_MIDDLE_DIVISOR } from './constants';
 import { legacyRuleExcludesOf } from './legacy-rule';
+import type { KindScore, ConfusionMatrix, RegexVerdict, InjectionAlarm, SampleStageOutcome } from './types/chunk-kind-metrics.types';
 
 export enum BaselineOutcome {
   CorrectKept = 'correct-kept',
@@ -15,16 +16,6 @@ export enum BaselineOutcome {
   WronglyExcluded = 'wrongly-excluded',
   WronglyLetThrough = 'wrongly-let-through',
 }
-
-export type KindScore = { kind: ChunkKind; precision: number; recall: number; support: number };
-
-export type ConfusionMatrix = Record<ChunkKind, Record<ChunkKind, number>>;
-
-export type RegexVerdict = { excluded: boolean; injectionFlag: boolean };
-
-export type InjectionAlarm = { flagged: number; realFlagged: number; missed: number };
-
-export type SampleStageOutcome = { skipped: boolean; lost: boolean };
 
 const NO_SUPPORT = 0;
 

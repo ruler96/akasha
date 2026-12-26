@@ -1,5 +1,5 @@
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
-import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+import { edgeExtractionIdentityOf } from '../src/index';
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,
@@ -18,7 +18,6 @@ import {
   type Random,
   type SqlDatabase,
   type Verifier,
-  CHUNK_EDGE_PROMPT_VERSION,
 } from '@akasha/core';
 import {
   sqlAuditLog,
@@ -41,10 +40,10 @@ import {
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
-import type { RoleContext } from '../src/context';
+import { type RoleContext } from '../src/types/context.types';
 import type { ConnectionCapability } from '../src/adapters/connection-capability';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
-import type { TestRepositories } from './brain';
+import type { TestRepositories } from './adapters/brain';
 import { TEST_USER_LOCALE } from './owners';
 
 export const INTAKE_MODEL = 'test-model';
@@ -92,7 +91,7 @@ export function intakeRoleContextOf({
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
-    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
+    edgeJobIdentity: edgeExtractionIdentityOf(),
     edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     handoffAttachmentRepository: sqlHandoffAttachmentRepository({ database }),

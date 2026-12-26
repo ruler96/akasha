@@ -1,9 +1,7 @@
-import type { SpawnSyncReturns } from 'node:child_process';
 import { outputTemplateOf, OutputTextKey } from '@akasha/core';
+import type { SpawnResult, SpawnEnd } from './types/spawn-outcome.types';
 
-export type SpawnEnd = { status: number | null; signal: NodeJS.Signals | null; errorText: string | null };
-
-export function spawnEndOf({ result }: { result: Pick<SpawnSyncReturns<string>, 'status' | 'signal' | 'error'> }): SpawnEnd {
+export function spawnEndOf({ result }: { result: SpawnResult }): SpawnEnd {
   return { status: result.status, signal: result.signal, errorText: errorTextOf({ error: result.error }) };
 }
 

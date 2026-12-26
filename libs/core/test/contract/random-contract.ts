@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { Random } from '../../src/random';
+import type { Random } from '../../src/random-port';
 
 const BYTE_COUNT = 16;
 const FRACTION_MINIMUM = 0;
