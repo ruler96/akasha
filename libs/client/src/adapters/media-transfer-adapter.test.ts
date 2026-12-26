@@ -8,7 +8,12 @@ import {
   type Fetcher,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND, MILLISECONDS_PER_SECOND } from '../constants';
+import {
+  MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+  MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND,
+  MEDIA_TRANSFER_TIMEOUT,
+  MILLISECONDS_PER_SECOND,
+} from '../constants';
 import { brainConnectionOf } from './brain-connection-adapter';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp/', token: 'session-token' };
@@ -32,7 +37,7 @@ function recordingFetcher({ answer }: { answer: () => Response }): { fetcher: Fe
 }
 
 function mediaOf({ fetcher }: { fetcher: Fetcher }) {
-  return brainConnectionOf({ session: SESSION, fetcher }).media;
+  return brainConnectionOf({ session: SESSION, fetcher, transferTimeout: MEDIA_TRANSFER_TIMEOUT }).media;
 }
 
 function headersOf({ request }: { request: SentRequest }): Headers {
@@ -61,6 +66,17 @@ describe('mediaTransferOf putSingle', () => {
     const { fetcher, sent } = recordingFetcher({ answer: () => new Response(null, { status: 200 }) });
     await mediaOf({ fetcher }).putSingle({ sha256: SHA256, mime: 'text/plain', bytes: new Uint8Array(ONE_MEGABYTE_BYTES) });
     expect(sent[0]?.init?.timeoutMilliseconds).toBe(MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS);
+  });
+
+  it('takes the base and the floor of the timeout from the policy it is given', async () => {
+    const { fetcher, sent } = recordingFetcher({ answer: () => new Response(null, { status: 200 }) });
+    const media = brainConnectionOf({
+      session: SESSION,
+      fetcher,
+      transferTimeout: { baseMilliseconds: 1000, floorBytesPerSecond: 10 },
+    }).media;
+    await media.putSingle({ sha256: SHA256, mime: 'text/plain', bytes: new Uint8Array(50) });
+    expect(sent[0]?.init?.timeoutMilliseconds).toBe(1000 + 5000);
   });
 
   it('takes the base timeout from the media constant', async () => {

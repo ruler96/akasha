@@ -1,5 +1,4 @@
-import { AgentRole, Sensitivity, Tool, type BoxRepository, type SqlDatabase } from '@akasha/core';
-import { sqlAuditLog } from '@akasha/store-sqlite';
+import { AgentRole, Sensitivity, Tool, type AuditLog, type BoxRepository } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { recordRead } from '../src/audit';
 import { findVisibleBox } from '../src/boxes';
@@ -7,13 +6,14 @@ import { findVisibleBox } from '../src/boxes';
 const FIXED_NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 12, 0, 0);
 const BOX = { id: 1, slug: 'work', name: 'Work', description: null, domain: 'work', sensitivity: Sensitivity.Personal };
 
-function databaseRecording({ statements }: { statements: unknown[] }): SqlDatabase {
+type RecordedRead = Parameters<AuditLog['recordRead']>[0];
+
+function auditLogRecording({ reads }: { reads: RecordedRead[] }): AuditLog {
   return {
-    first: async () => BOX,
-    run: async (statement: unknown) => {
-      statements.push(statement);
+    recordRead: async (read: RecordedRead) => {
+      reads.push(read);
     },
-  } as unknown as SqlDatabase;
+  } as unknown as AuditLog;
 }
 
 describe('helpers take only the fields they read', () => {
@@ -24,9 +24,9 @@ describe('helpers take only the fields they read', () => {
   });
 
   it('records a read from a context that holds only the audit log, scope, client and clock', async () => {
-    const statements: unknown[] = [];
+    const reads: RecordedRead[] = [];
     const context = {
-      auditLog: sqlAuditLog({ database: databaseRecording({ statements }) }),
+      auditLog: auditLogRecording({ reads }),
       scope: { role: AgentRole.Mentor, allowedBoxes: null },
       clientId: 'client-one',
       clock: { now: () => FIXED_NOW_MILLISECONDS },
@@ -39,7 +39,7 @@ describe('helpers take only the fields they read', () => {
       tool: Tool.Search,
       count: 2,
     });
-    expect(statements).toHaveLength(1);
-    expect(JSON.stringify(statements[0])).toContain(new Date(FIXED_NOW_MILLISECONDS).toISOString());
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.at).toBe(new Date(FIXED_NOW_MILLISECONDS).toISOString());
   });
 });

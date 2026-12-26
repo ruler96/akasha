@@ -1,5 +1,7 @@
 import {
   EdgeRerunScope,
+  JOB_RESET_ATTEMPTS,
+  ungroundedClientJobPolicyOf,
   type ChunkJudgmentIdentity,
   type ChunkJudgmentRepository,
   type EdgeJobRepository,
@@ -61,7 +63,14 @@ async function rerunFailedOf({
   const operations = [
     ...judgmentKeys.map((key) => chunkJudgments.deleteOperation(key)),
     ...candidates.map(({ sourceId, contentSha256 }) =>
-      edgeJobs.requeueFailedJobOperation({ sourceId, contentSha256, promptVersion: identity.promptVersion, model: identity.model, at }),
+      edgeJobs.requeueFailedJobOperation({
+        sourceId,
+        contentSha256,
+        promptVersion: identity.promptVersion,
+        model: identity.model,
+        at,
+        resetAttempts: JOB_RESET_ATTEMPTS,
+      }),
     ),
   ];
   await unitOfWork.commit({ operations });
@@ -83,7 +92,7 @@ async function rerunUngroundedClientOf({
   at: string;
   limit: number;
 }): Promise<{ queued: number; chunksCleared: number }> {
-  const candidates = await edgeJobs.ungroundedClientCandidates({ identity, limit });
+  const candidates = await edgeJobs.ungroundedClientCandidates({ identity, policy: ungroundedClientJobPolicyOf(), limit });
   const judgmentKeys = (
     await Promise.all(
       candidates.map(({ sourceId }) => chunkJudgments.unoriginedFullKeys({ sourceId, promptVersion: identity.promptVersion })),

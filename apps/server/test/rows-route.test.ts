@@ -4,6 +4,7 @@ import { type RowsBrain } from '../e2e/types/rows-route.types';
 
 const NO_ENV = {} as Cloudflare.Env;
 const NO_CONTEXT = {} as ExecutionContext;
+const OPAQUE_STATEMENT = 'statement the route hands to the brain untouched';
 
 describe('e2e rows route', () => {
   it('hands every other path to the fallback', async () => {
@@ -27,7 +28,7 @@ describe('e2e rows route', () => {
     const response = await routedResponseOf({
       request: new Request('http://localhost/e2e/rows', {
         method: 'POST',
-        body: JSON.stringify({ ownerId: 'owner-a', sql: 'SELECT COUNT(*) AS count FROM sources', params: [] }),
+        body: JSON.stringify({ ownerId: 'owner-a', sql: OPAQUE_STATEMENT, params: [] }),
       }),
       env: NO_ENV,
       context: NO_CONTEXT,
@@ -38,6 +39,6 @@ describe('e2e rows route', () => {
       },
     });
     expect(await response.json()).toEqual([{ count: 2 }]);
-    expect(calls).toEqual([{ ownerId: 'owner-a', sql: 'SELECT COUNT(*) AS count FROM sources', params: [] }]);
+    expect(calls).toEqual([{ ownerId: 'owner-a', sql: OPAQUE_STATEMENT, params: [] }]);
   });
 });

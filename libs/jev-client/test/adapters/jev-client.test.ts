@@ -2,17 +2,22 @@ const TYPESAFE_SYSTEM_ONE_URL = 'https://api.typesafe.ai/v1/systemone';
 import { JEV_CALL_ESTIMATED_COST_USD, JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_RESPONSE_MAX_BYTES } from '../../src/constants';
 import { JevQuestion } from '../../src/adapters/jev-questions';
 import { buildJevBody, domainQuestionId } from '../../src/adapters/jev';
-import { decisionWithRefusalRetry, runJev, typeSafeTransportOf } from '../../src/adapters/jev-client';
+import { runJev, typeSafeTransportOf } from '../../src/adapters/jev-client';
+import { typeSafeVerificationAttemptOf } from '../../src/adapters/typesafe-verifier-adapter';
 import { JevResponseOversizedError, jevCostUsd, TypeSafeStatusError } from '../../src/adapters/typesafe';
 import {
   Clock,
   Domain,
-  paidCallBudgetOf,
+  PaidCallRecorder,
+  ProviderFailureKind,
   Sensitivity,
+  Verifier,
   VerificationLanguage,
+  VerificationVerdictStatus,
   VERIFIER_CHARACTER_LIMIT,
   VERIFIER_MAX_PAID_CALLS,
   VERIFICATION_QUESTION_TEXTS,
+  verifiedWithRetry,
 } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -198,7 +203,7 @@ describe('typeSafeTransportOf', () => {
   });
 });
 
-describe('decisionWithRefusalRetry', () => {
+describe('the verifier refusal retry, through the single attempt and the caller', () => {
   const ANSWER_BODY = JSON.stringify({
     answers: {
       ...Object.fromEntries(Object.values(Domain).map((domain) => [domainQuestionId({ domain }), { type: 'noul', noul: 0.1 }])),
@@ -213,21 +218,61 @@ describe('decisionWithRefusalRetry', () => {
     usage: { input_tokens: 100, output_tokens: 0 },
   });
 
-  it('retries a refused request once with a shorter text', async () => {
+  function verifierWith({
+    fetcher,
+    maxPaidCalls,
+    recordPaidCall,
+    onRefusal,
+  }: {
+    fetcher: typeof fetch;
+    maxPaidCalls: number;
+    recordPaidCall: PaidCallRecorder;
+    onRefusal: ({ message }: { message: string }) => void;
+  }): Pick<Verifier, 'verify'> {
+    return {
+      verify: ({ text, language }) =>
+        verifiedWithRetry({
+          attempt: typeSafeVerificationAttemptOf({ key: 'k', urlOf: () => TEST_URL, clock: FIXED_CLOCK, fetcher, recordPaidCall }),
+          text,
+          language,
+          pause: async () => undefined,
+          maxPaidCalls,
+          onRefusal,
+        }),
+    };
+  }
+
+  it('retries a refused request once with a shorter text, and decides on the answer', async () => {
     const sent: string[] = [];
     const refuseThenAnswer: typeof fetch = async (_input, init) => {
       sent.push(String((JSON.parse(String(init?.body)) as { state: string }).state));
       return sent.length === 1 ? new Response('too large', { status: 400 }) : new Response(ANSWER_BODY, { status: 200 });
     };
-    await decisionWithRefusalRetry({
-      text: 'a'.repeat(VERIFIER_CHARACTER_LIMIT + 10),
-      key: 'k',
-      questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English],
-      transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher: refuseThenAnswer },
-      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
+    const verdict = await verifierWith({
+      fetcher: refuseThenAnswer,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
       recordPaidCall: async () => undefined,
-    });
+      onRefusal: () => undefined,
+    }).verify({ text: 'a'.repeat(VERIFIER_CHARACTER_LIMIT + 10), language: VerificationLanguage.English });
+    expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
     expect(sent.map((state) => state.length)).toEqual([VERIFIER_CHARACTER_LIMIT, VERIFIER_CHARACTER_LIMIT / 2]);
+  });
+
+  it('reports the refusal it retries, with the status message the request raised', async () => {
+    const messages: string[] = [];
+    const answers = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'text part is too long' }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(ANSWER_BODY, { status: 200 })) as unknown as typeof fetch;
+    await verifierWith({
+      fetcher: answers,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      recordPaidCall: async () => undefined,
+      onRefusal: ({ message }) => {
+        messages.push(message);
+      },
+    }).verify({ text: 'text', language: VerificationLanguage.English });
+    expect(messages).toEqual(['TypeSafe responded 400']);
   });
 
   it('records every paid call: the billed cost of an answer, the estimate of a refusal', async () => {
@@ -236,56 +281,82 @@ describe('decisionWithRefusalRetry', () => {
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'text part is too long' }), { status: 400 }))
       .mockResolvedValueOnce(new Response(ANSWER_BODY, { status: 200 })) as unknown as typeof fetch;
-    await decisionWithRefusalRetry({
-      text: 'text',
-      key: 'k',
-      questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English],
-      transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher: answers },
-      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
+    await verifierWith({
+      fetcher: answers,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
       recordPaidCall: async ({ costUsd }) => {
         recorded.push(costUsd);
       },
-    });
+      onRefusal: () => undefined,
+    }).verify({ text: 'text', language: VerificationLanguage.English });
     expect(recorded).toEqual([JEV_CALL_ESTIMATED_COST_USD, jevCostUsd({ inputTokens: 100 })]);
   });
 
-  it('does not retry a refusal when the paid call budget has no call left', async () => {
+  it('does not retry a refusal when the paid call budget has no call left, and fails it as rejected', async () => {
     let calls = 0;
-    const budget = paidCallBudgetOf({ maxCalls: 1 });
-    budget.spendCall();
     const refusing: typeof fetch = async () => {
       calls += 1;
       return new Response('too large', { status: 400 });
     };
-    await expect(
-      decisionWithRefusalRetry({
-        text: 'text',
-        key: 'k',
-        questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English],
-        transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher: refusing },
-        budget,
-        recordPaidCall: async () => undefined,
-      }),
-    ).rejects.toMatchObject({ status: 400 });
+    const verdict = await verifierWith({
+      fetcher: refusing,
+      maxPaidCalls: 1,
+      recordPaidCall: async () => undefined,
+      onRefusal: () => undefined,
+    }).verify({ text: 'text', language: VerificationLanguage.English });
+    expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Failed, failureKind: ProviderFailureKind.Rejected });
     expect(calls).toBe(1);
   });
 
-  it('does not retry a refused key', async () => {
+  it('fails a refusal that repeats after the retry, as rejected, with two calls', async () => {
+    let calls = 0;
+    const refusing: typeof fetch = async () => {
+      calls += 1;
+      return new Response('too large', { status: 400 });
+    };
+    const verdict = await verifierWith({
+      fetcher: refusing,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      recordPaidCall: async () => undefined,
+      onRefusal: () => undefined,
+    }).verify({ text: 'text', language: VerificationLanguage.English });
+    expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Failed, failureKind: ProviderFailureKind.Rejected });
+    expect(calls).toBe(2);
+  });
+
+  it('does not retry a refused key, and fails it as unauthorized', async () => {
     let calls = 0;
     const refusedKey: typeof fetch = async () => {
       calls += 1;
       return new Response('invalid key', { status: 401 });
     };
-    await expect(
-      decisionWithRefusalRetry({
-        text: 'text',
-        key: 'k',
-        questionTexts: VERIFICATION_QUESTION_TEXTS[VerificationLanguage.English],
-        transport: { clock: FIXED_CLOCK, url: TEST_URL, fetcher: refusedKey },
-        budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
-        recordPaidCall: async () => undefined,
-      }),
-    ).rejects.toBeInstanceOf(TypeSafeStatusError);
+    const verdict = await verifierWith({
+      fetcher: refusedKey,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      recordPaidCall: async () => undefined,
+      onRefusal: () => undefined,
+    }).verify({ text: 'text', language: VerificationLanguage.English });
+    expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Failed, failureKind: ProviderFailureKind.Unauthorized });
     expect(calls).toBe(1);
+  });
+});
+
+describe('typeSafeVerificationAttemptOf', () => {
+  it('makes one call with the given character limit and returns the refusal without retrying', async () => {
+    const sent: string[] = [];
+    const refusing: typeof fetch = async (_input, init) => {
+      sent.push(String((JSON.parse(String(init?.body)) as { state: string }).state));
+      return new Response('too large', { status: 400 });
+    };
+    const attempt = typeSafeVerificationAttemptOf({
+      key: 'k',
+      urlOf: () => TEST_URL,
+      clock: FIXED_CLOCK,
+      fetcher: refusing,
+      recordPaidCall: async () => undefined,
+    });
+    const verdict = await attempt({ text: 'a'.repeat(1_000), language: VerificationLanguage.English, characterLimit: 500 });
+    expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Refused, message: 'TypeSafe responded 400' });
+    expect(sent.map((state) => state.length)).toEqual([500]);
   });
 });

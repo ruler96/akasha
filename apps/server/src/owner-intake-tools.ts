@@ -1,4 +1,4 @@
-import { type DuplicateRecordGroup, type DuplicateSourceGroup, Tool, type IntakeDuplicateReport } from '@akasha/core';
+import { type DuplicateRecordGroup, type DuplicateSourceGroup, Tool, type IntakeDuplicateReport, boxScopeOf } from '@akasha/core';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -37,7 +37,7 @@ export function registerOwnerIntakeTools({ server, context }: { server: ToolServ
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const report = await context.intakeDuplicates.report({ scope: context.scope, limit });
+      const report = await context.intakeDuplicates.report({ boxScope: boxScopeOf({ scope: context.scope }), limit });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,

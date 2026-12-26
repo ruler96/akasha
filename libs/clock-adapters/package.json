@@ -1,0 +1,20 @@
+{
+  "name": "@akasha/clock-adapters",
+  "private": true,
+  "type": "module",
+  "main": "./src/adapters/clock-adapter.ts",
+  "types": "./src/adapters/clock-adapter.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@akasha/core": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "5.0.5"
+  },
+  "akasha": {
+    "role": "adapter"
+  }
+}

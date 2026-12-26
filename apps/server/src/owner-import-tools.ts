@@ -15,6 +15,7 @@ import {
   type ProposedBySource,
   importItemSchema,
   type ImportItem,
+  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -23,7 +24,6 @@ import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants'
 import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
-import { sha256Hex } from './sha256-hex';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { instantOf } from './time';
 
@@ -72,7 +72,6 @@ type OwnerImportToolsContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
@@ -86,6 +85,7 @@ type OwnerImportToolsContext = Pick<
   | 'mediaJobRepository'
   | 'ownerEdgeCeiling'
   | 'random'
+  | 'digest'
   | 'scheduleMediaExtraction'
   | 'scheduleSourceVectors'
   | 'scope'
@@ -94,14 +94,14 @@ type OwnerImportToolsContext = Pick<
 >;
 
 export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: OwnerImportToolsContext }): void {
-  const { database, scope } = context;
+  const { scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {
     const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: item.box });
     if (box === null) return failed({ reason: message });
     const { externalReference } = item;
     const existing = await context.importRepository.currentSourceByReference({ boxId: box.id, externalReference });
-    const isUnchanged = existing !== null && existing.contentHash === (await sha256Hex({ text: item.text }));
+    const isUnchanged = existing !== null && existing.contentHash === (await context.digest.digestOf({ text: item.text }));
     if (isUnchanged) return { outcome: ImportOutcome.Skipped, sourceId: existing.id, reason: UNCHANGED_REASON, refusedMedia: [] };
     const registered = item.media.length === 0 ? [] : await context.mediaJobRepository.registeredMedia({ sha256s: item.media });
     const registeredHashes = registered.map((row) => row.sha256);
@@ -202,7 +202,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
         sourceIds: sourceIds === undefined ? [] : sourceIds,
         externalReferencePrefix: externalReferencePrefix === undefined ? null : externalReferencePrefix,
       };
-      const touched = (await context.importRepository.proposedBySource({ scope, selection })).filter(
+      const touched = (await context.importRepository.proposedBySource({ boxScope: boxScopeOf({ scope }), selection })).filter(
         (source) => source.facts + source.relationships > 0,
       );
       const totals = {
@@ -213,7 +213,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
       if (dryRun === true) return simpleResult({ content: { ...totals, accepted: false } });
       const at = instantOf({ clock: context.clock });
       await context.importRepository.acceptProposed({
-        scope,
+        boxScope: boxScopeOf({ scope }),
         selection,
         audits: touched.map((source) => ({
           role: scope.role,

@@ -10,6 +10,7 @@ import type {
 } from './types/edge-job-repository.types';
 import type { EdgeJobState } from './edge-job';
 import type { ChunkJudgmentIdentity, EdgeRejection } from './edge-extractor-port';
+import type { UngroundedClientJobPolicy } from './types/graph-state-rules.types';
 import type { WriteOperation } from './types/unit-of-work.types';
 
 export type EdgeJobRepository = {
@@ -19,10 +20,18 @@ export type EdgeJobRepository = {
   queuedKeys: ({ model }: { model: string }) => Promise<EdgeJobKey[]>;
   rerunCandidates: ({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }) => Promise<EdgeJobKey[]>;
   failedCandidates: ({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }) => Promise<EdgeJobKey[]>;
-  requeueFailedJobOperation: (job: NewEdgeJob) => WriteOperation;
+  requeueFailedJobOperation: (job: NewEdgeJob & { resetAttempts: number }) => WriteOperation;
   resetStaleRunning: ({ staleBefore, at }: { staleBefore: string; at: string }) => Promise<void>;
   requeueJudgedSkipped: ({ at }: { at: string }) => Promise<void>;
-  requeueFailed: ({ at, skippedReasonPrefix }: { at: string; skippedReasonPrefix: string }) => Promise<void>;
+  requeueFailed: ({
+    at,
+    skippedReasonPrefix,
+    resetAttempts,
+  }: {
+    at: string;
+    skippedReasonPrefix: string;
+    resetAttempts: number;
+  }) => Promise<void>;
   countRequeueableFailed: ({ skippedReasonPrefix }: { skippedReasonPrefix: string }) => Promise<number>;
   dueJobs: ({ limit }: { limit: number }) => Promise<DueEdgeJob[]>;
   leaseDue: ({ limit, leaseId, at }: { limit: number; leaseId: string; at: string }) => Promise<LeasedEdgeJob[]>;
@@ -60,7 +69,15 @@ export type EdgeJobRepository = {
     at: string;
   }) => Promise<void>;
   finishOperation: (job: FinishEdgeJob) => WriteOperation;
-  ungroundedClientCandidates: ({ identity, limit }: { identity: ChunkJudgmentIdentity; limit: number }) => Promise<UngroundedClientJob[]>;
+  ungroundedClientCandidates: ({
+    identity,
+    policy,
+    limit,
+  }: {
+    identity: ChunkJudgmentIdentity;
+    policy: UngroundedClientJobPolicy;
+    limit: number;
+  }) => Promise<UngroundedClientJob[]>;
   deleteJobOperation: ({ id }: { id: number }) => WriteOperation;
   countByState: () => Promise<EdgeJobCount[]>;
   failures: ({ limit }: { limit: number }) => Promise<EdgeJobFailure[]>;

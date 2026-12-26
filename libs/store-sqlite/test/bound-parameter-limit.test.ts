@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, boxScopeOf, DATABASE_MAX_BOUND_PARAMETERS, ExportRecordKind, SearchKind, TermMatch } from '@akasha/core';
+import {
+  AgentRole,
+  boxScopeOf,
+  DATABASE_MAX_BOUND_PARAMETERS,
+  ExportRecordKind,
+  SearchKind,
+  TermMatch,
+  unverifiedSourceEligibilityOf,
+} from '@akasha/core';
 import { registeredMediaStatement } from '../src/import-statements';
 import {
   sqlBoxRepository,
@@ -61,14 +69,16 @@ describe('statements with a variable-size list bind no more than DATABASE_MAX_BO
 
   it('visible boxes are filtered by allowed slugs beyond the limit', async () => {
     const boxes = await sqlBoxRepository({ database }).visibleBoxes({
-      scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: idsWithRealOf({ prefix: 'missing-box', real: CAREER_BOX.slug }) }),
+      boxScope: boxScopeOf({
+        scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: idsWithRealOf({ prefix: 'missing-box', real: CAREER_BOX.slug }) }),
+      }),
     });
     expect(boxes.map((box) => box.slug)).toEqual([CAREER_BOX.slug]);
   });
 
   it('proposed sources are selected by source ids beyond the limit', async () => {
     const sources = await sqlImportRepository({ database }).proposedBySource({
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       selection: { sourceIds: idsWithRealOf({ prefix: 'missing-source', real: REAL_SOURCE_ID }), externalReferencePrefix: null },
     });
     expect(sources.map((source) => source.sourceId)).toEqual([REAL_SOURCE_ID]);
@@ -77,7 +87,7 @@ describe('statements with a variable-size list bind no more than DATABASE_MAX_BO
   it('accepting proposed sources selects by source ids beyond the limit', async () => {
     await expect(
       sqlImportRepository({ database }).acceptProposed({
-        scope: scopeOf({ role: AgentRole.Owner }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
         selection: { sourceIds: idsWithRealOf({ prefix: 'missing-source', real: REAL_SOURCE_ID }), externalReferencePrefix: null },
         audits: [],
       }),
@@ -122,11 +132,12 @@ describe('statements with a variable-size list bind no more than DATABASE_MAX_BO
 
   it('unverified sources are selected by source ids beyond the limit', async () => {
     const sources = await sqlVerificationRepository({ database }).unverifiedSources({
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       boxSlug: null,
       sourceIds: idsWithRealOf({ prefix: 'missing-source', real: REAL_SOURCE_ID }),
       afterSourceId: null,
       includeUnrecorded: true,
+      sourceEligibility: unverifiedSourceEligibilityOf(),
       limit: LIMIT,
     });
     expect(sources.map((source) => source.sourceId)).toEqual([REAL_SOURCE_ID]);
