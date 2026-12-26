@@ -6,9 +6,6 @@ import {
   withEmbeddingSpendCap,
   withSpendCap,
   type SpendCap,
-  type ChunkKind,
-  type RelationshipReview,
-  type Sensitivity,
 } from '@akasha/core';
 import {
   sqlAuditLog,
@@ -67,6 +64,7 @@ import { storedOwnerEdgeCeilingOf } from './adapters/owner-edge-ceiling-adapter'
 import { storedJudgmentPolicyMemoryOf } from './adapters/judgment-policy-memory-adapter';
 import { storedOwnerIgnoredChunkKindsOf } from './adapters/owner-ignored-chunk-kinds-adapter';
 import { storedOwnerTimeZoneOf } from './adapters/owner-time-zone-adapter';
+import { storedOwnerSettingsWriterOf } from './adapters/owner-settings-writer-adapter';
 import { storedOwnerRelationshipReviewOf } from './adapters/owner-relationship-review-adapter';
 import { systemPause } from './adapters/pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -83,19 +81,13 @@ import { MediaPreparationCore } from './media-preparation-core';
 
 import { systemRandom } from './adapters/random-adapter';
 import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
-import { unavailableResponseOf, withHardenedHeaders } from './responses';
+import { withHardenedHeaders } from './responses';
 import { embedderOf } from './adapters/embedder-adapter';
 import { systemPasskeyLibraryOf } from './adapters/passkey-library-adapter';
 import { extractorOf } from './adapters/extractor-adapter';
 import { htmlTextPortOf } from './adapters/html-text-adapter';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
-import {
-  OWNER_EDGE_CEILING_KEY,
-  OWNER_IGNORED_CHUNK_KINDS_KEY,
-  OWNER_RELATIONSHIP_REVIEW_KEY,
-  SQL_ERROR_CAUSE_ENABLED_VALUE,
-} from './constants';
-import type { OwnerStorageWriter } from './types/index.types';
+import { SQL_ERROR_CAUSE_ENABLED_VALUE } from './constants';
 
 export { plainTextExtractor, extractorOf } from './adapters/extractor-adapter';
 export { htmlTextPortOf } from './adapters/html-text-adapter';
@@ -144,6 +136,7 @@ export function brainDependenciesOf({
   const ownerEdgeCeiling = storedOwnerEdgeCeilingOf({ storage });
   const ownerRelationshipReview = storedOwnerRelationshipReviewOf({ storage });
   const ownerIgnoredChunkKinds = storedOwnerIgnoredChunkKindsOf({ storage });
+  const ownerSettingsWriter = storedOwnerSettingsWriterOf({ storage });
   const sourceVerifier = withSpendCap({
     verifier: sourceVerifierOf({
       attempt: systemSourceVerificationAttemptOf({
@@ -231,11 +224,11 @@ export function brainDependenciesOf({
     spendLedger: ledger,
     ownerTimeZone,
     ownerEdgeCeiling,
-    storeOwnerEdgeCeiling: ({ ceiling }) => storeOwnerEdgeCeiling({ storage, ceiling }),
+    storeOwnerEdgeCeiling: ownerSettingsWriter.storeEdgeCeiling,
     ownerRelationshipReview,
-    storeOwnerRelationshipReview: ({ mode }) => storeOwnerRelationshipReview({ storage, mode }),
+    storeOwnerRelationshipReview: ownerSettingsWriter.storeRelationshipReview,
     ownerIgnoredChunkKinds,
-    storeOwnerIgnoredChunkKinds: ({ ignoredKinds }) => storeOwnerIgnoredChunkKinds({ storage, ignoredKinds }),
+    storeOwnerIgnoredChunkKinds: ownerSettingsWriter.storeIgnoredChunkKinds,
     mediaBlobStoreOf: ({ ownerId }) => mediaBlobStoreOf({ storage: mediaBlobStorageOf({ env, ownerId }) }),
     handoffAttachmentBlobStoreOf: ({ ownerId }) => handoffAttachmentBlobStoreOf({ env, ownerId }),
     mcpRequestHandlerOf,
@@ -246,6 +239,7 @@ export class BrainStore extends DurableBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
     const exposeSqlErrorCause = sqlErrorCauseExposedOf({ env });
     super(state, env, {
+      clock: systemClock,
       brainOf: ({ runtime }) =>
         new BrainCore({ runtime, dependencies: brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause }) }),
     });
@@ -263,31 +257,12 @@ export default {
     const response = await serveRequest({
       request,
       ports: serverPortsOf({ env }),
-      executionContext,
       clock: systemClock,
       random: systemRandom(),
       timingSafeComparer: systemTimingSafeComparer(),
       digest: serverRecordDigest,
-      oauthServerOf: (input) => oauthServerOf({ env, ...input }),
-    }).catch((error: unknown) => unavailableResponseOf({ error }));
+      oauthServerOf: (input) => oauthServerOf({ env, executionContext, ...input }),
+    });
     return withHardenedHeaders({ response });
   },
 };
-
-async function storeOwnerEdgeCeiling({ storage, ceiling }: { storage: OwnerStorageWriter; ceiling: Sensitivity }): Promise<void> {
-  await storage.put(OWNER_EDGE_CEILING_KEY, ceiling);
-}
-
-async function storeOwnerIgnoredChunkKinds({
-  storage,
-  ignoredKinds,
-}: {
-  storage: OwnerStorageWriter;
-  ignoredKinds: ChunkKind[];
-}): Promise<void> {
-  await storage.put(OWNER_IGNORED_CHUNK_KINDS_KEY, ignoredKinds);
-}
-
-async function storeOwnerRelationshipReview({ storage, mode }: { storage: OwnerStorageWriter; mode: RelationshipReview }): Promise<void> {
-  await storage.put(OWNER_RELATIONSHIP_REVIEW_KEY, mode);
-}

@@ -1,27 +1,11 @@
-import {
-  HTTP_NOT_FOUND_STATUS_CODE,
-  HTTP_UNPROCESSABLE_STATUS_CODE,
-  MediaUploadGoneError,
-  type BrainSession,
-  type Fetcher,
-  type MediaTransferPort,
-  type TransferTimeoutPolicy,
-} from '@akasha/core';
+import { type BrainSession, type Fetcher, type MediaTransferPolicy, type MediaTransferPort } from '@akasha/core';
 import { z } from 'zod';
-import {
-  BEARER_SCHEME,
-  JSON_CONTENT_TYPE,
-  MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
-  MEDIA_ROUTE_SEGMENT,
-  MILLISECONDS_PER_SECOND,
-  UPLOADS_SEGMENT,
-} from '../constants';
+import { BEARER_SCHEME, JSON_CONTENT_TYPE, MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_ROUTE_SEGMENT, UPLOADS_SEGMENT } from '../constants';
 import { assertAnswered } from './answer-status';
 import { jsonOf, timedInit } from './provider-fetch';
 
 const partSchema = z.object({ partNumber: z.number().int(), etag: z.string() });
 const createdUploadSchema = z.object({ uploadId: z.string() });
-const UPLOAD_GONE_STATUSES: number[] = [HTTP_NOT_FOUND_STATUS_CODE, HTTP_UNPROCESSABLE_STATUS_CODE];
 
 function mediaAddressOf({ session, sha256 }: { session: BrainSession; sha256: string }): string {
   return `${session.serverUrl.replace(/\/$/, '')}/${MEDIA_ROUTE_SEGMENT}/${sha256}`;
@@ -35,23 +19,20 @@ function authorizationOf({ session }: { session: BrainSession }): Record<string,
   return { authorization: `${BEARER_SCHEME} ${session.token}` };
 }
 
-function transferTimeoutOf({ bytes, policy }: { bytes: number; policy: TransferTimeoutPolicy }): number {
-  return policy.baseMilliseconds + Math.floor((bytes * MILLISECONDS_PER_SECOND) / policy.floorBytesPerSecond);
-}
-
-async function answeredOrGone({ response }: { response: Response }): Promise<void> {
-  if (UPLOAD_GONE_STATUSES.includes(response.status)) throw new MediaUploadGoneError();
+async function answeredOrRefused({ response, policy }: { response: Response; policy: MediaTransferPolicy }): Promise<void> {
+  const refusal = policy.refusalOf({ status: response.status });
+  if (refusal !== null) throw refusal;
   await assertAnswered({ response });
 }
 
 export function mediaTransferOf({
   session,
   fetcher,
-  transferTimeout,
+  transferPolicy,
 }: {
   session: BrainSession;
   fetcher: Fetcher;
-  transferTimeout: TransferTimeoutPolicy;
+  transferPolicy: MediaTransferPolicy;
 }): MediaTransferPort {
   return {
     putSingle: async ({ sha256, mime, bytes }) => {
@@ -63,7 +44,7 @@ export function mediaTransferOf({
             headers: { ...authorizationOf({ session }), 'content-type': mime, 'content-length': String(bytes.length) },
             body: bytes,
           },
-          timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length, policy: transferTimeout }),
+          timeoutMilliseconds: transferPolicy.timeoutMillisecondsOf({ bytes: bytes.length }),
         }),
       );
       await assertAnswered({ response });
@@ -84,10 +65,10 @@ export function mediaTransferOf({
         `${uploadAddressOf({ session, sha256, uploadId })}/${partNumber}`,
         timedInit({
           init: { method: 'PUT', headers: { ...authorizationOf({ session }), 'content-length': String(bytes.length) }, body: bytes },
-          timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length, policy: transferTimeout }),
+          timeoutMilliseconds: transferPolicy.timeoutMillisecondsOf({ bytes: bytes.length }),
         }),
       );
-      await answeredOrGone({ response });
+      await answeredOrRefused({ response, policy: transferPolicy });
       return partSchema.parse(await jsonOf({ response }));
     },
     completeUpload: async ({ sha256, uploadId, parts }) => {
@@ -100,17 +81,17 @@ export function mediaTransferOf({
             headers: { ...authorizationOf({ session }), 'content-type': JSON_CONTENT_TYPE },
             body: completion,
           },
-          timeoutMilliseconds: transferTimeoutOf({ bytes: new TextEncoder().encode(completion).byteLength, policy: transferTimeout }),
+          timeoutMilliseconds: transferPolicy.timeoutMillisecondsOf({ bytes: new TextEncoder().encode(completion).byteLength }),
         }),
       );
-      await answeredOrGone({ response });
+      await answeredOrRefused({ response, policy: transferPolicy });
     },
     openMedia: async ({ sha256, size }) => {
       const response = await fetcher(
         mediaAddressOf({ session, sha256 }),
         timedInit({
           init: { headers: authorizationOf({ session }) },
-          timeoutMilliseconds: transferTimeoutOf({ bytes: size, policy: transferTimeout }),
+          timeoutMilliseconds: transferPolicy.timeoutMillisecondsOf({ bytes: size }),
         }),
       );
       await assertAnswered({ response });

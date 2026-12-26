@@ -10,7 +10,7 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from '../budget';
-import { ModelOrigin, BenchmarkModel } from '../constants';
+import { ModelOrigin } from '../constants';
 import { loadGold } from '../input';
 import { formatVerifierComparison, verifierRowName, loadModelGatewayRows, runVerifierBenchmark } from '../verifier-benchmark';
 import { VERIFIER_STRATEGY_NAME } from './verifier-adapter';
@@ -119,14 +119,14 @@ describe('comparison', () => {
     writeFileSync(
       path,
       JSON.stringify({
-        rows: [row({ name: BenchmarkModel.GlmFlash, domainsF1: 0.836 }), row({ name: BenchmarkModel.GptNano, domainsF1: 0.1 })],
+        rows: [row({ name: 'glm-flash', domainsF1: 0.836 }), row({ name: 'gpt-nano', domainsF1: 0.1 })],
       }),
     );
-    const rows = loadModelGatewayRows({ fileSystem, path, names: [BenchmarkModel.GlmFlash] });
-    expect(rows.map((item) => item.name)).toEqual([BenchmarkModel.GlmFlash]);
+    const rows = loadModelGatewayRows({ fileSystem, path, names: ['glm-flash'] });
+    expect(rows.map((item) => item.name)).toEqual(['glm-flash']);
     const table = formatVerifierComparison({ rows });
     expect(table.split('\n')).toHaveLength(3);
     expect(table).toContain('0.836');
-    expect(table).toContain(BenchmarkModel.GlmFlash);
+    expect(table).toContain('glm-flash');
   });
 });

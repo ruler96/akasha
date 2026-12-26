@@ -1,8 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
-import { DATABASE_MAX_BOUND_PARAMETERS } from '@akasha/core';
+import { DATABASE_MAX_BOUND_PARAMETERS, systemClock } from '@akasha/core';
 import type { SqlDatabase } from '../src/sql-database-port';
 import type { SqlStatement } from '../src/types/sql-database.types';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
+import { resolveSchemaSql } from '../src/schema-clock';
 
 function assertBoundParameterLimit(statement: SqlStatement): void {
   if (statement.params.length <= DATABASE_MAX_BOUND_PARAMETERS) return;
@@ -16,12 +17,12 @@ export class NodeSqliteDatabase implements SqlDatabase {
 
   constructor({ migrations = SCHEMA_MIGRATIONS }: { migrations?: string[] } = {}) {
     this.database.exec('PRAGMA foreign_keys = ON');
-    migrations.forEach((migration) => this.database.exec(migration));
+    migrations.forEach((migration) => this.database.exec(resolveSchemaSql({ statements: migration, clock: systemClock })));
     openedNodeSqliteDatabases.push(this);
   }
 
   exec(sql: string): void {
-    this.database.exec(sql);
+    this.database.exec(resolveSchemaSql({ statements: sql, clock: systemClock }));
   }
 
   async all<Row>(statement: SqlStatement): Promise<Row[]> {

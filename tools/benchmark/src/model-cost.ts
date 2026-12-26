@@ -6,14 +6,13 @@ import {
   ESTIMATED_SUMMARY_CHARACTERS,
   ESTIMATED_SUMMARY_FILLER,
   ITEMS_PER_THOUSAND,
-  BenchmarkModel,
   VARIABLE_PRICE_TEXT,
 } from './constants';
 import { toInputItem } from './input';
 import { buildSystemInstruction, buildUserMessage } from './prompts/classification.prompt';
 import { PERSONA } from './persona';
 import { required } from './required';
-import type { ListedModel, PricePerToken } from './model-gateway-port';
+import type { ListedModel, ModelDescriptor, PricePerToken } from './model-gateway-port';
 import type { ModelEstimate } from './types/model-cost.types';
 
 const TABLE_HEADER = [
@@ -27,15 +26,21 @@ const TABLE_HEADER = [
   'US$/1k items',
 ];
 
-export function confirmModel({ models, model }: { models: Map<string, ListedModel>; model: BenchmarkModel }): ListedModel {
+export function confirmModel({ models, model }: { models: Map<string, ListedModel>; model: string }): ListedModel {
   const listed = models.get(model);
   if (listed === undefined) throw new Error(`Model missing from the model list: ${model}`);
   return listed;
 }
 
-export function mostExpensiveListedPrice({ models }: { models: Map<string, ListedModel> }): PricePerToken {
-  const prices = Object.values(BenchmarkModel)
-    .map((model) => confirmModel({ models, model }).price)
+export function mostExpensiveListedPrice({
+  models,
+  descriptors,
+}: {
+  models: Map<string, ListedModel>;
+  descriptors: ModelDescriptor[];
+}): PricePerToken {
+  const prices = descriptors
+    .map(({ name }) => confirmModel({ models, model: name }).price)
     .filter((price): price is PricePerToken => price !== null);
   return {
     input: Math.max(...prices.map((price) => price.input)),
@@ -85,7 +90,7 @@ export function estimateModelCost({
   items,
   runs,
 }: {
-  model: BenchmarkModel;
+  model: ModelDescriptor;
   listed: ListedModel;
   estimatedVariablePrice: PricePerToken;
   tokens: { input: number; output: number };
@@ -95,7 +100,8 @@ export function estimateModelCost({
   const price = listed.price === null ? estimatedVariablePrice : listed.price;
   const costPerRunUsd = tokens.input * price.input + tokens.output * price.output;
   return {
-    model,
+    model: model.name,
+    origin: model.origin,
     name: listed.id,
     variablePrice: listed.price === null,
     supportsReasoning: listed.supportsReasoning,
@@ -111,21 +117,30 @@ export function estimateModelCost({
 
 export function estimateAllModels({
   models,
+  descriptors,
   golds,
   runs = ESTIMATED_RUNS,
   only,
 }: {
   models: Map<string, ListedModel>;
+  descriptors: ModelDescriptor[];
   golds: GoldItem[];
   runs?: number;
-  only?: BenchmarkModel[];
+  only?: string[];
 }): ModelEstimate[] {
-  const estimatedVariablePrice = mostExpensiveListedPrice({ models });
+  const estimatedVariablePrice = mostExpensiveListedPrice({ models, descriptors });
   const tokens = estimateTokensPerRun({ golds });
-  return Object.values(BenchmarkModel)
-    .filter((model) => only === undefined || only.includes(model))
-    .map((model) =>
-      estimateModelCost({ model, listed: confirmModel({ models, model }), estimatedVariablePrice, tokens, items: golds.length, runs }),
+  return descriptors
+    .filter(({ name }) => only === undefined || only.includes(name))
+    .map((descriptor) =>
+      estimateModelCost({
+        model: descriptor,
+        listed: confirmModel({ models, model: descriptor.name }),
+        estimatedVariablePrice,
+        tokens,
+        items: golds.length,
+        runs,
+      }),
     )
     .sort((previous, next) => previous.totalCostUsd - next.totalCostUsd);
 }

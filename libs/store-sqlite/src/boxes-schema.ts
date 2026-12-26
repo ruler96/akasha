@@ -1,6 +1,7 @@
 import { defaultBoxSlug } from '@akasha/core';
 import { Domain, MediaType, RelationKind, Sensitivity } from '@akasha/core';
 import { EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, CommitmentStatus } from '@akasha/core';
+import { SCHEMA_NOW_TOKEN } from './schema-clock';
 
 export function sqlList({ values }: { values: string[] }): string {
   return values.map((value) => `'${value}'`).join(', ');
@@ -71,15 +72,15 @@ function backupDrops(): string {
   return MIGRATED_TABLES.map((table) => `DROP TABLE ${table}_backup;`).join('\n');
 }
 
-const SEED_BOXES = `INSERT INTO boxes (slug, name, domain, sensitivity, created_at) VALUES
+const SEED_BOXES = `WITH seed (slug, name, domain, sensitivity) AS (VALUES
 ${Object.values(Domain)
   .flatMap((domain) =>
     Object.values(Sensitivity).map(
-      (sensitivity) =>
-        `  ('${defaultBoxSlug({ domain, sensitivity })}', '${domain} ${sensitivity}', '${domain}', '${sensitivity}', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`,
+      (sensitivity) => `  ('${defaultBoxSlug({ domain, sensitivity })}', '${domain} ${sensitivity}', '${domain}', '${sensitivity}')`,
     ),
   )
-  .join(',\n')};`;
+  .join(',\n')})
+INSERT INTO boxes (slug, name, domain, sensitivity, created_at) SELECT slug, name, domain, sensitivity, '${SCHEMA_NOW_TOKEN}' FROM seed;`;
 
 // NB ADR 0008: every existing row moves into the default box of its domain and sensitivity, so no row changes visibility.
 export const BOXES_SCHEMA_SQL = `CREATE TABLE boxes (
