@@ -1,7 +1,9 @@
 import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
-import { magickImageConverter, sipsImageConverter, type ImageConverter } from './image-converters';
+import { magickImageConverter, sipsImageConverter } from './image-converters';
+import type { ImageConverter } from '../image-converters-port';
 import { programAliasRunnerOf, imageMagickProgramOf } from './imagemagick-program';
-import { createMediaPreparer, type MediaPreparer } from './media-preparer';
+import { createMediaPreparer } from './media-preparer';
+import type { MediaPreparer } from '../media-preparer-port';
 import { MediaTool } from './media-tool';
 import { type CommandRunner } from '@akasha/core';
 

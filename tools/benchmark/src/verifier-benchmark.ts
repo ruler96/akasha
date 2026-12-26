@@ -1,26 +1,19 @@
-import { VERIFIER_STRATEGY_NAME } from './adapters/constants';
+import { VERIFIER_STRATEGY_NAME } from './constants';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { VerificationDecodeStatus, type GoldItem, type VerificationAnswerCaller, type VerificationLanguage } from '@akasha/core';
-import { requireBalance, recordSpend, type Budget } from './budget';
-import type { ClassificationResult } from './classification';
-import { COST_DECIMALS, ITEMS_PER_THOUSAND, VERIFIER_COMPARISON_MODELS, ModelOrigin, REPORT_DECIMALS } from './constants';
+import { requireBalance, recordSpend } from './budget';
+
+import { COST_DECIMALS, ITEMS_PER_THOUSAND, ModelOrigin, REPORT_DECIMALS } from './constants';
 import { classifyHybrid } from './hybrid';
 import { toInputItem } from './input';
-import { keyMetrics, median, qualityOf, type BenchmarkRow } from './model-benchmark';
+import { keyMetrics, median, qualityOf } from './model-benchmark';
 import { scorePredictions } from './scoring';
+import type { Budget } from './types/budget.types';
 
-type VerifierItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
-
-export type VerifierRun = { row: BenchmarkRow; items: VerifierItem[] };
-
-type ExecutedItem = {
-  id: string;
-  prediction: ClassificationResult | null;
-  answers: Record<string, unknown>;
-  durationMs: number;
-  costUsd: number;
-};
+import type { BenchmarkRow } from './types/model-benchmark.types';
+import type { VerifierRun } from './types/verifier-benchmark.types';
+import type { ExecutedItem } from './types/verifier-benchmark.types';
 
 const TABLE_HEADER = ['strategy', 'domains F1', 'sensitivity', 'dangerous', 'injection', 'US$/1k items'];
 

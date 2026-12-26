@@ -10,23 +10,15 @@ import {
   SymlinkPolicy,
   type FileSystem,
   type RecordDigestPort,
+  MediaMime,
 } from '@akasha/core';
 import { z } from 'zod';
-import { MediaMime } from '@akasha/media-preparer';
 import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, JsonFileExtension } from './constants';
-import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-file';
+import { describeMediaFile, describeMemoryFile } from './media-file';
 import { CommandFailure, errorTextOf } from './command-failure';
-
-export type PreparedItem = {
-  item: Record<string, unknown>;
-  externalReference: string;
-  contentHash: string;
-  verify: boolean;
-  textLength: number;
-  mediaFiles: MediaFile[];
-};
-
-export type Preparation = { items: PreparedItem[] };
+import type { MediaFile } from './types/media-file.types';
+import type { PreparedItem, Preparation } from './types/import-plan.types';
+import type { PlanProblem, NumberedLine, LineOutcome } from './types/import-plan.types';
 
 const mediaPathSchema = z.object({ path: z.string().min(1), mime: z.string().min(1) });
 const planLineSchema = z.looseObject({
@@ -134,8 +126,6 @@ export async function readUtf8File({
   }
 }
 
-type PlanProblem = { lineNumber: number; reason: unknown };
-
 const PROBLEM_SEPARATOR = '\n';
 
 function planProblemsTextOf({ problems, locale }: { problems: PlanProblem[]; locale: string }): string {
@@ -163,10 +153,6 @@ export class ImportPlanFailure extends CommandFailure {
     return planProblemsTextOf({ problems: this.problems, locale });
   }
 }
-
-type NumberedLine = { content: string; number: number };
-
-type LineOutcome = { prepared: PreparedItem | null; problem: PlanProblem | null };
 
 function reasonOf({ error }: { error: z.ZodError<unknown> }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');

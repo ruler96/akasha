@@ -1,6 +1,6 @@
 import { destroyOwnerPreparations } from '@akasha/core';
-import type { BrainDeletionStore, OauthStateStore } from '../owner-deletion';
-import type { BrainRouter } from '../server-ports';
+import { type BrainDeletionStore, type OauthStateStore } from '../types/owner-deletion.types';
+import { type BrainRouter } from '../types/server-ports.types';
 import type { PreparationDestroyer } from '../media-preparation-port';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX } from '../constants';
 

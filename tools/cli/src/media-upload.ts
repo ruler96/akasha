@@ -1,16 +1,15 @@
-import { type Fetcher } from '@akasha/client';
-import type { FileSystem } from '@akasha/core';
+import type { FileSystem, MediaTransferPort, SessionLock } from '@akasha/core';
 import { UPLOAD_MEDIA_PHASE } from './constants';
-import { saveState, withMultipart, multipartOf, type ImportState } from './import-state';
-import { DEFAULT_MEDIA_LIMITS, uploadMedia, type MediaLimits, type MultipartProgress } from './media-client';
-import type { MediaFile } from './media-file';
-import { ProgressUnit, type ProgressReporter } from './progress';
-import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import { saveState, withMultipart, multipartOf } from './import-state';
+import type { ImportState } from './types/import-state.types';
+import { DEFAULT_MEDIA_LIMITS, uploadMedia } from './media-client';
+import type { MediaLimits, MultipartProgress } from './types/media-client.types';
+import type { MediaFile } from './types/media-file.types';
+import { ProgressUnit } from './progress';
+import type { ProgressReporter } from './types/progress.types';
 
 export function uploadFiles({
-  session,
-  fetcher,
+  media,
   files,
   state,
   statePath,
@@ -19,8 +18,7 @@ export function uploadFiles({
   lock,
   fileSystem,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  media: MediaTransferPort;
   files: MediaFile[];
   state: ImportState;
   statePath: string;
@@ -36,7 +34,7 @@ export function uploadFiles({
       holder.state = withMultipart({ state: holder.state, sha256, progress });
       await saveState({ lock, path: statePath, state: holder.state, fileSystem });
     };
-    await uploadMedia({ session, fetcher, file, limits, resume: multipartOf({ state: holder.state, sha256 }), checkpoint, fileSystem });
+    await uploadMedia({ media, file, limits, resume: multipartOf({ state: holder.state, sha256 }), checkpoint, fileSystem });
     const next = {
       ...withMultipart({ state: holder.state, sha256, progress: null }),
       uploadedMedia: [...holder.state.uploadedMedia, sha256],

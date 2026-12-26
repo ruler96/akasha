@@ -1,7 +1,6 @@
+import type { RolePolicy } from './types/policy.types';
 import { ALL_DOMAINS_LABEL } from './constants';
 import { AgentRole, Domain, Sensitivity } from './contract';
-
-export type RolePolicy = { domains: Domain[]; maxSensitivity: Sensitivity };
 
 export const SENSITIVITY_ORDER: Sensitivity[] = [Sensitivity.Public, Sensitivity.Personal, Sensitivity.Intimate, Sensitivity.Secret];
 

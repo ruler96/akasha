@@ -11,6 +11,7 @@ import { SOURCES } from './fixtures';
 import { staticTokenSource } from './token-source';
 import { traceEntrySchema } from './trace-log';
 import { createTraceProxy } from './trace-proxy';
+import { fakeAnswerReader } from '../test/fakes/fake-answer-reader';
 
 const PERMISSION_MASK = 0o777;
 const PRIVATE_FILE_MODE = 0o600;
@@ -21,7 +22,12 @@ let proxy: (request: LoopbackRequest) => Promise<LoopbackReply>;
 
 async function startProxy({ isCompact = false, token = 'stale' }: { isCompact?: boolean; token?: string }): Promise<void> {
   const fake = createFakeMcp({ sources: SOURCES, isCompact });
-  const gateway = createGateway({ origin: FAKE_ORIGIN, tokenSource: staticTokenSource({ token }), fetcher: fake.fetcher });
+  const gateway = createGateway({
+    origin: FAKE_ORIGIN,
+    tokenSource: staticTokenSource({ token }),
+    fetcher: fake.fetcher,
+    readAnswer: fakeAnswerReader,
+  });
   proxy = createTraceProxy({ fileSystem, gateway, logPath, clock: Date.now });
 }
 
