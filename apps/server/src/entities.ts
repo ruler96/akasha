@@ -24,6 +24,7 @@ import {
   type UnifiedEntityName,
   type UnifiedEntityNames,
   type WriteOperation,
+  boxScopeOf,
 } from '@akasha/core';
 import type { NameDecision, EnsuredEntities } from './types/entities.types';
 
@@ -51,7 +52,10 @@ export async function resolveEntity({
   name: string;
   scope: EntityScope | null;
 }): Promise<ResolvedEntity | null> {
-  const names = await unifiedEntities.visibleNamesByNormalizedName({ grant, normalizedName: normalizeText({ text: name }) });
+  const names = await unifiedEntities.visibleNamesByNormalizedName({
+    boxScope: boxScopeOf({ scope: grant }),
+    normalizedName: normalizeText({ text: name }),
+  });
   return resolvedEntityOf({ names, scope });
 }
 
@@ -67,7 +71,7 @@ export async function resolveReadEntity({
   scope: EntityScope | null;
 }): Promise<ResolvedEntity | null> {
   const normalizedName = normalizeText({ text: name });
-  const named = await unifiedEntities.visibleNamesByNormalizedName({ grant, normalizedName });
+  const named = await unifiedEntities.visibleNamesByNormalizedName({ boxScope: boxScopeOf({ scope: grant }), normalizedName });
   const names = named.length > 0 ? named : await namesOfAliasedEntities({ unifiedEntities, grant, normalizedAlias: normalizedName });
   return resolvedEntityOf({ names, scope });
 }
@@ -87,8 +91,10 @@ async function namesOfAliasedEntities({
   grant: GrantScope;
   normalizedAlias: string;
 }): Promise<UnifiedEntityName[]> {
-  const matches = await unifiedEntities.visibleAliasMatchesByNormalizedAlias({ grant, normalizedAlias });
-  const namesPerEntity = await Promise.all(matches.map(({ entityId }) => unifiedEntities.visibleNamesOf({ grant, entityId })));
+  const matches = await unifiedEntities.visibleAliasMatchesByNormalizedAlias({ boxScope: boxScopeOf({ scope: grant }), normalizedAlias });
+  const namesPerEntity = await Promise.all(
+    matches.map(({ entityId }) => unifiedEntities.visibleNamesOf({ boxScope: boxScopeOf({ scope: grant }), entityId })),
+  );
   return namesPerEntity.flat();
 }
 
@@ -138,7 +144,9 @@ export async function visibleNamesOf({
   request: EntityRequest;
 }): Promise<UnifiedEntityName[]> {
   const matches = await Promise.all(
-    keysOf({ request }).map((normalizedName) => unifiedEntities.visibleNamesByNormalizedName({ grant, normalizedName })),
+    keysOf({ request }).map((normalizedName) =>
+      unifiedEntities.visibleNamesByNormalizedName({ boxScope: boxScopeOf({ scope: grant }), normalizedName }),
+    ),
   );
   return matches.flat();
 }
@@ -173,7 +181,9 @@ async function aliasMatchesOf({
   request: EntityRequest;
 }): Promise<EntityAliasMatch[]> {
   const matches = await Promise.all(
-    keysOf({ request }).map((normalizedAlias) => unifiedEntities.visibleAliasMatchesByNormalizedAlias({ grant, normalizedAlias })),
+    keysOf({ request }).map((normalizedAlias) =>
+      unifiedEntities.visibleAliasMatchesByNormalizedAlias({ boxScope: boxScopeOf({ scope: grant }), normalizedAlias }),
+    ),
   );
   return matches
     .flat()

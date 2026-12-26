@@ -18,6 +18,7 @@ import {
   type Sensitivity,
   type Tool,
   type WriteOperation,
+  boxScopeOf,
 } from '@akasha/core';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { type RoleContext } from './types/context.types';
@@ -121,7 +122,7 @@ export async function ingestSource({
   const isOpenBox = box.restricted === DATABASE_FALSE;
   const isRejectedByFloor = isRaisedAboveBox && isOpenBox;
   if (isRejectedByFloor) {
-    const boxes = await boxRepository.visibleBoxes({ scope });
+    const boxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
     const fitting = fittingBoxOf({ domain, sensitivity: assessment.sensitivity, boxes });
     return {
       status: IntakeStatus.Rejected,

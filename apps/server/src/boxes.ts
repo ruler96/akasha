@@ -1,4 +1,4 @@
-import type { BoxRecord, BoxRepository, GrantScope } from '@akasha/core';
+import { boxScopeOf, type BoxRecord, type BoxRepository, type GrantScope } from '@akasha/core';
 
 export const BOX_NOT_FOUND_MESSAGE = 'Box not found';
 
@@ -11,5 +11,5 @@ export function findVisibleBox({
   scope: GrantScope;
   slug: string;
 }): Promise<BoxRecord | null> {
-  return boxRepository.visibleBoxBySlug({ scope, slug });
+  return boxRepository.visibleBoxBySlug({ boxScope: boxScopeOf({ scope }), slug });
 }
