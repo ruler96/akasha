@@ -1,4 +1,5 @@
-import { DATABASE_FALSE, type SqlDatabase, type SqlStatement } from '@akasha/core';
+import { DATABASE_FALSE } from '@akasha/core';
+import type { SqlDatabase, SqlStatement } from '@akasha/store-sqlite';
 import type { BoxInspectionPort, BoxRow } from '../box-inspection-port';
 
 export function sqlBoxInspectionOf({ database }: { database: SqlDatabase }): BoxInspectionPort {

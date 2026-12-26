@@ -1,14 +1,14 @@
 import {
   type AttachEntityNameRequest,
   type EntityAliasMatch,
-  type SqlDatabase,
-  type SqlStatement,
   type UnifiedEntityName,
   type UnifiedEntityNames,
   type BoxScope,
 } from '@akasha/core';
 import { boxScopeConditionSql } from './box-scope-sql';
 import { mergeEntityStatements, unmergeEntityStatements } from './entity-merge-statements';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 function attachEntityNameStatement({

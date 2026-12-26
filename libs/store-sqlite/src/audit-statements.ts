@@ -1,4 +1,5 @@
-import type { AgentRole, AuditEntry, SqlStatement, Tool } from '@akasha/core';
+import type { SqlStatement } from './types/sql-database.types';
+import type { AgentRole, AuditEntry, Tool } from '@akasha/core';
 
 export function readAuditStatement({
   role,

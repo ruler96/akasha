@@ -1,4 +1,5 @@
-import { type BoxScope, type NewHandoff, type SqlStatement } from '@akasha/core';
+import { type BoxScope, type NewHandoff } from '@akasha/core';
+import type { SqlStatement } from './types/sql-database.types';
 import { rowScopeClauseSql } from './box-scope-sql';
 
 const HANDOFF_COLUMNS = `h.id AS id, h.title AS title, h.goal AS goal, h.current_state AS currentState, h.decisions AS decisions,

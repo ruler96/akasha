@@ -1,4 +1,6 @@
-import type { LocalEnrollmentRecord, LocalOwnerRepository, SqlDatabase, SqlStatement } from '@akasha/core';
+import type { LocalEnrollmentRecord, LocalOwnerRepository } from '@akasha/core';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 
 const OWNER_STATEMENT =
   'INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source) VALUES (?, ?, ?, ?, ?, ?, ?)';

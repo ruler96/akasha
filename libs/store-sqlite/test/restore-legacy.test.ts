@@ -5,7 +5,6 @@ import {
   LEGACY_EXPORT_FORMAT_VERSION,
   restoreLegacyRecordSchema,
   type LegacyRestoreRecord,
-  type SqlDatabase,
 } from '@akasha/core';
 import {
   RESTORE_BUFFER_IDENTITY_SQL,
@@ -17,6 +16,7 @@ import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 import { sqlRestoreRepository } from '../src';
+import type { SqlDatabase } from '../src/sql-database-port';
 import { seedTwoBoxPeople } from './unified-entities-fixture';
 
 const AT = '2026-12-21T00:00:00.000Z';
