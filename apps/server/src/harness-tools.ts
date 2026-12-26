@@ -2,17 +2,21 @@ import {
   addDays,
   AgentRole,
   boxScopeOf,
+  connectionBoxStateOf,
+  DEFAULT_LOCALE,
+  EMBEDDING_SPEND_CAP_REASON,
+  enrichmentEligibilityOf,
+  instantOf,
   localDayOf,
   nextLocalMidnightMilliseconds,
-  EMBEDDING_SPEND_CAP_REASON,
-  unembeddedSourceCount,
-  type SqlDatabase,
-  connectionBoxStateOf,
+  openCommitmentStatusesOf,
   OVERDUE_WINDOW_DAYS,
   roleDescription,
+  sourceEligibilityOf,
   subtractDays,
-  DEFAULT_LOCALE,
   Tool,
+  unembeddedSourceCount,
+  visibleOriginPolicyOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -35,7 +39,7 @@ import {
 import { handoffBriefLineOf, handoffLiveSinceOf } from './handoffs';
 import { sweepExpiredAttachmentsOf } from './handoff-attachments';
 import { notImportedBriefLineOf, notImportedLiveSinceOf } from './not-imported';
-import { instantOf, todayIsoDate } from './time';
+import { todayIsoDate } from './time';
 
 function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
@@ -73,7 +77,6 @@ type HarnessToolsContext = Pick<
   | 'clientId'
   | 'clock'
   | 'connection'
-  | 'database'
   | 'embeddingBackfill'
   | 'embeddingSpend'
   | 'handoffAttachmentBlobs'
@@ -94,7 +97,6 @@ type HarnessToolsContext = Pick<
 
 export function registerHarnessTools({ server, context }: { server: ToolServer; context: HarnessToolsContext }): void {
   const {
-    database,
     scope,
     connection,
     handoffRepository,
@@ -121,15 +123,19 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
         entityId: undefined,
         from: subtractDays({ iso: today, days: OVERDUE_WINDOW_DAYS }),
         until: addDays({ iso: today, days: BRIEF_COMMITMENT_WINDOW_DAYS }),
+        commitmentStatuses: openCommitmentStatusesOf(),
         limit: BRIEF_COMMITMENT_LIMIT,
       });
       const factRows = await harnessReadModel.recentFacts({ boxScope: boxScopeOf({ scope }), limit: BRIEF_FACT_LIMIT });
       const boxRows = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
       const visibleBoxes = await boxRepository.visibleBoxes({ boxScope: boxScopeOf({ scope }) });
-      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({
+        boxScope: boxScopeOf({ scope }),
+        eligibility: enrichmentEligibilityOf(),
+      });
       const proposed = await harnessReadModel.proposedCounts({
         boxScope: boxScopeOf({ scope }),
-        ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        visibility: visibleOriginPolicyOf({ ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current() }),
       });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
       const openHandoffCount = await handoffRepository.openHandoffCount({ boxScope: boxScopeOf({ scope }), since: handoffSince });
@@ -168,12 +174,17 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
       const sourceRows = (
         await Promise.all(
           visibleBoxes.map(async (box) =>
-            (await roleReadModel.recentSources({ boxScope: boxScopeOf({ scope }), boxId: box.id, limit: BRIEF_SOURCES_PER_BOX })).map(
-              (row) => ({
-                box: box.slug,
-                ...row,
-              }),
-            ),
+            (
+              await roleReadModel.recentSources({
+                boxScope: boxScopeOf({ scope }),
+                boxId: box.id,
+                sourceEligibility: sourceEligibilityOf(),
+                limit: BRIEF_SOURCES_PER_BOX,
+              })
+            ).map((row) => ({
+              box: box.slug,
+              ...row,
+            })),
           ),
         )
       ).flat();
@@ -241,7 +252,10 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
     async () => {
       const selection = await connection.selection();
       const boxes = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
-      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({
+        boxScope: boxScopeOf({ scope }),
+        eligibility: enrichmentEligibilityOf(),
+      });
       const vectorBackfill = await vectorBackfillOf({ context });
       await recordRead({
         auditLog: context.auditLog,

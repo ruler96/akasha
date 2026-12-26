@@ -1,20 +1,11 @@
 import type { MemorySource, MemoryEntity, MemoryHarnessState } from './types/memory-harness-read-model.types';
-import type { BoxScope } from './types/boxes.types';
+
 import { HIDDEN_OWNER_NAME } from './constants';
-import type { Domain, Sensitivity } from './contract';
-import { EnrichmentStatus, FactStatus, ReviewOrigin } from './graph-enums';
+
+import { FactStatus, ReviewOrigin } from './graph-enums';
 import type { HarnessReadModel } from './harness-read-model-port';
 import type { BoxCount, ProposedCounts, RecentFact } from './types/harness-read-model.types';
 import { isRowInBoxScope } from './memory-box-visibility';
-
-type MemoryBox = {
-  id: number;
-  slug: string;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  restricted: boolean;
-  archived: boolean;
-};
 
 export function emptyMemoryHarnessState(): MemoryHarnessState {
   return { boxes: [], sources: [], queue: [], entities: [], facts: [], edges: [] };
@@ -69,11 +60,13 @@ export function memoryHarnessReadModel({ state }: { state: MemoryHarnessState })
           facts: countOf({ rows: state.facts, boxId: box.id }),
           entities: countOf({ rows: state.entities, boxId: box.id }),
         })),
-    pendingEnrichmentCount: async ({ boxScope }) =>
+    pendingEnrichmentCount: async ({ boxScope, eligibility }) =>
       state.queue.filter((item) => {
-        if (item.status !== EnrichmentStatus.Pending || !isRowInBoxScope({ boxScope, boxes: state.boxes, row: item })) return false;
+        if (item.status !== eligibility.status || !isRowInBoxScope({ boxScope, boxes: state.boxes, row: item })) return false;
         const source = sourceOf({ state, sourceId: item.sourceId });
-        return source.supersededBy === null && !source.injectionSuspected;
+        const supersededOk = !eligibility.source.excludeSuperseded || source.supersededBy === null;
+        const injectionOk = !eligibility.source.excludeInjectionSuspected || !source.injectionSuspected;
+        return supersededOk && injectionOk;
       }).length,
     proposedCounts: async ({ boxScope }): Promise<ProposedCounts> => ({
       facts: state.facts.filter(

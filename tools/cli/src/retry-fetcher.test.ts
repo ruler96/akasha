@@ -1,4 +1,5 @@
 import {
+  RATE_LIMIT_BACKOFF,
   RATE_LIMIT_MAX_DELAY_MILLISECONDS,
   RATE_LIMIT_MAX_RETRIES,
   SERVER_ERROR_MAX_RETRIES,
@@ -9,7 +10,7 @@ import { systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createFakeImportServer } from '../test/fakes/fake-import-server';
 
-const TEST_RETRY_ADAPTERS = { clock: systemClock.now, jitter: () => 0 };
+const TEST_RETRY_ADAPTERS = { clock: systemClock.now, jitter: () => 0, backoff: RATE_LIMIT_BACKOFF };
 
 const ADDRESS = 'https://akasha.example/mcp';
 const IMPORT_BODY = JSON.stringify({ params: { name: 'import_sources', arguments: { items: [] } } });

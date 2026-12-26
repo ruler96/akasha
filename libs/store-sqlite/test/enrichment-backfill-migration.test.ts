@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { EnrichmentStatus, Domain, DATABASE_TRUE, RelationKind, FactStatus, MediaType, segmentsOf, type SqlDatabase } from '@akasha/core';
+import { EnrichmentStatus, Domain, DATABASE_TRUE, RelationKind, FactStatus, MediaType, segmentsOf } from '@akasha/core';
 import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from '../src/enrichment-backfill-schema';
 import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
@@ -8,6 +8,7 @@ import { informedDateStatement, insertEdgeStatement, intakeStatements } from './
 import { boxIdBySlug, CAREER_BOX, seedBoxes } from './box-fixture';
 import { seedLegacyBoxEntity } from './frozen/legacy-seed';
 import { NOW } from './graph-fixture';
+import type { SqlDatabase } from '../src/sql-database-port';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const IMPORTED_ID = 'source-imported';

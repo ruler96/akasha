@@ -1,14 +1,16 @@
 import {
   AuditedTable,
+  boxScopeOf,
   boxSlugSchema,
   DEFAULT_LIMIT,
   Domain,
+  enrichmentEligibilityOf,
   EnrichmentStatus,
+  instantOf,
   MediaType,
   Sensitivity,
   targetOfEntity,
   Tool,
-  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -21,7 +23,6 @@ import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { proposedRelationshipOf } from './intake';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
-import { instantOf } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
@@ -32,7 +33,6 @@ type WriteToolsContext = Pick<
   | 'boxRepository'
   | 'clientId'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
@@ -45,6 +45,7 @@ type WriteToolsContext = Pick<
   | 'mediaJobRepository'
   | 'ownerEdgeCeiling'
   | 'random'
+  | 'digest'
   | 'roleReadModel'
   | 'scheduleMediaExtraction'
   | 'scheduleSourceVectors'
@@ -54,7 +55,7 @@ type WriteToolsContext = Pick<
 >;
 
 export function registerWriteTools({ server, context }: { server: ToolServer; context: WriteToolsContext }): void {
-  const { database, scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
+  const { scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -111,7 +112,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const records = await roleReadModel.pending({ boxScope: boxScopeOf({ scope }), limit });
+      const records = await roleReadModel.pending({ boxScope: boxScopeOf({ scope }), eligibility: enrichmentEligibilityOf(), limit });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,

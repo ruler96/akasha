@@ -17,7 +17,6 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
   type SourceVectorCache,
-  type SqlDatabase,
   type ChunkKind,
   type Sensitivity,
   type UserLocale,
@@ -25,6 +24,7 @@ import {
   type VerificationLanguage,
   type RelationshipReview,
   boxScopeOf,
+  instantOf,
 } from '@akasha/core';
 import { type AccountCapabilityPort, type ConnectionCapabilityPort } from './types/capabilities.types';
 import { type VerificationFlight } from './types/context.types';
@@ -33,7 +33,6 @@ import { edgeWriterOf } from './edge-entity-writer';
 import { runChunkEdgeSlice } from './chunk-edge-runner';
 import { type EdgeWriter } from './types/chunk-edge-runner.types';
 import { edgeSourceReaderOf } from './edge-source-reader';
-import { sha256Hex } from './sha256-hex';
 import {
   EXTENSION_ORIGIN_REFUSED_TEXT,
   MEDIA_OWNER_ID_KEY,
@@ -55,7 +54,6 @@ import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
 import { registerToolsOf } from './tools-server';
-import { instantOf } from './time';
 import type { BrainGrant, BrainRuntime } from './types/brain-core.types';
 
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
@@ -86,12 +84,10 @@ export class BrainCore {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
   private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
   private readonly runtime: BrainRuntime;
-  private readonly database: SqlDatabase;
   private readonly dependencies: BrainDependencies;
 
-  constructor({ runtime, database, dependencies }: { runtime: BrainRuntime; database: SqlDatabase; dependencies: BrainDependencies }) {
+  constructor({ runtime, dependencies }: { runtime: BrainRuntime; dependencies: BrainDependencies }) {
     this.runtime = runtime;
-    this.database = database;
     this.dependencies = dependencies;
   }
 
@@ -148,6 +144,7 @@ export class BrainCore {
 
   async runMediaExtractionSlice({
     extractor,
+    htmlText,
     verify,
     port,
     random,
@@ -159,6 +156,7 @@ export class BrainCore {
     return runExtractionSlice({
       clock,
       random,
+      digest: this.dependencies.digest,
       ownerTimeZone: this.dependencies.ownerTimeZone,
       repositories: {
         auditLog: this.dependencies.auditLog,
@@ -172,6 +170,7 @@ export class BrainCore {
         verificationRepository: this.dependencies.verificationRepository,
       },
       extractor,
+      htmlText,
       readMedia: readMediaOf({ blobs }),
       verify,
       writeMedia: writeMediaOf({ blobs }),
@@ -180,6 +179,7 @@ export class BrainCore {
         ownerId,
         readRange: readMediaRangeOf({ blobs }),
         writeMedia: writeMediaOf({ blobs }),
+        digest: this.dependencies.digest,
       },
     });
   }
@@ -216,7 +216,7 @@ export class BrainCore {
       unitOfWork: this.dependencies.unitOfWork,
       ownerIgnoredChunkKinds,
       judgmentPolicy: judgmentPolicyMemory,
-      windowSha256Of: ({ text }) => sha256Hex({ text }),
+      windowSha256Of: ({ text }) => this.dependencies.digest.digestOf({ text }),
       sources: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
       writer: this.edgeWriterFor({
         originModel: chunkEdgeModels.extractor.identity.model,
@@ -225,6 +225,7 @@ export class BrainCore {
       spendLedger,
       clock,
       random,
+      digest: this.dependencies.digest,
       pause,
     });
   }
@@ -344,7 +345,7 @@ export class BrainCore {
             clientEdgePromptOf: this.dependencies.clientEdgePromptOf,
             storeOwnerIgnoredChunkKinds: this.dependencies.storeOwnerIgnoredChunkKinds,
             clientId: grant.clientId,
-            database: this.database,
+            digest: this.dependencies.digest,
             boxRepository: this.dependencies.boxRepository,
             intakeRepository: this.dependencies.intakeRepository,
             edgeJobs: this.dependencies.edgeJobRepository,

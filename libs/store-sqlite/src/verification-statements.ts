@@ -1,5 +1,3 @@
-import type { SqlStatement } from '@akasha/core';
-
 export function sourceVerificationRequestedStatement({ sourceId, at }: { sourceId: string; at: string }): SqlStatement {
   return { sql: 'INSERT INTO source_verification (source_id, requested_at) VALUES (?, ?)', params: [sourceId, at] };
 }
@@ -39,3 +37,4 @@ export function verifiedSourceStatements({
 }): SqlStatement[] {
   return [divergencesStatement({ sourceId, divergences, injectionSuspected }), sourceVerifiedStatement({ sourceId, at })];
 }
+import type { SqlStatement } from './types/sql-database.types';

@@ -32,6 +32,8 @@ export type EdgeExtraction = { edges: ProposedEdge[]; rejections: EdgeRejection[
 
 export type EdgeExtractionFailure = { reason: EdgeExtractionFailureReason; costUsd: number | null; invalidPath: string | null };
 
+export type EmptyChoicesReply = { emptyChoicesCostUsd: number };
+
 export type ChunkEdgeExtraction = { kind: ChunkKind; edges: ProposedEdge[]; rejections: EdgeRejection[]; costUsd: number };
 
 export function mergeRejectionsOf({ rejections }: { rejections: EdgeRejection[] }): EdgeRejection[] {
@@ -58,7 +60,7 @@ export type ChunkEdgeExtractor = {
     language: VerificationLanguage;
     instructions: string;
     responseSchema: JsonResponseSchema;
-  }) => Promise<ChunkEdgeExtraction | EdgeExtractionFailure>;
+  }) => Promise<ChunkEdgeExtraction | EdgeExtractionFailure | EmptyChoicesReply>;
 };
 
 export type ChunkKindJudgment = { kind: ChunkKind; costUsd: number };
@@ -73,7 +75,7 @@ export type ChunkKindJudge = {
     text: string;
     instructions: string;
     responseSchema: JsonResponseSchema;
-  }) => Promise<ChunkKindJudgment | EdgeExtractionFailure>;
+  }) => Promise<ChunkKindJudgment | EdgeExtractionFailure | EmptyChoicesReply>;
 };
 
 export type EdgeExtractor = {
@@ -87,7 +89,7 @@ export type EdgeExtractor = {
     language: VerificationLanguage;
     instructions: string;
     responseSchema: JsonResponseSchema;
-  }) => Promise<EdgeExtraction | EdgeExtractionFailure>;
+  }) => Promise<EdgeExtraction | EdgeExtractionFailure | EmptyChoicesReply>;
 };
 
 export function isEdgeExtractionFailure<T extends object>(result: T | EdgeExtractionFailure): result is EdgeExtractionFailure {

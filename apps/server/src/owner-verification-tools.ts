@@ -1,18 +1,21 @@
 import {
   AuditedTable,
+  boxScopeOf,
   boxSlugSchema,
   decisionOf,
   Divergence,
+  instantBefore,
+  instantOf,
   Tool,
-  verifierDivergences,
-  verificationRateLimitMessage,
-  VERIFY_SOURCES_MAX_COUNT,
-  VERIFY_SOURCES_RATE_LIMIT,
-  VERIFY_SOURCES_RATE_WINDOW_MS,
   type Clock,
   type UnverifiedSource,
   type VerificationRepository,
-  boxScopeOf,
+  unverifiedSourceEligibilityOf,
+  verificationRateLimitMessage,
+  verifierDivergences,
+  VERIFY_SOURCES_MAX_COUNT,
+  VERIFY_SOURCES_RATE_LIMIT,
+  VERIFY_SOURCES_RATE_WINDOW_MS,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -27,7 +30,7 @@ import {
 import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
-import { instantBefore, instantOf } from './time';
+import type { SourceVerdict } from './types/owner-verification-tools.types';
 
 const verifyInputSchema = z.object({
   maxSources: z.number().int().min(1).max(VERIFY_SOURCES_MAX_COUNT),
@@ -39,7 +42,6 @@ const verifyInputSchema = z.object({
 });
 
 type VerifyInput = z.infer<typeof verifyInputSchema>;
-type SourceVerdict = { isVerified: boolean; isInjection: boolean };
 
 const SOURCE_VERIFIED_DETAIL = 'verified after storage';
 
@@ -134,6 +136,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
       sourceIds: sourceIds === undefined ? [] : sourceIds,
       afterSourceId: cursor === undefined ? null : cursor,
       includeUnrecorded: includeUnrecorded === true,
+      sourceEligibility: unverifiedSourceEligibilityOf(),
       limit: maxSources,
     });
     const last = sources.at(-1);

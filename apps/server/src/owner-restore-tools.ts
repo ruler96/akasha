@@ -6,18 +6,20 @@ import {
   ExportRecordKind,
   IMPORT_BATCH_MAX_BYTES,
   importBatchBytes,
+  instantOf,
   joinExportTextParts,
   LEGACY_EXPORT_FORMAT_VERSION,
   recordSha256Of,
+  RESTORE_BATCH_MAX_RECORDS,
   restoreExternalReferences,
   restoreLegacyRecordSchema,
+  RestoreRecordConflictError,
   restoreRecordSchema,
   restoreTextPartSchema,
-  RESTORE_BATCH_MAX_RECORDS,
-  RestoreRecordConflictError,
   Tool,
   type AnyRestoreRecord,
   type ExportRecord,
+  type RecordDigestPort,
   type RestoreReference,
   type RestoreTextPart,
   type RestoreTextPartKey,
@@ -29,8 +31,7 @@ import { recordRead } from './audit';
 import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
-import { serverRecordDigest } from './sha256-hex';
-import { instantOf } from './time';
+import type { CompletedRecords } from './types/owner-restore-tools.types';
 
 const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has sources';
 const SUPPORTED_FORMAT_VERSIONS = [LEGACY_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION];
@@ -96,8 +97,6 @@ class TextPartsRefusedError extends Error {
   }
 }
 
-type CompletedRecords = { records: AnyRestoreRecord[]; keys: RestoreTextPartKey[]; pieceCount: number };
-
 function partKeysOf({ parts }: { parts: RestoreTextPart[] }): RestoreTextPartKey[] {
   const keys = parts.map((part) => ({ kind: part.record, oldId: String(part.id) }));
   return keys.filter((key, index) => keys.findIndex((other) => other.kind === key.kind && other.oldId === key.oldId) === index);
@@ -135,17 +134,20 @@ async function wholeRecordOf({
   key,
   pieces,
   recordSchema,
+  digest,
 }: {
   key: RestoreTextPartKey;
   pieces: RestoreTextPart[];
   recordSchema: typeof restoreRecordSchema | typeof restoreLegacyRecordSchema;
+  digest: RecordDigestPort;
 }): Promise<AnyRestoreRecord> {
   const joined = joinedRecordsOf({ pieces: pieces.map((part) => withoutRecordSha256({ part })) });
   if (joined === null) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
   const [raw] = joined;
   if (raw === undefined) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
-  const digest = await recordSha256Of({ record: raw, digest: serverRecordDigest });
-  if (pieces.some((part) => part.recordSha256 !== digest)) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_DIGEST_MESSAGE });
+  const recordDigest = await recordSha256Of({ record: raw, digest });
+  if (pieces.some((part) => part.recordSha256 !== recordDigest))
+    throw new TextPartsRefusedError({ key, message: TEXT_PARTS_DIGEST_MESSAGE });
   const parsed = recordSchema.safeParse(raw);
   if (!parsed.success) throw new TextPartsRefusedError({ key, message: TEXT_PARTS_REJECTED_MESSAGE });
   return parsed.data;
@@ -153,7 +155,7 @@ async function wholeRecordOf({
 
 type OwnerRestoreToolsContext = Pick<
   RoleContext,
-  'auditLog' | 'clientId' | 'clock' | 'restoreRepository' | 'scheduleSourceVectors' | 'scope'
+  'auditLog' | 'clientId' | 'clock' | 'digest' | 'restoreRepository' | 'scheduleSourceVectors' | 'scope'
 >;
 
 export function registerOwnerRestoreTools({ server, context }: { server: ToolServer; context: OwnerRestoreToolsContext }): void {
@@ -208,7 +210,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
       return last !== undefined && completesTextPart({ record: last });
     });
     return {
-      records: await Promise.all(finished.map(({ key, pieces }) => wholeRecordOf({ key, pieces, recordSchema }))),
+      records: await Promise.all(finished.map(({ key, pieces }) => wholeRecordOf({ key, pieces, recordSchema, digest: context.digest }))),
       keys: finished.map(({ key }) => key),
       pieceCount: finished.reduce((total, { pieces }) => total + pieces.length, 0),
     };

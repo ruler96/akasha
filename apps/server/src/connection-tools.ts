@@ -1,12 +1,19 @@
 import {
+  allBoxesOptionOf,
+  boxScopeOf,
   boxSlugSchema,
   ConnectionBoxMode,
-  allBoxesOptionOf,
   connectionBoxStateOf,
+  generateApprovalId,
+  instantAfter,
+  instantOf,
+  isDiscoverableBox,
+  isSelectedOwner,
+  selectionDecisionOf,
+  SelectionOutcome,
   Tool,
   type BoxRecord,
   type ConnectionBoxSelection,
-  boxScopeOf,
 } from '@akasha/core';
 import { type ToolServer } from './types/tool-registrar.types';
 import { z } from 'zod';
@@ -14,9 +21,8 @@ import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { boxView } from './box-tools';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
-import { CONNECTION_BOXES_MAX_COUNT } from './constants';
+import { APPROVAL_TTL_SECONDS, CONNECTION_BOXES_MAX_COUNT, MILLISECONDS_PER_SECOND } from './constants';
 import { type RoleContext } from './types/context.types';
-import { isDiscoverableBox, isSelectedOwner, SelectionOutcome } from './connection-selection';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 
 const BOXES_WITH_ALL_MESSAGE = 'Mode all takes no boxes';
@@ -35,10 +41,10 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
   return box !== null;
 }
 
-type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'database' | 'scope'>;
+type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'random' | 'scope'>;
 
 export function registerConnectionTools({ server, context }: { server: ToolServer; context: ConnectionToolsContext }): void {
-  const { database, scope, connection, boxRepository } = context;
+  const { scope, connection, boxRepository, random, clock } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -98,18 +104,22 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
       );
       const foundBoxes = reachable.filter(isBox);
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };
-      const result = await connection.select({ selection, foundBoxes, role });
-      if (result.outcome === SelectionOutcome.BoxNotFound) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
-      if (result.outcome === SelectionOutcome.ApprovalRequired) {
+      const decision = selectionDecisionOf({ role, stored: await connection.selection(), selection, foundBoxes });
+      if (decision.outcome === SelectionOutcome.BoxNotFound) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
+      const at = instantOf({ clock });
+      if (decision.outcome === SelectionOutcome.ApprovalRequired) {
+        const expiresAt = instantAfter({ clock, milliseconds: APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND });
+        const approvalUrl = await connection.requestApproval({ id: generateApprovalId({ random }), selection, at, expiresAt });
         return simpleResult({
           content: {
-            state: result.outcome,
-            approval_url: result.approvalUrl,
-            boxes_needing_approval: result.boxesNeedingApproval,
+            state: decision.outcome,
+            approval_url: approvalUrl,
+            boxes_needing_approval: decision.boxesNeedingApproval,
             note: APPROVAL_NOTE,
           },
         });
       }
+      await connection.save({ selection, at });
       return simpleResult({ content: { state: connectionBoxStateOf({ selection }), boxes: slugs } });
     },
   );

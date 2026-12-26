@@ -8,11 +8,11 @@ import {
   segmentsOf,
   Sensitivity,
   type GrantScope,
-  type SqlDatabase,
-  type SqlStatement,
   EntityKind,
   EntityRole,
 } from '@akasha/core';
+import type { SqlDatabase } from '../src/sql-database-port';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
 
 export function scopeOf({ role, allowedBoxes = null }: { role: AgentRole; allowedBoxes?: string[] | null }): GrantScope {

@@ -1,3 +1,4 @@
+import { fakeRecordDigest } from './fake-record-digest';
 import { unusedHandoffAttachmentBlobs } from './handoff-attachment-blobs-unused';
 import { edgeExtractionIdentityOf } from '../src/index';
 import {
@@ -16,32 +17,11 @@ import {
   ownerLanguageOf,
   systemClock,
   type Random,
-  type SqlDatabase,
   type Verifier,
 } from '@akasha/core';
-import {
-  sqlAuditLog,
-  sqlCrossBoxCountRepository,
-  sqlEdgeJobRepository,
-  sqlEdgeSourceCatalog,
-  sqlEntityRepository,
-  sqlUnifiedEntityRepository,
-  sqlEdgeOriginRepository,
-  sqlGraphRepository,
-  sqlHandoffRepository,
-  sqlHandoffAttachmentRepository,
-  sqlHarnessReadModel,
-  sqlIntakeDuplicates,
-  sqlUnitOfWork,
-  sqlEmbeddingBackfill,
-  sqlGraphReadModel,
-  sqlLexicalIndex,
-  sqlRoleReadModel,
-  sqlVectorIndex,
-} from '@akasha/store-sqlite';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { type RoleContext } from '../src/types/context.types';
-import type { ConnectionCapability } from '../src/adapters/connection-capability';
+import type { ConnectionCapabilityPort } from '../src/types/capabilities.types';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import type { TestRepositories } from './adapters/brain';
 import { TEST_USER_LOCALE } from './owners';
@@ -49,24 +29,22 @@ import { TEST_USER_LOCALE } from './owners';
 export const INTAKE_MODEL = 'test-model';
 
 export function intakeRoleContextOf({
-  database,
   repositories,
   random,
   sourceVerifier,
 }: {
-  database: SqlDatabase;
   repositories: TestRepositories;
   random: Random;
   sourceVerifier: Verifier;
 }): RoleContext {
   return {
+    digest: fakeRecordDigest,
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
-    database,
     ...repositories,
     sourceVerifier,
     ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
-    connection: {} as ConnectionCapability,
+    connection: {} as ConnectionCapabilityPort,
     verificationFlight: { isRunning: false },
     scheduleMediaExtraction: () => Promise.resolve(),
     preparesMedia: false,
@@ -76,9 +54,6 @@ export function intakeRoleContextOf({
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
     vectorCache: createSourceVectorCache(),
-    lexicalIndex: sqlLexicalIndex({ database }),
-    vectorIndex: sqlVectorIndex({ database }),
-    embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: FAKE_STOPWATCH,
     pause: () => Promise.resolve(),
     embeddingSpend: {
@@ -88,23 +63,8 @@ export function intakeRoleContextOf({
       clock: systemClock,
       ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
     },
-    intakeDuplicates: sqlIntakeDuplicates({ database }),
-    edgeJobs: sqlEdgeJobRepository({ database }),
-    crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
     edgeJobIdentity: edgeExtractionIdentityOf(),
-    edgeSources: sqlEdgeSourceCatalog({ database }),
-    handoffRepository: sqlHandoffRepository({ database }),
-    handoffAttachmentRepository: sqlHandoffAttachmentRepository({ database }),
     handoffAttachmentBlobs: unusedHandoffAttachmentBlobs,
-    entityRepository: sqlEntityRepository({ database }),
-    unifiedEntityRepository: sqlUnifiedEntityRepository({ database }),
-    graphRepository: sqlGraphRepository(),
-    edgeOriginRepository: sqlEdgeOriginRepository(),
-    harnessReadModel: sqlHarnessReadModel({ database }),
-    graphReadModel: sqlGraphReadModel({ database }),
-    auditLog: sqlAuditLog({ database }),
-    unitOfWork: sqlUnitOfWork({ database }),
-    roleReadModel: sqlRoleReadModel({ database }),
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     edgeTotalSpendCapUsd: 4.5,
