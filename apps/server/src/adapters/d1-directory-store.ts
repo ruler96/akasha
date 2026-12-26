@@ -183,17 +183,19 @@ async function deletePasskey({
   directory,
   ownerId,
   credentialId,
+  passkeyCount,
   at,
 }: {
   directory: D1Database;
   ownerId: string;
   credentialId: string;
+  passkeyCount: number;
   at: string;
 }): Promise<boolean> {
   const results = await directory.batch([
     directory
-      .prepare('DELETE FROM passkeys WHERE credential_id = ? AND owner_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE owner_id = ?) > 1')
-      .bind(credentialId, ownerId, ownerId),
+      .prepare('DELETE FROM passkeys WHERE credential_id = ? AND owner_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE owner_id = ?) = ?')
+      .bind(credentialId, ownerId, ownerId, passkeyCount),
     directory
       .prepare('UPDATE owners SET sessions_valid_after = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM passkeys WHERE credential_id = ?)')
       .bind(at, ownerId, credentialId),
@@ -338,7 +340,7 @@ export function directoryStoreOf({ directory }: { directory: D1Database }): Dire
     setOwnerIgnoredChunkKinds: ({ ownerId, ignoredKinds }) => setOwnerIgnoredChunkKinds({ directory, ownerId, ignoredKinds }),
     findPasskey: ({ credentialId }) => findPasskey({ directory, credentialId }),
     listPasskeys: ({ ownerId }) => listPasskeys({ directory, ownerId }),
-    deletePasskey: ({ ownerId, credentialId, at }) => deletePasskey({ directory, ownerId, credentialId, at }),
+    deletePasskey: ({ ownerId, credentialId, passkeyCount, at }) => deletePasskey({ directory, ownerId, credentialId, passkeyCount, at }),
     recordPasskeyUse: ({ credentialId, previousCounter, counter, at }) =>
       recordPasskeyUse({ directory, credentialId, previousCounter, counter, at }),
     findOpenInvite: ({ tokenHash, at }) => findOpenInvite({ directory, tokenHash, at }),

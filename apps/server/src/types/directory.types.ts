@@ -56,7 +56,17 @@ export type DirectoryStore = {
   setOwnerIgnoredChunkKinds: ({ ownerId, ignoredKinds }: { ownerId: string; ignoredKinds: ChunkKind[] }) => Promise<void>;
   findPasskey: ({ credentialId }: { credentialId: string }) => Promise<PasskeyRecord | null>;
   listPasskeys: ({ ownerId }: { ownerId: string }) => Promise<PasskeySummary[]>;
-  deletePasskey: ({ ownerId, credentialId, at }: { ownerId: string; credentialId: string; at: string }) => Promise<boolean>;
+  deletePasskey: ({
+    ownerId,
+    credentialId,
+    passkeyCount,
+    at,
+  }: {
+    ownerId: string;
+    credentialId: string;
+    passkeyCount: number;
+    at: string;
+  }) => Promise<boolean>;
   recordPasskeyUse: ({
     credentialId,
     previousCounter,
