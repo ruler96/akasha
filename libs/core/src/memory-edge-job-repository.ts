@@ -131,7 +131,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         .filter((job) => job.state === EdgeJobState.Failed && job.promptVersion === identity.promptVersion && job.model === identity.model)
         .slice(0, limit)
         .map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 })),
-    requeueFailedJobOperation: (job: NewEdgeJob): WriteOperation => {
+    requeueFailedJobOperation: (job: NewEdgeJob & { resetAttempts: number }): WriteOperation => {
       let previous: StoredEdgeJob[] = [];
       return memoryWriteOperationOf({
         apply: () => {
@@ -142,7 +142,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
             other.contentSha256 === job.contentSha256 &&
             other.promptVersion === job.promptVersion &&
             other.model === job.model
-              ? { ...other, state: EdgeJobState.Pending, attempts: 0, lastError: null, updatedAt: job.at }
+              ? { ...other, state: EdgeJobState.Pending, attempts: job.resetAttempts, lastError: null, updatedAt: job.at }
               : other,
           );
         },
@@ -163,10 +163,10 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at }),
       });
     },
-    requeueFailed: async ({ at, skippedReasonPrefix }) => {
+    requeueFailed: async ({ at, skippedReasonPrefix, resetAttempts }) => {
       updateWhere({
         matches: (job) => isRequeueableFailure({ job, skippedReasonPrefix }),
-        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts: 0, updatedAt: at }),
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts: resetAttempts, updatedAt: at }),
       });
     },
     countRequeueableFailed: async ({ skippedReasonPrefix }) =>

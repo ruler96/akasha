@@ -8,8 +8,6 @@ import {
   sensitivitiesAllowedFor,
   Sensitivity,
   TermMatch,
-  type SqlDatabase,
-  type SqlStatement,
   timelineFactStatusesOf,
 } from '@akasha/core';
 import { BOXES_SCHEMA_SQL } from '../src/boxes-schema';
@@ -19,6 +17,8 @@ import { SERVER_SCHEMA_SQL } from '../src/server-schema';
 import { UNIFIED_ENTITIES_MIGRATION_SQL } from '../src/unified-entities-migration-schema';
 import { roleTimelineStatement } from '../src/role-statements';
 import { visibleBoxesStatement } from '../src/boxes';
+import type { SqlDatabase } from '../src/sql-database-port';
+import type { SqlStatement } from '../src/types/sql-database.types';
 import { sqlLexicalIndex } from '../src';
 
 type Row = Record<string, unknown>;

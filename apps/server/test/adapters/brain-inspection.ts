@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@akasha/core';
+import type { SqlDatabase } from '@akasha/store-sqlite';
 import type { BrainInspectionPort, EnrichmentQueueRow, ReadAuditRow } from '../brain-inspection-port';
 
 export function sqlBrainInspectionOf({ database }: { database: SqlDatabase }): BrainInspectionPort {

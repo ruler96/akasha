@@ -1,4 +1,5 @@
-import { DATABASE_TRUE, type SqlParameter, type VisibleOriginPolicy } from '@akasha/core';
+import { DATABASE_TRUE, type VisibleOriginPolicy } from '@akasha/core';
+import type { SqlParameter } from './types/sql-database.types';
 import { placeholders } from './graph-queries';
 
 export function edgeVisibilitySql({ prefix, visibility }: { prefix: string; visibility: VisibleOriginPolicy }): {

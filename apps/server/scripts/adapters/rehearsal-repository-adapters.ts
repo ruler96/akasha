@@ -1,4 +1,5 @@
-import { RehearsalMeasure, type RehearsalRepository, type SqlDatabase, type SqlStatement } from '@akasha/core';
+import type { SqlDatabase, SqlStatement } from '@akasha/store-sqlite';
+import { RehearsalMeasure, type RehearsalRepository } from '@akasha/core';
 
 const COUNT_MISSING_MESSAGE = 'Rehearsal count missing';
 const OWNERS_TABLE_STATEMENT = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'owners'";

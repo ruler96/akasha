@@ -5,10 +5,10 @@ import {
   ReviewOrigin,
   type BoxScope,
   type EnrichmentEligibility,
-  type SqlStatement,
   type VisibleOriginPolicy,
 } from '@akasha/core';
 import { boxScopeConditionSql, boxVisibilitySql, rowScopeClauseSql } from './box-scope-sql';
+import type { SqlStatement } from './types/sql-database.types';
 import { edgeVisibilitySql } from './edge-visibility-sql';
 import { sourceEligibilitySql } from './enrichment-eligibility-sql';
 
