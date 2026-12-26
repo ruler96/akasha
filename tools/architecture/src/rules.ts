@@ -131,6 +131,7 @@ const ADAPTER_FILE_SUFFIXES = ['-adapter', '-adapters'];
 const ADAPTER_FILE_PATTERN = new RegExp(`(?:${ADAPTER_FILE_SUFFIXES.join('|')})\\.ts$`);
 const ADAPTER_NAMED_FILE_PATTERN = /-adapters?(\.[\w-]+)?(\.test)?\.ts$|^node-adapters(\.test)?\.ts$/;
 const ADAPTERS_FOLDER_PATTERN = /\/adapters\/[^/]+$/;
+const ADAPTERS_TYPES_FOLDER_PATTERN = /\/adapters\/types\/[^/]+$/;
 const ADAPTERS_IN_PATH_PATTERN = /(^|\/)adapters\//;
 const APP_SOURCE_PATTERN = /^apps\/[^/]+\/src\//;
 const INFRA_API_NAMES: string[] = [
@@ -283,6 +284,7 @@ const STORE_PACKAGE = '@akasha/store-sqlite';
 const STORE_IMPORT_PATTERN = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'@akasha\/store-sqlite';/g;
 const STATEMENT_NAME_PATTERN = /Statements?$/;
 const TYPE_KEYWORD_PATTERN = /^type\s+/;
+const TYPE_STATEMENT_PATTERN = /^import\s+type\s/;
 
 function packageDirOf({ file }: { file: string }): string {
   const [root, name] = file.split('/');
@@ -602,11 +604,15 @@ export function statementImportViolationsOf({ file, text }: { file: string; text
   return [...text.matchAll(STORE_IMPORT_PATTERN)].flatMap((match) => {
     const body = match[1];
     if (body === undefined) throw new Error('STORE_IMPORT_PATTERN must capture the import list');
+    const isTypeStatement = TYPE_STATEMENT_PATTERN.test(match[0]);
     return body
       .split(',')
-      .map((part) => part.trim().replace(TYPE_KEYWORD_PATTERN, ''))
-      .filter((name) => STATEMENT_NAME_PATTERN.test(name))
-      .map((name) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` }));
+      .map((part) => ({
+        name: part.trim().replace(TYPE_KEYWORD_PATTERN, ''),
+        isTypeName: isTypeStatement || TYPE_KEYWORD_PATTERN.test(part.trim()),
+      }))
+      .filter(({ name, isTypeName }) => STATEMENT_NAME_PATTERN.test(name) && !(isTypeName && ADAPTERS_FOLDER_PATTERN.test(file)))
+      .map(({ name }) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` }));
   });
 }
 
@@ -1285,7 +1291,7 @@ function isExportedValueStatement({ statement }: { statement: ts.Statement }): b
 }
 
 export function adapterPlacementViolationsOf({ file }: { file: string }): Violation[] {
-  if (!ADAPTER_NAMED_FILE_PATTERN.test(file) || ADAPTERS_FOLDER_PATTERN.test(file)) return [];
+  if (!ADAPTER_NAMED_FILE_PATTERN.test(file) || ADAPTERS_FOLDER_PATTERN.test(file) || ADAPTERS_TYPES_FOLDER_PATTERN.test(file)) return [];
   return [{ file, rule: Rule.AdapterFile, detail: ADAPTER_FOLDER_DETAIL }];
 }
 
@@ -2229,7 +2235,7 @@ function adapterContentViolationsOf({
     .map(() => ({ file, rule: Rule.AdapterPromptContent, detail: ADAPTER_CONTENT_DETAIL }));
 }
 
-const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e|test-support)\/types\//;
+const TYPES_FOLDER_PATTERN = /(^|\/)(src|scripts|e2e|test-support)\/(adapters\/)?types\//;
 const TYPES_FILE_SUFFIX = '.types.ts';
 const PORT_FILE_SUFFIX = '-port.ts';
 const DECLARATION_FILE_SUFFIX = '.d.ts';

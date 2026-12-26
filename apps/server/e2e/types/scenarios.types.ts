@@ -3,7 +3,6 @@ import type { Fetcher } from '@akasha/client';
 
 export type ScenarioPorts = { fetcher: Fetcher; pause: Pause; clock: Clock; origin: string; port: number; inspectorPort: number };
 
-export type ManifestEntry = { file: string; mime: string; size: number };
 
 export type Fixture = {
   sourceType: MediaType;

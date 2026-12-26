@@ -20,7 +20,8 @@ import {
 } from '@akasha/core';
 
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
-import type { ScenarioPorts, ManifestEntry, Fixture, MediaFixture, Toolbox, FileReport, IntakeContract } from './types/scenarios.types';
+import type { ScenarioPorts, Fixture, MediaFixture, Toolbox, FileReport, IntakeContract } from './types/scenarios.types';
+import type { ManifestEntry } from './types/media-fixtures.types';
 import type { TotalityEntry } from './types/totality-fixtures.types';
 
 const pauseSignal = new AbortController().signal;

@@ -1856,6 +1856,13 @@ describe('adapter folder import rule', () => {
     ).toBe(1);
   });
 
+  it('flags a types file of an adapters folder imported from business code', () => {
+    const text = "import type { OwnerRow } from './adapters/types/d1-directory-store.types';";
+    expect(
+      adapterFolderImportViolationsOf({ file: 'apps/server/src/planted.ts', text, compositionRoots: TEST_COMPOSITION_ROOTS }).length,
+    ).toBe(1);
+  });
+
   it('flags a module of an adapters folder imported from a library', () => {
     const text = "import { lockSession } from './adapters/session-lock';";
     expect(
@@ -2044,6 +2051,30 @@ describe('statement import rule', () => {
   it('allows an app to import a repository factory or an operation from the store', () => {
     const text = "import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';";
     expect(statementImportViolationsOf({ file: 'apps/server/test/planted.ts', text })).toEqual([]);
+  });
+
+  it('allows an adapter to import a statement type, since it implements the port', () => {
+    const text = "import type { SqlStatement } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/src/adapters/d1-sql-database.ts', text })).toEqual([]);
+  });
+
+  it('allows an adapter to import a statement type written with the type keyword', () => {
+    const text = "import { type SqlStatement } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/scripts/adapters/rehearsal-files-adapters.ts', text })).toEqual([]);
+  });
+
+  it('refuses an adapter that imports a statement builder as a value', () => {
+    const text = "import { intakeStatements } from '@akasha/store-sqlite';";
+    expect(
+      statementImportViolationsOf({ file: 'apps/server/src/adapters/durable-sql-database.ts', text }).map(({ detail }) => detail),
+    ).toEqual(['@akasha/store-sqlite intakeStatements']);
+  });
+
+  it('refuses a statement type imported outside an adapter', () => {
+    const text = "import type { SqlStatement } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/src/brain-core.ts', text }).map(({ detail }) => detail)).toEqual([
+      '@akasha/store-sqlite SqlStatement',
+    ]);
   });
 
   it('does not check libs, which own the statements', () => {
@@ -2418,6 +2449,7 @@ describe('adapter placement rule', () => {
 
   it('allows an adapter-named file inside an adapters folder, and its unit test', () => {
     expect(adapterPlacementViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts' })).toEqual([]);
+    expect(adapterPlacementViolationsOf({ file: 'apps/server/src/adapters/types/planted-adapter.types.ts' })).toEqual([]);
     expect(adapterPlacementViolationsOf({ file: 'apps/server/test/adapters/planted-adapter.test.ts' })).toEqual([]);
   });
 
@@ -2899,6 +2931,22 @@ describe('type file rule', () => {
       text: 'export type Planted = { id: string };',
     });
     expect(violations).toEqual([]);
+  });
+
+  it('accepts a types file in the types folder of an adapters folder', () => {
+    const violations = typeFileViolationsOf({
+      file: 'apps/server/src/adapters/types/d1-directory-store.types.ts',
+      text: 'export type OwnerRow = { id: string };',
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a types file loose in an adapters folder', () => {
+    const violations = typeFileViolationsOf({
+      file: 'apps/server/src/adapters/d1-directory-store.types.ts',
+      text: 'export type OwnerRow = { id: string };',
+    });
+    expect(violations.length).toBe(1);
   });
 
   it('flags a types file outside a types folder', () => {
