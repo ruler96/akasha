@@ -1,4 +1,5 @@
 import { GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL } from '@akasha/store-sqlite';
+import type { PreviousShapePort } from '../previous-shape-port';
 
 const VERSION_BEFORE_BOXES = 2;
 const PREVIOUS_SHAPE_TABLES = [
@@ -53,13 +54,17 @@ const UNIFIED_TABLES = [
   'legacy_entity_map',
 ];
 
-export function revertSchemaToPreviousShape({ storage }: { storage: DurableObjectStorage }): void {
-  storage.sql.exec('DROP VIEW IF EXISTS edge_origin_kinds');
-  storage.sql.exec('DROP VIEW IF EXISTS unified_open_entities');
-  UNIFIED_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
-  PREVIOUS_SHAPE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
-  RESTORE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
-  storage.sql.exec(GRAPH_SCHEMA_SQL);
-  storage.sql.exec(SERVER_SCHEMA_SQL);
-  storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_BEFORE_BOXES);
+export function storagePreviousShapeOf({ storage }: { storage: DurableObjectStorage }): PreviousShapePort {
+  return {
+    revert: () => {
+      storage.sql.exec('DROP VIEW IF EXISTS edge_origin_kinds');
+      storage.sql.exec('DROP VIEW IF EXISTS unified_open_entities');
+      UNIFIED_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
+      PREVIOUS_SHAPE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
+      RESTORE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
+      storage.sql.exec(GRAPH_SCHEMA_SQL);
+      storage.sql.exec(SERVER_SCHEMA_SQL);
+      storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_BEFORE_BOXES);
+    },
+  };
 }

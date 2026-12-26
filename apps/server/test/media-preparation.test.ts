@@ -1,4 +1,4 @@
-import { unavailablePreparationOf } from './adapters/unavailable-preparation';
+import { testPortsOf } from './test-ports';
 import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import { recordingToolServerOf } from './adapters/recording-tool-server';
 import {
@@ -28,16 +28,8 @@ import {
 import { testEnvironment, runInTestObject } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import {
-  sqlCrossBoxCountRepository,
-  sqlEdgeJobRepository,
-  sqlEdgeSourceCatalog,
-  sqlMediaJobRepository,
-  sqlMediaPreparationRepository,
-  sqlNotImportedRepository,
-  sqlUnitOfWork,
-} from '@akasha/store-sqlite';
-import { queryBrain, withBrain } from './adapters/brain';
+import { sqlUnitOfWork } from '@akasha/store-sqlite';
+import { queryBrain, withBrain, type TestRepositories } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { preparationInstanceNameOf } from '../src/brain-routing';
@@ -888,7 +880,7 @@ describe('server media preparation', () => {
     const videoSource = await importLinked({ owner, token, externalReference: 'video', media: [video] });
     const heicSource = await importLinked({ owner, token, externalReference: 'heic', media: [heic] });
     const largeSource = await importLinked({ owner, token, externalReference: 'large', media: ['a'.repeat(64)] });
-    await runSlice({ owner, port: unavailablePreparationOf() });
+    await runSlice({ owner, port: testPortsOf().unavailablePreparation });
     expect(await jobOf({ owner, sourceId: videoSource, sha256: video })).toMatchObject({
       status: MediaJobStatus.Unsupported,
       lastError: MEDIA_PREPARATION_UNAVAILABLE_REASON,
@@ -905,7 +897,7 @@ describe('server media preparation', () => {
     const scanBytes = new TextEncoder().encode('scanned pdf without preparer');
     const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: scanBytes });
     const sourceId = await importLinked({ owner, token, externalReference: 'scan-no-preparer', media: [scan] });
-    await runSlice({ owner, port: unavailablePreparationOf(), extractor: noTextExtractor() });
+    await runSlice({ owner, port: testPortsOf().unavailablePreparation, extractor: noTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).toMatchObject({ status: MediaJobStatus.Failed });
     expect(await preparationOf({ owner, sha256: shaOf({ bytes: scanBytes }) })).toBeUndefined();
   });
@@ -964,7 +956,7 @@ describe('media preparation batches', () => {
         await runPreparation({
           repositories: { ...repositories, unitOfWork: recordingUnitOfWork },
           environment: {
-            port: unavailablePreparationOf(),
+            port: testPortsOf().unavailablePreparation,
             ownerId: owner.ownerId,
             readRange: async () => {
               throw new Error('a done preparation reads no range');
@@ -1014,7 +1006,7 @@ describe('attach_media with renditionOf', () => {
     const { owner, token } = await setupOwner();
     const original = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned') });
     const sourceId = await importLinked({ owner, token, externalReference: 'failed-scan', media: [original] });
-    await runSlice({ owner, port: unavailablePreparationOf(), extractor: noTextExtractor() });
+    await runSlice({ owner, port: testPortsOf().unavailablePreparation, extractor: noTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: original })).toMatchObject({ status: MediaJobStatus.Failed });
     const page = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('page one') });
     await attach({ token, attachment: { externalReference: 'failed-scan', sha256s: [page], renditionOf: original } });
@@ -1094,7 +1086,7 @@ describe('attach_media with renditionOf', () => {
 });
 
 describe('extraction_status preparesMedia', () => {
-  function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
+  function handlerOf({ preparesMedia, repositories }: { preparesMedia: boolean; repositories: TestRepositories }) {
     const handlers = new Map<
       string,
       (args: {
@@ -1109,13 +1101,12 @@ describe('extraction_status preparesMedia', () => {
     registerOwnerMediaTools({
       server,
       context: {
-        database,
-        notImportedRepository: sqlNotImportedRepository({ database }),
-        mediaJobRepository: sqlMediaJobRepository({ database }),
-        mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
-        edgeJobs: sqlEdgeJobRepository({ database }),
-        crossBoxCountRepository: sqlCrossBoxCountRepository({ database }),
-        edgeSources: sqlEdgeSourceCatalog({ database }),
+        notImportedRepository: repositories.notImportedRepository,
+        mediaJobRepository: repositories.mediaJobRepository,
+        mediaPreparationRepository: repositories.mediaPreparationRepository,
+        edgeJobs: repositories.edgeJobs,
+        crossBoxCountRepository: repositories.crossBoxCountRepository,
+        edgeSources: repositories.edgeSources,
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
@@ -1133,10 +1124,10 @@ describe('extraction_status preparesMedia', () => {
     const owner = await createOwner();
     const text = await withBrain({
       owner,
-      work: async (database) =>
+      work: async (_database, _storage, repositories) =>
         String(
           (
-            await handlerOf({ preparesMedia, database })({
+            await handlerOf({ preparesMedia, repositories })({
               offset: 0,
               awaitingOffset: 0,
               pendingOffset: 0,

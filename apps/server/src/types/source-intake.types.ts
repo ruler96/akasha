@@ -17,7 +17,6 @@ type IngestSourceContext = Pick<
   | 'auditLog'
   | 'boxRepository'
   | 'clock'
-  | 'database'
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
