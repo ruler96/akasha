@@ -22,25 +22,15 @@ import {
 import { scopedRunOf } from './command-runner';
 import { type CommandRunner } from '@akasha/core';
 import {
-  STREAM_PROBE_ENTRY,
   BAND_IDENTIFY_FORMAT,
   BAND_NAME_DIGITS,
   BAND_NAME_PREFIX,
-  CSV_VALUE_ONLY,
-  VIDEO_DURATION_PROBE_ENTRY,
-  FFMPEG_FLAGS,
-  FFPROBE_FLAGS,
   IMAGE_SIZE_PATTERN,
   IMAGE_STEPS,
   JPEG_NAME,
-  KEYFRAME_MAX_WIDTH,
-  KEYFRAME_NAME_DIGITS,
-  GIF_FRAME_COUNT_PROBE_ENTRY,
   GIF_FRAMES_READ_NOTE_SUFFIX,
   GIF_MAX_FRAMES,
   KEYFRAME_NAME_PREFIX,
-  KEYFRAME_QUALITY,
-  LOCAL_PROTOCOL_FLAGS,
   PDF_PAGE_NAME_PREFIX,
   NO_AUDIO_OR_VIDEO_STREAM_REASON,
   NO_AUDIO_STREAM_REASON,
@@ -50,21 +40,12 @@ import {
   PDF_BATCH_PAGES,
   PDF_RENDERED_PAGE_NUMBER_PATTERN,
   PDF_PAGE_COUNT_PATTERN,
-  PDF_RENDER_DPI,
-  PDF_TEXT_ENCODING,
   PDF_TEXT_FILE_NAME,
   PDF_TEXT_READ_ENCODING,
   PDF_TEXT_PART_NAME_PREFIX,
   PDF_PAGE_BREAK,
   PDF_SCANNED_PAGE_NAME_PREFIX,
-  PDF_SINGLE_FILE_FLAG,
-  VIDEO_STREAM_SELECTOR,
-  SPEECH_BITRATE,
-  SPEECH_CHANNELS,
-  SPEECH_CHUNK_NAME_PATTERN,
-  SPEECH_CHUNK_SECONDS,
   SPEECH_NAME_PREFIX,
-  SPEECH_SAMPLE_RATE,
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
   ARCHIVE_ENTRY_NAME_PREFIX,
@@ -73,13 +54,15 @@ import {
   ARCHIVE_REJECTED_REASON_PREFIX,
 } from '../constants';
 import type { ImageConverter } from '../image-converters-port';
+import type { RenditionPlanner } from '../types/rendition-planner.types';
 import { assertDeclaredMedia } from './media-signature';
 import { ArchiveRejectedError, ArchiveSkipReason, readArchive } from './zip-archive';
 import type { ArchiveReading, ArchiveSkip } from '../types/zip-archive.types';
 import type { PreparationInput, PreparedMedia, PreparedRendition, TilingInput } from '../types/media-preparer.types';
 import type { ImageStep } from '../types/constants.types';
 import type { MediaPreparation, MediaPreparer, MediaTiler } from '../media-preparer-port';
-import { invoke, MediaTool } from './media-tool';
+import { invoke } from './media-tool';
+import { MediaTool } from '../media-tool-names';
 import { MediaToolFailedError } from '../media-preparer-port';
 import type { CroppedBands } from '../types/media-preparer.types';
 
@@ -92,51 +75,42 @@ async function outputsOf({ directory, prefix, mime }: { directory: string; prefi
   return names.map((name) => ({ path: join(directory, name), mime }));
 }
 
-async function hasAudio({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<boolean> {
-  const probe = await invoke({
-    run,
-    tool: MediaTool.Ffprobe,
-    label: input.label,
-    args: [...FFPROBE_FLAGS, '-select_streams', 'a', '-show_entries', STREAM_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, input.inputPath],
-  });
+async function hasAudio({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<boolean> {
+  const probe = await invoke({ run, label: input.label, ...planner.audioProbeOf({ inputPath: input.inputPath }) });
   return probe.output.trim() !== '';
 }
 
-async function hasVideo({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<boolean> {
-  const probe = await invoke({
-    run,
-    tool: MediaTool.Ffprobe,
-    label: input.label,
-    args: [
-      ...FFPROBE_FLAGS,
-      '-select_streams',
-      VIDEO_STREAM_SELECTOR,
-      '-show_entries',
-      STREAM_PROBE_ENTRY,
-      '-of',
-      CSV_VALUE_ONLY,
-      input.inputPath,
-    ],
-  });
+async function hasVideo({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<boolean> {
+  const probe = await invoke({ run, label: input.label, ...planner.videoProbeOf({ inputPath: input.inputPath }) });
   return probe.output.trim() !== '';
 }
 
-async function durationSecondsOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
-  const probe = await invoke({
-    run,
-    tool: MediaTool.Ffprobe,
-    label: input.label,
-    args: [
-      ...FFPROBE_FLAGS,
-      '-select_streams',
-      VIDEO_STREAM_SELECTOR,
-      '-show_entries',
-      VIDEO_DURATION_PROBE_ENTRY,
-      '-of',
-      CSV_VALUE_ONLY,
-      input.inputPath,
-    ],
-  });
+async function durationSecondsOf({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<number> {
+  const probe = await invoke({ run, label: input.label, ...planner.durationProbeOf({ inputPath: input.inputPath }) });
   const seconds = Number(probe.output.trim());
   if (!Number.isFinite(seconds) || seconds <= 0) {
     throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: 'no duration' });
@@ -144,43 +118,27 @@ async function durationSecondsOf({ run, input }: { run: CommandRunner; input: Pr
   return seconds;
 }
 
-async function speechChunks({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
-  await invoke({
-    run,
-    tool: MediaTool.Ffmpeg,
-    label: input.label,
-    args: [
-      ...FFMPEG_FLAGS,
-      ...LOCAL_PROTOCOL_FLAGS,
-      '-i',
-      input.inputPath,
-      '-vn',
-      '-ac',
-      String(SPEECH_CHANNELS),
-      '-ar',
-      String(SPEECH_SAMPLE_RATE),
-      '-c:a',
-      'libmp3lame',
-      '-b:a',
-      SPEECH_BITRATE,
-      '-f',
-      'segment',
-      '-segment_time',
-      String(SPEECH_CHUNK_SECONDS),
-      '-reset_timestamps',
-      '1',
-      join(input.directory, SPEECH_CHUNK_NAME_PATTERN),
-    ],
-  });
+async function speechChunks({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<PreparedRendition[]> {
+  await invoke({ run, label: input.label, ...planner.speechChunksOf({ inputPath: input.inputPath, directory: input.directory }) });
   return outputsOf({ directory: input.directory, prefix: SPEECH_NAME_PREFIX, mime: MediaMime.Mp3 });
 }
 
 async function keyframeAt({
+  planner,
   run,
   input,
   seconds,
   name,
 }: {
+  planner: RenditionPlanner;
   run: CommandRunner;
   input: PreparationInput;
   seconds: number;
@@ -188,33 +146,26 @@ async function keyframeAt({
 }): Promise<void> {
   await invoke({
     run,
-    tool: MediaTool.Ffmpeg,
     label: input.label,
-    args: [
-      ...FFMPEG_FLAGS,
-      '-ss',
-      String(seconds),
-      ...LOCAL_PROTOCOL_FLAGS,
-      '-i',
-      input.inputPath,
-      '-frames:v',
-      '1',
-      '-vf',
-      `scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
-      '-q:v',
-      String(KEYFRAME_QUALITY),
-      join(input.directory, name),
-    ],
+    ...planner.keyframeAtOf({ inputPath: input.inputPath, directory: input.directory, seconds, name }),
   });
 }
 
-async function keyframes({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
-  const times = keyframeTimesOf({ durationSeconds: await durationSecondsOf({ run, input }) });
+async function keyframes({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<PreparedRendition[]> {
+  const times = keyframeTimesOf({ durationSeconds: await durationSecondsOf({ planner, run, input }) });
   const failures = await times.reduce<Promise<Error[]>>(async (previous, seconds, index) => {
     const failuresSoFar = await previous;
     input.signal?.throwIfAborted();
-    const name = `${KEYFRAME_NAME_PREFIX}-${String(index + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`;
-    const failure = await keyframeAt({ run, input, seconds, name }).then(
+    const name = planner.keyframeNameOf({ index });
+    const failure = await keyframeAt({ planner, run, input, seconds, name }).then(
       () => null,
       (error: Error) => error,
     );
@@ -225,23 +176,16 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
   return renditions;
 }
 
-async function gifFrameCountOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
-  const probe = await invoke({
-    run,
-    tool: MediaTool.Ffprobe,
-    label: input.label,
-    args: [
-      ...FFPROBE_FLAGS,
-      '-count_frames',
-      '-select_streams',
-      VIDEO_STREAM_SELECTOR,
-      '-show_entries',
-      GIF_FRAME_COUNT_PROBE_ENTRY,
-      '-of',
-      CSV_VALUE_ONLY,
-      input.inputPath,
-    ],
-  });
+async function gifFrameCountOf({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<number> {
+  const probe = await invoke({ run, label: input.label, ...planner.gifFrameCountProbeOf({ inputPath: input.inputPath }) });
   const frameCount = Number(probe.output.trim());
   if (!Number.isInteger(frameCount) || frameCount <= 0) {
     throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: 'no frames' });
@@ -249,31 +193,18 @@ async function gifFrameCountOf({ run, input }: { run: CommandRunner; input: Prep
   return frameCount;
 }
 
-function gifSelectExpression({ indices }: { indices: number[] }): string {
-  return indices.map((index) => `eq(n\\,${index})`).join('+');
-}
-
-async function gifFramesAt({ run, input, indices }: { run: CommandRunner; input: PreparationInput; indices: number[] }): Promise<void> {
-  await invoke({
-    run,
-    tool: MediaTool.Ffmpeg,
-    label: input.label,
-    args: [
-      ...FFMPEG_FLAGS,
-      ...LOCAL_PROTOCOL_FLAGS,
-      '-i',
-      input.inputPath,
-      '-vf',
-      `select=${gifSelectExpression({ indices })},scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
-      '-fps_mode',
-      'passthrough',
-      '-start_number',
-      '1',
-      '-q:v',
-      String(KEYFRAME_QUALITY),
-      join(input.directory, `${KEYFRAME_NAME_PREFIX}-%0${KEYFRAME_NAME_DIGITS}d.jpg`),
-    ],
-  });
+async function gifFramesAt({
+  planner,
+  run,
+  input,
+  indices,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+  indices: number[];
+}): Promise<void> {
+  await invoke({ run, label: input.label, ...planner.gifFramesOf({ inputPath: input.inputPath, directory: input.directory, indices }) });
 }
 
 async function withoutRepeatedFrames({ paths }: { paths: string[] }): Promise<PreparedRendition[]> {
@@ -290,58 +221,87 @@ async function withoutRepeatedFrames({ paths }: { paths: string[] }): Promise<Pr
   return paths.filter((path) => !repeated.includes(path)).map((path) => ({ path, mime: MediaMime.Jpeg }));
 }
 
-async function gifPreparation({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
-  const frameCount = await gifFrameCountOf({ run, input });
+async function gifPreparation({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<PreparedMedia> {
+  const frameCount = await gifFrameCountOf({ planner, run, input });
   const indices = gifFrameIndicesOf({ frameCount, maxFrames: GIF_MAX_FRAMES });
   input.signal?.throwIfAborted();
-  await gifFramesAt({ run, input, indices });
-  const names = indices.map((_, position) => `${KEYFRAME_NAME_PREFIX}-${String(position + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`);
+  await gifFramesAt({ planner, run, input, indices });
+  const names = indices.map((_, position) => planner.keyframeNameOf({ index: position }));
   const renditions = await withoutRepeatedFrames({ paths: names.map((name) => join(input.directory, name)) });
   const note = indices.length < frameCount ? `${indices.length} of ${frameCount} ${GIF_FRAMES_READ_NOTE_SUFFIX}` : null;
   return { renditions, note, pageBatch: null };
 }
 
-async function videoRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
-  const speech = (await hasAudio({ run, input })) ? await speechChunks({ run, input }) : [];
-  const frames = (await hasVideo({ run, input })) ? await keyframes({ run, input }) : [];
+async function videoRenditions({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<PreparedRendition[]> {
+  const speech = (await hasAudio({ planner, run, input })) ? await speechChunks({ planner, run, input }) : [];
+  const frames = (await hasVideo({ planner, run, input })) ? await keyframes({ planner, run, input }) : [];
   if (speech.length + frames.length === 0) {
     throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: NO_AUDIO_OR_VIDEO_STREAM_REASON });
   }
   return [...speech, ...frames];
 }
 
-async function speechSourceRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
-  if (!(await hasAudio({ run, input }))) {
+async function speechSourceRenditions({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<PreparedRendition[]> {
+  if (!(await hasAudio({ planner, run, input }))) {
     throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: NO_AUDIO_STREAM_REASON });
   }
-  return speechChunks({ run, input });
+  return speechChunks({ planner, run, input });
 }
 
-async function pdfPageCountOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
-  const info = await invoke({ run, tool: MediaTool.Pdfinfo, label: input.label, args: [input.inputPath] });
+async function pdfPageCountOf({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<number> {
+  const info = await invoke({ run, label: input.label, ...planner.pdfInfoOf({ inputPath: input.inputPath }) });
   const match = PDF_PAGE_COUNT_PATTERN.exec(info.output);
   if (match === null) throw new MediaToolFailedError({ tool: MediaTool.Pdfinfo, label: input.label, reason: NO_PAGE_COUNT_REASON });
   return Number(match[1]);
 }
 
-async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
-  const pageCount = await pdfPageCountOf({ run, input });
+async function pdfPages({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<PreparedMedia> {
+  const pageCount = await pdfPageCountOf({ planner, run, input });
   const { firstPage, lastPage } = pdfBatchRangeOf({ pageCount, firstPage: input.fromPage, batchPages: PDF_BATCH_PAGES });
   const renderFailure = await invoke({
     run,
-    tool: MediaTool.Pdftoppm,
     label: input.label,
-    args: [
-      '-png',
-      '-r',
-      String(PDF_RENDER_DPI),
-      '-f',
-      String(firstPage),
-      '-l',
-      String(lastPage),
-      input.inputPath,
-      join(input.directory, PDF_PAGE_NAME_PREFIX),
-    ],
+    ...planner.pdfPagesOf({ inputPath: input.inputPath, directory: input.directory, firstPage, lastPage }),
   }).then(
     () => null,
     (error: unknown) => error,
@@ -368,9 +328,17 @@ function renderedPageNumberOf({ path, label }: { path: string; label: string }):
   return Number(match[1]);
 }
 
-async function pdfTextFileOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string> {
+async function pdfTextFileOf({
+  planner,
+  run,
+  input,
+}: {
+  planner: RenditionPlanner;
+  run: CommandRunner;
+  input: PreparationInput;
+}): Promise<string> {
   const textPath = join(input.directory, PDF_TEXT_FILE_NAME);
-  await invoke({ run, tool: MediaTool.Pdftotext, label: input.label, args: ['-enc', PDF_TEXT_ENCODING, input.inputPath, textPath] });
+  await invoke({ run, label: input.label, ...planner.pdfTextOf({ inputPath: input.inputPath, textPath }) });
   return textPath;
 }
 
@@ -437,50 +405,38 @@ async function pdfTextRenditionsOf({
 }
 
 async function scannedPageRenditionOf({
+  planner,
   run,
   input,
   pageNumber,
 }: {
+  planner: RenditionPlanner;
   run: CommandRunner;
   input: PreparationInput;
   pageNumber: number;
 }): Promise<PreparedRendition> {
   const outputBase = join(input.directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-${pageNumber}`);
-  await invoke({
-    run,
-    tool: MediaTool.Pdftoppm,
-    label: input.label,
-    args: [
-      '-png',
-      PDF_SINGLE_FILE_FLAG,
-      '-r',
-      String(PDF_RENDER_DPI),
-      '-f',
-      String(pageNumber),
-      '-l',
-      String(pageNumber),
-      input.inputPath,
-      outputBase,
-    ],
-  });
+  await invoke({ run, label: input.label, ...planner.scannedPageOf({ inputPath: input.inputPath, outputBase, pageNumber }) });
   return { path: `${outputBase}.png`, mime: MediaMime.Png };
 }
 
 async function pdfTextLayerRenditions({
+  planner,
   run,
   input,
   ceilingBytes,
 }: {
+  planner: RenditionPlanner;
   run: CommandRunner;
   input: PreparationInput;
   ceilingBytes: number;
 }): Promise<PreparedMedia> {
-  const textPath = await pdfTextFileOf({ run, input });
+  const textPath = await pdfTextFileOf({ planner, run, input });
   const scannedPageNumbers = await scannedPageNumbersOf({ path: textPath });
   const textRenditions = input.fromPage === PDF_FIRST_PAGE ? await pdfTextRenditionsOf({ input, path: textPath, ceilingBytes }) : [];
   const { renderedPages, nextPage } = scannedBatchOf({ scannedPageNumbers, fromPage: input.fromPage, batchPages: PDF_BATCH_PAGES });
   const scannedRenditions = await renderedPages.reduce<Promise<PreparedRendition[]>>(
-    async (previous, pageNumber) => [...(await previous), await scannedPageRenditionOf({ run, input, pageNumber })],
+    async (previous, pageNumber) => [...(await previous), await scannedPageRenditionOf({ planner, run, input, pageNumber })],
     Promise.resolve([]),
   );
   const renditions = [...textRenditions, ...scannedRenditions];
@@ -490,16 +446,18 @@ async function pdfTextLayerRenditions({
 }
 
 async function pdfRenditions({
+  planner,
   run,
   input,
   ceilingBytes,
 }: {
+  planner: RenditionPlanner;
   run: CommandRunner;
   input: PreparationInput;
   ceilingBytes: number;
 }): Promise<PreparedMedia> {
-  if (!input.extractText) return pdfPages({ run, input });
-  return pdfTextLayerRenditions({ run, input, ceilingBytes });
+  if (!input.extractText) return pdfPages({ planner, run, input });
+  return pdfTextLayerRenditions({ planner, run, input, ceilingBytes });
 }
 
 async function convertStep({
@@ -631,10 +589,12 @@ async function writeEntryOf({
 }
 
 export function createMediaPreparation({
+  planner,
   run,
   imageConverter,
   textCeilingBytes,
 }: {
+  planner: RenditionPlanner;
   run: CommandRunner;
   imageConverter: ImageConverter;
   textCeilingBytes: number;
@@ -643,11 +603,12 @@ export function createMediaPreparation({
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     const scoped = scopedRunOf({ run, signal: input.signal });
     const kind = preparationKindOf({ mime: input.mime, size: input.size });
-    if (kind === PreparationKind.Video) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
-    if (kind === PreparationKind.Gif) return gifPreparation({ run: scoped, input });
+    if (kind === PreparationKind.Video)
+      return { renditions: await videoRenditions({ planner, run: scoped, input }), note: null, pageBatch: null };
+    if (kind === PreparationKind.Gif) return gifPreparation({ planner, run: scoped, input });
     if (kind === PreparationKind.SpeechSource)
-      return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
-    if (kind === PreparationKind.Pdf) return pdfRenditions({ run: scoped, input, ceilingBytes: textCeilingBytes });
+      return { renditions: await speechSourceRenditions({ planner, run: scoped, input }), note: null, pageBatch: null };
+    if (kind === PreparationKind.Pdf) return pdfRenditions({ planner, run: scoped, input, ceilingBytes: textCeilingBytes });
     if (kind === PreparationKind.Archive) return archiveRenditions({ input });
     if (kind === PreparationKind.Image) return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };
@@ -655,14 +616,16 @@ export function createMediaPreparation({
 }
 
 export function createMediaPreparer({
+  planner,
   run,
   imageConverter,
   textCeilingBytes,
 }: {
+  planner: RenditionPlanner;
   run: CommandRunner;
   imageConverter: ImageConverter;
   textCeilingBytes: number;
 }): MediaPreparer {
-  const preparation = createMediaPreparation({ run, imageConverter, textCeilingBytes });
+  const preparation = createMediaPreparation({ planner, run, imageConverter, textCeilingBytes });
   return async (input) => (await preparation(input)).renditions;
 }

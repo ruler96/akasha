@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind, type CommandRunner } from '@akasha/core';
 import { imageMagickProgramOf, programAliasRunnerOf } from './imagemagick-program';
-import { MediaTool } from './media-tool';
+import { MediaTool } from '../media-tool-names';
 
 const MISSING_PROGRAM_CODE = 'ENOENT';
 

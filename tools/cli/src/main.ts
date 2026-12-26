@@ -4,7 +4,7 @@ import { createProcessSessionLog } from './adapters/session-log-adapter';
 import { systemClock, type BrainConnector } from '@akasha/core';
 import { nodeRecordDigest } from './adapters/record-digest-adapter';
 import { systemRandom } from './adapters/random-adapter';
-import { localPreparerOf, runCommand } from '@akasha/media-preparer';
+import { localPreparerOf, renditionPlanner, runCommand } from '@akasha/media-preparer';
 import { verifyCostEstimatorOf } from './adapters/verifier-cost-adapter';
 import { callbackServerStarterOf } from './callback-server';
 import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
@@ -58,7 +58,7 @@ const dependencies: CommandDependencies = {
   lock: processLock,
   attempts: processSessionLog,
   newProviderFetcher,
-  newLocalPreparer: ({ prefersSips }) => localPreparerOf({ run: runCommand, prefersSips }),
+  newLocalPreparer: ({ prefersSips }) => localPreparerOf({ planner: renditionPlanner, run: runCommand, prefersSips }),
   oauthClient,
   digest: recordDigest,
   startCallback: startCallbackServer,

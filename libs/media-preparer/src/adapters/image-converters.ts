@@ -1,7 +1,8 @@
 import { scopedRunOf } from './command-runner';
 import { type CommandRunner } from '@akasha/core';
 import { PIXEL_WIDTH_PATTERN } from '../constants';
-import { invoke, MediaTool } from './media-tool';
+import { invoke } from './media-tool';
+import { MediaTool } from '../media-tool-names';
 import { MediaToolFailedError } from '../media-preparer-port';
 import type { ImageConverter } from '../image-converters-port';
 

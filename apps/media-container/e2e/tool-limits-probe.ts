@@ -1,5 +1,13 @@
 import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock } from '@akasha/core';
-import { commandRunnerOf, createMediaPreparer, invoke, magickImageConverter, MediaTool, PDF_FIRST_PAGE } from '@akasha/media-preparer';
+import {
+  commandRunnerOf,
+  createMediaPreparer,
+  invoke,
+  magickImageConverter,
+  MediaTool,
+  PDF_FIRST_PAGE,
+  renditionPlanner,
+} from '@akasha/media-preparer';
 import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +26,7 @@ runToolLimitsProbe({
   clock: systemClock,
   probeRunner,
   prepare: createMediaPreparer({
+    planner: renditionPlanner,
     run: preparationRunner,
     imageConverter: magickImageConverter({ run: preparationRunner }),
     textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,

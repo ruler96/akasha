@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind, type CommandRunner } from '@akasha/core';
-import { invoke, MediaTool } from './media-tool';
+import { invoke } from './media-tool';
+import { MediaTool } from '../media-tool-names';
 import { MediaToolFailedError } from '../media-preparer-port';
 
 const INPUT_PATH = '/work/Meeting notes final.mp4';

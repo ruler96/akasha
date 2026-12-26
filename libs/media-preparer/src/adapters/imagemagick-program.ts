@@ -1,6 +1,6 @@
 import { isMissingFile } from './file-errors';
 import { CommandOutcomeKind, type CommandRunner } from '@akasha/core';
-import { MediaTool } from './media-tool';
+import { MediaTool } from '../media-tool-names';
 
 const IDENTIFY_SUBCOMMAND = 'identify';
 
