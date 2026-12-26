@@ -2,7 +2,7 @@ import { Sensitivity, VerificationVerdictStatus, type VerificationDecision, type
 import index, { brainDependenciesOf, htmlTextPortOf, sqlErrorCauseExposedOf } from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
 import { preparationRequesterOf } from '../src/adapters/object-stubs-adapter';
-import { containerPreparationPort, unavailablePreparationOf } from '../src/media-preparation-container';
+import { containerPreparationPort, unavailablePreparationOf } from '../src/media-preparation-requests';
 import { DurableBrainStore } from '../src/adapters/durable-brain-store';
 import { BrainCore } from '../src/brain-core';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';

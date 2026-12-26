@@ -54,7 +54,7 @@ import { grantStoreOf } from './adapters/grant-store';
 import { brainRecoveryEventsOf } from './adapters/brain-recovery-events';
 import { bindingLimiterOf } from './adapters/rate-limiter-adapter';
 import { brainRouterOf, preparationRequesterOf } from './adapters/object-stubs-adapter';
-import { containerPreparationPort, unavailablePreparationOf } from './media-preparation-container';
+import { containerPreparationPort, unavailablePreparationOf } from './media-preparation-requests';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { oauthServerOf } from './adapters/oauth-adapter';
 import { serveRequest } from './application';

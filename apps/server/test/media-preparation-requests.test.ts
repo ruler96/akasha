@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MEDIA_PREPARATION_UNAVAILABLE_REASON } from '../src/constants';
-import { containerPreparationPort, unavailablePreparationOf } from '../src/media-preparation-container';
+import { containerPreparationPort, unavailablePreparationOf } from '../src/media-preparation-requests';
 import { TransientPreparationError } from '../src/media-preparation-port';
 import { MediaKind } from '@akasha/core';
 import { mediaTilerOf } from '../src/media-tiler';
