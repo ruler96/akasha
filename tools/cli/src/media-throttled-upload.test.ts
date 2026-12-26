@@ -1,7 +1,6 @@
 import { MILLISECONDS_PER_SECOND } from '@akasha/client';
-import { systemClock } from '@akasha/core';
-import { createServer, type IncomingMessage, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { ListenerLifetime, PortBinding, systemClock } from '@akasha/core';
+import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { cliBrainPortsOf } from '../test/adapters/cli-brain-ports';
@@ -19,6 +18,7 @@ const MINIMUM_THROTTLED_MILLISECONDS = 5 * MILLISECONDS_PER_SECOND;
 const FILE_BYTES = 8 * 1000 * 1000;
 const PART_BYTES = 2 * 1000 * 1000;
 const SINGLE_MAX_BYTES = 1000 * 1000;
+const FORWARDED_HEADERS = ['authorization', 'content-type', 'content-length'];
 const THROTTLED_UPLOAD_TEST_MILLISECONDS = 120 * MILLISECONDS_PER_SECOND;
 
 const limits: MediaLimits = {
@@ -27,54 +27,38 @@ const limits: MediaLimits = {
 };
 
 let fake: FakeImportServer;
-let server: Server;
+let server: { port: number; close: () => void };
 
 beforeEach(async () => {
   fake = createFakeImportServer({});
-  server = createServer(async (request: IncomingMessage, response) => {
-    try {
-      const body = await readThrottled({ request, bytesPerSecond: THROTTLED_BYTES_PER_SECOND });
-      const answer = await fake.fetcher(`http://127.0.0.1${request.url}`, {
-        method: request.method,
-        headers: request.headers as Record<string, string>,
-        body: new Uint8Array(body),
+  server = await nodeLoopbackListener()({
+    lifetime: { kind: ListenerLifetime.UntilClosed },
+    binding: { kind: PortBinding.AnyFree },
+    onRequest: async ({ method, url, headerOf, bytes }) => {
+      await new Promise((resolve) => setTimeout(resolve, (bytes.length * MILLISECONDS_PER_SECOND) / THROTTLED_BYTES_PER_SECOND));
+      const answer = await fake.fetcher(`http://127.0.0.1${url.pathname}${url.search}`, {
+        method,
+        headers: headersOf({ headerOf }),
+        body: new Uint8Array(bytes),
       });
-      response.writeHead(answer.status, Object.fromEntries(answer.headers));
-      response.end(Buffer.from(await answer.arrayBuffer()));
-    } catch {
-      response.destroy();
-    }
+      return { status: answer.status, text: await answer.text() };
+    },
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 });
 
-afterEach(async () => {
-  await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+afterEach(() => {
+  server.close();
 });
 
-async function readThrottled({ request, bytesPerSecond }: { request: IncomingMessage; bytesPerSecond: number }): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  let tokens = 0;
-  let lastMarkMilliseconds = Date.now();
-  for await (const chunk of request) {
-    const elapsedMilliseconds = Date.now() - lastMarkMilliseconds;
-    tokens += (elapsedMilliseconds * bytesPerSecond) / MILLISECONDS_PER_SECOND - chunk.length;
-    chunks.push(Buffer.from(chunk));
-    if (tokens < 0) {
-      await new Promise((resolve) => setTimeout(resolve, (-tokens * MILLISECONDS_PER_SECOND) / bytesPerSecond));
-      tokens = 0;
-    }
-    lastMarkMilliseconds = Date.now();
-  }
-  return Buffer.concat(chunks);
+function headersOf({ headerOf }: { headerOf: (name: string) => string | null }): Record<string, string> {
+  return Object.fromEntries(FORWARDED_HEADERS.flatMap((name) => (headerOf(name) === null ? [] : [[name, String(headerOf(name))]])));
 }
 
 describe('media upload over a throttled link', () => {
   it(
     'uploads a multipart file at 200 kB/s without tripping the size-scaled timeout',
     async () => {
-      const { port } = server.address() as AddressInfo;
-      const session: Session = { serverUrl: `http://127.0.0.1:${port}/mcp`, token: TOKEN };
+      const session: Session = { serverUrl: `http://127.0.0.1:${server.port}/mcp`, token: TOKEN };
       const file = await describeMemoryFile({
         bytes: Buffer.alloc(FILE_BYTES, 1),
         mime: 'application/octet-stream',

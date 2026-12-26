@@ -12,6 +12,7 @@ import { type RoleContext } from './types/context.types';
 import { JSON_MIME_TYPE, MARKDOWN_MIME_TYPE } from './harness-constants';
 import { ResourceName } from './harness-enums';
 import type { ResourcesContext, ResourceServer } from './types/resources.types';
+import { MEMORY_PROTOCOL_RESOURCE_DESCRIPTION, CURRENT_SCOPES_RESOURCE_DESCRIPTION } from './prompts/resource-descriptions.prompt';
 
 export function registerResources({ server, context }: { server: ResourceServer; context: ResourcesContext }): void {
   const { boxRepository, scope, connection } = context;
@@ -19,7 +20,7 @@ export function registerResources({ server, context }: { server: ResourceServer;
   server.registerResource(
     ResourceName.MemoryProtocol,
     MEMORY_PROTOCOL_URI,
-    { title: 'Memory protocol', description: 'When to search, remember and review in akasha.', mimeType: MARKDOWN_MIME_TYPE },
+    { title: 'Memory protocol', description: MEMORY_PROTOCOL_RESOURCE_DESCRIPTION, mimeType: MARKDOWN_MIME_TYPE },
     () => ({ contents: [{ uri: MEMORY_PROTOCOL_URI, mimeType: MARKDOWN_MIME_TYPE, text: MEMORY_PROTOCOL }] }),
   );
 
@@ -28,7 +29,7 @@ export function registerResources({ server, context }: { server: ResourceServer;
     SCOPES_CURRENT_URI,
     {
       title: 'Current scopes',
-      description: 'The role of this connection, the boxes it can reach and its box selection.',
+      description: CURRENT_SCOPES_RESOURCE_DESCRIPTION,
       mimeType: JSON_MIME_TYPE,
     },
     async () => {

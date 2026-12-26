@@ -1,6 +1,6 @@
 import type { Environment, VerificationAnswerCaller } from '@akasha/core';
 import { systemClock } from '@akasha/core';
-import { VERIFIER_SYSTEM_ONE_URL } from '@akasha/processors';
+import { VERIFIER_URL } from '@akasha/processors';
 import { typeSafeAnswerCallerOf } from '@akasha/jev-client/adapters';
 
 const VERIFIER_API_KEY_VARIABLE = 'TYPESAFE_API_KEY';
@@ -24,7 +24,7 @@ export function verifierAdapterOf({
 }): VerificationAnswerCaller {
   return typeSafeAnswerCallerOf({
     keyOf: () => verifierKeyOf({ environment }),
-    url: VERIFIER_SYSTEM_ONE_URL,
+    url: VERIFIER_URL,
     clock: systemClock,
     fetcher: fetch,
     recordPaidCall,

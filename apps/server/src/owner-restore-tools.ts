@@ -32,6 +32,7 @@ import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import { type RoleContext } from './types/context.types';
 import { errorResult, simpleResult } from './envelope';
 import type { CompletedRecords } from './types/owner-restore-tools.types';
+import { RESTORE_RECORDS_DESCRIPTION } from './prompts/owner-restore-tool-descriptions.prompt';
 
 const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has sources';
 const SUPPORTED_FORMAT_VERSIONS = [LEGACY_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION];
@@ -250,8 +251,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
   server.registerTool(
     Tool.RestoreRecords,
     {
-      description:
-        'Writes exported records back verbatim into an empty brain, as a restore and not as an intake: no classification, no keyword floor, no verifier. Send the export pages in order, each call with the format of the export, at most 200 records per call; a record too large for one call comes as its text parts (textPart), in order, and is applied with its last part; exported ids are remapped so references stay consistent across calls. Nothing is written to the brain until the call with isLastBatch, which writes the whole restore in one commit. Refused when the brain already has sources and no restore is open. Owner only.',
+      description: RESTORE_RECORDS_DESCRIPTION,
       inputSchema: z.object({
         records: z
           .array(z.unknown())

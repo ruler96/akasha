@@ -1,6 +1,5 @@
 import {
   AuthenticationExpiredError,
-  detailOf,
   HTTP_UNAUTHORIZED_STATUS_CODE,
   protocolBodyOf,
   ToolRefusedError,
@@ -20,10 +19,10 @@ function answerTextOf({ text }: { text: string }): string {
   return text.startsWith(UNTRUSTED_NOTICE) ? untrustedContentOf({ text }) : text;
 }
 
-function assertAnswered({ reply }: { reply: ToolReply }): void {
+function assertAnswered({ reply, transport }: { reply: ToolReply; transport: ToolTransport }): void {
   if (reply.status === HTTP_UNAUTHORIZED_STATUS_CODE) throw new AuthenticationExpiredError();
   if (reply.isSuccess) return;
-  const detail = detailOf({ text: reply.text });
+  const detail = transport.detailOf({ text: reply.text });
   throw new Error(detail.length === 0 ? `Server answered ${reply.status}` : `Server answered ${reply.status}: ${detail}`);
 }
 
@@ -36,12 +35,12 @@ async function toolTextOf({
   name: string;
   toolArguments: Record<string, unknown>;
 }): Promise<string> {
-  const reply = await transport({ name, toolArguments });
-  assertAnswered({ reply });
+  const reply = await transport.call({ name, toolArguments });
+  assertAnswered({ reply, transport });
   const { result } = protocolResponseSchema.parse(protocolBodyOf({ text: reply.text, contentType: reply.contentType }));
   const [first] = result.content;
   if (first === undefined) throw new Error('Server answered without content');
-  if (result.isError === true) throw new ToolRefusedError(detailOf({ text: first.text }));
+  if (result.isError === true) throw new ToolRefusedError(transport.detailOf({ text: first.text }));
   return first.text;
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ArchiveRejectedError, ArchiveSkipReason, readArchive } from './zip-archive';
+import { ArchiveSkipReason } from '../constants';
+import { ArchiveRejectedError, readArchive } from './zip-archive';
 import { STORED, zipOf } from './zip-fixture';
 
 const UNSUPPORTED_METHOD = 12;

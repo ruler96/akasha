@@ -6,6 +6,7 @@ import { recordRead } from './audit';
 import { EXPORT_CURSOR_MAX_LENGTH, EXPORT_DEFAULT_LIMIT, EXPORT_MAX_LIMIT, EXPORT_PAGE_BYTE_BUDGET } from './constants';
 import { type RoleContext } from './types/context.types';
 import { compactResultWithSource } from './envelope';
+import { EXPORT_RECORDS_DESCRIPTION } from './prompts/owner-export-tool-descriptions.prompt';
 
 type OwnerExportToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'exportRepository' | 'scope'>;
 
@@ -15,8 +16,7 @@ export function registerOwnerExportTools({ server, context }: { server: ToolServ
   server.registerTool(
     Tool.ExportRecords,
     {
-      description:
-        'Exports everything the owner has as pages of raw records in a stable order: boxes, sources with their text, evidence, entities, entity names, aliases, facts of every status, edges and commitments. Pass the returned nextCursor to continue; the first page also carries the format to send back on restore and the total of each record kind. Owner only.',
+      description: EXPORT_RECORDS_DESCRIPTION,
       inputSchema: z.object({
         cursor: z.string().min(1).max(EXPORT_CURSOR_MAX_LENGTH).optional(),
         limit: z.number().int().min(1).max(EXPORT_MAX_LIMIT).default(EXPORT_DEFAULT_LIMIT),
