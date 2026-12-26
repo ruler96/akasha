@@ -7,10 +7,10 @@ import {
   restoreBatchesOf,
   restoreLegacyRecordSchema,
   type ChunkJudgmentTally,
+  type RecordDigestPort,
   importBatchBytes,
+  RehearsalMeasure,
 } from '@akasha/core';
-import { sqlChunkJudgmentRepository } from '@akasha/store-sqlite';
-import { bytesSha256Hex, serverRecordDigest } from '../src/sha256-hex';
 import { z } from 'zod';
 import { RESOURCE_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { issueOwnerTokens, refreshOwnerTokensInto } from './owner-tokens';
@@ -18,7 +18,7 @@ import { type OwnerTokens } from './types/owner-tokens.types';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFlagValue } from './flags';
-import { type ReadOnlyDatabase, type ServerScriptPorts } from './types/script-ports.types';
+import { type ReadOnlyBrain, type ServerScriptPorts } from './types/script-ports.types';
 import { applyMigrations, pauseSignal, runCommand, stopServerOf, waitUntilServing, LOCAL_SERVER_BINARY } from './server-harness';
 import {
   ExportInputFile,
@@ -35,20 +35,7 @@ import {
   UnauthorizedRequestError,
 } from './cutover-rehearse-input';
 import { type ExportManifest } from './types/cutover-rehearse-input.types';
-import {
-  SAME_LABEL_ACROSS_BOXES_STATEMENT,
-  SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT,
-  LEGACY_CROSS_BOX_STATEMENT,
-  OWNED_ACROSS_BOXES_STATEMENT,
-  UNIFIED_CROSS_BOX_STATEMENT,
-  countOf,
-  ignoredEdgeCountOf,
-  isPassingOf,
-  kindCountsOf,
-  relationsOf,
-  reportLinesOf,
-  windowedOriginsWithoutVersionOf,
-} from './cutover-rehearse-report';
+import { ignoredEdgeCountOf, isPassingOf, kindCountsOf, relationsOf, reportLinesOf } from './cutover-rehearse-report';
 import { type ExportCounts, type RehearsalResult } from './types/cutover-rehearse-report.types';
 import type { ToolReply, MainOutcome, TrunkOutcome } from './types/cutover-rehearse-command.types';
 
@@ -92,8 +79,6 @@ const KEEP_SERVER_FLAG = '--keep-server';
 const USAGE_MESSAGE = 'Usage: pnpm cutover:rehearse --export <path to a v1 export json file or an akasha export directory>';
 const BRAIN_STORE_DIRECTORY = join('v3', 'do', 'akasha-local-BrainStore');
 const DIRECTORY_STORE_DIRECTORY = join('v3', 'd1', 'miniflare-D1DatabaseObject');
-const OWNERS_TABLE_STATEMENT = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'owners'";
-const OWNER_IGNORED_KINDS_STATEMENT = 'SELECT ignored_chunk_kinds FROM owners';
 const BRAIN_FILE_PATTERN = /^[0-9a-f]{64}\.sqlite$/;
 const PROTOCOL_HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
 const JSON_RPC_VERSION = '2.0';
@@ -284,7 +269,7 @@ async function restoreRecords({
   tokens: OwnerTokens;
   records: LegacyRecord[];
 }): Promise<void> {
-  const batches = await restoreBatchesOf({ records, digest: serverRecordDigest });
+  const batches = await restoreBatchesOf({ records, digest: ports.digest });
   const commitMilliseconds = await batches.reduce<Promise<number>>(async (previous, batch, index) => {
     await previous;
     const startedAt = ports.stopwatch.monotonicMilliseconds();
@@ -339,36 +324,40 @@ function singleDatabaseNameOf({ ports, directory }: { ports: ServerScriptPorts; 
   return databaseFile;
 }
 
-function brainDatabaseOf({ ports, persistDirectory }: { ports: ServerScriptPorts; persistDirectory: string }): ReadOnlyDatabase {
+function brainOf({ ports, persistDirectory }: { ports: ServerScriptPorts; persistDirectory: string }): ReadOnlyBrain {
   const directory = join(persistDirectory, BRAIN_STORE_DIRECTORY);
-  return ports.files.openReadOnlyDatabase({ path: join(directory, singleDatabaseNameOf({ ports, directory })) });
+  return ports.files.openReadOnlyBrain({ path: join(directory, singleDatabaseNameOf({ ports, directory })) });
 }
 
-async function winningTalliesOf({ database }: { database: ReadOnlyDatabase }): Promise<ChunkJudgmentTally[]> {
-  return sqlChunkJudgmentRepository({ database: database.sql }).countWinningByKind();
+async function winningTalliesOf({ brain }: { brain: ReadOnlyBrain }): Promise<ChunkJudgmentTally[]> {
+  return brain.judgments.countWinningByKind();
 }
 
-function ownerIgnoredChunkKindsOf({ ports, persistDirectory }: { ports: ServerScriptPorts; persistDirectory: string }): ChunkKind[] {
+async function ownerIgnoredChunkKindsOf({
+  ports,
+  persistDirectory,
+}: {
+  ports: ServerScriptPorts;
+  persistDirectory: string;
+}): Promise<ChunkKind[]> {
   const directory = join(persistDirectory, DIRECTORY_STORE_DIRECTORY);
-  const ownerRows = ports.files
-    .namesIn({ directory })
-    .filter((name) => BRAIN_FILE_PATTERN.test(name))
-    .flatMap((name) => ownerRowsOf({ database: ports.files.openReadOnlyDatabase({ path: join(directory, name) }) }));
+  const ownerRowLists = await Promise.all(
+    ports.files
+      .namesIn({ directory })
+      .filter((name) => BRAIN_FILE_PATTERN.test(name))
+      .map((name) => ownerRowsOf({ brain: ports.files.openReadOnlyBrain({ path: join(directory, name) }) })),
+  );
+  const ownerRows = ownerRowLists.flat();
   const [ownerRow, ...otherRows] = ownerRows;
   if (ownerRow === undefined || otherRows.length > 0) throw new Error('Expected exactly one owner');
   return z.array(z.nativeEnum(ChunkKind)).parse(JSON.parse(ownerRow));
 }
 
-function ownerRowsOf({ database }: { database: ReadOnlyDatabase }): string[] {
+async function ownerRowsOf({ brain }: { brain: ReadOnlyBrain }): Promise<string[]> {
   try {
-    const tables = z.array(z.object({ name: z.string() })).parse(database.prepare(OWNERS_TABLE_STATEMENT).all());
-    if (tables.length === 0) return [];
-    return z
-      .array(z.object({ ignored_chunk_kinds: z.string() }))
-      .parse(database.prepare(OWNER_IGNORED_KINDS_STATEMENT).all())
-      .map((row) => row.ignored_chunk_kinds);
+    return await brain.rehearsal.ownerIgnoredKindRows();
   } finally {
-    database.close();
+    brain.close();
   }
 }
 
@@ -406,17 +395,17 @@ async function runMainPhase({
       const tokens = await issueOwnerTokens({ fileRunner: ports.fileRunner, origin, persistDirectory });
       await restoreRecords({ ports, origin, tokens, records });
       const counts = await exportCountsOf({ ports, origin, tokens });
-      const ignoredKinds = ownerIgnoredChunkKindsOf({ ports, persistDirectory });
-      const database = brainDatabaseOf({ ports, persistDirectory });
+      const ignoredKinds = await ownerIgnoredChunkKindsOf({ ports, persistDirectory });
+      const brain = brainOf({ ports, persistDirectory });
       try {
         return {
           tokens,
           counts,
-          crossBoxBefore: countOf({ database, statement: LEGACY_CROSS_BOX_STATEMENT }),
-          ignoredBefore: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
+          crossBoxBefore: await brain.rehearsal.countOf({ measure: RehearsalMeasure.LegacyCrossBox }),
+          ignoredBefore: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ brain }), ignoredKinds }),
         };
       } finally {
-        database.close();
+        brain.close();
       }
     },
   });
@@ -452,20 +441,20 @@ async function runTrunkPhase({
     keepServerOnFailure,
     work: async (origin) => {
       const counts = await exportCountsOf({ ports, origin, tokens });
-      const ignoredKinds = ownerIgnoredChunkKindsOf({ ports, persistDirectory });
-      const database = brainDatabaseOf({ ports, persistDirectory });
+      const ignoredKinds = await ownerIgnoredChunkKindsOf({ ports, persistDirectory });
+      const brain = brainOf({ ports, persistDirectory });
       try {
         return {
           counts,
-          crossBoxAfter: countOf({ database, statement: UNIFIED_CROSS_BOX_STATEMENT }),
-          ignoredAfter: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ database }), ignoredKinds }),
-          ownedAcrossBoxesAfter: countOf({ database, statement: OWNED_ACROSS_BOXES_STATEMENT }),
-          sharedEvidenceAfter: countOf({ database, statement: SHARED_EVIDENCE_ACROSS_BOXES_STATEMENT }),
-          sameLabelAfter: countOf({ database, statement: SAME_LABEL_ACROSS_BOXES_STATEMENT }),
-          windowedWithoutVersion: windowedOriginsWithoutVersionOf({ database }),
+          crossBoxAfter: await brain.rehearsal.countOf({ measure: RehearsalMeasure.UnifiedCrossBox }),
+          ignoredAfter: ignoredEdgeCountOf({ tallies: await winningTalliesOf({ brain }), ignoredKinds }),
+          ownedAcrossBoxesAfter: await brain.rehearsal.countOf({ measure: RehearsalMeasure.OwnedAcrossBoxes }),
+          sharedEvidenceAfter: await brain.rehearsal.countOf({ measure: RehearsalMeasure.SharedEvidenceAcrossBoxes }),
+          sameLabelAfter: await brain.rehearsal.countOf({ measure: RehearsalMeasure.SameLabelAcrossBoxes }),
+          windowedWithoutVersion: await brain.rehearsal.windowedOriginsWithoutVersion(),
         };
       } finally {
-        database.close();
+        brain.close();
       }
     },
   });
@@ -474,14 +463,16 @@ async function runTrunkPhase({
 async function recordsFileMatchesManifestOf({
   manifest,
   recordsText,
+  digest,
 }: {
   manifest: ExportManifest;
   recordsText: string;
+  digest: RecordDigestPort;
 }): Promise<boolean> {
   const entry = manifest.files.find((file) => file.path === ExportInputFile.Records);
   if (entry === undefined) return false;
   const bytes = new TextEncoder().encode(recordsText);
-  return entry.bytes === bytes.byteLength && entry.sha256 === (await bytesSha256Hex({ bytes }));
+  return entry.bytes === bytes.byteLength && entry.sha256 === (await digest.digestOfBytes({ bytes }));
 }
 
 export async function exportRecordsOf({ ports, exportPath }: { ports: ServerScriptPorts; exportPath: string }): Promise<LegacyRecord[]> {
@@ -490,7 +481,8 @@ export async function exportRecordsOf({ ports, exportPath }: { ports: ServerScri
   }
   const recordsText = ports.files.textOf({ path: join(exportPath, ExportInputFile.Records) });
   const manifest = manifestOf({ text: ports.files.textOf({ path: join(exportPath, ExportInputFile.Manifest) }) });
-  if (!(await recordsFileMatchesManifestOf({ manifest, recordsText }))) throw new Error('The export records do not match the manifest');
+  if (!(await recordsFileMatchesManifestOf({ manifest, recordsText, digest: ports.digest })))
+    throw new Error('The export records do not match the manifest');
   if (!manifestCountsMatchOf({ manifest, headers: recordHeadersOf({ text: recordsText }) }))
     throw new Error('The export counts do not match the manifest');
   return z.array(restoreLegacyRecordSchema).parse(jsonLinesOf({ text: recordsText }));

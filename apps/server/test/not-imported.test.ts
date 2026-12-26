@@ -13,7 +13,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { callTool, listTools, obtainToken, toolContent, toolError } from './client';
 import { callToolWithGrant } from './grant-client';
-import { withBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { mediaKeyOf } from '../src/media-key';
 import { testEnvironment } from './adapters/test-worker';
@@ -110,10 +110,7 @@ describe('files the automatic folder could not import', () => {
     const token = await ownerTokenOf({ owner });
     await recordNotImported({ token, items: [recordItem()] });
     const lapsed = new Date(Date.now() - (NOT_IMPORTED_LIFETIME_DAYS * MILLISECONDS_PER_DAY + 1)).toISOString();
-    await withBrain({
-      owner,
-      work: (database) => database.run({ sql: 'UPDATE not_imported SET recorded_at = ? WHERE sha256 = ?', params: [lapsed, SHA256] }),
-    });
+    await withBrainPorts({ owner, work: ({ notImported }) => notImported.backdateRecord({ sha256: SHA256, recordedAt: lapsed }) });
     expect(await briefOf({ token })).toEqual({ notImported: 0, notImportedLine: null });
   });
 
@@ -122,17 +119,10 @@ describe('files the automatic folder could not import', () => {
     const token = await ownerTokenOf({ owner });
     await recordNotImported({ token, items: [recordItem()] });
     const lapsed = new Date(Date.now() - (NOT_IMPORTED_LIFETIME_DAYS * MILLISECONDS_PER_DAY + 1)).toISOString();
-    await withBrain({
-      owner,
-      work: (database) => database.run({ sql: 'UPDATE not_imported SET recorded_at = ? WHERE sha256 = ?', params: [lapsed, SHA256] }),
-    });
+    await withBrainPorts({ owner, work: ({ notImported }) => notImported.backdateRecord({ sha256: SHA256, recordedAt: lapsed }) });
     await recordNotImported({ token, items: [recordItem({ sha256: 'c'.repeat(MEDIA_SHA256_LENGTH) })] });
-    const remaining = await withBrain({
-      owner,
-      work: (database) =>
-        database.first<{ count: number }>({ sql: 'SELECT COUNT(*) AS count FROM not_imported WHERE sha256 = ?', params: [SHA256] }),
-    });
-    expect(remaining).toEqual({ count: 0 });
+    const remaining = await withBrainPorts({ owner, work: ({ notImported }) => notImported.recordCount({ sha256: SHA256 }) });
+    expect(remaining).toBe(0);
   });
 
   it('extraction_status pages the list with notImportedOffset', async () => {

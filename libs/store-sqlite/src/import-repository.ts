@@ -1,15 +1,15 @@
 import {
   FactStatus,
-  jsonInSql,
   type AcceptSelection,
   type CurrentSource,
   type ImportRepository,
   type ProposedBySource,
-  type SqlDatabase,
-  type SqlStatement,
   type BoxScope,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import { rowScopeClauseSql } from './box-scope-sql';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlStatement } from './types/sql-database.types';
 import { auditStatement } from './audit-statements';
 
 const PROPOSAL_TABLES = ['facts_unified', 'edges_unified'];

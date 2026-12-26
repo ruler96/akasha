@@ -25,6 +25,7 @@ import {
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
+  JOB_RESET_ATTEMPTS,
   MEDIA_RETRY_FAILED_MAX_JOBS,
   boxSlugSchema,
   NotImportedReason,
@@ -237,6 +238,7 @@ type OwnerMediaToolsContext = Pick<
   | 'boxRepository'
   | 'clock'
   | 'crossBoxCountRepository'
+  | 'digest'
   | 'edgeJobs'
   | 'edgeTotalSpendCapUsd'
   | 'edgeJobIdentity'
@@ -458,12 +460,16 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       });
       await unitOfWork.commit({
         operations: [
-          mediaPreparationRepository.retryFailedOperation({ at }),
-          mediaJobRepository.retryFailedOperation({ at }),
+          mediaPreparationRepository.retryFailedOperation({ at, resetAttempts: JOB_RESET_ATTEMPTS }),
+          mediaJobRepository.retryFailedOperation({ at, resetAttempts: JOB_RESET_ATTEMPTS }),
           ...requeued.map(({ sourceId, sha256 }) => mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, at })),
         ],
       });
-      await context.edgeJobs.requeueFailed({ at, skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse });
+      await context.edgeJobs.requeueFailed({
+        at,
+        skippedReasonPrefix: EdgeExtractionFailureReason.InvalidResponse,
+        resetAttempts: JOB_RESET_ATTEMPTS,
+      });
       const retried = failedCount + requeued.length + failedEdgeCount;
       if (retried > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried } });
@@ -488,6 +494,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         ceiling: await context.ownerEdgeCeiling.current(),
         chunkJudgments: context.chunkJudgments,
         ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+        digest: context.digest,
       });
       if (await hasPendingEdgeJobsOf({ edgeJobs: context.edgeJobs })) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });

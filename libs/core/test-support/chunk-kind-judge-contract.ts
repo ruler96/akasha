@@ -16,6 +16,7 @@ export function describeChunkKindJudgeContract({ implementations }: { implementa
         responseSchema: CHUNK_KIND_RESPONSE_JSON_SCHEMA,
       });
       if (isEdgeExtractionFailure(outcome)) throw new Error(`the judgment failed: ${outcome.reason}`);
+      if ('emptyChoicesCostUsd' in outcome) throw new Error('the reply had no choices');
       expect(JUDGED_CHUNK_KINDS).toContain(outcome.kind);
       expect(outcome.costUsd).toEqual(expect.any(Number));
     });

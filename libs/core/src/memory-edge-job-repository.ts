@@ -1,5 +1,5 @@
 import { EdgeJobState } from './edge-job';
-import { EdgeRejectionReason, mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
+import { mergeRejectionsOf, type EdgeRejection } from './edge-extractor-port';
 import type { EdgeJobRepository } from './edge-job-repository-port';
 import type {
   DueEdgeJob,
@@ -131,7 +131,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         .filter((job) => job.state === EdgeJobState.Failed && job.promptVersion === identity.promptVersion && job.model === identity.model)
         .slice(0, limit)
         .map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 })),
-    requeueFailedJobOperation: (job: NewEdgeJob): WriteOperation => {
+    requeueFailedJobOperation: (job: NewEdgeJob & { resetAttempts: number }): WriteOperation => {
       let previous: StoredEdgeJob[] = [];
       return memoryWriteOperationOf({
         apply: () => {
@@ -142,7 +142,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
             other.contentSha256 === job.contentSha256 &&
             other.promptVersion === job.promptVersion &&
             other.model === job.model
-              ? { ...other, state: EdgeJobState.Pending, attempts: 0, lastError: null, updatedAt: job.at }
+              ? { ...other, state: EdgeJobState.Pending, attempts: job.resetAttempts, lastError: null, updatedAt: job.at }
               : other,
           );
         },
@@ -163,10 +163,10 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at }),
       });
     },
-    requeueFailed: async ({ at, skippedReasonPrefix }) => {
+    requeueFailed: async ({ at, skippedReasonPrefix, resetAttempts }) => {
       updateWhere({
         matches: (job) => isRequeueableFailure({ job, skippedReasonPrefix }),
-        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts: 0, updatedAt: at }),
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts: resetAttempts, updatedAt: at }),
       });
     },
     countRequeueableFailed: async ({ skippedReasonPrefix }) =>
@@ -225,7 +225,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         },
       });
     },
-    ungroundedClientCandidates: async ({ identity, limit }): Promise<UngroundedClientJob[]> =>
+    ungroundedClientCandidates: async ({ identity, policy, limit }): Promise<UngroundedClientJob[]> =>
       jobs
         .filter(
           (job) =>
@@ -234,7 +234,7 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
             job.model === identity.model &&
             job.promptVersion === identity.promptVersion &&
             job.rejections.length > 0 &&
-            job.rejections.every(({ reason }) => reason === EdgeRejectionReason.Ungrounded),
+            job.rejections.every((rejection) => rejection.reason === policy.rejectionReason),
         )
         .slice(0, limit)
         .map((job) => ({ id: job.id, sourceId: job.sourceId, contentSha256: job.contentSha256 })),

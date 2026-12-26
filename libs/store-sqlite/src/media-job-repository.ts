@@ -3,7 +3,6 @@ import {
   MEDIA_PENDING_LIST_LIMIT,
   MEDIA_SHA256_LENGTH,
   MEDIA_UNSUPPORTED_LIST_LIMIT,
-  jsonInSql,
   MediaJobStatus,
   type AttentionMediaJob,
   type AwaitingAttachment,
@@ -15,11 +14,9 @@ import {
   type MediaJobRepository,
   type MediaJobWithMedia,
   type PendingMediaJob,
-  type SqlDatabase,
-  type SqlParameter,
-  type SqlStatement,
   type UnsupportedMediaJob,
 } from '@akasha/core';
+import { jsonInSql } from './json-in-sql';
 import {
   finishMediaJobStatement,
   holdMediaJobStatement,
@@ -31,6 +28,8 @@ import {
   retryableFailedMediaJobCountStatement,
   retryMediaJobStatement,
 } from './media-job-statements';
+import type { SqlDatabase } from './sql-database-port';
+import type { SqlParameter, SqlStatement } from './types/sql-database.types';
 import { sqlWriteOperation } from './unit-of-work';
 
 const MISSING_COUNT_MESSAGE = 'Media job count missing';
@@ -267,7 +266,8 @@ export function sqlMediaJobRepository({ database }: { database: SqlDatabase }): 
     retryOperation: (request) => sqlWriteOperation({ statements: [retryMediaJobStatement(request)] }),
     requeueOperation: (request) => sqlWriteOperation({ statements: [requeueMediaJobStatement(request)] }),
     progressOperation: (request) => sqlWriteOperation({ statements: [progressMediaJobStatement(request)] }),
-    retryFailedOperation: ({ at }) => sqlWriteOperation({ statements: [retryFailedMediaJobsStatement({ at })] }),
+    retryFailedOperation: ({ at, resetAttempts }) =>
+      sqlWriteOperation({ statements: [retryFailedMediaJobsStatement({ at, resetAttempts })] }),
     failPendingOperation: (request) => sqlWriteOperation({ statements: [failPendingMediaJobsStatement(request)] }),
     reschedulePendingOperation: (request) => sqlWriteOperation({ statements: [reschedulePendingMediaJobsStatement(request)] }),
     renderedOperation: (request) => sqlWriteOperation({ statements: [renderedMediaJobStatement(request)] }),

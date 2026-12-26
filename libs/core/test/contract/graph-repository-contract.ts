@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import { Domain, RelationKind, Sensitivity } from '../../src/contract';
+import { EDGE_MERGE_CANDIDATE_LABEL } from '../../src/constants';
+import { edgeAutoAcceptRuleOf } from '../../src/graph-state-rules';
 import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus, MergeOrigin, ReviewOrigin } from '../../src/graph-enums';
 import type { GraphRepository } from '../../src/graph-repository-port';
 import type { UnitOfWork } from '../../src/types/unit-of-work.types';
@@ -25,6 +27,7 @@ export type GraphSeed = {
     fromEntityId: number;
     toEntityId: number;
     relation: RelationKind;
+    label: string | null;
     validFrom: string;
     status: FactStatus;
     sourceId: string;
@@ -169,6 +172,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       originSourceId: 'source-edge',
     });
     const edgeId = await seed.edge({
+      label: null,
       fromEntityId,
       toEntityId,
       relation: RelationKind.Friend,
@@ -210,6 +214,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       originSourceId: 'source-auto',
     });
     const firstEdgeId = await seed.edge({
+      label: null,
       fromEntityId: marinaId,
       toEntityId: pauloId,
       relation: RelationKind.Friend,
@@ -221,6 +226,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       sensitivity: Sensitivity.Personal,
     });
     const secondEdgeId = await seed.edge({
+      label: null,
       fromEntityId: marinaId,
       toEntityId: liaId,
       relation: RelationKind.Friend,
@@ -232,13 +238,48 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       sensitivity: Sensitivity.Personal,
     });
 
-    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 2 })] });
-    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 2 })] });
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 2, rule: edgeAutoAcceptRuleOf() })] });
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 2, rule: edgeAutoAcceptRuleOf() })] });
 
     expect(await inspect.edges()).toMatchObject([
       { id: firstEdgeId, status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic },
       { id: secondEdgeId, status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic },
     ]);
+  });
+
+  it('automatic acceptance leaves a merge candidate proposed for the owner', async () => {
+    const { repository, unitOfWork, seed, inspect, boxId } = await createFixture();
+    await seed.source({ id: 'source-auto', boxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+    const fromEntityId = await seed.entity({
+      name: 'Marina Lopes',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-auto',
+    });
+    const toEntityId = await seed.entity({
+      name: 'Lia Costa',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-auto',
+    });
+    const candidateEdgeId = await seed.edge({
+      fromEntityId,
+      toEntityId,
+      relation: RelationKind.Friend,
+      label: EDGE_MERGE_CANDIDATE_LABEL,
+      validFrom: CONTRACT_VALID_FROM,
+      status: FactStatus.Proposed,
+      sourceId: 'source-auto',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+    });
+
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 2, rule: edgeAutoAcceptRuleOf() })] });
+
+    expect(await inspect.edges()).toMatchObject([{ id: candidateEdgeId, status: FactStatus.Proposed }]);
   });
 
   it('marks an automatic relationship as reviewed by the owner when the owner accepts it', async () => {
@@ -259,6 +300,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       originSourceId: 'source-owner-review',
     });
     const edgeId = await seed.edge({
+      label: null,
       fromEntityId,
       toEntityId,
       relation: RelationKind.Friend,
@@ -269,7 +311,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       domain: Domain.Work,
       sensitivity: Sensitivity.Personal,
     });
-    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 1 })] });
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 1, rule: edgeAutoAcceptRuleOf() })] });
 
     await unitOfWork.commit({ operations: [repository.reviewEdgeOperation({ edgeId, status: FactStatus.Accepted })] });
 
@@ -425,6 +467,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
     await seed.fact({ ...factSeed, subjectEntityId: sharedEntityId, objectText: 'Recife', sourceId: 'source-one' });
     await seed.fact({ ...factSeed, subjectEntityId: sharedEntityId, objectText: 'Natal', sourceId: 'source-two' });
     await seed.edge({
+      label: null,
       fromEntityId: sharedEntityId,
       toEntityId: otherEntityId,
       relation: RelationKind.Friend,

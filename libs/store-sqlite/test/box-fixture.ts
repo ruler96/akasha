@@ -8,10 +8,10 @@ import {
   MediaType,
   segmentsOf,
   Sensitivity,
-  type SqlDatabase,
   EntityRole,
 } from '@akasha/core';
 import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
+import type { SqlDatabase } from '../src/sql-database-port';
 import { NOW } from './graph-fixture';
 
 export type BoxSeed = { slug: string; domain: Domain; sensitivity: Sensitivity; restricted: boolean; archived: boolean };
