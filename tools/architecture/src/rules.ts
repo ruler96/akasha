@@ -3115,11 +3115,29 @@ export function adapterPackageBodyViolationsOf({
 }): Violation[] {
   if (!isInLibsAdapterPackage({ file, adapterDirectories })) return [];
   if (ADAPTERS_IN_PATH_PATTERN.test(file) || TEST_PATTERN.test(file)) return [];
-  return disallowedAdapterSpecifiersOf({ file, text, constantNames }).map((specifier) => ({
-    file,
-    rule: Rule.AdapterPackageBody,
-    detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}`,
-  }));
+  return disallowedAdapterSpecifiersOf({ file, text, constantNames })
+    .filter((specifier) => !isSamePackageImport({ file, specifier, adapterDirectories }))
+    .map((specifier) => ({
+      file,
+      rule: Rule.AdapterPackageBody,
+      detail: `${specifier}: ${ADAPTER_DEPENDENCY_DETAIL}`,
+    }));
+}
+
+function isSamePackageImport({
+  file,
+  specifier,
+  adapterDirectories,
+}: {
+  file: string;
+  specifier: string;
+  adapterDirectories: string[];
+}): boolean {
+  if (!specifier.startsWith('.')) return false;
+  const resolvedPath = posix.join(posix.dirname(file), specifier);
+  return adapterDirectories.some(
+    (directory) => directory.startsWith(LIBS_PREFIX) && file.startsWith(`${directory}/`) && resolvedPath.startsWith(`${directory}/`),
+  );
 }
 
 function compareText({ left, right }: { left: string; right: string }): number {

@@ -6,11 +6,10 @@ import {
   PROVIDER_OVERSIZED_MESSAGE,
   PROVIDER_UNAVAILABLE_MESSAGE,
   jsonOf,
-  providerFetcherOf,
   RATE_LIMIT_BACKOFF,
-  withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
+import { providerFetcherOf, withProviderErrors } from './provider-fetcher';
 import { RETRY_AFTER_HEADER, NOT_JSON_MESSAGE, HTTP_OK_STATUS_CODE, systemClock, HTTP_TOO_MANY_REQUESTS_STATUS_CODE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 
