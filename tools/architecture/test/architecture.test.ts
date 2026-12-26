@@ -3317,6 +3317,12 @@ describe('vendor vocabulary rule', () => {
     ).toBe(1);
   });
 
+  it('flags a vendor name in the string value of an exported constant in a constants module', () => {
+    const text = "export const SPEND_FILE_NAME = 'spend-openrouter.json';";
+    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/constants.ts', text, adapterDirectories }).length).toBe(1);
+    expect(vendorVocabularyViolationsOf({ file: 'tools/benchmark/src/paths.ts', text, adapterDirectories })).toEqual([]);
+  });
+
   it('does not flag a name that only contains vocabulary letters', () => {
     const text = 'export const kvalue = 1;\nexport const jevons = 2;\nexport const d10 = 3;';
     expect(vendorVocabularyViolationsOf({ file: 'libs/core/src/planted.ts', text, adapterDirectories })).toEqual([]);

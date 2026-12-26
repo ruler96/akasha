@@ -2863,6 +2863,13 @@ function declaredNamesOf({ statement }: { statement: ts.Statement }): string[] {
   return [statement.name.text];
 }
 
+function constantValuesOf({ statement }: { statement: ts.Statement }): string[] {
+  if (!ts.isVariableStatement(statement) || !isExportedNode({ node: statement })) return [];
+  return statement.declarationList.declarations.flatMap((declaration) =>
+    declaration.initializer !== undefined && ts.isStringLiteral(declaration.initializer) ? [declaration.initializer.text] : [],
+  );
+}
+
 function namesOfStatement({ statement }: { statement: ts.Statement }): string[] {
   if (ts.isImportDeclaration(statement))
     return [...importedNamesOf({ clause: statement.importClause }), ...moduleTextOf({ node: statement.moduleSpecifier })];
@@ -2897,7 +2904,14 @@ export function vendorVocabularyViolationsOf({
   adapterDirectories: string[];
 }): Violation[] {
   if (file.startsWith(ARCHITECTURE_DIRECTORY_PREFIX) || isVendorVocabularyExemptFile({ file, adapterDirectories })) return [];
-  const names = [...pathNamesOf({ file }), ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement }))];
+  const constantValues = CONSTANTS_MODULE_PATTERN.test(file)
+    ? sourceOf({ file, text }).statements.flatMap((statement) => constantValuesOf({ statement }))
+    : [];
+  const names = [
+    ...pathNamesOf({ file }),
+    ...sourceOf({ file, text }).statements.flatMap((statement) => namesOfStatement({ statement })),
+    ...constantValues,
+  ];
   const terms = TEST_ROOT_PATTERN.test(file) ? SERVICE_VENDOR_TERMS : [...SERVICE_VENDOR_TERMS, ...LOCAL_TOOL_TERMS];
   return names
     .filter((name) => isVendorVocabularyName({ name, terms }) && !isListedVendorSymbol({ file, name }))
