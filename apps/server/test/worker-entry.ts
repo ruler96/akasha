@@ -1,6 +1,6 @@
 import type { Embedder, Verifier } from '@akasha/core';
 import { BrainCore } from '../src/brain-core';
-import { DurableBrainStore } from '../src/index';
+import { DurableBrainStore } from '../src/adapters/durable-brain-store';
 import { type MediaAlarmDependencies } from '../src/types/brain-dependencies.types';
 import { brainDependenciesOf } from '../src/index';
 import { HASHING_EMBEDDER } from './hashing-embedder';
