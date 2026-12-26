@@ -1,7 +1,6 @@
 import { testEnvironment } from './adapters/test-worker';
-import { SelectionOutcome } from '../src/connection-selection';
 import { serverPortsOf } from '../src/index';
-import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, Domain, Sensitivity, type BoxRecord } from '@akasha/core';
+import { ConnectionBoxMode, DATABASE_TRUE, Domain, Sensitivity, type BoxRecord } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { ORIGIN_ADDRESS } from './client';
@@ -30,12 +29,7 @@ describe('a connection approval expires a fixed time after the injected clock re
       clock: { now: () => CLOCKED_AT_MILLISECONDS },
       random: testRandom,
     });
-    const result = await capability.select({
-      selection: { mode: ConnectionBoxMode.Selected, boxes: [RESTRICTED_BOX.slug] },
-      foundBoxes: [RESTRICTED_BOX],
-      role: AgentRole.Mentor,
-    });
-    expect(result.outcome).toBe(SelectionOutcome.ApprovalRequired);
+    await capability.requestApproval({ selection: { mode: ConnectionBoxMode.Selected, boxes: [RESTRICTED_BOX.slug] } });
     const row = await testEnvironment.DIRECTORY.prepare('SELECT expires_at AS expiresAt FROM box_approvals WHERE grant_id = ?')
       .bind(GRANT_ID)
       .first<{ expiresAt: string }>();
