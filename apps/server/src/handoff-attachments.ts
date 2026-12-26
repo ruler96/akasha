@@ -6,6 +6,7 @@ import {
   type HandoffAttachmentReadRecord,
   type HandoffAttachmentRecord,
   type NewHandoffAttachment,
+  type RecordDigestPort,
 } from '@akasha/core';
 import {
   HANDOFF_ATTACHMENT_MAX_BYTES,
@@ -13,7 +14,6 @@ import {
   HANDOFF_ATTACHMENTS_MAX_COUNT,
   HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES,
 } from './constants';
-import { bytesSha256Hex } from './sha256-hex';
 import type {
   HandoffAttachmentInput,
   DecodedHandoffAttachment,
@@ -36,7 +36,13 @@ function refusalOf({ problem }: { problem: string }): DecodedHandoffAttachments 
   return { problem, attachments: [] };
 }
 
-export async function decodedAttachmentsOf({ inputs }: { inputs: HandoffAttachmentInput[] }): Promise<DecodedHandoffAttachments> {
+export async function decodedAttachmentsOf({
+  inputs,
+  digest,
+}: {
+  inputs: HandoffAttachmentInput[];
+  digest: RecordDigestPort;
+}): Promise<DecodedHandoffAttachments> {
   if (inputs.length > HANDOFF_ATTACHMENTS_MAX_COUNT) {
     return refusalOf({ problem: `A handoff takes at most ${HANDOFF_ATTACHMENTS_MAX_COUNT} attachments, got ${inputs.length}` });
   }
@@ -53,7 +59,9 @@ export async function decodedAttachmentsOf({ inputs }: { inputs: HandoffAttachme
   if (totalBytes > HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES) {
     return refusalOf({ problem: `Attachments total ${totalBytes} bytes, the limit is ${HANDOFF_ATTACHMENTS_MAX_TOTAL_BYTES}` });
   }
-  const withDigests = await Promise.all(decoded.map(async (entry) => ({ ...entry, sha256: await bytesSha256Hex({ bytes: entry.body }) })));
+  const withDigests = await Promise.all(
+    decoded.map(async (entry) => ({ ...entry, sha256: await digest.digestOfBytes({ bytes: entry.body }) })),
+  );
   const unique = withDigests.filter((entry, index) => withDigests.findIndex((other) => other.sha256 === entry.sha256) === index);
   return {
     problem: null,

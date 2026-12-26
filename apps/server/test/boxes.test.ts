@@ -1,6 +1,6 @@
 import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, sourcesOf, toolContent, toolError, listTools, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
@@ -88,8 +88,15 @@ async function seedTwoBoxes({ token }: { token: string }): Promise<string> {
   });
   await remember({ token, box: CAREER.slug, text: 'Budget memo for the roadmap' });
   const kickoff = await remember({ token, box: CLIENT.slug, text: 'Alpha kickoff memo' });
-  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts_unified SET status = 'accepted' WHERE predicate = 'role'", params: [] });
+  await withBrainPorts({
+    owner: primaryOwner(),
+    work: ({ sourceInspection }) => sourceInspection.acceptFactsByPredicate({ predicate: 'role' }),
+  });
   return kickoff.sourceId;
+}
+
+function boxRowsOf() {
+  return withBrainPorts({ owner: primaryOwner(), work: ({ boxInspection }) => boxInspection.boxRows() });
 }
 
 const slugsOf = (boxes: unknown): string[] => (boxes as BoxView[]).map((box) => box.slug);
@@ -133,7 +140,9 @@ describe('owner box tools', () => {
   it('refuses a slug that is not lowercase words', async () => {
     const response = await callTool({ token: await ownerToken(), name: Tool.CreateBox, args: { ...CAREER, slug: 'Not A Slug' } });
     expect(JSON.stringify(response)).toMatch(/invalid|slug|pattern/i);
-    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM boxes WHERE slug = ?', params: ['Not A Slug'] })).toEqual([]);
+    expect(
+      await withBrainPorts({ owner: primaryOwner(), work: ({ boxInspection }) => boxInspection.boxIdsBySlug({ slug: 'Not A Slug' }) }),
+    ).toEqual([]);
   });
 
   it('renames the display name and never the slug', async () => {
@@ -188,11 +197,7 @@ describe('owner box tools', () => {
   it('are absent for every other role: a prompt-injected agent cannot create, restrict or accept anything', async () => {
     const owner = await ownerToken();
     await seedTwoBoxes({ token: owner });
-    const before = await queryBrain({
-      owner: primaryOwner(),
-      sql: 'SELECT slug, restricted, name, archived_at FROM boxes ORDER BY id',
-      params: [],
-    });
+    const before = await boxRowsOf();
     const attempts: Record<string, Record<string, unknown>> = {
       [Tool.CreateBox]: { ...CAREER, slug: 'planted' },
       [Tool.RenameBox]: { slug: CLIENT.slug, name: 'Planted' },
@@ -209,10 +214,10 @@ describe('owner box tools', () => {
         expect(JSON.stringify(await callTool({ token, name, args }))).toContain('not found');
       }
     }
-    expect(
-      await queryBrain({ owner: primaryOwner(), sql: 'SELECT slug, restricted, name, archived_at FROM boxes ORDER BY id', params: [] }),
-    ).toEqual(before);
-    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT from_entity_id FROM entity_redirects', params: [] })).toEqual([]);
+    expect(await boxRowsOf()).toEqual(before);
+    expect(await withBrainPorts({ owner: primaryOwner(), work: ({ graphInspection }) => graphInspection.redirectedEntityIds() })).toEqual(
+      [],
+    );
   });
 });
 
@@ -234,16 +239,14 @@ describe('entity per box and the grant box set', () => {
 
   it('one name in two boxes is two entities with separate facts', async () => {
     await seedTwoBoxes({ token: await ownerToken() });
-    const entities = await queryBrain({
+    const entities = await withBrainPorts({
       owner: primaryOwner(),
-      sql: "SELECT n.entity_id AS id, b.slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name = 'Marta Dias' ORDER BY n.box_id",
-      params: [],
+      work: ({ graphInspection }) => graphInspection.entityBoxSlugsByName({ name: 'Marta Dias' }),
     });
     expect(entities.map((entity) => entity.slug)).toEqual([CAREER.slug, CLIENT.slug]);
-    const facts = await queryBrain({
+    const facts = await withBrainPorts({
       owner: primaryOwner(),
-      sql: "SELECT f.object_text AS object, b.slug FROM facts_unified f JOIN boxes b ON b.id = f.box_id WHERE f.predicate = 'role' ORDER BY f.id",
-      params: [],
+      work: ({ graphInspection }) => graphInspection.factObjectsWithBoxSlug({ predicate: 'role' }),
     });
     expect(facts).toEqual([
       { object: 'product lead', slug: CAREER.slug },

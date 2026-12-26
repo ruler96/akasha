@@ -1,5 +1,6 @@
 import type { OutputText } from './types/output-text.types';
 import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from './locale';
+import type { OutputTexts } from './types/output-text.types';
 
 export enum OutputTextKey {
   SignInTitle = 'signInTitle',
@@ -172,8 +173,6 @@ export enum OutputTextKey {
 export enum OutputFallbackReason {
   NoTextForLocale = 'no-text-for-locale',
 }
-
-type OutputTexts = Record<OutputTextKey, string>;
 
 const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.SignInTitle]: 'Sign in to akasha',

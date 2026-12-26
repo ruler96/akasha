@@ -28,6 +28,7 @@ import {
   type NotImportedRepository,
   type Pause,
   type Random,
+  type RecordDigestPort,
   type RoleReadModel,
   type SpendCap,
   type SpendLedger,
@@ -53,6 +54,7 @@ import {
   type MediaBlobStore,
 } from '@akasha/core';
 import { type JudgmentPolicyMemory } from './chunk-edge-runner.types';
+import { type HtmlTextPort } from '../html-text-port';
 import { type MediaPreparationPort } from '../media-preparation-port';
 import { type ToolsServerPorts } from './tools-server.types';
 
@@ -60,12 +62,13 @@ type ChunkEdgeModels = { extractor: ChunkEdgeExtractor; judge: ChunkKindJudge };
 
 export type OptionalChunkEdgeModels = ChunkEdgeModels | null;
 
-export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort };
+export type MediaAlarmDependencies = { extractor: MediaTextExtractor; htmlText: HtmlTextPort; port: MediaPreparationPort };
 
 export type BrainDependencies = {
   clock: Clock;
   exposeSqlErrorCause: () => boolean;
   random: Random;
+  digest: RecordDigestPort;
   pause: Pause;
   sourceVerifier: Verifier;
   boxRepository: BoxRepository;

@@ -1,44 +1,24 @@
 import { DurableObject } from 'cloudflare:workers';
-import type {
-  AgentRole,
-  Clock,
-  Random,
-  SqlDatabase,
-  VerificationLanguage,
-  ChunkKind,
-  RelationshipReview,
-  Sensitivity,
-  UserLocale,
-} from '@akasha/core';
+import type { AgentRole, Clock, Random, VerificationLanguage, ChunkKind, RelationshipReview, Sensitivity, UserLocale } from '@akasha/core';
 import { applyBrainSchema, BRAIN_MIGRATIONS } from '@akasha/store-sqlite';
 import { type AccountCapabilityPort, type ConnectionCapabilityPort } from '../types/capabilities.types';
 import type { BrainCore } from '../brain-core';
 import { type BrainGrant, type BrainPort, type BrainRuntime } from '../types/brain-core.types';
 import { type MediaAlarmDependencies } from '../types/brain-dependencies.types';
 import { type MediaVerifier } from '../types/media-extraction-runner.types';
-import { createDurableDatabase } from './durable-sql-database';
 
 export class DurableBrainStore extends DurableObject<Cloudflare.Env> implements BrainPort {
   private readonly brain: BrainCore;
 
-  constructor(
-    state: DurableObjectState,
-    env: Cloudflare.Env,
-    {
-      exposeSqlErrorCause,
-      brainOf,
-    }: { exposeSqlErrorCause: () => boolean; brainOf: (input: { runtime: BrainRuntime; database: SqlDatabase }) => BrainCore },
-  ) {
+  constructor(state: DurableObjectState, env: Cloudflare.Env, { brainOf }: { brainOf: (input: { runtime: BrainRuntime }) => BrainCore }) {
     super(state, env);
     const applySchema = async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS });
-    const database = createDurableDatabase({ storage: state.storage, exposeCause: exposeSqlErrorCause });
     this.brain = brainOf({
       runtime: {
         storage: state.storage,
         abort: (reason) => this.ctx.abort(reason),
         applySchema,
       },
-      database,
     });
     state.blockConcurrencyWhile(applySchema);
   }
@@ -81,12 +61,13 @@ export class DurableBrainStore extends DurableObject<Cloudflare.Env> implements 
 
   async runMediaExtractionSlice({
     extractor,
+    htmlText,
     verify,
     port,
     random,
     clock,
   }: MediaAlarmDependencies & { verify: MediaVerifier; random: Random; clock: Clock }): Promise<string | null> {
-    return this.brain.runMediaExtractionSlice({ extractor, verify, port, random, clock });
+    return this.brain.runMediaExtractionSlice({ extractor, htmlText, verify, port, random, clock });
   }
 
   async runEdgeExtractionSlice({ language }: { language: VerificationLanguage }): Promise<string | null> {

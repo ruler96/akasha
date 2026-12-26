@@ -7,11 +7,9 @@ import {
   CONTENT_TYPE_HEADER,
   NO_CONTENT_TYPE_LABEL,
   RETRY_AFTER_HEADER,
-  type PaidCallBudget,
   type VerificationDecision,
   readBoundedText,
   retryAfterMillisecondsOf,
-  VERIFIER_CHARACTER_LIMIT,
   type BoundedBody,
   type VerificationQuestionTexts,
   type PaidCallRecorder,
@@ -19,12 +17,7 @@ import {
 import { decideByJev } from './jev';
 import type { JevBody } from '../types/jev.types';
 import { verifierBodyOf } from './verification-cost';
-import {
-  JEV_REQUEST_TIMEOUT_MILLISECONDS,
-  JEV_RESPONSE_MAX_BYTES,
-  VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
-  VERIFIER_REFUSED_RETRY_MESSAGE,
-} from '../constants';
+import { JEV_REQUEST_TIMEOUT_MILLISECONDS, JEV_RESPONSE_MAX_BYTES } from '../constants';
 import { JEV_CALL_ESTIMATED_COST_USD } from '../constants';
 import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, TypeSafeStatusError } from './typesafe';
 import type { JevResponse } from '../types/typesafe.types';
@@ -90,11 +83,7 @@ async function requestJev({ body, key, transport }: { body: JevBody; key: string
   return parseJevResponse({ json: bounded.text, durationMs: performance.now() - startedAt });
 }
 
-function refusedRetryCharacterLimit(): number {
-  return Math.max(VERIFIER_CHARACTER_LIMIT / 2, VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR);
-}
-
-async function decisionWithinLimit({
+export async function decisionWithinLimit({
   text,
   key,
   questionTexts,
@@ -113,30 +102,6 @@ async function decisionWithinLimit({
   return decideByJev({ answers });
 }
 
-export async function decisionWithRefusalRetry({
-  text,
-  key,
-  questionTexts,
-  transport,
-  budget,
-  recordPaidCall,
-}: {
-  text: string;
-  key: string;
-  questionTexts: VerificationQuestionTexts;
-  transport: JevTransport;
-  budget: PaidCallBudget;
-  recordPaidCall: PaidCallRecorder;
-}): Promise<VerificationDecision> {
-  const request = { text, key, questionTexts, transport, recordPaidCall };
-  try {
-    return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
-  } catch (error) {
-    const isRefused = error instanceof TypeSafeStatusError && error.status === HTTP_BAD_REQUEST_STATUS_CODE;
-    const isRetryableRefusal = isRefused && budget.hasCallsLeft();
-    if (!isRetryableRefusal) throw error;
-    console.error(VERIFIER_REFUSED_RETRY_MESSAGE, error.message);
-    budget.spendCall();
-  }
-  return decisionWithinLimit({ ...request, characterLimit: refusedRetryCharacterLimit() });
+export function isJevRefusal(error: unknown): error is TypeSafeStatusError {
+  return error instanceof TypeSafeStatusError && error.status === HTTP_BAD_REQUEST_STATUS_CODE;
 }

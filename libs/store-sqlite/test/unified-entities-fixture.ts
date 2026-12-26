@@ -1,5 +1,6 @@
-import { EntityKind, FactStatus, normalizeText, RelationKind, type SqlDatabase } from '@akasha/core';
+import { EntityKind, FactStatus, normalizeText, RelationKind } from '@akasha/core';
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes, type BoxSeed } from './box-fixture';
+import type { SqlDatabase } from '../src/sql-database-port';
 import { seedLegacyBoxEntity } from './frozen/legacy-seed';
 
 export type TwoBoxPeople = {

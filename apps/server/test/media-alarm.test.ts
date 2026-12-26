@@ -1,4 +1,5 @@
-import { unavailablePreparationOf } from './adapters/unavailable-preparation';
+import { htmlTextPortOf } from '../src/index';
+import { testPortsOf } from './test-ports';
 import {
   AgentRole,
   Domain,
@@ -15,7 +16,7 @@ import {
 import { testEnvironment } from './adapters/test-worker';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { queryBrain } from './adapters/brain';
+import { withBrainPorts } from './adapters/brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { createOwner, type TestOwner } from './owners';
@@ -76,13 +77,9 @@ async function importWithMedia({ token, sha256 }: { token: string; sha256: strin
 }
 
 async function jobStatusOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string> {
-  const [job] = await queryBrain({
-    owner,
-    sql: 'SELECT status FROM media_jobs WHERE source_id = ?',
-    params: [sourceId],
-  });
-  if (job === undefined) throw new Error('no media job for source');
-  return job.status as string;
+  const status = await withBrainPorts({ owner, work: ({ mediaJobs }) => mediaJobs.jobStatus({ sourceId }) });
+  if (status === null) throw new Error('no media job for source');
+  return status;
 }
 
 async function observedJobStatus({ owner, sourceId, status }: { owner: TestOwner; sourceId: string; status: string }): Promise<string> {
@@ -123,7 +120,7 @@ describe('media alarm', () => {
     const { extractor, calls } = recordingExtractor();
 
     armSourceEmbedder({ embedder: FAILING_EMBEDDER });
-    armMediaAlarm({ dependencies: { extractor, port: unavailablePreparationOf() } });
+    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: testPortsOf().unavailablePreparation } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);
@@ -135,7 +132,7 @@ describe('media alarm', () => {
     const sha256 = await storeImage({ owner });
     const { extractor, calls } = recordingExtractor();
 
-    armMediaAlarm({ dependencies: { extractor, port: unavailablePreparationOf() } });
+    armMediaAlarm({ dependencies: { extractor, htmlText: htmlTextPortOf(), port: testPortsOf().unavailablePreparation } });
     const sourceId = await importWithMedia({ token, sha256 });
 
     expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(DONE_STATUS);

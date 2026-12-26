@@ -1,4 +1,14 @@
-import { outputTextOf, OutputTextKey, RE_ENROLL_USER_NAME, userLocaleOf, type Clock, type Random } from '@akasha/core';
+import {
+  newOwnerSettingsOf,
+  OVERWRITABLE_LOCALE_SOURCES,
+  outputTextOf,
+  OutputTextKey,
+  RE_ENROLL_USER_NAME,
+  userLocaleOf,
+  type Clock,
+  type Random,
+  type RecordDigestPort,
+} from '@akasha/core';
 import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
@@ -14,6 +24,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { instantOf } from './time';
 import { type ServerPorts } from './types/server-ports.types';
 import { type ServerStores } from './types/server-stores.types';
+import type { InviteContext } from './types/invites.types';
 
 enum InviteStep {
   Options = 'options',
@@ -30,16 +41,24 @@ const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
 const VERIFY_BODY_SCHEMA = z.object({ browser: browserLocaleSchema, response: registrationResponseSchema });
 
-type InviteContext = { request: Request; ports: ServerPorts; stores: ServerStores; invite: InviteRecord; clock: Clock; random: Random };
-
 function invalidInviteJson(): Response {
   return jsonResponse({ body: INVALID_INVITE_BODY, status: HttpStatus.NotFound });
 }
 
-async function openInviteOf({ stores, token, clock }: { stores: ServerStores; token: string; clock: Clock }): Promise<InviteRecord | null> {
+async function openInviteOf({
+  stores,
+  token,
+  clock,
+  digest,
+}: {
+  stores: ServerStores;
+  token: string;
+  clock: Clock;
+  digest: RecordDigestPort;
+}): Promise<InviteRecord | null> {
   if (!INVITE_TOKEN_PATTERN.test(token)) return null;
   return stores.directory.findOpenInvite({
-    tokenHash: await hashInviteToken({ token }),
+    tokenHash: await hashInviteToken({ token, digest }),
     at: instantOf({ clock }),
   });
 }
@@ -151,6 +170,8 @@ async function respondWithVerification({ request, ports, stores, invite, clock, 
       displayName: record.displayName,
       passkey,
       userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+      overwritableSources: OVERWRITABLE_LOCALE_SOURCES,
+      newOwnerSettings: newOwnerSettingsOf(),
       at: instantOf({ clock }),
     })
     .catch(() => false);
@@ -166,6 +187,7 @@ async function serveStep({
   step,
   clock,
   random,
+  digest,
 }: {
   request: Request;
   ports: ServerPorts;
@@ -174,6 +196,7 @@ async function serveStep({
   step: InviteStep;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
 }): Promise<Response> {
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   if (!isSameOrigin({ request, publicOrigin: ports.publicOrigin }))
@@ -181,7 +204,7 @@ async function serveStep({
   if (await isRateLimited({ limiter: ports.limiters.invite, request })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
-  const invite = await openInviteOf({ stores, token, clock });
+  const invite = await openInviteOf({ stores, token, clock, digest });
   if (invite === null) return invalidInviteJson();
   if (step === InviteStep.Options) return respondWithOptions({ request, ports, stores, invite, clock, random });
   return respondWithVerification({ request, ports, stores, invite, clock, random });
@@ -194,6 +217,7 @@ async function servePage({
   token,
   clock,
   random,
+  digest,
 }: {
   request: Request;
   ports: ServerPorts;
@@ -201,9 +225,10 @@ async function servePage({
   token: string;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
 }): Promise<Response> {
   if (request.method !== HttpMethod.Get) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
-  const invite = await openInviteOf({ stores, token, clock });
+  const invite = await openInviteOf({ stores, token, clock, digest });
   const locale = requestLocaleOf({ request });
   if (invite === null) return invalidInvitePage({ locale, random });
   return registrationPage({ token, publicOrigin: ports.publicOrigin, locale, random });
@@ -214,16 +239,18 @@ export function handleInvite({
   ports,
   clock,
   random,
+  digest,
 }: {
   request: Request;
   ports: ServerPorts;
   clock: Clock;
   random: Random;
+  digest: RecordDigestPort;
 }): Promise<Response> {
   const match = INVITE_PATH_PATTERN.exec(new URL(request.url).pathname);
   if (match === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
   const [, token, step] = match;
   if (token === undefined) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
-  if (step === undefined) return servePage({ request, ports, stores: ports.stores, token, clock, random });
-  return serveStep({ request, ports, stores: ports.stores, token, step: step as InviteStep, clock, random });
+  if (step === undefined) return servePage({ request, ports, stores: ports.stores, token, clock, random, digest });
+  return serveStep({ request, ports, stores: ports.stores, token, step: step as InviteStep, clock, random, digest });
 }
