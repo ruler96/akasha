@@ -2,6 +2,8 @@ import type { EdgeJobState, EdgeRejectionReason } from '@akasha/core';
 
 export type EdgeJobRow = { state: string; leaseId: string | null; costUsd: number };
 
+export type EdgeJobSummary = { sourceId: string; state: string; contentSha256: string; promptVersion: string; model: string };
+
 type EdgeJobSeed = { sourceId: string; promptVersion: string; model: string; at: string };
 
 type EdgeJudgmentSeed = {
@@ -29,4 +31,17 @@ export type EdgeJobTestPort = {
   judgmentStages(): Promise<{ windowIndex: number; stage: string }[]>;
   insertJudgment({ judgment }: { judgment: EdgeJudgmentSeed }): Promise<void>;
   originKinds(): Promise<{ kind: string }[]>;
+  edgeJobRows(): Promise<EdgeJobSummary[]>;
+  clearEdgeJobs(): Promise<void>;
+  insertEdgeJobOfFirstSource({
+    contentSha256,
+    promptVersion,
+    state,
+    updatedAt,
+  }: {
+    contentSha256: string;
+    promptVersion: string;
+    state: string;
+    updatedAt: string;
+  }): Promise<void>;
 };
