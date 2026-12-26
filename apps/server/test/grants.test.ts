@@ -16,9 +16,9 @@ const GRANT_CONNECTION: GrantConnection = {
 
 function accountWithLookup({ lookupClient }: { lookupClient: AccountCapabilityPort['lookupClient'] }): AccountCapabilityPort {
   return {
-    listConnections: () => Promise.resolve([GRANT_CONNECTION]),
+    listConnectionPage: () => Promise.resolve({ items: [GRANT_CONNECTION], cursor: undefined }),
     lookupClient,
-    listGrantPage: () => Promise.resolve({ grantIds: [], cursor: undefined }),
+    listGrantPage: () => Promise.resolve({ items: [], cursor: undefined }),
     revokeGrant: () => Promise.resolve(),
     deleteSelection: () => Promise.resolve(),
     setUserLocale: () => Promise.resolve(),
@@ -37,6 +37,17 @@ describe('connections with client names', () => {
       lookupClient: () => Promise.resolve({ clientId: 'client-1', clientName: 'Claude' }),
     });
     expect(await connectionsWithClientNamesOf({ account })).toEqual([{ ...GRANT_CONNECTION, clientName: 'Claude' }]);
+  });
+
+  it('lists the connections of every page of the owner grants', async () => {
+    const later: GrantConnection = { ...GRANT_CONNECTION, grantId: 'grant-2', clientId: 'client-2' };
+    const account: AccountCapabilityPort = {
+      ...accountWithLookup({ lookupClient: () => Promise.resolve(null) }),
+      listConnectionPage: ({ cursor }) =>
+        Promise.resolve(cursor === undefined ? { items: [], cursor: 'page-two' } : { items: [later], cursor: undefined }),
+    };
+    const connections = await connectionsWithClientNamesOf({ account });
+    expect(connections.map((connection) => connection.grantId)).toEqual(['grant-2']);
   });
 
   it('shows no client name when the client metadata is unavailable and keeps the row', async () => {

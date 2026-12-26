@@ -16,14 +16,18 @@ function accountOf({ owner, oauth }: { owner: { ownerId: string }; oauth: OAuthP
   return serverStoresOf({ env: testEnvironment }).accountCapabilityOf({ ownerId: owner.ownerId, oauth, clock: systemClock });
 }
 
-describe('list_connections on the account capability', () => {
-  it('lists a grant that sits on a later page of the owner grants', async () => {
+describe('the connection page of the account capability', () => {
+  it('continues from the cursor of the owner grants', async () => {
     const owner = await createOwner();
     const paged: OAuthProviderPort = {
       ...oauthPort(),
       listUserGrants: async ({ cursor }) => (cursor === undefined ? { items: [], cursor: 'page-two' } : { items: [LATE_GRANT] }),
     };
-    const connections = await accountOf({ owner, oauth: paged }).listConnections();
-    expect(connections.map((connection) => connection.grantId)).toEqual([LATE_GRANT.id]);
+    const account = accountOf({ owner, oauth: paged });
+    const first = await account.listConnectionPage({ cursor: undefined });
+    expect(first).toEqual({ items: [], cursor: 'page-two' });
+    const second = await account.listConnectionPage({ cursor: first.cursor });
+    expect(second.items.map((connection) => connection.grantId)).toEqual([LATE_GRANT.id]);
+    expect(second.cursor).toBeUndefined();
   });
 });
