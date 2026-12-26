@@ -1,19 +1,17 @@
-import { HTTP_BAD_REQUEST, LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
-import { CALLBACK_PATH, HTTP_NOT_FOUND } from './auth-constants';
+import { LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
+import { CALLBACK_PATH } from './auth-constants';
 import { CommandFailure } from './command-failure';
-import { outputTextOf, OutputTextKey } from '@akasha/core';
-
-const HTTP_OK = 200;
-
-export type CallbackServer = { redirectUri: string; code: Promise<string>; close: () => void };
-export type CallbackReply = { status: number; text: string };
-type LoopbackServer = { port: number; close: () => void };
-export type LoopbackListener = (input: {
-  timeoutMilliseconds: number;
-  onRequest: (input: { url: URL }) => CallbackReply;
-  onElapsed: () => void;
-}) => Promise<LoopbackServer>;
-export type StartCallbackServer = (input: { state: string; timeoutMilliseconds: number; locale: string }) => Promise<CallbackServer>;
+import {
+  HTTP_BAD_REQUEST_STATUS_CODE,
+  HTTP_NOT_FOUND_STATUS_CODE,
+  HTTP_OK_STATUS_CODE,
+  ListenerLifetime,
+  outputTextOf,
+  OutputTextKey,
+  PortBinding,
+  type LoopbackListener,
+} from '@akasha/core';
+import type { StartCallbackServer } from './types/callback-server.types';
 
 export function callbackServerStarterOf({ listen }: { listen: LoopbackListener }): StartCallbackServer {
   return async ({ state, timeoutMilliseconds, locale }) => {
@@ -23,22 +21,26 @@ export function callbackServerStarterOf({ listen }: { listen: LoopbackListener }
       settle = { resolve, reject };
     });
     const server = await listen({
-      timeoutMilliseconds,
-      onElapsed: () => settle.reject(new CommandFailure({ key: OutputTextKey.SignInTimedOut, values: {} })),
-      onRequest: ({ url }) => {
-        if (url.pathname !== CALLBACK_PATH) return { status: HTTP_NOT_FOUND, text: textOf(OutputTextKey.CallbackNotFound) };
+      lifetime: {
+        kind: ListenerLifetime.TimesOut,
+        timeoutMilliseconds,
+        onElapsed: () => settle.reject(new CommandFailure({ key: OutputTextKey.SignInTimedOut, values: {} })),
+      },
+      binding: { kind: PortBinding.AnyFree },
+      onRequest: async ({ url }) => {
+        if (url.pathname !== CALLBACK_PATH) return { status: HTTP_NOT_FOUND_STATUS_CODE, text: textOf(OutputTextKey.CallbackNotFound) };
         if (url.searchParams.get(OAuthParameter.State) !== state) {
-          return { status: HTTP_BAD_REQUEST, text: textOf(OutputTextKey.CallbackInvalidState) };
+          return { status: HTTP_BAD_REQUEST_STATUS_CODE, text: textOf(OutputTextKey.CallbackInvalidState) };
         }
         const refusal = url.searchParams.get(OAuthParameter.Error);
         if (refusal !== null) {
           settle.reject(new CommandFailure({ key: OutputTextKey.SignInRefused, values: { reason: refusal } }));
-          return { status: HTTP_BAD_REQUEST, text: textOf(OutputTextKey.CallbackRefused) };
+          return { status: HTTP_BAD_REQUEST_STATUS_CODE, text: textOf(OutputTextKey.CallbackRefused) };
         }
         const authorizationCode = url.searchParams.get(OAuthParameter.Code);
-        if (authorizationCode === null) return { status: HTTP_BAD_REQUEST, text: textOf(OutputTextKey.CallbackMissingCode) };
+        if (authorizationCode === null) return { status: HTTP_BAD_REQUEST_STATUS_CODE, text: textOf(OutputTextKey.CallbackMissingCode) };
         settle.resolve(authorizationCode);
-        return { status: HTTP_OK, text: textOf(OutputTextKey.CallbackDonePage) };
+        return { status: HTTP_OK_STATUS_CODE, text: textOf(OutputTextKey.CallbackDonePage) };
       },
     });
     return {

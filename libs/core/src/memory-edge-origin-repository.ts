@@ -1,6 +1,8 @@
 import { isSymmetricRelation } from './relations';
-import { entityOf, type MemoryGraphState } from './memory-graph-repository';
-import type { EdgeKey, EdgeOriginRepository, EdgeOriginRetirementRequest } from './edge-origin';
+import { entityOf } from './memory-graph-repository';
+import type { MemoryGraphState } from './types/memory-graph-repository.types';
+import type { EdgeOriginRepository } from './edge-origin-port';
+import type { EdgeKey, EdgeOriginRetirementRequest } from './types/edge-origin.types';
 import { FactStatus, ReviewOrigin } from './graph-enums';
 import { memoryWriteOperationOf } from './unit-of-work';
 

@@ -1,5 +1,6 @@
 const TYPESAFE_SYSTEM_ONE_URL = 'https://api.typesafe.ai/v1/systemone';
-import { JEV_CALL_ESTIMATED_COST_USD, JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_RESPONSE_MAX_BYTES, JevQuestion } from '../../src/constants';
+import { JEV_CALL_ESTIMATED_COST_USD, JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_RESPONSE_MAX_BYTES } from '../../src/constants';
+import { JevQuestion } from '../../src/adapters/jev-questions';
 import { buildJevBody, domainQuestionId } from '../../src/adapters/jev';
 import { decisionWithRefusalRetry, runJev, typeSafeTransportOf } from '../../src/adapters/jev-client';
 import { JevResponseOversizedError, jevCostUsd, TypeSafeStatusError } from '../../src/adapters/typesafe';

@@ -1,13 +1,17 @@
-import type { Environment, Random } from '@akasha/core';
+import type { Fetcher, OAuthClientPort } from '@akasha/core';
+import type { SessionLog } from '@akasha/core';
+import type { BrainConnector, Environment, Random } from '@akasha/core';
 import { SymlinkPolicy, WriteDisposition, type FileSystem, type RecordDigestPort, FILE_MODE } from '@akasha/core';
-import type { HomeDirectory } from '@akasha/core';
-import type { Keychain } from './keychain';
+import type { HomeDirectory, SessionLock } from '@akasha/core';
+import type { Keychain } from '@akasha/core';
 import { FloorPolicy } from './import-floor';
-import { prepareImport, planImport, statePathOf, ImportSourceKind, type VerifyCostEstimator } from './import-command';
+import { prepareImport, planImport, statePathOf, ImportSourceKind } from './import-command';
 import { runPlannedImport } from './planned-import';
 import { SILENT_PROGRESS } from './progress';
-import type { IdentifiedFile } from './watch-changes';
+
 import { watchPlanLinesOf } from './watch-plan';
+import type { VerifyCostEstimator } from './types/import-command.types';
+import type { IdentifiedFile } from './types/watch-changes.types';
 
 const PLAN_LINE_SEPARATOR = '\n';
 
@@ -25,6 +29,11 @@ export async function importWatchedFilesOf({
   digest,
   temporaryParent,
   homeDirectory,
+  connectBrain,
+  lock,
+  attempts,
+  newProviderFetcher,
+  oauthClient,
   random,
 }: {
   box: string;
@@ -40,6 +49,11 @@ export async function importWatchedFilesOf({
   digest: RecordDigestPort;
   temporaryParent: string;
   homeDirectory: HomeDirectory;
+  connectBrain: BrainConnector;
+  lock: SessionLock;
+  attempts: SessionLog;
+  newProviderFetcher: () => Fetcher;
+  oauthClient: OAuthClientPort;
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
@@ -69,6 +83,11 @@ export async function importWatchedFilesOf({
     fileSystem,
     temporaryParent,
     homeDirectory,
+    connectBrain,
+    lock,
+    attempts,
+    newProviderFetcher,
+    oauthClient,
     random,
   });
 }

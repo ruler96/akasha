@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { JEV_MODEL } from '../constants';
 import { Domain, Sensitivity, VerificationLanguage, VERIFICATION_QUESTION_TEXTS } from '@akasha/core';
 import { buildJevBody, decideByJev, domainQuestionId } from './jev';
-import { JevQuestion, JevQuestionType } from '../constants';
+import { JevQuestion } from './jev-questions';
+import { JevQuestionType } from '../constants';
 
 type AnswersInput = { domains?: Domain[]; probabilities?: Record<Sensitivity, number>; injection?: number; commitment?: number };
 

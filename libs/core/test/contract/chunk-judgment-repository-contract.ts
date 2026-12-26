@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkKind } from '../../src/chunk-kind';
-import { ChunkJudgmentStage, type ChunkJudgment, type ChunkJudgmentRepository } from '../../src/chunk-judgment';
-import type { UnitOfWork } from '../../src/unit-of-work';
+import { ChunkJudgmentStage } from '../../src/chunk-judgment';
+import type { ChunkJudgmentRepository } from '../../src/chunk-judgment-port';
+import type { ChunkJudgment } from '../../src/types/chunk-judgment.types';
+import type { UnitOfWork } from '../../src/types/unit-of-work.types';
 
 export type ChunkJudgmentFixture = { repository: ChunkJudgmentRepository; unitOfWork: UnitOfWork };
 

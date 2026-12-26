@@ -1,5 +1,5 @@
-import type { StartCallbackServer } from './callback-server';
-import { originOfAddress, type Fetcher } from '@akasha/client';
+import type { StartCallbackServer } from './types/callback-server.types';
+import type { Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import {
   CLAUDE_PRODUCT_NAME,
@@ -10,21 +10,31 @@ import {
   MARKETPLACE_SOURCE,
   PLUGIN_NAME,
 } from './auth-constants';
-import { CommandOutcomeKind, completedOf } from '@akasha/media-preparer';
-import type { CommandRunner } from '@akasha/media-preparer';
+import { completedOf } from '@akasha/media-preparer';
+import { CommandOutcomeKind } from '@akasha/core';
+import type { CommandRunner } from '@akasha/core';
 import { Command } from './constants';
-import type { Keychain } from './keychain';
+import type { Keychain } from '@akasha/core';
+import type { OAuthClientPort } from '@akasha/core';
 import { runLogin } from './login-command';
 import { hasSession, openSession } from './session';
-import type { SessionLock } from './session-lock';
-import { fetchWhoami, whoamiLines } from './whoami-command';
+import type { SessionLock } from '@akasha/core';
+import { whoamiLines } from './whoami-command';
+import { fetchWhoami } from '@akasha/core';
 import { CommandFailure } from './command-failure';
-import { type Environment, OutputTextKey, outputTemplateOf, outputTextOf, type Random, type RecordDigestPort } from '@akasha/core';
+import {
+  type BrainConnector,
+  type Environment,
+  OutputTextKey,
+  outputTemplateOf,
+  outputTextOf,
+  type Random,
+  type RecordDigestPort,
+} from '@akasha/core';
+import type { SetupArguments } from './types/setup-command.types';
 
 const SUCCESS_STATUS = 0;
 const MARKETPLACE_LINE = new RegExp(`^\\W*${MARKETPLACE_NAME}\\s*$`, 'm');
-
-export type SetupArguments = { marketplace: string; url: string };
 
 export function parseSetupCommandLine({ argv }: { argv: string[] }): SetupArguments {
   const [command, ...rest] = argv;
@@ -101,12 +111,14 @@ export async function runSetup({
   lock,
   clock,
   fetcher,
+  oauthClient,
   environment,
   isInteractive,
   openBrowser,
   announce,
   locale,
   startCallback,
+  connectBrain,
   random,
   digest,
 }: {
@@ -116,19 +128,21 @@ export async function runSetup({
   lock: SessionLock;
   clock: () => number;
   fetcher: Fetcher;
+  oauthClient: OAuthClientPort;
   environment: Environment;
   isInteractive: boolean;
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
   locale: string;
   startCallback: StartCallbackServer;
+  connectBrain: BrainConnector;
   random: Random;
   digest: RecordDigestPort;
 }): Promise<void> {
   await installPlugin({ runner, marketplace, isInteractive, announce, locale });
-  const origin = originOfAddress({ address: url });
+  const origin = oauthClient.originOfAddress({ address: url });
   if (!(await hasSession({ environment, origin, keychain })))
-    await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, locale, startCallback, random, digest });
-  const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher, clock });
-  whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
+    await runLogin({ url, lock, keychain, oauthClient, fetcher, openBrowser, announce, locale, startCallback, random, digest });
+  const opened = await openSession({ environment, origin, keychain, lock, oauthClient, fetcher, clock });
+  whoamiLines({ whoami: await fetchWhoami({ brain: connectBrain(opened) }) }).forEach(announce);
 }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'node:stream';
@@ -60,6 +60,15 @@ describe('node file system adapter', () => {
       }),
     ).rejects.toMatchObject({ code: EXISTING_CODE });
     expect(readFileSync(path, 'utf8')).toBe('holder');
+  });
+
+  it('resolves a symlink to the file it points at', async () => {
+    const directory = temporaryDirectory();
+    const target = join(directory, 'target.txt');
+    const link = join(directory, 'link.txt');
+    writeFileSync(target, 'content');
+    symlinkSync(target, link);
+    expect(await nodeFileSystemOf().realPathOf({ path: link })).toBe(realpathSync(target));
   });
 
   it('refuses to append through a symlink and leaves its target untouched', async () => {

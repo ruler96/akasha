@@ -1,17 +1,22 @@
-import type { Environment, Random } from '@akasha/core';
+import type { Fetcher, OAuthClientPort } from '@akasha/core';
+import type { SessionLog } from '@akasha/core';
+import type { BrainConnector, Environment, Random } from '@akasha/core';
 import type { FileSystem } from '@akasha/core';
 import type { HomeDirectory } from '@akasha/core';
-import type { Keychain } from './keychain';
-import { runCommand } from '@akasha/media-preparer';
+import type { Keychain } from '@akasha/core';
+import { localPreparerOf, runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
-import { type BoxDefinition } from './import-boxes';
+import type { BoxDefinition } from './types/import-boxes.types';
 import { FloorPolicy } from './import-floor';
-import { preparerOf, type ImportPlan, runImport } from './import-command';
-import type { ImportReport } from './import-command';
-import type { Preparation } from './import-plan';
-import { localPreparerOf } from './local-preparer';
-import { type ProgressReporter } from './progress';
-import { processLockOf } from './session';
+import { preparerOf, runImport } from './import-command';
+
+import { Platform } from './auth-constants';
+
+import { environmentLockOf } from './session';
+import type { SessionLock } from '@akasha/core';
+import type { ImportPlan, ImportReport } from './types/import-command.types';
+import type { Preparation } from './types/import-plan.types';
+import type { ProgressReporter } from './types/progress.types';
 
 export async function runPlannedImport({
   preparation,
@@ -29,6 +34,11 @@ export async function runPlannedImport({
   fileSystem,
   homeDirectory,
   random,
+  connectBrain,
+  lock,
+  attempts,
+  newProviderFetcher,
+  oauthClient,
   temporaryParent,
 }: {
   preparation: Preparation;
@@ -46,14 +56,31 @@ export async function runPlannedImport({
   fileSystem: FileSystem;
   homeDirectory: HomeDirectory;
   random: Random;
+  connectBrain: BrainConnector;
+  lock: SessionLock;
+  attempts: SessionLog;
+  newProviderFetcher: () => Fetcher;
+  oauthClient: OAuthClientPort;
   temporaryParent: string;
 }): Promise<ImportReport> {
-  const { session, fetcher } = await openProcessSession({ clock, random, environment, keychain, fileSystem, homeDirectory, locale });
-  const localPreparer = await localPreparerOf({ run: runCommand, platform });
-  const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
+  const { session, fetcher, brain } = await openProcessSession({
+    clock,
+    random,
+    environment,
+    keychain,
+    fileSystem,
+    homeDirectory,
+    connectBrain,
+    lock,
+    attempts,
+    newProviderFetcher,
+    oauthClient,
+    locale,
+  });
+  const localPreparer = await localPreparerOf({ run: runCommand, prefersSips: platform === Platform.Macos });
+  const preparer = await preparerOf({ brain, prepareLocally, localPreparer });
   return runImport({
-    session,
-    fetcher,
+    brain,
     preparation,
     plan,
     statePath,
@@ -62,7 +89,7 @@ export async function runPlannedImport({
     preparer,
     progress,
     fileSystem,
-    lock: processLockOf({ environment, clock, random, fileSystem, homeDirectory }),
+    lock: environmentLockOf({ environment, processLock: lock }),
     temporaryParent,
   });
 }

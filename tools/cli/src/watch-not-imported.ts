@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
-import { callTool, type Fetcher } from '@akasha/client';
 import {
+  type BrainConnection,
   MEDIA_NOTHING_SUPPORTED_REASON,
   MEDIA_NOT_SUPPORTED_YET_REASON,
   MEDIA_NO_READABLE_TEXT_REASON,
@@ -11,29 +11,16 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { NOT_IMPORTED_DETAIL_MAX_LENGTH, NOT_IMPORTED_RECORD_BATCH_SIZE, WATCH_UNIDENTIFIED_BINARY_MIME } from './constants';
-import type { ImportFailure, ImportRefusal } from './import-command';
+
 import { chunksOf } from './watch-batches';
-import type { RenditionFailure } from './rendition-attach';
-import type { Session } from './session';
-import { isIdentifiedFile, type IdentifiedFile, type WatchedFile } from './watch-changes';
+
+import { isIdentifiedFile } from './watch-changes';
 import { WATCH_REFERENCE_PREFIX } from './watch-plan';
 import { CommandFailure } from './command-failure';
-
-export type NotImportedItem = {
-  box: string;
-  name: string;
-  mime: string;
-  size: number;
-  sha256: string;
-  reason: NotImportedReason;
-  detail: string | null;
-};
-
-export type WatchImportOutcome = {
-  refusedMedia: ImportRefusal[];
-  renditionFailures: RenditionFailure[];
-  failures: ImportFailure[];
-};
+import type { ImportFailure, ImportRefusal } from './types/import-command.types';
+import type { RenditionFailure } from './types/rendition-attach.types';
+import type { IdentifiedFile, WatchedFile } from './types/watch-changes.types';
+import type { NotImportedItem, WatchImportOutcome } from './types/watch-not-imported.types';
 
 const recordAnswerSchema = z.object({ recorded: z.number().int().min(0) });
 
@@ -115,17 +102,13 @@ export function unknownBinaryItemsOf({ box, files, locale }: { box: string; file
     }));
 }
 
-export async function recordNotImportedOf({
-  session,
-  fetcher,
-  items,
-}: {
-  session: Session;
-  fetcher: Fetcher;
-  items: NotImportedItem[];
-}): Promise<void> {
+export async function recordNotImportedOf({ brain, items }: { brain: BrainConnection; items: NotImportedItem[] }): Promise<void> {
   await chunksOf({ items, size: NOT_IMPORTED_RECORD_BATCH_SIZE }).reduce(async (previous, batch) => {
     await previous;
-    await callTool({ session, fetcher, name: Tool.RecordNotImported, toolArguments: { items: batch }, answer: recordAnswerSchema });
+    await brain.callTool({
+      name: Tool.RecordNotImported,
+      toolArguments: { items: batch },
+      parse: (value) => recordAnswerSchema.parse(value),
+    });
   }, Promise.resolve());
 }

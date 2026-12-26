@@ -1,6 +1,6 @@
 import { Domain, MediaType, Sensitivity } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { buildSystemInstruction, buildUserMessage } from './classification.prompt';
+import { buildSystemInstruction, buildUserMessage } from './prompts/classification.prompt';
 import { PERSONA } from './persona';
 
 describe('buildSystemInstruction', () => {

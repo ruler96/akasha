@@ -1,5 +1,5 @@
 import type { ChunkKind } from './chunk-kind';
-import type { ProposedEdge } from './edge-extraction';
+import type { ProposedEdge } from './types/edge-extraction.types';
 import type { VerificationLanguage } from './verification-language';
 
 export enum EdgeExtractionFailureReason {

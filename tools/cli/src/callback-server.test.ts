@@ -1,15 +1,14 @@
-import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
+import { DEFAULT_LOCALE, HTTP_BAD_REQUEST_STATUS_CODE, HTTP_NOT_FOUND_STATUS_CODE, PORTUGUESE_LOCALE } from '@akasha/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { callbackServerStarterOf, type CallbackServer } from './callback-server';
-import { nodeLoopbackListener } from './adapters/node-adapters';
+import { callbackServerStarterOf } from './callback-server';
+import { nodeLoopbackListener } from '@akasha/loopback-listener-adapters';
+import type { CallbackServer } from './types/callback-server.types';
 
 const startCallbackServer = callbackServerStarterOf({ listen: nodeLoopbackListener() });
 
 const STATE = 'expected-state';
 const LONG_TIMEOUT_MILLISECONDS = 60_000;
 const SHORT_TIMEOUT_MILLISECONDS = 50;
-const STATUS_BAD_REQUEST = 400;
-const STATUS_NOT_FOUND = 404;
 
 let server: CallbackServer | null = null;
 
@@ -38,9 +37,9 @@ describe('callback server', () => {
   it('rejects a wrong state and keeps waiting for the right one', async () => {
     const callback = await start();
     const wrong = await fetch(`${callback.redirectUri}?state=other&code=stolen`);
-    expect(wrong.status).toBe(STATUS_BAD_REQUEST);
+    expect(wrong.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
     const missing = await fetch(`${callback.redirectUri}?code=stolen`);
-    expect(missing.status).toBe(STATUS_BAD_REQUEST);
+    expect(missing.status).toBe(HTTP_BAD_REQUEST_STATUS_CODE);
     await fetch(`${callback.redirectUri}?state=${STATE}&code=real`);
     expect(await callback.code).toBe('real');
   });
@@ -48,7 +47,7 @@ describe('callback server', () => {
   it('answers 404 outside the callback path', async () => {
     const callback = await start();
     const response = await fetch(callback.redirectUri.replace('/callback', '/elsewhere'));
-    expect(response.status).toBe(STATUS_NOT_FOUND);
+    expect(response.status).toBe(HTTP_NOT_FOUND_STATUS_CODE);
   });
 
   it('fails when the authorization server reports an error', async () => {

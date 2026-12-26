@@ -1,31 +1,22 @@
-import { callTool, type Fetcher } from '@akasha/client';
-import { AttachmentOutcome, Tool, type FileSystem } from '@akasha/core';
+import { AttachmentOutcome, Tool, type BrainConnection, type FileSystem, type MediaTransferPort } from '@akasha/core';
 import { z } from 'zod';
 import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
 import { MediaToolFailedError, PDF_FIRST_PAGE, type MediaPreparer } from '@akasha/media-preparer';
-import { MediaLocationKind, describeMediaFile, filePathOf, type MediaFile } from './media-file';
-import type { MediaLimits } from './media-client';
-import { renditionsOf, saveState, withAttached, withRenditions, type ImportState, type RenditionRecord } from './import-state';
+import { MediaLocationKind, describeMediaFile, filePathOf } from './media-file';
+
+import { renditionsOf, saveState, withAttached, withRenditions } from './import-state';
+import type { ImportState, RenditionRecord } from './types/import-state.types';
 import { ATTACH_PHASE, RENDITION_PHASE } from './constants';
 import { uploadFiles } from './media-upload';
-import { ProgressUnit, type ProgressReporter } from './progress';
-import type { Session } from './session';
-import type { SessionLock } from './session-lock';
+import { ProgressUnit } from './progress';
 
-export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
+import type { SessionLock } from '@akasha/core';
+import type { MediaFile } from './types/media-file.types';
+import type { MediaLimits } from './types/media-client.types';
+import type { ProgressReporter } from './types/progress.types';
 
-type Attachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
-
-export type RenditionFailure = { sha256: string; reason: string };
-
-export type AttachFailure = { externalReference: string; reason: string };
-
-export type RenditionOutcome = {
-  state: ImportState;
-  attached: number;
-  renditionFailures: RenditionFailure[];
-  attachFailures: AttachFailure[];
-};
+import type { AttachWork, RenditionFailure, RenditionOutcome } from './types/rendition-attach.types';
+import type { Attachment } from './types/rendition-attach.types';
 
 const attachResultSchema = z.object({
   externalReference: z.string(),
@@ -66,8 +57,7 @@ function uniqueOriginalsOf({ works, state }: { works: AttachWork[]; state: Impor
 }
 
 async function renditionsOfOriginal({
-  session,
-  fetcher,
+  media,
   file,
   state,
   statePath,
@@ -78,8 +68,7 @@ async function renditionsOfOriginal({
   fileSystem,
   temporaryParent,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  media: MediaTransferPort;
   file: MediaFile;
   state: ImportState;
   statePath: string;
@@ -102,7 +91,7 @@ async function renditionsOfOriginal({
       fromPage: PDF_FIRST_PAGE,
     });
     const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ fileSystem, path, mime })));
-    const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits, progress, lock, fileSystem });
+    const uploaded = await uploadFiles({ media, files: described, state, statePath, limits, progress, lock, fileSystem });
     const records: RenditionRecord[] = described.map(({ sha256, mime }) => ({ sha256, mime }));
     const next = withRenditions({ state: uploaded, sha256: file.sha256, renditions: records });
     await saveState({ lock, path: statePath, state: next, fileSystem });
@@ -134,28 +123,17 @@ function attachmentsOf({ works, state }: { works: AttachWork[]; state: ImportSta
   });
 }
 
-async function attachResultsOf({
-  session,
-  fetcher,
-  attachments,
-}: {
-  session: Session;
-  fetcher: Fetcher;
-  attachments: Attachment[];
-}): Promise<AttachResult[]> {
-  const { results } = await callTool({
-    session,
-    fetcher,
+async function attachResultsOf({ brain, attachments }: { brain: BrainConnection; attachments: Attachment[] }): Promise<AttachResult[]> {
+  const { results } = await brain.callTool({
     name: Tool.AttachMedia,
     toolArguments: { attachments },
-    answer: attachAnswerSchema,
+    parse: (value) => attachAnswerSchema.parse(value),
   });
   return results;
 }
 
 export async function attachRenditions({
-  session,
-  fetcher,
+  brain,
   works,
   state,
   statePath,
@@ -166,8 +144,7 @@ export async function attachRenditions({
   fileSystem,
   temporaryParent,
 }: {
-  session: Session;
-  fetcher: Fetcher;
+  brain: BrainConnection;
   works: AttachWork[];
   state: ImportState;
   statePath: string;
@@ -183,8 +160,7 @@ export async function attachRenditions({
     async (previous, file, index) => {
       const current = await previous;
       const { state: next, failure } = await renditionsOfOriginal({
-        session,
-        fetcher,
+        media: brain.media,
         file,
         state: current.state,
         statePath,
@@ -204,7 +180,7 @@ export async function attachRenditions({
   const calls = chunksOf({ items: attachments, size: ATTACH_ATTACHMENTS_MAX_COUNT });
   const results = await calls.reduce<Promise<AttachResult[]>>(async (previous, batch, index) => {
     const current = await previous;
-    const batchResults = await attachResultsOf({ session, fetcher, attachments: batch });
+    const batchResults = await attachResultsOf({ brain, attachments: batch });
     progress.update({ phase: ATTACH_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: calls.length, alreadyDone: 0 });
     return [...current, ...batchResults];
   }, Promise.resolve([]));

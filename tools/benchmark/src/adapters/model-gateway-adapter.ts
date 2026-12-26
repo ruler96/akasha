@@ -1,11 +1,17 @@
 import { z } from 'zod';
 import { AUTHORIZATION_HEADER, BEARER_PREFIX } from '@akasha/core';
-import { BenchmarkModel, CLASSIFICATION_TEMPERATURE, REASONING_PARAMETER } from '../constants';
-import { MODEL_GATEWAY_API_KEY_VARIABLE, MODEL_GATEWAY_IDS } from './constants';
+import {
+  BenchmarkModel,
+  CLASSIFICATION_TEMPERATURE,
+  MODEL_GATEWAY_API_KEY_VARIABLE,
+  MODEL_GATEWAY_IDS,
+  REASONING_PARAMETER,
+} from '../constants';
 import type { AccountUsage, ListedModel, ModelGatewayPort, ModelGatewayResponse } from '../model-gateway-port';
 import type { ChunkEdgeExtractorPort, ChunkKindJudgePort } from '../chunk-kind-port';
 import type { Environment } from '@akasha/core';
 import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter';
+import type { ChatChoice } from '../types/model-gateway.types';
 
 const OPENROUTER_MAX_OUTPUT_TOKENS = 16_000;
 const OPENROUTER_VARIABLE_PRICE = -1;
@@ -34,8 +40,6 @@ const modelListSchema = z.object({
     }),
   ),
 });
-
-type ChatChoice = { message: { content: string | null } };
 
 function missingChoiceOf({ choice }: { choice: ChatChoice | undefined }): ChatChoice {
   if (choice === undefined) throw new Error('Missing model choice');

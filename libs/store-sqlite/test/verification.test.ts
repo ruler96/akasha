@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, boxScopeOf } from '@akasha/core';
 import { SCHEMA_MIGRATIONS } from '../src/schema-migrations';
 import { VERIFICATION_SCHEMA_SQL } from '../src/verification-schema';
 import { MEDIA_JOBS_SCHEMA_SQL } from '../src/media-jobs-schema';
@@ -32,7 +32,7 @@ function unverifiedIds({
   return database
     .all<{ sourceId: string }>(
       unverifiedSourcesStatement({
-        scope: scopeOf({ role: AgentRole.Owner }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
         boxSlug: null,
         sourceIds: [],
         afterSourceId,
@@ -67,7 +67,7 @@ describe('source verification', () => {
       database
         .all<{ sourceId: string }>(
           unverifiedSourcesStatement({
-            scope: scopeOf({ role: AgentRole.Owner }),
+            boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
             boxSlug: null,
             sourceIds: [],
             afterSourceId: null,

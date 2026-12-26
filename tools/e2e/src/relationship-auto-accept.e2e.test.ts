@@ -3,12 +3,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentRole, Domain, FactStatus, MediaType, RelationKind, RelationshipReview, Sensitivity, Tool } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { enrollPasskey, openBrowser } from './browser';
+import type { SignedInBrowser } from './types/browser.types';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
-import { connect, type Connection } from './oauth';
-import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+import { connect } from './oauth';
+import type { Connection } from './types/oauth.types';
+import { AiMode, migrateDatabase, startServer } from './server';
+import type { RunningServer } from './types/server.types';
 
 const CAREER_BOX = { slug: 'carreira', name: 'Carreira', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CAREER_TEXT = 'Marta Dias e Paulo Reis sao amigos da faculdade, e Paulo trabalha com Dora Nunes.';

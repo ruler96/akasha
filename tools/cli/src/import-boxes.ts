@@ -1,9 +1,19 @@
-import { callTool, type Fetcher } from '@akasha/client';
-import { boxSlugSchema, Domain, outputTemplateOf, OutputTextKey, Sensitivity, SymlinkPolicy, Tool, type FileSystem } from '@akasha/core';
+import {
+  boxSlugSchema,
+  Domain,
+  outputTemplateOf,
+  OutputTextKey,
+  Sensitivity,
+  SymlinkPolicy,
+  Tool,
+  type BrainConnection,
+  type FileSystem,
+} from '@akasha/core';
 import { z } from 'zod';
-import type { Session } from './session';
+import type { BoxesOutcome, BoxDifference, FieldDifference } from './types/import-boxes.types';
+import type { BoxDefinition } from './types/import-boxes.types';
 
-const boxDefinitionSchema = z.object({
+export const boxDefinitionSchema = z.object({
   slug: boxSlugSchema,
   name: z.string().min(1),
   domain: z.enum(Domain),
@@ -17,12 +27,6 @@ const listedBoxSchema = z.object({
   sensitivity: z.enum(Sensitivity),
   restricted: z.boolean(),
 });
-
-export type BoxDefinition = z.infer<typeof boxDefinitionSchema>;
-
-type FieldDifference = { key: OutputTextKey; existing: string; expected: string };
-export type BoxDifference = { slug: string; differences: FieldDifference[] };
-export type BoxesOutcome = { created: string[]; differing: BoxDifference[] };
 
 export const NO_BOXES_OUTCOME: BoxesOutcome = { created: [], differing: [] };
 
@@ -57,22 +61,18 @@ export function boxDifferenceTextOf({ difference, locale }: { difference: BoxDif
   return `${difference.slug}: ${changes.join(DIFFERENCE_SEPARATOR)}`;
 }
 
-export async function ensureBoxes({
-  session,
-  fetcher,
-  definitions,
-}: {
-  session: Session;
-  fetcher: Fetcher;
-  definitions: BoxDefinition[];
-}): Promise<BoxesOutcome> {
+export async function ensureBoxes({ brain, definitions }: { brain: BrainConnection; definitions: BoxDefinition[] }): Promise<BoxesOutcome> {
   if (definitions.length === 0) return NO_BOXES_OUTCOME;
-  const listed = await callTool({ session, fetcher, name: Tool.ListBoxes, toolArguments: {}, answer: z.array(listedBoxSchema) });
+  const listed = await brain.callTool({ name: Tool.ListBoxes, toolArguments: {}, parse: (value) => z.array(listedBoxSchema).parse(value) });
   const existingBySlug = new Map(listed.map((box) => [box.slug, box]));
   const missing = definitions.filter((definition) => !existingBySlug.has(definition.slug));
   await missing.reduce<Promise<void>>(async (previous, definition) => {
     await previous;
-    await callTool({ session, fetcher, name: Tool.CreateBox, toolArguments: definition, answer: z.looseObject({ slug: z.string() }) });
+    await brain.callTool({
+      name: Tool.CreateBox,
+      toolArguments: definition,
+      parse: (value) => z.looseObject({ slug: z.string() }).parse(value),
+    });
   }, Promise.resolve());
   const differing = definitions.flatMap((definition) => {
     const existing = existingBySlug.get(definition.slug);

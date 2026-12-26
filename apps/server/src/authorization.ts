@@ -19,14 +19,13 @@ import { instantOf } from './time';
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
 import { authenticationResponseSchema, browserLocaleSchema } from './passkey-schemas';
-import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
 import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmation';
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
-import type { TokenProps } from './token-props';
-import type { ServerPorts } from './server-ports';
+import { type TokenProps } from './types/token-props.types';
+import { type ServerPorts } from './types/server-ports.types';
 import { utf8OfBase64Url } from './base64-url';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
@@ -161,7 +160,7 @@ async function respondWithOptions({ request, ports, oauth, authRequest, clock }:
     confirmedHost: body.confirmedHost,
   });
   if (!isConfirmed) return refusal();
-  const options = await createAuthenticationOptions({ publicOrigin: ports.publicOrigin });
+  const options = await ports.passkeys.authenticationOptionsOf({ publicOrigin: ports.publicOrigin });
   await saveChallenge({
     store: ports.stores.challenges,
     challenge: options.challenge,
@@ -203,7 +202,7 @@ async function respondWithSignIn({ request, ports, oauth, authRequest, clock }: 
   const { userHandle } = body.response.response;
   const isOtherOwnerHandle = userHandle !== undefined && utf8OfBase64Url({ text: userHandle }) !== passkey.ownerId;
   if (isOtherOwnerHandle) return refusal();
-  const counter = await verifyAuthentication({
+  const counter = await ports.passkeys.verifyAuthentication({
     publicOrigin: ports.publicOrigin,
     response: body.response,
     expectedChallenge: challenge,

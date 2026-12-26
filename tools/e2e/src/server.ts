@@ -1,3 +1,4 @@
+import type { RunningServer } from './types/server.types';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { openSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,25 +8,23 @@ import {
   POLL_INTERVAL_MILLISECONDS,
   SERVER_DIRECTORY,
   SERVER_ORIGIN,
+  DATABASE_BINDING,
   INSPECTOR_PORT,
+  LOG_DIRECTORY,
+  SERVER_ENVIRONMENT,
   SERVER_PORT,
   SERVER_READY_TIMEOUT_MILLISECONDS,
   STOP_TIMEOUT_MILLISECONDS,
 } from './constants';
 
-const DATABASE_BINDING = 'DIRECTORY';
-const LOG_DIRECTORY = 'logs';
 const SERVER_LOG_FILE = 'server.log';
 const STOP_SIGNAL = 'SIGTERM';
 const FORCE_SIGNAL = 'SIGKILL';
-const SERVER_ENVIRONMENT = { WRANGLER_SEND_METRICS: 'false', CI: 'true', NO_COLOR: '1', WRANGLER_HIDE_BANNER: 'true' };
 
 export enum AiMode {
   Local = 'local',
   Remote = 'remote',
 }
-
-export type RunningServer = { stop: () => Promise<void>; logPath: string };
 
 function localFlagOf({ ai }: { ai: AiMode }): string[] {
   if (ai === AiMode.Remote) return [];
@@ -71,22 +70,6 @@ async function stopGroup({ child }: { child: ChildProcess }): Promise<void> {
   await vi
     .waitFor(() => expect(hasExited({ child })).toBe(true), { timeout: STOP_TIMEOUT_MILLISECONDS, interval: POLL_INTERVAL_MILLISECONDS })
     .catch(() => signalGroup({ child, signal: FORCE_SIGNAL }));
-}
-
-export function directoryRowsOf<Row>({ directory, sql }: { directory: string; sql: string }): Row[] {
-  const output = execFileSync(
-    PACKAGE_RUNNER,
-    ['exec', 'wrangler', 'd1', 'execute', DATABASE_BINDING, '--local', '--json', '--command', sql, '--persist-to', directory],
-    {
-      cwd: SERVER_DIRECTORY,
-      env: wranglerEnvironment({ directory }),
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
-    },
-  );
-  const [statement] = JSON.parse(output) as { results: Row[] }[];
-  if (statement === undefined) throw new Error(`No result for: ${sql}`);
-  return statement.results;
 }
 
 export async function startServer({

@@ -1,3 +1,5 @@
+import { unavailablePreparationOf } from './adapters/unavailable-preparation';
+import { MEDIA_VISION_PROMPT } from '@akasha/core';
 import {
   backoffMillisecondsOf,
   KeyRejectedVerificationError,
@@ -70,13 +72,12 @@ import { extractorOf } from '../src/index';
 import { MEDIA_QUEUED_REASON, MEDIA_TEXT_WINDOW_BYTES, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, PDF_MIME } from '@akasha/core';
 import { mediaKeyOf } from '../src/media-key';
-import type { MediaVerifier } from '../src/media-extraction-runner';
+import { type MediaVerifier } from '../src/types/media-extraction-runner.types';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { z } from 'zod';
-import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { instantOf } from '../src/time';
-import { systemPause } from '../src/adapters/pause-adapter';
+import { fakePause } from '@akasha/core/test-support';
 import { STRESS_TIMEOUT_MILLISECONDS } from './constants';
 import { serverRecordDigest } from '../src/sha256-hex';
 import { testRandom } from './system-random';
@@ -245,13 +246,13 @@ async function unsupportedLegacyImport({
 function runSlice({
   owner,
   extractor,
-  port = null,
+  port = unavailablePreparationOf(),
   verify = cleanVerifier,
   random = testRandom,
 }: {
   owner: TestOwner;
   extractor: MediaTextExtractor;
-  port?: MediaPreparationPort | null;
+  port?: MediaPreparationPort;
   verify?: MediaVerifier;
   random?: Random;
 }): Promise<string | null> {
@@ -487,7 +488,10 @@ describe('media text extraction', () => {
         return {};
       },
     } as unknown as Ai;
-    await runSlice({ owner, extractor: extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }) });
+    await runSlice({
+      owner,
+      extractor: extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT }),
+    });
     expect(requests).toEqual([]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,
@@ -615,39 +619,38 @@ describe('media text extraction', () => {
     async () => {
       const { owner, token } = await setupOwner();
       const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('stress body of 24 bytes') });
-      const sourceIds = await runInTestObject(brainOf({ owner }), async (_instance, state) => {
-        const boxRow = await state.storage.sql.exec<{ id: number }>("SELECT id FROM boxes WHERE slug = 'career'").one();
-        const at = instantOf({ clock: systemClock });
-        const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
-        const database = createDurableDatabase({
-          storage: state.storage,
-          exposeCause: () => true,
-        });
-        const intakeRepository = sqlIntakeRepository({ database });
-        const mediaJobRepository = sqlMediaJobRepository({ database });
-        const operations = ids.flatMap((sourceId, index) => [
-          intakeRepository.insertOperation({
-            sourceId,
-            mediaType: MediaType.Note,
-            contentHash: `stress-hash-${index}`,
-            domain: Domain.Work,
-            sensitivity: Sensitivity.Personal,
-            boxId: boxRow.id,
-            at,
-            excerpts: [],
-            title: `Stress ${index}`,
-            occurredAt: null,
-            url: null,
-            intakeModel: 'stress',
-            injectionSuspected: false,
-            divergences: [],
-            originalDate: null,
-            externalReference: null,
-          }),
-          mediaJobRepository.linkOperation({ sourceId, media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }], at }),
-        ]);
-        await sqlUnitOfWork({ database }).commit({ operations });
-        return ids;
+      const sourceIds = await withBrain({
+        owner,
+        work: async (database, storage) => {
+          const boxRow = await storage.sql.exec<{ id: number }>("SELECT id FROM boxes WHERE slug = 'career'").one();
+          const at = instantOf({ clock: systemClock });
+          const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
+          const intakeRepository = sqlIntakeRepository({ database });
+          const mediaJobRepository = sqlMediaJobRepository({ database });
+          const operations = ids.flatMap((sourceId, index) => [
+            intakeRepository.insertOperation({
+              sourceId,
+              mediaType: MediaType.Note,
+              contentHash: `stress-hash-${index}`,
+              domain: Domain.Work,
+              sensitivity: Sensitivity.Personal,
+              boxId: boxRow.id,
+              at,
+              excerpts: [],
+              title: `Stress ${index}`,
+              occurredAt: null,
+              url: null,
+              intakeModel: 'stress',
+              injectionSuspected: false,
+              divergences: [],
+              originalDate: null,
+              externalReference: null,
+            }),
+            mediaJobRepository.linkOperation({ sourceId, media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }], at }),
+          ]);
+          await sqlUnitOfWork({ database }).commit({ operations });
+          return ids;
+        },
       });
       expect(sourceIds).toHaveLength(STRESS_SOURCE_COUNT);
       const slice = runSlice({ owner, extractor: slowExtractor() });
@@ -751,7 +754,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(calls).toHaveLength(1);
@@ -781,7 +784,13 @@ describe('Jev on extracted text', () => {
     };
     const { extractor, calls } = echoExtractor();
     await runInTestObject(brainOf({ owner }), (instance) =>
-      instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: unavailableVerify, port: null }),
+      instance.runMediaExtractionSlice({
+        random: testRandom,
+        clock: systemClock,
+        extractor,
+        verify: unavailableVerify,
+        port: unavailablePreparationOf(),
+      }),
     );
     expect(calls).toHaveLength(1);
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -803,7 +812,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify: rejectingVerify,
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -827,7 +836,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(calls).toEqual([]);
@@ -847,7 +856,7 @@ describe('Jev on extracted text', () => {
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -1299,7 +1308,7 @@ describe('held extracted text in an open box', () => {
           calls.push(text);
           return HEALTH_DECISION;
         },
-        port: null,
+        port: unavailablePreparationOf(),
       }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held });
@@ -1409,6 +1418,7 @@ function denseExtractor(): { extractor: MediaTextExtractor; calls: ExtractionInp
 function tilingPortOf({ bands }: { bands: string[] }): { port: MediaPreparationPort; tileCalls: { bandCount: number }[] } {
   const tileCalls: { bandCount: number }[] = [];
   const port: MediaPreparationPort = {
+    isAvailable: true,
     upload: async () => ({ receivedBytes: 0 }),
     start: async () => {},
     status: async () => null,
@@ -1693,7 +1703,7 @@ describe('provider error classification', () => {
     const failure = Promise.reject(error);
     failure.catch(() => undefined);
     const ai = { toMarkdown: () => failure } as unknown as Ai;
-    const extractor = extractorOf({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
+    const extractor = extractorOf({ ai, pause: fakePause, ownerLanguage: TEST_OWNER_LANGUAGE, visionPrompt: MEDIA_VISION_PROMPT });
     return extractor
       .extract({ bytes: new ArrayBuffer(0), mime: PDF_MIME, kind: MediaKind.Document, name: 'a.pdf' })
       .catch((caught: unknown) => caught);

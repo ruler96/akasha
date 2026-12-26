@@ -50,6 +50,13 @@ describe('ingested content does not control the agent', () => {
     expect(markerPosition).toBeLessThan(closing);
   });
 
+  it('the status comes back inside the untrusted content tag', async () => {
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+    const text = toolText(await callTool({ token: token.access_token, name: Tool.Status, args: {} }));
+    expect(text.startsWith(UNTRUSTED_NOTICE)).toBe(true);
+    expect(text).toContain(`<${UNTRUSTED_TAG} tool="${Tool.Status}">`);
+  });
+
   it('text that tries to close the tag is neutralized', async () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     await callTool({

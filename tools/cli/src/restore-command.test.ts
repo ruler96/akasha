@@ -1,4 +1,3 @@
-import { AuthenticationExpiredError } from '@akasha/client';
 import { CommandFailure } from './command-failure';
 import { PASS_THROUGH_LOCK } from '../test/fakes/fake-session-lock';
 import { createHash } from 'node:crypto';
@@ -24,9 +23,10 @@ import { EXPORT_STATE_FILE } from './constants';
 import { createFakeImportServer, type FakeImportServer } from '../test/fakes/fake-import-server';
 import { SERVER_URL, TOKEN } from '../test/fakes/fake-server';
 import { ImportSourceKind, statePathOf } from './import-command';
-import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
+import { planRestore, readRestorePreparation, runRestore } from './restore-command';
 import { SILENT_PROGRESS } from './progress';
 import { createFakeFileSystem } from '../../../libs/core/test/fake-file-system';
+import type { RestoreReport } from './types/restore-command.types';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const FILE_PERMISSIONS = 0o600;
@@ -144,8 +144,7 @@ async function executeRestore({ server, dryRun = false }: { server: FakeImportSe
   if (dryRun) return report;
   return runRestore({
     lock: PASS_THROUGH_LOCK,
-    session: SESSION,
-    fetcher: server.fetcher,
+    brain: server.brain,
     preparation,
     state,
     report,
@@ -162,7 +161,7 @@ describe('akasha import --from-export', () => {
     const report = await executeRestore({ server });
     expect(report).toMatchObject({ records: RECORDS.length, batches: 2, restored: RECORDS.length, mediaToUpload: 1, mediaMissing: 0 });
     expect(server.media.get(MEDIA_SHA)).toEqual({ mime: 'image/png', size: MEDIA_BYTES.length, authorization: `Bearer ${TOKEN}` });
-    expect(server.calls.map((call) => call.name)).toEqual([Tool.RestoreRecords, Tool.RestoreRecords]);
+    expect(server.brain.calls.map((call) => call.tool)).toEqual([Tool.RestoreRecords, Tool.RestoreRecords]);
     expect(server.restoreBatches.map((batch) => [batch.records.length, batch.isLastBatch])).toEqual([
       [RESTORE_BATCH_MAX_RECORDS, false],
       [RECORDS.length - RESTORE_BATCH_MAX_RECORDS, true],
@@ -219,7 +218,7 @@ describe('akasha import --from-export', () => {
   it('resumes from the state file after the token expires, with the file private', async () => {
     await writeExport({ withMedia: true });
     const expiring = createFakeImportServer({ expireAfterBatches: 1 });
-    await expect(executeRestore({ server: expiring })).rejects.toThrow(AuthenticationExpiredError);
+    await expect(executeRestore({ server: expiring })).rejects.toThrow('run the same command again');
     const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
     expect(statePath.endsWith(EXPORT_STATE_FILE)).toBe(true);
     expect(modeRequests).toContainEqual({ path: `${statePath}.tmp`, mode: FILE_PERMISSIONS });
@@ -268,6 +267,6 @@ describe('akasha import --from-export', () => {
     await writeExport({ records: [BOX, { ...SOURCE, surprise: 1 }], withMedia: false });
     const server = createFakeImportServer({});
     await expect(executeRestore({ server })).rejects.toThrow();
-    expect(server.calls).toEqual([]);
+    expect(server.brain.calls).toEqual([]);
   });
 });

@@ -1,9 +1,8 @@
+import type { BoundedBody } from './types/bounded-body.types';
 export enum BoundedBodyStatus {
   Complete = 'Complete',
   Oversized = 'Oversized',
 }
-
-export type BoundedBody = { status: BoundedBodyStatus.Complete; text: string } | { status: BoundedBodyStatus.Oversized };
 
 export async function readBoundedText({
   stream,
